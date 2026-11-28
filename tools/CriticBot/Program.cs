@@ -290,6 +290,12 @@ L("bids: " + string.Join("; ", bidOutcomes.OrderByDescending(kv => kv.Value).Sel
 L($"assistant: urgent tasks seen {urgentSeen}, strategy tips {tipsSeen}; tasks: " + string.Join(", ", assistantTitles.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{kv.Key} x{kv.Value}")));
 L($"people: longest unhappy spell {longestUnhappy} weeks, unhappy player-weeks {unhappyPlayerWeeks}, squad messages: " + string.Join(", ", s.Inbox.Where(m => m.Category == "Squad").GroupBy(m => m.Title.Contains("settles") ? "settles" : m.Title.Contains("requests a trade") ? "trade request" : m.Title.Contains("wants a word") ? "wants a word" : "other").Select(g => $"{g.Key} x{g.Count()}")));
 L($"money: over the wage budget {overBudgetWeeks} of {weeksEmployed} weeks employed");
+// W4 (run 243): former players in new jobs.
+{
+    var w4 = s.SecondCareerBook.People;
+    L($"former players: {w4.Count} in the book, {w4.Count(x => x.Job == "staff")} staff ({w4.Count(x => x.Job == "staff" && x.ToldTeamId != null)} hired), {w4.Count(x => x.Job == "head coach")} head coaches, {w4.Count(x => x.IsYours)} yours; messages {s.Inbox.Count(m => m.Title == "Former players in new jobs")}");
+    foreach (var m in s.Inbox.Where(m => m.Title == "Former players in new jobs").Take(2)) L("  " + m.Body.Replace("\n\n", " | "));
+}
 L("board titles: " + string.Join(", ", s.Inbox.Where(m => m.Category == "Board").GroupBy(m => new string(m.Title.TakeWhile(c => c != ':').ToArray())).OrderByDescending(g => g.Count()).Take(10).Select(g => $"{g.Key} x{g.Count()}")));
 L($"recruiting: {recruitCommits} seniors committed to us");
 L($"staff: extended {staffExtended}, on staff now {s.HumanTeam.Staff.Count}; coach " + string.Join(" ", Enum.GetValues<Hardwood.Core.Jobs.CoachAttr>().Select(a => $"{a} {s.Coach[a]}")));

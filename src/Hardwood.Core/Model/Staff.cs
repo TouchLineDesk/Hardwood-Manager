@@ -6,8 +6,8 @@ public enum StaffRole { AssistantCoach, DevelopmentCoach, StrengthCoach, Physio,
 public sealed class Staff
 {
     public int Id { get; init; }
-    public required string FirstName { get; init; }
-    public required string LastName { get; init; }
+    public required string FirstName { get; set; }
+    public required string LastName { get; set; }
     public string Name => $"{FirstName} {LastName}";
     public DateOnly BirthDate { get; init; }
     public StaffRole Role { get; set; }

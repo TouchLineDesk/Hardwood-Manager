@@ -146,6 +146,7 @@ public sealed class SaveFile
         Exec(conn, "INSERT INTO meta(key, value) VALUES('media', $v)", ("$v", ToJson(league.Media)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('nba_cup', $v)", ("$v", ToJson(league.Cup)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('lineage', $v)", ("$v", ToJson(league.Lineage)));
+        Exec(conn, "INSERT INTO meta(key, value) VALUES('second_careers', $v)", ("$v", ToJson(league.SecondCareers)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('hall_pending', $v)", ("$v", ToJson(league.HallPending)));
 
         foreach (var pk in league.Picks)
@@ -309,6 +310,11 @@ public sealed class SaveFile
         {
             cmd.CommandText = "SELECT value FROM meta WHERE key = 'lineage'"; // W3 (run 231); older saves have none
             if (cmd.ExecuteScalar() is string json && FromJson<People.LineageBook>(json) is { } lineage) league.Lineage = lineage;
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT value FROM meta WHERE key = 'second_careers'"; // W4 (run 243); older saves have none
+            if (cmd.ExecuteScalar() is string json && FromJson<People.SecondCareerBook>(json) is { } careers) league.SecondCareers = careers;
         }
         using (var cmd = conn.CreateCommand())
         {
