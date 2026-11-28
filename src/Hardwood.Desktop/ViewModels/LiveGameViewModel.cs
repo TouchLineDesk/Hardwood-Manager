@@ -155,16 +155,20 @@ public sealed partial class LiveGameViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowDrawerTabs));
         OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak));
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
-        if (!value) HalftimeReel?.StopAutorun();
+        if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
+        UpdateDuck();
     }
 
     // B4a (run 143): the halftime desk on the HSN set takes the break card's place at halftime (the card, with the
     // assistant's read, is one button away). "Skip the show" in Settings keeps the card only.
     [ObservableProperty] private DeskReelViewModel? _halftimeReel;
     [ObservableProperty] private bool _deskShown;
-    partial void OnHalftimeReelChanging(DeskReelViewModel? value) => HalftimeReel?.StopAutorun();   // review, run 143: Sim to end with autorun on
-    partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); }
-    partial void OnDeskShownChanged(bool value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); if (!value) HalftimeReel?.StopAutorun(); }
+    partial void OnHalftimeReelChanging(DeskReelViewModel? value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }   // review, run 143: Sim to end with autorun on
+    partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); UpdateDuck(); }
+    partial void OnDeskShownChanged(bool value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); } UpdateDuck(); }
+    /// <summary>Run 241: the crowd is lowered under the studio voices while a speaking desk is up.</summary>
+    public bool CrowdDucked => DeskUp && HalftimeReel?.Voiced == true;
+    private void UpdateDuck() { if (_audio != null) _audio.Duck(CrowdDucked); }
     /// <summary>The halftime desk is on screen (in the court's place).</summary>
     public bool DeskUp => ShowBreak && DeskShown && HalftimeReel != null;
     /// <summary>The desk takes both columns while it's up (the lineup tabs come back with the card or Hide).</summary>
@@ -482,7 +486,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             var wp = Hardwood.Core.Engine.GameFlow.WinProbability(r);
             double home = wp.Count == 0 ? 0.5 : wp[^1].Percent / 100.0;
             HalftimeReel = new DeskReelViewModel(Hardwood.Core.Season.HalftimeDesk.Build(r, home, Session.HalftimeAround(r.Home.Team, r.Away.Team),
-                t => _live.HalftimeRead(t), Session.DeskContextFor(r, final: false)), r.Away.Team, r.Home.Team, "Halftime");
+                t => _live.HalftimeRead(t), Session.DeskContextFor(r, final: false)), r.Away.Team, r.Home.Team, "Halftime", speech: Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
         }
         else if (final && AppSettings.Current.StudioShow && !IsNationalGame)
@@ -491,7 +495,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             var post = Hardwood.Core.Season.PostgameDesk.Build(r, rows, line, Session.HalftimeAround(r.Home.Team, r.Away.Team),
                 Session.DeskContextFor(r, final: true));
             post.AddRange(Session.VerdictBeats(r));   // run 235 (b): the debate and the hot take, judged
-            HalftimeReel = new DeskReelViewModel(post, r.Away.Team, r.Home.Team, "Postgame");
+            HalftimeReel = new DeskReelViewModel(post, r.Away.Team, r.Home.Team, "Postgame", speech: Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
         }
         else { HalftimeReel = null; DeskShown = false; }

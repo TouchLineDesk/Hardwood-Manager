@@ -36,7 +36,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
         // The picks are on the record once the show airs before the game itself.
         if (live != null) Session.LockStudioPicks(Show);
         Build();
-        Reel = new DeskReelViewModel(DeskReel.Pregame(Show), Show.Away, Show.Home, "Pregame", Show.Accent);
+        Reel = new DeskReelViewModel(DeskReel.Pregame(Show), Show.Away, Show.Home, "Pregame", Show.Accent, Hardwood.Desktop.Audio.StudioSpeech.ForShows());
     }
 
     /// <summary>B4a (run 143): the show on the studio set, one beat at a time.</summary>
@@ -132,6 +132,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
     [RelayCommand]
     public void TipOff()
     {
+        Reel.StopAutorun(); Reel.Silence();
         if (_live == null) { Shell.GoBack(); return; }
         Shell.CurrentPage = new LiveGameViewModel(Shell, _live, _played);
     }
@@ -140,6 +141,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
     [RelayCommand]
     public void SimGame()
     {
+        Reel.StopAutorun(); Reel.Silence();
         if (_live == null) { Shell.GoBack(); return; }
         _live.Finish();
         Session.FinishLiveDay(_live, _played);

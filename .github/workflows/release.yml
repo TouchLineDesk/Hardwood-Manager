@@ -120,6 +120,9 @@ jobs:
             }
           }
           Write-Host "Release title: $title"
+          # Run 241 (V2 of the voice plan): every game release points to the optional studio-voice pack.
+          $voice = "Optional studio voices: download HardwoodManager-VoicePack-v1-win-x64.zip from https://github.com/${{ github.repository }}/releases/tag/voicepack-v1 and unzip it into the game's folder (it adds a voice folder; the game works the same without it)."
+          if ($lead -ne '') { $lead = "$lead`n`n$voice" } else { $lead = $voice }
           $notes = @()
           if ($lead -ne '') { $notes += @('--notes', $lead) }
           gh release create "v$v" "HardwoodManager-v$v-win-x64.zip" `

@@ -35,6 +35,8 @@ public sealed partial class MainViewModel : ViewModelBase
 {
     [ObservableProperty] private GameSession? _session;
     [ObservableProperty] private ViewModelBase? _currentPage;
+    /// <summary>Run 241: a studio voice never carries on past its show.</summary>
+    partial void OnCurrentPageChanged(ViewModelBase? value) => Hardwood.Desktop.Audio.StudioSpeech.StopAll();
     [ObservableProperty] private string _dateText = "";
     /// <summary>When the career was last saved (D74 B, #635): the game saves every 7 days, at phase changes and on quit.</summary>
     [ObservableProperty] private string _savedText = "";
