@@ -32,6 +32,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     /// <summary>0–1, applied to everything.</summary>
     public double Volume { get; set; } = 0.7;
     public bool Muted { get; set; }
+    /// <summary>Run 241: the crowd under a speaking studio desk (1 = full; <see cref="DuckLevel"/> while a voice speaks).</summary>
+    public double Duck { get; set; } = 1;
+    public const double DuckLevel = 0.35;
     /// <summary>The window is minimised: silence (the beds keep their place).</summary>
     public bool Suspended { get; set; }
     /// <summary>The bed's current (eased) levels, for tests.</summary>
@@ -180,7 +183,7 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             _high?.Read(_highBuf, count);
             // The bed eases once per 64 frames (1.5 ms): smooth, and cheap.
             const int Block = 64;
-            float masterTarget = Muted || Suspended ? 0f : (float)Math.Clamp(Volume, 0, 1);
+            float masterTarget = Muted || Suspended ? 0f : (float)(Math.Clamp(Volume, 0, 1) * Math.Clamp(Duck, 0, 1));
             for (int f0 = 0; f0 < frames; f0 += Block)
             {
                 int f1 = Math.Min(frames, f0 + Block);

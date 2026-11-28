@@ -57,6 +57,22 @@
           </StackPanel>
         </StackPanel>
       </Border>
+      <Border Classes="panel" Padding="16">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Studio voices" Classes="h2"/>
+          <TextBlock Text="With the optional voice pack installed, the HSN pre-game, halftime and postgame shows are spoken: the host and each analyst in his own voice, line by line with the screen. Autorun waits for each line; Skip and Continue stop the voice at once, and the crowd drops under it at halftime. The live play-by-play isn't spoken. To install, download HardwoodManager-VoicePack-v1-win-x64.zip from the voicepack-v1 release and unzip it into the game's folder (it adds a &quot;voice&quot; folder)."
+                     TextWrapping="Wrap" Classes="muted"/>
+          <TextBlock Text="{Binding VoicePackStatus}" TextWrapping="Wrap"/>
+          <CheckBox Content="Speak the studio shows" IsChecked="{Binding StudioVoices}"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="Voice volume" VerticalAlignment="Center"/>
+            <Slider Minimum="0" Maximum="100" Value="{Binding StudioVoiceVolume}" IsEnabled="{Binding StudioVoices}" Width="240"/>
+            <TextBlock Text="{Binding StudioVoiceVolumeText}" VerticalAlignment="Center" Classes="muted"/>
+          </StackPanel>
+          <CheckBox Content="Speak a little quicker (1.15×)" IsChecked="{Binding StudioVoiceFast}" IsEnabled="{Binding StudioVoices}"/>
+          <TextBlock Text="{x:Static vm:SettingsViewModel.VoicePackUrl}" Classes="muted" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
       <ContentControl Content="{Binding Graphics}"/>
     </StackPanel>
   </ScrollViewer>

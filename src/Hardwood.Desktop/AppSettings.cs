@@ -50,6 +50,12 @@ public sealed class AppSettings
     public bool SoundOn { get; set; } = true;
     public double SoundVolume { get; set; } = 0.7;
 
+    /// <summary>Run 241 (V2 of the voice plan): the studio shows speak when the optional voice pack is installed; their
+    /// volume (0–1) and pace (1.0× or 1.15×).</summary>
+    public bool StudioVoices { get; set; } = true;
+    public double StudioVoiceVolume { get; set; } = 0.9;
+    public bool StudioVoiceFast { get; set; }
+
     /// <summary>Custom views on the big tables (#465): each table's chosen view and "My view" columns, by table key.</summary>
     public Dictionary<string, Controls.TableViewChoice> TableViews { get; set; } = new();
 

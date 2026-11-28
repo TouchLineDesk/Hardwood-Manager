@@ -3,7 +3,9 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.Season;
+using Hardwood.Desktop.Audio;
 
 namespace Hardwood.Desktop.ViewModels;
 
@@ -19,6 +21,9 @@ public sealed record DeskRowView(string Label, string Away, string Home, IBrush 
 /// <summary>
 /// A show on the HSN studio set (B4a, run 143): the pre-game show and the halftime desk play their beats one at a time on
 /// the big screen, with the speaker's line in a bubble. Next, Autorun and Skip to the end, as on the Selection Show.
+/// Run 241 (V2 of the voice plan): with the voice pack installed each beat's line is also spoken in its speaker's
+/// voice (<see cref="StudioVoiceCast"/>), made ahead in the background; Autorun waits for the voice, and Skip,
+/// Continue and leaving the show stop it at once. Without the pack nothing changes.
 /// </summary>
 public sealed partial class DeskReelViewModel : ObservableObject
 {
@@ -29,13 +34,85 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public string Plate { get; }
     public IBrush Accent { get; }
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3.5) };
+    private readonly IStudioSpeech? _speech;
+    private readonly SpeechLexicon _lexicon;
+    private readonly float _speed;
+    private DateTime _beatAt = DateTime.UtcNow, _quietAt = DateTime.UtcNow;
+    private bool _quiet;
+    private bool _left;
 
-    public DeskReelViewModel(IReadOnlyList<DeskBeat> beats, Team away, Team home, string plate, string accent = "#7C5CFF")
+    /// <summary>Autorun with a voice: the next beat comes this long after the line has been spoken.</summary>
+    public static readonly TimeSpan SpokenGap = TimeSpan.FromSeconds(0.6);
+    /// <summary>Autorun: a beat with no line (or no voice) stays up this long.</summary>
+    public static readonly TimeSpan BeatTime = TimeSpan.FromSeconds(3.5);
+
+    public DeskReelViewModel(IReadOnlyList<DeskBeat> beats, Team away, Team home, string plate, string accent = "#7C5CFF", IStudioSpeech? speech = null)
     {
         Beats = beats.Count > 0 ? beats : new[] { new DeskBeat("HSN", plate, Array.Empty<DeskRow>(), null) };
         Away = away; Home = home; Plate = plate.ToUpperInvariant(); Accent = B(accent);
-        _timer.Tick += (_, _) => { if (CanNext) Next(); else StopAutorun(); };
+        _speech = speech;
+        _speed = StudioSpeech.Speed;
+        _lexicon = Lexicon(away, home);
+        if (_speech != null) _timer.Interval = TimeSpan.FromSeconds(0.25);
+        _timer.Tick += (_, _) => Tick(DateTime.UtcNow);
+        if (_speech != null)
+        {
+            _speech.Prepare(Beats.Where(b => b.Line != null).Select(b => Spoken(b.Line!)).ToList(), _speed);
+            SpeakCurrent();
+        }
     }
+
+    /// <summary>The show speaks (a voice pack is installed and Studio voices is on).</summary>
+    public bool Voiced => _speech != null;
+
+    /// <summary>What the speaker says for a line, and in which voice.</summary>
+    public (string Said, string Voice) Spoken(StudioLine line) => (SpeechText.Say(line.Text, _lexicon), StudioVoiceCast.For(line.Speaker));
+
+    /// <summary>Tonight's clubs by their abbreviations ("BOS" is said "Celtics").</summary>
+    public static SpeechLexicon Lexicon(Team away, Team home)
+    {
+        var lex = new SpeechLexicon();
+        foreach (var t in new[] { away, home }) if (t.Abbreviation != "" && t.Name != "") lex.Add(t.Abbreviation, t.Name);
+        return lex;
+    }
+
+    private void SpeakCurrent()
+    {
+        _beatAt = DateTime.UtcNow;
+        if (_speech == null || _left) return;
+        if (Current.Line is { } line) { var (said, voice) = Spoken(line); _speech.Say(said, voice, _speed); }
+        else _speech.Stop();
+    }
+
+    partial void OnIndexChanged(int value)
+    {
+        if (_quiet) { _beatAt = DateTime.UtcNow; return; }
+        SpeakCurrent();
+    }
+
+    /// <summary>Autorun's clock (the timer's tick; tests call it with their own time). Without a voice: next beat every
+    /// tick. With one: once the line has been said and a short gap has passed (the show waits for a slow line).</summary>
+    public void Tick(DateTime now)
+    {
+        if (!Autorunning) return;
+        if (_speech != null)
+        {
+            if (_speech.Busy) { _quietAt = now; return; }
+            if (now - _quietAt < SpokenGap) return;
+            if (now - _beatAt < (Current.Line != null ? SpokenGap : BeatTime)) return;
+            _quietAt = now;
+        }
+        if (CanNext) { Next(); _beatAt = now; } else StopAutorun();
+    }
+
+    /// <summary>Stop the voice at once (Skip, Continue, the desk put away). The text stays where it is.</summary>
+    public void Silence() => _speech?.Stop();
+
+    /// <summary>The show's page has gone (review, run 241): Autorun stops and the voice stays quiet until a button on
+    /// this reel is pressed again.</summary>
+    public void Leave() { _left = true; StopAutorun(); Silence(); }
+    /// <summary>The reel was left (<see cref="Leave"/>) and hasn't been touched since.</summary>
+    public bool Left => _left;
 
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
     private static readonly IBrush Plain = B("#E6EDF3"), Good = B("#3FB950"), None = B("#00000000"), KeyFill = B("#33F0A33A");
@@ -69,15 +146,23 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public string AutorunText => Autorunning ? "Stop" : "Autorun";
     partial void OnAutorunningChanged(bool value) => OnPropertyChanged(nameof(AutorunText));
 
-    [RelayCommand] public void Next() { if (CanNext) Index++; }
-    [RelayCommand] public void Back() { if (Index > 0) Index--; }
-    [RelayCommand] public void SkipToEnd() { StopAutorun(); Index = Beats.Count - 1; }
+    [RelayCommand] public void Next() { _left = false; if (CanNext) Index++; }
+    [RelayCommand] public void Back() { _left = false; if (Index > 0) Index--; }
+    [RelayCommand]
+    public void SkipToEnd()
+    {
+        StopAutorun();
+        Silence();
+        _quiet = true;
+        try { Index = Beats.Count - 1; } finally { _quiet = false; }
+    }
     [RelayCommand]
     public void Autorun()
     {
         if (Autorunning) { StopAutorun(); return; }
+        _left = false;
         if (!CanNext) Index = 0;
-        Autorunning = true; _timer.Start();
+        Autorunning = true; _quietAt = DateTime.UtcNow; _timer.Start();
     }
     public void StopAutorun() { _timer.Stop(); Autorunning = false; }
 }

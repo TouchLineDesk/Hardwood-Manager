@@ -55,6 +55,45 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
     public string SoundVolumeText => $"{SoundVolume:0}%";
 
+    /// <summary>Run 241 (V2 of the voice plan): the studio shows' voices, when the optional voice pack is installed.</summary>
+    public bool StudioVoices
+    {
+        get => AppSettings.Current.StudioVoices;
+        set { if (AppSettings.Current.StudioVoices == value) return; AppSettings.Current.StudioVoices = value; AppSettings.Current.Save(); OnPropertyChanged(); }
+    }
+    public double StudioVoiceVolume
+    {
+        get => Math.Round(AppSettings.Current.StudioVoiceVolume * 100);
+        set
+        {
+            double v = Math.Clamp(value / 100.0, 0, 1);
+            if (Math.Abs(AppSettings.Current.StudioVoiceVolume - v) < 0.001) return;
+            AppSettings.Current.StudioVoiceVolume = v; AppSettings.Current.Save();
+            OnPropertyChanged(); OnPropertyChanged(nameof(StudioVoiceVolumeText));
+        }
+    }
+    public string StudioVoiceVolumeText => $"{StudioVoiceVolume:0}%";
+    /// <summary>The pace: 1.0× (each voice's own) or 1.15×.</summary>
+    public bool StudioVoiceFast
+    {
+        get => AppSettings.Current.StudioVoiceFast;
+        set { if (AppSettings.Current.StudioVoiceFast == value) return; AppSettings.Current.StudioVoiceFast = value; AppSettings.Current.Save(); OnPropertyChanged(); }
+    }
+    private string? _voicePackStatus;
+    /// <summary>Whether the voice pack is installed and checked, or why not (checked in the background).</summary>
+    public string VoicePackStatus
+    {
+        get
+        {
+            if (_voicePackStatus != null) return _voicePackStatus;
+            if (Hardwood.Desktop.Audio.StudioSpeech.StatusIfReady is { } now) return _voicePackStatus = now;
+            _ = Hardwood.Desktop.Audio.StudioSpeech.StatusAsync().ContinueWith(t =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { _voicePackStatus = t.Result; OnPropertyChanged(nameof(VoicePackStatus)); }));
+            return "Checking the voice pack…";
+        }
+    }
+    public const string VoicePackUrl = "https://github.com/TouchLineDesk/Hardwood-Manager/releases/tag/voicepack-v1";
+
     /// <summary>Fight songs A (run 161): Danny's own song files (tier 3), which play instead of the composed songs.</summary>
     public string FightSongsText
     {

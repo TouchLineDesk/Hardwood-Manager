@@ -20,6 +20,8 @@ public partial class App : Application
         {
             // A name pack renames the competitions and the top league before any page shows them.
             Graphics.NamePackService.ApplyStatic();
+            // Run 241: check the optional voice pack in the background, before the first studio show.
+            Audio.StudioSpeech.Warm();
             var vm = new MainViewModel();
             desktop.MainWindow = new MainWindow { DataContext = vm };
         }

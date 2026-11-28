@@ -15,6 +15,8 @@ public interface IGameAudio : IDisposable
     void SetBand(BandSong? song) { }
     /// <summary>A band is coming (its song is rendering): a fight-song cue waits for it instead of playing the drumline.</summary>
     void ExpectBand() { }
+    /// <summary>Run 241: lower the crowd under the studio voices (the halftime and postgame desks).</summary>
+    void Duck(bool on) { }
     double Volume { get; set; }
     bool Muted { get; set; }
     bool Suspended { get; set; }
@@ -72,6 +74,7 @@ public sealed class DeviceAudio : IGameAudio
     public void StopReactions() => _mixer.StopReactions();
     public void SetBand(BandSong? song) => _mixer.SetBand(song);
     public void ExpectBand() => _mixer.ExpectBand();
+    public void Duck(bool on) => _mixer.Duck = on ? CrowdMixer.DuckLevel : 1;
     public double Volume { get => _mixer.Volume; set => _mixer.Volume = value; }
     public bool Muted { get => _mixer.Muted; set => _mixer.Muted = value; }
     public bool Suspended { get => _mixer.Suspended; set => _mixer.Suspended = value; }
