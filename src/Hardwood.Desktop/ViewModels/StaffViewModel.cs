@@ -44,6 +44,10 @@ public sealed partial class StaffRow : ObservableObject
     public Avalonia.Media.IBrush KeyBrush => StaffCards.BandBrush(Key);
     public string KeyLabel => StaffCards.KeyName(Staff.Role);
     public string AgeLine => $"Age {Age} · {Style}";
+    /// <summary>W4 (run 243): a former player's playing past ("Former player · 9 seasons"), or "".</summary>
+    public string Past { get; init; } = "";
+    public string PastTip { get; init; } = "";
+    public bool HasPast => Past.Length > 0;
     /// <summary>The five ratings as bars, the role's own first and in bold.</summary>
     public List<StaffBar> Bars => StaffCards.Bars(Staff);
     /// <summary>Your staff: years left, amber in his final year. The market: what he'd ask a season.</summary>
@@ -230,7 +234,7 @@ public sealed partial class StaffViewModel : PageViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             var st = team.Staff.FirstOrDefault(x => x.Role == role);
-            if (st != null) Ours.Add(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords });
+            if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords }));
             else Vacant.Add(new VacantRole(role, VacancyText(role), Session.CollegeWords));
         }
         if (keepOurs != null && Ours.FirstOrDefault(r => r.Staff == keepOurs) is { } again) { again.Picked = true; SelectedOurs = again; }
@@ -277,6 +281,12 @@ public sealed partial class StaffViewModel : PageViewModel
         _loading = false;
     }
 
+    /// <summary>W4 (run 243): the card's line for a former player.</summary>
+    private StaffRow WithPast(StaffRow r) => Session.FormerPlayerOf(r.Staff) is { } sc
+        ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, Compare = r.Compare, CompareBrush = r.CompareBrush, CompareTip = r.CompareTip,
+                         Past = Hardwood.Core.People.SecondCareers.CardLine(sc), PastTip = $"He played: {sc.Career}" + (sc.IsYours ? $" ({sc.Yours})." : ".") }
+        : r;
+
     private void FillMarket()
     {
         var keep = SelectedMarket?.Staff;
@@ -285,7 +295,7 @@ public sealed partial class StaffViewModel : PageViewModel
         foreach (var st in Session.League.FreeStaff.Where(st => RoleFilter == "All roles" || Staff.RoleName(st.Role, Session.CollegeWords) == RoleFilter).OrderByDescending(st => st.KeyAttribute))
         {
             var (cmp, brush, tip) = CompareWith(team.Staff.FirstOrDefault(x => x.Role == st.Role), st, Session.CollegeWords);
-            Market.Add(new StaffRow { Staff = st, College = Session.CollegeWords, Age = st.Age(Session.Today), Pay = Session.StaffPayFor(st), Compare = cmp, CompareBrush = brush, CompareTip = tip });
+            Market.Add(WithPast(new StaffRow { Staff = st, College = Session.CollegeWords, Age = st.Age(Session.Today), Pay = Session.StaffPayFor(st), Compare = cmp, CompareBrush = brush, CompareTip = tip }));
         }
         MarketCards.Clear();
         foreach (var r in Market.Take(CardCount)) MarketCards.Add(r);

@@ -1,0 +1,118 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.People;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>W4 (run 243): former players get new jobs (staff posts and head coaches' benches), and the news when they do.</summary>
+public sealed partial class GameSession
+{
+    /// <summary>Every retiree in the book and the job he took, if any.</summary>
+    public SecondCareerBook SecondCareerBook => League.SecondCareers;
+
+    /// <summary>How a retiree is one of yours: he played his last season for your club, or he's a graduate of your program.</summary>
+    private string YoursText(Player p)
+    {
+        if (!Employed) return "";
+        if (HumanTeamHad(p)) return "he played his last season for you";
+        if (InCollege && World.College?.Alumni.TryGetValue(p.Id, out var a) == true && a.ProgramId == HumanTeam.Id)
+            return $"a {HumanTeam.FullName} graduate";
+        return "";
+    }
+
+    /// <summary>
+    /// The summer's step (once a summer, just after the offseason begins and the market's new staff candidates are drawn):
+    /// the summer's retirees join the book, and up to three of the new candidates take a former player's name.
+    /// <paramref name="firstNewStaffId"/> is the first staff id the summer drew.
+    /// </summary>
+    private void SecondCareersSummer(int summer, int firstNewStaffId)
+    {
+        var book = League.SecondCareers;
+        if (book.Summers.Contains(summer)) return;
+        book.Summers.Add(summer);
+        SecondCareers.Enrol(League, book, summer, YoursText, TeamNameOf);
+        var fresh = League.FreeStaff.Where(s => s.Id >= firstNewStaffId).ToList();
+        SecondCareers.ToStaff(League, book, fresh, Today, RetiredPlayer);
+    }
+
+    private Player? RetiredPlayer(int id) => League.Retired.FirstOrDefault(p => p.Id == id);
+
+    /// <summary>A head coach's bench about to go to <paramref name="drawn"/>: a former player's name instead, when one is
+    /// waiting and the hash says so (no random draw). <paramref name="taken"/> is every name already on a bench.</summary>
+    private string BenchName(string drawn, Func<string, bool> taken) =>
+        SecondCareers.ForBench(League, League.SecondCareers, drawn, Seed, Today, RetiredPlayer, taken)?.Name ?? drawn;
+
+    /// <summary>The former player behind a staff member, or null.</summary>
+    public SecondCareer? FormerPlayerOf(Staff st) => League.SecondCareers.OfStaff(st.Id);
+
+    /// <summary>The line on a retired player's page: what he does now.</summary>
+    public string? SecondCareerLine(Player p)
+    {
+        if (League.SecondCareers.Of(p.Id) is not { Job: { } job } sc) return null;
+        if (job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)
+            return st.TeamId is { } tid && FindTeam(tid) is { } t
+                ? $"After playing: {Staff.RoleName(st.Role, CollegeWords).ToLower()} with {(Employed && t == HumanTeam ? "you" : t.TheFullName)} (from {sc.JobYear})."
+                : $"After playing: on the staff market as a {Staff.RoleName(st.Role, CollegeWords).ToLower()}.";
+        if (job == "head coach" && BenchOf(sc.Name) is { } bench)
+            return $"After playing: head coach of {bench.TheFullName} (from {sc.JobYear}).";
+        return null;
+    }
+
+    private Staff? StaffAnywhere(int id) =>
+        League.Teams.SelectMany(t => t.Staff).Concat(League.FreeStaff).FirstOrDefault(s => s.Id == id);
+
+    /// <summary>The team whose bench carries this name (college, the league or abroad), or null.</summary>
+    private Team? BenchOf(string name) =>
+        League.Teams.FirstOrDefault(t => t.CoachName == name) ?? World.Clubs.FirstOrDefault(t => t.CoachName == name)
+        ?? World.College?.Programs.FirstOrDefault(t => t.CoachName == name);
+
+    /// <summary>
+    /// At the start of the season: one message naming the former players who took a job over the year (yours first, then
+    /// the best careers, at most <see cref="SecondCareerNewsMax"/> others), and any of yours waiting on the staff market.
+    /// A bench name held for a job that never came (an offer you took) goes back to the book.
+    /// </summary>
+    private void SecondCareerNews()
+    {
+        var book = League.SecondCareers;
+        if (book.People.Count == 0) return;
+        var mine = new List<string>();
+        var others = new List<(double Score, string Line)>();
+        foreach (var sc in book.People.Where(x => x.Job != null))
+        {
+            string who = SecondCareers.Who(sc);
+            double score = League.Careers.TryGetValue(sc.PlayerId, out var c) ? c.HallScore : 0;
+            if (sc.Job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)
+            {
+                string role = Staff.RoleName(st.Role, CollegeWords).ToLower();
+                if (st.TeamId is { } tid && tid != sc.ToldTeamId && FindTeam(tid) is { } t)
+                {
+                    sc.ToldTeamId = tid;
+                    bool ours = Employed && t == HumanTeam;
+                    string line = ours ? $"{who} joins your staff as {Article(role)} {role}." : $"{who} joins {t.TheFullName} as {Article(role)} {role}.";
+                    if (ours || sc.IsYours) mine.Add(line); else others.Add((score, line));
+                }
+                else if (st.TeamId == null && sc.IsYours && !sc.ToldOnMarket && Employed)
+                {
+                    sc.ToldOnMarket = true;
+                    mine.Add($"{who} wants to coach: he's on the staff market as {Article(role)} {role} (Staff & Training).");
+                }
+            }
+            else if (sc.Job == "head coach" && sc.ToldTeamId == null)
+            {
+                if (BenchOf(sc.Name) is { } bench)
+                {
+                    sc.ToldTeamId = bench.Id;
+                    string line = $"{who} is the new head coach of {(Employed && bench == HumanTeam ? "your " + (InCollege ? "program" : "club") : bench.TheFullName)}.";
+                    if (sc.IsYours) mine.Add(line); else others.Add((score, line));
+                }
+                else if (!Job.Vacancies.Any(v => v.NextCoach == sc.Name)) { sc.Job = null; sc.Role = ""; } // never took the bench
+            }
+        }
+        var lines = mine.Concat(others.OrderByDescending(x => x.Score).Take(SecondCareerNewsMax).Select(x => x.Line)).ToList();
+        if (lines.Count == 0) return;
+        Post("Former players in new jobs", string.Join("\n\n", lines), "News");
+    }
+
+    public const int SecondCareerNewsMax = 5;
+
+    private static string Article(string word) => word.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an" : "a";
+}

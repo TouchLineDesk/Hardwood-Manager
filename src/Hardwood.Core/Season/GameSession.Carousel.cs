@@ -77,7 +77,8 @@ public sealed partial class GameSession
     internal string FreshCoachName(Rng rng)
     {
         var taken = AllBenchNames();
-        return Board.NewCoachName(rng, taken.Contains);
+        // W4 (run 243): the name is drawn as before (so the stream runs as it did); a former player may take the bench instead.
+        return BenchName(Board.NewCoachName(rng, taken.Contains), taken.Contains);
     }
 
     /// <summary>Every head coach's name on a bench now (college and pro), for H203's uniqueness.</summary>
@@ -176,6 +177,7 @@ public sealed partial class GameSession
             // A new name: not the coach he replaces, and not one already on another bench (the name lists are short).
             // H203 (run 200): the name lists are long now, and a name already on any bench (college or pro) isn't used.
             string successor = Board.NewCoachName(rng, n => n == old || benches.Contains(n));
+            successor = BenchName(successor, n => n == old || benches.Contains(n)); // W4 (run 243): a former player, sometimes
             bool open = Employed ? OpenWhileEmployed(t, successor) : OpenWhileOut(t, successor, old);
             int? from = null;
             BenchCoach? hiredFrom = null;

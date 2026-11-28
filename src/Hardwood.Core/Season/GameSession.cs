@@ -1392,7 +1392,9 @@ public sealed partial class GameSession
         Phase = SessionPhase.Offseason;
         MarkFacilityDecider();
         Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments };
+        int firstNewStaff = League.NextStaffId;
         Offseason.Begin();
+        SecondCareersSummer(Offseason.Season + 1, firstNewStaff); // W4 (run 243): retirees join the book; some new staff candidates are former players
         _summerNotes = new();
         if (Employed && Offseason.Report.StaffLeft.Count > 0)
             SummerNote($"{Count(Offseason.Report.StaffLeft.Count, "staff contract")} ran out",
@@ -1796,6 +1798,7 @@ public sealed partial class GameSession
         Midseason = null;
         BuildSeason();
         SecondGenerationSignings(); // W3 (run 231): sons who joined a team over the summer
+        SecondCareerNews(); // W4 (run 243): former players who took a job over the year
         var last = League.History.Last();
         if (InCollege && Employed) Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", CollegeSeasonWelcomeBody(), "Board"); // K26 (run 179)
         else

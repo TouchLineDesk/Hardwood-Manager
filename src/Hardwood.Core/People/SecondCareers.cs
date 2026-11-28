@@ -1,0 +1,165 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.Season;
+
+namespace Hardwood.Core.People;
+
+/// <summary>One retired player's life after playing (W4, run 243): his career as it stood when he retired, and the job he
+/// took, if any.</summary>
+public sealed class SecondCareer
+{
+    public int PlayerId { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>The summer (July year) he joined the book: the summer he retired, or the first summer this build saw him.</summary>
+    public int Retired { get; set; }
+    /// <summary>His playing career ("9 seasons, 1 title, 12.4 ppg, mostly with the Boston Celtics").</summary>
+    public string Career { get; set; } = "";
+    /// <summary>"played his last season for you" or "a Duke graduate", when he's one of yours; "" otherwise.</summary>
+    public string Yours { get; set; } = "";
+    /// <summary>Null while he has no job; "staff" (a staff post) or "head coach".</summary>
+    public string? Job { get; set; }
+    /// <summary>The staff member he became (a staff job), or null.</summary>
+    public int? StaffId { get; set; }
+    /// <summary>The job's title ("Assistant coach", "Head coach").</summary>
+    public string Role { get; set; } = "";
+    /// <summary>The summer or season (year) he took the job.</summary>
+    public int JobYear { get; set; }
+    /// <summary>The club the inbox has told you about (a staff post's club, or the bench he took); null until told.</summary>
+    public int? ToldTeamId { get; set; }
+    /// <summary>Whether the inbox has told you about the job (a market candidate who is yours is told once, unsigned).</summary>
+    public bool ToldOnMarket { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsYours => Yours.Length > 0;
+}
+
+/// <summary>Every retired player who could work in the game again (saved as JSON in meta <c>second_careers</c>; older saves
+/// start empty and fill from <see cref="League.Retired"/> the next summer).</summary>
+public sealed class SecondCareerBook
+{
+    public List<SecondCareer> People { get; set; } = new();
+    /// <summary>Summers already worked through (each summer's market is filled once).</summary>
+    public List<int> Summers { get; set; } = new();
+
+    public SecondCareer? Of(int playerId) => People.FirstOrDefault(x => x.PlayerId == playerId);
+    public SecondCareer? OfStaff(int staffId) => People.FirstOrDefault(x => x.StaffId == staffId);
+    public SecondCareer? Coach(string name) => People.FirstOrDefault(x => x.Job == "head coach" && x.Name == name);
+}
+
+/// <summary>
+/// W4 of `claude/world-stories-plan.md`, former players get new jobs. Each summer the save's retirees with a long career join
+/// a book (real players too, as FM does: a job is an event in the save like a signing, with no words put in anyone's mouth;
+/// #1267, Danny's veto).
+/// Some of them become the summer's new staff candidates (assistant, development and strength coaches and scouts, never the
+/// physio), and some later fill a head coach's bench that would have gone to an invented name. Yours come first.
+/// No random draw and no change to any rating: a staff candidate keeps the ratings, age, pay and contract the market drew for
+/// him and takes only the player's name, and only when their ages match (so every later draw runs as before); a bench takes
+/// a former player when a hash of the save's seed and the drawn name says so.
+/// </summary>
+public static class SecondCareers
+{
+    /// <summary>A career long enough to be remembered: at least this many seasons and games in this save.</summary>
+    public const int MinSeasons = 3, MinGames = 150;
+    /// <summary>At most this many staff candidates a summer are former players.</summary>
+    public const int MaxStaffPerSummer = 3;
+    /// <summary>A former player is a head coach no sooner than this many summers after he retired, and no older than <see cref="MaxCoachAge"/>.</summary>
+    public const int CoachWait = 2, MinCoachAge = 36, MaxCoachAge = 62, MaxStaffAge = 60;
+    /// <summary>The share of new head coaches (in percent) who are former players, while any are waiting.</summary>
+    public const int CoachShare = 25;
+
+    /// <summary>Can this retiree work in the game (a long enough career: a real player's counts his real past, which seeds
+    /// <see cref="League.Careers"/>; a generated player's counts this save)?</summary>
+    public static bool CanWork(League league, Player p) =>
+        league.Careers.TryGetValue(p.Id, out var c) && c.Seasons >= MinSeasons && c.Games >= MinGames;
+
+    /// <summary>A real player (his career began before the save, so only its totals are known here).</summary>
+    public static bool IsReal(Player p) => RealWorld.RealNames.IsRealPlayer(p.Name) || RealWorld.RealCareers.Players.ContainsKey(p.Name);
+
+    /// <summary>His career for the news. A real player's names no club and no titles (the save knows only his totals and
+    /// his MVPs before it began): "21 seasons, 4 MVPs, 27.1 ppg".</summary>
+    public static string CareerOf(Player p, CareerTotals c, Func<int, string?> teamName)
+    {
+        if (!IsReal(p)) return Lineage.CareerLine(c, teamName);
+        var bits = new List<string> { $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")}" };
+        if (c.Mvps > 0) bits.Add($"{c.Mvps} MVP{(c.Mvps == 1 ? "" : "s")}");
+        bits.Add($"{c.Ppg:F1} ppg");
+        return string.Join(", ", bits);
+    }
+
+    /// <summary>The roles a former player takes: not the physio (a medical job).</summary>
+    public static bool Fits(StaffRole r) => r != StaffRole.Physio;
+
+    /// <summary>New retirees join the book. <paramref name="yours"/> says how a retiree is one of yours ("" if not).</summary>
+    public static List<SecondCareer> Enrol(League league, SecondCareerBook book, int summer, Func<Player, string> yours, Func<int, string?> teamName)
+    {
+        var added = new List<SecondCareer>();
+        var known = new HashSet<int>(book.People.Select(x => x.PlayerId));
+        foreach (var p in league.Retired)
+        {
+            if (known.Contains(p.Id) || !CanWork(league, p)) continue;
+            var sc = new SecondCareer
+            {
+                PlayerId = p.Id, Name = p.Name, Retired = summer,
+                Career = CareerOf(p, league.Careers[p.Id], teamName), Yours = yours(p),
+            };
+            book.People.Add(sc);
+            added.Add(sc);
+        }
+        return added;
+    }
+
+    /// <summary>Order of the call: yours first, then the best careers, then by id (stable).</summary>
+    private static IEnumerable<SecondCareer> Queue(League league, IEnumerable<SecondCareer> people) =>
+        people.OrderByDescending(x => x.IsYours)
+              .ThenByDescending(x => league.Careers.TryGetValue(x.PlayerId, out var c) ? c.HallScore : 0)
+              .ThenBy(x => x.PlayerId);
+
+    /// <summary>
+    /// The summer's new staff candidates (<paramref name="fresh"/>, already on the market) take former players' names: a
+    /// candidate in a role that fits whose age today is the former player's age. Returns the former players placed.
+    /// </summary>
+    public static List<(SecondCareer Who, Staff Staff)> ToStaff(League league, SecondCareerBook book, IReadOnlyList<Staff> fresh,
+                                                              DateOnly today, Func<int, Player?> player)
+    {
+        var placed = new List<(SecondCareer, Staff)>();
+        var used = new HashSet<int>(book.People.Where(x => x.StaffId != null).Select(x => x.StaffId!.Value));
+        foreach (var sc in Queue(league, book.People.Where(x => x.Job == null)))
+        {
+            if (placed.Count >= MaxStaffPerSummer) break;
+            if (player(sc.PlayerId) is not { } p || p.Age(today) > MaxStaffAge) continue;
+            int age = p.Age(today);
+            var st = fresh.Where(s => !used.Contains(s.Id) && s.TeamId == null && Fits(s.Role) && s.Age(today) == age)
+                          .OrderBy(s => s.Id).FirstOrDefault();
+            if (st == null) continue;
+            st.FirstName = p.FirstName; st.LastName = p.LastName;
+            sc.Job = "staff"; sc.StaffId = st.Id; sc.Role = Staff.RoleName(st.Role); sc.JobYear = today.Year;
+            used.Add(st.Id);
+            placed.Add((sc, st));
+        }
+        return placed;
+    }
+
+    /// <summary>
+    /// A bench about to go to <paramref name="drawn"/> (an invented name) goes to a former player instead when the hash says
+    /// so and one is waiting (retired <see cref="CoachWait"/>+ summers ago, aged 36–62, not on a bench or a staff). Returns
+    /// him, already marked as a head coach, or null.
+    /// </summary>
+    public static SecondCareer? ForBench(League league, SecondCareerBook book, string drawn, ulong seed, DateOnly today,
+                                         Func<int, Player?> player, Func<string, bool> taken)
+    {
+        if (book.People.Count == 0) return null;
+        if (MediaCast.Hash($"{seed}:w4:{today.Year}:{drawn}") % 100 >= CoachShare) return null;
+        foreach (var sc in Queue(league, book.People.Where(x => x.Job == null && x.Retired + CoachWait <= today.Year)))
+        {
+            if (player(sc.PlayerId) is not { } p || p.Age(today) is < MinCoachAge or > MaxCoachAge || taken(sc.Name)) continue;
+            sc.Job = "head coach"; sc.Role = "Head coach"; sc.JobYear = today.Year;
+            return sc;
+        }
+        return null;
+    }
+
+    /// <summary>"Marcus Bell (9 seasons, 12.4 ppg, mostly with the Boston Celtics; he played his last season for you)".</summary>
+    public static string Who(SecondCareer sc) => $"{sc.Name} ({sc.Career}{(sc.IsYours ? "; " + sc.Yours : "")})";
+
+    /// <summary>The short line on a staff card: "Former player · 9 seasons" or "Former player · played for you".</summary>
+    public static string CardLine(SecondCareer sc) =>
+        "Former player · " + (sc.IsYours ? sc.Yours.StartsWith("he played") ? "played for you" : sc.Yours : sc.Career.Split(',')[0]);
+}
