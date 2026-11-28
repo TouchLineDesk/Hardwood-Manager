@@ -19,6 +19,7 @@ on:
       - "tools/Voice/**"
       - "src/Hardwood.Voice/**"
       - "src/Hardwood.Core/Presentation/SpeechText.cs"
+      - "src/Hardwood.Core/Presentation/SpeechNames.cs"
       - "src/Hardwood.Core/Season/StudioVoiceCast.cs"
       - ".github/workflows/voice-pack.yml"
 

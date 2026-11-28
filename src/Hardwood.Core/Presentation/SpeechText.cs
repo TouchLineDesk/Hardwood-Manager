@@ -6,28 +6,68 @@ namespace Hardwood.Core.Presentation;
 
 /// <summary>Words a broadcaster would say for a name or abbreviation on screen (run 239, V1 of
 /// <c>claude/studio-voice-plan.md</c>): team abbreviations to club names, initials to full names, and respellings for
-/// names the voice gets wrong. Applied first, longest key first, on whole words only, case-sensitive.</summary>
+/// names the voice gets wrong. Applied first, longest key first, on whole words only, case-sensitive. Run 242 (V3):
+/// a name can also be given its exact sound (<see cref="AddSound"/>, misaki's phonemes), which the voice pack reads as
+/// misaki's own <c>[word](/phonemes/)</c> markup; the lexicon's patterns are built once and kept.</summary>
 public sealed class SpeechLexicon
 {
     private readonly Dictionary<string, string> _say = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _sound = new(StringComparer.Ordinal);
+    private Regex? _sayPattern, _soundPattern;
 
     public static readonly SpeechLexicon Empty = new();
 
     public SpeechLexicon Add(string onScreen, string said)
     {
-        if (!string.IsNullOrWhiteSpace(onScreen)) _say[onScreen.Trim()] = said;
+        if (!string.IsNullOrWhiteSpace(onScreen)) { _say[onScreen.Trim()] = said; _sayPattern = null; }
+        return this;
+    }
+
+    /// <summary>The exact sound of <paramref name="onScreen"/> in misaki's American phonemes ("Jokić" →
+    /// "jˈOkɪʧ"). The same word without its accents gets the same sound, and so does its possessive.</summary>
+    public SpeechLexicon AddSound(string onScreen, string phonemes)
+    {
+        var key = onScreen?.Trim() ?? "";
+        if (key == "" || string.IsNullOrWhiteSpace(phonemes) || phonemes.IndexOfAny(new[] { '/', '[', ']', '(', ')' }) >= 0) return this;
+        _sound[key] = phonemes.Trim();
+        if (SpeechText.Fold(key) is var plain && plain != key) _sound.TryAdd(plain, phonemes.Trim());
+        _soundPattern = null;
+        return this;
+    }
+
+    /// <summary>Every entry of <paramref name="other"/> as well (this lexicon's own entries win).</summary>
+    public SpeechLexicon With(SpeechLexicon other)
+    {
+        foreach (var (k, v) in other._say) if (_say.TryAdd(k, v)) _sayPattern = null;
+        foreach (var (k, v) in other._sound) if (_sound.TryAdd(k, v)) _soundPattern = null;
         return this;
     }
 
     public IReadOnlyDictionary<string, string> Entries => _say;
+    public IReadOnlyDictionary<string, string> Sounds => _sound;
+
+    /// <summary>The respellings as one pattern (longest first, whole words only), or null with none.</summary>
+    public Regex? SayPattern => _say.Count == 0 ? null : _sayPattern ??= Alternation(_say.Keys, possessive: false);
+    /// <summary>The sounds as one pattern; group 2 is a possessive "'s" or a plural possessive's "'".</summary>
+    public Regex? SoundPattern => _sound.Count == 0 ? null : _soundPattern ??= Alternation(_sound.Keys, possessive: true);
+
+    private static Regex Alternation(IEnumerable<string> keys, bool possessive)
+    {
+        var body = string.Join("|", keys.OrderByDescending(k => k.Length).ThenBy(k => k, StringComparer.Ordinal).Select(Regex.Escape));
+        return new Regex($@"(?<![\w])({body}){(possessive ? "('s|')?" : "()")}(?![\w])", RegexOptions.CultureInvariant);
+    }
 }
 
 /// <summary>Turns what a studio-show line shows on screen into what a broadcaster would say, for the voice pack's
 /// text-to-speech (run 239, V1). Pure text: no audio, no RNG, nothing saved. "16-14" → "sixteen and fourteen" (a
 /// record) or "sixteen to fourteen" (after "leads", "won", …), "$41.25M" → "forty-one point two five million
-/// dollars", "3P%" → "three-point percentage", "Q3 4:12" → "third quarter, four-twelve left".</summary>
+/// dollars", "3P%" → "three-point percentage", "Q3 4:12" → "third quarter, four-twelve left". Run 242 (V3): every
+/// pattern is compiled once; a year-like number before a counting word ("1985 fans") is a number, not a year; names
+/// with a sound in the lexicon go to the voice as misaki's <c>[name](/phonemes/)</c>.</summary>
 public static class SpeechText
 {
+    private const RegexOptions Fast = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+
     /// <summary>Stat and screen abbreviations, matched as whole tokens (case-sensitive).</summary>
     private static readonly (string Token, string Said)[] Abbreviations =
     {
@@ -42,6 +82,13 @@ public static class SpeechText
         ("St.", "Saint"), ("Mt.", "Mount"), ("approx.", "about"),
     };
 
+    private static readonly Dictionary<string, string> AbbreviationSaid = Abbreviations.ToDictionary(a => a.Token, a => a.Said, StringComparer.Ordinal);
+
+    /// <summary>All the abbreviations as one pattern. Alternation tries them in the list's order at each place, as the
+    /// one-by-one pass did ("3P%" before "3P", "vs." before "vs").</summary>
+    private static readonly Regex AbbreviationPattern =
+        new($@"(?<![\w%])({string.Join("|", Abbreviations.Select(a => Regex.Escape(a.Token)))})(?![\w%])", Fast);
+
     /// <summary>Words after which "X-Y" is a score ("leads 16-14" → "sixteen to fourteen"), not a record.</summary>
     private static readonly HashSet<string> ScoreWords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -49,6 +96,36 @@ public static class SpeechText
         "beat", "beats", "lost", "lose", "loses", "final", "score", "scored", "by", "edged",
         "ahead", "behind", "halftime", "tied", "series",
     };
+
+    /// <summary>Counting words: a year-like number before one of these is a count ("1985 fans" → "one thousand nine
+    /// hundred eighty-five fans"), never a year (V3, the review's Low from run 239).</summary>
+    private const string CountWords = "fans|people|spectators|seats|tickets|students|points|rebounds|assists|steals|blocks|"
+        + "minutes|games|wins|losses|players|miles|dollars|votes|yards|feet|pounds|times|shots|threes|attempts|members|homes";
+
+    private static readonly Regex ClockWithPeriod = new(@"\b(Q[1-4]|H[12]|[2-9]?OT)\s+([0-9]{1,2}):([0-9]{2})(?:\.[0-9])?\b", Fast);
+    private static readonly Regex PeriodAlone = new(@"\b(Q[1-4]|H[12]|[2-9]?OT)\b", Fast);
+    private static readonly Regex ClockAlone = new(@"(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?![0-9:])", Fast);
+    private static readonly Regex MoneyShort = new(@"\$([0-9]+(?:\.[0-9]+)?)\s?([KMB])\b", Fast);
+    private static readonly Regex MoneyLong = new(@"\$([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{2}))?(?![0-9])", Fast);
+    private static readonly Regex NumberSign = new(@"\bNo\.\s?(?=[0-9])", Fast);
+    private static readonly Regex Hash = new(@"#([0-9]+)", Fast);
+    private static readonly Regex SeasonSpan = new(@"\b((?:19|20)[0-9]{2})-([0-9]{2})\b", Fast);
+    private static readonly Regex Height = new(@"\b([4-7])'([0-9]{1,2})""", Fast);
+    private static readonly Regex Record = new(@"(?<![\w.\-])([0-9]{1,3})-([0-9]{1,3})(?![\w\-]|\.[0-9])", Fast);
+    private static readonly Regex LastWord = new(@"([\w']+)\W*$", Fast);
+    private static readonly Regex OrdinalNumber = new(@"\b([0-9]+)(?:st|nd|rd|th)\b", Fast);
+    private static readonly Regex Percent = new(@"([0-9]+(?:\.[0-9]+)?)\s?%", Fast);
+    private static readonly Regex ShootingAverage = new(@"(?<![\w.])\.([0-9]{3})\b", Fast);
+    private static readonly Regex Plus = new(@"(?<![\w])\+([0-9]+(?:\.[0-9]+)?)", Fast);
+    private static readonly Regex Minus = new(@"(?<=^|[\s(])-([0-9]+(?:\.[0-9]+)?)", Fast);
+    private static readonly Regex YearNumber = new(@"(?<![0-9,.$])\b((?:19[5-9]|20[0-9])[0-9])\b(?![,.][0-9])(?!\s+(?:" + CountWords + @")\b)", Fast | RegexOptions.IgnoreCase);
+    private static readonly Regex Grouped = new(@"\b[0-9]{1,3}(?:,[0-9]{3})+\b", Fast);
+    private static readonly Regex DecimalNumber = new(@"\b[0-9]+\.[0-9]+\b", Fast);
+    private static readonly Regex WholeNumber = new(@"\b[0-9]+\b", Fast);
+    private static readonly Regex Spaces = new(@"\s+", Fast);
+    private static readonly Regex SpaceBeforePunctuation = new(@"\s+([,.!?;:])", Fast);
+    private static readonly Regex Sentence = new(@"[^.!?;]+[.!?;]*\s*", Fast);
+    private static readonly Regex Held = new("([a-z]+)", Fast);
 
     private static readonly string[] Ones =
     {
@@ -65,20 +142,35 @@ public static class SpeechText
         var s = onScreen.Replace('’', '\'').Replace('−', '-').Replace('–', '-');
 
         // 1. The lexicon (club abbreviations, initials, respellings), longest first, whole words only.
-        if (lexicon is { Entries.Count: > 0 })
-            foreach (var (key, said) in lexicon.Entries.OrderByDescending(e => e.Key.Length).ThenBy(e => e.Key, StringComparer.Ordinal))
-                s = Regex.Replace(s, $@"(?<![\w]){Regex.Escape(key)}(?![\w])", said.Replace("$", "$$"));
+        if (lexicon?.SayPattern is { } sayPattern)
+            s = sayPattern.Replace(s, m =>
+            {
+                // One step of chaining (review, run 242): "PHI" → "76ers" → "Seventy-Sixers".
+                var said = lexicon.Entries[m.Groups[1].Value];
+                return said != m.Groups[1].Value && lexicon.Entries.TryGetValue(said, out var again) ? again : said;
+            });
+
+        // 1b. Names with an exact sound (V3) are held aside until the end, so nothing below touches the phonemes.
+        var held = new List<string>();
+        if (lexicon?.SoundPattern is { } soundPattern)
+            s = soundPattern.Replace(s, m =>
+            {
+                var word = m.Groups[1].Value;
+                // "'s" adds the possessive's sound; a plural possessive's lone "'" (the Celtics' bench) adds none.
+                var sound = lexicon.Sounds[word] + (m.Groups[2].Value == "'s" ? PossessiveSound(lexicon.Sounds[word]) : "");
+                held.Add($"[{word}{m.Groups[2].Value}](/{sound}/)");
+                return "" + Letters(held.Count - 1) + "";
+            });
 
         // 2. The game clock with its period: "Q3 4:12" → "third quarter, four-twelve left".
-        s = Regex.Replace(s, @"\b(Q[1-4]|H[12]|[2-9]?OT)\s+([0-9]{1,2}):([0-9]{2})(?:\.[0-9])?\b",
-            m => $"{Period(m.Groups[1].Value)}, {Clock(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value))} left");
-        s = Regex.Replace(s, @"\b(Q[1-4]|H[12]|[2-9]?OT)\b", m => Period(m.Groups[1].Value));
-        s = Regex.Replace(s, @"(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?![0-9:])", m => Clock(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)));
+        s = ClockWithPeriod.Replace(s, m => $"{Period(m.Groups[1].Value)}, {Clock(int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value))} left");
+        s = PeriodAlone.Replace(s, m => Period(m.Groups[1].Value));
+        s = ClockAlone.Replace(s, m => Clock(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)));
 
         // 3. Money: "$41.25M" → "forty-one point two five million dollars"; "$1,234" → "one thousand … dollars".
-        s = Regex.Replace(s, @"\$([0-9]+(?:\.[0-9]+)?)\s?([KMB])\b", m =>
+        s = MoneyShort.Replace(s, m =>
             $"{Decimal(m.Groups[1].Value)} {m.Groups[2].Value switch { "K" => "thousand", "M" => "million", _ => "billion" }} dollars");
-        s = Regex.Replace(s, @"\$([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{2}))?(?![0-9])", m =>
+        s = MoneyLong.Replace(s, m =>
         {
             var dollars = Number(m.Groups[1].Value);
             var cents = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
@@ -86,44 +178,68 @@ public static class SpeechText
         });
 
         // 4. Abbreviations, whole tokens only.
-        foreach (var (token, said) in Abbreviations)
-            s = Regex.Replace(s, $@"(?<![\w%]){Regex.Escape(token)}(?![\w%])", said);
-        s = Regex.Replace(s, @"\bNo\.\s?(?=[0-9])", "number ");
-        s = Regex.Replace(s, @"#([0-9]+)", m => $"number {Number(m.Groups[1].Value)}");
+        s = AbbreviationPattern.Replace(s, m => AbbreviationSaid[m.Groups[1].Value]);
+        s = NumberSign.Replace(s, "number ");
+        s = Hash.Replace(s, m => $"number {Number(m.Groups[1].Value)}");
         s = s.Replace(" @ ", " at ").Replace(" & ", " and ");
 
         // 5. Seasons and heights before the records: "2026-27" → "twenty twenty-six, twenty-seven"; 6'8" → "six-eight".
-        s = Regex.Replace(s, @"\b((?:19|20)[0-9]{2})-([0-9]{2})\b", m => Season(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)));
-        s = Regex.Replace(s, @"\b([4-7])'([0-9]{1,2})""", m => $"{Ones[int.Parse(m.Groups[1].Value)]}-{Cardinal(int.Parse(m.Groups[2].Value))}");
+        s = SeasonSpan.Replace(s, m => Season(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)));
+        s = Height.Replace(s, m => $"{Ones[int.Parse(m.Groups[1].Value)]}-{Cardinal(int.Parse(m.Groups[2].Value))}");
 
         // 6. Records and scores: "17-15" → "seventeen and fifteen"; after a score word, "seventeen to fifteen".
-        s = Regex.Replace(s, @"(?<![\w.\-])([0-9]{1,3})-([0-9]{1,3})(?![\w\-]|\.[0-9])", m =>
+        var text = s;
+        s = Record.Replace(s, m =>
         {
-            var before = s[..m.Index].TrimEnd();
-            var lastWord = Regex.Match(before, @"([\w']+)\W*$").Groups[1].Value;
+            var lastWord = LastWord.Match(text[..m.Index].TrimEnd()).Groups[1].Value;
             var joiner = ScoreWords.Contains(lastWord) ? "to" : "and";
             return $"{Cardinal(int.Parse(m.Groups[1].Value))} {joiner} {Cardinal(int.Parse(m.Groups[2].Value))}";
         });
 
         // 7. Ordinals, percentages, shooting averages, signs.
-        s = Regex.Replace(s, @"\b([0-9]+)(?:st|nd|rd|th)\b", m => m.Groups[1].Value.Length > 15 ? Number(m.Groups[1].Value) : Ordinal(long.Parse(m.Groups[1].Value)));
-        s = Regex.Replace(s, @"([0-9]+(?:\.[0-9]+)?)\s?%", m => $"{Decimal(m.Groups[1].Value)} percent");
-        s = Regex.Replace(s, @"(?<![\w.])\.([0-9]{3})\b", m => Average(m.Groups[1].Value));
-        s = Regex.Replace(s, @"(?<![\w])\+([0-9]+(?:\.[0-9]+)?)", m => $"plus {Decimal(m.Groups[1].Value)}");
-        s = Regex.Replace(s, @"(?<=^|[\s(])-([0-9]+(?:\.[0-9]+)?)", m => $"minus {Decimal(m.Groups[1].Value)}");
+        s = OrdinalNumber.Replace(s, m => m.Groups[1].Value.Length > 15 ? Number(m.Groups[1].Value) : Ordinal(long.Parse(m.Groups[1].Value)));
+        s = Percent.Replace(s, m => $"{Decimal(m.Groups[1].Value)} percent");
+        s = ShootingAverage.Replace(s, m => Average(m.Groups[1].Value));
+        s = Plus.Replace(s, m => $"plus {Decimal(m.Groups[1].Value)}");
+        s = Minus.Replace(s, m => $"minus {Decimal(m.Groups[1].Value)}");
 
-        // 8. Years, then every other number.
-        s = Regex.Replace(s, @"(?<![0-9,.$])\b((?:19[5-9]|20[0-9])[0-9])\b(?![,.][0-9])", m => Year(int.Parse(m.Groups[1].Value)));
-        s = Regex.Replace(s, @"\b[0-9]{1,3}(?:,[0-9]{3})+\b", m => Number(m.Value));
-        s = Regex.Replace(s, @"\b[0-9]+\.[0-9]+\b", m => Decimal(m.Value));
-        s = Regex.Replace(s, @"\b[0-9]+\b", m => Number(m.Value));
+        // 8. Years (not before a counting word), then every other number.
+        s = YearNumber.Replace(s, m => Year(int.Parse(m.Groups[1].Value)));
+        s = Grouped.Replace(s, m => Number(m.Value));
+        s = DecimalNumber.Replace(s, m => Decimal(m.Value));
+        s = WholeNumber.Replace(s, m => Number(m.Value));
 
         // 9. Screen punctuation to pauses.
         s = s.Replace(" · ", ", ").Replace("·", ", ").Replace(" | ", ", ").Replace(" / ", " or ");
-        s = Regex.Replace(s, @"\s+", " ").Trim();
-        s = Regex.Replace(s, @"\s+([,.!?;:])", "$1");
+        s = Spaces.Replace(s, " ").Trim();
+        s = SpaceBeforePunctuation.Replace(s, "$1");
+
+        // 10. The held names go back, as misaki's markup.
+        if (held.Count > 0) s = Held.Replace(s, m => held[Index(m.Groups[1].Value)]);
         return s;
     }
+
+    /// <summary>A word without its accents ("Jokić" → "Jokic", "Şengün" → "Sengun").</summary>
+    public static string Fold(string word)
+    {
+        var d = word.Normalize(NormalizationForm.FormD);
+        var b = new StringBuilder(d.Length);
+        foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
+        return b.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>The possessive's sound after <paramref name="sound"/>: "ɪz" after a hiss, "s" after a voiceless stop,
+    /// else "z".</summary>
+    private static string PossessiveSound(string sound)
+    {
+        var last = sound.TrimEnd('ˈ', 'ˌ', 'ᵊ').LastOrDefault();
+        if (sound.EndsWith("ts") || "szʃʒʧʤ".Contains(last)) return "ɪz";
+        return "ptkfθ".Contains(last) ? "s" : "z";
+    }
+
+    // A held name's place as letters only, so no step above (numbers, abbreviations) can touch it.
+    private static string Letters(int i) { var s = ""; do { s = (char)('a' + i % 26) + s; i /= 26; } while (i > 0); return s; }
+    private static int Index(string letters) => letters.Aggregate(0, (n, c) => n * 26 + (c - 'a'));
 
     /// <summary>A whole number in words: 41 → "forty-one", 1234 → "one thousand two hundred thirty-four".</summary>
     public static string Cardinal(long n)
@@ -222,7 +338,7 @@ public static class SpeechText
     {
         var pieces = new List<string>();
         var current = new StringBuilder();
-        foreach (Match m in Regex.Matches(said, @"[^.!?;]+[.!?;]*\s*"))
+        foreach (Match m in Sentence.Matches(said))
         {
             var sentence = m.Value;
             if (current.Length > 0 && current.Length + sentence.Length > maxChars) { pieces.Add(current.ToString().Trim()); current.Clear(); }

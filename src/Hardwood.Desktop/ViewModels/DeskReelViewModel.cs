@@ -23,7 +23,8 @@ public sealed record DeskRowView(string Label, string Away, string Home, IBrush 
 /// the big screen, with the speaker's line in a bubble. Next, Autorun and Skip to the end, as on the Selection Show.
 /// Run 241 (V2 of the voice plan): with the voice pack installed each beat's line is also spoken in its speaker's
 /// voice (<see cref="StudioVoiceCast"/>), made ahead in the background; Autorun waits for the voice, and Skip,
-/// Continue and leaving the show stop it at once. Without the pack nothing changes.
+/// Continue and leaving the show stop it at once. Without the pack nothing changes. Run 242 (V3): names from the
+/// pronunciation list (<see cref="SpeechNames"/>), each voice's own pace, and a longer pause when the speaker changes.
 /// </summary>
 public sealed partial class DeskReelViewModel : ObservableObject
 {
@@ -41,8 +42,11 @@ public sealed partial class DeskReelViewModel : ObservableObject
     private bool _quiet;
     private bool _left;
 
-    /// <summary>Autorun with a voice: the next beat comes this long after the line has been spoken.</summary>
-    public static readonly TimeSpan SpokenGap = TimeSpan.FromSeconds(0.6);
+    /// <summary>Autorun with a voice: the next beat comes this long after the line has been spoken when the same
+    /// person speaks next (V3, run 242)...</summary>
+    public static readonly TimeSpan SameSpeakerGap = TimeSpan.FromSeconds(0.45);
+    /// <summary>...and this long when someone else takes the next line, a beat for the hand-off.</summary>
+    public static readonly TimeSpan NewSpeakerGap = TimeSpan.FromSeconds(0.9);
     /// <summary>Autorun: a beat with no line (or no voice) stays up this long.</summary>
     public static readonly TimeSpan BeatTime = TimeSpan.FromSeconds(3.5);
 
@@ -68,10 +72,11 @@ public sealed partial class DeskReelViewModel : ObservableObject
     /// <summary>What the speaker says for a line, and in which voice.</summary>
     public (string Said, string Voice) Spoken(StudioLine line) => (SpeechText.Say(line.Text, _lexicon), StudioVoiceCast.For(line.Speaker));
 
-    /// <summary>Tonight's clubs by their abbreviations ("BOS" is said "Celtics").</summary>
+    /// <summary>Tonight's clubs by their abbreviations ("BOS" is said "Celtics"), on top of the pronunciation list
+    /// (<see cref="SpeechNames"/>, V3).</summary>
     public static SpeechLexicon Lexicon(Team away, Team home)
     {
-        var lex = new SpeechLexicon();
+        var lex = SpeechNames.Lexicon();
         foreach (var t in new[] { away, home }) if (t.Abbreviation != "" && t.Name != "") lex.Add(t.Abbreviation, t.Name);
         return lex;
     }
@@ -98,11 +103,21 @@ public sealed partial class DeskReelViewModel : ObservableObject
         if (_speech != null)
         {
             if (_speech.Busy) { _quietAt = now; return; }
-            if (now - _quietAt < SpokenGap) return;
-            if (now - _beatAt < (Current.Line != null ? SpokenGap : BeatTime)) return;
+            var gap = GapAfter(Index);
+            if (now - _quietAt < gap) return;
+            if (now - _beatAt < (Current.Line != null ? gap : BeatTime)) return;
             _quietAt = now;
         }
         if (CanNext) { Next(); _beatAt = now; } else StopAutorun();
+    }
+
+    /// <summary>The pause after beat <paramref name="index"/>'s line before the next one (V3): longer when the next line
+    /// is someone else's.</summary>
+    public TimeSpan GapAfter(int index)
+    {
+        var here = index >= 0 && index < Beats.Count ? Beats[index].Line?.Speaker : null;
+        var next = index + 1 < Beats.Count ? Beats[index + 1].Line?.Speaker : null;
+        return here != null && next != null && (here.Key, here.Name) != (next.Key, next.Name) ? NewSpeakerGap : SameSpeakerGap;
     }
 
     /// <summary>Stop the voice at once (Skip, Continue, the desk put away). The text stays where it is.</summary>

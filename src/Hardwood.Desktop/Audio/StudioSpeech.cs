@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using Hardwood.Core.Season;
 using NAudio.Wave;
 
 namespace Hardwood.Desktop.Audio;
@@ -206,6 +207,8 @@ public sealed class PackSpeech : IStudioSpeech
 
     private float[] Made(string said, string voice, float speed)
     {
+        // V3 (run 242): each voice has its own pace on top of the one chosen in Settings.
+        speed *= StudioVoiceCast.Pace(voice);
         var key = Key(said, voice, speed);
         if (_made.TryGetValue(key, out var clip)) return clip;
         clip = _make(said, voice, speed);
