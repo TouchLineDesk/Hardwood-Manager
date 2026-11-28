@@ -191,7 +191,7 @@ public class Run243SecondCareersTests
                 var m = Assert.Single(msg);
                 _out.WriteLine(m.Body);
                 Assert.All(hiredAway, x => Assert.Contains(x.Name, m.Body));
-                Assert.All(hiredAway, x => Assert.StartsWith("After playing:", back.SecondCareerLine(retirees.First(p => p.Id == x.PlayerId))));
+                Assert.All(hiredAway, x => Assert.StartsWith("After playing:", back.SecondCareerLine(back.League.Retired.First(p => p.Id == x.PlayerId))));
             }
             else Assert.Empty(msg);
         }
