@@ -39,6 +39,7 @@ public sealed partial class DeskReelViewModel : ObservableObject
     private readonly float _speed;
     private DateTime _beatAt = DateTime.UtcNow, _quietAt = DateTime.UtcNow;
     private bool _quiet;
+    private bool _left;
 
     /// <summary>Autorun with a voice: the next beat comes this long after the line has been spoken.</summary>
     public static readonly TimeSpan SpokenGap = TimeSpan.FromSeconds(0.6);
@@ -78,7 +79,7 @@ public sealed partial class DeskReelViewModel : ObservableObject
     private void SpeakCurrent()
     {
         _beatAt = DateTime.UtcNow;
-        if (_speech == null) return;
+        if (_speech == null || _left) return;
         if (Current.Line is { } line) { var (said, voice) = Spoken(line); _speech.Say(said, voice, _speed); }
         else _speech.Stop();
     }
@@ -106,6 +107,12 @@ public sealed partial class DeskReelViewModel : ObservableObject
 
     /// <summary>Stop the voice at once (Skip, Continue, the desk put away). The text stays where it is.</summary>
     public void Silence() => _speech?.Stop();
+
+    /// <summary>The show's page has gone (review, run 241): Autorun stops and the voice stays quiet until a button on
+    /// this reel is pressed again.</summary>
+    public void Leave() { _left = true; StopAutorun(); Silence(); }
+    /// <summary>The reel was left (<see cref="Leave"/>) and hasn't been touched since.</summary>
+    public bool Left => _left;
 
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
     private static readonly IBrush Plain = B("#E6EDF3"), Good = B("#3FB950"), None = B("#00000000"), KeyFill = B("#33F0A33A");
@@ -139,8 +146,8 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public string AutorunText => Autorunning ? "Stop" : "Autorun";
     partial void OnAutorunningChanged(bool value) => OnPropertyChanged(nameof(AutorunText));
 
-    [RelayCommand] public void Next() { if (CanNext) Index++; }
-    [RelayCommand] public void Back() { if (Index > 0) Index--; }
+    [RelayCommand] public void Next() { _left = false; if (CanNext) Index++; }
+    [RelayCommand] public void Back() { _left = false; if (Index > 0) Index--; }
     [RelayCommand]
     public void SkipToEnd()
     {
@@ -153,6 +160,7 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public void Autorun()
     {
         if (Autorunning) { StopAutorun(); return; }
+        _left = false;
         if (!CanNext) Index = 0;
         Autorunning = true; _quietAt = DateTime.UtcNow; _timer.Start();
     }

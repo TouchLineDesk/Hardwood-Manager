@@ -50,6 +50,9 @@ public static class StudioSpeech
     {
         if (Override != null) return AppSettings.Current.StudioVoices ? Override() : null;
         if (!AppSettings.Current.StudioVoices) return null;
+        // Review (run 241): never wait on the UI thread for the pack's check; a show that opens before it's done
+        // stays text only.
+        if (!_loaded.IsValueCreated) { Warm(); return null; }
         var s = _loaded.Value.Speech;
         if (s != null) s.Volume = AppSettings.Current.StudioVoiceVolume;
         return s;
@@ -70,7 +73,11 @@ public static class StudioSpeech
     public static Task<string> StatusAsync() => Task.Run(() => { try { return Status; } catch (Exception e) { return e.Message; } });
 
     /// <summary>Starts the pack's check and load in the background at start-up, so the first show doesn't wait for it.</summary>
-    public static void Warm() => Task.Run(() => { try { _ = _loaded.Value; } catch (Exception) { } });
+    public static void Warm()
+    {
+        if (!AppSettings.Current.StudioVoices || _loaded.IsValueCreated) return;
+        Task.Run(() => { try { _ = _loaded.Value; } catch (Exception) { } });
+    }
 
     /// <summary>Stop any line playing (the shell calls this whenever the page changes).</summary>
     public static void StopAll()
@@ -252,6 +259,9 @@ public sealed class PackSpeech : IStudioSpeech
                 if (_out == null || clip.Length == 0) { _busy = false; return; }
                 _out.Play(clip, Math.Clamp(Volume, 0, 1), () => { lock (_gate) if (ticket == _sayTicket) _busy = false; });
             }
+            // Review (run 241): if the device stops mid-line (unplugged, a driver error) the end never comes; never let
+            // Autorun wait past the line's own length.
+            _ = Task.Delay(TimeSpan.FromSeconds(clip.Length / 24000.0 + 2)).ContinueWith(_ => { lock (_gate) if (ticket == _sayTicket) _busy = false; });
         });
     }
 

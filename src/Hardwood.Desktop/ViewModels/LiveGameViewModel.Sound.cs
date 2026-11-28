@@ -31,6 +31,7 @@ public sealed partial class LiveGameViewModel
         a.Volume = AppSettings.Current.SoundVolume;
         a.Muted = !AppSettings.Current.SoundOn;
         a.Suspended = _minimised;
+        a.Duck(CrowdDucked);   // run 241: a speaking desk already up when the sound opens
         // Fight songs A (run 161): a college home side brings its band. The song renders off the UI thread (about a
         // second the first time; then it's kept for the session) and joins in when it's ready.
         if (BandFor() is { } band)
@@ -106,6 +107,7 @@ public sealed partial class LiveGameViewModel
         // Review (run 153): leaving mid-game (the main menu) left the frame timer running, and the next frame reopened the
         // device. Stop the timer and never reopen.
         _timer.Stop(); Running = false;
+        HalftimeReel?.Leave();   // review, run 241: the desk's voice goes with the page
         _audioReleased = true;
         _audio?.Dispose();
         _audio = new SilentAudio();

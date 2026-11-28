@@ -149,6 +149,24 @@ public class Run241StudioVoicesTests
         Assert.False(rec.Busy);
     }
 
+    [AvaloniaFact]
+    public void A_show_left_with_autorun_on_stays_quiet()
+    {
+        var rec = new Recorder();
+        var reel = new DeskReelViewModel(Beats(), Away, Home, "Pregame", speech: rec);
+        reel.Autorun();
+        reel.Leave();   // the page changed (review, run 241)
+        Assert.False(reel.Autorunning);
+        int said = rec.Said.Count;
+        reel.Tick(DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal(0, reel.Index);
+        Assert.Equal(said, rec.Said.Count);
+        // Back on the show, a press speaks again.
+        reel.Next();
+        reel.Next();
+        Assert.Equal(said + 1, rec.Said.Count);
+    }
+
     [Fact]
     public void Pack_speech_makes_each_line_once_and_plays_only_the_newest()
     {
