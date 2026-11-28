@@ -8,7 +8,7 @@ namespace Hardwood.Core.World;
 /// unless you choose the full engine at career start. They bring every basketball country's players into the game,
 /// so national teams have real pools to pick from. Run 217 (K5): the seven strongest European leagues have their real clubs
 /// (<see cref="RealClubs"/>) and every league its real name in a real-world career; runs 218 and 219 gave the rest of the leagues
-/// theirs (the BAL keeps two made-up clubs, in Bamako and Kinshasa).
+/// theirs (the BAL keeps one made-up club, in Kinshasa; run 245).
 /// H79 (run 107): no league repeats a nickname (Munich Bavarians beside Braunschweig Lions, Busan Egis beside Daegu Pegasus,
 /// Batangas Bossing beside Manila Beermen), and Yokohama is the B-Corsairs, not the city's baseball team. Names only: the
 /// abbreviations, the club count and order stay, so seeded worlds draw the same numbers.
@@ -62,9 +62,11 @@ public static class WorldLeagues
         League(Lithuania, "Lithuanian League", "LKL", "Lithuania", new[] { "Lithuania" }, -8, 4, 0.07, -16,
             RealClubs.Lithuania,
             robins: 3, start: (9, 25), real: "Lithuanian Basketball League"),
-        League(Aba, "Adriatic League", "ABA", "", new[] { "Serbia", "Croatia", "Slovenia", "Bosnia and Herzegovina", "Montenegro", "North Macedonia" },
+        // Run 245: 20 clubs (the 18 of 2025-26 with Vienna's and Cluj's countries, and two recent members) play 38 rounds, so
+        // Saturdays and Mondays to mid-April (a round on Monday keeps clear of the EuroLeague's Tuesdays and the EuroCup's Wednesdays).
+        League(Aba, "Adriatic League", "ABA", "", new[] { "Serbia", "Croatia", "Slovenia", "Bosnia and Herzegovina", "Montenegro", "North Macedonia", "Austria", "Romania" },
             -5, 4, 0.07, -14,
-            RealClubs.Aba, start: (9, 27), real: "ABA League"),
+            RealClubs.Aba, start: (9, 27), days: new[] { DayOfWeek.Saturday, DayOfWeek.Monday }, end: (4, 13), real: "ABA League"),
         League(Germany, "German League", "BBL", "Germany", new[] { "Germany", "Austria" }, -6, 6, 0.08, -14,
             RealClubs.Germany, start: (9, 26), real: "Basketball Bundesliga"),
         League(France, "French League", "LNB", "France", new[] { "France" }, -5, 5, 0.08, -14,
