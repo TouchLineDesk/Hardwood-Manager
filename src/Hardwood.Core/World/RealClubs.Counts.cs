@@ -10,8 +10,9 @@ namespace Hardwood.Core.World;
 /// <para>Run 245 (the rest of the note): the ABA League adds the six 2025-26 clubs its slots left out (Bosna, Ilirija, Spartak
 /// Subotica, Dubai, Vienna and U-BT Cluj-Napoca), so all 18 real clubs play, beside Cibona and MZT, recent members kept in the
 /// Croatian and Macedonian slots (20 in all; with 38 rounds it plays Saturdays and Mondays to mid-April). Dubai's roster is drawn
-/// as a Serbian club's (the game has no Emirati pool; the real club is built from the region's players). VTB adds Dynamo
-/// Vladivostok, its 2026-27 newcomer (13: the twelve 2026-27 members and BC Minsk in the Belarus slot). Sources (read Nov 28,
+/// as a Serbian club's (the game has no Emirati pool; the real club is built from the region's players). VTB adds Avtodor (the
+/// club its slots left out) and Dynamo Vladivostok, its 2026-27 newcomer: 14, the twelve 2026-27 members with BC Nizhny
+/// Novgorod (2025-26) and BC Minsk (a recent member) kept in their slots, so a save's seeds still match by abbreviation. Sources (read Nov 28,
 /// 2026): the 2025-26 ABA League First Division page (venue table) and the ABA's July 2025 announcement of its 18 clubs; the
 /// VTB United League's announcement of its 2026-27 clubs (Astana's return and Dynamo Vladivostok).</para>
 /// <para>Sources (read Nov 28, 2026): English Wikipedia's 2025-26 pages for the Greek Basket League and Mykonos B.C., the
@@ -90,6 +91,7 @@ public static partial class RealClubs
         },
         [WorldLeagues.Vtb] = new[]
         {
+            A("Saratov", "Avtodor", "AVT", "Avtodor Saratov", null, 0, -1, "Russia"),
             A("Vladivostok", "Dynamo", "DVL", "Dynamo Vladivostok", "Fetisov Arena", 5500, -3, "Russia"),
         },
         [WorldLeagues.Japan] = new[]

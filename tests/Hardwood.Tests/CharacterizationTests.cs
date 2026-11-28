@@ -219,9 +219,9 @@ public class CharacterizationTests
         // With the added clubs taken out (and Argentina on its old weekends), the old pin holds exactly.
         // Run 236 (H236): re-pinned (was 98630E4249F29206). The world's round robins alternate home and away, so every league
         // abroad plays its first month with different home sides.
-        // Run 245 (the ABA League's 18, VTB's 2026-27 clubs, Stade Malien): re-pinned (was E630DFC0CB9898B4). Seven more clubs
+        // Run 245 (the ABA League's 18, VTB's 2026-27 clubs, Stade Malien): re-pinned (was E630DFC0CB9898B4). Eight more clubs
         // and the ABA's Saturday-and-Monday rounds move the first month's quick results on the shared stream.
-        Pin("career seed 2026, 30 days, no saves", "885D114556BAA1CF", Session(s));
+        Pin("career seed 2026, 30 days, no saves", "B4CE642EA546E2D3", Session(s));
     }
 
     [Fact]

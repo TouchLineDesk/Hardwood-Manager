@@ -10,7 +10,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 245 (the rest of Danny's `danny-world-leagues-nov26`): the ABA League's six left-out 2025-26 clubs (20 in all, with
 /// two recent members in the Croatian and Macedonian slots, on Saturdays and Mondays to mid-April), VTB's 2026-27 clubs
-/// (Avtodor in Nizhny Novgorod's slot, Dynamo Vladivostok added) and the BAL's Stade Malien in Bamako's made-up slot.
+/// (Avtodor and Dynamo Vladivostok added) and the BAL's Stade Malien in Bamako's made-up slot.
 /// </summary>
 public class Run245RealClubsTests
 {
@@ -40,10 +40,11 @@ public class Run245RealClubsTests
         Assert.All(aba.Season.Fixtures.SelectMany(f => new[] { (f.Date, f.HomeId), (f.Date, f.AwayId) }).GroupBy(x => x).Where(g => g.Count() > 1), g => Assert.Fail($"{g.Key} plays twice"));
 
         var vtb = world.Competitions.First(c => c.Key == WorldLeagues.Vtb);
-        Assert.Equal(13, vtb.Clubs.Count);
+        Assert.Equal(14, vtb.Clubs.Count);
         Assert.Contains(vtb.Clubs, t => t.City == "Saratov" && t.Name == "Avtodor");
         Assert.Contains(vtb.Clubs, t => t.City == "Vladivostok" && t.Name == "Dynamo");
-        Assert.DoesNotContain(vtb.Clubs, t => t.City == "Nizhny Novgorod");
+        // Review: the slotted clubs stay, so a save's Nizhny Novgorod keeps its seed (country, arena) by abbreviation.
+        Assert.Contains(vtb.Clubs, t => t.City == "Nizhny Novgorod" && RealClubs.Of(t) != null);
 
         var bal = world.Competitions.First(c => c.Key == WorldLeagues.Africa);
         Assert.Contains(bal.Clubs, t => t.City == "Bamako" && t.Name == "Stade Malien");
@@ -70,8 +71,8 @@ public class Run245RealClubsTests
             Assert.Equal(14, launch.World.Competitions.First(c => c.Key == WorldLeagues.Aba).Clubs.Count);
             var vtb = launch.World.Competitions.First(c => c.Key == WorldLeagues.Vtb).Clubs;
             Assert.Equal(12, vtb.Count);
-            // The launch fixture (v0.194) predates the real clubs, so its made-up slots are renamed: Volga's is Avtodor now.
-            Assert.Contains(vtb, t => t.City == "Saratov" && t.Name == "Avtodor");
+            // The launch fixture (v0.194) predates the real clubs, so its made-up slots are renamed, as before.
+            Assert.Contains(vtb, t => t.City == "Nizhny Novgorod" && RealClubs.Of(t) != null);
             var bal = launch.World.Competitions.First(c => c.Key == WorldLeagues.Africa).Clubs;
             Assert.Contains(bal, t => t.City == "Bamako" && t.Name == "Stade Malien");
             Assert.DoesNotContain(bal, t => t.City == "Bamako" && t.Name == "Stade");
@@ -85,7 +86,7 @@ public class Run245RealClubsTests
             s.SaveNow();
             var reloaded = GameSession.Load(path);
             Assert.Equal(20, reloaded.World.Competitions.First(c => c.Key == WorldLeagues.Aba).Clubs.Count);
-            Assert.Equal(13, reloaded.World.Competitions.First(c => c.Key == WorldLeagues.Vtb).Clubs.Count);
+            Assert.Equal(14, reloaded.World.Competitions.First(c => c.Key == WorldLeagues.Vtb).Clubs.Count);
             Assert.Equal(0, RealClubs.Rename(reloaded.World, reloaded.League.Teams));
         }
         finally

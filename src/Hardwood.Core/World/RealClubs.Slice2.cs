@@ -154,8 +154,7 @@ public static partial class RealClubs
         R("Belgrade", "Mega", "MEG", "Mega Basket", "Ranko Zeravica Sports Hall", 5000, 0, "Mega", "Belgrade Youth", "Serbia"),
     };
 
-    /// <summary>The VTB United League (12 slots: eleven of its 2026-27 members and BC Minsk, a recent member, in the Belarus slot;
-    /// run 245 adds Dynamo Vladivostok after them).</summary>
+    /// <summary>The VTB United League (12: ten of its eleven Russian clubs, and Minsk and Astana, members until recently).</summary>
     public static readonly ClubSeed[] Vtb =
     {
         R("Moscow", "CSKA", "CSK", "CSKA Moscow", "Megasport Arena", 13926, 7, "Moscow", "Army", "Russia"),
@@ -163,8 +162,7 @@ public static partial class RealClubs
         R("St. Petersburg", "Zenit", "ZEN", "Zenit St. Petersburg", "Sibur Arena", 7120, 5, "St. Petersburg", "Zenith", "Russia"),
         R("Kazan", "UNICS", "KZN", "UNICS Kazan", "Basket-Hall Kazan", 7482, 4, "Kazan", "Unicorns", "Russia"),
         R("Krasnodar", "Lokomotiv Kuban", "LOK", "Lokomotiv Kuban", "Basket-Hall Krasnodar", 7500, 3, "Krasnodar", "Kuban", "Russia"),
-        // Run 245: Nizhny Novgorod left after 2025-26; Avtodor (a 2026-27 member) takes the slot in new worlds. An older save keeps Nizhny.
-        R("Saratov", "Avtodor", "AVT", "Avtodor Saratov", null, 0, -1, "Nizhny Novgorod", "Volga", "Russia"),
+        R("Nizhny Novgorod", "Nizhny Novgorod", "NNV", "BC Nizhny Novgorod", "Trade Union Sport Palace", 5500, 1, "Nizhny Novgorod", "Volga", "Russia"),
         R("Samara", "Samara", "SMR", "BC Samara", "Ice Sports Palace", 5000, 0, "Samara", "Rockets", "Russia"),
         R("Perm", "Parma", "PRM", "Parma Perm", "Molot Sports Palace", 7000, -1, "Perm", "Parma", "Russia"),
         R("Yekaterinburg", "Uralmash", "URM", "Uralmash Yekaterinburg", "Palace of Sporting Games", 5000, 0, "Yekaterinburg", "Urals", "Russia"),
