@@ -29,6 +29,16 @@ public static class StudioVoiceCast
         _ => GuestVoice(speaker.Name),
     };
 
+    /// <summary>Each voice's own pace (run 242, V3), multiplied into the pace chosen in Settings: Showtime a touch
+    /// quicker, Vern Haskell and Reggie Banfield slower, everyone else at the voice's own speed.</summary>
+    public static float Pace(string voice) => voice switch
+    {
+        Showtime => 1.08f,
+        Haskell => 0.92f,
+        OldSchool => 0.96f,
+        _ => 1f,
+    };
+
     /// <summary>One of the four guest voices, from the name alone (the same every month he sits in, every process).</summary>
     public static string GuestVoice(string name)
     {
