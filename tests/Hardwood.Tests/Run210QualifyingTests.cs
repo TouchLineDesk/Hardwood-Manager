@@ -61,10 +61,15 @@ public class Run210QualifyingTests
         Assert.All(cycle.Groups.Values, g => Assert.InRange(g.Count, 2, 6));
         Assert.Equal(teams.Count(t => t.Rank > 0), cycle.Groups.Values.Sum(g => g.Count));
         // Review (run 210): by the cycle's last window every pairing has met exactly once at each end, so tables are even.
+        // H224 (run 244): a group too big for the cycle's two windows (five teams: ten rounds, three a window) meets once.
         var all = h.Windows.SelectMany(w => w.Games).ToList();
         foreach (var (name, codes) in cycle.Groups)
+        {
+            bool once = Qualifying.Rounds(codes).Count > Qualifying.MaxRoundsPerWindow * 2;
             foreach (var a in codes) foreach (var b in codes.Where(b => b != a))
-                Assert.Equal(1, all.Count(g => g.Round == name && g.Home == a && g.Away == b));
+                if (once) { if (string.CompareOrdinal(a, b) < 0) Assert.Equal(1, all.Count(g => g.Round == name && ((g.Home == a && g.Away == b) || (g.Home == b && g.Away == a)))); }
+                else Assert.Equal(1, all.Count(g => g.Round == name && g.Home == a && g.Away == b));
+        }
         Assert.All(new[] { w1, w2 }, w => Assert.NotEmpty(w.Games));
         Assert.DoesNotContain(h.Windows.SelectMany(w => w.Games), g => g.HomePts == g.AwayPts);
         double avg = h.Windows.SelectMany(w => w.Games).Average(g => (g.HomePts + g.AwayPts) / 2.0);

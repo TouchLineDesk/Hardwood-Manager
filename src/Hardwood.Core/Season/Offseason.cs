@@ -195,6 +195,7 @@ public sealed class Offseason
             double mpg = _stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0;
             if (_dev.ShouldRetire(p, Date, mpg, seasonsLeft: p.Contract is { Years: > 1 })) Retire(team, p);   // Years ticks down just below
         }
+        ConsiderAllRetired(Season + HallWaitSeasons); // H247: last summer's unsigned and the world's retirees, before the class is called
         InductHallClass();
         foreach (var p in _league.FreeAgents.ToList())
         {
@@ -787,6 +788,8 @@ public sealed class Offseason
             _league.FreeAgents.Remove(p); _league.Retired.Add(p); Report.LeftUnsigned.Add(p);
         }
 
+        ConsiderAllRetired(Season + 1 + HallWaitSeasons); // H247: this summer's retired free agents and the unsigned
+
         // Injuries heal over the summer unless they run past opening night.
         foreach (var p in _league.AllActivePlayers)
             if (p.Injury != null && p.Injury.ReturnDate <= new DateOnly(Season + 1, 10, 15)) p.Injury = null;
@@ -936,12 +939,26 @@ public sealed class Offseason
     /// summer he retired).</summary>
     public const int HallWaitSeasons = 4;
 
-    private void ConsiderHallOfFame(Player p)
+    private void ConsiderHallOfFame(Player p) => ConsiderHallOfFame(p, Season + 1 + HallWaitSeasons);
+
+    private void ConsiderHallOfFame(Player p, int classYear)
     {
+        if (_league.HallPending.ContainsKey(p.Id)) return;
         if (!_league.Careers.TryGetValue(p.Id, out var c)) return;
         if (c.HallScore < HallOfFameThreshold) return;
         if (_league.HallOfFame.Any(h => h.PlayerId == p.Id)) return;
-        _league.HallPending[p.Id] = Season + 1 + HallWaitSeasons;
+        _league.HallPending[p.Id] = classYear;
+    }
+
+    /// <summary>H247 (run 244): only a rostered retirement (<see cref="Retire"/>) was considered for the Hall, so a star who
+    /// retired as a free agent, was left unsigned at the summer's end, retired abroad or retired as a fading star never got in
+    /// (Julius Randle, Anthony Davis, Rudy Gobert and Josh Hart sat unsigned at 33-35 in May 2028). Every retiree not yet
+    /// waiting or inducted is now considered, whatever path he took. Called at the start of the summer (for last summer's
+    /// end and the season's retirements abroad: the class four seasons from the one just played) and at the end (this
+    /// summer's: the class four from the one coming). Reads no random numbers.</summary>
+    private void ConsiderAllRetired(int classYear)
+    {
+        foreach (var p in _league.Retired) ConsiderHallOfFame(p, classYear);
     }
 
     /// <summary>H244 (run 240): each summer, the waiting retirees whose class has come are inducted.</summary>
