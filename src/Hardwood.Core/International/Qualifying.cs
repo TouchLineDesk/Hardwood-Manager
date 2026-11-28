@@ -25,6 +25,10 @@ public sealed class QualifyingCycle
     public string FirstWindow { get; set; } = "";
     /// <summary>Group name ("Europe A") to its codes, in draw order.</summary>
     public Dictionary<string, List<string>> Groups { get; set; } = new();
+    /// <summary>H224 (run 244): 1 for a cycle drawn from v0.231, which plays at most three rounds a window (a group too big for
+    /// its windows plays a single round robin). 0 (an older save's cycle, already part played) keeps run 210's spread, so no
+    /// pairing is played twice.</summary>
+    public int Plan { get; set; }
 }
 
 /// <summary>
@@ -236,7 +240,7 @@ public static class Qualifying
         string target = TargetOf(w);
         var cycle = h.Cycles.FirstOrDefault(c => c.Target == target);
         if (cycle != null) return cycle;
-        cycle = new QualifyingCycle { Target = target, FirstWindow = KeyOf(w), Groups = DrawGroups(rankedBestFirst) };
+        cycle = new QualifyingCycle { Target = target, FirstWindow = KeyOf(w), Groups = DrawGroups(rankedBestFirst), Plan = 1 };
         if (keep) h.Cycles.Add(cycle);
         return cycle;
     }
@@ -261,14 +265,25 @@ public static class Qualifying
             // Review (run 210): the cycle's rounds, spread evenly over its windows: no pairing repeats, and by the last window
             // every team has played every other home and away (an odd group's byes even out too).
             var rounds = Rounds(codes);
+            // H224 (run 244): a window has three game days, so a team plays at most once a day and three games a window. A
+            // five-team group's home-and-away cycle (ten rounds) crammed into the World Cup cycle's two windows played five
+            // rounds a window: each team played four games in a window, two of them on its last day (Europe A, Apr 2027: eight
+            // games each after two windows). When the double round robin doesn't fit, the group plays it once (each pairing at
+            // one end), as FIBA's five-team groups do when the windows are short.
+            bool capped = cycle.Plan >= 1;
+            if (capped && rounds.Count > MaxRoundsPerWindow * windows) rounds = rounds.Take(rounds.Count / 2).ToList();
             int from = index * rounds.Count / windows, to = Math.Min(rounds.Count, (index + 1) * rounds.Count / windows);
             if (index == windows - 1) to = rounds.Count;
+            if (capped) to = Math.Min(to, from + MaxRoundsPerWindow);
             for (int k = from; k < to; k++)
                 foreach (var (home, away) in rounds[k])
                     list.Add(new NationalFixture(KeyOf(w), name, home, away, days[Math.Min(2, k - from)]));
         }
         return list;
     }
+
+    /// <summary>H224 (run 244): a window's game days (its 4th, 6th and 8th), so its most rounds.</summary>
+    public const int MaxRoundsPerWindow = 3;
 
     /// <summary>The window keys of a cycle from <paramref name="firstKey"/> to its event, in order.</summary>
     public static List<string> CycleWindows(string target, string firstKey)

@@ -103,7 +103,7 @@ public class CollegeCareerTests
             Assert.DoesNotContain(s.Inbox, m => m.Title is "All-Star Game" or "Trade deadline has passed" or "The January window has shut");
             // The AD judged the season in college terms (or let a first-year coach go on).
             var review = s.Inbox.Last(m => m.Category == "Board" && (m.Title == "Season review" || m.Title == "You have been sacked"));
-            Assert.Matches("Result: (won the national championship|reached the Final Four|reached the Elite Eight|reached the Sweet 16|made March Madness|missed March Madness)", review.Body);
+            Assert.Matches("Result: (won the national championship|reached the national final|reached the Final Four|reached the Elite Eight|reached the Sweet 16|won a game in March Madness|made March Madness|made the First Four|missed March Madness)", review.Body);
             if (s.Employed)
             {
                 // Seniors graduated, the signed class enrolled.

@@ -855,25 +855,12 @@ public sealed partial class CollegeWorld
         return dates.Skip(Math.Max(0, dates.Count - rounds)).ToList();
     }
 
-    private static List<List<(int, int)>> RoundRobin(List<int> teams)
-    {
-        var list = teams.ToList();
-        if (list.Count % 2 == 1) list.Add(-1);
-        int n = list.Count;
-        var rounds = new List<List<(int, int)>>();
-        for (int r = 0; r < n - 1; r++)
-        {
-            var round = new List<(int, int)>();
-            for (int i = 0; i < n / 2; i++)
-            {
-                int a = list[i], b = list[n - 1 - i];
-                if (a >= 0 && b >= 0) round.Add((r + i) % 2 == 0 ? (a, b) : (b, a));
-            }
-            rounds.Add(round);
-            list.Insert(1, list[^1]); list.RemoveAt(list.Count - 1);
-        }
-        return rounds;
-    }
+    /// <summary>H246 (run 244): one pass of the pros' circle method (<see cref="GameWorld.Rounds"/>, fixed for the pros by
+    /// H236), so a program alternates home and away through conference play. The old rule flipped on <c>(round + pair) % 2</c>,
+    /// which a program moving along one side of the circle never changed: Wofford played eight SoCon games in a row away, and
+    /// in an 11-team league one program played ten road games, then ten at home (the mirror pass).</summary>
+    private static List<List<(int, int)>> RoundRobin(List<int> teams) =>
+        GameWorld.Rounds(teams, 1).Select(r => r.Select(g => (g.h, g.a)).ToList()).ToList();
 
     /// <summary>Bracket order for a seeded field (1 v 8, 4 v 5, 3 v 6, 2 v 7 ...).</summary>
     private static List<int> Seeded(List<int> bySeed)
