@@ -48,13 +48,13 @@ public sealed class SpeechLexicon
 
     /// <summary>The respellings as one pattern (longest first, whole words only), or null with none.</summary>
     public Regex? SayPattern => _say.Count == 0 ? null : _sayPattern ??= Alternation(_say.Keys, possessive: false);
-    /// <summary>The sounds as one pattern; group 2 is a possessive "'s".</summary>
+    /// <summary>The sounds as one pattern; group 2 is a possessive "'s" or a plural possessive's "'".</summary>
     public Regex? SoundPattern => _sound.Count == 0 ? null : _soundPattern ??= Alternation(_sound.Keys, possessive: true);
 
     private static Regex Alternation(IEnumerable<string> keys, bool possessive)
     {
         var body = string.Join("|", keys.OrderByDescending(k => k.Length).ThenBy(k => k, StringComparer.Ordinal).Select(Regex.Escape));
-        return new Regex($@"(?<![\w])({body}){(possessive ? "('s)?" : "()")}(?![\w])", RegexOptions.CultureInvariant);
+        return new Regex($@"(?<![\w])({body}){(possessive ? "('s|')?" : "()")}(?![\w])", RegexOptions.CultureInvariant);
     }
 }
 
@@ -143,7 +143,12 @@ public static class SpeechText
 
         // 1. The lexicon (club abbreviations, initials, respellings), longest first, whole words only.
         if (lexicon?.SayPattern is { } sayPattern)
-            s = sayPattern.Replace(s, m => lexicon.Entries[m.Groups[1].Value]);
+            s = sayPattern.Replace(s, m =>
+            {
+                // One step of chaining (review, run 242): "PHI" → "76ers" → "Seventy-Sixers".
+                var said = lexicon.Entries[m.Groups[1].Value];
+                return said != m.Groups[1].Value && lexicon.Entries.TryGetValue(said, out var again) ? again : said;
+            });
 
         // 1b. Names with an exact sound (V3) are held aside until the end, so nothing below touches the phonemes.
         var held = new List<string>();
@@ -151,7 +156,8 @@ public static class SpeechText
             s = soundPattern.Replace(s, m =>
             {
                 var word = m.Groups[1].Value;
-                var sound = lexicon.Sounds[word] + (m.Groups[2].Success && m.Groups[2].Length > 0 ? PossessiveSound(lexicon.Sounds[word]) : "");
+                // "'s" adds the possessive's sound; a plural possessive's lone "'" (the Celtics' bench) adds none.
+                var sound = lexicon.Sounds[word] + (m.Groups[2].Value == "'s" ? PossessiveSound(lexicon.Sounds[word]) : "");
                 held.Add($"[{word}{m.Groups[2].Value}](/{sound}/)");
                 return "" + Letters(held.Count - 1) + "";
             });

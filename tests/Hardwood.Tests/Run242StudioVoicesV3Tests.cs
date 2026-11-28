@@ -31,6 +31,9 @@ public class Run242StudioVoicesV3Tests
         // Whole words only, and an unlisted name is left to the voice.
         Assert.Equal("Jokićs and Lucas", SpeechText.Say("Jokićs and Lucas", lex));
         Assert.Equal("Seventy-Sixers at [Celtics](/sˈɛltɪks/)", SpeechText.Say("76ers at Celtics", lex));
+        // Review (run 242): a club abbreviation whose name is itself on the list ("PHI" → "76ers"), and a plural possessive.
+        Assert.Equal("Seventy-Sixers at [Celtics](/sˈɛltɪks/)", SpeechText.Say("PHI @ BOS", SpeechNames.Lexicon().Add("PHI", "76ers").Add("BOS", "Celtics")));
+        Assert.Equal("the [Celtics'](/sˈɛltɪks/) bench", SpeechText.Say("the Celtics' bench", lex));
     }
 
     [Fact]

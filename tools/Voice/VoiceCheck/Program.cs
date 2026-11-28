@@ -77,7 +77,7 @@ foreach (var voice in StudioVoiceCast.All)
 }
 
 // V3: the pronunciation list's sounds reach the model exactly as listed (misaki's [word](/phonemes/) markup).
-var namesLine = SpeechText.Say("Jokić and the BOS host Wembanyama's Spurs.", SpeechNames.Lexicon().Add("BOS", "Celtics"));
+var namesLine = SpeechText.Say("Jokić and the BOS host Wembanyama's Spurs; the Celtics' bench is deep.", SpeechNames.Lexicon().Add("BOS", "Celtics"));
 var namesPhonemes = speaker.Phonemes(namesLine);
 Console.WriteLine($"Names: {namesLine}");
 Console.WriteLine($"Phonemes: {namesPhonemes}");
