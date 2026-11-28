@@ -128,6 +128,25 @@ public class Run243SecondCareersTests
     }
 
     [Fact]
+    public void A_former_player_on_a_bench_keeps_the_invented_name_he_replaced_spoken_for()
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026);
+        var s = GameSession.NewGame(31, probe.Teams.First().Id, savePath: null);
+        var bench = s.League.Teams.First(t => t != s.HumanTeam);
+        string before = bench.CoachName;
+        bench.CoachName = "Quillon Varnham";
+        s.League.SecondCareers.People.Add(new SecondCareer { PlayerId = 1, Name = "Quillon Varnham", Job = "head coach", DrawnName = before, Retired = 2024 });
+        var names = (HashSet<string>)typeof(GameSession).GetMethod("AllBenchNames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, null)!;
+        // The name draws see the bench as the stream did: the invented name, not the former player's.
+        Assert.Contains(before, names);
+        Assert.DoesNotContain("Quillon Varnham", names);
+        // Off the bench, he stands for nothing.
+        bench.CoachName = before + " II";
+        names = (HashSet<string>)typeof(GameSession).GetMethod("AllBenchNames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(s, null)!;
+        Assert.DoesNotContain(before, names);
+    }
+
+    [Fact]
     public void A_careers_summer_places_former_players_tells_the_news_once_and_a_reload_keeps_them()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"hw-run243-{Guid.NewGuid():N}");

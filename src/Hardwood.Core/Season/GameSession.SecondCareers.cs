@@ -52,13 +52,14 @@ public sealed partial class GameSession
             return st.TeamId is { } tid && FindTeam(tid) is { } t
                 ? $"After playing: {Staff.RoleName(st.Role, CollegeWords).ToLower()} with {(Employed && t == HumanTeam ? "you" : t.TheFullName)} (from {sc.JobYear})."
                 : $"After playing: on the staff market as a {Staff.RoleName(st.Role, CollegeWords).ToLower()}.";
-        if (job == "head coach" && BenchOf(sc.Name) is { } bench)
+        if ((job == "head coach" || job == "staff" && sc.StaffId is { } g && StaffAnywhere(g) == null) && BenchOf(sc.Name) is { } bench)
             return $"After playing: head coach of {bench.TheFullName} (from {sc.JobYear}).";
         return null;
     }
 
     private Staff? StaffAnywhere(int id) =>
-        League.Teams.SelectMany(t => t.Staff).Concat(League.FreeStaff).FirstOrDefault(s => s.Id == id);
+        League.Teams.SelectMany(t => t.Staff).Concat(HumanTeam?.Staff ?? Enumerable.Empty<Staff>()).Concat(League.FreeStaff)
+            .FirstOrDefault(s => s.Id == id); // your staff too, at a college program or a club abroad (review)
 
     /// <summary>The team whose bench carries this name (college, the league or abroad), or null.</summary>
     private Team? BenchOf(string name) =>
@@ -78,6 +79,9 @@ public sealed partial class GameSession
         var others = new List<(double Score, string Line)>();
         foreach (var sc in book.People.Where(x => x.Job != null))
         {
+            // Your assistant who took a head coach's bench (the coaching tree) is a head coach now (review).
+            if (sc.Job == "staff" && sc.StaffId is { } gone && StaffAnywhere(gone) == null && BenchOf(sc.Name) != null)
+            { sc.Job = "head coach"; sc.Role = "Head coach"; sc.JobYear = Today.Year; sc.ToldTeamId = null; }
             string who = SecondCareers.Who(sc);
             double score = League.Careers.TryGetValue(sc.PlayerId, out var c) ? c.HallScore : 0;
             if (sc.Job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)

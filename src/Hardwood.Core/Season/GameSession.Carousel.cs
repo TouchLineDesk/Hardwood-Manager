@@ -91,6 +91,10 @@ public sealed partial class GameSession
         // A vacancy's chosen successor is spoken for too (review of PR #269).
         foreach (var v in Job.Vacancies) if (v.NextCoach is { Length: > 0 } nc) names.Add(nc);
         names.Remove(""); names.Remove("Interim coach");
+        // W4 (run 243, review): a former player on a bench (or held for a vacancy) stands for the invented name he replaced,
+        // so a later draw collides (and re-draws) exactly as it would have, and the stream runs as before.
+        foreach (var sc in League.SecondCareers.People)
+            if (sc.Job == "head coach" && sc.DrawnName is { Length: > 0 } drawn && names.Remove(sc.Name)) names.Add(drawn);
         return names;
     }
 
@@ -176,8 +180,9 @@ public sealed partial class GameSession
                 hall.Add((t, ind));
             // A new name: not the coach he replaces, and not one already on another bench (the name lists are short).
             // H203 (run 200): the name lists are long now, and a name already on any bench (college or pro) isn't used.
-            string successor = Board.NewCoachName(rng, n => n == old || benches.Contains(n));
-            successor = BenchName(successor, n => n == old || benches.Contains(n)); // W4 (run 243): a former player, sometimes
+            string drawn = Board.NewCoachName(rng, n => n == old || benches.Contains(n));
+            string successor = BenchName(drawn, n => n == old || benches.Contains(n)); // W4 (run 243): a former player, sometimes
+            string formerName = successor;
             bool open = Employed ? OpenWhileEmployed(t, successor) : OpenWhileOut(t, successor, old);
             int? from = null;
             BenchCoach? hiredFrom = null;
@@ -202,7 +207,7 @@ public sealed partial class GameSession
                 // draw moves), at most one a spring.
                 if (from == null && branch == null && TreeHire(cw, t, year, benches) is { } asst)
                 {
-                    benches.Add(successor); // the drawn name stays spoken for, so later draws run as they would have
+                    benches.Add(drawn); // the drawn name stays spoken for, so later draws run as they would have
                     successor = asst.Name;
                     staffOf = HumanTeam.FullName;
                     HumanTeam.Staff.Remove(asst); asst.TeamId = null;
@@ -210,7 +215,7 @@ public sealed partial class GameSession
                     cw.MyCareer.Tree.Add(branch);
                 }
                 t.CoachName = successor;
-                benches.Add(successor);
+                benches.Add(successor != drawn && successor == formerName ? drawn : successor); // W4: the drawn name is what the stream saw
                 cw.NewBench(t.Id, successor, hiredFrom);
             }
             moves.Add(new CarouselMove(year, t.Id, t.FullName, old, successor, why, $"{w}-{l}", from, to, open, staffOf));

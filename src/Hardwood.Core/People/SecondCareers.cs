@@ -21,6 +21,9 @@ public sealed class SecondCareer
     public int? StaffId { get; set; }
     /// <summary>The job's title ("Assistant coach", "Head coach").</summary>
     public string Role { get; set; } = "";
+    /// <summary>A head coach's bench: the invented name he took it from (it stays spoken for while he holds the bench, so the
+    /// name draws run as before).</summary>
+    public string? DrawnName { get; set; }
     /// <summary>The summer or season (year) he took the job.</summary>
     public int JobYear { get; set; }
     /// <summary>The club the inbox has told you about (a staff post's club, or the bench he took); null until told.</summary>
@@ -150,7 +153,7 @@ public static class SecondCareers
         foreach (var sc in Queue(league, book.People.Where(x => x.Job == null && x.Retired + CoachWait <= today.Year)))
         {
             if (player(sc.PlayerId) is not { } p || p.Age(today) is < MinCoachAge or > MaxCoachAge || taken(sc.Name)) continue;
-            sc.Job = "head coach"; sc.Role = "Head coach"; sc.JobYear = today.Year;
+            sc.Job = "head coach"; sc.Role = "Head coach"; sc.JobYear = today.Year; sc.DrawnName = drawn;
             return sc;
         }
         return null;
