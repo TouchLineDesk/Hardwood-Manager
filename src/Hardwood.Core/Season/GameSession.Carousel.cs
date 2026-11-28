@@ -184,6 +184,9 @@ public sealed partial class GameSession
             string successor = BenchName(drawn, n => n == old || benches.Contains(n)); // W4 (run 243): a former player, sometimes
             string formerName = successor;
             bool open = Employed ? OpenWhileEmployed(t, successor) : OpenWhileOut(t, successor, old);
+            // Run 245 (CI, Run200): a job left open to you holds its successor for later (the vacancy's NextCoach), so his name
+            // is spoken for now: a later job this spring drew it again ("Mike Harlan" at Jacksonville and LSU).
+            if (open) benches.Add(successor);
             int? from = null;
             BenchCoach? hiredFrom = null;
             string? staffOf = null;

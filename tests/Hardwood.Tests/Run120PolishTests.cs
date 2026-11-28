@@ -67,16 +67,22 @@ public class Run120PolishTests
     public void The_press_asks_about_a_run_once_and_waits_five_weeks_for_the_next()
     {
         // Toronto, seed 2026: on v0.110.4 five winning-streak press conferences in season one, the same question each time.
-        var s = GameSession.NewGame(2026, 5, null);
-        var ids = new HashSet<int>();
+        // Run 245: a world change can leave one season without a long run, so the next seed is tried (the rule is what's tested).
         var asked = new List<(DateOnly Day, DateOnly Start, string Topic, string Text)>();
-        int seen = 0;
-        while (s.Phase is SessionPhase.Preseason or SessionPhase.RegularSeason && seen++ < 400)
+        foreach (ulong seed in new ulong[] { 2026, 31, 77 })
         {
-            s.AdvanceDay();
-            foreach (var d in s.Media.Decisions.Where(d => ids.Add(d.Id) && d.TeamId == s.HumanTeam.Id && d.Topic is "winning-streak" or "losing-streak"))
-                asked.Add((s.Today, s.MyStreakStart()!.Value, d.Topic, d.Text));
-            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
+            var s = GameSession.NewGame(seed, 5, null);
+            var ids = new HashSet<int>();
+            int seen = 0;
+            while (s.Phase is SessionPhase.Preseason or SessionPhase.RegularSeason && seen++ < 400)
+            {
+                s.AdvanceDay();
+                foreach (var d in s.Media.Decisions.Where(d => ids.Add(d.Id) && d.TeamId == s.HumanTeam.Id && d.Topic is "winning-streak" or "losing-streak"))
+                    asked.Add((s.Today, s.MyStreakStart()!.Value, d.Topic, d.Text));
+                foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
+            }
+            _out.WriteLine($"seed {seed}: {asked.Count} asked");
+            if (asked.Count > 0) break;
         }
         foreach (var a in asked) _out.WriteLine($"{a.Day} (run from {a.Start}) {a.Topic}: {a.Text}");
         Assert.NotEmpty(asked);

@@ -150,6 +150,8 @@ public class Run200RivalCoachesTests
         var names = s.League.Teams.Concat(s.World.Clubs).Concat(s.World.College!.Programs)
             .Where(t => t != s.HumanTeam && t.CoachName is not "" and not "Interim coach").Select(t => t.CoachName).ToList();
         var dupes = names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"{g.Key} x{g.Count()}").ToList();
-        Assert.True(dupes.Count == 0, $"{when}: {string.Join(", ", dupes.Take(10))}");
+        var who = names.GroupBy(n => n).Where(g => g.Count() > 1).SelectMany(g => s.League.Teams.Concat(s.World.Clubs).Concat(s.World.College!.Programs).Where(t => t.CoachName == g.Key).Select(t => $"{t.FullName} ({t.Id})"));
+        var sc = s.League.SecondCareers.People.Where(p => dupes.Any(d => d.StartsWith(p.Name))).Select(p => $"{p.Name} job={p.Job} drawn={p.DrawnName}");
+        Assert.True(dupes.Count == 0, $"{when}: {string.Join(", ", dupes.Take(10))} at {string.Join("; ", who)} | {string.Join("; ", sc)}");
     }
 }
