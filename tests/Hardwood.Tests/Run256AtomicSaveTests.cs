@@ -12,6 +12,7 @@ namespace Hardwood.Tests;
 /// as the previous save, and the next save goes through. Before, the league and session were already committed when the
 /// world store failed, so the file loaded as today's league with the last save's world, people and career.
 /// </summary>
+[Collection(SharedUiState.Name)] // the Log test shares Log's static state with the sound tests (run 256's review)
 public class Run256AtomicSaveTests
 {
     private sealed class Crash : Exception { public Crash(string where) : base("crash after " + where) { } }
@@ -35,7 +36,7 @@ public class Run256AtomicSaveTests
     private static void Clean(string dir)
     {
         SqliteConnection.ClearAllPools();
-        try { Directory.Delete(dir, true); } catch (IOException) { }
+        try { Directory.Delete(dir, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The college fingerprint plus the pro and abroad worlds, the inbox and the staff (run 198's print).</summary>
@@ -113,11 +114,12 @@ public class Run256AtomicSaveTests
             Log.FilePath = Path.Combine(dir, "sub", "hardwood.log");
             for (int i = 0; i < 20; i++) Log.Caught("Test.Loop", new InvalidOperationException("line one\nline two"));
             Log.Caught("Test.Other", new IOException("disk"));
-            var lines = File.ReadAllLines(Log.FilePath);
-            Assert.Equal(Log.PerPlaceLimit + 1, lines.Length);
-            Assert.All(lines.Take(Log.PerPlaceLimit), l => Assert.Contains("Test.Loop: InvalidOperationException: line one line two", l));
-            Assert.Contains("not logged this run", lines[Log.PerPlaceLimit - 1]);
-            Assert.EndsWith("Test.Other: IOException: disk", lines[^1]);
+            var all = File.ReadAllLines(Log.FilePath);
+            var lines = all.Where(l => l.Contains(" Test.Loop: ")).ToList();
+            Assert.Equal(Log.PerPlaceLimit, lines.Count);
+            Assert.All(lines, l => Assert.Contains("Test.Loop: InvalidOperationException: line one line two", l));
+            Assert.Contains("not logged this run", lines[^1]);
+            Assert.Single(all, l => l.EndsWith("Test.Other: IOException: disk"));
             // A place it can't write to logs nothing and doesn't throw.
             Log.ResetForTests();
             File.WriteAllText(Path.Combine(dir, "afile"), "");
@@ -130,7 +132,8 @@ public class Run256AtomicSaveTests
             Log.FilePath = big;
             Log.Caught("Test.Roll", new Exception("y"));
             Assert.True(File.Exists(big + ".old"));
-            Assert.Single(File.ReadAllLines(big));
+            Assert.Single(File.ReadAllLines(big), l => l.Contains(" Test.Roll: "));
+            Assert.DoesNotContain(File.ReadAllLines(big), l => l.Contains('x' + "xxxx"));
         }
         finally { Log.FilePath = old; Log.ResetForTests(); Clean(dir); }
     }
