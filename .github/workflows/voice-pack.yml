@@ -40,9 +40,13 @@ jobs:
       PACK_ZIP: HardwoodManager-VoicePack-v1-win-x64.zip
     steps:
       - uses: actions/checkout@v4
+      # Run 257: the 10.0 SDK (global.json) builds the pack, which stays net8.0 so games on .NET 8 (up to v0.243.0)
+      # can still load it; VoiceCheck (net10.0, it also uses Hardwood.Core) runs it on .NET 10.
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Download the model and voices (checked against the pins)
         run: python3 tools/Voice/fetch.py model
