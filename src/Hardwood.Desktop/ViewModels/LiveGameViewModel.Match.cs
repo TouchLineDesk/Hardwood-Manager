@@ -127,7 +127,13 @@ public sealed partial class LiveGameViewModel
         Markings = _live.Result.Periods == 2 ? CourtMarkings.College : _live.MinutesPerPeriod == 10 ? CourtMarkings.Fiba : CourtMarkings.Nba;
         BarAwayScore = _live.AwayScore; BarHomeScore = _live.HomeScore;
         BarClock = BugClock; BarPeriod = BugPeriod;
-        Commentary = $"Welcome to {HomeTeam.City}: {Nick(AwayTeam)} at {Nick(HomeTeam)}. Press Play for the tip.";
+        var cupNight = CollegeGameNow ? null : Session.CupGroupNight(HomeTeam, AwayTeam, Session.Today);
+        Commentary = $"Welcome to {HomeTeam.City}: {Nick(AwayTeam)} at {Nick(HomeTeam)}." +
+            (cupNight != null ? $" {Hardwood.Core.Season.NbaCup.Name} night: {cupNight.Group.Name}, {Hardwood.Core.Season.GameSession.CupNightWords(cupNight)}." : "") +
+            " Press Play for the tip.";
+        // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
+        _cupNote = cupNight == null ? null
+            : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
@@ -147,6 +153,9 @@ public sealed partial class LiveGameViewModel
         if (s.LiveCup is { } tie)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NbaCup.Name)
                 with { Sideline = $"{(tie.Neutral ? Hardwood.Core.Season.NbaCup.Venue.ToUpperInvariant() : home.City.ToUpperInvariant())} · {tie.Round.ToUpperInvariant()}" };
+        // K48 (run 250): a cup group night: the home floor with the cup's trim, sideline and boards.
+        if (s.CupGroupNight(home, away, s.Today) is { } night)
+            return Hardwood.Core.College.ArenaDress.ForCupNight(home, away, Hardwood.Core.Names.Brand.TopShort, Hardwood.Core.Season.NbaCup.Name, night.Group.Name);
         if (s.LiveCompetition is { } comp)
             return comp.Kind == Hardwood.Core.World.CompetitionKind.Continental
                 ? Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short, cup: comp.Name)
@@ -172,6 +181,9 @@ public sealed partial class LiveGameViewModel
     public List<CommentaryLine> SaidForTest { get; } = new();
     public int LateLiveSubLinesForTest { get; private set; }
 
+    /// <summary>K48 (run 250): the cup group night's line for the tip, or null.</summary>
+    private string? _cupNote;
+
     /// <summary>K25: who had the ball as the last possession ended.</summary>
     private Player? _ballWith;
 
@@ -179,6 +191,12 @@ public sealed partial class LiveGameViewModel
     /// the rivalry (college only).</summary>
     private GameCalls.Occasion? FinalOccasion(bool homeWon)
     {
+        // K48 (run 250): a cup group night's result says what it meant for the group.
+        if (!CollegeGameNow && Session.CupGroupNight(HomeTeam, AwayTeam, Session.Today) is { } night)
+        {
+            var (w, l) = homeWon ? (HomeTeam, AwayTeam) : (AwayTeam, HomeTeam);
+            return new GameCalls.Occasion(Cup: Session.CupResult(night, w, l, Short(w), Short(l)));
+        }
         if (!CollegeGameNow || Session.World.College is not { } cw) return null;
         var g = cw.GameOn(Us.Id, Session.Today);
         if (g == null) return null;
@@ -245,6 +263,7 @@ public sealed partial class LiveGameViewModel
         // M3: the levers the engine just played with are the ones drawn, and any change since the last possession is said.
         // #1064 (run 168): a timeout comes first, at the dead ball before the possession.
         var notes = MediaNotes(mediaBefore);
+        if (_possIndex == 0 && _cupNote != null) notes.Insert(0, _cupNote);
         notes.AddRange(TimeoutNotes(timeoutsBefore));
         notes.AddRange(TakeChangeNotes());
         notes.AddRange(clutchNotes);

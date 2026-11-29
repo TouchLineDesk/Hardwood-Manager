@@ -73,6 +73,19 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         };
     }
 
+    /// <summary>K48 (run 250): a cup group night at the home club's arena: its own floor with the cup's gold trim, the cup on
+    /// the sideline, the boards and the table, and a fuller house.</summary>
+    public static ArenaDress ForCupNight(Team home, Team away, string league, string cup, string group)
+    {
+        var d = ForPro(home, away, league);
+        string c = cup.ToUpperInvariant();
+        return d with
+        {
+            Trim = FinalsTrim, Sideline = $"{c} · {group.ToUpperInvariant()}", Crowd = Math.Max(d.Crowd, 0.9),
+            BoardLine = Join(c, $"{home.Abbreviation} v {away.Abbreviation}", group.ToUpperInvariant(), "HSN LIVE"), TableText = $"{c} · HSN",
+        };
+    }
+
     /// <summary>A college campus game's crowd: a long tradition and a big house fill it; a ranked visitor or a rival adds.</summary>
     public static double CampusCrowd(double tradition, int capacity, bool bigGame)
     {
