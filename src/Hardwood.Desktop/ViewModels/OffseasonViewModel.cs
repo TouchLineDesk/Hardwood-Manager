@@ -146,6 +146,19 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public bool ShowTalk => !CollegeSummer;
     /// <summary>The Draft tab's index in the summer's tabs.</summary>
     public const int DraftTab = 4;
+    /// <summary>H261 (run 259): the header counts every player on your roster, as the roster-full check does; the ones
+    /// whose deals are up are named in brackets. It read "roster 14 under contract" beside "Your roster is full".</summary>
+    public static string RosterCount(int onRoster, int up, int min, int max) =>
+        $"roster {onRoster}/{max}" + (up > 0 ? $" ({onRoster - up} under contract, {(up == 1 ? "1 with a deal" : $"{up} with deals")} up)" : "")
+        + $" (needs {min}-{max})";
+    /// <summary>The Your roster tab's index in the summer's tabs (H263).</summary>
+    public const int RosterTab = 3;
+    /// <summary>H263 (run 259): "Your roster is full (15/15). Release someone first." above the free-agent cards, with a
+    /// button to Your roster; empty when there's room.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRosterFullNote))] private string _rosterFullNote = "";
+    public bool HasRosterFullNote => RosterFullNote.Length > 0;
+    /// <summary>H263: the way out of a full roster: the Your roster tab, where Release is.</summary>
+    [RelayCommand] private void GoToRoster() => Tab = RosterTab;
     /// <summary>H18 (run 100): on the Draft tab the side panel is the picked graduate's scouting card, not the last
     /// contract talk ("Sign Luka Garza" while you were on the clock).</summary>
     public bool ShowProspectPanel => ShowTalk && ShowDraft && Tab == DraftTab;
@@ -263,7 +276,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         var s = Session; var o = s.Offseason;
         InOffseason = s.Phase == SessionPhase.Offseason && o != null;
         Expiring.Clear(); FreeAgents.Clear(); Roster.Clear(); Overseas.Clear(); DraftPool.Clear(); DraftSlots.Clear();
-        FreeAgentCards.Clear(); DraftCards.Clear(); FreeAgentNote = DraftNote = DraftHint = "";
+        FreeAgentCards.Clear(); DraftCards.Clear(); FreeAgentNote = DraftNote = DraftHint = RosterFullNote = "";
         // B3 (run 142): a college coach's draft is over in one press, so his Draft tabs stay open through free agency to
         // watch it (draft night) and see where his graduates went.
         ShowDraft = InOffseason && o!.CollegeDraftOn && (o.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft
@@ -295,7 +308,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         long committed = s.MyCommittedWages, budget = s.MySummerBudget;
         static string M(long v) => TalkViewModel.M(v);   // H84: the talk panel writes money the same way
         CapText = $"Wages committed {M(committed)} of a {M(budget)} budget · {(budget >= committed ? $"{M(budget - committed)} to spend" : $"{M(committed - budget)} over")}"
-                  + (s.InCollege ? "" : $" · roster {team.Roster.Count - s.MyExpiring.Count} under contract (needs {s.MyRosterMin}-{s.MyRosterMax})");
+                  + (s.InCollege ? "" : $" · {RosterCount(team.Roster.Count, s.MyExpiring.Count, s.MyRosterMin, s.MyRosterMax)}");
         // H69 (run 106): a club going down is told so, with next season's league and what its contracts come to there; the
         // budget above is still this league's until the summer ends.
         // H112 (run 118): one line, with how the cut works behind "How it works" rather than two lines of red text.
@@ -384,6 +397,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 .Select(p => SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
             foreach (var r in SummerCards.WithinReach(FreeAgents.Concat(beyond))) FreeAgentCards.Add(r);
             string cardsNote = SummerCards.CardsNote(FreeAgentCards, s.League.FreeAgents.Count, room);
+            RosterFullNote = s.RosterFullReason ?? "";   // H263 (run 259)
             // Bid from the table on someone further down: his card is added after the best, not ahead of them (H18, run 100:
             // a CA 118 player you'd talked to sat first, before the 149s), and the note says why he's there.
             FreeAgentRow? extra = null;
@@ -391,7 +405,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 FreeAgentCards.Add(extra = further);
             int all = s.League.FreeAgents.Count;
             FreeAgentNote = all == 0 ? "No free agents are left."
-                : cardsNote + $" Pick a card to talk to him; the full table lists the best {Math.Min(all, 250)} by ability."
+                : cardsNote + (RosterFullNote.Length > 0 ? " Pick a card to see his ask;" : " Pick a card to talk to him;") + $" the full table lists the best {Math.Min(all, 250)} by ability."
                   + (extra != null ? $" {extra.Player.Name}, whom you're talking to, is last." : "");
         }
         foreach (var p in team.Roster.OrderByDescending(p => p.CurrentAbility)) Roster.Add(PlayerRow.From(p, s, team.Abbreviation));
@@ -610,6 +624,8 @@ public sealed partial class FreeAgentRow : ObservableObject
     public string FitTip { get; init; } = "";
     /// <summary>H242 (run 236): 0 = he'd talk and his ask fits your wage room, 1 = he'd talk but is over budget, 2 = he won't talk now.</summary>
     public int Reach { get; init; }
+    /// <summary>H263 (run 259): he'd talk if your roster had a free place; it doesn't.</summary>
+    public bool RosterBlocked { get; init; }
     public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, Knowledge);
     public string Name => Player.Name + (Graduate ? "  (graduate)" : "");
     public string Pos => PosText.Of(Player);

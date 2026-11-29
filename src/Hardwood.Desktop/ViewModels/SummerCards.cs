@@ -59,6 +59,11 @@ public static class SummerCards
             : ($"{Money(wage - Math.Max(0, room))} over budget", StandingRow.RelegationBrush,
                room > 0 ? $"You have {Money(room)} of wage budget; the owner won't let you go over it" : "You have no wage budget left; the owner won't let you go over it");
 
+    /// <summary>H263: what a free place would get you with him: "Once you have room, his ask fits your budget ($1.10M to spare)."</summary>
+    public static string FitOnceRoom(long wage, long room) =>
+        wage <= room ? $"Once you have room, his ask fits your budget ({Money(room - wage)} to spare)."
+        : $"Even with room, his ask is {Money(wage - Math.Max(0, room))} over your budget.";
+
     /// <summary>Why you can't talk to him, as a chip: the whole reason is its hover line.</summary>
     public static string Blocked(string why) =>
         why.Contains("roster is full", StringComparison.OrdinalIgnoreCase) ? "Roster full"
@@ -72,13 +77,19 @@ public static class SummerCards
         var d = s.PeekDemand(p);
         var know = Scouting.Knowledge(s.HumanTeam, p);
         var why = s.CannotTalk(p);
-        var fit = why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
+        // H263 (run 259): with a full roster every card read "Roster full" and was sorted as if nobody would come. A card is
+        // now judged as if you had a free place (would he talk, does his ask fit), so the list still leads with the players
+        // worth making room for; the chip says "Roster full" and its hover line says what freeing a place would get you.
+        bool rosterBlocked = why != null && s.RosterFull && s.CannotTalkWithRoom(p) == null;
+        var fit = rosterBlocked ? ("Roster full", Grey, why + " " + FitOnceRoom(d.Wage, room))
+            : why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
         if (why == null && s.AskingFloorNote(p) is { } floor) fit = (fit.Item1, fit.Item2, floor + " " + fit.Item3);   // H61 (run 110)
         return new FreeAgentRow
         {
             Player = p, Age = p.Age(date), Knowledge = know, Ask = d, Graduate = graduate,
             FitText = fit.Item1, FitBrush = fit.Item2, FitTip = fit.Item3,
-            Reach = why != null ? 2 : d.Wage <= room ? 0 : 1,
+            Reach = why != null && !rosterBlocked ? 2 : d.Wage <= room ? 0 : 1,
+            RosterBlocked = rosterBlocked,
         };
     }
 
@@ -106,6 +117,16 @@ public static class SummerCards
     public static string CardsNote(IReadOnlyCollection<FreeAgentRow> cards, int all, long room)
     {
         int fits = cards.Count(c => c.Reach == 0);
+        // H263 (run 259): a full roster says so first, with the way out (the button beside the note), and then what the
+        // cards are: those who'd come and fit the budget once there's room, best first.
+        if (cards.Count > 0 && cards.All(c => c.RosterBlocked || c.Reach == 2) && cards.Any(c => c.RosterBlocked))
+        {
+            int over = cards.Count(c => c.RosterBlocked && c.Reach == 1);
+            return fits > 0
+                ? $"Until then you can't make offers. These {fits} would come and fit your wage room ({Money(Math.Max(0, room))}) once you have room, best first"
+                  + (over > 0 || fits < cards.Count ? $", then the best of the rest of {all:N0}." : $", of {all:N0}.")
+                : $"Until then you can't make offers, and none of the best {cards.Count} of {all:N0} who'd come asks within your wage room ({Money(Math.Max(0, room))}).";
+        }
         if (all <= cards.Count && cards.All(c => c.Reach == 0)) return $"All {all} free agent{(all == 1 ? "" : "s")}, best first, with what each asks of your club.";
         if (fits == cards.Count)
             return $"{cards.Count} free agents whose asks fit your wage room ({Money(Math.Max(0, room))}), best first, of {all:N0}.";

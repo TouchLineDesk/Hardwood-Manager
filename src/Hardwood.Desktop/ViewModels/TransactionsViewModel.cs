@@ -66,6 +66,12 @@ public sealed partial class TransactionsViewModel : PageViewModel
     public bool ShowFaTable => !ShowFaCards;
     public ObservableCollection<FreeAgentRow> FreeAgentCards { get; } = new();
     [ObservableProperty] private string _faCardsNote = "";
+    /// <summary>H263 (run 259): the full-roster line above the cards, with a button to the Waive tab; empty when there's room.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRosterFullNote))] private string _rosterFullNote = "";
+    public bool HasRosterFullNote => RosterFullNote.Length > 0;
+    /// <summary>The Waive tab's index (H263).</summary>
+    public const int WaiveTab = 4;
+    [RelayCommand] private void GoToWaive() => Tab = WaiveTab;
 
     /// <summary>A free agent's card picks him for talks (the same as picking his row in the table).</summary>
     public void PickFreeAgentCard(FreeAgentRow card)
@@ -113,7 +119,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         if (s.RosterMovesClosed is { } closed)
         {
             Closed = true;
-            WaiveStatus = "";   // code review: an old "Waived …" line doesn't follow you to the next job
+            WaiveStatus = RosterFullNote = "";   // code review: an old "Waived …" line doesn't follow you to the next job
             ClosedText = closed + (s.Employed ? "" : " Open jobs are on the Board page.");
             FreeAgents.Clear(); FreeAgentCards.Clear(); Ours.Clear(); Theirs.Clear(); OurPicks.Clear(); TheirPicks.Clear();
             CapText = DeadlineText = FaStatus = ""; CanPropose = false;
@@ -137,13 +143,14 @@ public sealed partial class TransactionsViewModel : PageViewModel
         foreach (var r in SummerCards.WithinReach(FreeAgents.Take(room > 0 ? int.MaxValue : SummerCards.FreeAgentCount).Select(r => SummerCards.FreeAgent(s, r.Player, s.Today, false, room))))
             FreeAgentCards.Add(r);
         string cardsNote = SummerCards.CardsNote(FreeAgentCards, FreeAgents.Count, room);
+        RosterFullNote = s.RosterFullReason ?? "";   // H263 (run 259)
         // H18 (run 100): the man you're talking to from further down goes after the best, not ahead of them.
         bool extra = keep != null && !FreeAgentCards.Any(c => c.Player == keep) && s.League.FreeAgents.Contains(keep);
         if (extra) FreeAgentCards.Add(SummerCards.FreeAgent(s, keep!, s.Today, false, room));
         // H103 (run 112): say when players reach the pool, not just that it is empty.
         FaCardsNote = (FreeAgents.Count == 0 ? FreeAgentsEmptyNote
             : FreeAgents.Count <= SummerCards.FreeAgentCount ? $"All {FreeAgents.Count} free agent{(FreeAgents.Count == 1 ? "" : "s")}, best first, with what each asks of your club. Pick a card to talk to him."
-            : cardsNote + " Pick a card to talk to him; the full table lists them all by ability.")
+            : cardsNote + (RosterFullNote.Length > 0 ? " Pick a card to see his ask;" : " Pick a card to talk to him;") + " the full table lists them all by ability.")
             + (extra ? $" {keep!.Name}, whom you're talking to, is last." : "");
         // Keep the man you were talking to (the rows are rebuilt), so an offer's answer stays on screen.
         var again = keep == null ? null : FreeAgents.FirstOrDefault(r => r.Player == keep);
