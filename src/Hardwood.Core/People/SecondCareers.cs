@@ -90,6 +90,13 @@ public static class SecondCareers
     /// <summary>The roles a former player takes: not the physio (a medical job).</summary>
     public static bool Fits(StaffRole r) => r != StaffRole.Physio;
 
+    /// <summary>H251 (run 248): a star (an MVP, an All-Star, All-League, or a long great career) coaches: an assistant's or
+    /// a development job, never the fitness post or the scouting desk (Kevin Durant joined the Cavaliers as their strength
+    /// coach).</summary>
+    public static bool IsStar(CareerTotals? c) => c != null && (c.Mvps > 0 || c.AllStars > 0 || c.AllLeague > 0 || c.HallScore >= StarHallScore);
+    public const double StarHallScore = 20;
+    public static bool Fits(StaffRole r, bool star) => Fits(r) && (!star || r is StaffRole.AssistantCoach or StaffRole.DevelopmentCoach);
+
     /// <summary>New retirees join the book. <paramref name="yours"/> says how a retiree is one of yours ("" if not).</summary>
     public static List<SecondCareer> Enrol(League league, SecondCareerBook book, int summer, Func<Player, string> yours, Func<int, string?> teamName)
     {
@@ -129,7 +136,8 @@ public static class SecondCareers
             if (placed.Count >= MaxStaffPerSummer) break;
             if (player(sc.PlayerId) is not { } p || p.Age(today) > MaxStaffAge) continue;
             int age = p.Age(today);
-            var st = fresh.Where(s => !used.Contains(s.Id) && s.TeamId == null && Fits(s.Role) && s.Age(today) == age)
+            bool star = IsStar(league.Careers.GetValueOrDefault(sc.PlayerId));
+            var st = fresh.Where(s => !used.Contains(s.Id) && s.TeamId == null && Fits(s.Role, star) && s.Age(today) == age)
                           .OrderBy(s => s.Id).FirstOrDefault();
             if (st == null) continue;
             st.FirstName = p.FirstName; st.LastName = p.LastName;

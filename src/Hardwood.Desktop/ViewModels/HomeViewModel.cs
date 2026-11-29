@@ -200,6 +200,19 @@ public sealed partial class HomeViewModel : PageViewModel
             StyleLine = s.InCollege && next.StyleConference is { } sk ? Hardwood.Core.College.CollegeWorld.StyleLine(sk) : "";
             Scouting = CoachAi.ScoutingHeadline(team, opp, next.Date, Session.InCollege); // H101 (run 112)
         }
+        else if (s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs)
+        {
+            // H252 (run 248): a series whose next game isn't drawn yet (the top bar read "Series vs TOR: 0-0" while this card
+            // said "No game scheduled"); the third-place tournament says what it is.
+            var opp = hs.Higher == team ? hs.Lower : hs.Higher;
+            Opponent = opp;
+            bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(hs.Round);
+            NextGame = $"{hs.Round}: vs {opp.FullName}";
+            NextDetail = $"Series {hs.Score}"
+                + (third ? $" · the {Hardwood.Core.Season.Postseason.ThirdPlaceName.ToLowerInvariant()}: each division's third-placed club plays for a trophy, prize money and an extra draft pick" : "")
+                + ". Continue plays the next game.";
+            Scouting = CoachAi.ScoutingHeadline(team, opp, s.Today, false);
+        }
         else if (MainViewModel.SeasonOverText(s) is { } over)
         {
             // H20 (run 72): out of the postseason, the card says why there's no game.

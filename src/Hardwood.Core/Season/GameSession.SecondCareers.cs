@@ -41,6 +41,9 @@ public sealed partial class GameSession
     private string BenchName(string drawn, Func<string, bool> taken) =>
         SecondCareers.ForBench(League, League.SecondCareers, drawn, Seed, Today, RetiredPlayer, taken)?.Name ?? drawn;
 
+    /// <summary>A college program (its staff goes by college titles), whoever you coach.</summary>
+    private bool IsCollegeClub(int teamId) => World.College?.Program(teamId) != null;
+
     /// <summary>The former player behind a staff member, or null.</summary>
     public SecondCareer? FormerPlayerOf(Staff st) => League.SecondCareers.OfStaff(st.Id);
 
@@ -50,8 +53,8 @@ public sealed partial class GameSession
         if (League.SecondCareers.Of(p.Id) is not { Job: { } job } sc) return null;
         if (job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)
             return st.TeamId is { } tid && FindTeam(tid) is { } t
-                ? $"After playing: {Staff.RoleName(st.Role, CollegeWords).ToLower()} with {(Employed && t == HumanTeam ? "you" : t.TheFullName)} (from {sc.JobYear})."
-                : $"After playing: on the staff market as a {Staff.RoleName(st.Role, CollegeWords).ToLower()}.";
+                ? $"After playing: {Staff.RoleWords(st.Role, IsCollegeClub(tid))} with {(Employed && t == HumanTeam ? "you" : t.TheFullName)} (from {sc.JobYear})."
+                : $"After playing: on the staff market as a {Staff.RoleWords(st.Role, CollegeWords)}.";
         if ((job == "head coach" || job == "staff" && sc.StaffId is { } g && StaffAnywhere(g) == null) && BenchOf(sc.Name) is { } bench)
             return $"After playing: head coach of {bench.TheFullName} (from {sc.JobYear}).";
         return null;
@@ -86,9 +89,12 @@ public sealed partial class GameSession
             double score = League.Careers.TryGetValue(sc.PlayerId, out var c) ? c.HallScore : 0;
             if (sc.Job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)
             {
-                string role = Staff.RoleName(st.Role, CollegeWords).ToLower();
+                string role = Staff.RoleWords(st.Role, CollegeWords);
                 if (st.TeamId is { } tid && tid != sc.ToldTeamId && FindTeam(tid) is { } t)
                 {
+                    // H251 (run 248): the title is the club's, not your world's (an NBA staff has a head scout, not a
+                    // recruiting coordinator, even while you coach in college).
+                    role = Staff.RoleWords(st.Role, IsCollegeClub(tid));
                     sc.ToldTeamId = tid;
                     bool ours = Employed && t == HumanTeam;
                     string line = ours ? $"{who} joins your staff as {Article(role)} {role}." : $"{who} joins {t.TheFullName} as {Article(role)} {role}.";

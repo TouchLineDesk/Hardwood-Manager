@@ -194,7 +194,7 @@ public sealed partial class StaffViewModel : PageViewModel
     {
         CanHire = false;
         // Run 66: picking a card says what's next (the bug finder saw a pick change nothing but the card's border).
-        Interview = value == null ? "" : $"{value.Name}, {value.Role.ToLowerInvariant()}: press Interview to hear whether he'd come and on what terms.";
+        Interview = value == null ? "" : $"{value.Name}, {Hardwood.Core.Model.Staff.RoleWords(value.Staff.Role, value.College)}: press Interview to hear whether he'd come and on what terms.";
     }
     partial void OnSelectedMarketChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
     partial void OnSelectedOursChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
@@ -336,7 +336,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public static (string Text, Avalonia.Media.IBrush Brush, string Tip) CompareWith(Staff? yours, Staff him, bool college = false)
     {
         string key = StaffCards.KeyName(him.Role).ToLowerInvariant();
-        if (yours == null) return ("Fills a vacancy", StandingRow.PlayoffBrush, $"You have no {Staff.RoleName(him.Role, college).ToLowerInvariant()}: an empty role hurts");
+        if (yours == null) return ("Fills a vacancy", StandingRow.PlayoffBrush, $"You have no {Staff.RoleWords(him.Role, college)}: an empty role hurts");
         int d = him.KeyAttribute - yours.KeyAttribute;
         if (d == 0) return ($"Level with {yours.LastName}", StaffCards.Neutral, $"Same {key} as {yours.Name} ({yours.KeyAttribute})");
         return ($"{d:+0;-0} on {yours.LastName}", d > 0 ? StandingRow.PlayoffBrush : StandingRow.RelegationBrush,

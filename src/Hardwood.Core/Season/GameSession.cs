@@ -257,7 +257,7 @@ public sealed partial class GameSession
         st.ContractYears = Math.Max(1, st.ContractYears);
         st.Salary = StaffPayFor(st);
         HumanTeam.Staff.Add(st);
-        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleName(st.Role, CollegeWords).ToLower()} on a {st.ContractYears}-year deal at ${st.Salary / 1e6:F2}M." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
+        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} on a {st.ContractYears}-year deal at ${st.Salary / 1e6:F2}M." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
         SaveNow();
         return true;
     }
@@ -1399,7 +1399,7 @@ public sealed partial class GameSession
         _summerNotes = new();
         if (Employed && Offseason.Report.StaffLeft.Count > 0)
             SummerNote($"{Count(Offseason.Report.StaffLeft.Count, "staff contract")} ran out",
-                string.Join("\n", Offseason.Report.StaffLeft.Select(st => $"{st.Name} ({Staff.RoleName(st.Role, CollegeWords).ToLower()}) has left: his contract ended without an extension."))
+                string.Join("\n", Offseason.Report.StaffLeft.Select(st => $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has left: his contract ended without an extension."))
                 + "\n\nHire replacements on the Staff & Training page; interview candidates first.", "Staff");
         CoachGrowth();
         // The world's summer starts too: overseas contracts end and some players enter the shared free-agent pool.
@@ -1468,7 +1468,7 @@ public sealed partial class GameSession
             Post("Draft lottery results",
                 $"You pick {Ordinal(ourPick)} in the first round." + (lottery.Jumps.Count > 0 ? "\n" + string.Join("\n", lottery.Jumps.Select(j => $"{j.team.Abbreviation} moved from {Ordinal(j.preLotterySlot)} to {Ordinal(j.pick)}")) : ""), "League");
         }
-        var staffGone = Offseason.Report.StaffReleased.Where(x => x.team == HumanTeam).Select(x => $"{x.staff.Name} ({Staff.RoleName(x.staff.Role, CollegeWords).ToLower()})").ToList();
+        var staffGone = Offseason.Report.StaffReleased.Where(x => x.team == HumanTeam).Select(x => $"{x.staff.Name} ({Staff.RoleWords(x.staff.Role, CollegeWords)})").ToList();
         if (staffGone.Count > 0) Post("Staff contracts expired", $"{string.Join(", ", staffGone)} left at the end of their deals. Hire replacements from the staff market.", "Staff");
         var expiring = Offseason.Expiring[HumanTeam.Id];
         var dev = Offseason.Report.Development.Where(d => d.Player.TeamId == HumanTeam.Id && Math.Abs(d.NewCa - d.OldCa) >= 6).OrderByDescending(d => d.NewCa - d.OldCa).ToList();
