@@ -123,6 +123,13 @@ public sealed class JobState
     /// (<see cref="Board.CollegeGraced"/>). Null in older saves and on a new job.
     /// </summary>
     public double? LastSeasonPct { get; set; }
+    /// <summary>
+    /// H124 (run 254, #933): out of work after a pro sacking with a low reputation, no club decides on an application
+    /// before this day: four weeks after the sacking, or Sep 1 when those weeks would run into the summer (the summer's date
+    /// stands still, so the wait is then the whole summer). Null in work, after a resignation, for a high-reputation coach and
+    /// in older saves.
+    /// </summary>
+    public DateOnly? ClubsWaitUntil { get; set; }
 }
 
 public sealed record ConfidencePoint(DateOnly Date, double Confidence);
