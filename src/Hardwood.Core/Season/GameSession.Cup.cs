@@ -22,6 +22,77 @@ public sealed partial class GameSession
     /// <summary>True for a schedule game that is also a cup group game.</summary>
     public bool IsCupGame(ScheduledGame g) => Cup is { } c && c.GroupGames.Contains(g.Index);
 
+    /// <summary>K48 (run 250): a cup group game's night, as the studio, the floor and the commentary tell it.</summary>
+    /// <param name="Index">The schedule game's index (its result may already be recorded).</param>
+    public sealed record CupNight(CupGroup Group, int Night, int Nights, List<CupRow> Table, List<NbaCup.GroupLine> Lines, bool Wildcard, int Index);
+
+    /// <summary>K48: tonight's game as a cup group game, or null (not a group game, college, or no cup this season).</summary>
+    public CupNight? CupGroupNight(Team home, Team away, DateOnly date)
+    {
+        if (InCollege || Cup is not { } cup || cup.Groups.Count == 0) return null;
+        var g = Schedule.FirstOrDefault(s => s.Date == date && s.Home == home && s.Away == away);
+        if (g == null || !cup.GroupGames.Contains(g.Index)) return null;
+        var group = cup.Groups.FirstOrDefault(x => x.TeamIds.Contains(home.Id) && x.TeamIds.Contains(away.Id));
+        if (group == null) return null;
+        int nights = group.TeamIds.Count == 4 ? 3 : 5;
+        int night = NbaCup.GroupNights(cup.Season).IndexOf(date) + 1;
+        var table = NbaCup.Table(League, cup, group, Schedule, Results);
+        var idx = cup.GroupGames.ToHashSet();
+        var ids = group.TeamIds.ToHashSet();
+        var pending = Schedule.Where(s => idx.Contains(s.Index) && ids.Contains(s.Home.Id) && !Results.ContainsKey(s.Index)).ToList();
+        var lines = table.Select(r => new NbaCup.GroupLine(r.Team.Id, r.Wins, r.Losses, pending.Count(s => s.Home.Id == r.Team.Id || s.Away.Id == r.Team.Id))).ToList();
+        return new CupNight(group, night, nights, table, lines, cup.Groups.Count == 6, g.Index);
+    }
+
+    /// <summary>K48: "group night 2 of 3".</summary>
+    public static string CupNightWords(CupNight n) => n.Night > 0 ? $"group night {n.Night} of {n.Nights}" : "a group game";
+
+    /// <summary>K48: what tonight means for one side, before the tip ("A win tonight wins East A for the Celtics").</summary>
+    public string CupStakes(CupNight n, Team t, Team opp)
+    {
+        bool w = n.Wildcard;
+        var now = NbaCup.FateOf(n.Lines, t.Id, w);
+        var line = n.Lines.First(r => r.TeamId == t.Id);
+        if (now == NbaCup.Fate.WonGroup) return $"{t.Name} have already won {n.Group.Name}: they're in the quarter-finals";
+        if (now == NbaCup.Fate.Out) return $"{t.Name} are already out of the {NbaCup.Name}: tonight counts in the standings only";
+        var ifWin = NbaCup.FateOf(NbaCup.After(n.Lines, t.Id, opp.Id), t.Id, w);
+        var ifLose = NbaCup.FateOf(NbaCup.After(n.Lines, opp.Id, t.Id), t.Id, w);
+        if (ifWin == NbaCup.Fate.WonGroup) return $"Win tonight and {t.Name} win {n.Group.Name} and a quarter-final place";
+        if (ifLose == NbaCup.Fate.Out) return $"Lose tonight and {t.Name} are out of the {NbaCup.Name}";
+        if (ifLose == NbaCup.Fate.RunnerUpOnly && now == NbaCup.Fate.Alive)
+            return $"Lose tonight and {t.Name} need the best runner-up's place";
+        if (now == NbaCup.Fate.RunnerUpOnly) return $"{t.Name} can't win {n.Group.Name} now: they need to win and be the best runner-up";
+        int left = line.Left;
+        if (line.Wins + line.Losses == 0) return $"{t.Name} open their {n.Group.Name} group tonight: {left} group games to play";
+        return $"{t.Name} are {line.Wins}-{line.Losses} in {n.Group.Name}, with {left} group game{(left == 1 ? "" : "s")} to play, tonight's included";
+    }
+
+    /// <summary>K48: what the result meant for the cup, for the call at the final horn.</summary>
+    public string CupResult(CupNight n, Team winner, Team loser, string winnerName, string loserName)
+    {
+        bool w = n.Wildcard;
+        // The game may already be in the results (a sim to the end): then the lines already hold it.
+        var before = Results.ContainsKey(n.Index) ? n.Lines.Select(r =>
+            r.TeamId == winner.Id ? r with { Wins = r.Wins - 1, Left = r.Left + 1 } : r.TeamId == loser.Id ? r with { Losses = r.Losses - 1, Left = r.Left + 1 } : r).ToList() : n.Lines;
+        var after = Results.ContainsKey(n.Index) ? n.Lines : NbaCup.After(n.Lines, winner.Id, loser.Id);
+        var wl = after.First(r => r.TeamId == winner.Id);
+        if (NbaCup.FateOf(after, winner.Id, w) == NbaCup.Fate.WonGroup && NbaCup.FateOf(before, winner.Id, w) != NbaCup.Fate.WonGroup)
+            return $"{winnerName} win {n.Group.Name} and go through to the {NbaCup.Name} quarter-finals";
+        var lf = NbaCup.FateOf(after, loser.Id, w);
+        if (lf == NbaCup.Fate.Out && NbaCup.FateOf(before, loser.Id, w) != NbaCup.Fate.Out)
+            return $"{loserName} are out of the {NbaCup.Name}";
+        if (lf == NbaCup.Fate.RunnerUpOnly && NbaCup.FateOf(before, loser.Id, w) == NbaCup.Fate.Alive)
+            return $"{loserName} can't win {n.Group.Name} now: the best runner-up's place is all that's left";
+        return $"{NbaCup.Name}, {n.Group.Name}: {winnerName} go to {wl.Wins}-{wl.Losses} in the group";
+    }
+
+    /// <summary>H255 (run 250): the cup's bulletins reach a coach outside the top league as world news.</summary>
+    private void PostCup(string title, string body)
+    {
+        if (Employed && !InCollege && !InNabl) PostWorld(title, body);
+        else PostPro(title, body);
+    }
+
     private static string CupClubs(CupSeason cup) => cup.Groups.Sum(g => g.TeamIds.Count) switch { 30 => "Thirty", 32 => "Thirty-two", var n => n.ToString() };
 
     /// <summary>The draw's order: last season's win share when every club has a record, else strength (a new world).</summary>
@@ -105,7 +176,7 @@ public sealed partial class GameSession
             var ko = NbaCup.KnockoutNights(cup.Season);
             static string Word(int n) => n switch { 3 => "three", 4 => "four", 5 => "five", 6 => "six", 8 => "eight", _ => n.ToString() };
             string Group(CupGroup g) => $"{g.Name}: {string.Join(", ", g.TeamIds.Select(id => League.TeamById(id).FullName))}";
-            PostPro($"The {NbaCup.Name}: the groups",
+            PostCup($"The {NbaCup.Name}: the groups",
                 (mine != null && Employed ? $"You're in {mine.Name}. " : "") +
                 $"{CupClubs(cup)} clubs in {Word(cup.Groups.Count)} groups of {Word(size)} play {Word(NbaCup.GroupGamesEach(size))} group games each on the cup nights, {groupNights[0]:MMM d} to {lastNight:MMM d}; they count in the regular season too. " +
                 (cup.Groups.Count == 6 ? "The three group winners and the best runner-up in each conference" : "The group winners") +
@@ -122,7 +193,7 @@ public sealed partial class GameSession
             string you = !Employed || Abroad ? "" : mineTie != null
                 ? $"You're through: {NbaCup.Line(League, mineTie)}.\n\n"
                 : MyCupGroup != null ? "You're out of the cup.\n\n" : "";
-            PostPro($"The {NbaCup.Name}: the quarter-finals", you + string.Join("\n", cup.Ties.Select(t => NbaCup.Line(League, t))) +
+            PostCup($"The {NbaCup.Name}: the quarter-finals", you + string.Join("\n", cup.Ties.Select(t => NbaCup.Line(League, t))) +
                 "\n\nThe groups:\n" + string.Join("\n", cup.Groups.Select(Table)));
             return;
         }
@@ -132,7 +203,7 @@ public sealed partial class GameSession
         {
             var done = cup.Ties.Where(t => t.Round == (next[0].Round == NbaCup.Final ? NbaCup.SemiFinal : NbaCup.QuarterFinal)).ToList();
             cup.Ties.AddRange(next);
-            PostPro($"The {NbaCup.Name}: the {(next[0].Round == NbaCup.Final ? "final" : "semi-finals")}",
+            PostCup($"The {NbaCup.Name}: the {(next[0].Round == NbaCup.Final ? "final" : "semi-finals")}",
                 string.Join("\n", done.Select(t => NbaCup.Line(League, t))) + "\n\nNext, in " + NbaCup.Venue + ":\n" + string.Join("\n", next.Select(t => NbaCup.Line(League, t))));
             return;
         }
@@ -143,7 +214,7 @@ public sealed partial class GameSession
             string score = $"{Math.Max(final.HomePoints!.Value, final.AwayPoints!.Value)}-{Math.Min(final.HomePoints!.Value, final.AwayPoints!.Value)}";
             League.Cup.Winners.Add(new CupWinner(cup.Season, w.Id, ru.Id, score, final.TopScorer));
             int titles = League.Cup.Winners.Count(x => x.WinnerId == w.Id);
-            PostPro($"{w.FullName} win the {NbaCup.Name}",
+            PostCup($"{w.FullName} win the {NbaCup.Name}",
                 $"{w.FullName} beat {ru.FullName} {score} in the final in {NbaCup.Venue}" + (final.TopScorer != null ? $"; {final.TopScorer} led the winners" : "") + "." +
                 (titles > 1 ? $" Their {Presentation.GameCalls.Ordinal(titles)} cup." : "") +
                 (Employed && w == HumanTeam ? " Silverware in December." : ""));

@@ -71,6 +71,9 @@ public sealed partial class StudioShowViewModel : PageViewModel
     public List<StudioSay> ImpactLines { get; private set; } = new();
     public bool HasImpact => Impact.Count > 0 || ImpactLines.Count > 0;
     public bool HasTables => Impact.Count > 0;
+    /// <summary>K48 (run 250): the colours' key; a cup night's group table adds its own.</summary>
+    public string Legend => (Show.Impact.Any(t => t.Title.StartsWith(Hardwood.Core.Season.NbaCup.Name, StringComparison.Ordinal)) ? $"{Hardwood.Core.Season.NbaCup.Name}: green through to the quarter-finals, red out · " : "") +
+        "Green: playoffs · gold: third-place tournament · red: relegation (the top league: promotion playoff) · blue: promotion";
     /// <summary>A college night is set on the home program's own court from Danny's pack (run 45).</summary>
     public IBrush? CourtBrush => Graphics.GraphicsPackService.CourtFor(Show.Home) is { } b ? new ImageBrush(b) { Stretch = Stretch.UniformToFill, Opacity = 0.55 } : null;
     public bool HasCourt => CourtBrush != null;
@@ -108,7 +111,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
             t.Edge < 0 ? FontWeight.Bold : FontWeight.Normal, t.Edge > 0 ? FontWeight.Bold : FontWeight.Normal,
             t.Edge < 0 ? Good : Plain, t.Edge > 0 ? Good : Plain)).ToList();
         Impact = Show.Impact.Select(t => new StudioImpactTable(t.Title, t.Rows.Select(r => new StudioImpactRow(r.Place.ToString(), r.Team, r.Team.FullName, r.Record, r.Back, r.Zone,
-            r.Zone switch { "Playoffs" => B("#3FB950"), "Promotion" => B("#58A6FF"), "Third place" => B("#E3B341"), "Relegation" => B("#F85149"), _ => Dim },
+            r.Zone switch { "Playoffs" or "Cup through" => B("#3FB950"), "Promotion" => B("#58A6FF"), "Third place" => B("#E3B341"), "Relegation" or "Cup out" => B("#F85149"), _ => Dim },
             r.Tonight ? Tonight : Row)).ToList())).ToList();
         ImpactLines = Show.ImpactLines.Select(Say).ToList();
         Race = Show.Race.Select(r => new StudioRace(r.Rank.ToString(), r.Name, r.Team, r.Line, r.Tonight ? Tonight : Row)).ToList();

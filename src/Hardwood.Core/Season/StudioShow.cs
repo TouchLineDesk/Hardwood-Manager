@@ -52,8 +52,8 @@ public sealed record StudioPickView(StudioAnalyst Analyst, Team Pick, int Margin
 /// ESPN-style network, before your games. The open, the tale of the tape, what to watch, the off-court stories, what the
 /// night means in the standings, the award races and the panel's tracked picks. Everything is read from the save: records,
 /// form, injuries, stats, the board, the digest. The set changes for opening night, the holidays the NBA plays on, the
-/// playoffs, the Finals, the third-place tournament, games abroad and college nights. The NBA Cup's set waits for the
-/// in-season tournament itself (roadmap 9).
+/// playoffs, the Finals, the third-place tournament, games abroad and college nights. The NBA Cup's knockout nights
+/// (run 224) and group nights (K48, run 250) are named, with the group's table and the stakes.
 /// </summary>
 public sealed class StudioShow
 {
@@ -185,6 +185,13 @@ public sealed partial class GameSession
             name = "HSN NBA Cup";
             line = cupTie.Neutral ? $"NBA Cup {cupTie.Round.ToLowerInvariant()} · {NbaCup.Venue}" : $"NBA Cup {cupTie.Round.ToLowerInvariant()}";
         }
+        // K48 (run 250): a cup group night is named on the show, leads with the group and says what's at stake.
+        var cupNight = cupTie == null && series == null ? CupGroupNight(home, away, date) : null;
+        if (cupNight != null)
+        {
+            name = $"HSN {NbaCup.Name}";
+            line = $"{NbaCup.Name} · {cupNight.Group.Name} · {CupNightWords(cupNight)}";
+        }
         var rng = new Rng((ulong)(date.DayNumber * 7919L + home.Id * 131L + away.Id * 17L + 1));
         var table = MyStandings;
         // Run 187: in college every program has a record, 0-0 included (a non-conference opponent's read "" on opening night).
@@ -205,7 +212,7 @@ public sealed partial class GameSession
             Set = set, ShowName = name, SetLine = line, Accent = accent, Second = second, Home = home, Away = away, Date = date,
             Venue = venue, AwayRecord = Rec(away), HomeRecord = Rec(home), Host = StudioShow.HostDesk, Panel = panel, HomeChance = homeChance,
             TipTime = set == StudioSet.Christmas ? "12:00 PM ET" : date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "6:00 PM ET" : "7:30 PM ET",
-            Stakes = series != null ? SeriesLine(series, us) : "",
+            Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : "",
             Neutral = neutralFloor, MarchRound = marchRound,
         };
         var host = show.Host;
@@ -235,6 +242,8 @@ public sealed partial class GameSession
         var open = new List<StudioLine>();
         string greeting = cupTie != null
             ? $"Welcome to the NBA Cup on HSN: the {cupTie.Round.ToLowerInvariant()}{(cupTie.Neutral ? $", live from {NbaCup.Venue}" : "")}."
+            : cupNight != null
+            ? $"Welcome to {NbaCup.Name} night on HSN: {cupNight.Group.Name}, {CupNightWords(cupNight)}. It counts in the standings and in the cup."
             : set switch
         {
             StudioSet.Christmas => "Merry Christmas, everybody, and welcome to the HSN studio on the biggest regular-season day of the year.",
@@ -266,7 +275,7 @@ public sealed partial class GameSession
         var coldTeam = form[home].streak <= form[away].streak ? home : away;
         if (form[coldTeam].streak <= -3)
             open.Add(new(big, $"{coldTeam.Name} have dropped {-form[coldTeam].streak} in a row. {Pick("Somebody in that locker room has to stand up tonight.", "That's when you find out who your leaders are.", "Losing becomes a habit if you let it.")}"));
-        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular ? "Tonight on HSN" : show.ShowName, open));
+        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null ? "Tonight on HSN" : show.ShowName, open));
 
         // --- Tale of the tape ---
         static string Per(int total, int games) => games == 0 ? "–" : $"{(double)total / games:F1}";
@@ -335,6 +344,7 @@ public sealed partial class GameSession
 
         // --- Standings impact ---
         StandingsImpact(show, table, us, them, series, rng);
+        if (cupNight != null) CupImpact(show, cupNight, us, them);
 
         // --- Award races (the top league only: the panel covers the NBA's MVP and rookie ladders) ---
         if (InNabl && Stats.Count > 0) AwardRace(show, rng);
@@ -638,6 +648,21 @@ public sealed partial class GameSession
     private static string Cap1(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     private static string Pick(Rng rng, params string[] options) => options[rng.Next(options.Length)];
+
+    /// <summary>K48 (run 250): the cup group's table and both sides' stakes, ahead of the league's.</summary>
+    private void CupImpact(StudioShow show, CupNight n, Team us, Team them)
+    {
+        var rows = n.Table.Select((r, i) =>
+        {
+            var fate = NbaCup.FateOf(n.Lines, r.Team.Id, n.Wildcard);
+            string zone = fate == NbaCup.Fate.WonGroup ? "Cup through" : fate == NbaCup.Fate.Out ? "Cup out" : "";
+            return new ImpactRow(i + 1, r.Team, $"{r.Wins}-{r.Losses}", r.Wins + r.Losses == 0 ? "–" : $"{r.PointDiff:+0;-0;0}", zone, r.Team == us || r.Team == them);
+        }).ToList();
+        show.Impact.Insert(0, new ImpactTable($"{NbaCup.Name} · {n.Group.Name}", rows));
+        string rule = n.Wildcard ? "The group winner and the best runner-up in each conference go through." : "Only the group winner goes through.";
+        // Ours is said in the open; here the other side's, and the rule.
+        show.ImpactLines.Insert(0, new(StudioShow.Numbers, $"{CupStakes(n, them, us)}. {rule}"));
+    }
 
     private void StandingsImpact(StudioShow show, Standings table, Team us, Team them, Series? series, Rng rng)
     {

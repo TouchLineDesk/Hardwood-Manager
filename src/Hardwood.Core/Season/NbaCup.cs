@@ -229,6 +229,30 @@ public static class NbaCup
         return new();
     }
 
+    /// <summary>K48 (run 250): where a club stands in its group: still open, the group won, only the best runner-up's
+    /// place left (groups of five), or out. Strict on both ends, so a tie-break never makes it wrong.</summary>
+    public enum Fate { Alive, WonGroup, RunnerUpOnly, Out }
+
+    /// <summary>K48: a club's group line with its group games still to play.</summary>
+    public sealed record GroupLine(int TeamId, int Wins, int Losses, int Left);
+
+    /// <summary>K48: the club's fate from its group's lines. Won: more wins than anyone else can reach. Out: as many clubs
+    /// already above its best as there are places (one, or two with a wildcard).</summary>
+    public static Fate FateOf(IReadOnlyList<GroupLine> lines, int teamId, bool wildcard)
+    {
+        var me = lines.First(r => r.TeamId == teamId);
+        var others = lines.Where(r => r.TeamId != teamId).ToList();
+        if (others.Count == 0 || me.Wins > others.Max(o => o.Wins + o.Left)) return Fate.WonGroup;
+        int above = others.Count(o => o.Wins > me.Wins + me.Left);
+        if (above >= (wildcard ? 2 : 1)) return Fate.Out;
+        return above >= 1 ? Fate.RunnerUpOnly : Fate.Alive;
+    }
+
+    /// <summary>K48: the lines after one group game (the winner up a win, both a game fewer left).</summary>
+    public static List<GroupLine> After(IReadOnlyList<GroupLine> lines, int winnerId, int loserId) =>
+        lines.Select(r => r.TeamId == winnerId ? r with { Wins = r.Wins + 1, Left = Math.Max(0, r.Left - 1) }
+            : r.TeamId == loserId ? r with { Losses = r.Losses + 1, Left = Math.Max(0, r.Left - 1) } : r).ToList();
+
     /// <summary>"Boston 112-104 New York" for a played tie.</summary>
     public static string Line(League league, CupTie t)
     {

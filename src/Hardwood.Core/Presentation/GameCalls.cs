@@ -111,7 +111,7 @@ public sealed class GameCalls
     /// <param name="WinnerRank">Top 25 ranks at tip-off (null: unranked).</param>
     /// <param name="Rivalry">The rivalry's name, if the two are rivals.</param>
     public sealed record Occasion(string? Stage = null, string? NextStage = null, int WinnerSeed = 0, int LoserSeed = 0,
-        int? WinnerRank = null, int? LoserRank = null, string? Rivalry = null);
+        int? WinnerRank = null, int? LoserRank = null, string? Rivalry = null, string? Cup = null);
 
     /// <summary>K25 (run 174): the call at the final horn, then up to two lines of context (a comeback, overtime, a March
     /// result or an upset, a rivalry). Read from the plays only; the engine and its random stream are never touched.</summary>
@@ -165,6 +165,8 @@ public sealed class GameCalls
         else if (o.Stage == null && o.LoserRank is int lr && (o.WinnerRank == null || o.WinnerRank - lr >= 10))
             context.Add(o.WinnerRank == null ? $"An upset: unranked {w} take down No. {lr} {l}" : $"No. {o.WinnerRank} {w} take down No. {lr} {l}");
         if (o.Rivalry != null) context.Add($"{o.Rivalry}: this one goes to {w}");
+        // K48 (run 250): a cup group night says what the result meant for the group.
+        if (o.Cup != null) context.Insert(Math.Min(1, context.Count), o.Cup);
         lines.AddRange(context.Take(2));
         return lines;
     }
