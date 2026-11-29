@@ -1,0 +1,85 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.Season;
+using Hardwood.Core.World;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Hardwood.Tests;
+
+/// <summary>Run 255, H129/K47: a top-league club going down bargains for the league it's going to. Its room to spend is the
+/// league below's budget less the cut payroll, in that league's money, and a player good enough to ask a floor of a club there
+/// asks it after the relegation cut (so Jimmy Butler doesn't join the Aces at $21.7M on their way to the G League).</summary>
+public class Run255RelegationMarketTests
+{
+    private readonly ITestOutputHelper _out;
+    public Run255RelegationMarketTests(ITestOutputHelper output) => _out = output;
+
+    private static GameSession ToFreeAgency(ulong seed)
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
+        var teamId = probe.Teams.OrderBy(t => QuickSim.Strength(t)).First().Id;
+        var s = GameSession.NewGame(seed, teamId, null);
+        s.Job.Current!.TargetWins = 0;
+        int guard = 0;
+        while (s.Phase != SessionPhase.Offseason && guard++ < 700) s.AdvanceDay();
+        guard = 0;
+        while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && s.Phase == SessionPhase.Offseason && guard++ < 40) s.AdvanceOffseason();
+        Assert.Equal(OffseasonPhase.FreeAgency, s.Offseason.Phase);
+        return s;
+    }
+
+    [Fact]
+    public void Going_down_the_room_is_the_league_below_and_stars_ask_after_the_cut()
+    {
+        var s = ToFreeAgency(31);
+        var down = s.RelegationOutlook();
+        _out.WriteLine($"{s.HumanTeam.FullName}: going down {s.GoingDown()}, outlook {down}, budget {s.HumanTeam.Money.WageBudget}, summer {s.MySummerBudget}, committed {s.MyCommittedWages}, room {s.MyWageRoom}");
+        Assert.True(s.GoingDown());
+        var d = down!.Value;
+        Assert.True(d.Keep < 1);
+
+        // The room to spend never exceeds next season's budget less the cut payroll (K47's verify).
+        long gLeagueRoom = Math.Max(0, d.BudgetAfter - d.PayrollAfter);
+        Assert.True(s.MySummerBudget - s.MyCommittedWages <= gLeagueRoom + 1000, $"to spend {s.MySummerBudget - s.MyCommittedWages} > {gLeagueRoom}");
+
+        // Free agents who'd ask a floor of a club in the league below ask it after the cut, capped at their max deal.
+        int stars = 0, roles = 0;
+        foreach (var p in s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(60))
+        {
+            long below = s.World.SummerAskingFloor(p, s.Offseason!.Date);
+            long ask = s.PeekDemand(p).Wage;
+            long floor = s.MyRelegationFloor(p);
+            if (below > 0)
+            {
+                stars++;
+                long max = ContractMarket.MaxSalary(p, s.Offseason.Date, s.League.Finance);
+                Assert.Equal(Math.Min(max, (long)Math.Round(below / d.Keep / 10_000) * 10_000), floor);
+                Assert.True(ask >= floor);
+                Assert.True(ask > gLeagueRoom || ask * d.Keep >= below - 10_000, $"{p.Name} asks {ask}");
+                long usual = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(s.Offseason.Date), s.League.Finance);
+                if (floor > usual) { Assert.NotNull(s.AskingFloorNote(p)); Assert.Contains("going down", s.AskingFloorNote(p)); }
+                if (stars == 1) _out.WriteLine($"{p.Name} ({p.Age(s.Offseason.Date)}, CA {p.CurrentAbility}): floor below {below}, asks {ask}: {s.AskingFloorNote(p)}");
+            }
+            else { roles++; Assert.Equal(0, floor); }
+        }
+        _out.WriteLine($"stars {stars}, role players {roles}");
+        Assert.True(stars > 0);
+        Assert.True(roles > 0);
+    }
+
+    [Fact]
+    public void A_club_staying_up_pays_the_usual_top_league_asks()
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
+        var teamId = probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id;
+        var s = GameSession.NewGame(31, teamId, null);
+        int guard = 0;
+        while (s.Phase != SessionPhase.Offseason && guard++ < 700) s.AdvanceDay();
+        guard = 0;
+        while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && s.Phase == SessionPhase.Offseason && guard++ < 40) s.AdvanceOffseason();
+        Assert.False(s.GoingDown());
+        Assert.All(s.League.FreeAgents.Take(40), p => Assert.Equal(0, s.MyRelegationFloor(p)));
+        Assert.All(s.League.FreeAgents.Take(40), p => Assert.Equal(0, s.MyAskingFloor(p)));
+        Assert.Equal(s.HumanTeam.Money.WageBudget, s.MySummerBudget);
+    }
+}

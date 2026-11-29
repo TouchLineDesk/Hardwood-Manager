@@ -1020,7 +1020,7 @@ public sealed partial class GameSession
 
     /// <summary>
     /// H129/K47 (run 229): the wage budget the summer's deals answer to. Normally this league's budget; in a relegation summer
-    /// the room next season's budget leaves after the cut, at today's wages (a deal signed now is cut by the same clause), so
+    /// the room next season's budget leaves after the cut (run 255: in the league below's money, not grossed up by the cut), so
     /// "to spend", "Fits your budget" and the owner's yes all use the league you're going to. Never more than this league's.
     /// </summary>
     public long MySummerBudget
@@ -1035,8 +1035,11 @@ public sealed partial class GameSession
             var key = (Today, Offseason?.Phase, HumanTeam.Id, HumanTeam.Roster.Count, committed, budget, HumanTeam.Money.Balance >= 0);
             if (_summerRoomKey != key)
             {
+                // H129/K47 (run 255): the room is the league below's, in its own money: next season's budget less the cut
+                // payroll, with no allowance for the cut a new deal will take (run 229 divided by the cut, so a club going to
+                // the G League with $14.5M of room was told $29M "fits", and signed Jimmy Butler for $21.7M).
                 _summerRoom = RelegationOutlook() is { } down
-                    ? (long)Math.Round(Math.Max(0, down.BudgetAfter - down.PayrollAfter) / Math.Max(0.01, down.Keep) / 1000) * 1000
+                    ? (long)Math.Round(Math.Max(0, down.BudgetAfter - down.PayrollAfter) / 1000.0) * 1000
                     : (long?)null;
                 _summerRoomKey = key;
             }
