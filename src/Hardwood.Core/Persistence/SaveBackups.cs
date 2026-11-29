@@ -20,7 +20,7 @@ namespace Hardwood.Core.Persistence;
 /// </summary>
 public static class SaveBackups
 {
-    /// <summary>A test seam: called before each file step of a rotation ("delete", "move", "copy"). A test throws from it
+    /// <summary>A test seam: called before each file step of a rotation ("copy", "move", "place"). A test throws from it
     /// to stand in for a locked file or a full disk. Never set in the game.</summary>
     public static Action<string>? BeforeStep { get; set; }
 
@@ -65,20 +65,24 @@ public static class SaveBackups
         {
             if (!File.Exists(savePath)) return false;           // a new career's first save: nothing to keep yet
             if (File.Exists(savePath + "-journal")) { Log.Caught("SaveBackups.Rotate", new IOException("a rollback journal is next to the save; no backup taken")); return false; }
-            if (InGameDay(savePath) == today) return false;     // the same in-game day: keep the backups as they are
+            // An unreadable main file is never pushed into the backups (it would replace a good one with a bad one).
+            if (InGameDay(savePath) is not { } mainDay || mainDay == today) return false; // the same in-game day: keep them
+            string bak1 = PathOf(savePath, 1), bak2 = PathOf(savePath, 2), tmp = bak1 + ".tmp";
+            // bak1 already holds the main file's day: a save that failed and is tried again (the file didn't move on), or
+            // the first save after loading a backup. Rotating would only turn bak2 into a second copy of bak1.
+            if (InGameDay(bak1) == mainDay) return false;
             // A pooled connection from the last save or load may still hold the file open: close it before copying.
             using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
-            string bak1 = PathOf(savePath, 1), bak2 = PathOf(savePath, 2), tmp = bak1 + ".tmp";
             // Copy first, to a temporary name, so a failed copy leaves the old backups as they were.
             BeforeStep?.Invoke("copy");
             File.Copy(savePath, tmp, overwrite: true);
             try
             {
-                BeforeStep?.Invoke("delete");
-                if (File.Exists(bak2)) File.Delete(bak2);
+                // bak1 → bak2 in one step (replacing it), so a failed move leaves both old backups in place.
                 BeforeStep?.Invoke("move");
-                if (File.Exists(bak1)) File.Move(bak1, bak2);
-                File.Move(tmp, bak1);
+                if (File.Exists(bak1)) File.Move(bak1, bak2, overwrite: true);
+                BeforeStep?.Invoke("place");
+                File.Move(tmp, bak1, overwrite: true);
             }
             finally { if (File.Exists(tmp)) TryDelete(tmp); }
             return true;
@@ -108,20 +112,42 @@ public static class SaveBackups
         return list;
     }
 
+    /// <summary>The file a damaged save is kept as while one of its backups takes its place.</summary>
+    public static string DamagedPathOf(string savePath)
+    {
+        var full = System.IO.Path.GetFullPath(savePath);
+        return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full)!,
+            $"{System.IO.Path.GetFileNameWithoutExtension(full)}.damaged{System.IO.Path.GetExtension(full)}");
+    }
+
     /// <summary>
     /// The player chose a backup: the damaged main file is kept as <c>career.damaged.hwsave</c> (replacing an older one),
     /// the backup is copied over the main file, and the main file's path is returned to load. The backups stay as they are.
+    /// If that load fails, <see cref="PutBack"/> undoes this, so a second choice starts from the same damaged file.
     /// </summary>
     public static string Restore(string savePath, Offer offer)
     {
         using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
-        var full = System.IO.Path.GetFullPath(savePath);
-        var damaged = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full)!,
-            $"{System.IO.Path.GetFileNameWithoutExtension(full)}.damaged{System.IO.Path.GetExtension(full)}");
+        var damaged = DamagedPathOf(savePath);
         if (File.Exists(savePath)) File.Copy(savePath, damaged, overwrite: true);
+        else TryDelete(damaged); // a missing main file: no stale damaged copy to put back later
         if (File.Exists(savePath + "-journal")) File.Move(savePath + "-journal", damaged + "-journal", overwrite: true);
         File.Copy(offer.Path, savePath, overwrite: true);
         return savePath;
+    }
+
+    /// <summary>A restored backup that wouldn't load either: the damaged file (and its journal) go back where they were.</summary>
+    public static void PutBack(string savePath)
+    {
+        try
+        {
+            using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
+            var damaged = DamagedPathOf(savePath);
+            if (File.Exists(damaged)) File.Copy(damaged, savePath, overwrite: true);
+            else TryDelete(savePath);
+            if (File.Exists(damaged + "-journal")) File.Move(damaged + "-journal", savePath + "-journal", overwrite: true);
+        }
+        catch (Exception e) { Log.Caught("SaveBackups.PutBack", e); }
     }
 
     /// <summary>A new career over an old save path: its backups belong to the old career, so they go with it.</summary>

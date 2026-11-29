@@ -216,6 +216,7 @@ public sealed partial class StartViewModel : ViewModelBase
         if (_preview == null || SelectedTeam == null || !ulong.TryParse(SeedText, out var seed)) return;
         try
         {
+            if (Hardwood.Core.Persistence.SaveBackups.IsBackup(SavePath)) { Status = "That name is kept for a career's backups (.bak1, .bak2): choose another save file name."; return; }
             if (File.Exists(SavePath)) File.Delete(SavePath);
             Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";
@@ -238,6 +239,11 @@ public sealed partial class StartViewModel : ViewModelBase
         Backups.Clear(); OnPropertyChanged(nameof(HasBackups));
         try
         {
+            if (Hardwood.Core.Persistence.SaveBackups.IsBackup(LoadPath))
+            {
+                Status = "That file is one of a career's backups. Load the career's own save (without .bak1 or .bak2): if it won't load, the game offers its backups.";
+                return;
+            }
             if (!File.Exists(LoadPath)) { Status = $"No save at {LoadPath}"; OfferBackups(); return; }
             var session = GameSession.Load(LoadPath);
             _shell.AttachSession(session);
@@ -247,11 +253,16 @@ public sealed partial class StartViewModel : ViewModelBase
             Status = ex.Message;
             // A save this build refuses on purpose (the made-up world; a newer college format) isn't damaged: its
             // message already says what to do, and the backups would be refused the same way.
-            if (ex.Message == Hardwood.Core.RealWorld.RealWorldData.MadeUpSaveMessage || ex.Message.Contains("saved by a newer version")) return;
+            if (IsRefusal(ex)) return;
             Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadGame", ex);
             OfferBackups();
         }
     }
+
+    /// <summary>A save this build refuses on purpose: the made-up world, a newer college format, a headless simulator file.</summary>
+    public static bool IsRefusal(Exception ex) =>
+        ex.Message == Hardwood.Core.RealWorld.RealWorldData.MadeUpSaveMessage || ex.Message.Contains("saved by a newer version")
+        || ex.Message.Contains("made by the headless simulator");
 
     private void OfferBackups()
     {
@@ -280,6 +291,7 @@ public sealed partial class StartViewModel : ViewModelBase
         catch (Exception ex)
         {
             Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadBackup", ex);
+            Hardwood.Core.Persistence.SaveBackups.PutBack(path); // the damaged file goes back, so the other backup can be tried
             Status = $"The backup from {offer.Day:MMM d, yyyy} couldn't be loaded either: {ex.Message}";
         }
     }

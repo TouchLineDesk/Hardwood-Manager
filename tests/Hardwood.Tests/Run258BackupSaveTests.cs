@@ -119,8 +119,15 @@ public class Run258BackupSaveTests
             // The backups are untouched, and the restored career saves and rotates as usual.
             Assert.Equal(days[^2], Day(SaveBackups.PathOf(path, 1)));
             s.AdvanceDay(); s.SaveNow();
+            // bak1 already held the restored day, so this save doesn't rotate: bak2 is still the older career (review).
             Assert.Equal(days[^2], Day(SaveBackups.PathOf(path, 1)));
+            Assert.Equal(days[^3], Day(SaveBackups.PathOf(path, 2)));
             Assert.Equal(s.Today, Day(path));
+            // The next new day rotates as usual.
+            var restoredDay = s.Today;
+            s.AdvanceDay(); s.SaveNow();
+            Assert.Equal(restoredDay, Day(SaveBackups.PathOf(path, 1)));
+            Assert.Equal(days[^2], Day(SaveBackups.PathOf(path, 2)));
         }
         finally { Clean(dir); }
     }
@@ -136,15 +143,20 @@ public class Run258BackupSaveTests
             Log.FilePath = Path.Combine(dir, "hardwood.log");
             var path = Path.Combine(dir, "career.hwsave");
             var (s, days) = ThreeDays(path);
-            foreach (var step in new[] { "copy", "delete", "move" })
+            foreach (var step in new[] { "copy", "move", "place" })
             {
+                var bak2Before = Day(SaveBackups.PathOf(path, 2));
                 SaveBackups.BeforeStep = st => { if (st == step) throw new IOException($"locked ({st})"); };
                 s.AdvanceDay();
                 s.SaveNow(); // must not throw
                 SaveBackups.BeforeStep = null;
                 Assert.Equal(s.Today, Day(path));
                 Assert.False(File.Exists(SaveBackups.PathOf(path, 1) + ".tmp"));
-                Assert.True(File.Exists(SaveBackups.PathOf(path, 1)), $"bak1 survives a failed {step}");
+                // A failed copy or move leaves both old backups where they were; a failed last step has already moved
+                // bak1 to bak2, so the older backup is kept there.
+                if (step != "place") Assert.True(File.Exists(SaveBackups.PathOf(path, 1)), $"bak1 survives a failed {step}");
+                Assert.NotNull(Day(SaveBackups.PathOf(path, 2)));
+                if (step != "place") Assert.Equal(bak2Before, Day(SaveBackups.PathOf(path, 2)));
             }
             var lines = File.ReadAllLines(Log.FilePath).Where(l => l.Contains("SaveBackups.Rotate: IOException: locked")).ToList();
             _out.WriteLine(string.Join("\n", lines));
@@ -154,6 +166,34 @@ public class Run258BackupSaveTests
             Assert.Equal(s.Today, GameSession.Load(path).Today);
         }
         finally { SaveBackups.BeforeStep = null; Log.FilePath = oldLog; Log.ResetForTests(); Clean(dir); }
+    }
+
+    [Fact]
+    public void A_save_that_fails_and_is_tried_again_does_not_wear_out_the_backups()
+    {
+        var dir = NewDir();
+        try
+        {
+            var path = Path.Combine(dir, "career.hwsave");
+            var (s, days) = ThreeDays(path);
+            s.AdvanceDay();
+            s.Save!.AfterStoreWrite = name => { if (name == "world") throw new IOException("disk"); };
+            Assert.Throws<IOException>(() => s.SaveNow()); // rotates once: bak1 = the main file's day
+            Assert.Throws<IOException>(() => s.SaveNow()); // the main file didn't move on: no second rotation
+            s.Save.AfterStoreWrite = null;
+            Assert.Equal(days[^1], Day(path));
+            Assert.Equal(days[^1], Day(SaveBackups.PathOf(path, 1)));
+            Assert.Equal(days[^2], Day(SaveBackups.PathOf(path, 2)));
+            // An unreadable main file is never pushed into the backups.
+            SqliteConnection.ClearAllPools();
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.False(SaveBackups.Rotate(path, s.Today.AddDays(5)));
+            Assert.Equal(days[^1], Day(SaveBackups.PathOf(path, 1)));
+            Assert.True(StartViewModel.IsRefusal(new InvalidOperationException(Hardwood.Core.RealWorld.RealWorldData.MadeUpSaveMessage)));
+            Assert.True(StartViewModel.IsRefusal(new InvalidOperationException(Hardwood.Core.Persistence.CollegeMigrations.NewerMessage(99))));
+            Assert.False(StartViewModel.IsRefusal(new SqliteException("file is not a database", 26)));
+        }
+        finally { Clean(dir); }
     }
 
     [AvaloniaFact]
@@ -186,7 +226,12 @@ public class Run258BackupSaveTests
             Assert.Equal(days[^3], vm.Session!.Today);
             Assert.Contains(vm.Session.Inbox, m => m.Title == "Loaded from a backup");
             Assert.True(File.Exists(Path.Combine(dir, "career.damaged.hwsave")));
-            // A missing file with backups left offers them too; a refused (made-up world) save never does.
+            // Loading a backup's own path is turned away with a pointer to the career's save.
+            var direct = new StartViewModel(vm) { LoadPath = SaveBackups.PathOf(path, 1) };
+            direct.LoadGame();
+            Assert.Contains("one of a career's backups", direct.Status);
+            Assert.False(direct.HasBackups);
+            // A missing file with backups left offers them too.
             var gone = Path.Combine(dir, "other.hwsave");
             File.Copy(SaveBackups.PathOf(path, 1), SaveBackups.PathOf(gone, 1));
             var start2 = new StartViewModel(vm) { LoadPath = gone };
