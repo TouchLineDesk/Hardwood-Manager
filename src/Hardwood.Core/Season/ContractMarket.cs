@@ -91,8 +91,10 @@ public static class ContractMarket
         if (p.Nationality != "USA" || p.Age(on) < HomeAge) return false;
         int summer = on.Month >= 5 ? on.Year : on.Year - 1;
         uint h = 2166136261;
-        foreach (int v in new[] { p.Id, summer, 0x4F4D45 })
-            for (int i = 0; i < 4; i++) { h ^= (byte)(v >> (8 * i)); h *= 16777619; }
+        // The summer year: May 8 (the end of the season) to the next spring. A deal agreed before May counts with the
+        // summer it follows.
+        static uint Mix(uint h, int v) { for (int i = 0; i < 4; i++) { h ^= (byte)(v >> (8 * i)); h *= 16777619; } return h; }
+        h = Mix(Mix(Mix(h, p.Id), summer), 0x4F4D45);
         h ^= h >> 15; h *= 0x2C1B3C6D; h ^= h >> 12;
         return (h % 1000) / 1000.0 >= AbroadAnyway;
     }

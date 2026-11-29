@@ -66,6 +66,8 @@ public class Run247HomeReputationTests
         Assert.True(floor >= gWage * 1.2, $"{Budgets.Money(floor)} against the G League's {Budgets.Money(gWage)}");
         Assert.True(s.World.PricedOut(player, s.HumanLeague!, s.Today), "the LKL's scale doesn't take him away from home");
         Assert.False(s.World.PricedOut(player, g, s.Today), "he'd sign in the G League");
+        // Renewing with a club abroad he already plays for, he asks only the usual floor (review): he chose to be there.
+        Assert.False(s.World.PricedOut(player, s.HumanLeague!, s.Today, renewal: true));
         Assert.Contains("at home in the USA", s.AskingFloorNote(player));
         Assert.True(s.DemandOf(player).Wage >= floor);
         if (away != null)

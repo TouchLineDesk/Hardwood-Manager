@@ -289,7 +289,9 @@ public sealed partial class GameSession
     /// H61 (run 110): the least <paramref name="p"/> takes to play for <paramref name="club"/>
     /// (<see cref="GameWorld.AskingFloor"/>); 0 for a top-league club.
     /// </summary>
-    private long FloorAt(Player p, Team club) => League.Teams.Contains(club) ? 0 : World.AskingFloor(p, Today);
+    /// Run 247 (review): a club abroad also meets an ageing American's home floor (<see cref="GameWorld.FloorIn"/>).
+    private long FloorAt(Player p, Team club) => League.Teams.Contains(club) ? 0
+        : World.LeagueOf(club) is { } comp ? World.FloorIn(p, comp.Profile, Today) : World.AskingFloor(p, Today);
 
     /// <summary>
     /// Each day of a window: bids for your players now and then; the computer's January deals; expired bids lapse.

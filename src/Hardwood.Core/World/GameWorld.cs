@@ -1039,7 +1039,7 @@ public sealed class GameWorld
                 // H61 (run 110): a player far too good for the league won't renew at its scale (Giannis re-signed in the
                 // G League for $2.35M); he goes to the pool, where the top league's free agency comes first.
                 // Checked after the club's draw, so the world reads the same random numbers as before.
-                if (!testsMarket && clubWants && _rng.Chance(0.95) && !PricedOut(p, comp, date))
+                if (!testsMarket && clubWants && _rng.Chance(0.95) && !PricedOut(p, comp, date, renewal: true))
                     p.Contract = NewContract(p, comp.Profile, _rng.Next(1, 4), date, summerYear);
                 else
                 {
@@ -1120,8 +1120,11 @@ public sealed class GameWorld
     /// H61 (run 110): would this player turn down a deal in <paramref name="comp"/>? Yes when his asking floor (from the
     /// best league open to him) is more than <paramref name="comp"/> pays a player of his level.
     /// </summary>
-    public bool PricedOut(Player p, WorldCompetition comp, DateOnly on) =>
-        comp.Profile.Kind == CompetitionKind.Domestic && FloorIn(p, comp.Profile, on) > Salary(p, comp.Profile, on);
+    /// Run 247 (review): a <paramref name="renewal"/> with his own club abroad skips the home floor (he chose to be there), as
+    /// your own players' renewals do.
+    public bool PricedOut(Player p, WorldCompetition comp, DateOnly on, bool renewal = false) =>
+        comp.Profile.Kind == CompetitionKind.Domestic
+        && (renewal ? AskingFloor(p, on) : FloorIn(p, comp.Profile, on)) > Salary(p, comp.Profile, on);
 
     /// <summary>
     /// H61 (run 247): the least this player takes of a club in <paramref name="profile"/>'s league: his asking floor, and, for
