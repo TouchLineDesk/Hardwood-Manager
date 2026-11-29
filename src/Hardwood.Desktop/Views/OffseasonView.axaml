@@ -87,6 +87,15 @@
           </Panel>
         </TabItem>
         <TabItem Header="Free agents" IsEnabled="{Binding ShowFreeAgency}" IsVisible="{Binding ShowTalk}">
+          <DockPanel>
+          <!-- H263 (run 259): a full roster says so, with the way out. -->
+            <Border x:Name="RosterFullBanner" DockPanel.Dock="Top" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding HasRosterFullNote}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:Icon Kind="TriangleAlert" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding RosterFullNote}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="Go to Your roster" Command="{Binding GoToRosterCommand}" ToolTip.Tip="Release a player there to free a place" Margin="10,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
           <Panel>
           <DockPanel IsVisible="{Binding ShowCards}">
             <TextBlock DockPanel.Dock="Top" Text="{Binding FreeAgentNote}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"/>
@@ -156,6 +165,7 @@
             </DataGrid.Columns>
           </DataGrid>
           </Panel>
+          </DockPanel>
         </TabItem>
         <TabItem Header="Overseas (buyouts)" IsVisible="{Binding ShowBuyouts}">
           <Grid RowDefinitions="Auto,Auto,*">

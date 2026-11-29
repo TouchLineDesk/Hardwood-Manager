@@ -270,8 +270,32 @@ public sealed partial class GameSession
     /// <summary>Rounds of talks so far with this player (0 = not started).</summary>
     public int TalkRound(Player p) => _talks.TryGetValue(p.Id, out var t) ? t.round : 0;
 
+    /// <summary>H263/H261 (run 259): whether every place on your roster is taken. It counts every player on it, those whose
+    /// deals are up included (they hold a place until you renew or let them go), the same number the summer's header shows.</summary>
+    public bool RosterFull => Employed && !InCollege && HumanTeam.Roster.Count >= MyRosterMax;
+
+    /// <summary>H263 (run 259): the roster-full reason with its numbers and the way out, or null when there's room.
+    /// "Your roster is full (15/15). Release someone first." Free agency read 24 "Roster full" chips and nothing else.</summary>
+    public string? RosterFullReason
+    {
+        get
+        {
+            if (!RosterFull) return null;
+            int up = MyExpiring.Count;
+            return $"Your roster is full ({HumanTeam.Roster.Count}/{MyRosterMax}"
+                + (up == 1 ? ", 1 of them with a deal up" : up > 1 ? $", {up} of them with deals up" : "")
+                + "). Release someone first" + (up > 0 ? ", or let a player whose deal is up go." : ".");
+        }
+    }
+
     /// <summary>Why you can't talk to this player right now, or null if you can.</summary>
-    public string? CannotTalk(Player p)
+    public string? CannotTalk(Player p) => CannotTalk(p, ignoreRoster: false);
+
+    /// <summary>H263 (run 259): why you couldn't talk to him even with a free place on your roster (null: you could), so a
+    /// full roster's free-agent cards can still say who would come and whose ask fits the budget.</summary>
+    public string? CannotTalkWithRoom(Player p) => CannotTalk(p, ignoreRoster: true);
+
+    private string? CannotTalk(Player p, bool ignoreRoster)
     {
         if (!Employed) return "You aren't coaching a club right now.";
         if (InCollege) return "A college program doesn't sign professionals: your roster comes from high-school recruiting.";
@@ -280,9 +304,9 @@ public sealed partial class GameSession
         if (renewal) return Offseason.WontReSign(p) ? $"{p.Name} is too unhappy here to sign a new deal." : null;
         if (p.TeamId == HumanTeam.Id) return "His contract isn't up yet.";
         if (AgreedFees.ContainsKey(p.Id))
-            return HumanTeam.Roster.Count >= MyRosterMax ? "Your roster is full. Release someone first." : null;
+            return !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
-        if (HumanTeam.Roster.Count >= MyRosterMax) return "Your roster is full. Release someone first.";
+        if (!ignoreRoster && RosterFullReason is { } full) return full;
         if (AimsHigher(p) is { } higher) return higher;
         if (Phase == SessionPhase.Offseason && Offseason?.Phase == OffseasonPhase.ReSigning && InNabl)
             return "Free agency opens after the re-signing period. Continue to free agency first.";
