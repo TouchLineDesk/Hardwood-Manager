@@ -361,7 +361,7 @@ public sealed partial class BoardViewModel : PageViewModel
                 Team = t,
                 // H183 (run 176): a college opening's boss is its athletic director, not an owner.
                 Detail = $"{vctx.Name} · {(s.IsCollegeProgram(t) ? "AD" : "owner")}: {t.Owner.Name} ({t.Owner.Style.ToLower()}) · {vrec.Wins}-{vrec.Losses} · " + (chance >= 0.6 ? "good chance" : chance >= 0.3 ? "worth a try" : "long shot"),
-                Status = v.Status switch
+                Status = s.WaitingStatus(v) ?? v.Status switch // H124 (run 254): the wait after a sacking
                 {
                     "applied" => summer ? "Applied · they answer at the next step of the summer" : $"Applied · decision by {v.DecideOn:MMM d}",
                     "offered" => (v.Approach ? "They came to you! " : "Offer! ") + (summer ? "Answer before the season starts" : $"Answer by {v.DecideOn:MMM d}"),
@@ -391,7 +391,8 @@ public sealed partial class BoardViewModel : PageViewModel
                   : summer ? " College programs posted theirs when the season ended; more open as their coaches move."
                   : " College programs post theirs at the end of the season.")
               + (s.RecentlySackedFromCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.SackedCollegeCoachProReputation
-                  ? " Pro clubs rarely hire a college coach straight after a sacking: a college program is the likelier way back." : "");
+                  ? " Pro clubs rarely hire a college coach straight after a sacking: a college program is the likelier way back." : "")
+              + (s.SackingNote() is { Length: > 0 } wait ? " " + wait : ""); // H124 (run 254)
         ResignNote = !s.Employed ? "" : ConfirmingResign
             ? $"Resign as head coach of {s.HumanTeam.TheFullName}? You'll be out of work (reputation −2) and can apply for open jobs."
             : "Bigger clubs and programs come for coaches who beat expectations. You can also resign and look for work.";

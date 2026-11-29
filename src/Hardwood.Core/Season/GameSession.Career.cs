@@ -66,9 +66,53 @@ public sealed partial class GameSession
             int jump = from - LevelForJobs(t);
             if (jump >= 2) factor = Math.Min(factor, SackedProTwoUpFactor);
             else if (jump == 1) factor = Math.Min(factor, SackedProOneUpFactor);
+            // H124 (run 254, #933): at his own level, a top club wants a coach with a name. Sacked from last place in
+            // tier 5 (reputation 23), Anchorage's coach was hired the same day by fourth-placed Birmingham ("good chance").
+            else if (jump == 0 && IsTopClub(t)) factor = Math.Min(factor, SackedProTopClubFactor);
         }
         return chance * factor;
     }
+
+    /// <summary>H124 (run 254): a recently sacked low-reputation coach's chance at a top club at his own level.</summary>
+    public const double SackedProTopClubFactor = 0.15;
+
+    /// <summary>H124 (run 254): how long clubs wait before deciding on a coach just sacked by a pro club whose reputation is
+    /// below <see cref="SackedProReputation"/>. The summer's date stands still, so a sacking at the season review waits out
+    /// the whole summer: offers come from the preseason.</summary>
+    public const int SackedWaitDays = 28;
+
+    /// <summary>H124 (run 254): a top club in its league as a job, the top third by the board's hiring bar.</summary>
+    public bool IsTopClub(Team t)
+    {
+        var teams = ContextOf(t).Teams;
+        if (teams.Count < 3 || !teams.Contains(t)) return false;
+        double mine = JobPrestige(t);
+        int above = teams.Count(o => o != t && JobPrestige(o) > mine);
+        return above < teams.Count / 3;
+    }
+
+    /// <summary>H124 (run 254, #933): out of work and inside the wait after a pro sacking: no club decides yet.</summary>
+    public bool ClubsWaiting => !Employed && Job.ClubsWaitUntil is { } until && Today < until;
+
+    /// <summary>H124 (run 254): the out-of-work sentence about the wait after a sacking, and the top clubs' bar. Empty when
+    /// neither applies.</summary>
+    public string SackingNote()
+    {
+        if (Employed || SackedFromLevel is null || Coach.Reputation >= SackedProReputation) return "";
+        string top = $"The top clubs at your old level are long shots until your reputation reaches {SackedProReputation:0}.";
+        if (!ClubsWaiting) return top;
+        string when = Phase == SessionPhase.Offseason ? "before the summer is over" : $"before {Job.ClubsWaitUntil:MMM d}";
+        return $"Clubs take their time over a coach just sacked: none will decide on an application {when}. {top}";
+    }
+
+    /// <summary>H124: an application's answer line during the wait.</summary>
+    private string ApplicationWaitLine(Vacancy v) =>
+        Phase == SessionPhase.Offseason ? "Clubs take their time over a coach just sacked: they'll answer once the summer is over."
+            : $"Clubs take their time over a coach just sacked: they'll decide by {v.DecideOn:MMM d}.";
+
+    /// <summary>H124: an application's status on the Board and Home during the wait (null outside it).</summary>
+    public string? WaitingStatus(Vacancy v) => !ClubsWaiting || v.Status != "applied" ? null
+        : Phase == SessionPhase.Offseason ? "Applied · clubs answer once the summer is over" : $"Applied · decision by {v.DecideOn:MMM d}";
 
     /// <summary>H230: below this reputation a recently sacked pro coach is a long shot above the level he was sacked at.</summary>
     public const double SackedProReputation = 60;
@@ -300,6 +344,7 @@ public sealed partial class GameSession
     {
         // The date stands still all summer, so each step gets its own salt (independent review of PR #158).
         var rng = CareerRng(8 + 16 * (1 + (int)(Offseason?.Phase ?? 0)));
+        if (ClubsWaiting) return; // H124 (run 254): a coach sacked at the season review waits out the summer
         foreach (var v in Job.Vacancies.Where(v => v.Status == "applied").ToList())
         {
             if (FindTeam(v.TeamId) is not { } t) { v.Status = "filled"; continue; }

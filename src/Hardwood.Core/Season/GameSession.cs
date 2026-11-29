@@ -1113,9 +1113,12 @@ public sealed partial class GameSession
         if (!Employed) return;
         Coach.History.Add(JobRecordFor(HumanTeam, "Sacked"));
         Coach.Reputation = Math.Max(0, Coach.Reputation - 5);
+        // H124 (run 254, #933): clubs take their time over a coach just sacked by a pro club, unless his name is high.
+        Job.ClubsWaitUntil = !IsCollegeProgram(HumanTeam) && Coach.Reputation < SackedProReputation ? Today.AddDays(SackedWaitDays) : null;
         foreach (var v in LiveVacancies) v.WhileEmployed = false; // jobs you'd opened in work stay open to you
         ReleaseClub(FreshCoachName(new Rng(_rng.NextULong())));
-        Post("Out of work", $"You are no longer coach of {HumanTeam.TheFullName}; {HumanTeam.CoachName} takes over. Clubs that change coach will post their openings on the Board page, where you can apply. Your reputation: {Coach.Reputation:0}/100.", "Board");
+        Post("Out of work", $"You are no longer coach of {HumanTeam.TheFullName}; {HumanTeam.CoachName} takes over. Clubs that change coach will post their openings on the Board page, where you can apply. Your reputation: {Coach.Reputation:0}/100."
+            + (SackingNote() is { Length: > 0 } wait ? " " + wait : ""), "Board");
     }
 
     /// <summary>Apply for an open job. Returns null on success, else why not.</summary>
@@ -1128,8 +1131,11 @@ public sealed partial class GameSession
         v.Status = "applied";
         // In work, the career path's own random numbers (#651); out of work, as before.
         v.DecideOn = Today.AddDays(3 + (Employed ? CareerRng(7).Next(0, 5) : _rng.Next(0, 5)));
+        // H124 (run 254): straight after a sacking, no club decides before the wait is over.
+        if (ClubsWaiting && Job.ClubsWaitUntil is { } until && v.DecideOn < until) v.DecideOn = until;
         bool summer = Phase == SessionPhase.Offseason;
-        Post($"Application sent: {FindTeam(teamId)!.FullName}", (summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.")
+        Post($"Application sent: {FindTeam(teamId)!.FullName}", (ClubsWaiting ? ApplicationWaitLine(v)
+                : summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.")
             + (Employed ? $" You stay with {HumanTeam.TheFullName} unless you accept an offer." : ""), "Board");
         SaveNow();
         return null;
@@ -1188,6 +1194,7 @@ public sealed partial class GameSession
         team.CoachName = Coach.Name;
         CarouselFilled(team.Id, Coach.Name); // CS9: a carousel opening you took
         Job.Employed = true;
+        Job.ClubsWaitUntil = null; // H124 (run 254): the wait after a sacking ends with a new job
         SyncAcademics(); // CS7 part 2c review: only the program you coach keeps academics
         Job.Confidence = 70;
         Job.WarningLevel = 0;
@@ -1236,7 +1243,9 @@ public sealed partial class GameSession
         foreach (var v in Job.Vacancies.ToList())
         {
             if (FindTeam(v.TeamId) is not { } t) { v.Status = "filled"; continue; }
-            if (v.Status == "applied" && v.DecideOn <= Today)
+            if (v.Status == "applied" && v.DecideOn <= Today && ClubsWaiting && Job.ClubsWaitUntil is { } until)
+                v.DecideOn = until; // H124 (run 254): an older application waits too (no random number is drawn)
+            else if (v.Status == "applied" && v.DecideOn <= Today)
             {
                 if (_rng.Chance(HireChanceFor(t)))
                 {

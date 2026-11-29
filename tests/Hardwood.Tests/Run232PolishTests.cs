@@ -77,8 +77,10 @@ public class Run232PolishTests
         s.Coach.Reputation = 30;
         var nba = s.League.Teams.OrderBy(t => Board.Prestige(s.ContextOf(t), t)).First();
         var gLeague = s.World.Clubs.Where(t => s.PyramidLevelOf(t) == 2).OrderBy(t => Board.Prestige(s.ContextOf(t), t)).First();
-        var sameLevel = s.World.Clubs.First(t => t.Id != club.Id && s.World.LeagueOf(t)?.Key == s.World.LeagueOf(s.HumanTeam)?.Key);
+        var sameLevels = s.World.Clubs.Where(t => t.Id != club.Id && s.World.LeagueOf(t)?.Key == s.World.LeagueOf(s.HumanTeam)?.Key).ToList();
         s.Fire();
+        // Run 254 (H124): a top club at his own level is a long shot too, so the same-level check takes a club outside the top third.
+        var sameLevel = sameLevels.First(t => !s.IsTopClub(t));
         Assert.Equal(3, s.SackedFromLevel);
         double Base(Team t) => Board.HireChance(s.Coach, s.ContextOf(t), t);
         _out.WriteLine($"{nba.FullName}: {Base(nba):P0} → {s.HireChanceFor(nba):P1}; {gLeague.FullName}: {Base(gLeague):P0} → {s.HireChanceFor(gLeague):P1}; {sameLevel.FullName}: {s.HireChanceFor(sameLevel):P0}");

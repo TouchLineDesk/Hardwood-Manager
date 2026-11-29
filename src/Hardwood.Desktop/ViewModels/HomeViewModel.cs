@@ -408,6 +408,9 @@ public sealed partial class HomeViewModel : PageViewModel
         NextGame = offers > 0 ? $"{offers} offer{(offers == 1 ? "" : "s")} waiting"
             : live.Count == 0 ? "No open jobs yet" : $"{live.Count} open job{(live.Count == 1 ? "" : "s")}";
         NextDetail = offers > 0 ? "Accept or decline on the Board page."
+            : applied > 0 && s.ClubsWaiting ? (s.Phase == Hardwood.Core.Season.SessionPhase.Offseason
+                ? "Clubs take their time over a coach just sacked: answers come once the summer is over."
+                : $"Clubs take their time over a coach just sacked: no answer before {s.Job.ClubsWaitUntil:MMM d}.") // H124 (run 254)
             : applied > 0 ? $"{applied} application{(applied == 1 ? "" : "s")} waiting for an answer."
             : live.Count == 0 ? "Clubs post openings when they change coach." : "Apply on the Board page.";
         foreach (var (v, t) in live
@@ -422,12 +425,12 @@ public sealed partial class HomeViewModel : PageViewModel
                 IconBrush = v.Status == "offered" ? Good : v.Status == "applied" ? Warn : Muted,
                 Title = t!.FullName, Highlight = v.Status == "offered",
                 // What to do first, then where: league names run long ("National Basketball Association").
-                Detail = v.Status switch
+                Detail = (s.WaitingStatus(v) ?? v.Status switch // H124 (run 254): the wait after a sacking
                 {
                     "offered" => "Offer! Answer on the Board page",
                     "applied" => s.Phase == Hardwood.Core.Season.SessionPhase.Offseason ? "Applied · they answer at the next step of the summer" : $"Applied · decision by {v.DecideOn:MMM d}",
                     _ => chance >= 0.6 ? "Good chance" : chance >= 0.3 ? "Worth a try" : "Long shot",
-                } + $" · {s.ContextOf(t).Name}",
+                }) + $" · {s.ContextOf(t).Name}",
             });
         }
         JobsNote = live.Count > Jobs.Count ? $"and {live.Count - Jobs.Count} more on the Board page"
