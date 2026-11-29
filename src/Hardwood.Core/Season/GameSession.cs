@@ -1382,6 +1382,7 @@ public sealed partial class GameSession
     // ------------------------------------------------------------------------------------------
     private void BeginOffseason()
     {
+        FoldRivalries(); // W5 (run 246): the finished season heats your rivalries (no random draw)
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
         var collegeBefore = Employed && InCollege ? HumanTeam.Roster.ToList() : null;
         NewWindow();
@@ -1753,6 +1754,7 @@ public sealed partial class GameSession
     private void StartNewSeason()
     {
         SyncHeadToHead(); // last season's meetings are counted before its schedule goes (#529)
+        FoldRivalries(); // W5 (run 246): once per season; a no-op when the offseason already counted it
         NewWindow();
         AgreedFees.Clear(); IncomingBids.Clear(); BidsWindowShut(); // the summer window shuts
         Phase = SessionPhase.Preseason;
@@ -1799,6 +1801,7 @@ public sealed partial class GameSession
         BuildSeason();
         SecondGenerationSignings(); // W3 (run 231): sons who joined a team over the summer
         SecondCareerNews(); // W4 (run 243): former players who took a job over the year
+        RivalryStarsMoved(); // W5 (run 246): a star of yours now with a club you meet
         var last = League.History.Last();
         if (InCollege && Employed) Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", CollegeSeasonWelcomeBody(), "Board"); // K26 (run 179)
         else

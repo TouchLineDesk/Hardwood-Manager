@@ -174,6 +174,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
             string last = series?.LastDate is { } ld ? $" · last: {cw.Program(series.LastWinner)?.City} {series.LastWinnerPts}-{series.LastLoserPts}, {ld:MMM yyyy}" : "";
             RivalryLine = $"{rv.Title} · " + (cw.SeriesLine(s.HumanTeam.Id, opp.Id) ?? "no meetings yet in this career") + last;
         }
+        // W5 (run 246): how hot the rivalry is, and why (pros and college).
+        if (s.RivalryHeatLine(opp) is { } heat) RivalryLine = RivalryLine.Length > 0 ? $"{RivalryLine}\n{heat}" : heat;
         foreach (var g in _all.Where(g => g.Opponent == opp))
             RivalMeetings.Add(g.Played ? $"{g.Date:MMM d} · {GameRow.Site(g)} · {(g.Won ? "W" : "L")} {g.Us}-{g.Them}{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}"
                 : $"{g.Date:MMM d} · {GameRow.Site(g)} · to come{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}");

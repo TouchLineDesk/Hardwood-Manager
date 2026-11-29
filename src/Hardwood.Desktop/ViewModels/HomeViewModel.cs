@@ -190,6 +190,9 @@ public sealed partial class HomeViewModel : PageViewModel
             NextDetail = $"{next.Date:ddd MMM d}{(next.Date == s.Today ? " (today)" : "")}" + (next.Competition != s.HumanLeagueName ? $" · {next.Competition}" : "")
                 + (orec.Games > 0 ? $" · they're {orec.Wins}-{orec.Losses}" : "");
             GameTag = CollegeGameTag(s, team, next);
+            // W5 (run 246): a Heated (or hotter) rivalry says so on the next game.
+            if (s.RivalryWith(opp) is { Level: >= Hardwood.Core.Season.RivalryRules.ToldFrom } heat)
+                GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + $"{heat.Word} rivalry" + (heat.Latest is { } m ? $": {m.Text} ({m.When})" : "");
             CourtLine = CollegeCourtLine(s, team, next);
             // Slice 9 (run 200): the man on the other bench.
             if (s.InCollege && s.World.College?.CoachLine(opp.Id) is { Length: > 0 } coach)
