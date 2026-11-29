@@ -256,8 +256,8 @@ public class Run249ErasUiTests
             var hist = (Hardwood.Desktop.ViewModels.HistoryViewModel)vm.CurrentPage!;
             hist.Tab = 6; Settle();
             Assert.Equal(6, hist.Tab);
-            Assert.Contains(hist.EraCards, c => c.Name == "The New York Knicks years, 2026–28" && c.Header == "ERA · 3 TITLES · STILL GOING" && c.HasCrest);
-            Assert.Contains(hist.EraCards, c => c.Name == "The Chicago Bulls years, 1991–98" && c.Header == "DYNASTY · 6 TITLES");
+            Assert.Contains(hist.EraCards, c => c.Name == "The New York Knicks years" && c.Span == "2026–28" && c.Header == "ERA · 3 TITLES · STILL GOING" && c.HasCrest);
+            Assert.Contains(hist.EraCards, c => c.Name == "The Chicago Bulls years" && c.Span == "1991–98" && c.Header == "DYNASTY · 6 TITLES");
             var dec = Assert.Single(hist.DecadeCards);
             Assert.Equal(5, dec.First.Count);
             Assert.StartsWith("The 2030s team is picked when the 2039-40 season ends.", hist.DecadesNote[(hist.DecadesNote.IndexOf("The 2030s", StringComparison.Ordinal))..]);

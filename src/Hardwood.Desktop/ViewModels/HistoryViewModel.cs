@@ -63,7 +63,10 @@ public sealed class EraCard
     public IBrush Stripe { get; init; } = Brushes.Gray;
     public bool Mine { get; init; }
     public string Header => $"{Era.Kind.ToUpperInvariant()} · {Era.Titles} {(Era.College ? (Era.Titles == 1 ? "TITLE" : "TITLES") + $", {Era.FinalYears.Count} FINAL FOURS" : "TITLES")}" + (Era.Ongoing ? " · STILL GOING" : "");
-    public string Name => Era.Name;
+    /// <summary>H259 (run 252): the club on the title line and the years on their own line, so a wrapped title never splits
+    /// "1999–" from "2007".</summary>
+    public string Name => $"The {Era.Club} years";
+    public string Span => Era.Span;
     public IReadOnlyList<string> Lines => Era.Lines;
     public bool HasCrest => Club != null;
 }

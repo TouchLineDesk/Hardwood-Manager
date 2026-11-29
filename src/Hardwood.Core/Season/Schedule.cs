@@ -304,6 +304,55 @@ public static class ScheduleBuilder
     /// </summary>
     internal static void BalanceHomeGames(List<(Team home, Team away)> pairs, List<Team> teams, List<(Team home, Team away)>? locked = null)
     {
+        // H254 (run 252): split each pairing's meetings first (four 2–2, two 1–1, three 2–1), leaving only each odd pairing's
+        // odd game free; the team totals are then reached by flipping free games alone. In the standard shapes every team has
+        // an even number of free games, so this always reaches 41 home games without unsplitting a pairing. If it ever
+        // couldn't (a shape nobody plays), the old any-game balance below finishes the job.
+        var free = SplitPairings(pairs, locked);
+        if (Balance(pairs, teams, locked, free)) return;
+        Balance(pairs, teams, locked, null);
+    }
+
+    /// <summary>
+    /// H254: orient each pairing's meetings as evenly as possible (the cup's locked games count toward their pairing's split
+    /// and keep their hosts). Games already the right way round keep their orientation. Returns the indices of the games left
+    /// free: at most one per pairing, the odd game of an odd count.
+    /// </summary>
+    internal static HashSet<int> SplitPairings(List<(Team home, Team away)> pairs, List<(Team home, Team away)>? locked)
+    {
+        var free = new HashSet<int>();
+        static (int, int) Key(Team x, Team y) => x.Id < y.Id ? (x.Id, y.Id) : (y.Id, x.Id);
+        var lockedHomes = new Dictionary<(int lo, int hi), (int lo, int hi)>();
+        foreach (var (h, a) in locked ?? new())
+        {
+            var k = Key(h, a);
+            var c = lockedHomes.GetValueOrDefault(k);
+            lockedHomes[k] = h.Id == k.Item1 ? (c.lo + 1, c.hi) : (c.lo, c.hi + 1);
+        }
+        foreach (var group in Enumerable.Range(0, pairs.Count).GroupBy(i => Key(pairs[i].home, pairs[i].away)))
+        {
+            var (loId, _) = group.Key;
+            var idx = group.ToList();
+            var (lLo, lHi) = lockedHomes.GetValueOrDefault(group.Key);
+            int total = idx.Count + lLo + lHi, half = total / 2;
+            int quotaLo = half - lLo, quotaHi = half - lHi;
+            if (quotaLo < 0 || quotaHi < 0) { foreach (int i in idx) free.Add(i); continue; }
+            foreach (int i in idx)
+            {
+                bool loHosts = pairs[i].home.Id == loId;
+                if (loHosts && quotaLo > 0) quotaLo--;
+                else if (!loHosts && quotaHi > 0) quotaHi--;
+                else if (loHosts && quotaHi > 0) { pairs[i] = (pairs[i].away, pairs[i].home); quotaHi--; }
+                else if (!loHosts && quotaLo > 0) { pairs[i] = (pairs[i].away, pairs[i].home); quotaLo--; }
+                else free.Add(i);
+            }
+        }
+        return free;
+    }
+
+    // Flips games (only those in `free`, if given) until every team hosts half its games. False if it got stuck.
+    static bool Balance(List<(Team home, Team away)> pairs, List<Team> teams, List<(Team home, Team away)>? locked, HashSet<int>? free)
+    {
         var games = teams.ToDictionary(t => t.Id, _ => 0);
         var homes = teams.ToDictionary(t => t.Id, _ => 0);
         // Run 223: the cup's group games keep their hosts; they count toward the halves but are never flipped.
@@ -315,16 +364,17 @@ public static class ScheduleBuilder
         while (teams.FirstOrDefault(t => homes[t.Id] > Hi(t.Id)) is { } over)
         {
             int reached = Augment(over.Id, fromHome: true, v => homes[v] < Hi(v));
-            if (reached < 0) return;
+            if (reached < 0) return false;
             homes[over.Id]--; homes[reached]++;
         }
         // Too few: pull one along games the team plays away, from someone who can spare one.
         while (teams.FirstOrDefault(t => homes[t.Id] < Lo(t.Id)) is { } under)
         {
             int reached = Augment(under.Id, fromHome: false, v => homes[v] > Lo(v));
-            if (reached < 0) return;
+            if (reached < 0) return false;
             homes[under.Id]++; homes[reached]--;
         }
+        return true;
 
         // BFS from `start` along games it hosts (fromHome) or plays away; flips the path to the first team that `done`, and returns it.
         int Augment(int start, bool fromHome, Func<int, bool> done)
@@ -338,6 +388,7 @@ public static class ScheduleBuilder
                 int u = queue.Dequeue();
                 for (int i = 0; i < pairs.Count; i++)
                 {
+                    if (free != null && !free.Contains(i)) continue;
                     int me = fromHome ? pairs[i].home.Id : pairs[i].away.Id;
                     if (me != u) continue;
                     int v = fromHome ? pairs[i].away.Id : pairs[i].home.Id;

@@ -128,8 +128,8 @@ public class CharacterizationTests
     // run 113 (H105): stars take more shots (scoring -0.3%); the title goes to Philadelphia (was 295611 / 295512).
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
-    [InlineData(2026UL, "DET", 297074L)]   // run 168: re-pinned for timeouts (#1064); DET, was OKC
-    [InlineData(77UL, "DET", 296042L)]   // run 168: DET (was GSW) after timeouts
+    [InlineData(2026UL, "DET", 296829L)]   // run 252 (H254): each pairing split home and away (was 297074, run 168); DET
+    [InlineData(77UL, "OKC", 295991L)]   // run 252 (H254): pairings split (was 296042, run 168); OKC, was DET (a different playoff draw)
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);
@@ -221,7 +221,7 @@ public class CharacterizationTests
         // abroad plays its first month with different home sides.
         // Run 245 (the ABA League's 18, VTB's 2026-27 clubs, Stade Malien): re-pinned (was E630DFC0CB9898B4). Eight more clubs
         // and the ABA's Saturday-and-Monday rounds move the first month's quick results on the shared stream.
-        Pin("career seed 2026, 30 days, no saves", "B4CE642EA546E2D3", Session(s));
+        Pin("career seed 2026, 30 days, no saves", "134BD393ADAFF939", Session(s)); // run 252 (H254): pairings split home and away (was B4CE642EA546E2D3, run 245)
     }
 
     [Fact]

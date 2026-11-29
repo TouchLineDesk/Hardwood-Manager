@@ -148,7 +148,7 @@ public sealed partial class SquadViewModel : PageViewModel
         Players.Clear();
         foreach (var p in team.Roster.OrderBy(p => p.Morale))
         {
-            Session.MyStats.TryGetValue(p.Id, out var st);
+            var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
             var worst = PeopleEngine.Factors(p, team, WinPct, st, Session.League.Finance, Session.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect).FirstOrDefault();
             var promise = Session.Promises.FirstOrDefault(x => x.PlayerId == p.Id);
             Players.Add(new MoodRow
@@ -199,7 +199,7 @@ public sealed partial class SquadViewModel : PageViewModel
         // The grid can clear its selection when it first binds: show the unhappiest player rather than nothing.
         var p = Selected?.Player ?? Players.FirstOrDefault()?.Player;
         if (p == null) { PlayerHeadline = ""; PlayerScore = ""; return; }
-        Session.MyStats.TryGetValue(p.Id, out var st);
+        var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
         // Bug list #14: the score is its own unwrapped text, so "(61/100)" never breaks mid-number in the narrow panel.
         PlayerHeadline = $"{p.Name}: {PeopleEngine.Mood(p.Morale).ToLower()}" + (p.TradeRequested && !Session.InCollege ? ", wants a trade" : "");
         PlayerScore = $"{PeopleEngine.MoraleShown(p.Morale)}/100";
