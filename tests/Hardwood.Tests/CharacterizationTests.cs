@@ -128,8 +128,8 @@ public class CharacterizationTests
     // run 113 (H105): stars take more shots (scoring -0.3%); the title goes to Philadelphia (was 295611 / 295512).
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
-    [InlineData(2026UL, "DET", 296829L)]   // run 252 (H254): each pairing split home and away (was 297074, run 168); DET
-    [InlineData(77UL, "OKC", 295991L)]   // run 252 (H254): pairings split (was 296042, run 168); OKC, was DET (a different playoff draw)
+    [InlineData(2026UL, "SAS", 296754L)]   // run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
+    [InlineData(77UL, "SAS", 296866L)]   // run 253 (W7b): personalities (was 295991, run 252; 296042, run 168); SAS, was OKC
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);

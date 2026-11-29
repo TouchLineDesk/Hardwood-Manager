@@ -253,7 +253,7 @@ public static class PeopleEngine
                 // Danny, Nov 22 (danny-no-college-transfers-nov22): a college player plays where he starts. With requests off
                 // (college), nobody asks out: a proud or miserable player simply stays unhappy (and says so) until the cause is fixed.
                 if (!allowRequests && p.TradeRequested) { p.TradeRequested = false; }
-                bool wantsOut = !p.TradeRequested && p.UnhappyWeeks >= DecideWeeks && (p.Hidden.Ego + p.Hidden.Ambition >= 22 || p.Morale < 26);
+                bool wantsOut = !p.TradeRequested && p.UnhappyWeeks >= DecideWeeks + Personalities.ExtraPatienceWeeks(p) && (p.Hidden.Ego + p.Hidden.Ambition >= 22 || p.Morale < 26);
                 if (wantsOut && !allowRequests)
                 {
                     if (human && (p.LastTalk == null || today.DayNumber - p.LastTalk.Value.DayNumber >= 21) && today.DayNumber % 14 < 7)

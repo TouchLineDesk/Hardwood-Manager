@@ -1477,13 +1477,34 @@ public sealed partial class GameSession
         if (staffGone.Count > 0) Post("Staff contracts expired", $"{string.Join(", ", staffGone)} left at the end of their deals. Hire replacements from the staff market.", "Staff");
         var expiring = Offseason.Expiring[HumanTeam.Id];
         var dev = Offseason.Report.Development.Where(d => d.Player.TeamId == HumanTeam.Id && Math.Abs(d.NewCa - d.OldCa) >= 6).OrderByDescending(d => d.NewCa - d.OldCa).ToList();
-        if (dev.Count > 0) SummerNote("Player development", string.Join("\n", dev.Select(d => $"{d.Player.Name}: {(d.NewCa > d.OldCa ? "+" : "")}{d.NewCa - d.OldCa} ability")), "Roster");
+        if (dev.Count > 0) SummerNote("Player development", string.Join("\n", dev.Select(d => $"{d.Player.Name}: {(d.NewCa > d.OldCa ? "+" : "")}{d.NewCa - d.OldCa} ability{LateBloomerNote(d)}")), "Roster");
         var notes = _summerNotes ?? new();
         _summerNotes = null;
         Post("Contract decisions",
-            (expiring.Count == 0 ? "No contracts expire this summer." : $"{expiring.Count} contracts have expired: {string.Join(", ", expiring.Select(p => $"{p.Name} (asks {Budgets.Money(DemandOf(p).Wage)})"))}. Talk to each one or release him, then continue to free agency.")
+            (expiring.Count == 0 ? "No contracts expire this summer." : $"{expiring.Count} contracts have expired: {string.Join(", ", expiring.Select(p => $"{p.Name} (asks {Budgets.Money(DemandOf(p).Wage)}{RenewalPersonalityNote(p)})"))}. Talk to each one or release him, then continue to free agency.")
             + $"\n\nThe owner has set next season's budget: {MyBudgetLine}."
             + string.Concat(notes.Select(n => $"\n\n{n.title}:\n{n.body}")), "Roster");
+    }
+
+    /// <summary>W7b (run 253): a late bloomer's summer jump says so (", a late bloomer at 25").</summary>
+    private static string LateBloomerNote(DevelopmentReport d) =>
+        d.NewCa - d.OldCa >= 6 && d.Age is >= 24 and <= Hardwood.Core.People.Personalities.LateBloomerShownTo && Hardwood.Core.People.Personalities.IsLateBloomer(d.Player) ? $": a late bloomer, at {d.Age}" : "";
+
+    /// <summary>W7b (run 253): why his renewal ask is what it is, only when who he is really moved it (the league's
+    /// maximum and floor can swallow the change) and only for a player who will talk at all.</summary>
+    private string RenewalPersonalityNote(Player p)
+    {
+        if (Offseason.WontReSign(p) || p.TeamId != HumanTeam.Id) return "";
+        long with = DemandOf(p).Wage;
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: true, floor: MyAskingFloor(p), personality: false).Wage;
+        if (with > without * 1.005) return "; a mercenary: he asks more to stay";
+        if (with < without * 0.995)
+        {
+            bool loyal = Hardwood.Core.People.Personalities.IsLoyal(p), home = Hardwood.Core.People.Personalities.IsHomebody(p);
+            if (loyal || home)
+                return loyal && home ? "; loyal and a homebody: a discount to stay" : loyal ? "; loyal: a discount to stay" : "; a homebody: a discount to stay";
+        }
+        return "";
     }
 
     /// <summary>The summer's smaller notes (staff whose deals ran out, your growth as a coach, overseas free agents, player

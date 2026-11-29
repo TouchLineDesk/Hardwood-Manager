@@ -63,6 +63,8 @@ public sealed partial class PlayerViewModel : PageViewModel
     public string Honours { get; private set; } = "";
     /// <summary>Slice 11 (run 202): where a college player came from, and the stories told about him ("2026-27 · The freshman phenom").</summary>
     public string Story { get; private set; } = "";
+    /// <summary>W7b (run 253): his personalities, once your staff know him ("Personality: Loyal: gives his club …"); empty otherwise.</summary>
+    public string PersonalityText { get; private set; } = "";
     public List<AttrGroupVm> Groups { get; private set; } = new();
     /// <summary>Roadmap 1: the broadcast stat strip (age, size, ability, money, health, mood, this season).</summary>
     public List<Hardwood.Desktop.Controls.Chip> Chips { get; private set; } = new();
@@ -146,6 +148,7 @@ public sealed partial class PlayerViewModel : PageViewModel
                 story.Add($"{st.Year}-{(st.Year + 1) % 100:00} · {st.Title.Split(':')[0]}");
         }
         Story = string.Join("\n", story);
+        PersonalityText = PersonalityFor(s, p, k);
 
         var t = p.Tendencies;
         Tendencies = $"Three-point rate {t.ThreePointRate} · drives {t.DriveRate} · post-ups {t.PostUpRate} · isolation {t.IsolationRate} · pass-first {t.PassFirst} · crash glass {t.CrashGlass}";
@@ -241,6 +244,18 @@ public sealed partial class PlayerViewModel : PageViewModel
             chips.Add(new("Points", cur.Ppg.ToString("0.0"), $"{cur.Rpg:0.0} reb · {cur.Apg:0.0} ast · {cur.Games} gp", "info"));
         return chips;
     }
+
+    /// <summary>W7b (run 253): what the page says about who he is. Your own players and anyone your scouts know well
+    /// (knowledge <see cref="PersonalityKnown"/>+) show their personalities; others show nothing, so a blank never reads as
+    /// "no personality".</summary>
+    public static string PersonalityFor(GameSession s, Player p, double knowledge)
+    {
+        bool known = p.TeamId == s.HumanTeam.Id || knowledge >= PersonalityKnown;
+        if (!known) return "";
+        return Hardwood.Core.People.Personalities.Line(p, s.Today, college: s.ClassYearOf(p) != null) is { } line ? $"Personality · {line}" : "";
+    }
+
+    public const double PersonalityKnown = 0.6;
 
     /// <summary>$39.6M, $850K.</summary>
     public static string Money(long v) => Math.Abs(v) >= 1_000_000 ? $"${v / 1e6:0.0#}M" : $"${v / 1e3:0}K";
