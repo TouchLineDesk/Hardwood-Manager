@@ -45,6 +45,10 @@ public sealed class ProgramBooks
 
     /// <summary>Run 199: the last season whose Hall of Fame class the coach was told about (0: none yet).</summary>
     public int LegacyYear { get; set; }
+
+    /// <summary>W7 (run 251): the program record chases already told (see <see cref="ProgramRecordChase"/>), so each is told once.
+    /// Missing in older saves (empty).</summary>
+    public List<string> Chases { get; set; } = new();
 }
 
 /// <summary>CS7 part 1: the rules (no RNG, constants here for Danny's veto check).</summary>
