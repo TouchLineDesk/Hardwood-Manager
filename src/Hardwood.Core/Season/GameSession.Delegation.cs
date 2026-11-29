@@ -67,7 +67,7 @@ public sealed partial class GameSession
             lines.Add($"{p.Name} ({p.PrimaryPosition}): {Budgets.Money(salary)} × {years} — {why}.");
         }
         foreach (var st in hired)
-            lines.Add($"{st.Name} joins as {Staff.RoleName(st.Role, CollegeWords).ToLower()} ({Budgets.Money(st.Salary)} a year for {st.ContractYears}).");
+            lines.Add($"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} ({Budgets.Money(st.Salary)} a year for {st.ContractYears}).");
         var parts = new List<string>();
         int n = signed.Count;
         if (n > 0)

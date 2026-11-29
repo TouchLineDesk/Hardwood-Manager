@@ -1040,8 +1040,14 @@ public static class Board
         // confidence is below DownAgainSackLine, whatever the owner's patience (the Aces were told "final warning" at 13-69,
         // went down again at 27-35 with confidence 21 and kept the coach, because a patient owner's sack line was 20). A board
         // that still has real faith (K7's 90 → 60) keeps him and says why it hurts.
-        bool downAgain = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && job.Confidence < DownAgainSackLine;
-        bool sacked = downAgain || (!firstSeason && !graced && !winning && !shielded && job.Confidence < sackLine);
+        // H250 (run 248): ...but only for a season that also failed on the court. A winning record that met the target, sent down
+        // on a tiebreak (the Aces went 32-30 against a 31-win target, last in the West Mojave on point difference), earns the
+        // final warning instead.
+        bool downAgainEarned = !(wins >= losses && winsVsTarget >= 0);
+        bool downAgain = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && job.Confidence < DownAgainSackLine && downAgainEarned;
+        bool downOnRecord = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && !downAgainEarned;
+        if (downOnRecord) job.Confidence = Math.Max(job.Confidence, 20);
+        bool sacked = downAgain || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
         bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
@@ -1109,6 +1115,7 @@ public static class Board
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"
                 ? $"{owner} accepts that this was a rebuilding year after relegation, but expects a promotion push next season."
                 : $"{owner} hasn't forgotten last season, and that bought you time. It won't happen twice.")
+            : downOnRecord ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again, on a winning record that met the target. {owner} is keeping you, but expects a promotion push next season. Consider this a final warning. Board confidence: {job.Confidence:0}/100."
             : relegated && rebuildYear ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. Board confidence: {job.Confidence:0}/100."
             : relegated && e.Survive ? $"{owner} set one job, to stay up, and the club is going down. Board confidence: {job.Confidence:0}/100."
             : up && !relegated ? $"{owner} is delighted: the club goes up."

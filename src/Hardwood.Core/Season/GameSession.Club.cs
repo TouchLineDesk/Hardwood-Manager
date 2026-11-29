@@ -265,6 +265,27 @@ public sealed partial class GameSession
         return list;
     }
 
+    /// <summary>Hired this season after your club's regular season ended: its record isn't yours to be judged on.</summary>
+    public bool HiredAfterSeason()
+    {
+        var s = this; var job = Job; var t = HumanTeam;
+        if (job.HiredOn == default) return false;
+        if (job.HiredSeason > s.League.Season) return true;   // H80 (run 105): a summer hire is hired for next season
+        if (job.HiredSeason != s.League.Season) return false;
+        // H180 (run 172): a college program's games are on the college season, not the pro schedule (the fallback below kept a
+        // summer hire's own season "before you came" for a whole year).
+        var mine = s.InCollege
+            ? s.World.College!.GamesOf(t.Id).Where(g => g.Played).Select(g => g.Date).ToList()
+            // H249 (run 248): every competition's games, not only the top league's schedule (a tier-5 club's own full season
+            // read "before you came" all year because its games aren't on `Schedule`).
+            : s.MyGames().Select(g => g.Date).ToList();
+        // Review of run 172: a mid-season college hire has regular-season games still to play, so the season is his.
+        if (s.InCollege && s.World.College!.GamesOf(t.Id).Any(g => !g.Played && College.CollegeWorld.IsRegularSeason(g))) return false;
+        if (mine.Count > 0) return job.HiredOn > mine.Max();
+        if (s.InCollege) return false;   // no game played yet this season: it is all yours
+        return job.HiredOn.Month is >= 5 and <= 9;   // a league whose games aren't on your schedule: after the spring
+    }
+
     /// <summary>Your next unplayed game (today's included).</summary>
     public MyGame? NextMyGame => MyGames().FirstOrDefault(g => !g.Played && g.Date >= Today);
 

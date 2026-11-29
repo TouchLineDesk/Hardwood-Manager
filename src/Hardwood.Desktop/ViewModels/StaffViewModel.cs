@@ -336,7 +336,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public static (string Text, Avalonia.Media.IBrush Brush, string Tip) CompareWith(Staff? yours, Staff him, bool college = false)
     {
         string key = StaffCards.KeyName(him.Role).ToLowerInvariant();
-        if (yours == null) return ("Fills a vacancy", StandingRow.PlayoffBrush, $"You have no {Staff.RoleName(him.Role, college).ToLowerInvariant()}: an empty role hurts");
+        if (yours == null) return ("Fills a vacancy", StandingRow.PlayoffBrush, $"You have no {Staff.RoleWords(him.Role, college)}: an empty role hurts");
         int d = him.KeyAttribute - yours.KeyAttribute;
         if (d == 0) return ($"Level with {yours.LastName}", StaffCards.Neutral, $"Same {key} as {yours.Name} ({yours.KeyAttribute})");
         return ($"{d:+0;-0} on {yours.LastName}", d > 0 ? StandingRow.PlayoffBrush : StandingRow.RelegationBrush,

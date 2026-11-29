@@ -54,6 +54,11 @@ public sealed class Staff
         _ => college ? "Recruiting coordinator" : "Head scout",
     };
 
+    /// <summary>The role inside a sentence, lower case and in full: "joins as a strength & conditioning coach" (H251, run 248:
+    /// "joins the Cleveland Cavaliers as a strength & conditioning" read clipped).</summary>
+    public static string RoleWords(StaffRole r, bool college = false) =>
+        r == StaffRole.StrengthCoach ? "strength & conditioning coach" : RoleName(r, college).ToLowerInvariant();
+
     // K14 (run 133, critic review #18): with college = true a college coach's staff goes by college titles (the athletic
     // trainer, the recruiting coordinator). The caller passes it (GameSession.CollegeWords); no global state, so careers and
     // parallel tests can't see each other's words.

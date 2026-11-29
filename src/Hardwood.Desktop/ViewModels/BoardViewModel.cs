@@ -247,24 +247,8 @@ public sealed partial class BoardViewModel : PageViewModel
         return $"{wins}-{losses}: on pace for {(double)wins / games * seasonGames:0} wins of {seasonGames}";
     }
 
-    /// <summary>Hired this season after your club's regular season ended: its record isn't yours to be judged on.</summary>
-    private static bool HiredAfterSeason(Hardwood.Core.Season.GameSession s)
-    {
-        var job = s.Job; var t = s.HumanTeam;
-        if (job.HiredOn == default) return false;
-        if (job.HiredSeason > s.League.Season) return true;   // H80 (run 105): a summer hire is hired for next season
-        if (job.HiredSeason != s.League.Season) return false;
-        // H180 (run 172): a college program's games are on the college season, not the pro schedule (the fallback below kept a
-        // summer hire's own season "before you came" for a whole year).
-        var mine = s.InCollege
-            ? s.World.College!.GamesOf(t.Id).Where(g => g.Played).Select(g => g.Date).ToList()
-            : s.Schedule.Where(g => g.Home == t || g.Away == t).Select(g => g.Date).ToList();
-        // Review of run 172: a mid-season college hire has regular-season games still to play, so the season is his.
-        if (s.InCollege && s.World.College!.GamesOf(t.Id).Any(g => !g.Played && Hardwood.Core.College.CollegeWorld.IsRegularSeason(g))) return false;
-        if (mine.Count > 0) return job.HiredOn > mine.Max();
-        if (s.InCollege) return false;   // no game played yet this season: it is all yours
-        return job.HiredOn.Month is >= 5 and <= 9;   // a league whose games aren't on your schedule: after the spring
-    }
+    /// <summary>Hired this season after your club's regular season ended (H249, run 248: the rule lives on the session).</summary>
+    private static bool HiredAfterSeason(Hardwood.Core.Season.GameSession s) => s.HiredAfterSeason();
 
     public override void Refresh()
     {
