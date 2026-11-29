@@ -325,9 +325,18 @@ public class BugFinderTests
                 bool told = after.Inbox.Count > inbox || (off?.Status ?? "") != status;
                 if (!told) bf.Add("dead end", "Offseason", $"Continue in {phase} does nothing and says nothing (roster {after.HumanTeam.Roster.Count})", true);
                 // Unblock as a player would: fill the roster from free agency, then force it.
+                // Bug hunt 39: fill as a player would, with the best free agents who'd take about the minimum (asks up to twice
+                // it), not the weakest in the pool: the old order put a CA 29 graduate on the Spurs (2028's Contracts up),
+                // which made the later seasons' rosters unlike any a player would build.
                 if (after.Employed && after.HumanTeam.Roster.Count < after.League.Finance.RosterMin)
-                    foreach (var fa in after.League.FreeAgents.OrderBy(p => p.CurrentAbility).Take(after.League.Finance.RosterMin - after.HumanTeam.Roster.Count).ToList())
-                        after.Offseason?.SignFreeAgent(after.HumanTeam, fa, 1, after.League.Finance.MinSalary);
+                {
+                    long min = after.League.Finance.MinSalary;
+                    int need = after.League.Finance.RosterMin - after.HumanTeam.Roster.Count;
+                    var cheap = after.League.FreeAgents.Where(p => after.CannotTalk(p) == null && after.DemandOf(p).Wage <= min * 2)
+                        .OrderByDescending(p => p.CurrentAbility).Take(need).ToList();
+                    foreach (var fa in cheap.Concat(after.League.FreeAgents.Except(cheap).OrderBy(p => p.CurrentAbility)).Take(need).ToList())
+                        after.Offseason?.SignFreeAgent(after.HumanTeam, fa, 1, min);
+                }
                 after.AdvanceOffseason();
                 vm.AfterTick();
             }
