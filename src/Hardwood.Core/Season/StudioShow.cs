@@ -656,7 +656,7 @@ public sealed partial class GameSession
         {
             var fate = NbaCup.FateOf(n.Lines, r.Team.Id, n.Wildcard);
             string zone = fate == NbaCup.Fate.WonGroup ? "Cup through" : fate == NbaCup.Fate.Out ? "Cup out" : "";
-            return new ImpactRow(i + 1, r.Team, $"{r.Wins}-{r.Losses}", r.Wins + r.Losses == 0 ? "–" : $"{r.PointDiff:+0;-0;0}", zone, r.Team == us || r.Team == them);
+            return new ImpactRow(i + 1, r.Team, $"{r.Wins}-{r.Losses}", r.Wins + r.Losses == 0 ? "" : $"{r.PointDiff:+0;-0;0} pts", zone, r.Team == us || r.Team == them);
         }).ToList();
         show.Impact.Insert(0, new ImpactTable($"{NbaCup.Name} · {n.Group.Name}", rows));
         string rule = n.Wildcard ? "The group winner and the best runner-up in each conference go through." : "Only the group winner goes through.";

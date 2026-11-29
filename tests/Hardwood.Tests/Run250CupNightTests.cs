@@ -63,7 +63,7 @@ public class Run250CupNightTests
         Assert.Equal($"{NbaCup.Name} · {night.Group.Name} · group night 1 of 3", show.SetLine);
         Assert.Equal(show.ShowName, show.Segments[0].Title);
         Assert.Contains($"Welcome to {NbaCup.Name} night on HSN", open);
-        Assert.Contains("group tonight: 3 group games to play", show.Stakes);
+        Assert.Contains("play tonight: 3 group games to play", show.Stakes);
         Assert.Contains(show.Stakes, open);
         Assert.Equal($"{NbaCup.Name} · {night.Group.Name}", show.Impact[0].Title);
         Assert.Equal(4, show.Impact[0].Rows.Count);
@@ -105,8 +105,22 @@ public class Run250CupNightTests
             _out.WriteLine(line);
             Assert.Contains(NbaCup.Name, line);
         }
+        // Played and recorded (a sim to the end): the same calls, tonight not counted twice.
+        var before = (s.CupResult(night, last.Home, last.Away, "H", "A"), s.CupResult(night, last.Away, last.Home, "A", "H"));
+        s.AdvanceDay();
+        var r = s.Results[night.Index];
+        var done = s.CupGroupNight(last.Home, last.Away, last.Date)!;
+        Assert.All(done.Lines, l => Assert.Equal(0, l.Left));
+        var (w2, l2) = r.Home.Points > r.Away.Points ? (last.Home, last.Away) : (last.Away, last.Home);
+        // (The group's other game tonight is recorded now too, so the line may differ from before; the count must not.)
+        string after = s.CupResult(done, w2, l2, "W", "L");
+        var wl = done.Lines.First(x => x.TeamId == w2.Id);
+        _out.WriteLine(after);
+        Assert.Contains(NbaCup.Name, after);
+        if (after.Contains(" go to ")) Assert.EndsWith($"W go to {wl.Wins}-{wl.Losses} in the group", after);
+        Assert.Equal(3, wl.Wins + wl.Losses);
         var calls = GameCalls.Final(Array.Empty<Hardwood.Core.Engine.PlayEvent>(), "Home", "Away", 101, 99, 4,
-            new GameCalls.Occasion(Cup: s.CupResult(night, last.Home, last.Away, "Home", "Away")));
+            new GameCalls.Occasion(Cup: before.Item1));
         Assert.Equal(2, calls.Count);
         Assert.Contains(NbaCup.Name, calls[1]);
     }

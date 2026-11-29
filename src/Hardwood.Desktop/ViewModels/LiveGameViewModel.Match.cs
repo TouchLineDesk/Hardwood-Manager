@@ -133,7 +133,7 @@ public sealed partial class LiveGameViewModel
             " Press Play for the tip.";
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
         _cupNote = cupNight == null ? null
-            : $"{Hardwood.Core.Season.NbaCup.Name}, {cupNight.Group.Name}: {Session.CupStakes(cupNight, Us, Them)}";
+            : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
