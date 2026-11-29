@@ -1,4 +1,5 @@
 using Hardwood.Core;
+using Hardwood.Core.Generation;
 using Hardwood.Core.Model;
 using Hardwood.Core.Season;
 using Xunit;
@@ -93,5 +94,24 @@ public class Run252RatingProbe
         if (Environment.GetEnvironmentVariable("HW_RUN252_PROBE") != "1") return;
         foreach (var r in Hardwood.Core.RealWorld.RealPlayers.Rate().OrderByDescending(r => r.Score).Take(25))
             _out.WriteLine($"{r.Line.Name,-28} score {r.Score:F1} per36 {r.Per36:F1} mpg {r.Minutes:F1} min {r.Rates["Min"]:F0} pts36 {r.Rates["PTS"]:F1} cur {r.Line.Cur?[0]}");
+    }
+}
+
+public class Run252HallProbe
+{
+    private readonly ITestOutputHelper _out;
+    public Run252HallProbe(ITestOutputHelper output) => _out = output;
+
+    [Fact]
+    public void Probe_hall_over_a_long_run()
+    {
+        if (Environment.GetEnvironmentVariable("HW_RUN252_PROBE") != "1") return;
+        var league = Legacy.Rules(new WorldGenerator(new Rng(77)).Generate("L", 2026, new DateOnly(2026, 10, 1)));
+        var career = new Career(new Rng(9));
+        for (int i = 0; i < 16; i++)
+        {
+            career.PlaySeason(league);
+            _out.WriteLine($"after {i + 1}: hall {league.HallOfFame.Count}, pending {league.HallPending.Count} [{string.Join(",", league.HallPending.Values)}], season {league.Season}");
+        }
     }
 }

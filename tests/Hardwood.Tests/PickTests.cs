@@ -172,7 +172,8 @@ public class AwardsTests
     {
         var league = Legacy.Rules(new WorldGenerator(new Rng(77)).Generate("L", 2026, new DateOnly(2026, 10, 1)));
         var career = new Career(new Rng(9));
-        for (int i = 0; i < 12; i++) career.PlaySeason(league);
+        // Run 252: 14 seasons (H254's schedule moved the first class from 12 to 13).
+        for (int i = 0; i < 14; i++) career.PlaySeason(league);
         Assert.True(league.HallOfFame.Count >= 1, $"HOF count {league.HallOfFame.Count}");
         Assert.True(league.HallOfFame.Count <= 40, $"HOF count {league.HallOfFame.Count}");
         Assert.All(league.History, h => Assert.NotNull(h.Awards));

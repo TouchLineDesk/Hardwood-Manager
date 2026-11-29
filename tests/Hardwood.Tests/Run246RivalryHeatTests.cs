@@ -166,12 +166,15 @@ public class Run246RivalryHeatTests
             var bk = back.RivalryBook;
             Assert.Single(bk.Folded); // the new season's start didn't count the old season again
             var rv = bk.Of(back.HumanTeam.Id, rival.Id)!;
-            _out.WriteLine($"star still there: {back.League.Teams.First(t => t.Id == rival.Id).Roster.Any(p => p.Id == star.Id)} · {back.RivalryHeatLine(back.League.Teams.First(t => t.Id == rival.Id))}");
-            if (back.League.Teams.First(t => t.Id == rival.Id).Roster.Any(p => p.Id == star.Id))
+            // Run 252: the rival may have gone down over the summer (it's then in the world, not the league, and the summer's
+            // star-left heat is only for clubs still in your league).
+            var rivalNow = back.FindTeam(rival.Id)!;
+            _out.WriteLine($"star still there: {rivalNow.Roster.Any(p => p.Id == star.Id)} · {back.RivalryHeatLine(rivalNow)}");
+            if (back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
             {
                 Assert.Equal(before + RivalryRules.StarLeft, rv.Heat, 3);
                 Assert.Equal($"summer {back.League.Season}: {star.Name}, one of your best players, left for them", rv.Latest!.Line);
-                Assert.Contains("Rivalry heat: ", back.RivalryHeatLine(back.League.Teams.First(t => t.Id == rival.Id)));
+                Assert.Contains("Rivalry heat: ", back.RivalryHeatLine(rivalNow));
             }
             Assert.Empty(bk.Core);
         }

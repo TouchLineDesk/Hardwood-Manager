@@ -46,9 +46,9 @@ public class TransferTests
         Assert.Null(TransferMarket.WontJoin(star, 0.11, 1, On));
     }
 
-    private static GameSession SummerSession(string? path = null)
+    private static GameSession SummerSession(string? path = null, int club = 3)
     {
-        var s = GameSession.NewGame(4, 3, path);
+        var s = GameSession.NewGame(4, club, path);
         int guard = 0;
         while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
         foreach (var p in s.MyExpiring.ToList()) s.ReleaseExpiring(p);
@@ -59,7 +59,10 @@ public class TransferTests
     [Fact]
     public void You_buy_a_player_fee_then_terms_and_the_money_moves()
     {
-        var s = SummerSession();
+        // Run 252: the strongest club, which isn't going down (club 3 is projected down since H254's schedule change, and a
+        // club going down has no wage room to buy).
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(4, 2026);
+        var s = SummerSession(club: probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id);
         Assert.True(s.WindowOpen);
         Assert.NotEmpty(s.TransferLog); // the computer clubs traded at the start of free agency
         var team = s.HumanTeam;
