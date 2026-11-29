@@ -29,10 +29,6 @@ public sealed partial class GameSession
         return $"Rivalry heat: {r.Word}" + (r.Latest is { } m ? $" · {m.Line}" : "");
     }
 
-    /// <summary>Your club's hottest rivalries, hottest first.</summary>
-    public List<RivalryHeat> HottestRivalries(int count = 3) =>
-        Employed ? League.RivalryHeat.OfClub(HumanTeam.Id).Where(r => r.Level >= 1).OrderByDescending(r => r.Heat).Take(count).ToList() : new();
-
     /// <summary>At the season's end (the offseason's first day, or the new season's for a summer that skipped it): count the
     /// finished season into the book once, note your best players, and tell any rivalry that turned Heated or hotter.</summary>
     private void FoldRivalries()
@@ -40,8 +36,9 @@ public sealed partial class GameSession
         if (!Employed) return;
         var games = MyGames();
         int folded = League.RivalryHeat.Folded.Count;
-        var risen = RivalryRules.FoldSeason(League.RivalryHeat, HumanTeam.Id, games, InCollege, id => RivalryFloor(HumanTeam.Id, id), t => t.FullName);
-        if (League.RivalryHeat.Folded.Count > folded && !InCollege) // only the fold that counted the season notes your best players
+        var risen = RivalryRules.FoldSeason(League.RivalryHeat, HumanTeam.Id, games, InCollege, id => RivalryFloor(HumanTeam.Id, id), t => t.FullName,
+            g => g.Date > Job.HiredOn);
+        if (League.RivalryHeat.Folded.Count > folded && !InCollege && games.Any(g => g.Date > Job.HiredOn)) // only the fold that counted the season notes your best players
         {
             League.RivalryHeat.CoreClubId = HumanTeam.Id;
             League.RivalryHeat.Core = HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).Take(RivalryRules.CoreSize).Select(p => p.Id).ToList();

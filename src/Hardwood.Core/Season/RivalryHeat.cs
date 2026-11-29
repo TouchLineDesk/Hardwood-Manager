@@ -100,9 +100,11 @@ public static class RivalryRules
     }
 
     /// <summary>A final: the Finals, the national championship game, a tournament's or a cup's final.</summary>
-    public static bool IsFinal(string stage) =>
-        stage is "Finals" or "Championship" or "Final" || stage.EndsWith(" final", StringComparison.OrdinalIgnoreCase) && !stage.Contains("Semi", StringComparison.OrdinalIgnoreCase)
-            && !stage.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !stage.Contains("Third", StringComparison.OrdinalIgnoreCase);
+    public static bool IsFinal(string stage) => !IsPlayIn(stage) && (stage is "Finals" or "Championship" or "Final" || stage.EndsWith(" final", StringComparison.OrdinalIgnoreCase) && !stage.Contains("Semi", StringComparison.OrdinalIgnoreCase)
+            && !stage.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !stage.Contains("Third", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A play-in game: a loser may still go on, so it's "beat", not "knocked out" (review).</summary>
+    public static bool IsPlayIn(string stage) => stage.Contains("Play-In", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Counts one finished season of your club's games into the book (once per club and season). Every rivalry of the club
@@ -110,15 +112,16 @@ public static class RivalryRules
     /// (a real college rivalry never goes cold). Returns the pairs whose level rose to <see cref="ToldFrom"/> or above.
     /// </summary>
     public static List<RivalryHeat> FoldSeason(RivalryBook book, int club, IReadOnlyList<MyGame> games, bool college,
-        Func<int, double> floor, Func<Model.Team, string> nameOf)
+        Func<int, double> floor, Func<Model.Team, string> nameOf, Func<MyGame, bool>? coached = null)
     {
-        var played = games.Where(g => g.Played).ToList();
-        if (played.Count == 0 || played.Count < games.Count) return new();
+        if (games.Count == 0 || games.Any(g => !g.Played)) return new();
         string key = $"{club}:{games.Min(g => g.Date):yyyy-MM-dd}";
         if (!book.Folded.Add(key)) return new();
         string when = SeasonLabel(games.Min(g => g.Date));
         var before = book.OfClub(club).ToDictionary(p => p.OpponentId, p => p.Level);
         foreach (var p in book.OfClub(club)) { double f = floor(p.OpponentId); p.Heat = f + Math.Max(0, p.Heat - f) * Cooling; }
+        // Only the games you coached count (review): a club taken over in the summer or mid-season isn't credited with the rest.
+        var played = games.Where(g => !g.NotCoached && (coached == null || coached(g))).ToList();
 
         foreach (var byOpp in played.GroupBy(g => g.Opponent.Id))
         {
@@ -148,7 +151,7 @@ public static class RivalryRules
                 bool final = IsFinal(round.Key.Stage);
                 int heat = BigStage + (final ? Final : 0) + (list.Count >= 7 || list.Count == 1 && Math.Abs(list[0].Us!.Value - list[0].Them!.Value) <= CloseMargin ? Epic : 0);
                 add += heat;
-                string text = final
+                string text = final || IsPlayIn(round.Key.Stage)
                     ? (wonIt ? $"you beat them in {stage}{score}" : $"they beat you in {stage}{score}")
                     : (wonIt ? $"you knocked them out in {stage}{score}" : $"they knocked you out in {stage}{score}");
                 r.Moments.Add(new RivalryMoment { When = when, Text = text, Heat = heat });

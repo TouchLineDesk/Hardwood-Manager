@@ -102,6 +102,19 @@ public class Run246RivalryHeatTests
         Assert.False(RivalryRules.IsBigStage(new MyGame(Opening, a, true, "EuroLeague", "Round 12", 1, 0, null) { Group = "EuroLeague" }, false));
         Assert.True(RivalryRules.IsBigStage(new MyGame(Opening, a, true, "EuroLeague", "Final Four semi-finals", 1, 0, null) { Group = "EuroLeague" }, false));
         Assert.Equal("the quarter-finals", RivalryRules.StageText("EuroLeague", "Quarter-finals", false));
+        // Review: a play-in isn't a final or an elimination; games you didn't coach don't count.
+        Assert.False(RivalryRules.IsFinal("Play-In Final"));
+        var pro = new RivalryBook();
+        var pin = new List<MyGame>
+        {
+            new(Opening, a, true, "NABL", "Regular season", 99, 98, null) { Group = ScheduleFilter.Regular },
+            new(new DateOnly(2027, 4, 15), a, true, "NABL", "East Play-In 7/8", 100, 104, null) { Group = ScheduleFilter.Playoffs },
+        };
+        RivalryRules.FoldSeason(pro, us.Id, pin, false, _ => 0, t => t.FullName);
+        Assert.Equal("2026-27: they beat you in the East Play-In 7/8, 104-100", pro.Of(us.Id, a.Id)!.Latest!.Line);
+        var later = new RivalryBook();
+        RivalryRules.FoldSeason(later, us.Id, pin, false, _ => 0, t => t.FullName, g => g.Date > new DateOnly(2027, 1, 1));
+        Assert.Equal(25, later.Of(us.Id, a.Id)!.Heat, 3); // only the play-in, coached after a January hire
     }
 
     [Fact]
