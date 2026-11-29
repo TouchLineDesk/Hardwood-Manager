@@ -5,6 +5,8 @@
        the workflow downloads them and checks tools/Voice/pin.json's sha256 pins. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- Run 257: stays net8.0 when the game moved to net10.0. The pack is framework-dependent and loads into whichever
+         runtime the game ships; games up to v0.243.0 ship .NET 8, which cannot load a net10.0 assembly. -->
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

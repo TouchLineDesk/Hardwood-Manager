@@ -8,7 +8,7 @@ A basketball management simulation in the spirit of Football Manager: a living w
 
 | Decision | Choice |
 | --- | --- |
-| Stack | C# / .NET 8 headless core, Avalonia desktop UI (later), SQLite |
+| Stack | C# / .NET 10 headless core, Avalonia desktop UI (later), SQLite |
 | First prototype | Match engine + one full 30-team season with playoffs |
 | Reference league | Closed franchise (NABL-style: draft, cap, trades) |
 | Ratings | 36 visible attributes on 1–20; Current/Potential Ability on 1–200 |
