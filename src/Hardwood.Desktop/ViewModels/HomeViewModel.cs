@@ -408,7 +408,7 @@ public sealed partial class HomeViewModel : PageViewModel
         NextGame = offers > 0 ? $"{offers} offer{(offers == 1 ? "" : "s")} waiting"
             : live.Count == 0 ? "No open jobs yet" : $"{live.Count} open job{(live.Count == 1 ? "" : "s")}";
         NextDetail = offers > 0 ? "Accept or decline on the Board page."
-            : applied > 0 && s.ClubsWaiting ? (s.Phase == Hardwood.Core.Season.SessionPhase.Offseason
+            : applied > 0 && s.ClubsWaiting ? (s.WaitsOutSummer
                 ? "Clubs take their time over a coach just sacked: answers come once the summer is over."
                 : $"Clubs take their time over a coach just sacked: no answer before {s.Job.ClubsWaitUntil:MMM d}.") // H124 (run 254)
             : applied > 0 ? $"{applied} application{(applied == 1 ? "" : "s")} waiting for an answer."

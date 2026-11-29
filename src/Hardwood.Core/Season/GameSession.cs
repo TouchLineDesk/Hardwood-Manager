@@ -1114,7 +1114,7 @@ public sealed partial class GameSession
         Coach.History.Add(JobRecordFor(HumanTeam, "Sacked"));
         Coach.Reputation = Math.Max(0, Coach.Reputation - 5);
         // H124 (run 254, #933): clubs take their time over a coach just sacked by a pro club, unless his name is high.
-        Job.ClubsWaitUntil = !IsCollegeProgram(HumanTeam) && Coach.Reputation < SackedProReputation ? Today.AddDays(SackedWaitDays) : null;
+        Job.ClubsWaitUntil = !IsCollegeProgram(HumanTeam) && Coach.Reputation < SackedProReputation ? SackedWaitEnds() : null;
         foreach (var v in LiveVacancies) v.WhileEmployed = false; // jobs you'd opened in work stay open to you
         ReleaseClub(FreshCoachName(new Rng(_rng.NextULong())));
         Post("Out of work", $"You are no longer coach of {HumanTeam.TheFullName}; {HumanTeam.CoachName} takes over. Clubs that change coach will post their openings on the Board page, where you can apply. Your reputation: {Coach.Reputation:0}/100."

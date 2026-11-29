@@ -73,6 +73,25 @@ public class Run254SackedCoachTests
         Assert.True(s.Today.DayNumber - sackedOn.DayNumber >= GameSession.SackedWaitDays);
     }
 
+    /// <summary>The review of PR #322: a sacking in the season's last weeks (or at the season review, still in the
+    /// Postseason phase) would have promised a date the summer never reaches. The wait is then the summer.</summary>
+    [Fact]
+    public void Sacked_in_the_run_in_the_wait_is_the_summer_and_says_so()
+    {
+        var s = GameSession.NewGame(31, 3, null);
+        s.Coach.Reputation = 40;
+        int guard = 0;
+        var late = new DateOnly(s.League.Season + 1, 4, 10);
+        while (s.Today < late && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+        Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+        s.Fire();
+        Assert.True(s.WaitsOutSummer);
+        Assert.Equal(new DateOnly(s.League.Season + 1, 9, 1), s.Job.ClubsWaitUntil);
+        var outOfWork = s.Inbox.First(m => m.Title == "Out of work");
+        _out.WriteLine($"{s.Today} ({s.Phase}): {outOfWork.Body}");
+        Assert.Contains("none will decide on an application before the summer is over", outOfWork.Body);
+    }
+
     [Fact]
     public void A_high_reputation_coach_and_a_resignation_do_not_wait()
     {
@@ -100,6 +119,8 @@ public class Run254SackedCoachTests
         Assert.Equal(SessionPhase.Offseason, s.Phase);
         if (s.Employed) s.Fire();
         Assert.True(s.ClubsWaiting);
+        Assert.True(s.WaitsOutSummer);
+        Assert.Equal(new DateOnly(s.League.Season + 1, 9, 1), s.Job.ClubsWaitUntil);
         var summerDay = s.Today;
         foreach (var t in s.League.Teams.Where(t => t != s.HumanTeam).OrderBy(t => s.JobPrestige(t)).Take(3)) s.CoachLeaves(t, "fired");
         var applied = s.Job.Vacancies.Where(v => v.Status == "open").Take(3).ToList();

@@ -91,6 +91,21 @@ public sealed partial class GameSession
         return above < teams.Count / 3;
     }
 
+    /// <summary>H124 (run 254): the day clubs start deciding. Four weeks on, unless those weeks would run into the summer (a
+    /// sacking at the season review, in the summer, or in the season's last weeks): the summer's date stands still, so the
+    /// wait is then the whole summer, marked by Sep 1 (the preseason's date jump passes it).</summary>
+    private DateOnly SackedWaitEnds()
+    {
+        var plain = Today.AddDays(SackedWaitDays);
+        var summer = new DateOnly(League.Season + 1, 9, 1);
+        bool intoSummer = Phase is SessionPhase.Offseason || (Phase is SessionPhase.Postseason && HumanSeasonOver)
+            || plain >= new DateOnly(League.Season + 1, 5, 1);
+        return intoSummer ? summer : plain;
+    }
+
+    /// <summary>H124: the wait lasts the summer (see <see cref="SackedWaitEnds"/>).</summary>
+    public bool WaitsOutSummer => ClubsWaiting && Job.ClubsWaitUntil is { Month: 9, Day: 1 };
+
     /// <summary>H124 (run 254, #933): out of work and inside the wait after a pro sacking: no club decides yet.</summary>
     public bool ClubsWaiting => !Employed && Job.ClubsWaitUntil is { } until && Today < until;
 
@@ -101,18 +116,18 @@ public sealed partial class GameSession
         if (Employed || SackedFromLevel is null || Coach.Reputation >= SackedProReputation) return "";
         string top = $"The top clubs at your old level are long shots until your reputation reaches {SackedProReputation:0}.";
         if (!ClubsWaiting) return top;
-        string when = Phase == SessionPhase.Offseason ? "before the summer is over" : $"before {Job.ClubsWaitUntil:MMM d}";
+        string when = WaitsOutSummer ? "before the summer is over" : $"before {Job.ClubsWaitUntil:MMM d}";
         return $"Clubs take their time over a coach just sacked: none will decide on an application {when}. {top}";
     }
 
     /// <summary>H124: an application's answer line during the wait.</summary>
     private string ApplicationWaitLine(Vacancy v) =>
-        Phase == SessionPhase.Offseason ? "Clubs take their time over a coach just sacked: they'll answer once the summer is over."
+        WaitsOutSummer ? "Clubs take their time over a coach just sacked: they'll answer once the summer is over."
             : $"Clubs take their time over a coach just sacked: they'll decide by {v.DecideOn:MMM d}.";
 
     /// <summary>H124: an application's status on the Board and Home during the wait (null outside it).</summary>
     public string? WaitingStatus(Vacancy v) => !ClubsWaiting || v.Status != "applied" ? null
-        : Phase == SessionPhase.Offseason ? "Applied · clubs answer once the summer is over" : $"Applied · decision by {v.DecideOn:MMM d}";
+        : WaitsOutSummer ? "Applied · clubs answer once the summer is over" : $"Applied · decision by {v.DecideOn:MMM d}";
 
     /// <summary>H230: below this reputation a recently sacked pro coach is a long shot above the level he was sacked at.</summary>
     public const double SackedProReputation = 60;
