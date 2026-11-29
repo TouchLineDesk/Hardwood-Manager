@@ -1039,7 +1039,7 @@ public sealed class GameWorld
                 // H61 (run 110): a player far too good for the league won't renew at its scale (Giannis re-signed in the
                 // G League for $2.35M); he goes to the pool, where the top league's free agency comes first.
                 // Checked after the club's draw, so the world reads the same random numbers as before.
-                if (!testsMarket && clubWants && _rng.Chance(0.95) && !PricedOut(p, comp, date))
+                if (!testsMarket && clubWants && _rng.Chance(0.95) && !PricedOut(p, comp, date, renewal: true))
                     p.Contract = NewContract(p, comp.Profile, _rng.Next(1, 4), date, summerYear);
                 else
                 {
@@ -1066,10 +1066,7 @@ public sealed class GameWorld
         // league's mean ability and the league levels. It held only counts, so a list cached weeks earlier (or by a page that
         // asked) was still used in the summer, while a reloaded career built a fresh one: the two priced players differently
         // and drew different numbers.
-        var top = Nabl.Teams.SelectMany(t => t.Roster).Select(x => (double)x.CurrentAbility).DefaultIfEmpty(0).Average();
-        double levels = 0; foreach (var v in Levels.Values) levels += v;
-        var stamp = (Nabl.Season, SummerStarted, SummerEnded, Competitions.Count, Levels.Count, top, levels);
-        if (stamp != _optionsStamp) { _options.Clear(); _optionsStamp = stamp; }
+        double top = RefreshOptionsStamp();
         if (_options.TryGetValue(p.Nationality, out var list)) return list;
         list = new List<(double, double)>();
         list.Add((top, 1.0));
@@ -1086,6 +1083,16 @@ public sealed class GameWorld
         return _options[p.Nationality] = list;
     }
     private readonly Dictionary<string, List<(double Level, double Scale)>> _options = new();
+
+    /// <summary>Clears the cached options (and the pyramid's tiers) when what they're made of moved; returns the top league's level.</summary>
+    private double RefreshOptionsStamp()
+    {
+        var top = Nabl.Teams.SelectMany(t => t.Roster).Select(x => (double)x.CurrentAbility).DefaultIfEmpty(0).Average();
+        double levels = 0; foreach (var v in Levels.Values) levels += v;
+        var stamp = (Nabl.Season, SummerStarted, SummerEnded, Competitions.Count, Levels.Count, top, levels);
+        if (stamp != _optionsStamp) { _options.Clear(); _pyramidTiers = null; _optionsStamp = stamp; }
+        return top;
+    }
     private (int, int, int, int, int, double, double) _optionsStamp;
 
     /// <summary>H61 (run 110): the least this player takes to play below the top league.</summary>
@@ -1113,8 +1120,51 @@ public sealed class GameWorld
     /// H61 (run 110): would this player turn down a deal in <paramref name="comp"/>? Yes when his asking floor (from the
     /// best league open to him) is more than <paramref name="comp"/> pays a player of his level.
     /// </summary>
-    public bool PricedOut(Player p, WorldCompetition comp, DateOnly on) =>
-        comp.Profile.Kind == CompetitionKind.Domestic && AskingFloor(p, on) > Salary(p, comp.Profile, on);
+    /// Run 247 (review): a <paramref name="renewal"/> with his own club abroad skips the home floor (he chose to be there), as
+    /// your own players' renewals do.
+    public bool PricedOut(Player p, WorldCompetition comp, DateOnly on, bool renewal = false) =>
+        comp.Profile.Kind == CompetitionKind.Domestic
+        && (renewal ? AskingFloor(p, on) : FloorIn(p, comp.Profile, on)) > Salary(p, comp.Profile, on);
+
+    /// <summary>
+    /// H61 (run 247): the least this player takes of a club in <paramref name="profile"/>'s league: his asking floor, and, for
+    /// an ageing American asked to leave the USA pyramid, his home floor (<see cref="HomeFloor"/>).
+    /// </summary>
+    public long FloorIn(Player p, CompetitionProfile profile, DateOnly on)
+    {
+        long floor = AskingFloor(p, on);
+        return profile.Kind == CompetitionKind.Domestic && !UsaPyramid.IsPyramid(profile.Key) ? Math.Max(floor, HomeFloor(p, on)) : floor;
+    }
+
+    /// <summary>
+    /// H61 (run 247, #932 "US leagues carry reputation, even the lowest tier. An ageing player in America prefers the US lower
+    /// tiers to going abroad, though going abroad still happens"): what it takes an American aged
+    /// <see cref="ContractMarket.HomeAge"/>+ to leave the USA pyramid for a club abroad: <see cref="ContractMarket.HomePremium"/>
+    /// times what the best US tier he's good enough for (his ability at or above its level) pays him. About one in three
+    /// (<see cref="ContractMarket.AbroadAnyway"/>, a stable draw per player and summer, no random number) is happy to go abroad
+    /// for the usual price. 0 for anyone else. Kyrie Irving (35, CA ~135) had signed in Lithuania for $0.73M, tier 3's wage:
+    /// he now asks about 1.25 × the G League's.
+    /// </summary>
+    public long HomeFloor(Player p, DateOnly on)
+    {
+        if (!ContractMarket.PrefersHome(p, on)) return 0;
+        double best = 0;
+        foreach (var (level, scale) in PyramidTiers())
+            if (p.CurrentAbility >= level && scale > best) best = scale;
+        if (best <= 0) return 0;
+        long market = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), Finance.HardCapDefault);
+        return (long)Math.Round(market * best * ContractMarket.HomePremium / 10_000) * 10_000;
+    }
+
+    /// <summary>The USA pyramid's leagues below the top one, by level and wage scale (kept with <see cref="Options"/>'s stamp).</summary>
+    public IReadOnlyList<(double Level, double Scale)> PyramidTiers()
+    {
+        RefreshOptionsStamp();
+        return _pyramidTiers ??= Competitions
+            .Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Clubs.Count > 0 && UsaPyramid.IsPyramid(c.Key) && Levels.ContainsKey(c.Key))
+            .Select(c => (Levels[c.Key], c.Profile.SalaryScale)).ToList();
+    }
+    private List<(double Level, double Scale)>? _pyramidTiers;
 
     /// <summary>A player a club lost this summer: his level and whether he filled an import slot. Clubs replace like for like.</summary>
     public sealed record Departure(int Ca, bool Import);

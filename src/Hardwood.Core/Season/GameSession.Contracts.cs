@@ -128,8 +128,14 @@ public sealed partial class GameSession
     /// Run 226: in the summer, a free agent good enough for the top league waits for its offers
     /// (<see cref="GameWorld.SummerAskingFloor"/>); your own players and players under contract elsewhere (who can't take
     /// those offers) ask the usual floor.
+    /// Run 247 (H61, #932): a club abroad also meets an ageing American's home floor (<see cref="GameWorld.HomeFloor"/>), unless
+    /// he's one of yours already (he chose to be there).
     public long MyAskingFloor(Player p) => InNabl || InCollege ? 0
-        : League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate);
+        : Math.Max(League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate), MyHomeFloor(p));
+
+    /// <summary>Run 247: what an ageing American asks to leave the USA pyramid for your club abroad (0 at a US club, or for your own player).</summary>
+    public long MyHomeFloor(Player p) => InNabl || InCollege || HumanLeague is not { } hl || UsaPyramid.IsPyramid(hl.Key) || hl.Profile.Kind != CompetitionKind.Domestic
+        || p.TeamId == HumanTeam.Id ? 0 : World.HomeFloor(p, ContractDate);
 
     /// <summary>Run 226 (review): a free agent's opening demand, made while the top league's market was open, is dropped once it
     /// closes, so the talks and the lists agree on his (lower) ask.</summary>
@@ -150,6 +156,8 @@ public sealed partial class GameSession
         long floor = MyAskingFloor(p);
         long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MySalaryScale);
         if (floor <= scaled) return null;
+        if (MyHomeFloor(p) is > 0 and var home && home >= floor && home > World.AskingFloor(p, ContractDate))
+            return $"{p.Name} would rather play on at home in the USA, where the lower leagues still carry a name: to move abroad he asks at least {Budgets.Money(floor)} a year.";
         if (floor > World.AskingFloor(p, ContractDate))
             return $"{p.Name} is good enough for the {Hardwood.Core.Names.Brand.Top} and is waiting for its offers: until its free agency ends he asks at least {Budgets.Money(floor)} a year.";
         return $"{p.Name} could earn far more in a bigger league, so he asks more than the {HumanLeague!.Profile.Name}'s usual wage for his level: at least {Budgets.Money(floor)} a year.";

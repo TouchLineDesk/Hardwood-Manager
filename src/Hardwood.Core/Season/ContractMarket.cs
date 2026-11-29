@@ -74,6 +74,31 @@ public static class ContractMarket
         return (long)Math.Round(top * OptionShare / 10_000) * 10_000;
     }
 
+    /// <summary>H61 (run 247): from this age an American prefers the USA pyramid to a club abroad.</summary>
+    public const int HomeAge = 30;
+    /// <summary>H61 (run 247): how much more than the best US tier would pay him an ageing American asks to go abroad.</summary>
+    public const double HomePremium = 1.25;
+    /// <summary>H61 (run 247): the share of ageing Americans who go abroad for the usual price anyway, each summer.</summary>
+    public const double AbroadAnyway = 0.3;
+
+    /// <summary>
+    /// H61 (run 247): an American aged <see cref="HomeAge"/>+ who would rather stay in the USA pyramid than go abroad this
+    /// summer: all but <see cref="AbroadAnyway"/> of them, by a stable draw on the player and the summer (FNV-1a; no random
+    /// number is read, so nothing else in the world moves because it was asked).
+    /// </summary>
+    public static bool PrefersHome(Player p, DateOnly on)
+    {
+        if (p.Nationality != "USA" || p.Age(on) < HomeAge) return false;
+        int summer = on.Month >= 5 ? on.Year : on.Year - 1;
+        uint h = 2166136261;
+        // The summer year: May 8 (the end of the season) to the next spring. A deal agreed before May counts with the
+        // summer it follows.
+        static uint Mix(uint h, int v) { for (int i = 0; i < 4; i++) { h ^= (byte)(v >> (8 * i)); h *= 16777619; } return h; }
+        h = Mix(Mix(Mix(h, p.Id), summer), 0x4F4D45);
+        h ^= h >> 15; h *= 0x2C1B3C6D; h ^= h >> 12;
+        return (h % 1000) / 1000.0 >= AbroadAnyway;
+    }
+
     /// <summary>How far above the top league's mean ability (CA) a free agent is one its clubs would sign (about its top 40%).</summary>
     public const double TopLeagueMargin = 10;
 
