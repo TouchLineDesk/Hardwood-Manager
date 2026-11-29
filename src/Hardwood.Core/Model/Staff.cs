@@ -122,6 +122,7 @@ public static class StaffEffects
         if (dev?.Is("Teacher") == true) tilt += young ? 1.0 : -0.3;
         if (dev?.Is("Craftsman") == true) tilt += young ? -0.3 : 0.5;
         if (Find(t, StaffRole.AssistantCoach)?.Is("Mentor") == true) tilt += young ? 0.3 : -0.2;
+        tilt += People.Personalities.MentorTilt(t, p, on); // W7b (run 253): a veteran mentor on the roster
         return TrainingQuality(t) + tilt;
     }
 

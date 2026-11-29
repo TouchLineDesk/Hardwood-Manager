@@ -371,7 +371,8 @@ public sealed class Offseason
         {
             double value = ContractMarket.Value(p, Date);
             double wantToKeep = Math.Clamp((value - 72) / 50.0, 0.05, value >= 140 ? 0.98 : 0.95);
-            double wantToStay = Math.Min(0.98, 0.6 + p.Hidden.Loyalty / 20.0 * 0.35 + (winPct >= 0.55 ? 0.15 : winPct >= 0.45 ? 0.05 : 0))
+            double wantToStay = Math.Min(0.98, 0.6 + p.Hidden.Loyalty / 20.0 * 0.35 + (winPct >= 0.55 ? 0.15 : winPct >= 0.45 ? 0.05 : 0)
+                                               + (People.Personalities.IsHomebody(p) ? People.Personalities.HomebodyStay : 0)) // W7b (run 253)
                                 * Math.Clamp(0.55 + p.Morale / 130.0, 0.4, 1.0); // happy players stay
             long ask = Ask(p);
             bool withinBudget = CommittedPayroll(team) + ReservedForDraft(team) + ask <= AiPayrollLimit(team, star: value >= 140)

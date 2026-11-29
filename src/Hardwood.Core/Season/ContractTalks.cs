@@ -44,6 +44,7 @@ public static class ContractTalks
         {
             wage *= 1 - Math.Clamp(h.Loyalty - 10, 0, 10) * 0.012;        // loyal players give up to 12%
             if (p.Morale < 45) wage *= 1.08 + (45 - p.Morale) / 100.0;   // unhappy: pay me to stay
+            wage *= People.Personalities.RenewalFactor(p);                 // W7b (run 253): a mercenary asks more, a homebody less
         }
         double gap = p.CurrentAbility - Level(club);
         if (gap > 8) wage *= 1 + Math.Min(0.2, (gap - 8) / 100.0);       // too good for this team

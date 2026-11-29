@@ -101,7 +101,8 @@ public sealed class DevelopmentEngine
         double minutesMod = cfg.MinMinutesModifier + (cfg.MaxMinutesModifier - cfg.MinMinutesModifier) * Math.Clamp(mpg / cfg.FullMinutes, 0, 1);
         double trainingMod = 0.85 + trainingQuality / 20.0 * 0.30;
         double profMod = 0.85 + p.Hidden.Professionalism / 20.0 * 0.30;
-        double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * minutesMod * trainingMod * profMod;
+        double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * minutesMod * trainingMod * profMod
+                        * People.Personalities.GrowthFactor(p, age); // W7b (run 253): a late bloomer grows later
         double fitness = (p.Attributes[Attr.NaturalFitness] + p.Attributes[Attr.Durability]) / 2.0;
         double decline = cfg.Decline(age) * (1.35 - fitness / 20.0 * 0.70) * (2.0 - profMod);
         return (growth, decline);
