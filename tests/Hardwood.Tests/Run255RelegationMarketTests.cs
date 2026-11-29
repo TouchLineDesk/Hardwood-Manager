@@ -38,8 +38,8 @@ public class Run255RelegationMarketTests
         var d = down!.Value;
         Assert.True(d.Keep < 1);
 
-        // The room to spend never exceeds next season's budget less the cut payroll (K47's verify).
-        long gLeagueRoom = Math.Max(0, d.BudgetAfter - d.PayrollAfter);
+        // The room to spend is next season's budget less the cut payroll, at today's wages (a deal signed now is cut too: run 229).
+        long gLeagueRoom = (long)(Math.Max(0, d.BudgetAfter - d.PayrollAfter) / d.Keep);
         Assert.True(s.MySummerBudget - s.MyCommittedWages <= gLeagueRoom + 1000, $"to spend {s.MySummerBudget - s.MyCommittedWages} > {gLeagueRoom}");
 
         // Free agents who'd ask a floor of a club in the league below ask it after the cut, capped at their max deal.
@@ -55,7 +55,7 @@ public class Run255RelegationMarketTests
                 long max = ContractMarket.MaxSalary(p, s.Offseason.Date, s.League.Finance);
                 Assert.Equal(Math.Min(max, (long)Math.Round(below / d.Keep / 10_000) * 10_000), floor);
                 Assert.True(ask >= floor);
-                Assert.True(ask > gLeagueRoom || ask * d.Keep >= below - 10_000, $"{p.Name} asks {ask}");
+                Assert.True(ask >= max || ask * d.Keep >= below - 10_000, $"{p.Name} asks {ask}: after the cut he's paid at least his floor there");
                 long usual = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(s.Offseason.Date), s.League.Finance);
                 if (floor > usual) { Assert.NotNull(s.AskingFloorNote(p)); Assert.Contains("going down", s.AskingFloorNote(p)); }
                 if (stars == 1) _out.WriteLine($"{p.Name} ({p.Age(s.Offseason.Date)}, CA {p.CurrentAbility}): floor below {below}, asks {ask}: {s.AskingFloorNote(p)}");
@@ -65,6 +65,17 @@ public class Run255RelegationMarketTests
         _out.WriteLine($"stars {stars}, role players {roles}");
         Assert.True(stars > 0);
         Assert.True(roles > 0);
+
+        // Review: your sporting director meets the same asks (the computer's free agency with your club in it).
+        var floors = s.League.FreeAgents.ToDictionary(p => p.Id, p => s.MyRelegationFloor(p));
+        var o = s.Offseason!;
+        o.HumanBudgetCap = s.MySummerBudget;
+        o.HumanAskFloor = s.MyRelegationFloor;
+        int before = o.Report.FreeAgentSignings.Count;
+        o.AiFreeAgency(null);
+        var ours = o.Report.FreeAgentSignings.Skip(before).Where(x => x.team.Id == s.HumanTeam.Id).ToList();
+        foreach (var x in ours) _out.WriteLine($"director signed {x.player.Name} CA {x.player.CurrentAbility} at {x.salary} (floor {floors[x.player.Id]})");
+        Assert.All(ours, x => Assert.True(x.salary >= floors[x.player.Id] || x.salary == s.League.Finance.MinSalary));
     }
 
     [Fact]

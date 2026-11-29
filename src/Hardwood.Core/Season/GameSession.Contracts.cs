@@ -189,7 +189,7 @@ public sealed partial class GameSession
         long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MySalaryScale);
         if (floor <= scaled) return null;
         if (MyRelegationFloor(p) is > 0 and var down && down >= floor && RelegationOutlook() is { } o)
-            return $"{p.Name} knows {HumanTeam.TheFullName} are going down: the relegation clause would cut his deal to the {o.League}'s scale at the end of the summer, so he asks at least {Budgets.Money(floor)} a year.";
+            return $"{p.Name} knows {HumanTeam.TheFullName} are going down: the relegation clause would cut his deal to the {o.League}'s scale at the end of the summer, so he asks at least {Budgets.Money(floor)} a year (about {Budgets.Money((long)(floor * o.Keep))} once cut).";
         if (MyHomeFloor(p) is > 0 and var home && home >= floor && home > World.AskingFloor(p, ContractDate))
             return $"{p.Name} would rather play on at home in the USA, where the lower leagues still carry a name: to move abroad he asks at least {Budgets.Money(floor)} a year.";
         if (floor > World.AskingFloor(p, ContractDate))

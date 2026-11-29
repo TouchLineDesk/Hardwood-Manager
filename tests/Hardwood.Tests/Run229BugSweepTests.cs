@@ -55,7 +55,7 @@ public class Run229BugSweepTests
         Assert.True(s.MySummerBudget <= s.HumanTeam.Money.WageBudget);
         if (down is { } d)
         {
-            long room = (long)Math.Round(Math.Max(0, d.BudgetAfter - d.PayrollAfter) / 1000.0) * 1000;   // run 255: not grossed up by the cut
+            long room = (long)Math.Round(Math.Max(0, d.BudgetAfter - d.PayrollAfter) / d.Keep / 1000) * 1000;
             Assert.Equal(Math.Min(s.HumanTeam.Money.WageBudget, s.MyCommittedWages + room), s.MySummerBudget);
             Assert.True(d.BudgetAfter < s.HumanTeam.Money.WageBudget, "next season's budget is the smaller league's");
         }
