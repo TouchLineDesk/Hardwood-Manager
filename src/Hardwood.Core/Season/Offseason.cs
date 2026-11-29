@@ -88,6 +88,12 @@ public sealed class Offseason
     public bool DelegateSignings { get; set; }
     /// <summary>H129/K47 (run 229): the wage budget your sporting director's signings answer to (GameSession.MySummerBudget).</summary>
     public long? HumanBudgetCap { get; set; }
+    /// <summary>Run 255 (H129/K47): the least a free agent asks of your club when your sporting director signs for it
+    /// (GameSession.MyRelegationFloor: in a relegation summer a star asks the league below's floor after the cut). Not saved:
+    /// the session sets it just before the summer ends.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<Player, long>? HumanAskFloor { get; set; }
+    /// <summary>A free agent's ask of <paramref name="t"/>: his market ask, or your club's floor for him if that's higher.</summary>
+    private long AskOf(Team t, Player p, long ask) => t.Id == HumanTeamId && HumanAskFloor is { } f ? Math.Max(ask, f(p)) : ask;
     /// <summary>K46 (run 230): the fewest players your club needs next season when that isn't this league's minimum (an NBA
     /// club going down needs the G League's 11, not 13). Null: the league's own minimum.</summary>
     public int? HumanRosterMin { get; set; }
@@ -611,10 +617,10 @@ public sealed class Offseason
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             var choice = _league.Teams
-                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, ask, star: false) && SigningOption(t, ask).Route != SigningRoute.Minimum)
+                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum)
                 .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05)
                 .FirstOrDefault();
-            if (choice != null) SignFreeAgent(choice, p);
+            if (choice != null) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
         }
         for (int round = 0; round < 6; round++)
         {
@@ -624,12 +630,12 @@ public sealed class Offseason
             foreach (var team in teams)
             {
                 var pick = _league.FreeAgents
-                    .Select(p => (p, ask: ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin)))
+                    .Select(p => (p, ask: AskOf(team, p, ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin))))
                     .Where(x => AiCan(team, x.ask, star: false))
                     .OrderByDescending(x => ContractMarket.Value(x.p, Date) + PositionNeed(team, x.p) * 5)
                     .FirstOrDefault();
                 if (pick.p == null) continue;
-                if (SignFreeAgent(team, pick.p)) any = true;
+                if (SignFreeAgent(team, pick.p, wage: pick.ask)) any = true;
             }
             if (!any) break;
         }

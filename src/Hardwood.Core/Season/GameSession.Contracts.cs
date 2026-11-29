@@ -130,8 +130,40 @@ public sealed partial class GameSession
     /// those offers) ask the usual floor.
     /// Run 247 (H61, #932): a club abroad also meets an ageing American's home floor (<see cref="GameWorld.HomeFloor"/>), unless
     /// he's one of yours already (he chose to be there).
-    public long MyAskingFloor(Player p) => InNabl || InCollege ? 0
+    /// Run 255 (H129/K47, #932 "stars refuse leagues far below their level"): in a relegation summer a top-league club is
+    /// bargaining for the league it's going to. A player good enough to ask a floor of a club there asks it after the
+    /// relegation cut (<see cref="MyRelegationFloor"/>).
+    public long MyAskingFloor(Player p) => InCollege ? 0
+        : InNabl ? MyRelegationFloor(p)
         : Math.Max(League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate), MyHomeFloor(p));
+
+    /// <summary>
+    /// Run 255 (H129/K47): what a player asks of your top-league club in a summer it is going down: the floor he'd ask of a
+    /// club in the league below (a free agent's summer floor, or your own player's usual one), divided by the share of the
+    /// deal the relegation clause keeps (<see cref="RelegationOutlook"/>'s Keep), so after the cut he is paid what he'd take
+    /// there. Capped at his maximum deal. 0 when you aren't going down, or he'd play there for its usual wage: a role player
+    /// still signs at his ordinary ask and takes the cut. Before, Jimmy Butler (37) signed for the Aces at $21.7M the summer
+    /// they went down to the G League.
+    /// </summary>
+    public long MyRelegationFloor(Player p)
+    {
+        if (!Employed || !InNabl || Phase != SessionPhase.Offseason || RelegationKeep() is not double keep || keep >= 1) return 0;
+        long floor = League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate);
+        if (floor <= 0) return 0;
+        long gross = (long)Math.Round(floor / keep / 10_000) * 10_000;
+        return Math.Min(gross, ContractMarket.MaxSalary(p, ContractDate, League.Finance));
+    }
+
+    /// <summary>The share of a deal the relegation clause keeps this summer (RelegationOutlook's Keep), or null when you aren't
+    /// going down. Kept for the day and the summer's step: lists ask it once a player.</summary>
+    private double? RelegationKeep()
+    {
+        var key = (Today, Offseason?.Phase, HumanTeam.Id);
+        if (_keepKey != key) { _keep = RelegationOutlook()?.Keep; _keepKey = key; }
+        return _keep;
+    }
+    private (DateOnly, OffseasonPhase?, int)? _keepKey;
+    private double? _keep;
 
     /// <summary>Run 247: what an ageing American asks to leave the USA pyramid for your club abroad (0 at a US club, or for your own player).</summary>
     public long MyHomeFloor(Player p) => InNabl || InCollege || HumanLeague is not { } hl || UsaPyramid.IsPyramid(hl.Key) || hl.Profile.Kind != CompetitionKind.Domestic
@@ -156,6 +188,8 @@ public sealed partial class GameSession
         long floor = MyAskingFloor(p);
         long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MySalaryScale);
         if (floor <= scaled) return null;
+        if (MyRelegationFloor(p) is > 0 and var down && down >= floor && RelegationOutlook() is { } o)
+            return $"{p.Name} knows {HumanTeam.TheFullName} are going down: the relegation clause would cut his deal to the {o.League}'s scale at the end of the summer, so he asks at least {Budgets.Money(floor)} a year (about {Budgets.Money((long)(floor * o.Keep))} once cut).";
         if (MyHomeFloor(p) is > 0 and var home && home >= floor && home > World.AskingFloor(p, ContractDate))
             return $"{p.Name} would rather play on at home in the USA, where the lower leagues still carry a name: to move abroad he asks at least {Budgets.Money(floor)} a year.";
         if (floor > World.AskingFloor(p, ContractDate))
