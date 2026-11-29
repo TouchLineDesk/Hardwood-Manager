@@ -52,6 +52,8 @@ public static class Eras
     public const int ProGap = 4;
     /// <summary>The most seasons between two Final Fours (college) that still keeps one era going.</summary>
     public const int CollegeGap = 2;
+    /// <summary>A decade this career saw fewer seasons of gets no all-decade team (review: not one from a single season).</summary>
+    public const int MinDecadeSeasons = 3;
 
     public static string Span(int first, int last) => first / 100 == last / 100 ? $"{first}–{last % 100:00}" : $"{first}–{last}";
     public static string SeasonsOn(int n) => n switch { 5 => "five years on", 10 => "ten years on", _ => $"{n} seasons on" };
@@ -160,7 +162,7 @@ public static class Eras
         int after = cw.IsReal ? RealCollegeHistory.LastYear : int.MinValue;
         if (cw.IsReal)
             foreach (var t in RealCollegeHistory.Tournaments)
-                foreach (var school in t.FinalFour.Distinct())
+                foreach (var school in t.FinalFour.Distinct().Where(x => !t.Vacated.Contains(x)))
                     list.Add(new Four(t.Year, school, school == t.Champion, school == t.RunnerUp, false));
         // This career's tournaments: the Final Four from the season honours, the final from the champions list.
         var seen = new HashSet<(int, string)>();
@@ -211,7 +213,7 @@ public static class Eras
                 if (mops.Count > 0) lines.Add($"Most Outstanding Player{(mops.Count == 1 ? "" : "s")}: {string.Join(", ", mops)}.");
                 int yours = program == null ? 0 : run.Count(f => f.Save && Almanac.TeamThatSeason(s, f.Year - 1, college: true) == program.Id);
                 if (yours > 0) lines.Add(yours == run.Count ? "You coached every one of these Final Fours." : $"You coached {(yours == 1 ? "one" : yours.ToString())} of these Final Fours.");
-                bool ongoing = latest - last <= CollegeGap && run.Any(f => f.Save || f.Year == latest);
+                bool ongoing = latest - last < CollegeGap && run.Any(f => f.Save || f.Year == latest);
                 if (ongoing) lines.Add(last == latest ? "Still going: they reached the latest Final Four." : $"Still going: a Final Four by {last + CollegeGap} keeps it alive.");
                 eras.Add(new Era(g.Key, program?.FullName ?? g.Key, program?.Id, first, last, titles, run.Select(f => f.Year).ToList(),
                     College: true, ongoing, run.Any(f => f.Save), lines));
@@ -258,10 +260,10 @@ public static class Eras
     private static string DecadeLine(Tally t, bool college)
     {
         var parts = new List<string>();
-        if (t.Top > 0) parts.Add(Plural(t.Top, college ? "National Player of the Year" : "MVP", college ? "National Player of the Year awards" : "MVPs"));
+        if (t.Top > 0) parts.Add(college ? Plural(t.Top, "National Player of the Year award") : Plural(t.Top, "MVP"));
         if (t.Teams > 0) parts.Add(Plural(t.Teams, college ? "All-America team" : "All-League team") + (t.First > 0 && t.First < t.Teams ? $" ({t.First} first)" : t.First == t.Teams && t.Teams > 0 ? " (all first)" : ""));
-        if (t.FinalsMvps > 0) parts.Add(Plural(t.FinalsMvps, college ? "Most Outstanding Player" : "Finals MVP", college ? "Most Outstanding Player awards" : "Finals MVPs"));
-        if (t.Defence > 0) parts.Add(Plural(t.Defence, college ? "Defensive Player of the Year" : "DPOY", college ? "Defensive Player of the Year awards" : "DPOYs"));
+        if (t.FinalsMvps > 0) parts.Add(college ? Plural(t.FinalsMvps, "Most Outstanding Player award") : Plural(t.FinalsMvps, "Finals MVP"));
+        if (t.Defence > 0) parts.Add(college ? Plural(t.Defence, "Defensive Player of the Year award") : Plural(t.Defence, "DPOY"));
         if (t.Stars > 0) parts.Add(Plural(t.Stars, "All-Star game"));
         if (parts.Count == 0 && t.Rookie > 0) parts.Add(college ? "Freshman of the Year" : "Rookie of the Year");
         return string.Join(" · ", parts);
@@ -274,7 +276,7 @@ public static class Eras
         var list = new List<DecadeTeam>();
         foreach (var dec in s.League.History.GroupBy(h => h.Season / 10 * 10).OrderByDescending(g => g.Key))
         {
-            if (!dec.Any(h => h.Season == dec.Key + 9)) continue;
+            if (!dec.Any(h => h.Season == dec.Key + 9) || dec.Count() < MinDecadeSeasons) continue;
             var tally = new Dictionary<int, Tally>();
             Tally T(int id) => tally.TryGetValue(id, out var t) ? t : tally[id] = new Tally();
             foreach (var h in dec)
@@ -288,16 +290,16 @@ public static class Eras
                 if (a.Dpoy is { } d) { T(d).Score += 3; T(d).Defence++; }
                 if (h.FinalsMvpPlayerId is { } f) { T(f).Score += 4; T(f).FinalsMvps++; }
                 if (a.Roy is { } r) { T(r).Score += 1; T(r).Rookie++; }
-                foreach (var v in a.MvpVoting.Where(v => v.Team.Length > 0)) T(v.PlayerId).Clubs[v.Team] = T(v.PlayerId).Clubs.GetValueOrDefault(v.Team) + 1;
+                // The club as that season's ballots had it (any award's vote line), never where he plays today (review).
+                foreach (var v in a.MvpVoting.Concat(a.DpoyVoting).Concat(a.RoyVoting).Concat(a.SixthManVoting).Where(v => v.Team.Length > 0 && tally.ContainsKey(v.PlayerId)))
+                    tally[v.PlayerId].Clubs[v.Team] = tally[v.PlayerId].Clubs.GetValueOrDefault(v.Team) + 1;
             }
             var ranked = tally.Where(kv => kv.Value.Score >= 4 && players.ContainsKey(kv.Key))
                 .OrderByDescending(kv => kv.Value.Score).ThenBy(kv => kv.Key)
                 .Select(kv =>
                 {
                     var p = players[kv.Key];
-                    string club = kv.Value.Clubs.OrderByDescending(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal).Select(c => c.Key).FirstOrDefault()
-                        ?? (s.League.Careers.TryGetValue(p.Id, out var c) ? c.GamesByTeam.OrderByDescending(x => x.Value).ThenBy(x => x.Key).Select(x => s.FindTeam(x.Key)?.Abbreviation).FirstOrDefault() : null)
-                        ?? (p.TeamId is { } tid ? s.FindTeam(tid)?.Abbreviation : null) ?? "";
+                    string club = kv.Value.Clubs.OrderByDescending(c => c.Value).ThenBy(c => c.Key, StringComparer.Ordinal).Select(c => c.Key).FirstOrDefault() ?? "";
                     return new DecadePick(p.Id, p.Name, club, Slot(p), kv.Value.Score, DecadeLine(kv.Value, college: false));
                 }).ToList();
             if (ranked.Count < 5) continue;
@@ -315,7 +317,7 @@ public static class Eras
         players ??= PlayersOf(s);
         foreach (var dec in cw.Awards.GroupBy(a => a.Year / 10 * 10).OrderByDescending(g => g.Key))
         {
-            if (!dec.Any(a => a.Year == dec.Key + 9)) continue;
+            if (!dec.Any(a => a.Year == dec.Key + 9) || dec.Count() < MinDecadeSeasons) continue;
             var tally = new Dictionary<int, Tally>();
             var names = new Dictionary<int, string>();
             Tally T(int id, CollegeAwards a)
@@ -412,8 +414,8 @@ public static class Eras
         {
             var c = C(p);
             if (s.League.Retired.Any(r => r.Id == p.Id)) return $"retired after {Plural(c.Seasons, "season")} ({Brief(p)})";
-            if (!s.League.AllActivePlayers.Any(a => a.Id == p.Id)) return c.Games > 0 ? $"out of the {top} after {Plural(c.Games, "game")}" : $"never played in the {top}";
-            return Brief(p);
+            // Only what changes at a season's end (careers, retirements), so the summer's edition reads the same all year (review).
+            return c.Games > 0 ? Brief(p) : $"no {top} games yet";
         }
         int mvps = cls.Sum(p => C(p).Mvps), stars = cls.Count(p => C(p).AllStars > 0), allLeague = cls.Count(p => C(p).AllLeague > 0), roys = cls.Sum(p => C(p).Roys);
         var haul = new List<string>();
@@ -454,15 +456,17 @@ public static class Eras
     /// <summary>The almanac's "History in the making": eras this season named, and the drafts five and ten summers back.</summary>
     public static List<string> AlmanacLines(GameSession s, int season, bool college, Dictionary<int, Player>? players = null)
     {
-        players ??= PlayersOf(s);
         var lines = new List<string>();
         foreach (var e in NamedBy(s, season, college, players))
             lines.Add($"History names {(e.Kind == "Dynasty" ? "a dynasty" : "an era")}: {e.Name}. {e.Lines[0]}");
         // The draft classes only in the newest edition: a past edition can't know how a class looked that summer.
         if (!college && s.League.History.Count > 0 && season == s.League.History.Max(h => h.Season))
             foreach (int back in new[] { 5, 10 })
+            {
+                players ??= PlayersOf(s);
                 if (DraftClass(s, season + 1 - back, back, players) is { } d)
                     lines.Add($"{d.Title}: {d.Lines[0]} {d.Lines[1]}");
+            }
         return lines;
     }
 }

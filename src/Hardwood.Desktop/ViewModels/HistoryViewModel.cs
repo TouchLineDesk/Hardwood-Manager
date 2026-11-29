@@ -444,11 +444,11 @@ public sealed partial class HistoryViewModel : PageViewModel
         bool college = IsCollege;
         var players = Eras.PlayersOf(s);
         var eras = college ? Eras.CollegeEras(s) : Eras.Pro(s, players: players);
-        int? mine = s.Employed ? s.HumanTeam.Id : null;
         EraCards = eras.Select(e =>
         {
             var club = e.TeamId is { } id ? (college && cw != null ? cw.Program(id) : s.FindTeam(id)) : null;
-            return new EraCard { Era = e, Club = club, Stripe = StripeFor(club), Mine = club != null && club.Id == mine };
+            // Highlighted only when you coached part of it (review: not the 1957-69 Celtics because you coach Boston today).
+            return new EraCard { Era = e, Club = club, Stripe = StripeFor(club), Mine = e.Lines.Any(l => l.StartsWith("You coached", StringComparison.Ordinal)) };
         }).ToList();
         string first = college ? (cw?.IsReal == true ? $"since {Hardwood.Core.RealWorld.RealCollegeHistory.FirstYear}" : "in this career") : (Hardwood.Core.RealWorld.RealWorldData.IsReal(s.League) ? "since 1947" : "in this career");
         ErasNote = college
@@ -460,7 +460,9 @@ public sealed partial class HistoryViewModel : PageViewModel
         int nextDecade = college
             ? ((cw?.Awards.Count > 0 ? cw.Awards.Max(a => a.Year) : cw?.Season.Year ?? s.League.Season) / 10 * 10)
             : ((s.League.History.Count > 0 ? s.League.History.Max(h => h.Season) + 1 : s.League.Season) / 10 * 10);
-        if (decades.Any(d => d.Decade == nextDecade)) nextDecade += 10;
+        // The next decade still to be picked (review: never one whose last season has already ended).
+        int lastDone = college ? (cw?.Awards.Count > 0 ? cw.Awards.Max(x => x.Year) : int.MinValue) : (s.League.History.Count > 0 ? s.League.History.Max(h => h.Season) : int.MinValue);
+        while (nextDecade + 9 <= lastDone) nextDecade += 10;
         DecadesNote = $"Picked from the season honours ({(college ? "Player of the Year, All-America teams, Most Outstanding Player" : "MVP, All-League teams, All-Star games, Finals MVP")}) when a decade ends. "
             + $"The {nextDecade}s team is picked when the {Almanac.SeasonLabel(nextDecade + 9)} season ends.";
         BestTeams = college ? new() : Eras.BestPro(s).Select((b, i) => $"{i + 1}. {b.Line}" + (b.Yours ? " (yours)" : "")).ToList();

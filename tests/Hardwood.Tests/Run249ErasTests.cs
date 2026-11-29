@@ -130,12 +130,23 @@ public class Run249ErasTests
         Assert.Equal(5, dec.First.Count);
         Assert.Equal(5, dec.Second.Count);
         Assert.Contains(dec.First, p => p.PlayerId == stars[0].Id && p.Line.StartsWith("3 MVPs · 3 All-League teams (all first)") && p.Club == "DEN");
-        Assert.All(dec.First.Concat(dec.Second), p => Assert.NotEqual("", p.Club));
+        // The club is the one on that decade's ballots, or none: never where he plays today (review).
+        Assert.All(dec.First.Concat(dec.Second).Where(p => p.PlayerId != stars[0].Id), p => Assert.Equal("", p.Club));
         Assert.Empty(dec.First.Select(p => p.PlayerId).Intersect(dec.Second.Select(p => p.PlayerId)));
         foreach (var p in dec.First.Concat(dec.Second)) _out.WriteLine($"{p.Slot} {p.Name} ({p.Club}) {p.Line}");
         // Two guards, two forwards and a centre where the honours have them.
         var slots = dec.First.Select(p => p.Slot).ToList();
         Assert.Equal(new[] { "G", "G", "F", "F", "C" }, slots);
+    }
+
+    [Fact]
+    public void A_decade_seen_for_one_season_gets_no_team()
+    {
+        var s = Pro();
+        var stars = s.League.AllActivePlayers.OrderByDescending(p => p.CurrentAbility).Take(15).ToList();
+        var a = new SeasonAwards { Season = 2029, AllLeague = new() { stars.Take(5).Select(p => p.Id).ToList(), stars.Skip(5).Take(5).Select(p => p.Id).ToList(), stars.Skip(10).Take(5).Select(p => p.Id).ToList() } };
+        s.League.History.Add(Season(s, 2029, s.League.Teams[0].Id, s.League.Teams[1].Id, a));
+        Assert.Empty(Eras.ProDecades(s));
     }
 
     [Fact]
