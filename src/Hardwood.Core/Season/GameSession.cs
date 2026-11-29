@@ -1916,6 +1916,9 @@ public sealed partial class GameSession
         LastSaved = Today; LastSavedAt = DateTime.Now; _lastSavedPhase = Phase;
         // A college program you coach keeps its staff in the save like a club abroad (C2).
         var clubs = World.Clubs.Concat(World.College?.Programs.Where(t => t.Staff.Count > 0) ?? Enumerable.Empty<Team>());
+        // P1b (run 258): the last two saves are kept next to the file (bak1, bak2), rotated once per in-game day. A failed
+        // rotation is logged and never stops the save.
+        SaveBackups.Rotate(Save.Path, Today);
         // P1 (run 256): the five stores as one transaction, so a crash mid-save leaves the previous save whole.
         Save.SaveAll(this, Stats.Values, Phase == SessionPhase.Offseason ? Offseason?.Prospects : null, World.Players, clubs, World.College?.Players);
         RestartStreamsFromSave(); // K30 (run 178); only after the commit

@@ -216,7 +216,9 @@ public sealed partial class StartViewModel : ViewModelBase
         if (_preview == null || SelectedTeam == null || !ulong.TryParse(SeedText, out var seed)) return;
         try
         {
+            if (Hardwood.Core.Persistence.SaveBackups.IsBackup(SavePath)) { Status = "That name is kept for a career's backups (.bak1, .bak2): choose another save file name."; return; }
             if (File.Exists(SavePath)) File.Delete(SavePath);
+            Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";
             var session = GameSession.NewGame(seed, SelectedTeam.Team.Id, SavePath, fullSim: Leagues.Where(l => l.FullSim).Select(l => l.Key).ToList(), coach: BuildCoach(),
                 names: Hardwood.Desktop.Graphics.NamePackService.Current(out _));
@@ -226,15 +228,79 @@ public sealed partial class StartViewModel : ViewModelBase
         catch (Exception ex) { Status = ex.Message; }
     }
 
+    /// <summary>P1b (run 258): the rolling backups offered when the save in <see cref="LoadPath"/> won't load, bak1 first.
+    /// Empty otherwise.</summary>
+    public ObservableCollection<BackupChoice> Backups { get; } = new();
+    public bool HasBackups => Backups.Count > 0;
+
     [RelayCommand]
     public void LoadGame()
     {
+        Backups.Clear(); OnPropertyChanged(nameof(HasBackups));
         try
         {
-            if (!File.Exists(LoadPath)) { Status = $"No save at {LoadPath}"; return; }
+            if (Hardwood.Core.Persistence.SaveBackups.IsBackup(LoadPath))
+            {
+                Status = "That file is one of a career's backups. Load the career's own save (without .bak1 or .bak2): if it won't load, the game offers its backups.";
+                return;
+            }
+            if (!File.Exists(LoadPath)) { Status = $"No save at {LoadPath}"; OfferBackups(); return; }
             var session = GameSession.Load(LoadPath);
             _shell.AttachSession(session);
         }
-        catch (Exception ex) { Status = ex.Message; }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+            // A save this build refuses on purpose (the made-up world; a newer college format) isn't damaged: its
+            // message already says what to do, and the backups would be refused the same way.
+            if (IsRefusal(ex)) return;
+            Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadGame", ex);
+            OfferBackups();
+        }
     }
+
+    /// <summary>A save this build refuses on purpose: the made-up world, a newer college format, a headless simulator file.</summary>
+    public static bool IsRefusal(Exception ex) =>
+        ex.Message == Hardwood.Core.RealWorld.RealWorldData.MadeUpSaveMessage || ex.Message.Contains("saved by a newer version")
+        || ex.Message.Contains("made by the headless simulator");
+
+    private void OfferBackups()
+    {
+        var path = LoadPath;
+        foreach (var o in Hardwood.Core.Persistence.SaveBackups.Offers(path))
+            Backups.Add(new BackupChoice(o.Label, () => LoadBackup(path, o)));
+        if (Backups.Count == 0) return;
+        Status += $"\nThe game keeps your two previous saves: you can load one below. Your file is first kept as "
+                  + $"{Path.GetFileNameWithoutExtension(path)}.damaged{Path.GetExtension(path)}, so nothing is lost.";
+        OnPropertyChanged(nameof(HasBackups));
+    }
+
+    /// <summary>The player chose a backup: keep the damaged file aside, put the backup in its place and load it.</summary>
+    public void LoadBackup(string path, Hardwood.Core.Persistence.SaveBackups.Offer offer)
+    {
+        try
+        {
+            Hardwood.Core.Persistence.SaveBackups.Restore(path, offer);
+            var session = GameSession.Load(path);
+            Backups.Clear(); OnPropertyChanged(nameof(HasBackups));
+            Status = "";
+            session.Post("Loaded from a backup", $"Your save couldn't be loaded, so this career was loaded from its backup of {offer.Day:MMM d, yyyy}. "
+                + $"The file that wouldn't load was kept as {Path.GetFileNameWithoutExtension(path)}.damaged{Path.GetExtension(path)}.", "Board");
+            _shell.AttachSession(session);
+        }
+        catch (Exception ex)
+        {
+            Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadBackup", ex);
+            Hardwood.Core.Persistence.SaveBackups.PutBack(path); // the damaged file goes back, so the other backup can be tried
+            Status = $"The backup from {offer.Day:MMM d, yyyy} couldn't be loaded either: {ex.Message}";
+        }
+    }
+}
+
+/// <summary>P1b (run 258): one rolling backup on the load screen ("Load the backup from Mar 3, 2027").</summary>
+public sealed class BackupChoice
+{
+    public BackupChoice(string label, Action load) { Label = label; LoadCommand = new RelayCommand(load); }
+    public string Label { get; }
+    public IRelayCommand LoadCommand { get; }
 }

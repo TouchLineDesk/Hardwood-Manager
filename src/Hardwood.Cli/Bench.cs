@@ -142,7 +142,7 @@ public static class Bench
             }
             W("");
         }
-        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) File.Delete(f); }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) File.Delete(f); Hardwood.Core.Persistence.SaveBackups.DeleteFor(path); }
     }
 
     /// <summary>Advance from wherever the career is to the same point a season later (the first day back in the preseason).</summary>
