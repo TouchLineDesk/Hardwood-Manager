@@ -112,8 +112,10 @@ public class K7RelegationStakesTests
     }
 
     [Fact]
-    public void A_second_relegation_in_the_rebuild_season_can_end_the_job_even_with_a_winning_record()
+    public void A_second_relegation_in_the_rebuild_season_ends_the_job_on_a_losing_record_and_warns_on_a_winning_one()
     {
+        // H250 (run 248, #1282): a winning season that met the target, sent down on the division rule, is a final warning; a
+        // losing one (or a missed target) is still the sack. Before run 248 the 37-25 case below was a sacking.
         var league = NewLeague();
         var ctx = new LeagueContext("NBA G League", league.Teams, 62, 16, false, null, -10, 2);
         var team = league.Teams.First();
@@ -121,6 +123,11 @@ public class K7RelegationStakesTests
         var job = new JobState { Current = new Expectations { Season = 2027, Goal = SeasonGoal.Playoffs, TargetWins = 31 }, Confidence = 40, HiredSeason = 2026,
             ProtectedSeason = 2027, ProtectedReason = "rebuild", RebuildUsed = true };
         var (title, body, sacked) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 37, 25, None, new DateOnly(2028, 6, 1), 2027, relegated: true);
+        Assert.False(sacked, body);
+        Assert.Contains("final warning", body);
+        var losing = new JobState { Current = new Expectations { Season = 2027, Goal = SeasonGoal.Playoffs, TargetWins = 31 }, Confidence = 40, HiredSeason = 2026,
+            ProtectedSeason = 2027, ProtectedReason = "rebuild", RebuildUsed = true };
+        (title, body, sacked) = Board.SeasonReview(losing, new Coach(), ctx, team, SeasonGoal.Develop, 28, 34, None, new DateOnly(2028, 6, 1), 2027, relegated: true);
         Assert.True(sacked, body);
         Assert.Equal("You have been sacked", title);
 
