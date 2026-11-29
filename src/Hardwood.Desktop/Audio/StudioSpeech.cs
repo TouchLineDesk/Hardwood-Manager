@@ -77,7 +77,7 @@ public static class StudioSpeech
     public static void Warm()
     {
         if (!AppSettings.Current.StudioVoices || _loaded.IsValueCreated) return;
-        Task.Run(() => { try { _ = _loaded.Value; } catch (Exception) { } });
+        Task.Run(() => { try { _ = _loaded.Value; } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StudioSpeech.Warm", e); } });
     }
 
     /// <summary>Stop any line playing (the shell calls this whenever the page changes).</summary>
@@ -87,7 +87,7 @@ public static class StudioSpeech
         {
             if (Override == null && _loaded.IsValueCreated) _loaded.Value.Speech?.Stop();
         }
-        catch (Exception) { }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StudioSpeech.StopAll", e); }
     }
 
     /// <summary>Tests: forget the loaded pack (the next ask looks again).</summary>
@@ -301,9 +301,10 @@ public static class SpeechOutput
             player.Play();
             return new DeviceSpeech(source, player);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            try { player.Dispose(); } catch (Exception) { }
+            Hardwood.Core.Diagnostics.Log.Caught("StudioSpeech.Open", e); // no sound device: the game plays silent
+            try { player.Dispose(); } catch (Exception d) { Hardwood.Core.Diagnostics.Log.Caught("StudioSpeech.OpenDispose", d); }
             return null;
         }
     }
@@ -317,7 +318,7 @@ public static class SpeechOutput
         public void Stop() => _source.Start(Array.Empty<float>(), 0, null);
         public void Dispose()
         {
-            try { _player.Stop(); _player.Dispose(); } catch (Exception) { }
+            try { _player.Stop(); _player.Dispose(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StudioSpeech.Dispose", e); }
         }
     }
 

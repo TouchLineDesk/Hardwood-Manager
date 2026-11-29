@@ -45,8 +45,8 @@ public static class BroadcastArt
             return n == null ? null : asm.GetManifestResourceStream(n);
         }
         Bitmap? frame = null, mask = null;
-        try { using var s = Res(".jpg"); if (s != null) frame = new Bitmap(s); } catch { frame = null; }
-        try { using var s = Res("-mask.png"); if (s != null) mask = new Bitmap(s); } catch { mask = null; }
+        try { using var s = Res(".jpg"); if (s != null) frame = new Bitmap(s); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("BroadcastArt.Frame:" + name, e); frame = null; }
+        try { using var s = Res("-mask.png"); if (s != null) mask = new Bitmap(s); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("BroadcastArt.Mask:" + name, e); mask = null; }
         Point[]? court = null;
         var cards = new List<Rect>();
         var screen = new Rect(492, 192, 939, 422);

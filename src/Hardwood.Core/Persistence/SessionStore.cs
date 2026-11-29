@@ -13,6 +13,14 @@ public static class SessionStore
         using var conn = file.OpenConnection();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        WriteSession(conn, s);
+        tx.Commit();
+    }
+
+    /// <summary>P1 (run 256): the writes of <see cref="SaveSession"/>, inside the caller's transaction, so
+    /// <see cref="SaveAllStore.SaveAll"/> can write all five stores as one. The schema must already exist.</summary>
+    internal static void WriteSession(SqliteConnection conn, GameSession s)
+    {
         SaveFile.Exec(conn, "DELETE FROM session; DELETE FROM schedule; DELETE FROM inbox; DELETE FROM postseason_series; DELETE FROM postseason_game; DELETE FROM depth_chart; DELETE FROM offseason; DELETE FROM offseason_expiring; DELETE FROM offseason_pick; DELETE FROM offseason_mle;");
         // Box scores are kept for every game of the season, not only yours (review #14 bug #3: a club you took over
         // mid-season had no box scores for its earlier games). A played game's box never changes, so other clubs' boxes are
@@ -109,7 +117,6 @@ public static class SessionStore
             SaveFile.Exec(conn, "INSERT INTO depth_chart(team_id, starters, minutes) VALUES($t, $s, $m)",
                 ("$t", s.HumanTeam.Id), ("$s", string.Join(",", chart.Starters)), ("$m", string.Join(",", chart.MinutesTargets.Select(kv => $"{kv.Key}:{kv.Value:F1}"))));
         }
-        tx.Commit();
     }
 
     /// <summary>A playoff game's key in <c>box_line</c>: negative, so it never meets a regular-season schedule index.</summary>
@@ -355,7 +362,7 @@ public static class SessionStore
         return session;
     }
 
-    private static void CreateSchema(SqliteConnection conn)
+    internal static void CreateSchema(SqliteConnection conn)
     {
         SaveFile.Exec(conn, """
             CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, human_team_id INTEGER, today TEXT, phase INTEGER, seed INTEGER, rng_seed INTEGER, next_message_id INTEGER, postseason_stage TEXT, midseason_json TEXT);

@@ -123,7 +123,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             Directory.CreateDirectory(FightSongsFolder);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FightSongsFolder) { UseShellExecute = true });
         }
-        catch (Exception) { }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("Settings.OpenFightSongs", e); }
         Audio.FightSongLibrary.Forget();
         OnPropertyChanged(nameof(FightSongsText));
     }

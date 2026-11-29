@@ -17,6 +17,14 @@ public static class CareerStore
         using var conn = file.OpenConnection();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        WriteCareer(conn, s);
+        tx.Commit();
+    }
+
+    /// <summary>P1 (run 256): the writes of <see cref="SaveCareer"/>, inside the caller's transaction, so
+    /// <see cref="SaveAllStore.SaveAll"/> can write all five stores as one. The schema must already exist.</summary>
+    internal static void WriteCareer(SqliteConnection conn, GameSession s)
+    {
         SaveFile.Exec(conn, "DELETE FROM career_meta;");
         void Put(string k, string v) => SaveFile.Exec(conn, "INSERT INTO career_meta(key, value) VALUES($k, $v)", ("$k", k), ("$v", v));
         Put("coach", SaveFile.ToJson(s.Coach));
@@ -36,7 +44,6 @@ public static class CareerStore
         Put("side_boxes", SaveFile.ToJson(
             s.CollegeResults.Select(kv => SideBox.From("college", kv.Key, kv.Value))
              .Concat(s.AbroadResults.Select(kv => SideBox.From("abroad", kv.Key, kv.Value))).ToList()));
-        tx.Commit();
     }
 
     public static void LoadCareer(this SaveFile file, GameSession s)
@@ -183,7 +190,7 @@ public static class CareerStore
 
     private sealed record TransferState(List<TransferRecord>? Log, List<IncomingBid>? Incoming, Dictionary<int, long>? Agreed, List<MyBid>? Mine = null);
 
-    private static void CreateSchema(SqliteConnection conn) =>
+    internal static void CreateSchema(SqliteConnection conn) =>
         SaveFile.Exec(conn, "CREATE TABLE IF NOT EXISTS career_meta(key TEXT PRIMARY KEY, value TEXT);");
 }
 

@@ -60,9 +60,10 @@ public sealed class DeviceAudio : IGameAudio
             player.Play();
             return new DeviceAudio(mixer, player);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            try { player?.Dispose(); } catch (Exception) { }
+            Hardwood.Core.Diagnostics.Log.Caught("GameAudio.Open", e); // no sound device: the game plays silent
+            try { player?.Dispose(); } catch (Exception d) { Hardwood.Core.Diagnostics.Log.Caught("GameAudio.OpenDispose", d); }
             mixer?.Dispose();
             return null;
         }
@@ -85,8 +86,8 @@ public sealed class DeviceAudio : IGameAudio
         if (_disposed) return;
         _disposed = true;
         // Stop the device's thread before the mixer's decoders go.
-        try { _out.Stop(); } catch (Exception) { }
-        try { _out.Dispose(); } catch (Exception) { }
+        try { _out.Stop(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("GameAudio.Stop", e); }
+        try { _out.Dispose(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("GameAudio.Dispose", e); }
         _mixer.Dispose();
     }
 }
