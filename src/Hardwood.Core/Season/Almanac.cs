@@ -129,6 +129,9 @@ public static class Almanac
         marks.AddRange(book.Milestones.Where(m => m.Season == h.Season).OrderByDescending(m => m.Threshold).ThenBy(m => m.Date).Take(3).Select(m => m.Text + "."));
         if (marks.Count > 0) sections.Add(new(Records, marks));
 
+        // W6 (run 249): eras this season named, and the draft classes five and ten summers back.
+        if (Eras.AlmanacLines(s, h.Season, college: false, players) is { Count: > 0 } era) sections.Add(new(Eras.AlmanacSection, era));
+
         // The Hall of Fame class of the summer after.
         var hall = s.League.HallOfFame.Where(x => x.Year == h.Season + 1).OrderByDescending(x => x.Score).Select(x =>
         {
@@ -209,6 +212,7 @@ public static class Almanac
         }
 
         if (CallLines(s, h.Year, college: true) is { Count: > 0 } calls) sections.Add(new(Calls, calls));
+        if (Eras.AlmanacLines(s, h.Year, college: true) is { Count: > 0 } era) sections.Add(new(Eras.AlmanacSection, era));
 
         // The carousel of the spring that followed (kept for four springs).
         var moves = s.Carousel.Where(m => m.Year == h.Year + 1).Take(6).Select(m => m.Why switch
@@ -279,7 +283,7 @@ public static class Almanac
     /// <summary>The team you coached in a season (of a college or a pro edition): the one the columnists picked for you then,
     /// else the job your record says you held that season, else today's job if you were hired by then. Review: never today's
     /// team for a season before you coached it.</summary>
-    private static int? TeamThatSeason(GameSession s, int season, bool college)
+    internal static int? TeamThatSeason(GameSession s, int season, bool college)
     {
         if (s.Media.Columns.Picks.FirstOrDefault(p => p.Season == season && Kind(s, p.TeamId, college)) is { } picked) return picked.TeamId;
         if (s.Coach.History.LastOrDefault(j => j.FromSeason <= season && season <= j.ToSeason && Kind(s, j.TeamId, college)) is { } job) return job.TeamId;
