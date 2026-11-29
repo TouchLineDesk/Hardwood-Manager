@@ -157,7 +157,7 @@ public sealed class MatchCourt : Control
             using var st = asm.GetManifestResourceStream(n)!;
             return new Avalonia.Media.Imaging.Bitmap(st);
         }
-        catch { return null; }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("MatchCourt.Maple", e); return null; }
     });
     /// <summary>True when the maple texture loaded (tests read it).</summary>
     public static bool HasMaple => Maple.Value != null;

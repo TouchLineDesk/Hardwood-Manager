@@ -137,7 +137,7 @@ public sealed partial class LiveGameViewModel
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
-        if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception) { } });
+        if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.BandWarm", e); } });
     }
 
     /// <summary>M4 (run 151): the floor for this game: the college program's or the event's, or the pro club's with the

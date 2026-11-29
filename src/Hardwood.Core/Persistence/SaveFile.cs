@@ -105,12 +105,21 @@ public sealed class SaveFile
     /// <summary>Open a connection for extension stores (sessions). Caller disposes.</summary>
     public SqliteConnection OpenConnection() => Open();
 
-    private SqliteConnection Open()
+    /// <summary>P1 (run 256): the whole-save connection. <c>synchronous=FULL</c> syncs the rollback journal before the file is
+    /// changed, so a power cut mid-save leaves the last save, not a torn one.</summary>
+    internal SqliteConnection OpenForSave() => Open(fullSync: true);
+
+    /// <summary>P1 (run 256), a test seam: called with each store's name ("league", "session", "world", "people", "career")
+    /// after its writes, inside <see cref="SaveAllStore.SaveAll"/>'s transaction. A test throws from it to stand in for a
+    /// crash mid-save. Never set in the game.</summary>
+    public Action<string>? AfterStoreWrite { get; set; }
+
+    private SqliteConnection Open(bool fullSync = false)
     {
         var conn = new SqliteConnection($"Data Source={_path}");
         conn.Open();
         using var pragma = conn.CreateCommand();
-        pragma.CommandText = "PRAGMA journal_mode=DELETE; PRAGMA synchronous=NORMAL;";
+        pragma.CommandText = fullSync ? "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;" : "PRAGMA journal_mode=DELETE; PRAGMA synchronous=NORMAL;";
         pragma.ExecuteNonQuery();
         Migrate(conn);
         return conn;
@@ -123,6 +132,15 @@ public sealed class SaveFile
         using var conn = Open();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        WriteLeague(conn, league, seasonStats, prospects, overseas, worldClubs, college);
+        tx.Commit();
+    }
+
+    /// <summary>P1 (run 256): the writes of <see cref="Save"/>, inside the caller's transaction (see
+    /// <see cref="SaveAllStore.SaveAll"/>). The schema must already exist.</summary>
+    internal static void WriteLeague(SqliteConnection conn, League league, IEnumerable<PlayerSeasonStats>? seasonStats, IEnumerable<Player>? prospects,
+                                     IEnumerable<Player>? overseas, IEnumerable<Team>? worldClubs, IEnumerable<Player>? college)
+    {
 
         Exec(conn, "DELETE FROM meta; DELETE FROM player_stats WHERE 0; DELETE FROM league; DELETE FROM team; DELETE FROM player; DELETE FROM contract; DELETE FROM season_history; DELETE FROM season_record; DELETE FROM injury; DELETE FROM draft_pick; DELETE FROM career; DELETE FROM hall_of_fame; DELETE FROM retired_number; DELETE FROM staff; DELETE FROM training;");
 
@@ -219,7 +237,6 @@ public sealed class SaveFile
             }
         }
 
-        tx.Commit();
     }
 
     private static void InsertPlayer(SqliteConnection conn, Player p, int? teamId, string status)
@@ -549,7 +566,7 @@ public sealed class SaveFile
     }
 
     // ------------------------------------------------------------------------------------------
-    private static void CreateSchema(SqliteConnection conn)
+    internal static void CreateSchema(SqliteConnection conn)
     {
         Exec(conn, """
             CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);

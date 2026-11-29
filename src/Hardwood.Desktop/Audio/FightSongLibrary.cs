@@ -65,7 +65,7 @@ public static class FightSongLibrary
                     if (File.Exists(path)) return path;
                 }
         }
-        catch (Exception) { }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("FightSongs.CustomFile", e); }
         return null;
     }
 

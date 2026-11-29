@@ -20,6 +20,14 @@ public static class PeopleStore
         using var conn = file.OpenConnection();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        WritePeople(conn, s);
+        tx.Commit();
+    }
+
+    /// <summary>P1 (run 256): the writes of <see cref="SavePeople"/>, inside the caller's transaction, so
+    /// <see cref="SaveAllStore.SaveAll"/> can write all five stores as one. The schema must already exist.</summary>
+    internal static void WritePeople(SqliteConnection conn, GameSession s)
+    {
         SaveFile.Exec(conn, "DELETE FROM people_meta;");
         // Clubs abroad: only the one you coach has moods worth keeping.
         var abroad = s.Abroad ? new[] { s.HumanTeam } : Array.Empty<Team>();
@@ -32,7 +40,6 @@ public static class PeopleStore
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('teams', $v)", ("$v", SaveFile.ToJson(teams)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('promises', $v)", ("$v", SaveFile.ToJson(s.Promises)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('history', $v)", ("$v", SaveFile.ToJson(s.MoodHistory)));
-        tx.Commit();
     }
 
     public static void LoadPeople(this SaveFile file, GameSession s)
@@ -71,6 +78,6 @@ public static class PeopleStore
         }
     }
 
-    private static void CreateSchema(SqliteConnection conn) =>
+    internal static void CreateSchema(SqliteConnection conn) =>
         SaveFile.Exec(conn, "CREATE TABLE IF NOT EXISTS people_meta(key TEXT PRIMARY KEY, value TEXT);");
 }

@@ -15,6 +15,14 @@ public static class WorldStore
         using var conn = file.OpenConnection();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        WriteWorld(conn, world);
+        tx.Commit();
+    }
+
+    /// <summary>P1 (run 256): the writes of <see cref="SaveWorld"/>, inside the caller's transaction, so
+    /// <see cref="SaveAllStore.SaveAll"/> can write all five stores as one. The schema must already exist.</summary>
+    internal static void WriteWorld(SqliteConnection conn, GameWorld world)
+    {
         SaveFile.Exec(conn, "DELETE FROM world_meta; DELETE FROM world_comp; DELETE FROM world_team;");
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('rng_seed', $v)", ("$v", ((long)world.SaveRngSeed()).ToString()));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('summer_started', $v)", ("$v", world.SummerStarted.ToString()));
@@ -51,7 +59,6 @@ public static class WorldStore
                     ("$id", t.Id), ("$k", c.Key), ("$city", t.City), ("$name", t.Name), ("$abbr", t.Abbreviation), ("$cap", t.ArenaCapacity),
                     ("$pc", t.PrimaryColor), ("$sc", t.SecondaryColor), ("$ls", t.LogoStyle), ("$tac", SaveFile.ToJson(t.Tactic)));
         }
-        tx.Commit();
     }
 
     /// <summary>CS7 part 2b: a program's season marks as text ("1.5;-0.25"), kept as a string so the record compares by value
@@ -232,7 +239,7 @@ public static class WorldStore
         return world;
     }
 
-    private static void CreateSchema(SqliteConnection conn) => SaveFile.Exec(conn, """
+    internal static void CreateSchema(SqliteConnection conn) => SaveFile.Exec(conn, """
         CREATE TABLE IF NOT EXISTS world_meta(key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS world_comp(key TEXT PRIMARY KEY, ord INTEGER, full_sim INTEGER, season_json TEXT, history_json TEXT);
         CREATE TABLE IF NOT EXISTS world_team(id INTEGER PRIMARY KEY, comp_key TEXT, city TEXT, name TEXT, abbr TEXT, capacity INTEGER,

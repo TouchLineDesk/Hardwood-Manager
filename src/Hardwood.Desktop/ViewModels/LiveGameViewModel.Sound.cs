@@ -41,7 +41,7 @@ public sealed partial class LiveGameViewModel
             System.Threading.Tasks.Task.Run(() =>
             {
                 try { var song = FightSongLibrary.For(school, spec); if (!_audioReleased) a.SetBand(song); }
-                catch (Exception) { }
+                catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.Band", e); }
             });
         }
         return a;

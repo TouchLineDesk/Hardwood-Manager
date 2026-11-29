@@ -1916,12 +1916,9 @@ public sealed partial class GameSession
         LastSaved = Today; LastSavedAt = DateTime.Now; _lastSavedPhase = Phase;
         // A college program you coach keeps its staff in the save like a club abroad (C2).
         var clubs = World.Clubs.Concat(World.College?.Programs.Where(t => t.Staff.Count > 0) ?? Enumerable.Empty<Team>());
-        Save.Save(League, Stats.Values, Phase == SessionPhase.Offseason ? Offseason?.Prospects : null, World.Players, clubs, World.College?.Players);
-        Save.SaveSession(this);
-        Save.SaveWorld(World);
-        Save.SavePeople(this);
-        Save.SaveCareer(this);
-        RestartStreamsFromSave(); // K30 (run 178)
+        // P1 (run 256): the five stores as one transaction, so a crash mid-save leaves the previous save whole.
+        Save.SaveAll(this, Stats.Values, Phase == SessionPhase.Offseason ? Offseason?.Prospects : null, World.Players, clubs, World.College?.Players);
+        RestartStreamsFromSave(); // K30 (run 178); only after the commit
         Saved?.Invoke();
     }
 
