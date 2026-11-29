@@ -82,6 +82,12 @@ public class Run253PersonalityTests
         // Only a renewal: a new club pays them the same.
         Assert.Equal(Ask(plain, false), Ask(merc, false));
         Assert.Equal(Ask(plain, false), Ask(home, false));
+        // Review (PR #321): at the league's maximum the premium can't show, so the without-personality ask is the same and
+        // the inbox note (which compares the two) stays quiet.
+        var star = Make(id, age: 28, ca: 195, pa: 199, loyalty: 6, ambition: 14);
+        long Ask2(bool who) => ContractTalks.Demand(star, club, On, 1, fin, true, personality: who).Wage;
+        Assert.Equal(Ask2(false), Ask2(true));
+        Assert.True(ContractTalks.Demand(merc, club, On, 1, fin, true, personality: false).Wage < Ask(merc, true));
     }
 
     [Fact]

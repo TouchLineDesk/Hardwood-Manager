@@ -91,11 +91,11 @@ public static class Personalities
     /// <summary>What it means in the game, in a player's words (one short clause; the player page shows it).</summary>
     public static string Meaning(Personality k, bool college = false) => k switch
     {
-        Personality.Loyal => college ? "sticks with his program and is slow to sour" : "gives his club a discount to stay and is slow to ask out",
-        Personality.Mercenary => college ? "will follow the money when he turns pro" : "asks more to stay: he follows the money",
+        Personality.Loyal => college ? "sticks with his program and is slow to sour" : "gives his club a discount to stay where he can, and is slow to ask out",
+        Personality.Mercenary => college ? "will follow the money when he turns pro" : "asks more to stay, up to the league's maximum: he follows the money",
         Personality.Mentor => college ? "helps the young players around him train better" : "his teammates 23 and under train a little better",
-        Personality.LateBloomer => "grows slowly at first, then more than most from 24 to 27",
-        Personality.Homebody => college ? "would rather stay close to home" : "would rather stay where he is: renews a little cheaper",
+        Personality.LateBloomer => college ? "his best years come late: in the pros, more growth than most from 24 to 27" : "grows slowly at first, then more than most from 24 to 27",
+        Personality.Homebody => college ? "would rather stay close to home" : "would rather stay where he is: renews a little cheaper where he can",
         _ => "",
     };
 

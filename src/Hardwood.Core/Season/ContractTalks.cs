@@ -36,15 +36,17 @@ public static class ContractTalks
     /// <paramref name="renewal"/>: he's already at the club. <paramref name="floor"/>: the least he takes in this league
     /// (<see cref="ContractMarket.AskingFloor"/>; 0 in the top league).
     /// </summary>
-    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0)
+    /// <param name="personality">False leaves out who he is (W7b, run 253: the loyalty discount and
+    /// <see cref="People.Personalities.RenewalFactor"/>), so a note can say whether it moved this ask at all.</param>
+    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0, bool personality = true)
     {
         double wage = Math.Max(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), fin) * salaryScale, floor);
         var h = p.Hidden;
         if (renewal)
         {
-            wage *= 1 - Math.Clamp(h.Loyalty - 10, 0, 10) * 0.012;        // loyal players give up to 12%
+            if (personality) wage *= 1 - Math.Clamp(h.Loyalty - 10, 0, 10) * 0.012;        // loyal players give up to 12%
             if (p.Morale < 45) wage *= 1.08 + (45 - p.Morale) / 100.0;   // unhappy: pay me to stay
-            wage *= People.Personalities.RenewalFactor(p);                 // W7b (run 253): a mercenary asks more, a homebody less
+            if (personality) wage *= People.Personalities.RenewalFactor(p); // W7b (run 253): a mercenary asks more, a homebody less
         }
         double gap = p.CurrentAbility - Level(club);
         if (gap > 8) wage *= 1 + Math.Min(0.2, (gap - 8) / 100.0);       // too good for this team

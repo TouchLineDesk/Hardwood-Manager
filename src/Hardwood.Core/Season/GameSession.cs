@@ -1488,14 +1488,24 @@ public sealed partial class GameSession
 
     /// <summary>W7b (run 253): a late bloomer's summer jump says so (", a late bloomer at 25").</summary>
     private static string LateBloomerNote(DevelopmentReport d) =>
-        d.NewCa - d.OldCa >= 6 && d.Age >= 24 && Hardwood.Core.People.Personalities.IsLateBloomer(d.Player) ? $": a late bloomer, at {d.Age}" : "";
+        d.NewCa - d.OldCa >= 6 && d.Age is >= 24 and <= Hardwood.Core.People.Personalities.LateBloomerShownTo && Hardwood.Core.People.Personalities.IsLateBloomer(d.Player) ? $": a late bloomer, at {d.Age}" : "";
 
-    /// <summary>W7b (run 253): why his renewal ask is what it is, when who he is moves it ("; loyal: a discount to stay").</summary>
-    private static string RenewalPersonalityNote(Player p) =>
-        Hardwood.Core.People.Personalities.IsMercenary(p) ? "; a mercenary: he asks more to stay"
-        : Hardwood.Core.People.Personalities.IsLoyal(p) ? "; loyal: a discount to stay"
-        : Hardwood.Core.People.Personalities.IsHomebody(p) ? "; a homebody: he'd rather stay"
-        : "";
+    /// <summary>W7b (run 253): why his renewal ask is what it is, only when who he is really moved it (the league's
+    /// maximum and floor can swallow the change) and only for a player who will talk at all.</summary>
+    private string RenewalPersonalityNote(Player p)
+    {
+        if (Offseason.WontReSign(p) || p.TeamId != HumanTeam.Id) return "";
+        long with = DemandOf(p).Wage;
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: true, floor: MyAskingFloor(p), personality: false).Wage;
+        if (with > without * 1.005) return "; a mercenary: he asks more to stay";
+        if (with < without * 0.995)
+        {
+            bool loyal = Hardwood.Core.People.Personalities.IsLoyal(p), home = Hardwood.Core.People.Personalities.IsHomebody(p);
+            if (loyal || home)
+                return loyal && home ? "; loyal and a homebody: a discount to stay" : loyal ? "; loyal: a discount to stay" : "; a homebody: a discount to stay";
+        }
+        return "";
+    }
 
     /// <summary>The summer's smaller notes (staff whose deals ran out, your growth as a coach, overseas free agents, player
     /// development), gathered while the offseason opens so an NBA summer brings one message, not five (run 42).</summary>
