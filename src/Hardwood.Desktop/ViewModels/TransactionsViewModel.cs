@@ -50,8 +50,13 @@ public sealed partial class TransactionsViewModel : PageViewModel
         foreach (var c in FreeAgentCards) c.Picked = value != null && c.Player == value.Player;
         if (_rebuilding) return;
         if (value != null) _talkingTo = value.Player;
+        FaUserPicked = value != null && !_autoPicking;
         Talk.Show(value?.Player);
     }
+    /// <summary>H253 (run 260): you picked this free agent (the page's own pick of the best one doesn't count). At 1280 px
+    /// and 130% the talks panel waits for your pick, so the table has the width until then.</summary>
+    [ObservableProperty] private bool _faUserPicked;
+    private bool _autoPicking;
     /// <summary>The free agent in talks. Kept apart from <see cref="SelectedFreeAgent"/>, which the table clears when
     /// the list is rebuilt (an offer refreshes the page twice: code review, run 67).</summary>
     private Player? _talkingTo;
@@ -157,7 +162,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         if (again != null) SelectedFreeAgent = again;
         _rebuilding = false;
         // Nobody picked yet: the best free agent. The man you were talking to has signed: his answer stays up.
-        if (again == null && keep == null) SelectedFreeAgent = FreeAgents.FirstOrDefault();
+        if (again == null && keep == null) { _autoPicking = true; try { SelectedFreeAgent = FreeAgents.FirstOrDefault(); } finally { _autoPicking = false; } }
         else if (Talk.Player != keep) Talk.Show(keep);
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget is the page's, after a signing too
         long payroll = ContractMarket.Payroll(s.HumanTeam);

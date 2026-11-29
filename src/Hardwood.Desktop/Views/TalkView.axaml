@@ -10,14 +10,23 @@
         <c:Icon Kind="Handshake" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/>
         <TextBlock Text="{Binding Title}" Classes="h2" Margin="0"/>
       </StackPanel>
-      <c:PlayerCard Player="{Binding Player}" Team="{Binding PlayerTeam}" Width="170" Height="246" HorizontalAlignment="Left" IsVisible="{Binding Player, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+      <c:PlayerCard Player="{Binding Player}" Team="{Binding PlayerTeam}" Width="170" Height="246" HorizontalAlignment="Left" IsVisible="{Binding ShowCard}"/>
       <TextBlock Text="{Binding AskText}" TextWrapping="Wrap"/>
-      <Grid ColumnDefinitions="Auto,*,Auto,112" RowDefinitions="Auto" IsVisible="{Binding CanTalk}">
-        <TextBlock Text="Wage $M/yr" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <NumericUpDown Grid.Column="1" Value="{Binding Wage}" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00"/>
-        <TextBlock Grid.Column="2" Text="Years" Classes="muted" VerticalAlignment="Center" Margin="12,0,8,0"/>
-        <NumericUpDown Grid.Column="3" Value="{Binding Years}" Increment="1" Minimum="1" Maximum="5" FormatString="0"/>
-      </Grid>
+      <Panel IsVisible="{Binding CanTalk}">
+        <Grid ColumnDefinitions="Auto,*,Auto,112" RowDefinitions="Auto" IsVisible="{Binding !Compact}">
+          <TextBlock Text="Wage $M/yr" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <NumericUpDown Grid.Column="1" Value="{Binding Wage}" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00"/>
+          <TextBlock Grid.Column="2" Text="Years" Classes="muted" VerticalAlignment="Center" Margin="12,0,8,0"/>
+          <NumericUpDown Grid.Column="3" Value="{Binding Years}" Increment="1" Minimum="1" Maximum="5" FormatString="0"/>
+        </Grid>
+        <!-- H253 (run 260): the narrow panel puts Years under the wage. -->
+        <Grid x:Name="CompactTerms" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding Compact}">
+          <TextBlock Text="Wage $M/yr" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <NumericUpDown Grid.Column="1" Value="{Binding Wage}" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00"/>
+          <TextBlock Grid.Row="1" Text="Years" Classes="muted" VerticalAlignment="Center" Margin="0,6,8,0"/>
+          <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Value="{Binding Years}" Increment="1" Minimum="1" Maximum="5" FormatString="0"/>
+        </Grid>
+      </Panel>
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="primary" Content="Make offer" Command="{Binding OfferCommand}" IsEnabled="{Binding CanTalk}"/>
         <Button Content="Release" Command="{Binding ReleaseCommand}" IsVisible="{Binding IsRenewal}" IsEnabled="{Binding CanRelease}" ToolTip.Tip="{Binding ReleaseTip}" ToolTip.ShowOnDisabled="True"/>
