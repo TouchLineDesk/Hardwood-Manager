@@ -18,6 +18,8 @@ public class Run233RealClubCountsTests
     {
         (WorldLeagues.Greece, 13), (WorldLeagues.Israel, 14), (WorldLeagues.Poland, 16), (WorldLeagues.Baltic, 14), (WorldLeagues.Czechia, 13),
         (WorldLeagues.Benelux, 18), (WorldLeagues.Argentina, 19), (WorldLeagues.Brazil, 18), (WorldLeagues.Mexico, 14), (WorldLeagues.Japan, 26),
+        // Run 245: the ABA League (18 real and two recent members) and VTB (2026-27).
+        (WorldLeagues.Aba, 20), (WorldLeagues.Vtb, 14),
     };
 
     [Theory]

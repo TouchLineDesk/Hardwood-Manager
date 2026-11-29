@@ -6,8 +6,15 @@ namespace Hardwood.Core.World;
 /// them after the slotted clubs, from their own random stream (<see cref="GameWorld"/>'s <c>AddRealCounts</c>), so the slotted
 /// clubs, the college world and the NBA draw the same numbers as before. An older save keeps the clubs it has.
 /// <para>Sizes: Greek Basket League 13, Israeli Premier League 14, PLK 16, Latvian-Estonian League 14, Czech NBL 13, BNXT
-/// League 18 (10 Belgian, 8 Dutch), Liga Nacional 19, NBB 18, LNBP 14, B.League B1 26. The ABA League, VTB, the BAL and the
-/// LKL keep theirs (their left-out clubs come from countries the league's slots don't hold, or the count already matches).</para>
+/// League 18 (10 Belgian, 8 Dutch), Liga Nacional 19, NBB 18, LNBP 14, B.League B1 26. The LKL keeps its count (it already matches).</para>
+/// <para>Run 245 (the rest of the note): the ABA League adds the six 2025-26 clubs its slots left out (Bosna, Ilirija, Spartak
+/// Subotica, Dubai, Vienna and U-BT Cluj-Napoca), so all 18 real clubs play, beside Cibona and MZT, recent members kept in the
+/// Croatian and Macedonian slots (20 in all; with 38 rounds it plays Saturdays and Mondays to mid-April). Dubai's roster is drawn
+/// as a Serbian club's (the game has no Emirati pool; the real club is built from the region's players). VTB adds Avtodor (the
+/// club its slots left out) and Dynamo Vladivostok, its 2026-27 newcomer: 14, the twelve 2026-27 members with BC Nizhny
+/// Novgorod (2025-26) and BC Minsk (a recent member) kept in their slots, so a save's seeds still match by abbreviation. Sources (read Nov 28,
+/// 2026): the 2025-26 ABA League First Division page (venue table) and the ABA's July 2025 announcement of its 18 clubs; the
+/// VTB United League's announcement of its 2026-27 clubs (Astana's return and Dynamo Vladivostok).</para>
 /// <para>Sources (read Nov 28, 2026): English Wikipedia's 2025-26 pages for the Greek Basket League and Mykonos B.C., the
 /// Israeli Premier League (a March 2026 mirror), the PLK, the Latvian-Estonian League and the BNXT League (venue tables), and
 /// the 2025-26 B1 League season (club names only). Run 219's list of left-out clubs names the Czech, Argentine, Brazilian and
@@ -72,6 +79,20 @@ public static partial class RealClubs
         {
             A("Ciudad Victoria", "Correbasket UAT", "UAT", "Correbasket UAT", null, 0, -2, "Mexico"),
             A("Fresnillo", "Gambusinos", "FRE", "Gambusinos de Fresnillo", null, 0, -2, "Mexico"),
+        },
+        [WorldLeagues.Aba] = new[]
+        {
+            A("Sarajevo", "Bosna", "KKB", "KK Bosna", "Zetra Olympic Hall", 12000, 0, "Bosnia and Herzegovina"),
+            A("Ljubljana", "Ilirija", "ILI", "KK Ilirija", "Tivoli Hall", 6800, -2, "Slovenia"),
+            A("Subotica", "Spartak", "SPS", "Spartak Subotica", "Dudova Suma Hall", 2000, -2, "Serbia"),
+            A("Dubai", "Dubai Basketball", "DXB", "Dubai Basketball", "Coca-Cola Arena", 17000, 5, "Serbia"),
+            A("Vienna", "BC Vienna", "VIE", "BC Vienna", "Hallmann Dome", 1399, -4, "Austria"),
+            A("Cluj-Napoca", "U-BT", "UBT", "U-BT Cluj-Napoca", "BTarena", 10000, 1, "Romania"),
+        },
+        [WorldLeagues.Vtb] = new[]
+        {
+            A("Saratov", "Avtodor", "AVT", "Avtodor Saratov", null, 0, -1, "Russia"),
+            A("Vladivostok", "Dynamo", "DVL", "Dynamo Vladivostok", "Fetisov Arena", 5500, -3, "Russia"),
         },
         [WorldLeagues.Japan] = new[]
         {

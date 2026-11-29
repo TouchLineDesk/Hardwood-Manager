@@ -170,8 +170,8 @@ public static partial class RealClubs
     };
 
     /// <summary>
-    /// The BAL (12 of its 14 slots real: the 2026 field where its country has a slot, recent members where it doesn't). The source
-    /// gives no arenas, so they stay drawn. Bamako and Kinshasa keep their made-up clubs (<see cref="Africa"/> leaves them as they were).
+    /// The BAL (13 of its 14 slots real: the 2026 field where its country has a slot, recent members where it doesn't; run 245
+    /// made Bamako's Stade Malien real). The source gives no arenas, so they stay drawn. Kinshasa keeps its made-up club.
     /// </summary>
     public static readonly ClubSeed[] Africa =
     {
@@ -184,7 +184,8 @@ public static partial class RealClubs
         R("Luanda", "Petro de Luanda", "LUA", "Petro de Luanda", null, 0, 4, "Luanda", "Petro", "Angola"),
         R("Kigali", "RSSB Tigers", "KGL", "RSSB Tigers", null, 0, 0, "Kigali", "Patriots", "Rwanda"),
         R("Rabat", "FUS Rabat", "CAS", "FUS Rabat", null, 0, 2, "Casablanca", "Fus", "Morocco"),
-        new("Bamako", "Stade", "BMK", "Mali"),
+        // Run 245: Stade Malien, Bamako's BAL club (2023), takes the made-up "Bamako Stade" slot (an older save is renamed).
+        R("Bamako", "Stade Malien", "STM", "Stade Malien", null, 0, 0, "Bamako", "Stade", "Mali"),
         R("Yaoundé", "FAP", "YAO", "FAP Yaoundé", null, 0, -1, "Yaounde", "Forces", "Cameroon"),
         R("Johannesburg", "Giants", "JNB", null, null, 0, -1, "Johannesburg", "Cape Tigers", "South Africa"),
         R("Abidjan", "JCA", "ABJ", "Jeunesse Club d'Abidjan", null, 0, 0, "Abidjan", "Elephants", "Ivory Coast"),

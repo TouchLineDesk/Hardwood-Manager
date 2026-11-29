@@ -228,6 +228,13 @@ public static class Heritages
             new[] { "Dundao","Moreira","Cipriano","Gasana","Mukama","Nkosi","Dlamini","Kone","Coulibaly","Kouassi","Ndayisaba","Gomes",
             "Dos Santos","Mendes","Lopes","Silva","Hakizimana","Mokoena","Khumalo","Traore","Diabate","Yao" },
             new[] { (Ethnicity.African, 1.0) }),
+        // Run 245: U-BT Cluj-Napoca's local players (the ABA League). Weight 0, last in the list, so the worldwide draw is unchanged.
+        new("romania", 0, new[] { "Romania" },
+            new[] { "Andrei","Alexandru","Mihai","Stefan","Vlad","Bogdan","Cristian","Radu","Ionut","Florin",
+            "Catalin","Razvan","Sorin","Adrian","Dragos","Marius","Tudor","Victor","Emil","Paul" },
+            new[] { "Popescu","Ionescu","Popa","Stan","Dumitru","Stoica","Gheorghe","Matei","Ciobanu","Rusu","Munteanu","Constantin",
+            "Marin","Tudor","Dobre","Barbu","Nistor","Florea","Ene","Moldovan","Lazar","Sandu" },
+            new[] { (Ethnicity.CentralEuropean, 0.5), (Ethnicity.EECA, 0.5) }),
     };
 
     /// <summary>Independent random stream for one player's heritage, derived from the world seed and player id.</summary>

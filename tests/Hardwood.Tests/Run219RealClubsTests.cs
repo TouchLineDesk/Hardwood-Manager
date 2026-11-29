@@ -10,7 +10,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 219 (K5 slice 3, Danny's `danny-world-leagues-nov26`): Poland, the Latvian-Estonian league, Czechia, the BNXT League,
 /// Argentina, Brazil, Puerto Rico, Mexico and the BAL have their real clubs, cities and arenas; each slot keeps its country; older
-/// saves are renamed. The BAL keeps two made-up clubs (Bamako, Kinshasa), whose countries have no recent BAL club.
+/// saves are renamed. The BAL keeps one made-up club (Kinshasa), whose country has no recent BAL club (run 245 made Bamako's Stade Malien real).
 /// </summary>
 public class Run219RealClubsTests
 {
@@ -33,7 +33,7 @@ public class Run219RealClubsTests
             var p = Competitions.Get(key);
             var real = p.Clubs.Where(c => c.Was != null).ToArray();
             Assert.Equal(real.Length, real.Select(c => c.Was).Distinct().Count());
-            Assert.Equal(key == WorldLeagues.Africa ? 12 : p.Clubs.Length, real.Length);
+            Assert.Equal(key == WorldLeagues.Africa ? 13 : p.Clubs.Length, real.Length);
         }
         Club(world, WorldLeagues.Poland, "Trefl Sopot", 11409, "Ergo Arena");
         Club(world, WorldLeagues.Baltic, "Kalev/Cramo", 7700, "Tondiraba Sports Center");
@@ -54,7 +54,7 @@ public class Run219RealClubsTests
         Assert.DoesNotContain(world.Clubs, t => t.Name is "Silesians" or "Zemgale" or "Vltava" or "Seagulls" or "Porteños" or "Tricolor" or "Cowboys" or "Zonkeys" or "Pharaohs");
     }
 
-    private static bool MadeUp(Hardwood.Core.Model.Team t) => t.FullName is "Bamako Stade" or "Kinshasa Leopards";
+    private static bool MadeUp(Hardwood.Core.Model.Team t) => t.FullName is "Kinshasa Leopards";
 
     private static void Club(Hardwood.Core.World.GameWorld world, string key, string full, int seats, string arena)
     {
@@ -105,8 +105,9 @@ public class Run219RealClubsTests
             Assert.Contains(s.World.Competitions.First(c => c.Key == WorldLeagues.Argentina).Clubs, t => t.FullName == "Argentino de Junín");
             // Review: a club whose real name equals the made-up one (Antwerp Giants) still gets its real arena size.
             Assert.Equal(5218, s.World.Competitions.First(c => c.Key == WorldLeagues.Benelux).Clubs.Single(t => t.Name == "Giants").ArenaCapacity);
-            // The BAL's two made-up clubs are left as they were.
-            Assert.Contains(s.World.Competitions.First(c => c.Key == WorldLeagues.Africa).Clubs, t => t.FullName == "Bamako Stade");
+            // The BAL's made-up Kinshasa club is left as it was; Bamako's is Stade Malien (run 245).
+            Assert.Contains(s.World.Competitions.First(c => c.Key == WorldLeagues.Africa).Clubs, t => t.FullName == "Kinshasa Leopards");
+            Assert.Contains(s.World.Competitions.First(c => c.Key == WorldLeagues.Africa).Clubs, t => t.City == "Bamako" && t.Name == "Stade Malien");
             Assert.Equal(0, RealClubs.Rename(s.World, s.League.Teams));
         }
         finally
