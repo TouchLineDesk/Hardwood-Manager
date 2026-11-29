@@ -34,14 +34,21 @@ public static class ProgramRecordChase
 
     /// <summary>
     /// The chases to tell today for <paramref name="program"/> (each key is added to <paramref name="told"/>, with or without a
-    /// story). Empty once the season has been counted into the book (the night of the national final).
+    /// story). The night the season is counted into the book (the national final, <see cref="CollegeWorld.CloseLegacy"/>) is
+    /// still checked, with this season taken back out of the book (review, run 251: a record set in the final game was lost);
+    /// on <paramref name="today"/> after the program's last game of a counted season, nothing.
     /// </summary>
-    public static List<ChaseStory> Check(ProgramLegacy book, CollegeSeason season, Team program, List<string> told)
+    public static List<ChaseStory> Check(ProgramLegacy book, CollegeSeason season, Team program, List<string> told, DateOnly today)
     {
         var stories = new List<ChaseStory>();
-        if (book.LastYear >= season.Year) return stories;
-        var careers = book.Careers.Where(c => !c.Done).ToDictionary(c => c.PlayerId);
-        var finished = book.Careers.Where(c => c.Done).ToList();
+        bool counted = book.LastYear >= season.Year;
+        if (book.LastYear > season.Year) return stories;
+        var mine = season.Games.Where(g => g.HomeId == program.Id || g.AwayId == program.Id).ToList();
+        if (counted && (mine.Where(g => g.Played).Select(g => (DateOnly?)g.Date).Max() is not { } last || last != today)) return stories;
+        bool moreGames = mine.Any(g => !g.Played);
+        // Careers before this season: a counted book holds this season too, so it's taken back out below (Before).
+        var careers = book.Careers.Where(c => counted ? c.Last == season.Year : !c.Done).ToDictionary(c => c.PlayerId);
+        var finished = book.Careers.Where(c => c.Done && (!counted || c.Last < season.Year)).ToList();
         // This season's lines for the program's current players, in a fixed order.
         var roster = program.Roster.OrderBy(p => p.Id).ToList();
         StatLine Line(Player p) => season.Stats.TryGetValue(p.Id, out var st) && st.TeamId == program.Id ? st : new StatLine();
@@ -52,25 +59,30 @@ public static class ProgramRecordChase
             var best = finished.Where(c => of(c) >= floor).OrderByDescending(of).ThenBy(c => c.First).FirstOrDefault();
             if (best == null) continue;
             int mark = of(best);
-            int Before(Player p) => careers.TryGetValue(p.Id, out var c) ? of(c) : 0;
-            int Now(Player p) => Before(p) + key switch { "pts" => Line(p).Pts, "reb" => Line(p).Reb, _ => Line(p).Ast };
+            int Season(Player p) => key switch { "pts" => Line(p).Pts, "reb" => Line(p).Reb, _ => Line(p).Ast };
+            int Before(Player p) => careers.TryGetValue(p.Id, out var c) ? Math.Max(0, of(c) - (counted ? Season(p) : 0)) : 0;
+            int Now(Player p) => Before(p) + Season(p);
             var live = roster.Select(p => (P: p, Before: Before(p), Now: Now(p))).ToList();
             foreach (var x in live)
             {
                 string kWatch = $"{key}-{x.P.Id}-watch", kBroken = $"{key}-{x.P.Id}-broken";
                 if (told.Contains(kBroken)) continue;
                 // The mark to beat: the record, or a teammate already past it this season.
-                var rival = live.Where(o => o.P.Id != x.P.Id && o.Now > mark).OrderByDescending(o => o.Now).Select(o => (int?)o.Now).FirstOrDefault();
-                var rivalName = rival == null ? null : live.First(o => o.P.Id != x.P.Id && o.Now == rival).P.Name;
-                int target = rival ?? mark;
+                var others = live.Where(o => o.P.Id != x.P.Id).ToList();
+                var ahead = others.Where(o => o.Now > mark).OrderByDescending(o => o.Now).ThenBy(o => o.P.Id).ToList();
+                string? rivalName = ahead.Count > 0 ? ahead[0].P.Name : null;
+                int target = ahead.Count > 0 ? ahead[0].Now : mark;
                 if (x.Now > target)
                 {
                     told.Add(kBroken);
                     if (!told.Contains(kWatch)) told.Add(kWatch);
-                    if (x.Before > mark) continue; // passed it before this season: told a season late, so not told
-                    string past = rivalName != null ? $"past teammate {rivalName} ({target:N0}), who passed {best.Name}'s {mark:N0} ({best.Years}) earlier this season"
+                    // Already the book's leader before this season (an older save): the news would be a season late. Review (run 251):
+                    // measured against teammates too, so passing a teammate who held the mark is still told.
+                    if (x.Before > Math.Max(mark, others.Select(o => o.Before).DefaultIfEmpty(0).Max())) continue;
+                    string when = ahead.Count > 0 && ahead[0].Before > mark ? "in an earlier season" : "earlier this season";
+                    string past = rivalName != null ? $"past teammate {rivalName} ({target:N0}), who passed {best.Name}'s {mark:N0} ({best.Years}) {when}"
                         : $"past {best.Name}'s {mark:N0} ({best.Years})";
-                    stories.Add(new ChaseStory(kBroken, $"Program record: {x.P.Name} is the program's {leader}",
+                    stories.Add(new ChaseStory(kBroken, $"Program record: {x.P.Name} tops the program's career {unit} list",
                         $"{x.P.Name} now has {x.Now:N0} career {unit} for {program.FullName}, {past}: the most in the program's record book ({since}).\n\n"
                         + "The Legacy tab on the Team page adds this season's numbers the night of the national final."));
                     continue;
@@ -103,7 +115,7 @@ public static class ProgramRecordChase
                     string past = rival.P != null ? $"past teammate {rival.P.Name} ({target:N0}), who had already passed {holder} {top.Pts:N0} ({seasonText})"
                         : $"past {holder} {top.Pts:N0} ({seasonText})";
                     stories.Add(new ChaseStory(kBroken, $"Program record: {x.P.Name} sets the single-season scoring mark ({x.Now:N0} points)",
-                        $"{x.P.Name} has {x.Now:N0} points this season for {program.FullName}, {past}: the most in a season in the program's record book ({since}). And the season isn't over."));
+                        $"{x.P.Name} has {x.Now:N0} points this season for {program.FullName}, {past}: the most in a season in the program's record book ({since})." + (moreGames ? " And the season isn't over." : "")));
                     continue;
                 }
                 if (told.Contains(kWatch) || rival.P != null || x.Now < top.Pts - SeasonNear) continue;

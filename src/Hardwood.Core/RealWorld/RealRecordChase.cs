@@ -125,13 +125,13 @@ public static class RealRecordChase
                 book.Watched.Add(kClose);
                 if (!book.Watched.Contains(kPace)) book.Watched.Add(kPace);
                 news.Add(new ChaseNews($"Record watch: {p.Name} needs {need} {unit} for the NBA record",
-                    $"{who} has {total:N0} {unit} this season, {need} more to pass {m.Holder}'s NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} game{(left == 1 ? "" : "s")} left; he is averaging {avg:0.0} a game.", false));
+                    $"{who} has {total:N0} {unit} this season, {need} more to pass {(m.HolderId == p.Id ? "his own" : m.Holder + "'s")} NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} game{(left == 1 ? "" : "s")} left; he is averaging {avg:0.0} a game.", false));
             }
             else if (!close && pace > m.Value && !book.Watched.Contains(kPace))
             {
                 book.Watched.Add(kPace);
                 news.Add(new ChaseNews($"Record watch: {p.Name} on pace for {pace:N0} {unit}",
-                    $"{who} has {total:N0} {unit} in {games} games ({avg:0.0} a game). At that rate he finishes the season with about {pace:N0}, past {m.Holder}'s NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} games left.", false));
+                    $"{who} has {total:N0} {unit} in {games} games ({avg:0.0} a game). At that rate he finishes the season with about {pace:N0}, past {(m.HolderId == p.Id ? "his own" : m.Holder + "'s")} NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} games left.", false));
             }
         }
         return news;

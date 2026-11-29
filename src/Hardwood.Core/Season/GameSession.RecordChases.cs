@@ -9,7 +9,7 @@ public sealed partial class GameSession
     {
         if (!Employed || !InCollege || World.College is not { } c) return;
         var books = HumanTeam.Money.Program;
-        foreach (var story in ProgramRecordChase.Check(c.LegacyOf(HumanTeam.Id), c.Season, HumanTeam, books.Chases))
+        foreach (var story in ProgramRecordChase.Check(c.LegacyOf(HumanTeam.Id), c.Season, HumanTeam, books.Chases, Today))
             Post(story.Title, story.Body, "Roster");
     }
 }

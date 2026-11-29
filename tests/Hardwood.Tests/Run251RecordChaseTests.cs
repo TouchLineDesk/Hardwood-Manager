@@ -36,10 +36,14 @@ public class Run251RecordChaseTests
         Seasons = { new LegacySeason { Year = 2028, PlayerId = 1, Name = "Old Legend", G = 34, Pts = 640 } },
     };
 
+    private static readonly DateOnly Day = new(2030, 2, 1);
+
     private static CollegeSeason Season(params (int Id, int Pts)[] lines)
     {
         var s = new CollegeSeason { Year = 2030 };
         foreach (var (id, pts) in lines) s.Stats[id] = new StatLine { TeamId = 500, G = 20, Pts = pts };
+        s.Games.Add(new CollegeGame { Date = Day.AddDays(-1), HomeId = 500, AwayId = 600, HomePts = 70, AwayPts = 60 });
+        s.Games.Add(new CollegeGame { Date = Day.AddDays(3), HomeId = 600, AwayId = 500 }); // still to play
         return s;
     }
 
@@ -48,20 +52,20 @@ public class Run251RecordChaseTests
     {
         var book = Book(); var t = Program((2, "Jay", "Chase"), (3, "Bo", "Bench")); var told = new List<string>();
         // 1,300 + 90 = 1,390: not yet in reach (100 short is the line).
-        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 90)), t, told));
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 90)), t, told, Day));
         // 1,300 + 120 = 1,420: 80 short.
-        var watch = Assert.Single(ProgramRecordChase.Check(book, Season((2, 120)), t, told));
+        var watch = Assert.Single(ProgramRecordChase.Check(book, Season((2, 120)), t, told, Day));
         _out.WriteLine($"{watch.Title}\n{watch.Body}");
         Assert.Equal("Record watch: Jay Chase closes in on the program's scoring record", watch.Title);
         Assert.Contains("1,420 career points for Test Owls, 80 short of Old Legend's program record of 1,500 (2026-30", watch.Body);
-        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 150)), t, told)); // told once
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 150)), t, told, Day)); // told once
         // 1,300 + 201 = 1,501: the record.
-        var broken = Assert.Single(ProgramRecordChase.Check(book, Season((2, 201)), t, told));
+        var broken = Assert.Single(ProgramRecordChase.Check(book, Season((2, 201)), t, told, Day));
         _out.WriteLine($"{broken.Title}\n{broken.Body}");
-        Assert.Equal("Program record: Jay Chase is the program's all-time leading scorer", broken.Title);
+        Assert.Equal("Program record: Jay Chase tops the program's career points list", broken.Title);
         Assert.Contains("1,501 career points", broken.Body);
         Assert.Contains("past Old Legend's 1,500 (2026-30)", broken.Body);
-        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 260)), t, told));
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 260)), t, told, Day));
     }
 
     [Fact]
@@ -69,18 +73,18 @@ public class Run251RecordChaseTests
     {
         var book = Book(); var t = Program((2, "Jay", "Chase"), (3, "Max", "Buckets")); var told = new List<string>();
         // Max: 590 is 50 short of 640. Jay's career is far from the career record here (1,300 + 10).
-        var watch = Assert.Single(ProgramRecordChase.Check(book, Season((2, 10), (3, 590)), t, told));
+        var watch = Assert.Single(ProgramRecordChase.Check(book, Season((2, 10), (3, 590)), t, told, Day));
         Assert.Equal("Record watch: Max Buckets chases the program's single-season scoring record", watch.Title);
         Assert.Contains("50 short of Old Legend's program record of 640 (2028-29", watch.Body);
-        var broken = Assert.Single(ProgramRecordChase.Check(book, Season((2, 10), (3, 641)), t, told));
+        var broken = Assert.Single(ProgramRecordChase.Check(book, Season((2, 10), (3, 641)), t, told, Day));
         Assert.Equal("Program record: Max Buckets sets the single-season scoring mark (641 points)", broken.Title);
         Assert.Contains("And the season isn't over.", broken.Body);
         // Jay passes 640 too, but Max (700) is ahead: no record for Jay yet, and no watch (a teammate holds the mark).
         // Jay's career also passes 1,500 today (1,300 + 650 = 1,950).
-        var stories = ProgramRecordChase.Check(book, Season((2, 650), (3, 700)), t, told);
+        var stories = ProgramRecordChase.Check(book, Season((2, 650), (3, 700)), t, told, Day);
         Assert.DoesNotContain(stories, s => s.Title.Contains("single-season scoring mark"));
-        Assert.Contains(stories, s => s.Title == "Program record: Jay Chase is the program's all-time leading scorer");
-        var later = Assert.Single(ProgramRecordChase.Check(book, Season((2, 720), (3, 700)), t, told));
+        Assert.Contains(stories, s => s.Title == "Program record: Jay Chase tops the program's career points list");
+        var later = Assert.Single(ProgramRecordChase.Check(book, Season((2, 720), (3, 700)), t, told, Day));
         Assert.Equal("Program record: Jay Chase sets the single-season scoring mark (720 points)", later.Title);
         Assert.Contains("past teammate Max Buckets (700), who had already passed Old Legend's 640 (2028-29)", later.Body);
     }
@@ -92,8 +96,49 @@ public class Run251RecordChaseTests
         var book = Book(); book.Careers[0].Pts = 5000; // the career record is far away
         book.Seasons[0] = new LegacySeason { Year = 2028, PlayerId = 2, Name = "Jay Chase", G = 34, Pts = 640 };
         var t = Program((2, "Jay", "Chase")); var told = new List<string>();
-        Assert.Contains("short of his own program record of 640", Assert.Single(ProgramRecordChase.Check(book, Season((2, 600)), t, told)).Body);
-        Assert.Contains("past his own 640 (2028-29)", Assert.Single(ProgramRecordChase.Check(book, Season((2, 641)), t, told)).Body);
+        Assert.Contains("short of his own program record of 640", Assert.Single(ProgramRecordChase.Check(book, Season((2, 600)), t, told, Day)).Body);
+        Assert.Contains("past his own 640 (2028-29)", Assert.Single(ProgramRecordChase.Check(book, Season((2, 641)), t, told, Day)).Body);
+    }
+
+    [Fact]
+    public void A_record_set_in_the_final_game_is_told_the_night_the_book_counts_it()
+    {
+        // Review (run 251): the national final closes the book before the day's checks. The book now holds this season
+        // (Jay: 1,300 + 210 = 1,510, past the finished 1,500), and the program's last game was today.
+        var book = Book(); book.LastYear = 2030; book.Careers[1].Pts = 1510; book.Careers[1].Last = 2030; book.Careers[1].Done = true;
+        var season = Season((2, 210));
+        season.Games.RemoveAll(g => !g.Played);
+        season.Games.Add(new CollegeGame { Date = Day, HomeId = 500, AwayId = 700, HomePts = 80, AwayPts = 75, Stage = "Final" });
+        var t = Program((2, "Jay", "Chase")); var told = new List<string>();
+        var story = Assert.Single(ProgramRecordChase.Check(book, season, t, told, Day));
+        Assert.Contains("1,510 career points", story.Body);
+        Assert.Contains("past Old Legend's 1,500", story.Body);
+        // A day later (or on a reload in the summer) the counted season tells nothing.
+        Assert.Empty(ProgramRecordChase.Check(book, season, t, new List<string>(), Day.AddDays(1)));
+    }
+
+    [Fact]
+    public void Passing_a_teammate_who_held_the_mark_from_last_season_is_told()
+    {
+        // Review (run 251): finished record 1,200; senior A had 1,600 and junior B 1,300 before this season.
+        var book = Book(); book.Careers[0].Pts = 1200;
+        book.Careers.Add(new LegacyCareer { PlayerId = 3, Name = "Al Senior", First = 2027, Last = 2029, G = 96, Pts = 1600 });
+        var t = Program((2, "Jay", "Chase"), (3, "Al", "Senior")); var told = new List<string>();
+        // A was already the leader before this season: no story for him.
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 100), (3, 50)), t, told, Day));
+        Assert.Contains("pts-3-broken", told);
+        var story = Assert.Single(ProgramRecordChase.Check(book, Season((2, 400), (3, 60)), t, told, Day));
+        Assert.Equal("Program record: Jay Chase tops the program's career points list", story.Title);
+        Assert.Contains("past teammate Al Senior (1,660), who passed Old Legend's 1,200 (2026-30) in an earlier season", story.Body);
+    }
+
+    [Fact]
+    public void The_season_isnt_over_only_while_games_are_left()
+    {
+        var book = Book(); book.Careers[0].Pts = 5000; var t = Program((2, "Jay", "Chase"));
+        var season = Season((2, 700)); season.Games.RemoveAll(g => !g.Played);
+        var story = Assert.Single(ProgramRecordChase.Check(book, season, t, new List<string>(), Day));
+        Assert.DoesNotContain("isn't over", story.Body);
     }
 
     [Fact]
@@ -107,10 +152,10 @@ public class Run251RecordChaseTests
             Careers = { new LegacyCareer { PlayerId = 1, Name = "Short Career", First = 2028, Last = 2029, Pts = 900, Reb = 300, Ast = 100, Done = true } },
             Seasons = { new LegacySeason { Year = 2029, PlayerId = 1, Name = "Short Career", Pts = 480 } },
         };
-        Assert.Empty(ProgramRecordChase.Check(small, Season((2, 950)), t, told));
+        Assert.Empty(ProgramRecordChase.Check(small, Season((2, 950)), t, told, Day));
         // The night of the national final counts the season into the book: no more chases until the next season.
         var book = Book(); book.LastYear = 2030;
-        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 300)), t, told));
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 300)), t, told, Day));
         Assert.Empty(told);
     }
 
@@ -119,7 +164,7 @@ public class Run251RecordChaseTests
     {
         // An older save: the current senior already had 1,600 before this season, past the finished 1,500.
         var book = Book(); book.Careers[1].Pts = 1600; var t = Program((2, "Jay", "Chase")); var told = new List<string>();
-        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 40)), t, told));
+        Assert.Empty(ProgramRecordChase.Check(book, Season((2, 40)), t, told, Day));
         Assert.Contains("pts-2-broken", told);
     }
 
