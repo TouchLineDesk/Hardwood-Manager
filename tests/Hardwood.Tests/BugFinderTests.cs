@@ -375,7 +375,11 @@ public class BugFinderTests
             {
                 var phase = s.Offseason?.Phase;
                 s.AdvanceOffseason();
-                var late = s.Job.Vacancies.Where(x => x.Status == "applied" && x.DecideOn is { } d && d.DayNumber < s.Today.DayNumber - 7).ToList();
+                // Bug hunt 38: H124's summer wait (run 254) marks its applications Sep 1, a date the frozen summer never shows; the
+                // screen promises "once the summer is over", and clubs answer in the preseason's first days. The dead-end check
+                // below still catches an answer that never comes.
+                var late = s.Job.Vacancies.Where(x => x.Status == "applied" && x.DecideOn is { } d && d.DayNumber < s.Today.DayNumber - 7
+                    && !(s.Job.ClubsWaitUntil is { Month: 9, Day: 1 } summer && d == summer)).ToList();
                 if (late.Count > 0 && s.Phase != SessionPhase.Offseason)
                     bf.Add("state", "Board", $"out of work, {late.Count} summer application(s) promised an answer by {late.Min(x => x.DecideOn):MMM d} were still unanswered on {s.Today:MMM d yyyy} (applied in the {phase} phase)", true);
                 if (s.Employed) break;
