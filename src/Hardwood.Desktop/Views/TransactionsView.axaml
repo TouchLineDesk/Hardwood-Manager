@@ -17,7 +17,7 @@
         <TextBlock Grid.Column="1" Text="{Binding ClosedText}" TextWrapping="Wrap"/>
       </Grid>
     </Border>
-    <TabControl SelectedIndex="{Binding Tab}" IsVisible="{Binding Open}">
+    <TabControl x:Name="TxTabs" SelectedIndex="{Binding Tab}" IsVisible="{Binding Open}">
       <TabItem Header="Transfer market">
         <!-- H68 (run 100): below StackBelow px the deal panel moves under the table, so the deal columns have room. -->
         <Grid x:Name="MarketLayout" ColumnDefinitions="*,300" RowDefinitions="Auto,*,Auto">
@@ -244,7 +244,7 @@
         </Grid>
       </TabItem>
       <TabItem Header="Free agents">
-        <!-- H253 (run 260): at 1280 px and 130% the talks panel narrows, drops the card and steps aside until a player is picked. -->
+        <!-- H253 (run 260): at 1280 px and 130% the talks panel steps aside until you pick a player, then comes back narrow without the card. -->
         <Grid x:Name="FaLayout" RowDefinitions="Auto,*" ColumnDefinitions="*,330">
           <StackPanel Spacing="4" Margin="0,0,0,6">
             <ComboBox ItemsSource="{Binding FaViews}" SelectedItem="{Binding FaView}" Width="120" ToolTip.Tip="Player cards, or the full table with every rating"/>

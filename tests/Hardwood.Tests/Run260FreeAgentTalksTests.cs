@@ -61,13 +61,19 @@ public class Run260FreeAgentTalksTests
             tx.PickFreeAgentCard(tx.FreeAgentCards[0]); Settle();
             Assert.True(tx.Talk.ShowCard);
             Snap("run260-fa-1480.png");
-            tx.SelectedFreeAgent = null; Settle();
 
-            // 1280 px at 130%, the table, nobody picked: the panel steps aside and the name, OVR, CA, PA, Sho and Status show.
+            // 1280 px at 130%, the table, as the page opens (it picks the best free agent itself): the panel waits for your
+            // pick, and the name, OVR, CA, PA, Sho and Status show (review, PR #329: the page's own pick doesn't count).
             window.Width = 1280; window.Height = 800; window.ApplyScale(1.3);
+            vm.Navigate("Home"); Settle();
+            vm.Navigate("Transactions"); Settle();
+            tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
+            view = window.GetVisualDescendants().OfType<TransactionsView>().Single(v => v.IsEffectivelyVisible);
+            view.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 3; Settle();
+            panel = Named<ScrollViewer>("FaTalkPanel"); layout = Named<Grid>("FaLayout");
             tx.FaView = "Full table"; Settle();
             Assert.True(view.TalksCompact);
-            Assert.Null(tx.Talk.Player);
+            Assert.False(tx.FaUserPicked);
             Assert.False(panel.IsVisible);
             Assert.Equal(0, layout.ColumnDefinitions[1].Width.Value);
             var grid = Named<DataGrid>("FreeAgentGrid");
@@ -79,9 +85,10 @@ public class Run260FreeAgentTalksTests
             int asideUnpicked = picker.FitHidden.Count;
             Snap("run260-fa-table-1280-130.png");
 
-            // A player picked: the panel comes back narrow, without the card, Years under the wage, and Make offer on screen.
-            tx.SelectedFreeAgent = tx.FreeAgents[0]; Settle();
-            Assert.NotNull(tx.Talk.Player);
+            // You pick a player: the panel comes back narrow, without the card, Years under the wage, and Make offer on screen.
+            tx.SelectedFreeAgent = tx.FreeAgents[1]; Settle();
+            Assert.True(tx.FaUserPicked);
+            Assert.Equal(tx.FreeAgents[1].Player, tx.Talk.Player);
             Assert.True(panel.IsVisible);
             Assert.Equal(TransactionsView.TalksNarrowWidth, layout.ColumnDefinitions[1].Width.Value);
             Assert.True(tx.Talk.Compact);
@@ -108,12 +115,19 @@ public class Run260FreeAgentTalksTests
             Assert.True(panel.IsVisible);
             Snap("run260-fa-cards-picked-1280-130.png");
 
+            // The Transfer market shows the same talks: never compact there (review, PR #329).
+            view.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 0; Settle();
+            Assert.False(tx.Talk.Compact);
+            view.GetVisualDescendants().OfType<TabControl>().First().SelectedIndex = 3; Settle();
+            Assert.True(tx.Talk.Compact);
+
             // Back to 1480 px at 100%: the wide panel and the card come back.
             window.Width = 1480; window.Height = 900; window.ApplyScale(1.0); Settle();
             Assert.False(view.TalksCompact);
             Assert.False(tx.Talk.Compact);
             Assert.True(tx.Talk.ShowCard);
             Assert.Equal(TransactionsView.TalksWideWidth, layout.ColumnDefinitions[1].Width.Value);
+            window.Close();
         }
         finally
         {
