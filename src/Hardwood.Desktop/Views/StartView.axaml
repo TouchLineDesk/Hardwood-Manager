@@ -79,6 +79,13 @@
           <TextBlock Text="Load career" Classes="h2" Margin="0"/>
           <TextBox Text="{Binding LoadPath}"/>
           <Button Content="Load" Command="{Binding LoadGameCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          <ItemsControl ItemsSource="{Binding Backups}" IsVisible="{Binding HasBackups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BackupChoice">
+                <Button Content="{Binding Label}" Command="{Binding LoadCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,0,6"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </StackPanel>
       </Border>
       <ContentControl Content="{Binding Graphics}"/>

@@ -1,0 +1,138 @@
+using Hardwood.Core.Diagnostics;
+using Microsoft.Data.Sqlite;
+
+namespace Hardwood.Core.Persistence;
+
+/// <summary>
+/// P1b (run 258, Danny's Nov 29 platform note): rolling backups, Football Manager style. Next to <c>career.hwsave</c> the
+/// game keeps <c>career.bak1.hwsave</c> (the previous save) and <c>career.bak2.hwsave</c> (the one before). At the start of
+/// every save <see cref="Rotate"/> drops bak2, moves bak1 to bak2 and copies the main file to bak1, so a save that goes
+/// wrong (or a file damaged later) still leaves two good careers to go back to. The load screen offers them when the main
+/// file won't load (<see cref="Offers"/>, <see cref="Restore"/>).
+/// <list type="bullet">
+/// <item>No rotation when the main file was saved on the same in-game day, so a burst of saves (a phase change, then quit)
+/// doesn't push out a useful backup.</item>
+/// <item>The copy is taken with no connection left open on the file (the pool is cleared) and never while a rollback
+/// journal sits next to it (that file would be torn without it).</item>
+/// <item>A rotation that fails (disk full, a file locked) is logged and the save goes ahead: a backup never blocks a save.</item>
+/// </list>
+/// Takes no random numbers and touches no game state; the disk cost is about three saves.
+/// </summary>
+public static class SaveBackups
+{
+    /// <summary>A test seam: called before each file step of a rotation ("delete", "move", "copy"). A test throws from it
+    /// to stand in for a locked file or a full disk. Never set in the game.</summary>
+    public static Action<string>? BeforeStep { get; set; }
+
+    /// <summary><c>career.hwsave</c> → <c>career.bak1.hwsave</c> (<paramref name="n"/> = 1 or 2).</summary>
+    public static string PathOf(string savePath, int n)
+    {
+        var full = System.IO.Path.GetFullPath(savePath);
+        var dir = System.IO.Path.GetDirectoryName(full)!;
+        return System.IO.Path.Combine(dir, $"{System.IO.Path.GetFileNameWithoutExtension(full)}.bak{n}{System.IO.Path.GetExtension(full)}");
+    }
+
+    /// <summary>Whether a path is one of the rolling backups (kept out of anything that lists saves).</summary>
+    public static bool IsBackup(string path)
+    {
+        var stem = System.IO.Path.GetFileNameWithoutExtension(path);
+        return stem.EndsWith(".bak1", StringComparison.OrdinalIgnoreCase) || stem.EndsWith(".bak2", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The in-game day a save was made on, read without changing the file (null if it can't be read).</summary>
+    public static DateOnly? InGameDay(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+            using var conn = new SqliteConnection(cs);
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT today FROM session WHERE id = 1";
+            return cmd.ExecuteScalar() is string s && DateOnly.TryParse(s, out var d) ? d : null;
+        }
+        catch (Exception) { return null; } // a damaged or headless file: no date (not an error worth logging)
+    }
+
+    /// <summary>
+    /// Before a save of the career at <paramref name="savePath"/> on in-game day <paramref name="today"/>: bak1 → bak2,
+    /// the main file → bak1. Returns true when it rotated. Never throws.
+    /// </summary>
+    public static bool Rotate(string savePath, DateOnly today)
+    {
+        try
+        {
+            if (!File.Exists(savePath)) return false;           // a new career's first save: nothing to keep yet
+            if (File.Exists(savePath + "-journal")) { Log.Caught("SaveBackups.Rotate", new IOException("a rollback journal is next to the save; no backup taken")); return false; }
+            if (InGameDay(savePath) == today) return false;     // the same in-game day: keep the backups as they are
+            // A pooled connection from the last save or load may still hold the file open: close it before copying.
+            using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
+            string bak1 = PathOf(savePath, 1), bak2 = PathOf(savePath, 2), tmp = bak1 + ".tmp";
+            // Copy first, to a temporary name, so a failed copy leaves the old backups as they were.
+            BeforeStep?.Invoke("copy");
+            File.Copy(savePath, tmp, overwrite: true);
+            try
+            {
+                BeforeStep?.Invoke("delete");
+                if (File.Exists(bak2)) File.Delete(bak2);
+                BeforeStep?.Invoke("move");
+                if (File.Exists(bak1)) File.Move(bak1, bak2);
+                File.Move(tmp, bak1);
+            }
+            finally { if (File.Exists(tmp)) TryDelete(tmp); }
+            return true;
+        }
+        catch (Exception e)
+        {
+            Log.Caught("SaveBackups.Rotate", e);
+            return false;
+        }
+    }
+
+    /// <summary>A backup the load screen can offer: which one, where it is and the in-game day it was saved.</summary>
+    public sealed record Offer(int Number, string Path, DateOnly Day)
+    {
+        public string Label => $"Load the backup from {Day:MMM d, yyyy}";
+    }
+
+    /// <summary>The backups of <paramref name="savePath"/> that can be read, bak1 first.</summary>
+    public static List<Offer> Offers(string savePath)
+    {
+        var list = new List<Offer>();
+        for (int n = 1; n <= 2; n++)
+        {
+            var p = PathOf(savePath, n);
+            if (InGameDay(p) is { } d) list.Add(new Offer(n, p, d));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// The player chose a backup: the damaged main file is kept as <c>career.damaged.hwsave</c> (replacing an older one),
+    /// the backup is copied over the main file, and the main file's path is returned to load. The backups stay as they are.
+    /// </summary>
+    public static string Restore(string savePath, Offer offer)
+    {
+        using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
+        var full = System.IO.Path.GetFullPath(savePath);
+        var damaged = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full)!,
+            $"{System.IO.Path.GetFileNameWithoutExtension(full)}.damaged{System.IO.Path.GetExtension(full)}");
+        if (File.Exists(savePath)) File.Copy(savePath, damaged, overwrite: true);
+        if (File.Exists(savePath + "-journal")) File.Move(savePath + "-journal", damaged + "-journal", overwrite: true);
+        File.Copy(offer.Path, savePath, overwrite: true);
+        return savePath;
+    }
+
+    /// <summary>A new career over an old save path: its backups belong to the old career, so they go with it.</summary>
+    public static void DeleteFor(string savePath)
+    {
+        for (int n = 1; n <= 2; n++) TryDelete(PathOf(savePath, n));
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception e) { Log.Caught("SaveBackups.Delete", e); }
+    }
+}
