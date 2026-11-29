@@ -149,7 +149,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         if (extra) FreeAgentCards.Add(SummerCards.FreeAgent(s, keep!, s.Today, false, room));
         // H103 (run 112): say when players reach the pool, not just that it is empty.
         FaCardsNote = (FreeAgents.Count == 0 ? FreeAgentsEmptyNote
-            : FreeAgents.Count <= SummerCards.FreeAgentCount ? $"All {FreeAgents.Count} free agent{(FreeAgents.Count == 1 ? "" : "s")}, best first, with what each asks of your club. Pick a card to talk to him."
+            : FreeAgents.Count <= SummerCards.FreeAgentCount ? $"All {FreeAgents.Count} free agent{(FreeAgents.Count == 1 ? "" : "s")}, best first, with what each asks of your club." + (RosterFullNote.Length > 0 ? " Pick a card to see his ask." : " Pick a card to talk to him.")
             : cardsNote + (RosterFullNote.Length > 0 ? " Pick a card to see his ask;" : " Pick a card to talk to him;") + " the full table lists them all by ability.")
             + (extra ? $" {keep!.Name}, whom you're talking to, is last." : "");
         // Keep the man you were talking to (the rows are rebuilt), so an offer's answer stays on screen.
