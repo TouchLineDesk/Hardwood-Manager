@@ -18,6 +18,27 @@ public partial class TransactionsView : UserControl
                 Avalonia.Threading.Dispatcher.UIThread.Post(KeepPickInView, Avalonia.Threading.DispatcherPriority.Loaded);
         };
         MarketLayout.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) StackDealPanel(e.NewSize.Width < StackBelow); };
+        FaLayout.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.5) LayOutTalks(); };
+    }
+
+    /// <summary>H253 (run 260): narrower than this (1280 px at 120-130%), the free agents' talks panel is compact: it
+    /// steps aside while nobody is picked, and is <see cref="TalksNarrowWidth"/> wide without the player card once someone is.
+    /// Beside it at full width, the table was 360 px and lost every column after OVR.</summary>
+    public const double TalksCompactBelow = 940;
+    public const double TalksWideWidth = 330, TalksNarrowWidth = 280;
+    public bool TalksCompact { get; private set; }
+
+    private void LayOutTalks()
+    {
+        double w = FaLayout.Bounds.Width;
+        if (w <= 0) return;
+        bool compact = w < TalksCompactBelow;
+        bool picked = _vm?.Talk.Player != null;
+        TalksCompact = compact;
+        if (_vm != null) _vm.Talk.Compact = compact;
+        bool show = !compact || picked;
+        FaLayout.ColumnDefinitions[1].Width = new GridLength(!show ? 0 : compact ? TalksNarrowWidth : TalksWideWidth);
+        FaTalkPanel.IsVisible = show;
     }
 
     /// <summary>H68 (run 100): narrower than this (1280 px at 120-130%), the deal panel sits under the market instead of
@@ -42,9 +63,15 @@ public partial class TransactionsView : UserControl
     /// <summary>H68 (run 100): the picked player stays in view, in the table and on the cards.</summary>
     private void Watch(TransactionsViewModel? vm)
     {
-        if (_vm != null) _vm.PropertyChanged -= OnVmChanged;
+        if (_vm != null) { _vm.PropertyChanged -= OnVmChanged; _vm.Talk.PropertyChanged -= OnTalkChanged; }
         _vm = vm;
-        if (_vm != null) _vm.PropertyChanged += OnVmChanged;
+        if (_vm != null) { _vm.PropertyChanged += OnVmChanged; _vm.Talk.PropertyChanged += OnTalkChanged; }
+        LayOutTalks();
+    }
+
+    private void OnTalkChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TalkViewModel.Player)) LayOutTalks();
     }
 
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

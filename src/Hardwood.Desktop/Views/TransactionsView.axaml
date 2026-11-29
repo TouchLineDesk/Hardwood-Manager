@@ -244,12 +244,13 @@
         </Grid>
       </TabItem>
       <TabItem Header="Free agents">
-        <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,330">
+        <!-- H253 (run 260): at 1280 px and 130% the talks panel narrows, drops the card and steps aside until a player is picked. -->
+        <Grid x:Name="FaLayout" RowDefinitions="Auto,*" ColumnDefinitions="*,330">
           <StackPanel Spacing="4" Margin="0,0,0,6">
             <ComboBox ItemsSource="{Binding FaViews}" SelectedItem="{Binding FaView}" Width="120" ToolTip.Tip="Player cards, or the full table with every rating"/>
             <TextBlock Text="{Binding FaStatus}" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
-          <ScrollViewer Grid.Column="1" Grid.RowSpan="2" Margin="12,0,0,0">
+          <ScrollViewer x:Name="FaTalkPanel" Grid.Column="1" Grid.RowSpan="2" Margin="12,0,0,0">
             <ContentControl Content="{Binding Talk}"/>
           </ScrollViewer>
           <DockPanel Grid.Row="1" IsVisible="{Binding ShowFaCards}">
@@ -325,12 +326,12 @@
           <!-- H253 (run 252): an empty pool says so in the table view too, as the cards view does. -->
           <TextBlock DockPanel.Dock="Top" x:Name="FreeAgentTableEmpty" Text="{x:Static vm:TransactionsViewModel.FreeAgentsEmptyNote}" Classes="muted" TextWrapping="Wrap"
                      Margin="0,0,0,6" IsVisible="{Binding !FreeAgents.Count}"/>
-          <c:ColumnPicker DockPanel.Dock="Top" Key="freeagents" Target="{Binding #FreeAgentGrid}"
+          <c:ColumnPicker DockPanel.Dock="Top" Key="freeagents" Target="{Binding #FreeAgentGrid}" FitDrop="Phy,Def,Ply,Sho,PA,Age,Pos,CA"
                           Presets="Quick look=Pos,Age,OVR,Status|Ratings=Pos,Age,OVR,CA,PA,Sho,Ply,Def,Phy"/>
           <DataGrid x:Name="FreeAgentGrid" ItemsSource="{Binding FreeAgents}" SelectedItem="{Binding SelectedFreeAgent}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="192"/>
-              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="50"/>
+              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="SizeToCells" MinWidth="50"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="46"/>
               <!-- H9 (run 67): a scouts' range ("15.8-16.4") was cut at 52 px; the columns size to their cells now. -->
               <DataGridTextColumn Header="OVR" Binding="{Binding Ovr}" Width="SizeToCells" MinWidth="52"/>

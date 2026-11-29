@@ -15,7 +15,7 @@ public sealed partial class TalkViewModel : ViewModelBase
     private readonly Action _after;
     private GameSession Session => _shell.Session!;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PlayerTeam))] private Player? _player;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PlayerTeam), nameof(ShowCard))] private Player? _player;
     /// <summary>His club, for the card's crest and colours (none for a free agent).</summary>
     public Team? PlayerTeam => Player?.TeamId is { } id ? Session.FindTeam(id) : null;
     [ObservableProperty] private string _title = "Contract talks";
@@ -24,6 +24,10 @@ public sealed partial class TalkViewModel : ViewModelBase
     [ObservableProperty] private decimal? _years = 3;
     [ObservableProperty] private string _reply = "";
     [ObservableProperty] private bool _canTalk;
+    /// <summary>H253 (run 260): a narrow side panel (Transactions at 1280 px and 130%) leaves out the player card, which the
+    /// table row or card beside it already shows, and puts Years under the wage.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCard))] private bool _compact;
+    public bool ShowCard => !Compact && Player != null;
     [ObservableProperty] private bool _isRenewal;
     [ObservableProperty] private bool _signed;
     /// <summary>Release is pressable only for a player of yours in renewal talks who is still yours (bug hunt H1).</summary>
