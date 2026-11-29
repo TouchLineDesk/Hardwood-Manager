@@ -277,8 +277,8 @@ public sealed partial class GameSession
         var mine = s.InCollege
             ? s.World.College!.GamesOf(t.Id).Where(g => g.Played).Select(g => g.Date).ToList()
             // H249 (run 248): every competition's games, not only the top league's schedule (a tier-5 club's own full season
-            // read "before you came" all year because its games aren't on `Schedule`).
-            : s.MyGames().Select(g => g.Date).ToList();
+            // read "before you came" all year because its games aren't on `Schedule`). In the top league, its regular season only.
+            : s.MyGames().Where(g => !s.InNabl || g.Group == ScheduleFilter.Regular).Select(g => g.Date).ToList();   // review: the top league's regular season, as before
         // Review of run 172: a mid-season college hire has regular-season games still to play, so the season is his.
         if (s.InCollege && s.World.College!.GamesOf(t.Id).Any(g => !g.Played && College.CollegeWorld.IsRegularSeason(g))) return false;
         if (mine.Count > 0) return job.HiredOn > mine.Max();

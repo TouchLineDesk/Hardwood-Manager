@@ -194,7 +194,7 @@ public sealed partial class StaffViewModel : PageViewModel
     {
         CanHire = false;
         // Run 66: picking a card says what's next (the bug finder saw a pick change nothing but the card's border).
-        Interview = value == null ? "" : $"{value.Name}, {value.Role.ToLowerInvariant()}: press Interview to hear whether he'd come and on what terms.";
+        Interview = value == null ? "" : $"{value.Name}, {Hardwood.Core.Model.Staff.RoleWords(value.Staff.Role, value.College)}: press Interview to hear whether he'd come and on what terms.";
     }
     partial void OnSelectedMarketChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
     partial void OnSelectedOursChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }

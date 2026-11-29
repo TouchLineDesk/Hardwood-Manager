@@ -71,6 +71,11 @@ public class Run248HuntFixesTests
         Assert.Contains("final warning", body);
         Assert.True(job.Confidence >= 20, $"{job.Confidence}");
 
+        // A board with real faith keeps him without a threat (the review).
+        var (_, bodyFaith, sackedFaith) = Board.SeasonReview(Rebuild(95), new Coach(), ctx, team, SeasonGoal.Playoffs, 32, 30, None, new DateOnly(2028, 5, 7), 2027, relegated: true);
+        Assert.False(sackedFaith, bodyFaith);
+        Assert.DoesNotContain("final warning", bodyFaith);
+
         // Going down again on a losing record is still the sack (H238).
         var (_, body2, sacked2) = Board.SeasonReview(Rebuild(53), new Coach(), ctx, team, SeasonGoal.Develop, 27, 35, None, new DateOnly(2028, 5, 7), 2027, relegated: true);
         Assert.True(sacked2, body2);

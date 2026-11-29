@@ -1045,7 +1045,7 @@ public static class Board
         // final warning instead.
         bool downAgainEarned = !(wins >= losses && winsVsTarget >= 0);
         bool downAgain = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && job.Confidence < DownAgainSackLine && downAgainEarned;
-        bool downOnRecord = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && !downAgainEarned;
+        bool downOnRecord = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && !downAgainEarned && job.Confidence < DownAgainSackLine; // review: a board with faith gives no warning
         if (downOnRecord) job.Confidence = Math.Max(job.Confidence, 20);
         bool sacked = downAgain || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
