@@ -55,6 +55,28 @@ public sealed class AlmanacCard
     public bool HasCrest => Champion != null;
 }
 
+/// <summary>W6 (run 249): one era on the History page's Eras tab: the club's crest and colour, "DYNASTY · 1991–98", its lines.</summary>
+public sealed class EraCard
+{
+    public Era Era { get; init; } = null!;
+    public Team? Club { get; init; }
+    public IBrush Stripe { get; init; } = Brushes.Gray;
+    public bool Mine { get; init; }
+    public string Header => $"{Era.Kind.ToUpperInvariant()} · {Era.Titles} {(Era.College ? (Era.Titles == 1 ? "TITLE" : "TITLES") + $", {Era.FinalYears.Count} FINAL FOURS" : "TITLES")}" + (Era.Ongoing ? " · STILL GOING" : "");
+    public string Name => Era.Name;
+    public IReadOnlyList<string> Lines => Era.Lines;
+    public bool HasCrest => Club != null;
+}
+
+/// <summary>W6: a decade's two all-decade teams as text lines ("G  Shai Gilgeous-Alexander (OKC) · 3 MVPs …").</summary>
+public sealed class DecadeCard
+{
+    public string Title { get; init; } = "";
+    public string Note { get; init; } = "";
+    public IReadOnlyList<string> First { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<string> Second { get; init; } = Array.Empty<string>();
+}
+
 /// <summary>A real NBA season (R1, #191): the History page's "NBA history" tab.</summary>
 public sealed record RealSeasonRow(string Season, string Champion, string RunnerUp, string FinalsMvp, string Mvp, bool Ours);
 
@@ -269,7 +291,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         var s = Session; var cw = s.World.College!;
         IsReal = false; RealPastCards = new(); RealPastTitle = "";
-        if (Tab is not (0 or 4 or 5)) Tab = 0; // the pro tabs are hidden; Seasons (0), College records (4) and the Almanac (5) stay
+        if (Tab is not (0 or 4 or 5 or 6)) Tab = 0; // the pro tabs are hidden; Seasons (0), College records (4), the Almanac (5) and Eras (6) stay
         var cards = new List<SeasonCard>();
         int us = s.HumanTeam.Id;
         foreach (var h in cw.History.OrderByDescending(h => h.Year))
@@ -399,6 +421,55 @@ public sealed partial class HistoryViewModel : PageViewModel
         SelectedAlmanac = Almanacs.FirstOrDefault(a => a.Label == keep) ?? Almanacs.FirstOrDefault();
     }
 
+    // W6 (run 249): eras and dynasties, all-decade teams, the best teams of this career and draft classes looked back on.
+    [ObservableProperty] private List<EraCard> _eraCards = new();
+    [ObservableProperty] private List<DecadeCard> _decadeCards = new();
+    [ObservableProperty] private List<string> _bestTeams = new();
+    [ObservableProperty] private List<DraftRetro> _draftClasses = new();
+    [ObservableProperty] private string _erasNote = "";
+    [ObservableProperty] private string _decadesNote = "";
+    [ObservableProperty] private string _draftsNote = "";
+    public bool HasEras => EraCards.Count > 0;
+    public bool HasDecades => DecadeCards.Count > 0;
+    public bool HasBestTeams => BestTeams.Count > 0;
+    public bool HasDraftClasses => DraftClasses.Count > 0;
+    partial void OnEraCardsChanged(List<EraCard> value) => OnPropertyChanged(nameof(HasEras));
+    partial void OnDecadeCardsChanged(List<DecadeCard> value) => OnPropertyChanged(nameof(HasDecades));
+    partial void OnBestTeamsChanged(List<string> value) => OnPropertyChanged(nameof(HasBestTeams));
+    partial void OnDraftClassesChanged(List<DraftRetro> value) => OnPropertyChanged(nameof(HasDraftClasses));
+
+    private void BuildEras()
+    {
+        var s = Session; var cw = s.World.College;
+        bool college = IsCollege;
+        var players = Eras.PlayersOf(s);
+        var eras = college ? Eras.CollegeEras(s) : Eras.Pro(s, players: players);
+        int? mine = s.Employed ? s.HumanTeam.Id : null;
+        EraCards = eras.Select(e =>
+        {
+            var club = e.TeamId is { } id ? (college && cw != null ? cw.Program(id) : s.FindTeam(id)) : null;
+            return new EraCard { Era = e, Club = club, Stripe = StripeFor(club), Mine = club != null && club.Id == mine };
+        }).ToList();
+        string first = college ? (cw?.IsReal == true ? $"since {Hardwood.Core.RealWorld.RealCollegeHistory.FirstYear}" : "in this career") : (Hardwood.Core.RealWorld.RealWorldData.IsReal(s.League) ? "since 1947" : "in this career");
+        ErasNote = college
+            ? $"A program's run of Final Fours ({first}), none more than {Eras.CollegeGap} seasons apart, becomes an era with four Final Fours and a title, three and two titles, or three titles. This career's tournaments count on top."
+            : $"A club's run of titles ({first}), none more than {Eras.ProGap} seasons apart, becomes an era at three titles and a dynasty at five. This career's titles count on top.";
+        var decades = college ? Eras.CollegeDecades(s, players) : Eras.ProDecades(s, players);
+        string Row(DecadePick p) => $"{(p.Slot.Length > 0 ? p.Slot : "·")}   {p.Name}" + (p.Club.Length > 0 ? $" ({p.Club})" : "") + (p.Line.Length > 0 ? $" · {p.Line}" : "");
+        DecadeCards = decades.Select(d => new DecadeCard { Title = d.Title, Note = d.Note, First = d.First.Select(Row).ToList(), Second = d.Second.Select(Row).ToList() }).ToList();
+        int nextDecade = college
+            ? ((cw?.Awards.Count > 0 ? cw.Awards.Max(a => a.Year) : cw?.Season.Year ?? s.League.Season) / 10 * 10)
+            : ((s.League.History.Count > 0 ? s.League.History.Max(h => h.Season) + 1 : s.League.Season) / 10 * 10);
+        if (decades.Any(d => d.Decade == nextDecade)) nextDecade += 10;
+        DecadesNote = $"Picked from the season honours ({(college ? "Player of the Year, All-America teams, Most Outstanding Player" : "MVP, All-League teams, All-Star games, Finals MVP")}) when a decade ends. "
+            + $"The {nextDecade}s team is picked when the {Almanac.SeasonLabel(nextDecade + 9)} season ends.";
+        BestTeams = college ? new() : Eras.BestPro(s).Select((b, i) => $"{i + 1}. {b.Line}" + (b.Yours ? " (yours)" : "")).ToList();
+        DraftClasses = college ? new() : Eras.DraftClasses(s, 3, players);
+        DraftsNote = college ? ""
+            : HasDraftClasses ? "Every draft held in this career, three seasons on and later. The almanac looks back on each class five and ten years on."
+            : "Each draft held in this career is looked back on here from three seasons on, and in the almanac five and ten years on.";
+    }
+
     [ObservableProperty] private string _realPastFootnote = "Every real season since 1946-47 is on the NBA history tab.";
 
     public override void Refresh()
@@ -406,7 +477,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         Rows.Clear();
         var s = Session;
         IsCollege = s.CollegeWords && s.World.College != null;
-        if (IsCollege) { RefreshCollege(); BuildAlmanacs(); return; }
+        if (IsCollege) { RefreshCollege(); BuildAlmanacs(); BuildEras(); return; }
         // H64 (run 88): award winners and record holders who moved abroad are still named (they were "-" once they left).
         var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World?.Players ?? Enumerable.Empty<Player>())
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
@@ -442,6 +513,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         BuildRecords(all);
         BuildReal(all);
         BuildAlmanacs();
+        BuildEras();
         int titles = s.League.History.Count(h => h.ChampionTeamId == s.HumanTeam.Id);
         Summary = s.League.History.Count == 0 ? "No completed seasons yet." : $"{s.League.History.Count} season{(s.League.History.Count == 1 ? "" : "s")} played · {titles} title{(titles == 1 ? "" : "s")} for {s.HumanTeam.FullName}";
         SeasonsNote = s.League.History.Count > 0 ? ""
