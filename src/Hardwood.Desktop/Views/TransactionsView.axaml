@@ -306,6 +306,9 @@
             </ScrollViewer>
           </DockPanel>
           <DockPanel Grid.Row="1" IsVisible="{Binding ShowFaTable}">
+          <!-- H253 (run 252): an empty pool says so in the table view too, as the cards view does. -->
+          <TextBlock DockPanel.Dock="Top" x:Name="FreeAgentTableEmpty" Text="{x:Static vm:TransactionsViewModel.FreeAgentsEmptyNote}" Classes="muted" TextWrapping="Wrap"
+                     Margin="0,0,0,6" IsVisible="{Binding !FreeAgents.Count}"/>
           <c:ColumnPicker DockPanel.Dock="Top" Key="freeagents" Target="{Binding #FreeAgentGrid}"
                           Presets="Quick look=Pos,Age,OVR,Status|Ratings=Pos,Age,OVR,CA,PA,Sho,Ply,Def,Phy"/>
           <DataGrid x:Name="FreeAgentGrid" ItemsSource="{Binding FreeAgents}" SelectedItem="{Binding SelectedFreeAgent}">

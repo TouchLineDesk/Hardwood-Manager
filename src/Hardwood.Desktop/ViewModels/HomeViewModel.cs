@@ -254,9 +254,10 @@ public sealed partial class HomeViewModel : PageViewModel
         Pulse.Clear();
         // H142 (run 133): each unhappy player's line says why (his biggest worry, as on the Squad page) and where to act.
         double winPct = rec.Games > 0 ? rec.WinPct : 0.5;
-        foreach (var p in team.Roster.Where(p => p.TradeRequested || p.Morale < 45).OrderBy(p => p.Morale).Take(5))
+        // H258 (run 252): a senior whose college career is over isn't on the pulse (he graduates in the summer).
+        foreach (var p in team.Roster.Where(p => (p.TradeRequested || p.Morale < 45) && !Session.CollegeCareerOver(p)).OrderBy(p => p.Morale).Take(5))
         {
-            Session.MyStats.TryGetValue(p.Id, out var pst);
+            var pst = Session.MoodStats(p);
             var worst = PeopleEngine.Factors(p, team, winPct, pst, Session.League.Finance, s.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect).FirstOrDefault();
             string why = worst.reason != null && worst.effect < 0 ? worst.reason : "";
             string mood = p.TradeRequested && !Session.InCollege ? "Wants a trade" : PeopleEngine.Mood(p.Morale); // no college transfers (Danny, Nov 22)

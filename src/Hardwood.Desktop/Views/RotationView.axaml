@@ -17,7 +17,7 @@
       </Grid>
       <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
         <WrapPanel>
-          <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.bad="{Binding !TotalOk}" Margin="0,0,16,0"/>
+          <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.bad="{Binding !TotalOk}" Margin="0,0,16,0" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding ShareText}" Classes="muted" TextWrapping="Wrap"/>
         </WrapPanel>
         <TextBlock Text="{Binding Status}" Classes="bad" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

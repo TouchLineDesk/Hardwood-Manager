@@ -248,7 +248,7 @@ public static class Assistant
                     yield return new($"inelig-{string.Join('.', benched.Select(p => p.Id))}", 10, $"{Names(benched)} {(benched.Count == 1 ? "is" : "are")} academically ineligible but still starting",
                         $"{(benched.Count == 1 ? "He sits" : "They sit")} out until {benched.Min(p => p.IneligibleUntil!.Value):MMM d} for {(benched.Count == 1 ? "his" : "their")} grades. Pick another starter on the Rotation page, or reset to the automatic rotation.", "Rotation");
             }
-            var unhappy = team.Roster.Where(p => p.Morale < 35).OrderBy(p => p.Morale).ToList();
+            var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p)).OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
             if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
                     s.InCollege

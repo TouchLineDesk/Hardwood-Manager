@@ -289,6 +289,17 @@ public sealed partial class GameSession
     /// <summary>Your next unplayed game (today's included).</summary>
     public MyGame? NextMyGame => MyGames().FirstOrDefault(g => !g.Played && g.Date >= Today);
 
+    /// <summary>
+    /// H258 (run 252): a senior on your college roster whose college career is over (the title is decided, and this was his
+    /// final season). He stays on the roster until the summer, but no screen asks you to talk to him about minutes.
+    /// </summary>
+    public bool CollegeCareerOver(Player p) =>
+        InCollege && World.College is { } c && c.Season.ChampionId != null && c.Season.Year == College.CollegeWorld.SchoolYear(Today)
+        && HumanTeam.Roster.Contains(p) && c.FinalYear(HumanTeam).Contains(p);
+
+    /// <summary>H258: the stats a mood reason is read from: none for a senior whose college career is over (no minutes complaint).</summary>
+    public PlayerSeasonStats? MoodStats(Player p) => CollegeCareerOver(p) ? null : MyStats.GetValueOrDefault(p.Id);
+
     /// <summary>Your players' stats this season: NABL box scores, or every competition's lines abroad.</summary>
     public Dictionary<int, PlayerSeasonStats> MyStats
     {
