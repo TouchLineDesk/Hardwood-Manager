@@ -4,7 +4,7 @@
        the game doesn't reference this project, and it isn't in Hardwood.sln. No model or voice file is in the repo;
        the workflow downloads them and checks tools/Voice/pin.json's sha256 pins. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

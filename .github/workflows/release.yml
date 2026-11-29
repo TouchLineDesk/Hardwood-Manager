@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         if: steps.check.outputs.skip == 'false'
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Fetch the licensed match-day audio (private repo)
         if: steps.check.outputs.skip == 'false' && env.HAS_AUDIO_TOKEN == 'true'
