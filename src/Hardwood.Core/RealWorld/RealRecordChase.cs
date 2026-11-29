@@ -94,6 +94,49 @@ public static class RealRecordChase
         Seed(league.Records, ids);
     }
 
+    /// <summary>The regular season's length for a pace (the real NBA's 82).</summary>
+    public const int SeasonGames = 82;
+
+    /// <summary>
+    /// W7 (run 251): a single-season record followed through the season. After his club's 41st game, a player on pace to pass a
+    /// real single-season mark (Curry's 402 threes, Wilt's 4,029 points) gets a "record watch"; within 5% of it (at least 10
+    /// short or fewer), a second one says how many he needs. Each is told once a season (<see cref="RecordBook.Watched"/>); the
+    /// break itself is <see cref="Check"/>'s. The pace counts the games he has played: his average times the club's games left.
+    /// </summary>
+    public static List<ChaseNews> Pace(RecordBook book, Player p, Team team, int seasonYear, int games, int teamGames,
+        IReadOnlyDictionary<string, int> totals)
+    {
+        var news = new List<ChaseNews>();
+        if (teamGames < SeasonGames / 2 || games < 20) return news;
+        int left = Math.Max(0, SeasonGames - teamGames);
+        foreach (var (key, _, unit) in SeasonKeys)
+        {
+            if (!book.RealMarks.TryGetValue(key, out var m) || !totals.TryGetValue(key[7..], out int total)) continue;
+            if (m.HolderId == p.Id && m.HolderSeason == seasonYear) continue; // he holds it already: Check extends it
+            if (total > m.Value || left == 0) continue;
+            int need = (int)m.Value - total + 1;
+            double avg = (double)total / games;
+            int pace = (int)Math.Round(total + avg * left);
+            string who = $"{p.Name} ({team.Abbreviation})";
+            string kPace = $"pace:{key}:{p.Id}:{seasonYear}", kClose = $"close:{key}:{p.Id}:{seasonYear}";
+            bool close = need <= Math.Max(10, (int)Math.Ceiling(m.Value * 0.05)) && need <= Math.Ceiling(avg * left);
+            if (close && !book.Watched.Contains(kClose))
+            {
+                book.Watched.Add(kClose);
+                if (!book.Watched.Contains(kPace)) book.Watched.Add(kPace);
+                news.Add(new ChaseNews($"Record watch: {p.Name} needs {need} {unit} for the NBA record",
+                    $"{who} has {total:N0} {unit} this season, {need} more to pass {(m.HolderId == p.Id ? "his own" : m.Holder + "'s")} NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} game{(left == 1 ? "" : "s")} left; he is averaging {avg:0.0} a game.", false));
+            }
+            else if (!close && pace > m.Value && !book.Watched.Contains(kPace))
+            {
+                book.Watched.Add(kPace);
+                news.Add(new ChaseNews($"Record watch: {p.Name} on pace for {pace:N0} {unit}",
+                    $"{who} has {total:N0} {unit} in {games} games ({avg:0.0} a game). At that rate he finishes the season with about {pace:N0}, past {(m.HolderId == p.Id ? "his own" : m.Holder + "'s")} NBA record of {m.Value:N0} ({m.When}). The {team.Name} have {left} games left.", false));
+            }
+        }
+        return news;
+    }
+
     /// <summary>
     /// One player's game against the real records. <paramref name="game"/>: his numbers in this game (pts, reb, ast,
     /// stl, blk, 3pm). <paramref name="season"/>: his season totals before and after it (pts, 3pm).

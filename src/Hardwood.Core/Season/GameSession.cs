@@ -585,6 +585,10 @@ public sealed partial class GameSession
                         ["stl"] = (stl, stl + l.Steals), ["blk"] = (blk, blk + l.Blocks),
                     }))
                     Chase(n);
+                // W7 (run 251): a single-season record followed through the season (after the record check, so a break isn't watched).
+                foreach (var n in RealWorld.RealRecordChase.Pace(League.Records, l.Player, box.Team, League.Season, s.Games,
+                    Standings.Has(box.Team) ? Standings[box.Team].Games : 0, new Dictionary<string, int> { ["pts"] = s.Points, ["3pm"] = s.ThreePM }))
+                    Chase(n);
             }
             var passed = League.Records.CheckMilestones(l.Player, box.Team, Today, League.Season, new Dictionary<string, (int, int)>
             {
@@ -633,6 +637,7 @@ public sealed partial class GameSession
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final
+        ProgramRecordDay(); // W7 (run 251): your program's record chases
         PlayFibaWindows(); // I3 (run 210): the qualifying windows, by quick result on their own stream
         NationalJobDay(); // I6a (run 214): the national-team offers, on their own stream
         bool inSeason = Abroad ? Phase != SessionPhase.Offseason : Phase is SessionPhase.RegularSeason or SessionPhase.Postseason;
