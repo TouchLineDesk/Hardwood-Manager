@@ -26,14 +26,7 @@
       <TabControl SelectedIndex="{Binding Tab}" Grid.ColumnSpan="{Binding TabSpan}">
         <TabItem Header="Contracts up" IsEnabled="{Binding ContractsTabOpen}" IsVisible="{Binding ShowTalk}">
           <Panel>
-          <!-- H267 (run 262): an empty Contracts up says the decisions are made and where to go next. -->
-          <Border x:Name="ContractsDonePanel" Classes="panel" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="560" Margin="0,6,0,0" IsVisible="{Binding HasContractsDone}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{Binding ContractsDoneText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-              <Button x:Name="GoToFreeAgentsButton" Classes="primary" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}" HorizontalAlignment="Left"/>
-            </StackPanel>
-          </Border>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowCards}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowExpiringCards}">
             <ItemsControl x:Name="ExpiringCards" ItemsSource="{Binding Expiring}" VerticalAlignment="Top">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -81,7 +74,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-          <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowTable}">
+          <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowExpiringTable}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64"/>
@@ -93,6 +86,13 @@
               <DataGridTextColumn Header="" Binding="{Binding Fits}" Width="100"/>
             </DataGrid.Columns>
           </DataGrid>
+          <!-- H267 (run 262): an empty Contracts up says the decisions are made and where to go next. -->
+          <Border x:Name="ContractsDonePanel" Classes="panel" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="560" Margin="0,6,0,0" IsVisible="{Binding HasContractsDone}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ContractsDoneText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <Button x:Name="GoToFreeAgentsButton" Classes="primary" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </Border>
           </Panel>
         </TabItem>
         <TabItem Header="Free agents" IsEnabled="{Binding ShowFreeAgency}" IsVisible="{Binding ShowTalk}" ToolTip.Tip="{Binding FreeAgentsTabTip}" ToolTip.ShowOnDisabled="True">

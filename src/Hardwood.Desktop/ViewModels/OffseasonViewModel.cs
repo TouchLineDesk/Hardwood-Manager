@@ -169,8 +169,11 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [ObservableProperty] private bool _contractsTabOpen;
     /// <summary>H267: what an empty Contracts up says: the decisions made this summer and where to go next (empty while
     /// contracts are still up, or outside a pro summer).</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasContractsDone), nameof(ShowTalkPanel))] private string _contractsDoneText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasContractsDone), nameof(ShowTalkPanel), nameof(ShowExpiringCards), nameof(ShowExpiringTable))] private string _contractsDoneText = "";
     public bool HasContractsDone => ContractsDoneText.Length > 0;
+    /// <summary>The empty cards and table step aside for the done line (review, PR #332: drawn over it, they took its clicks).</summary>
+    public bool ShowExpiringCards => ShowCards && !HasContractsDone;
+    public bool ShowExpiringTable => ShowTable && !HasContractsDone;
     /// <summary>H267: the way on from an empty Contracts up, while free agency is open.</summary>
     [RelayCommand] private void GoToFreeAgents() { if (ShowFreeAgency) Tab = FreeAgentsTab; }
     /// <summary>Why the Free agents tab is greyed (the NBA's re-signing step and draft come first).</summary>
@@ -225,7 +228,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
 
     // Run 67 (review #13 rank 6, Danny's #464): the boards open on player cards; the full tables are one click away.
     public string[] Views { get; } = { "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable))] private string _view = "Cards";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable), nameof(ShowExpiringCards), nameof(ShowExpiringTable))] private string _view = "Cards";
     public bool ShowCards => View == "Cards";
     public bool ShowTable => !ShowCards;
     public ObservableCollection<FreeAgentRow> FreeAgentCards { get; } = new();
@@ -415,7 +418,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 Picked = Talk.Player == p,
             });
         }
-        ContractsDoneText = Expiring.Count > 0 ? "" : ContractsDone(o.Report, team, s.InNabl && renewing, freeAgency);
+        // Review (PR #332): only the NBA's renewals are in the summer's report; elsewhere the line has no counts.
+        ContractsDoneText = Expiring.Count > 0 ? "" : ContractsDone(o.Report, team, s.InNabl && renewing, freeAgency,
+            counts: s.InNabl, draftNow: o.Phase == OffseasonPhase.Draft);
         if (Expiring.Count > 1 && Expiring.All(x => x.Fits == "Fits on its own"))
         {
             foreach (var x in Expiring) x.ShowFit = false;
@@ -457,7 +462,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
         foreach (var p in team.Roster.OrderByDescending(p => p.CurrentAbility)) Roster.Add(PlayerRow.From(p, s, team.Abbreviation));
         if (ShowBuyouts) FillOverseas(s, o, team);
         if (ShowDraft) { FillDraft(s, o, team); FillDraftNight(s, o, team); }
-        if (Tab == 0 && !ShowContracts) Tab = ShowDraft ? DraftTab : 1;
+        if (Tab == 0 && !ShowContracts && (ShowDraft || ShowFreeAgency)) Tab = ShowDraft ? DraftTab : FreeAgentsTab;
+        // Review (PR #332): a greyed tab is never the one shown (the NBA's draft without the college draft landed on Free agents).
+        if (Tab == FreeAgentsTab && !ShowFreeAgency) Tab = ShowDraft ? DraftTab : ContractsTab;
         if (Tab is DraftTab or DraftNightTab && !ShowDraft) Tab = 1;
         if (Talk.Player == null || (!s.MyExpiring.Contains(Talk.Player) && !s.League.FreeAgents.Contains(Talk.Player) && !Talk.Signed))
             Talk.Show(Expiring.FirstOrDefault()?.Player ?? FreeAgents.FirstOrDefault()?.Player);
@@ -473,13 +480,15 @@ public sealed partial class OffseasonViewModel : PageViewModel
 
     /// <summary>H267 (run 262): the empty Contracts up's line: what was decided this summer (from the summer's report, so a
     /// save reloaded mid-summer may not have the counts) and what comes next.</summary>
-    public static string ContractsDone(OffseasonReport report, Hardwood.Core.Model.Team team, bool stillRenewing, bool freeAgency)
+    public static string ContractsDone(OffseasonReport report, Hardwood.Core.Model.Team team, bool stillRenewing, bool freeAgency,
+                                       bool counts = true, bool draftNow = false)
     {
-        int kept = report.ReSigned.Count(x => x.team == team), gone = report.ToFreeAgency.Count(x => x.from == team);
+        int kept = counts ? report.ReSigned.Count(x => x.team == team) : 0, gone = counts ? report.ToFreeAgency.Count(x => x.from == team) : 0;
         string made = kept + gone == 0
-            ? (stillRenewing ? "No contracts are up this summer." : "All contract decisions are made for this summer.")
+            ? (stillRenewing ? "No contracts are up this summer." : "No contract decisions are left this summer.")
             : $"All contract decisions are made: {(kept == 1 ? "1 renewed" : $"{kept} renewed")}, {(gone == 1 ? "1 let go" : $"{gone} let go")}.";
         return made + (freeAgency ? " Next: sign players on the Free agents tab."
+                     : draftNow ? " Next: the draft; free agency opens when it ends."
                      : " Press Continue to move the summer on to the draft and free agency.");
     }
 

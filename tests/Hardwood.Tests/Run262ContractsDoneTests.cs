@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Hardwood.Core.Season;
 using Hardwood.Desktop;
@@ -32,12 +33,18 @@ public class Run262ContractsDoneTests
         var r = new OffseasonReport();
         Assert.Equal("No contracts are up this summer. Press Continue to move the summer on to the draft and free agency.",
             OffseasonViewModel.ContractsDone(r, team, stillRenewing: true, freeAgency: false));
-        Assert.Equal("All contract decisions are made for this summer. Next: sign players on the Free agents tab.",
+        Assert.Equal("No contract decisions are left this summer. Next: sign players on the Free agents tab.",
             OffseasonViewModel.ContractsDone(r, team, stillRenewing: false, freeAgency: true));
+        // Review (PR #332): during the NBA's draft the line doesn't send you "on to the draft".
+        Assert.Equal("No contract decisions are left this summer. Next: the draft; free agency opens when it ends.",
+            OffseasonViewModel.ContractsDone(r, team, stillRenewing: false, freeAgency: false, draftNow: true));
         var p = new Hardwood.Core.Model.Player { Id = 7, FirstName = "A", LastName = "B" };
         r.ReSigned.Add((p, team)); r.ReSigned.Add((p, team)); r.ToFreeAgency.Add((p, team)); r.ToFreeAgency.Add((p, other));
         Assert.Equal("All contract decisions are made: 2 renewed, 1 let go. Next: sign players on the Free agents tab.",
             OffseasonViewModel.ContractsDone(r, team, stillRenewing: false, freeAgency: true));
+        // Outside the NBA the summer's report doesn't hold the renewals, so the line has no counts there.
+        Assert.Equal("No contract decisions are left this summer. Next: sign players on the Free agents tab.",
+            OffseasonViewModel.ContractsDone(r, team, stillRenewing: false, freeAgency: true, counts: false));
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -106,7 +113,7 @@ public class Run262ContractsDoneTests
             _out.WriteLine(off.ContractsDoneText);
             Assert.True(off.HasContractsDone);
             Assert.Equal(OffseasonViewModel.ContractsDone(s.Offseason.Report, s.HumanTeam, false, true), off.ContractsDoneText);
-            if (kept + gone > 0) Assert.Contains($"{kept} renewed", off.ContractsDoneText);
+            if (kept + gone > 0) Assert.Contains($"{kept} renewed, {gone} let go", off.ContractsDoneText);
             Assert.EndsWith("Next: sign players on the Free agents tab.", off.ContractsDoneText);
             Assert.True(Named<Border>("ContractsDonePanel").IsEffectivelyVisible);
             // ...and the free agent's talks from the other tab step aside ("Sign Pau Munoz").
@@ -114,12 +121,28 @@ public class Run262ContractsDoneTests
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TalkView>(), t => t.IsEffectivelyVisible);
             Snap("run262-contracts-done-1480.png");
 
-            // The way on.
+            // The way on, pressed with the mouse in both views (review, PR #332: the empty cards and table drawn over the
+            // panel took its clicks, and the table's opaque background hid the line).
             var go = Named<Button>("GoToFreeAgentsButton");
+            void Press()
+            {
+                Settle(); window.CaptureRenderedFrame()?.Dispose(); Settle();   // the hit test reads the last rendered scene
+                var c = Avalonia.VisualExtensions.TranslatePoint(go, new Avalonia.Point(go.Bounds.Width / 2, go.Bounds.Height / 2), window);
+                Assert.NotNull(c);
+                var hit = window.InputHitTest(c!.Value) as Avalonia.Visual;
+                Assert.True(hit == go || (hit != null && hit.GetVisualAncestors().Contains(go)), $"the press lands on {hit?.GetType().Name} {(hit as Control)?.Name} in " + string.Join(" < ", (hit?.GetVisualAncestors() ?? Enumerable.Empty<Avalonia.Visual>()).Take(8).Select(v => v.GetType().Name + ":" + (v as Control)?.Name)));
+                window.MouseDown(c.Value, Avalonia.Input.MouseButton.Left); window.MouseUp(c.Value, Avalonia.Input.MouseButton.Left); Settle();
+            }
             Assert.True(go.IsEffectivelyVisible && go.IsEnabled);
-            go.Command!.Execute(null); Settle();
+            Press();
             Assert.Equal(OffseasonViewModel.FreeAgentsTab, off.Tab);
             Assert.True(off.ShowTalkPanel);
+            off.View = "Full table"; off.Tab = OffseasonViewModel.ContractsTab; Settle();
+            Assert.False(Named<DataGrid>("ExpiringGrid").IsEffectivelyVisible);
+            Assert.True(Named<Border>("ContractsDonePanel").IsEffectivelyVisible);
+            Press();
+            Assert.Equal(OffseasonViewModel.FreeAgentsTab, off.Tab);
+            off.View = "Cards"; Settle();
 
             // The season-start hold is named on the page (the roster cut short by hand: 8 left, as the Aces had).
             Assert.Equal(s.SeasonStartHold() is { } h0 ? "Start new season is held: " + h0 : "", off.SeasonHoldText);
@@ -141,6 +164,8 @@ public class Run262ContractsDoneTests
             Assert.True(at!.Value.Y + go.Bounds.Height <= window.ClientSize.Height + 0.5, "the button is below the fold");
             Assert.True(panel.Bounds.Width > 200);
             Snap("run262-contracts-done-1280-130.png");
+            Press();
+            Assert.Equal(OffseasonViewModel.FreeAgentsTab, off.Tab);
             window.ApplyScale(1.0);
             window.Close();
         }
