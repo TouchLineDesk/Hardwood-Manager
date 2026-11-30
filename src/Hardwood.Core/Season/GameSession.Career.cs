@@ -70,8 +70,36 @@ public sealed partial class GameSession
             // tier 5 (reputation 23), Anchorage's coach was hired the same day by fourth-placed Birmingham ("good chance").
             else if (jump == 0 && IsTopClub(t)) factor = Math.Min(factor, SackedProTopClubFactor);
         }
+        // H281 (run 269): in work, a club hires from the season it has just seen. After 20-42 at a fifth-tier club the
+        // Brooklyn Nets came to Wichita's coach, because a pro club's standing is read in its own league's terms. After a
+        // losing season a club one level up is less likely, and an NBA club or one two or more levels up won't take you.
+        factor = Math.Min(factor, InWorkStepFactor(t));
         return chance * factor;
     }
+
+    /// <summary>H281 (run 269): in work at a pro club after a losing season, the chance at a club one level up is scaled by this.</summary>
+    public const double LosingSeasonOneUpFactor = 0.3;
+
+    /// <summary>
+    /// H281 (run 269): in work at a pro club whose last season was a losing one (<see cref="JobState.LastSeasonWinning"/>),
+    /// how a club above yours weighs it: one level up, <see cref="LosingSeasonOneUpFactor"/>; an NBA club, or a club two or
+    /// more levels up, not at all. 1 otherwise (a winning season, a new job not yet judged, out of work, college).
+    /// </summary>
+    private double InWorkStepFactor(Team t)
+    {
+        if (!LosingSeasonInWork || IsCollegeProgram(t)) return 1;
+        int jump = LevelForJobs(HumanTeam) - LevelForJobs(t);
+        if (jump <= 0) return 1;
+        return jump >= 2 || PyramidLevelOf(t) == 1 ? 0 : LosingSeasonOneUpFactor;
+    }
+
+    /// <summary>H281: in work at a pro club, and the last season judged there was a losing one.</summary>
+    public bool LosingSeasonInWork => Employed && !InCollege && Job.LastSeasonWinning == false;
+
+    /// <summary>H281: the Board's line for a coach in work after a losing season (empty otherwise).
+    /// In the NBA nothing is above you, so there is no line (the review of PR #339).</summary>
+    public string LosingSeasonJobsNote() => !LosingSeasonInWork || PyramidLevelOf(HumanTeam) == 1 ? ""
+        : "After a losing season, NBA clubs and clubs two or more levels above yours won't consider you, and a club one level up is a longer shot: a winning season changes that.";
 
     /// <summary>H124 (run 254): a recently sacked low-reputation coach's chance at a top club at his own level.</summary>
     public const double SackedProTopClubFactor = 0.15;
@@ -265,6 +293,7 @@ public sealed partial class GameSession
     private bool OpenWhileEmployed(Team t, string successor)
     {
         if (!IsStepUp(t) || LiveVacancies.Any(v => v.TeamId == t.Id)) return false;
+        if (InWorkStepFactor(t) == 0) return false; // H281: a club that wouldn't consider you after a losing season just hires
         var mine = LiveVacancies.Where(v => v.WhileEmployed).ToList();
         if (mine.Count >= MaxOpenings) return false;
         if (IsCollegeProgram(t) && (Board.HireChance(Coach, ContextOf(t), t) < CollegeInterestFloor
@@ -292,6 +321,11 @@ public sealed partial class GameSession
     private void CareerApproaches(bool overachieved)
     {
         if (!Employed) return;
+        // H281 (review of PR #339): an opening posted to you before a losing season was judged isn't one you can have now:
+        // the club fills it (its held successor, else a name from the career path's own stream).
+        var closer = CareerRng(7);
+        foreach (var v in LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open").ToList())
+            if (FindTeam(v.TeamId) is { } shut && InWorkStepFactor(shut) == 0) { v.Status = "filled"; shut.CoachName = Successor(v, closer); }
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
@@ -412,7 +446,9 @@ public sealed partial class GameSession
         // CS2 (run 126): the seed counts in college, as in the review.
         var j = InCollege ? Board.Judge(e, ctx, achieved, wins, losses, relegated, goingUp, World.College!.SeedOf(HumanTeam.Id), World.College!.MadnessReached(HumanTeam.Id))
             : Board.Judge(e, ctx, achieved, wins, losses, relegated, goingUp);
-        return j.Steps >= 1 || j.WinsVsTarget >= 4 || (j.GoalMet && j.WinsVsTarget >= 0);
+        // H281 (run 269): in the pros, meeting the target on a losing record isn't beating expectations. Wichita's 20-42 against
+        // a 20-win target counted as "overachieved" and brought the Brooklyn Nets.
+        return j.Steps >= 1 || j.WinsVsTarget >= 4 || (j.GoalMet && j.WinsVsTarget >= 0 && (InCollege || wins > losses || goingUp));
     }
 
     /// <summary>Leave your club for a new one (an accepted offer while in work).</summary>
