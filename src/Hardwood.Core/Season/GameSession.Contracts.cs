@@ -160,7 +160,7 @@ public sealed partial class GameSession
     public long MyRelegationFloor(Player p)
     {
         if (!Employed || !InNabl || Phase != SessionPhase.Offseason || RelegationKeep() is not double keep || keep >= 1) return 0;
-        long floor = League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate);
+        long floor = League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate, relegation: true) : World.AskingFloor(p, ContractDate);
         if (floor <= 0) return 0;
         long gross = (long)Math.Round(floor / keep / 10_000) * 10_000;
         return Math.Min(gross, ContractMarket.MaxSalary(p, ContractDate, League.Finance));
@@ -352,7 +352,7 @@ public sealed partial class GameSession
     {
         if (InNabl || InCollege || !League.FreeAgents.Contains(p) || !World.WaitsForTopOffers(p)) return null;
         string top = Hardwood.Core.Names.Brand.Top;
-        return $"{p.Name} is good enough for the {top} and is waiting for its offers. If no {top} club has signed him when its free agency ends, he'll listen to yours.";
+        return $"{p.Name} is good enough for the {top} and is waiting for its offers. If no {top} club has signed him when its free agency ends, he'll listen to yours then, unless a club abroad signs him first or, at 34 or older, he retires.";
     }
 
     /// <summary>

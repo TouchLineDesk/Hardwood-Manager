@@ -32,6 +32,8 @@ public class Run271WaitsForNbaTests
         Assert.Equal(0, ContractMarket.TopLeagueShare(108, top));
         Assert.Equal(0.3, ContractMarket.TopLeagueShare(110, top), 6);
         Assert.Equal(0.75, ContractMarket.TopLeagueShare(113, top), 6);
+        // A relegation summer keeps run 265's ramp (review): its floor is divided by the clause's keep.
+        Assert.Equal(0.25, ContractMarket.TopLeagueShare(113, top, ContractMarket.TopLeagueMargin), 6);
     }
 
     private static Player FreeUp(GameSession s, Player p)
@@ -64,6 +66,7 @@ public class Run271WaitsForNbaTests
         Assert.NotNull(why);
         Assert.Contains("waiting for its offers", why);
         Assert.Contains("when its free agency ends", why);
+        Assert.Contains("he retires", why);
         Assert.Equal("Waits for " + Hardwood.Core.Names.Brand.TopShort, SummerCards.Blocked(why!));
         var refused = s.Offer(star, 5_000_000, 3);
         Assert.False(refused.Accepted);

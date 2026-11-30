@@ -75,9 +75,11 @@ public static class ContractMarket
     /// <see cref="TopLeagueMargin"/>, with no step anywhere; further below he is a fringe player and signs abroad at the usual
     /// price. (A first try started the ramp at the level itself: Jrue Holiday (113 at 113.4) still signed at tier 5 for $0.12M
     /// and Luguentz Dort (115 at 115.4) in Lithuania for $0.82M.)
-    public static long TopLeagueFloor(Player p, DateOnly on, double topLevel)
+    /// Run 271 (review): <paramref name="rampTo"/> is where the ramp tops out; a relegation summer keeps run 265's
+    /// (<see cref="TopLeagueMargin"/>), since its floor is divided by the clause's keep and isn't the H282 case.
+    public static long TopLeagueFloor(Player p, DateOnly on, double topLevel, double rampTo = TopLeagueRampTo)
     {
-        double share = TopLeagueShare(p.CurrentAbility, topLevel);
+        double share = TopLeagueShare(p.CurrentAbility, topLevel, rampTo);
         if (share <= 0) return 0;
         long top = MarketSalary(p.CurrentAbility, p.Age(on), Finance.HardCapDefault);
         return (long)Math.Round(top * share / 10_000) * 10_000;
@@ -86,10 +88,10 @@ public static class ContractMarket
     /// <summary>Run 265: the share of his top-league market a free agent of this ability asks of any other club while the top
     /// league's market is open: 0 up to <see cref="TopLeagueRampFrom"/> from its level, rising in a straight line to
     /// <see cref="OptionShare"/> at its level (run 271: <see cref="TopLeagueRampTo"/>).</summary>
-    public static double TopLeagueShare(int ca, double topLevel)
+    public static double TopLeagueShare(int ca, double topLevel, double rampTo = TopLeagueRampTo)
     {
         if (topLevel <= 0) return 0;
-        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (TopLeagueRampTo - TopLeagueRampFrom), 0, 1);
+        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (rampTo - TopLeagueRampFrom), 0, 1);
         return OptionShare * t;
     }
 
