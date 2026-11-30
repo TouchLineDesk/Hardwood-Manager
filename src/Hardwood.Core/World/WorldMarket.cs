@@ -5,7 +5,8 @@ using Hardwood.Core.Season;
 namespace Hardwood.Core.World;
 
 /// <summary>What it would take to buy a player out of his overseas contract.</summary>
-public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note);
+/// <remarks><see cref="Short"/> is the table's one- or two-word answer (H125/H126, run 261); <see cref="Note"/> is the full reason.</remarks>
+public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note, string Short = "");
 
 /// <summary>
 /// Player movement between the NABL and the rest of the world, during the NABL offseason only (decision #54).
@@ -47,14 +48,14 @@ public static class WorldMarket
         long buyout = p.Contract?.Buyout ?? 0;
         long teamPays = Math.Min(buyout, Allowance(fin));
         long playerPays = buyout - teamPays;
-        if (ClubOf(world, p) == null) return new(false, 0, 0, 0, nablSalary, "He isn't under contract overseas.");
-        if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.");
-        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, "You can't fit his salary (no cap room, exception or minimum deal).");
-        if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full.");
+        if (ClubOf(world, p) == null) return new(false, 0, 0, 0, nablSalary, "He isn't under contract overseas.", "Not abroad");
+        if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held");
+        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, "You can't fit his salary (no cap room, exception or minimum deal).", "No cap room");
+        if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full");
         long overseasSalary = p.Contract?.Salary ?? 0;
         if (playerPays > 0 && (playerPays > nablSalary * PlayerShareLimit || nablSalary < overseasSalary * 1.5))
-            return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.");
-        return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M." : $"You pay the ${teamPays / 1e6:F2}M buyout.");
+            return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.", "Won't pay");
+        return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
     }
 
     /// <summary>Buy a player out of his overseas contract and sign him (also how a team brings over a stashed pick).</summary>

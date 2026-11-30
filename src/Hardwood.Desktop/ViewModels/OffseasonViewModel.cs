@@ -81,6 +81,8 @@ public sealed class PickRow
 }
 
 /// <summary>A player under contract overseas whom an NABL team could buy out (decision #53).</summary>
+/// <remarks>H125/H126 (run 261): the row carries the terms, so the table says in a word whether you can sign him and what
+/// you'd pay, and the side panel spells it out for the selected row.</remarks>
 public sealed class OverseasRow
 {
     public required Player Player { get; init; }
@@ -90,10 +92,27 @@ public sealed class OverseasRow
     public double Knowledge { get; init; }
     public string CA => Scouting.Ability(Player, Knowledge).ToString();
     public string PA => Scouting.Potential(Player, Knowledge).ToString();
+    /// <summary>The club's full name; the league is its own column.</summary>
     public string Club { get; init; } = "";
-    public string Salary => Player.Contract is { } c ? $"${c.Salary / 1e6:F2}M × {c.Years}" : "-";
-    public string Buyout => Player.Contract is { } c ? $"${c.Buyout / 1e6:F2}M" : "-";
-    public string Terms { get; init; } = "";
+    /// <summary>The club's league, short ("ACB", "G League").</summary>
+    public string League { get; init; } = "";
+    /// <summary>The league's full name, for the side panel.</summary>
+    public string LeagueName { get; init; } = "";
+    /// <summary>A club in the US pyramid's lower tiers, not abroad.</summary>
+    public bool Home { get; init; }
+    public string Salary => Player.Contract is { } c ? $"{Money(c.Salary)} × {c.Years}" : "-";
+    public string Buyout => Player.Contract is { } c ? Money(c.Buyout) : "-";
+    public required Hardwood.Core.World.BuyoutTerms Deal { get; init; }
+    public bool Possible => Deal.Possible;
+    /// <summary>The table's one-word answer: "Yes", "Roster full", "Won't pay"…</summary>
+    public string CanSign => Deal.Short.Length > 0 ? Deal.Short : Deal.Possible ? "Yes" : "No";
+    /// <summary>The full answer (the side panel and the tooltip).</summary>
+    public string Terms => Deal.Possible ? $"Yes: he'd sign for {Money(Deal.NablSalary)} a year. {Deal.Note}" : Deal.Note;
+    public string YouPay => Money(Deal.TeamPays);
+    public string HePays => Money(Deal.PlayerPays);
+    public string NablSalary => $"{Money(Deal.NablSalary)} a year";
+    public string CardLine => $"{Pos} · {Age} · CA {CA} · PA {PA}";
+    internal static string Money(long v) => Hardwood.Core.Season.Budgets.Money(v);
 }
 
 /// <summary>A draft pick this team holds the rights to: this year's picks (which can be stashed) and players stashed abroad.</summary>
@@ -124,7 +143,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [ObservableProperty] private bool _inOffseason;
     [ObservableProperty] private bool _showContracts;
     [ObservableProperty] private bool _showFreeAgency;
-    [ObservableProperty] private bool _showBuyouts;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowBuyoutPanel), nameof(ShowTalkPanel))] private bool _showBuyouts;
     /// <summary>Danny's college draft (D40, real careers): the pool and the order, from the lottery until free agency.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel))] private bool _showDraft;
     [ObservableProperty] private bool _onTheClock;
@@ -140,9 +159,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public bool HasRelegationText => RelegationText.Length > 0;
     /// <summary>H112: the relegation cut in full, behind the banner's "How it works".</summary>
     [ObservableProperty] private string _relegationDetail = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel))] private int _tab;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private int _tab;
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowProspectPanel), nameof(ShowTalkPanel))] private bool _collegeSummer;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private bool _collegeSummer;
     public bool ShowTalk => !CollegeSummer;
     /// <summary>The Draft tab's index in the summer's tabs.</summary>
     public const int DraftTab = 4;
@@ -162,7 +181,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>H18 (run 100): on the Draft tab the side panel is the picked graduate's scouting card, not the last
     /// contract talk ("Sign Luka Garza" while you were on the clock).</summary>
     public bool ShowProspectPanel => ShowTalk && ShowDraft && Tab == DraftTab;
-    public bool ShowTalkPanel => ShowTalk && !ShowProspectPanel && Tab != DraftNightTab;
+    public bool ShowTalkPanel => ShowTalk && !ShowProspectPanel && !ShowBuyoutPanel && Tab != DraftNightTab;
     /// <summary>The side panel a college coach sees in place of contract talks.</summary>
     [ObservableProperty] private string _collegeSummerText = "";
     /// <summary>Pros release players to free agency; a college program has no one to release to.</summary>
@@ -409,18 +428,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                   + (extra != null ? $" {extra.Player.Name}, whom you're talking to, is last." : "");
         }
         foreach (var p in team.Roster.OrderByDescending(p => p.CurrentAbility)) Roster.Add(PlayerRow.From(p, s, team.Abbreviation));
-        if (ShowBuyouts)
-            foreach (var p in s.World.Players.Where(p => p.CurrentAbility >= 95).OrderByDescending(p => p.CurrentAbility).Take(200))
-            {
-                var club = WorldMarket.ClubOf(s.World, p);
-                var terms = WorldMarket.Terms(s.World, o, team, p);
-                Overseas.Add(new OverseasRow
-                {
-                    Player = p, Age = p.Age(s.Today), Knowledge = Scouting.Knowledge(team, p),
-                    Club = club == null ? "" : $"{club.FullName} ({s.World.HomeOf(club).Profile.Short})",
-                    Terms = terms.Possible ? $"Yes: ${terms.NablSalary / 1e6:F1}M a year. {terms.Note}" : terms.Note,
-                });
-            }
+        if (ShowBuyouts) FillOverseas(s, o, team);
         if (ShowDraft) { FillDraft(s, o, team); FillDraftNight(s, o, team); }
         if (Tab == 0 && !ShowContracts) Tab = ShowDraft ? DraftTab : 1;
         if (Tab is DraftTab or DraftNightTab && !ShowDraft) Tab = 1;
@@ -541,6 +549,69 @@ public sealed partial class OffseasonViewModel : PageViewModel
         SelectedProspect = null;
         Shell.AfterTick();
         Refresh();
+    }
+
+    /// <summary>The Overseas (buyouts) tab's index in the summer's tabs.</summary>
+    public const int BuyoutsTab = 2;
+    /// <summary>H125/H126 (run 261): the buyouts tab lists clubs abroad by default; the US lower tiers' players (whose
+    /// contracts carry the same clause) are one pick away, so they're no longer listed as "abroad".</summary>
+    public string[] BuyoutWheres { get; } = { AbroadWhere, HomeWhere };
+    public const string AbroadWhere = "Clubs abroad", HomeWhere = "US lower tiers";
+    [ObservableProperty] private string _buyoutWhere = AbroadWhere;
+    partial void OnBuyoutWhereChanged(string value) { if (InOffseason && ShowBuyouts && !_filling) Refresh(); }
+    private bool _filling;
+    /// <summary>On the buyouts tab the side panel is the selected player's buyout, not the last contract talk (H126:
+    /// "Sign Jared Hubbard", a free agent from another tab, sat beside the overseas list).</summary>
+    public bool ShowBuyoutPanel => ShowTalk && ShowBuyouts && Tab == BuyoutsTab;
+    /// <summary>Buy out selected works only for a player you can sign; <see cref="BuyOutHint"/> says why not.</summary>
+    public bool CanBuyOut => SelectedOverseas?.Possible == true;
+    public string BuyOutHint => SelectedOverseas is not { } r
+        ? (Overseas.Count == 0 ? "Nobody here is good enough to interest you." : "Pick a player in the list to see what his buyout would cost.")
+        : r.Possible ? $"Buy out {r.Name}: you pay {r.YouPay}" + (r.Deal.PlayerPays > 0 ? $", he pays {r.HePays}" : "") + "."
+        : $"{r.Name} can't come: {r.Deal.Note}";
+    partial void OnSelectedOverseasChanged(OverseasRow? value)
+    {
+        OnPropertyChanged(nameof(CanBuyOut)); OnPropertyChanged(nameof(BuyOutHint));
+        // Only your own pick is remembered: the fill's fallback to the best row must not overwrite it (review, PR #331).
+        if (value != null) { if (!_filling) _overseasPick = value.Player; return; }
+        // The table pushes a null selection when it's first drawn (the tab opening, the view switching to the table): put the
+        // pick back once it settles, so the panel and the button never sit empty beside a full list.
+        if (!_filling && Overseas.Count > 0)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (SelectedOverseas == null && Overseas.Count > 0)
+                    SelectedOverseas = Overseas.FirstOrDefault(r => r.Player == _overseasPick) ?? Overseas[0];
+            });
+    }
+    /// <summary>The player picked on the buyouts tab, kept across a refresh (the table clears its selection when rebuilt).</summary>
+    private Player? _overseasPick;
+
+    private void FillOverseas(GameSession s, Offseason o, Hardwood.Core.Model.Team team)
+    {
+        _filling = true;
+        try
+        {
+            bool home = BuyoutWhere == HomeWhere;
+            foreach (var p in s.World.Players.Where(p => p.CurrentAbility >= 95).OrderByDescending(p => p.CurrentAbility))
+            {
+                if (Overseas.Count >= 200) break;
+                var club = WorldMarket.ClubOf(s.World, p);
+                if (club == null) continue;
+                var comp = s.World.LeagueOf(club) ?? s.World.HomeOf(club);
+                bool pyramid = UsaPyramid.IsPyramid(comp.Key);
+                if (pyramid != home) continue;
+                Overseas.Add(new OverseasRow
+                {
+                    Player = p, Age = p.Age(s.Today), Knowledge = Scouting.Knowledge(team, p),
+                    Club = club.FullName, League = comp.Profile.Short, LeagueName = comp.Profile.Name, Home = pyramid,
+                    Deal = WorldMarket.Terms(s.World, o, team, p),
+                });
+            }
+            // The picked player stays picked; otherwise the best one is, so the panel and the button always have someone.
+            SelectedOverseas = Overseas.FirstOrDefault(r => r.Player == _overseasPick) ?? Overseas.FirstOrDefault();
+        }
+        finally { _filling = false; }
+        OnPropertyChanged(nameof(BuyOutHint));
     }
 
     [RelayCommand]
