@@ -142,7 +142,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [ObservableProperty] private string _instructions = "";
     [ObservableProperty] private bool _inOffseason;
     [ObservableProperty] private bool _showContracts;
-    [ObservableProperty] private bool _showFreeAgency;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FreeAgentsTabTip))] private bool _showFreeAgency;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowBuyoutPanel), nameof(ShowTalkPanel))] private bool _showBuyouts;
     /// <summary>Danny's college draft (D40, real careers): the pool and the order, from the lottery until free agency.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel))] private bool _showDraft;
@@ -160,6 +160,26 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>H112: the relegation cut in full, behind the banner's "How it works".</summary>
     [ObservableProperty] private string _relegationDetail = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private int _tab;
+    /// <summary>The Contracts up tab's index in the summer's tabs.</summary>
+    public const int ContractsTab = 0;
+    /// <summary>The Free agents tab's index in the summer's tabs.</summary>
+    public const int FreeAgentsTab = 1;
+    /// <summary>H267 (run 262): Contracts up opens for every pro club in the summer. It used to be greyed with no reason once the
+    /// decisions were made, and a page that went there anyway was blank beside a free agent's talks.</summary>
+    [ObservableProperty] private bool _contractsTabOpen;
+    /// <summary>H267: what an empty Contracts up says: the decisions made this summer and where to go next (empty while
+    /// contracts are still up, or outside a pro summer).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasContractsDone), nameof(ShowTalkPanel))] private string _contractsDoneText = "";
+    public bool HasContractsDone => ContractsDoneText.Length > 0;
+    /// <summary>H267: the way on from an empty Contracts up, while free agency is open.</summary>
+    [RelayCommand] private void GoToFreeAgents() { if (ShowFreeAgency) Tab = FreeAgentsTab; }
+    /// <summary>Why the Free agents tab is greyed (the NBA's re-signing step and draft come first).</summary>
+    public string FreeAgentsTabTip => ShowFreeAgency ? "Players without a contract: make them offers"
+        : "Free agency opens after the contract decisions and the draft: press Continue to move the summer on.";
+    /// <summary>H267's review: "Start new season" is the shell's primary button even while it's held for a short roster; the
+    /// page says why beside the boards, not only in the inbox after the press (empty when nothing holds it).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSeasonHold))] private string _seasonHoldText = "";
+    public bool HasSeasonHold => SeasonHoldText.Length > 0;
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private bool _collegeSummer;
     public bool ShowTalk => !CollegeSummer;
@@ -181,7 +201,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>H18 (run 100): on the Draft tab the side panel is the picked graduate's scouting card, not the last
     /// contract talk ("Sign Luka Garza" while you were on the clock).</summary>
     public bool ShowProspectPanel => ShowTalk && ShowDraft && Tab == DraftTab;
-    public bool ShowTalkPanel => ShowTalk && !ShowProspectPanel && !ShowBuyoutPanel && Tab != DraftNightTab;
+    /// <summary>H267 (run 262): an empty Contracts up has nobody to talk to, so the side panel (a free agent's talks from the
+    /// other tab, "Sign Pau Munoz") steps aside for the page's "all decisions made" line.</summary>
+    public bool ShowTalkPanel => ShowTalk && !ShowProspectPanel && !ShowBuyoutPanel && Tab != DraftNightTab
+                                 && !(Tab == ContractsTab && HasContractsDone);
     /// <summary>The side panel a college coach sees in place of contract talks.</summary>
     [ObservableProperty] private string _collegeSummerText = "";
     /// <summary>Pros release players to free agency; a college program has no one to release to.</summary>
@@ -312,7 +335,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
                                                       : "Play the season out. In the summer you will renew or release players whose deals are up and sign free agents here.")
                   + (s.SummerPreview() is { Length: > 0 } preview ? "\n" + preview : "")
                 : "You aren't coaching a club. Press Continue to move through the summer.";
-            ShowContracts = ShowFreeAgency = ShowBuyouts = false;
+            ShowContracts = ShowFreeAgency = ShowBuyouts = ContractsTabOpen = false;
+            ContractsDoneText = SeasonHoldText = "";
             CapText = ""; RelegationText = ""; RelegationDetail = "";
             if (Tab == DraftNightTab) { StopNightAutorun(); Tab = 3; }   // review (run 142): no hidden draft night
             return;
@@ -324,6 +348,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
         ShowContracts = s.MyExpiring.Count > 0 || (s.InNabl && renewing);
         ShowFreeAgency = freeAgency;
         ShowBuyouts = s.InNabl && freeAgency;
+        ContractsTabOpen = true;
+        SeasonHoldText = s.SeasonStartHold() is { } hold ? "Start new season is held: " + hold : "";
         long committed = s.MyCommittedWages, budget = s.MySummerBudget;
         static string M(long v) => TalkViewModel.M(v);   // H84: the talk panel writes money the same way
         CapText = $"Wages committed {M(committed)} of a {M(budget)} budget · {(budget >= committed ? $"{M(budget - committed)} to spend" : $"{M(committed - budget)} over")}"
@@ -389,6 +415,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 Picked = Talk.Player == p,
             });
         }
+        ContractsDoneText = Expiring.Count > 0 ? "" : ContractsDone(o.Report, team, s.InNabl && renewing, freeAgency);
         if (Expiring.Count > 1 && Expiring.All(x => x.Fits == "Fits on its own"))
         {
             foreach (var x in Expiring) x.ShowFit = false;
@@ -444,6 +471,18 @@ public sealed partial class OffseasonViewModel : PageViewModel
         MarkTalk();
     }
 
+    /// <summary>H267 (run 262): the empty Contracts up's line: what was decided this summer (from the summer's report, so a
+    /// save reloaded mid-summer may not have the counts) and what comes next.</summary>
+    public static string ContractsDone(OffseasonReport report, Hardwood.Core.Model.Team team, bool stillRenewing, bool freeAgency)
+    {
+        int kept = report.ReSigned.Count(x => x.team == team), gone = report.ToFreeAgency.Count(x => x.from == team);
+        string made = kept + gone == 0
+            ? (stillRenewing ? "No contracts are up this summer." : "All contract decisions are made for this summer.")
+            : $"All contract decisions are made: {(kept == 1 ? "1 renewed" : $"{kept} renewed")}, {(gone == 1 ? "1 let go" : $"{gone} let go")}.";
+        return made + (freeAgency ? " Next: sign players on the Free agents tab."
+                     : " Press Continue to move the summer on to the draft and free agency.");
+    }
+
     /// <summary>
     /// H37 (bug hunt, Nov 16; run 79): a college coach's summer. Programs don't sign professionals or pay wages, so the
     /// pro header, Contracts up, Free agents and the talks panel are replaced by what did happen (seniors graduated, the
@@ -453,7 +492,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     {
         CollegeSummer = true;
         OnPropertyChanged(nameof(CanReleaseFromRoster));
-        ShowContracts = ShowFreeAgency = ShowBuyouts = false;
+        ShowContracts = ShowFreeAgency = ShowBuyouts = ContractsTabOpen = false;
+        ContractsDoneText = SeasonHoldText = "";
         Headline = $"Summer {o.Season + 1} · {team.FullName}";
         Instructions = "A college summer has no contracts, wages or free agents. Seniors graduate into the pros and the signed class enrolls when the summer begins. "
                      + "The pros' draft and free agency run until the new season: press Continue to move the summer along.";
