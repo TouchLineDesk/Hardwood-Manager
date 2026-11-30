@@ -152,9 +152,11 @@ public sealed partial class GameSession
 
     /// <summary>K51 (run 273): what a player good enough for a higher US tier asks to drop to your club in the pyramid
     /// (<see cref="GameWorld.LadderFloor"/>); (0, null) outside it, or for your own player (he chose to be here, as with
-    /// <see cref="MyHomeFloor"/>; your own expiring players renew on the usual floor, #1325).</summary>
+    /// <see cref="MyHomeFloor"/>; your own expiring players renew on the usual floor, #1325). Free agents only (review): a player
+    /// under contract elsewhere can't take the higher tier's offers, as with run 226's summer floor.</summary>
     public (long Floor, string? League) MyLadderFloor(Player p) =>
-        InNabl || InCollege || HumanLeague is not { } hl || p.TeamId == HumanTeam.Id ? (0, null) : World.LadderFloor(p, hl.Profile, ContractDate);
+        InNabl || InCollege || HumanLeague is not { } hl || p.TeamId == HumanTeam.Id || !League.FreeAgents.Contains(p)
+            ? (0, null) : World.LadderFloor(p, hl.Profile, ContractDate);
 
     /// <summary>
     /// Run 255 (H129/K47): what a player asks of your top-league club in a summer it is going down: the floor he'd ask of a
