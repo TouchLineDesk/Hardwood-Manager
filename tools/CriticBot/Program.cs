@@ -52,6 +52,7 @@ int teamId = label switch
     _ when label.StartsWith("nba-real-") && label.Length == 12 => probe.Teams.First(t => t.Abbreviation == label[9..]).Id,
     "lithuania" => probeWorld[WorldLeagues.Lithuania].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id,
     "local" => probeWorld[UsaPyramid.Tier5].Clubs.OrderByDescending(t => QuickSim.Strength(t)).First().Id, // the bottom tier's strongest (D39 A)
+    "local-weak" => probeWorld[UsaPyramid.Tier5].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id, // H70 (run 268): a tier-5 "show progress" club
     "japan" => probeWorld[WorldLeagues.Japan].Clubs.OrderBy(t => QuickSim.Strength(t)).ElementAt(4).Id,
     // College sim C2 (#168): a mid-table program (the 50th strongest of 148) and a blue blood.
     "college" => probeWorld.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(49).Id,
@@ -61,6 +62,10 @@ int teamId = label switch
 var path = Path.Combine(Path.GetTempPath(), $"critic-{label}.hwsave"); if (File.Exists(path)) File.Delete(path);
 var sw = Stopwatch.StartNew();
 var s = GameSession.NewGame(seed, teamId, path);
+// H70 (run 268): CRITIC_PASSIVE=1 plays Continue only, with the summer's signings delegated (hunt 42's Sam), and logs every season review.
+bool passive = Environment.GetEnvironmentVariable("CRITIC_PASSIVE") == "1";
+if (passive) s.Delegated.Signings = true;
+int reviewMark = 0;
 var progress = new GuideProgress();
 var log = new List<string>();
 void L(string x) { log.Add(x); Console.WriteLine($"[{label}] {x}"); }
@@ -110,7 +115,11 @@ void Health()
 while (s.League.Season < startYear + seasons)
 {
     // --- weekly management
-    if (s.Today.DayNumber - lastDay >= 7)
+    if (passive)
+        foreach (var m in s.Inbox.Where(m => m.Id > reviewMark && m.Category == "Board" && (m.Title.StartsWith("Season review") || m.Title.Contains("sacked"))).OrderBy(m => m.Id).ToList())
+        { reviewMark = m.Id; L($"{s.Today}: {m.Title}: {m.Body.Replace("\n", " | ")}"); }
+    if (passive && s.Employed) { }
+    else if (s.Today.DayNumber - lastDay >= 7)
     {
         lastDay = s.Today.DayNumber;
         var adv = Assistant.Advise(s, "Home", GuideLevel.Auto, progress);
@@ -198,7 +207,7 @@ while (s.League.Season < startYear + seasons)
     // --- the offseason
     if (s.Phase == SessionPhase.Offseason && s.Offseason is { } off)
     {
-        if (off.Phase == OffseasonPhase.ReSigning && s.Employed)
+        if (off.Phase == OffseasonPhase.ReSigning && s.Employed && !passive)
         {
             var keep = s.HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).Take(10).ToHashSet();
             foreach (var p in s.MyExpiring.ToList())
@@ -208,7 +217,7 @@ while (s.League.Season < startYear + seasons)
                 s.ReleaseExpiring(p); released++;
             }
         }
-        if (off.Phase == OffseasonPhase.FreeAgency && s.Employed)
+        if (off.Phase == OffseasonPhase.FreeAgency && s.Employed && !passive)
         {
             int min = s.InNabl ? s.League.Finance.RosterMin : GameWorld.ManagedMinimum + 2;
             foreach (var fa in s.League.FreeAgents.Where(p => p.Age(s.Today) >= (s.HumanLeague?.Profile.MinAge ?? 0)).OrderByDescending(p => p.CurrentAbility).Take(60).ToList())
