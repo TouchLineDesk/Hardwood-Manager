@@ -115,6 +115,14 @@ public sealed partial class RosterViewModel : PageViewModel
 
     partial void OnTeamChanged(Team? value) { OnPropertyChanged(nameof(ShowClassYear)); Refresh(); }
 
+    /// <summary>H274's ui-review (run 264): another club is on show, so the page says whose it is and how to get back.</summary>
+    public bool ViewingOther => Session.Employed && Team is { } t && t != Session.HumanTeam; // review: out of work, the old club isn't "my club"
+    public string BackToMineText => "Back to my club";
+    public string BackToMineTip => $"Show {Session.HumanTeam.TheFullName}'s roster";
+
+    [RelayCommand]
+    private void BackToMine() => Team = Session.HumanTeam;
+
     public List<Hardwood.Desktop.Controls.Chip> BuildChips(Team team, long payroll)
     {
         var s = Session;
@@ -184,8 +192,11 @@ public sealed partial class RosterViewModel : PageViewModel
         var fin = Session.League.Finance;
         long payroll = ContractMarket.Payroll(team);
         Summary = team == Session.HumanTeam ? ""
-            : $"{(Session.Standings.Has(team) ? Session.Trades.Direction(team) + " · " : "")}scouting knowledge {StaffEffects.ScoutingKnowledge(Session.HumanTeam) * 100:F0}% (ranges show what your scouts believe)";
+            : $"{(Session.Employed ? $"Viewing {team.TheFullName}, not your club · " : "")}{(Session.Standings.Has(team) ? Session.Trades.Direction(team) + " · " : "")}scouting knowledge {StaffEffects.ScoutingKnowledge(Session.HumanTeam) * 100:F0}% (ranges show what your scouts believe)";
         Chips = BuildChips(team, payroll);
         OnPropertyChanged(nameof(Accent));
+        OnPropertyChanged(nameof(ViewingOther));
+        OnPropertyChanged(nameof(BackToMineText));
+        OnPropertyChanged(nameof(BackToMineTip));
     }
 }
