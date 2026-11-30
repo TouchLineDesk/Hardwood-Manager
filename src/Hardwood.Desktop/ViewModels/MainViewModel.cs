@@ -358,7 +358,7 @@ public sealed partial class MainViewModel : ViewModelBase
         PhaseText = s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
             ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageText))}"
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
-            ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? hl.Season.Stage.ToLower())}"
+            ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
             : s.Phase switch
         {
                         // H96 (run 109): on opening night itself the season isn't still to open.
@@ -367,6 +367,8 @@ public sealed partial class MainViewModel : ViewModelBase
             // H90 (run 106): a top-league club in the promotion playoff isn't in the playoffs' first round.
             SessionPhase.Postseason when s.Employed && s.InNabl && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, s.HumanTeam.Id) is { Complete: false } ps
                 => PromotionLine(ps, s),
+            // H269 (run 263): a third-placed club is in the third-place tournament, not the playoffs.
+            SessionPhase.Postseason when ThirdPlaceLine(s) is { } third => third,
             SessionPhase.Postseason => outText != null ? $"Playoffs · {outText}" : $"Playoffs · {s.Postseason?.Stage}",
             SessionPhase.Offseason => $"Offseason · {s.Offseason?.Phase}",
             _ => "",
@@ -400,6 +402,39 @@ public sealed partial class MainViewModel : ViewModelBase
         var off = Nav.FirstOrDefault(n => n.Name == "Offseason");
         if (off != null) off.Badge = s.Phase == SessionPhase.Offseason ? "!" : "";
     }
+
+    /// <summary>H269 (run 263): the top bar for a club in the top league's third-place tournament (D33): "Third-place
+    /// tournament · quarter-finals", "… · out in the semi-finals", "… · through to the final", "… · winners". Null for
+    /// any club whose latest series isn't a third-place round.</summary>
+    public static string? ThirdPlaceLine(GameSession s)
+    {
+        if (!s.Employed || s.InCollege || !s.InNabl || s.Phase != SessionPhase.Postseason) return null;
+        if (s.HumanSeries is not { } last || !Hardwood.Core.Season.Postseason.IsThirdPlace(last.Round)) return null;
+        string name = Hardwood.Core.Season.Postseason.ThirdPlaceName, round = ThirdPlaceRound(last.Round);
+        if (!last.Complete) return $"{name} · {round}";
+        if (last.Loser == s.HumanTeam) return $"{name} · out in the {round}";
+        return last.Round == Hardwood.Core.Season.Postseason.ThirdFinal ? $"{name} · winners"
+            : $"{name} · through to the {(last.Round == Hardwood.Core.Season.Postseason.ThirdQuarters ? "semi-finals" : "final")}";
+    }
+
+    /// <summary>H269 (run 263): the same for a club in a lower tier's (or abroad's) third-place tournament, after the
+    /// league's name: "third-place quarter-finals", "through to the third-place final", "third-place winners". The
+    /// season's stage there is the title bracket's round.</summary>
+    public static string? ThirdPlaceLeagueLine(GameSession s, Hardwood.Core.World.CompetitionSeason cs)
+    {
+        if (!s.Employed || s.InCollege) return null;
+        int me = s.HumanTeam.Id;
+        var last = cs.Series.LastOrDefault(x => x.HighId == me || x.LowId == me);
+        if (last == null || !Hardwood.Core.Season.Postseason.IsThirdPlace(last.Round)) return null;
+        if (!last.Complete) return last.Round.ToLower();
+        if (last.LoserId == me) return $"out in the {last.Round.ToLower()}";
+        return last.Round == Hardwood.Core.Season.Postseason.ThirdFinal ? "third-place winners"
+            : $"through to the third-place {(last.Round == Hardwood.Core.Season.Postseason.ThirdQuarters ? "semi-finals" : "final")}";
+    }
+
+    /// <summary>"Third-place semi-finals" → "semi-finals".</summary>
+    public static string ThirdPlaceRound(string round) =>
+        round.StartsWith("Third-place ", StringComparison.Ordinal) ? round["Third-place ".Length..] : round.ToLower();
 
     /// <summary>
     /// Bug hunt H10 (run 71): in the postseason the top bar showed the league's stage ("conference finals") for a club that

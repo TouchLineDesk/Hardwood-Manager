@@ -56,15 +56,19 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         if (series != null)
         {
             bool finals = series.Round == "Finals";
-            string round = series.Round.ToUpperInvariant(), number = series.WinsNeeded == 1 ? "" : $"GAME {series.GameNumber}";
+            // H269 (run 263): the third-place tournament isn't the playoffs: "NABL THIRD-PLACE TOURNAMENT · SEMI-FINALS · GAME 2".
+            bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(series.Round);
+            string label = third ? Hardwood.Core.Season.Postseason.ThirdPlaceName.ToUpperInvariant() : "PLAYOFFS";
+            string round = (third && series.Round.Length > "Third-place ".Length ? series.Round["Third-place ".Length..] : series.Round).ToUpperInvariant(),
+                number = series.WinsNeeded == 1 ? "" : $"GAME {series.GameNumber}";
             // "NABL FINALS · GAME 4"; "NABL PLAYOFFS · EAST SEMIFINALS · GAME 3".
             string game = finals ? (number.Length > 0 ? number : "THE FINALS") : number.Length > 0 ? $"{round} · {number}" : round;
             return new ArenaDress(home.PrimaryColor, finals ? FinalsTrim : home.SecondaryColor, "#F4F1EA", city, name,
-                $"{league} {(finals ? "FINALS" : "PLAYOFFS")} · {game}", home, "", false)
+                $"{league} {(finals ? "FINALS" : label)} · {game}", home, "", false)
             {
                 Crowd = 1.0, AwayCrowdColour = away.PrimaryColor,
-                BoardLine = Join(finals ? $"{league} FINALS" : $"{league} PLAYOFFS", game, home.Abbreviation, "HSN LIVE"),
-                TableText = finals ? $"{league} FINALS" : $"{league} PLAYOFFS",
+                BoardLine = Join(finals ? $"{league} FINALS" : $"{league} {label}", game, home.Abbreviation, "HSN LIVE"),
+                TableText = finals ? $"{league} FINALS" : $"{league} {label}",
             };
         }
         return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", city, name, "", home, "", false)
