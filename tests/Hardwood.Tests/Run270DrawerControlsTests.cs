@@ -117,7 +117,8 @@ public class Run270DrawerControlsTests
             Assert.False(page.Running);
             view.FindControl<Button>("DrawerPlay")!.Command!.Execute(null); Settle();
             Assert.True(page.Running);
-            for (int i = 0; i < 60 * 5; i++) page.Play(1.0 / 60);
+            for (int i = 0; i < 60; i++) page.Play(1.0 / 60);   // one game second: no period end can pause it first (review)
+            Assert.True(page.Running && page.DrawerOpen);
             view.FindControl<Button>("DrawerPlay")!.Command!.Execute(null); Settle();
             Assert.False(page.Running);
 

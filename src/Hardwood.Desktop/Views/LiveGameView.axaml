@@ -175,7 +175,7 @@
           </Button>
           <Button x:Name="DrawerContinue" Classes="primary" Content="Continue" Command="{Binding ContinueCommand}" IsVisible="{Binding Complete}" MinWidth="100" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="Record the result and move on"/>
           <Button x:Name="DrawerSim" Content="Sim to end" Command="{Binding SimToEndCommand}" IsVisible="{Binding !Complete}" Padding="8,3" Margin="0,0,6,4"/>
-          <Button x:Name="DrawerTimeout" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding !Complete}" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="{Binding TimeoutTip}"/>
+          <Button x:Name="DrawerTimeout" Content="{Binding TimeoutButtonText}" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding !Complete}" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="{Binding TimeoutTip}"/>
           <TextBlock x:Name="DrawerControlsNote" Text="Close for the shouts and speeds" Classes="muted" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,4" IsVisible="{Binding !Complete}"/>
         </WrapPanel>
         <TextBlock x:Name="LogHeadline" DockPanel.Dock="Top" Text="{Binding Headline}" Classes="muted" Margin="4,0,4,6" TextWrapping="Wrap"/>
