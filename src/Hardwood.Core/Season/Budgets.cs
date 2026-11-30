@@ -45,6 +45,56 @@ public static class Budgets
     /// <summary>Base revenue of a league's average club: the NABL, or an overseas league by its wage scale.</summary>
     public static long LeagueRevenue(double salaryScale) => salaryScale >= 0.999 ? NablRevenue : (long)(NablRevenue * salaryScale * OverseasFactor);
 
+    /// <summary>H151 (run 266): the share of its budget a league's typical club spends on wages, which a league's market is set to.</summary>
+    public const double TargetWageUse = 0.80;
+
+    /// <summary>
+    /// H151 (run 266, seen 9×): a league's market, from what its players actually cost. A league's revenue came from its wage
+    /// scale alone, while its players' wages follow their ability, so a league weaker than its scale assumed paid half its budget
+    /// (seed 31, day one: tiers 4 and 5 spent a median 46–47% of budget, 42 of 64 clubs under half; Poland, the Benelux and the
+    /// Baltics 46–48%; Spain 90%). Each league's market is now scaled down, never up, so its middle club spends about
+    /// <see cref="TargetWageUse"/> of its budget, from that club's payroll against its owner's share of the scale's revenue (not
+    /// against last season's budget, so it can't ratchet). The NBA (scale 1) is unchanged; a league of fewer than 4 clubs too.
+    /// </summary>
+    public static double MarketFactor(IReadOnlyList<Team> clubs, double salaryScale)
+    {
+        if (salaryScale >= 0.999 || clubs.Count < 4) return 1;
+        double lr = LeagueRevenue(salaryScale);
+        var use = clubs.Select(t => ContractMarket.Payroll(t) / (lr * WageShare(t.Owner))).OrderBy(x => x).ToList();
+        double median = use.Count % 2 == 1 ? use[use.Count / 2] : (use[use.Count / 2 - 1] + use[use.Count / 2]) / 2;
+        return Math.Clamp(median / TargetWageUse, MinMarketFactor, 1.0);
+    }
+    /// <summary>The lowest a league's market goes against its wage scale's (H151).</summary>
+    public const double MinMarketFactor = 0.4;
+
+    /// <summary>
+    /// H151 (run 266): the end of the summer re-reads a league's market from the squads it signed. <see cref="MarketFactor"/>
+    /// sets next season's money at the summer's start, from the squads that ended the season, but the summer's moves cheapen the
+    /// US lower tiers (their best players go up, cheaper ones come in): seed 31's tier 4 went from a median 75% of budget in May
+    /// to 51% on opening night. When a league's middle club spends under <see cref="TargetWageUse"/> of its budget, each club's
+    /// revenue and wage budget come down by that ratio (never below its payroll, and never more than half in one summer), so the
+    /// money a club is said to have matches what its league's players cost. Clubs in <paramref name="skip"/> (yours) keep the
+    /// budget their owner gave at the summer's start: you may have planned to spend it. No random numbers.
+    /// </summary>
+    public static void SettleMarket(IReadOnlyList<Team> clubs, double salaryScale, ISet<int> skip)
+    {
+        if (salaryScale >= 0.999 || clubs.Count < 4) return;
+        var ready = clubs.Where(t => t.Money.Ready && t.Money.WageBudget > 0).ToList();
+        if (ready.Count < 4) return;
+        var use = ready.Select(t => ContractMarket.Payroll(t) / (double)t.Money.WageBudget).OrderBy(x => x).ToList();
+        double median = use.Count % 2 == 1 ? use[use.Count / 2] : (use[use.Count / 2 - 1] + use[use.Count / 2]) / 2;
+        if (median >= TargetWageUse) return;
+        double k = Math.Max(median / TargetWageUse, 0.5);
+        foreach (var t in ready)
+        {
+            if (skip.Contains(t.Id)) continue;
+            var m = t.Money;
+            long floor = (long)Math.Ceiling(ContractMarket.Payroll(t) * 1.04 / 100_000.0) * 100_000;
+            m.Revenue = Math.Max(Round(m.Revenue * k), 100_000);
+            m.WageBudget = Math.Max(Round(m.WageBudget * k), floor);
+        }
+    }
+
     /// <summary>A season's revenue: league market × (fan base, arena size against the league's typical arena, last season's record).</summary>
     public static long Revenue(Team t, long leagueRevenue, double typicalArena, double lastWinPct)
     {
@@ -64,7 +114,7 @@ public static class Budgets
     {
         if (clubs.Count == 0) return;
         double typical = clubs.Average(t => (double)t.ArenaCapacity);
-        long lr = LeagueRevenue(salaryScale);
+        long lr = (long)(LeagueRevenue(salaryScale) * MarketFactor(clubs, salaryScale));
         foreach (var t in clubs)
         {
             var m = t.Money;
@@ -96,7 +146,7 @@ public static class Budgets
     {
         if (clubs.Count == 0) return;
         double typical = clubs.Average(t => (double)t.ArenaCapacity);
-        long lr = LeagueRevenue(salaryScale);
+        long lr = (long)(LeagueRevenue(salaryScale) * MarketFactor(clubs, salaryScale));
         foreach (var t in clubs)
         {
             var m = t.Money;

@@ -1370,6 +1370,10 @@ public sealed class GameWorld
                     + (DelegateSignings ? "" : " Who handles the summer signings is on the Staff page (Delegate).")));
             }
         }
+        // H151 (run 266): once the summer's moves are done, each league's money is set to what its squads cost (not yours).
+        var keep = new HashSet<int>(new[] { ManagedClubId, HumanClubId }.OfType<int>());
+        foreach (var comp in Competitions.Where(c => c.Clubs.Count > 0 && c.Profile.Kind == CompetitionKind.Domestic))
+            Budgets.SettleMarket(comp.Clubs, comp.Profile.SalaryScale, keep);
         RetireFadingStars(freeAgents, date);
         Nabl.NextPlayerId = gen.NextId;
         College?.StartSeason(newYear, _rng);
