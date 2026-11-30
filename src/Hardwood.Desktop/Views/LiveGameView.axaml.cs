@@ -166,6 +166,9 @@ public partial class LiveGameView : UserControl
         bool stepAside = drawerOpen && (compact || StepAside(w));
         bool showLeft = !stepAside && !deskUp;
         if (LeftStack.IsVisible != showLeft) LeftStack.IsVisible = showLeft;
+        // H289 (run 270): while the controls step aside for the drawer, the drawer carries them (the desk has its own).
+        bool drawerControls = DrawerCarriesControls(stepAside, deskUp);
+        if (DrawerControls.IsVisible != drawerControls) DrawerControls.IsVisible = drawerControls;
         double bottom = Math.Max(BottomBar, CommentaryBar.Bounds.Height) + 8;
         // The break sits beside the controls' column when there's room for the desk there, else under it.
         bool beside = !deskUp && w - CornerWidth - 36 >= MinBreakWidth;
@@ -194,6 +197,10 @@ public partial class LiveGameView : UserControl
         double card = Math.Max(120, h - top - bottom - 16);
         if (Math.Abs(BreakCard.MaxHeight - card) > 1) BreakCard.MaxHeight = card;
     }
+
+    /// <summary>H289 (run 270): the open drawer shows the game's controls when the controls' column has stepped aside for
+    /// it, unless the HSN desk is up (it carries Play on and Continue itself).</summary>
+    public static bool DrawerCarriesControls(bool stepAside, bool deskUp) => stepAside && !deskUp;
 
     /// <summary>The desk's width for the height it may take: its 16:9 stage over about 130 px of controls (as run 143 sized it).</summary>
     public static double DeskWidthFor(double height) => Math.Clamp((height - 150) * 16 / 9, 300, 760);

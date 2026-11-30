@@ -164,6 +164,21 @@
           <TextBlock Text="{Binding DrawerTitle}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
           <Button Grid.Column="1" Content="Close" Command="{Binding CloseDrawerCommand}" Padding="10,3"/>
         </Grid>
+        <!-- H289 (run 270): on a narrow page the controls' column steps aside for an open drawer, so the drawer carries the
+             game's own controls (play or pause, sim to end, a timeout, stop at breaks, Continue at the final) and nothing waits on Close. -->
+        <WrapPanel x:Name="DrawerControls" DockPanel.Dock="Top" Margin="4,0,0,6" IsVisible="False">
+          <Button x:Name="DrawerPlay" Classes="primary" Command="{Binding PlayPauseCommand}" IsVisible="{Binding !Complete}" MinWidth="80" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="Play or pause (Space)">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:Icon Kind="{Binding PlayPauseIcon}" Width="14" Height="14" Foreground="#111"/>
+              <TextBlock Text="{Binding PlayPauseText}"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="DrawerContinue" Classes="primary" Content="Continue" Command="{Binding ContinueCommand}" IsVisible="{Binding Complete}" MinWidth="100" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="Record the result and move on"/>
+          <Button x:Name="DrawerSim" Content="Sim to end" Command="{Binding SimToEndCommand}" IsVisible="{Binding !Complete}" Padding="8,3" Margin="0,0,6,4"/>
+          <Button x:Name="DrawerTimeout" Content="{Binding TimeoutButtonText}" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding !Complete}" Padding="8,3" Margin="0,0,6,4" ToolTip.Tip="{Binding TimeoutTip}"/>
+          <CheckBox x:Name="DrawerBreaks" Content="Stop at breaks" IsChecked="{Binding PauseAtBreaks}" IsVisible="{Binding !Complete}" Foreground="White" Margin="0,0,10,4" VerticalAlignment="Center" ToolTip.Tip="Pause at the end of each period for the break card"/>
+          <TextBlock x:Name="DrawerControlsNote" Text="Close for the shouts and speeds" Classes="muted" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,4" IsVisible="{Binding !Complete}"/>
+        </WrapPanel>
         <TextBlock x:Name="LogHeadline" DockPanel.Dock="Top" Text="{Binding Headline}" Classes="muted" Margin="4,0,4,6" TextWrapping="Wrap"/>
         <Panel>
       <Border x:Name="LogPanel" Padding="4" IsVisible="{Binding DrawerLog}">
