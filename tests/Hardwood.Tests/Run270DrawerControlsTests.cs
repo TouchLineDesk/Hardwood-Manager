@@ -108,6 +108,10 @@ public class Run270DrawerControlsTests
                 InReach("DrawerPlay", $"drawer {d}");
                 InReach("DrawerSim", $"drawer {d}");
                 Assert.True(view.FindControl<Button>("DrawerTimeout")!.IsEffectivelyVisible);
+                // The bug finder's mid-game check: the break setting is in reach too, and it is the same setting.
+                var breaks = view.FindControl<CheckBox>("DrawerBreaks")!;
+                Assert.True(breaks.IsEffectivelyVisible);
+                Assert.Equal(page.PauseAtBreaks, breaks.IsChecked);
                 if (d is 1 or 3) Shot($"130pct-drawer-{d}");
             }
             Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString()));
