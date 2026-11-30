@@ -1163,6 +1163,33 @@ public sealed class GameWorld
         return (long)Math.Round(market * best * ContractMarket.HomePremium / 10_000) * 10_000;
     }
 
+    /// <summary>
+    /// K51 (run 273, the fringe-veteran half; #932 "prices follow ability everywhere"): what a free agent good enough for a
+    /// higher tier of the USA pyramid asks to drop to a club in <paramref name="buyer"/>'s tier: the share of that tier's wage
+    /// for his level that the top league's summer ramp uses (<see cref="ContractMarket.TopLeagueShare"/>: nothing 5 under the
+    /// tier's average player, rising to <see cref="ContractMarket.OptionShare"/> at it), from the best-paying tier above. Hunt
+    /// 43: Kansas City (tier 5) was told "These 24 would come" with Caris LeVert (CA 106, 32) at $320K × 2, Kris Dunn at
+    /// $100K and Max Strus at $120K: NBA veterans just under run 265's −5 foot (#1324) were priced at tier 5's own scale,
+    /// though the G League would pay them several times that. (0, null) outside the pyramid or when no tier above wants him.
+    /// No random number is read.
+    /// </summary>
+    public (long Floor, string? League) LadderFloor(Player p, CompetitionProfile buyer, DateOnly on)
+    {
+        if (!UsaPyramid.IsPyramid(buyer.Key)) return (0, null);
+        long market = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), Finance.HardCapDefault);
+        long best = 0; string? league = null;
+        foreach (var c in Competitions)
+        {
+            if (c.Profile.Kind != CompetitionKind.Domestic || c.Clubs.Count == 0 || !UsaPyramid.IsPyramid(c.Key)
+                || c.Profile.SalaryScale <= buyer.SalaryScale || !Levels.TryGetValue(c.Key, out var level)) continue;
+            double share = ContractMarket.TopLeagueShare(p.CurrentAbility, level);
+            if (share <= 0) continue;
+            long floor = (long)Math.Round(market * c.Profile.SalaryScale * share / 10_000) * 10_000;
+            if (floor > best) { best = floor; league = c.Profile.Name; }
+        }
+        return (best, best > 0 ? league : null);
+    }
+
     /// <summary>The USA pyramid's leagues below the top one, by level and wage scale (kept with <see cref="Options"/>'s stamp).</summary>
     public IReadOnlyList<(double Level, double Scale)> PyramidTiers()
     {

@@ -147,7 +147,14 @@ public sealed partial class GameSession
     /// relegation cut (<see cref="MyRelegationFloor"/>).
     public long MyAskingFloor(Player p) => InCollege ? 0
         : InNabl ? MyRelegationFloor(p)
-        : Math.Max(League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate), MyHomeFloor(p));
+        : Math.Max(Math.Max(League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate), MyHomeFloor(p)),
+                   MyLadderFloor(p).Floor);
+
+    /// <summary>K51 (run 273): what a player good enough for a higher US tier asks to drop to your club in the pyramid
+    /// (<see cref="GameWorld.LadderFloor"/>); (0, null) outside it, or for your own player (he chose to be here, as with
+    /// <see cref="MyHomeFloor"/>; your own expiring players renew on the usual floor, #1325).</summary>
+    public (long Floor, string? League) MyLadderFloor(Player p) =>
+        InNabl || InCollege || HumanLeague is not { } hl || p.TeamId == HumanTeam.Id ? (0, null) : World.LadderFloor(p, hl.Profile, ContractDate);
 
     /// <summary>
     /// Run 255 (H129/K47): what a player asks of your top-league club in a summer it is going down: the floor he'd ask of a
@@ -204,6 +211,9 @@ public sealed partial class GameSession
             return $"{p.Name} knows {HumanTeam.TheFullName} are going down: the relegation clause would cut his deal to the {o.League}'s scale at the end of the summer, so he asks at least {Budgets.Money(floor)} a year (about {Budgets.Money((long)(floor * o.Keep))} once cut).";
         if (MyHomeFloor(p) is > 0 and var home && home >= floor && home > World.AskingFloor(p, ContractDate))
             return $"{p.Name} would rather play on at home in the USA, where the lower leagues still carry a name: to move abroad he asks at least {Budgets.Money(floor)} a year.";
+        // K51 (run 273): a veteran good enough for a higher US tier asks what it would pay him.
+        if (MyLadderFloor(p) is { Floor: > 0 and var ladder, League: { } above } && ladder >= floor)
+            return $"{p.Name} is good enough to play in the {above}, so he asks at least {Budgets.Money(floor)} a year to drop to the {HumanLeague!.Profile.Name}.";
         if (floor > World.AskingFloor(p, ContractDate))
             // Run 265 (review): the ramp's low end is the NBA's bench. Run 271 (H282): outside the top league a free agent at its
             // level or above won't talk at all while its market is open (WaitsForTopOffers), so there only the bench's line shows.
