@@ -1051,7 +1051,8 @@ public static class UsaPyramid
             void Sign(Player p, long salary, int? years = null)
             {
                 top.FreeAgents.Remove(p);
-                p.Contract = new Contract { Years = years ?? Season.ContractMarket.ContractLength(p, on, rng), Salary = salary, StartSeason = on.Year };
+                int length = Season.ContractMarket.ContractLength(p, on, rng); // drawn even for a one-year fill, so the stream is unchanged (run 272 review)
+                p.Contract = new Contract { Years = years ?? length, Salary = salary, StartSeason = on.Year };
                 p.TeamId = t.Id; p.DraftRightsTeamId = null;
                 t.Roster.Add(p); signed.Add(p);
             }
