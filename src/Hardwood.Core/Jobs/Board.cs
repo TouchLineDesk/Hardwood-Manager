@@ -939,7 +939,7 @@ public static class Board
     }
 
     public static SeasonJudgement Judge(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, bool relegated = false, bool goingUp = false,
-        int seed = 0, int madnessRound = -1, double? lastSeasonPct = null)
+        int seed = 0, int madnessRound = -1, double? lastSeasonPct = null, bool midSeasonHire = false)
     {
         // College goals sit on a shorter ladder (in the field, Sweet 16, Final Four, title): a 1-seed set "win it all" who
         // goes out in the round of 32 is three steps short, not four (the college-strong critic career, C2).
@@ -961,7 +961,8 @@ public static class Board
         // never a goal met (a 25-57 relegated season read "the owner is satisfied").
         // H70 (run 268): the pros' "show progress" is judged as college's is: a losing season well short of the target hasn't
         // shown any, unless it clearly beat last season.
-        if (NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
+        // The review of #338: a coach hired mid-season inherited most of the record, so it isn't his progress to judge.
+        if (!midSeasonHire && NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
         if (e.Survive) diff = relegated ? -1 : achieved >= SeasonGoal.Playoffs ? 1 : 0;
         else if (relegated) diff = Math.Min(diff, -1);
         // H70: going up is the season a lower-tier owner wants most, so it beats any goal (the Kings went up at 50-12 and read
@@ -982,7 +983,8 @@ public static class Board
         double impatience = (1.3 - team.Owner.Patience / 40.0) * (ctx.Grassroots ? 0.6 : 1);
         // H70 (run 268): last season's share here, read before this review overwrites it (a new job starts with none).
         double? lastPct = job.LastSeasonPct;
-        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct);
+        bool midSeasonHire = job.HiredSeason == season && job.HiredWins is not null;
+        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
@@ -1030,7 +1032,7 @@ public static class Board
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0) delta = Math.Max(delta, -8);
         // H70 (run 268): a pro "show progress" season that counts as progress only because it was a win short (or beat last
         // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
-        bool shortProgress = !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
+        bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
         if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
         string goalText = e.Survive ? (e.SurviveNote is { } note ? $"stay up ({note})" : "stay up") : LowerFirst(Describe(e.Goal, ctx));
         string result = DescribeResult(achieved, ctx, relegated, wonDivision, madnessRound, up);
@@ -1195,7 +1197,7 @@ public static class Board
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins ? $"{owner} is satisfied with the progress, though {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
             // H70 (run 268): a pro "develop" season a win short is progress, and the verdict names the target it missed.
             : diff == 0 && !relegated && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && wins < e.TargetWins
-                ? $"{owner} is satisfied with the progress{(lastPct is { } gp && (int)Math.Round(wins - gp * (wins + losses)) is var gain && gain >= ProgressGainWins ? $" ({gain} more wins than last season)" : "")}, though {TargetPhrase(wins, losses, e.TargetWins)}."
+                ? $"{owner} is satisfied with the progress{(lastPct is { } gp && wins - gp * (wins + losses) is var gainRaw && gainRaw >= ProgressGainWins && (int)Math.Floor(gainRaw) is var gain ? $" ({gain} more wins than last season)" : "")}, though {TargetPhrase(wins, losses, e.TargetWins)}."
             : diff == 0 && !relegated ? $"{owner} is satisfied."
             // H70: the verdict follows the whole season, so a record well past the target isn't met with "expected more".
             : relegated && wins > losses ? $"{owner} is disappointed: a winning record wasn't enough to stay up, last in the division. Board confidence: {job.Confidence:0}/100."

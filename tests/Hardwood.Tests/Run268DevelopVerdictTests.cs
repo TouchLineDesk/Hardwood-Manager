@@ -103,6 +103,18 @@ public class Run268DevelopVerdictTests
     }
 
     [Fact]
+    public void A_coach_hired_mid_season_is_not_judged_on_progress_he_inherited()
+    {
+        // The review of #338: hired at 4-40, he went 10-8; the season ended 14-48 against 17.
+        var (ctx, team) = Tier5();
+        int games = ctx.SeasonGames, target = 17 * games / 62, w = 14 * games / 62;
+        var job = DevelopJob(ctx, team, target);
+        job.HiredSeason = 2027; job.HiredWins = 4; job.HiredLosses = 40;
+        var (_, body, _) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, w, games - w, None, new DateOnly(2028, 5, 3), 2027);
+        Assert.DoesNotContain("wanted to see progress", body);
+    }
+
+    [Fact]
     public void College_and_survival_goals_are_unchanged_by_the_pro_rule()
     {
         var (ctx, team) = Tier5();
