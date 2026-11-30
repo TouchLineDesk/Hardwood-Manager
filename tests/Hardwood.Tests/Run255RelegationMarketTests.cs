@@ -44,7 +44,9 @@ public class Run255RelegationMarketTests
 
         // Free agents who'd ask a floor of a club in the league below ask it after the cut, capped at their max deal.
         int stars = 0, roles = 0;
-        foreach (var p in s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(60))
+        // Run 265: the summer floor now starts at the top league's bench players (5 under its average), so the best 60 free
+        // agents all ask one; the best 150 reach the role players below.
+        foreach (var p in s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(150))
         {
             long below = s.World.SummerAskingFloor(p, s.Offseason!.Date);
             long ask = s.PeekDemand(p).Wage;
@@ -64,7 +66,7 @@ public class Run255RelegationMarketTests
         }
         _out.WriteLine($"stars {stars}, role players {roles}");
         Assert.True(stars > 0);
-        Assert.True(roles > 0);
+        Assert.True(roles >= 20, $"the sample still reaches the role players below the floor ({roles})");
 
         // Review: your sporting director meets the same asks (the computer's free agency with your club in it).
         var floors = s.League.FreeAgents.ToDictionary(p => p.Id, p => s.MyRelegationFloor(p));

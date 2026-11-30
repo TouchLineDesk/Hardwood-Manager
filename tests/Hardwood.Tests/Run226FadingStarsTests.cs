@@ -31,7 +31,7 @@ public class Run226FadingStarsTests
         long market = ContractMarket.MarketSalary(140, 34, Finance.HardCapDefault);
         Assert.Equal((long)Math.Round(market * 0.75 / 10_000) * 10_000, ContractMarket.TopLeagueFloor(Make(1, 140, 34), On, 105));
         Assert.True(ContractMarket.TopLeagueFloor(Make(1, 140, 34), On, 105) > 10_000_000);
-        Assert.Equal(0, ContractMarket.TopLeagueFloor(Make(2, 114, 28), On, 105));   // not quite a top-league player
+        Assert.Equal(0, ContractMarket.TopLeagueFloor(Make(2, 99, 28), On, 105));   // a fringe player, 6 under the top league's average (run 265: the floor ramps from 5 under)
         Assert.Equal(0, ContractMarket.TopLeagueFloor(Make(3, 140, 28), On, 0));      // no top league known
         // Run 110's star rule prices a CA-140 player by tier 4 (he isn't 40 above the top league's or the G League's level):
         // under $1M, the gap this slice closes.
