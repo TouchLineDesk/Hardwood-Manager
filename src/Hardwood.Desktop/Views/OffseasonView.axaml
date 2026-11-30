@@ -15,6 +15,8 @@
         <TextBlock Text="{Binding RelegationText}" Classes="bad" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="How it works" Classes="muted" TextDecorations="Underline" Margin="10,0,0,0" VerticalAlignment="Center"/>
       </Grid>
+      <!-- H267's review (run 262): why "Start new season" won't go ahead yet, on the page itself. -->
+      <TextBlock x:Name="SeasonHoldLine" Text="{Binding SeasonHoldText}" Classes="bad" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SeasonHoldText}" IsVisible="{Binding HasSeasonHold}"/>
       <TextBlock Text="{Binding Status}" Classes="accent"/>
       <!-- Run 67 (review #13 rank 6, Danny's #464): the summer boards as player cards; the full tables one click away. -->
       <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" Margin="0,4,0,0" IsVisible="{Binding InOffseason}" ToolTip.Tip="Player cards, or the full tables with every rating"/>
@@ -22,9 +24,9 @@
 
     <Grid ColumnDefinitions="3*,2*" IsVisible="{Binding InOffseason}">
       <TabControl SelectedIndex="{Binding Tab}" Grid.ColumnSpan="{Binding TabSpan}">
-        <TabItem Header="Contracts up" IsEnabled="{Binding ShowContracts}" IsVisible="{Binding ShowTalk}">
+        <TabItem Header="Contracts up" IsEnabled="{Binding ContractsTabOpen}" IsVisible="{Binding ShowTalk}">
           <Panel>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowCards}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowExpiringCards}">
             <ItemsControl x:Name="ExpiringCards" ItemsSource="{Binding Expiring}" VerticalAlignment="Top">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -72,7 +74,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
-          <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowTable}">
+          <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowExpiringTable}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64"/>
@@ -84,9 +86,16 @@
               <DataGridTextColumn Header="" Binding="{Binding Fits}" Width="100"/>
             </DataGrid.Columns>
           </DataGrid>
+          <!-- H267 (run 262): an empty Contracts up says the decisions are made and where to go next. -->
+          <Border x:Name="ContractsDonePanel" Classes="panel" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="560" Margin="0,6,0,0" IsVisible="{Binding HasContractsDone}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ContractsDoneText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+              <Button x:Name="GoToFreeAgentsButton" Classes="primary" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}" HorizontalAlignment="Left"/>
+            </StackPanel>
+          </Border>
           </Panel>
         </TabItem>
-        <TabItem Header="Free agents" IsEnabled="{Binding ShowFreeAgency}" IsVisible="{Binding ShowTalk}">
+        <TabItem Header="Free agents" IsEnabled="{Binding ShowFreeAgency}" IsVisible="{Binding ShowTalk}" ToolTip.Tip="{Binding FreeAgentsTabTip}" ToolTip.ShowOnDisabled="True">
           <DockPanel>
           <!-- H263 (run 259): a full roster says so, with the way out. -->
             <Border x:Name="RosterFullBanner" DockPanel.Dock="Top" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding HasRosterFullNote}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
