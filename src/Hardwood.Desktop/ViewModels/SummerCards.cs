@@ -59,6 +59,15 @@ public static class SummerCards
             : ($"{Money(wage - Math.Max(0, room))} over budget", StandingRow.RelegationBrush,
                room > 0 ? $"You have {Money(room)} of wage budget; the owner won't let you go over it" : "You have no wage budget left; the owner won't let you go over it");
 
+    /// <summary>H280 (run 267): whether an ask is one the owner allows over the budget: the minimum deal, while the roster is
+    /// short of the league's minimum.</summary>
+    public static bool FillsAtMinimum(GameSession s, long wage) => s.MyRosterShort > 0 && wage <= s.MyMinimumDeal;
+
+    /// <summary>H280: the chip of a player who'd sign the minimum deal that fills a short roster.</summary>
+    public static (string Text, IBrush Brush, string Tip) MinimumFit(int shortBy, long minimum) =>
+        ("Fits: fills the roster", StandingRow.PlayoffBrush,
+         $"Your roster is {shortBy} short of the league's minimum. He asks the minimum deal ({Money(minimum)}), and a minimum deal that fills the roster always fits: the owner covers it.");
+
     /// <summary>H263: what a free place would get you with him: "Once you have room, his ask fits your budget ($1.10M to spare)."</summary>
     public static string FitOnceRoom(long wage, long room) =>
         wage <= room ? $"Once you have room, his ask fits your budget ({Money(room - wage)} to spare)."
@@ -83,12 +92,18 @@ public static class SummerCards
         bool rosterBlocked = why != null && s.RosterFull && s.CannotTalkWithRoom(p) == null;
         var fit = rosterBlocked ? ("Roster full", Grey, why + " " + FitOnceRoom(d.Wage, room))
             : why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
+        // H280 (run 267): while the roster is short of the league's minimum, a minimum deal fills it whatever the budget
+        // (GameSession.Offer), so a player asking the minimum fits even with no wage room. A held Spurs summer said "a minimum
+        // deal always fits" above 24 red $20M cards, with nobody shown who would take one.
+        bool fillsAtMinimum = why == null && d.Wage > room && FillsAtMinimum(s, d.Wage);
+        if (fillsAtMinimum) fit = MinimumFit(s.MyRosterShort, s.MyMinimumDeal);
         if (why == null && s.AskingFloorNote(p) is { } floor) fit = (fit.Item1, fit.Item2, floor + " " + fit.Item3);   // H61 (run 110)
         return new FreeAgentRow
         {
             Player = p, Age = p.Age(date), Knowledge = know, Ask = d, Graduate = graduate,
             FitText = fit.Item1, FitBrush = fit.Item2, FitTip = fit.Item3,
-            Reach = why != null && !rosterBlocked ? 2 : d.Wage <= room ? 0 : 1,
+            Reach = why != null && !rosterBlocked ? 2 : d.Wage <= room || fillsAtMinimum ? 0 : 1,
+            FillsAtMinimum = fillsAtMinimum,
             RosterBlocked = rosterBlocked,
         };
     }
@@ -114,9 +129,19 @@ public static class SummerCards
     }
 
     /// <summary>H242: what the cards are, for the note above them.</summary>
-    public static string CardsNote(IReadOnlyCollection<FreeAgentRow> cards, int all, long room)
+    public static string CardsNote(IReadOnlyCollection<FreeAgentRow> cards, int all, long room, int rosterShort = 0)
     {
         int fits = cards.Count(c => c.Reach == 0);
+        // H280 (run 267): a short roster says who'd fill it at the minimum, not "nobody asks within your wage room".
+        if (rosterShort > 0 && cards.Any(c => c.FillsAtMinimum))
+        {
+            string head = $"Your roster needs {rosterShort} more: a minimum deal that fills it always fits the budget. ";
+            if (all <= cards.Count && fits == cards.Count) return head + $"All {all} free agent{(all == 1 ? "" : "s")} would sign, best first.";
+            string how = cards.Where(c => c.Reach == 0).All(c => c.FillsAtMinimum) ? "for the minimum" : "within your budget or for the minimum";
+            return head + (fits == cards.Count
+                ? $"These {fits} would sign {how}, best first, of {all:N0}."
+                : $"The {fits} who'd sign {how} come first, best first; then the best of the rest of {all:N0}.");
+        }
         // H263 (run 259): a full roster says so first, with the way out (the button beside the note), and then what the
         // cards are: those who'd come and fit the budget once there's room, best first.
         if (cards.Count > 0 && cards.All(c => c.RosterBlocked || c.Reach == 2) && cards.Any(c => c.RosterBlocked))

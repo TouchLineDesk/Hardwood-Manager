@@ -112,6 +112,10 @@ public sealed partial class TalkViewModel : ViewModelBase
     private string Context(Player p)
     {
         var s = Session;
+        // H280 (run 267): a free agent asking the minimum while your roster is short signs whatever the budget (GameSession.Offer),
+        // so the panel says that instead of "leaves nothing for this deal ($2.3M short)".
+        if (!IsRenewal && !Signed && s.PeekDemand(p).Wage is var ask && ask > s.MyWageRoom && SummerCards.FillsAtMinimum(s, ask))
+            return $" Your roster is {s.MyRosterShort} short of the league's minimum, so a minimum deal ({M(s.MyMinimumDeal)}) that fills it always fits the budget: the owner covers it.";
         // Over budget reads as such, not as "$-1.1M to spend" (review #14, the bug finder).
         return BudgetLine(s.MySummerBudget, s.MyCommittedWages, s.MyReservedWages, s.MyRosterFillReserve, Signed)
             // H122 (run 122): the owner's stretch for his own young star, said where the budget is.
