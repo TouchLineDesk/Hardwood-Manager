@@ -57,6 +57,13 @@ public sealed partial class TransactionsViewModel : PageViewModel
     /// and 130% the talks panel waits for your pick, so the table has the width until then.</summary>
     [ObservableProperty] private bool _faUserPicked;
     private bool _autoPicking;
+
+    /// <summary>H280 (run 267): with the roster short of the minimum, the page's own pick is the first card who'd sign.</summary>
+    private PlayerRow? FirstToPick(GameSession s)
+    {
+        var fit = s.MyRosterShort > 0 ? FreeAgentCards.FirstOrDefault(c => c.Reach == 0)?.Player : null;
+        return (fit != null ? FreeAgents.FirstOrDefault(r => r.Player == fit) : null) ?? FreeAgents.FirstOrDefault();
+    }
     /// <summary>The free agent in talks. Kept apart from <see cref="SelectedFreeAgent"/>, which the table clears when
     /// the list is rebuilt (an offer refreshes the page twice: code review, run 67).</summary>
     private Player? _talkingTo;
@@ -145,9 +152,9 @@ public sealed partial class TransactionsViewModel : PageViewModel
         long room = s.MyWageRoom;
         // H242 (run 236): the cards lead with players who'd come and fit the room.
         // Read lazily (the review of #305): rows are built only until 24 who fit are found.
-        foreach (var r in SummerCards.WithinReach(FreeAgents.Take(room > 0 ? int.MaxValue : SummerCards.FreeAgentCount).Select(r => SummerCards.FreeAgent(s, r.Player, s.Today, false, room))))
+        foreach (var r in SummerCards.WithinReach(FreeAgents.Take(room > 0 || s.MyRosterShort > 0 ? int.MaxValue : SummerCards.FreeAgentCount).Select(r => SummerCards.FreeAgent(s, r.Player, s.Today, false, room))))
             FreeAgentCards.Add(r);
-        string cardsNote = SummerCards.CardsNote(FreeAgentCards, FreeAgents.Count, room);
+        string cardsNote = SummerCards.CardsNote(FreeAgentCards, FreeAgents.Count, room, s.MyRosterShort);
         RosterFullNote = s.RosterFullReason ?? "";   // H263 (run 259)
         // H18 (run 100): the man you're talking to from further down goes after the best, not ahead of them.
         bool extra = keep != null && !FreeAgentCards.Any(c => c.Player == keep) && s.League.FreeAgents.Contains(keep);
@@ -162,7 +169,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         if (again != null) SelectedFreeAgent = again;
         _rebuilding = false;
         // Nobody picked yet: the best free agent. The man you were talking to has signed: his answer stays up.
-        if (again == null && keep == null) { _autoPicking = true; try { SelectedFreeAgent = FreeAgents.FirstOrDefault(); } finally { _autoPicking = false; } }
+        if (again == null && keep == null) { _autoPicking = true; try { SelectedFreeAgent = FirstToPick(s); } finally { _autoPicking = false; } }
         else if (Talk.Player != keep) Talk.Show(keep);
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget is the page's, after a signing too
         long payroll = ContractMarket.Payroll(s.HumanTeam);

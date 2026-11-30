@@ -227,7 +227,10 @@ public class Run67SummerCardTests
             {
                 var low = off.FreeAgents[^1];
                 off.Talk.Show(low.Player); off.Refresh(); Settle();
-                Assert.Same(SummerCards.WithinReach(off.FreeAgents).First().Player, off.FreeAgentCards[0].Player);   // H242
+                // H242: the cards lead with the lowest reach. (H280, run 267: with this summer's short roster the minimum askers
+                // past the table's 250 are cards too, so the lead is no longer within the table's own order.)
+                Assert.Equal(off.FreeAgentCards.Take(off.FreeAgentCards.Count - 1).Min(c => c.Reach), off.FreeAgentCards[0].Reach);
+                if (s.MyRosterShort == 0) Assert.Same(SummerCards.WithinReach(off.FreeAgents).First().Player, off.FreeAgentCards[0].Player);
                 Assert.Same(low.Player, off.FreeAgentCards[^1].Player);
                 Assert.EndsWith($"{low.Player.Name}, whom you're talking to, is last.", off.FreeAgentNote);
             }

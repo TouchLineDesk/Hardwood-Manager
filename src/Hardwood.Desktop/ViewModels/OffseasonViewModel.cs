@@ -254,6 +254,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     {
         foreach (var r in Expiring) r.Picked = r.Player == Talk.Player;
         foreach (var r in FreeAgents) r.Picked = r.Player == Talk.Player;
+        // H280 (run 267): cards from past the table's 250 (the minimum askers a short roster can sign) are their own rows.
+        foreach (var r in FreeAgentCards) r.Picked = r.Player == Talk.Player;
     }
     /// <summary>The graduate on top of your board. Kept apart from <see cref="SelectedProspect"/>, which the table
     /// clears whenever the pool is rebuilt.</summary>
@@ -444,10 +446,11 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // 24 cards were all $20M+ stars aiming higher, against $0.8M to spend); the table keeps everyone by ability.
             // The review of #305: past the table's 250, the cheaper players are looked at too, until 24 who fit are found.
             // With no room nobody further down can fit either, so nothing more is built.
-            var beyond = (room > 0 ? s.League.FreeAgents : new List<Player>()).OrderByDescending(p => p.CurrentAbility).Skip(250)
-                .Select(p => SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
+            // H280 (run 267): a short roster can sign a minimum deal with no room, so the cheaper players are looked at then too.
+            var beyond = (room > 0 || s.MyRosterShort > 0 ? s.League.FreeAgents : new List<Player>()).OrderByDescending(p => p.CurrentAbility).Skip(250)
+                .Select(p => { var r = SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room); r.Picked = Talk.Player == p; return r; });
             foreach (var r in SummerCards.WithinReach(FreeAgents.Concat(beyond))) FreeAgentCards.Add(r);
-            string cardsNote = SummerCards.CardsNote(FreeAgentCards, s.League.FreeAgents.Count, room);
+            string cardsNote = SummerCards.CardsNote(FreeAgentCards, s.League.FreeAgents.Count, room, s.MyRosterShort);
             RosterFullNote = s.RosterFullReason ?? "";   // H263 (run 259)
             // Bid from the table on someone further down: his card is added after the best, not ahead of them (H18, run 100:
             // a CA 118 player you'd talked to sat first, before the 149s), and the note says why he's there.
@@ -467,7 +470,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
         if (Tab == FreeAgentsTab && !ShowFreeAgency) Tab = ShowDraft ? DraftTab : ContractsTab;
         if (Tab is DraftTab or DraftNightTab && !ShowDraft) Tab = 1;
         if (Talk.Player == null || (!s.MyExpiring.Contains(Talk.Player) && !s.League.FreeAgents.Contains(Talk.Player) && !Talk.Signed))
-            Talk.Show(Expiring.FirstOrDefault()?.Player ?? FreeAgents.FirstOrDefault()?.Player);
+            // H280 (run 267): with the roster short, the panel opens on the first card who'd sign (not Jimmy Butler's $20.69M ask).
+            Talk.Show(Expiring.FirstOrDefault()?.Player
+                ?? (s.MyRosterShort > 0 ? FreeAgentCards.FirstOrDefault(c => c.Reach == 0)?.Player : null)
+                ?? FreeAgents.FirstOrDefault()?.Player);
         // H28 (run 75): a renewal panel left open into free agency read "New deal for …" with Release for a player
         // who had already gone to the pool. When the summer moves on and he is no longer yours to renew, the panel
         // reopens on him as he now is: "Sign …" for a free agent, without Release. (A Release press keeps its answer.)
@@ -746,6 +752,8 @@ public sealed partial class FreeAgentRow : ObservableObject
     public int Reach { get; init; }
     /// <summary>H263 (run 259): he'd talk if your roster had a free place; it doesn't.</summary>
     public bool RosterBlocked { get; init; }
+    /// <summary>H280 (run 267): his ask is over your wage room, but it is the minimum deal that fills a short roster, which always fits.</summary>
+    public bool FillsAtMinimum { get; init; }
     public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, Knowledge);
     public string Name => Player.Name + (Graduate ? "  (graduate)" : "");
     public string Pos => PosText.Of(Player);

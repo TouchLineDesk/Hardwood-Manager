@@ -114,6 +114,18 @@ public sealed partial class GameSession
     /// <summary>H122: whether this renewal's wage fits the room the owner allows him (the budget, stretched for a young star).</summary>
     public bool CanKeep(Player p, long wage) => MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p);
 
+    /// <summary>H280 (run 267): the league's minimum deal for your club (the minimum salary at your league's wage level).</summary>
+    public long MyMinimumDeal => (long)(League.Finance.MinSalary * MySalaryScale);
+
+    /// <summary>H280 (the review of #337): the minimum deal as an offer can be typed: rounded up to $10K, as the talks panel sends
+    /// offers (a 0.14-scale league's $168,000 minimum goes in as $170,000, and must still count as the minimum).</summary>
+    public long MyMinimumOffer => (MyMinimumDeal + 9_999) / 10_000 * 10_000;
+
+    /// <summary>H280 (run 267): how many players your roster is short of the league's minimum (not counting players whose deals
+    /// are up); 0 out of work or in college. While it is short, a minimum deal fills it whatever the budget (<see cref="Offer"/>),
+    /// so the free-agent cards count a player asking the minimum as one who fits.</summary>
+    public int MyRosterShort => !Employed || InCollege ? 0 : Math.Max(0, MyRosterMin - HumanTeam.Roster.Count(x => !MyExpiring.Contains(x)));
+
     /// <summary>What's left for a new deal: the budget less committed wages, the summer's reserved seniors and the minimum deals
     /// the roster will still need.</summary>
     public long MyWageRoom => MySummerBudget - MyCommittedWages - MyReservedWages - MyRosterFillReserve;
@@ -343,7 +355,7 @@ public sealed partial class GameSession
         long budget = MySummerBudget + stretch;
         // Over the budget only for a minimum deal that fills the roster to the league's minimum (critic review #3:
         // renewals and minimum deals let the strong club creep over its budget every summer).
-        bool fillsRoster = wage <= (long)(League.Finance.MinSalary * MySalaryScale) && HumanTeam.Roster.Count(x => !MyExpiring.Contains(x)) < MyRosterMin;
+        bool fillsRoster = wage <= MyMinimumOffer && MyRosterShort > 0;
         long reserved = MyReservedWages;
         long fill = fillsRoster ? 0 : MyRosterFillReserve;
         if (MyCommittedWages + reserved + fill + wage > budget && !fillsRoster)
