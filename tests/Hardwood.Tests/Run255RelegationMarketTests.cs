@@ -66,7 +66,7 @@ public class Run255RelegationMarketTests
         }
         _out.WriteLine($"stars {stars}, role players {roles}");
         Assert.True(stars > 0);
-        Assert.True(roles > 0);
+        Assert.True(roles >= 20, $"the sample still reaches the role players below the floor ({roles})");
 
         // Review: your sporting director meets the same asks (the computer's free agency with your club in it).
         var floors = s.League.FreeAgents.ToDictionary(p => p.Id, p => s.MyRelegationFloor(p));

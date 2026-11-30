@@ -70,11 +70,11 @@ public static class ContractMarket
     /// Run 265 (H61, hunt 41): the floor no longer starts at a cliff. Every star still signing for pennies sat just under it:
     /// CJ McCollum (CA 119, top level 109.4) at Lietkabelis for $0.71M, Anthony Davis (123 / 113) for $1.44M, Duncan
     /// Robinson (124 / 115) for $0.88M, Aaron Gordon (123 / 116) at tier-4 Worcester for $0.37M: each above the top league's
-    /// average player, so a club there would take him. From just under the top league's level (<see cref="TopLeagueRampFrom"/>,
-    /// its bench players) the share rises in a straight line from <see cref="TopLeagueRampShare"/> of <see cref="OptionShare"/>
-    /// to all of it at <see cref="TopLeagueMargin"/>; further below he is a fringe player and signs abroad at the usual price.
-    /// (A first try started the ramp at the level itself: Jrue Holiday (113 at 113.4) still signed at tier 5 for $0.12M and
-    /// Luguentz Dort (115 at 115.4) in Lithuania for $0.82M.)
+    /// average player, so a club there would take him. The share now rises in a straight line from nothing at
+    /// <see cref="TopLeagueRampFrom"/> (5 under the top league's level: its bench players) to <see cref="OptionShare"/> at
+    /// <see cref="TopLeagueMargin"/>, with no step anywhere; further below he is a fringe player and signs abroad at the usual
+    /// price. (A first try started the ramp at the level itself: Jrue Holiday (113 at 113.4) still signed at tier 5 for $0.12M
+    /// and Luguentz Dort (115 at 115.4) in Lithuania for $0.82M.)
     public static long TopLeagueFloor(Player p, DateOnly on, double topLevel)
     {
         double share = TopLeagueShare(p.CurrentAbility, topLevel);
@@ -84,22 +84,18 @@ public static class ContractMarket
     }
 
     /// <summary>Run 265: the share of his top-league market a free agent of this ability asks of any other club while the top
-    /// league's market is open (0 below its level; <see cref="OptionShare"/> from <see cref="TopLeagueMargin"/> above).</summary>
+    /// league's market is open: 0 up to <see cref="TopLeagueRampFrom"/> from its level, rising in a straight line to
+    /// <see cref="OptionShare"/> at <see cref="TopLeagueMargin"/> above it.</summary>
     public static double TopLeagueShare(int ca, double topLevel)
     {
         if (topLevel <= 0) return 0;
-        double over = ca - topLevel;
-        if (over < TopLeagueRampFrom) return 0;
-        double t = Math.Clamp((over - TopLeagueRampFrom) / (TopLeagueMargin - TopLeagueRampFrom), 0, 1);
-        return OptionShare * (TopLeagueRampShare + (1 - TopLeagueRampShare) * t);
+        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (TopLeagueMargin - TopLeagueRampFrom), 0, 1);
+        return OptionShare * t;
     }
 
     /// <summary>Run 265: how far from the top league's mean ability (CA) a free agent starts to wait for its offers: a bench
     /// player there, 5 under its average.</summary>
     public const double TopLeagueRampFrom = -5;
-    /// <summary>Run 265: at <see cref="TopLeagueRampFrom"/>, the part of <see cref="OptionShare"/> he asks (half: about 37.5% of
-    /// his top-league market, still far beyond a small league's scale).</summary>
-    public const double TopLeagueRampShare = 0.5;
 
     /// <summary>H61 (run 247): from this age an American prefers the USA pyramid to a club abroad.</summary>
     public const int HomeAge = 30;
