@@ -135,7 +135,8 @@ public static class SummerCards
         // H280 (run 267): a short roster says who'd fill it at the minimum, not "nobody asks within your wage room".
         if (rosterShort > 0 && cards.Any(c => c.FillsAtMinimum))
         {
-            string head = $"Your roster needs {rosterShort} more: a minimum deal that fills it always fits the budget. ";
+            // The review of #337: only the places still short go over the budget, so the note says how many.
+            string head = $"Your roster needs {rosterShort} more: a minimum deal that fills {(rosterShort == 1 ? "that place" : "those places")} always fits the budget. ";
             if (all <= cards.Count && fits == cards.Count) return head + $"All {all} free agent{(all == 1 ? "" : "s")} would sign, best first.";
             string how = cards.Where(c => c.Reach == 0).All(c => c.FillsAtMinimum) ? "for the minimum" : "within your budget or for the minimum";
             return head + (fits == cards.Count

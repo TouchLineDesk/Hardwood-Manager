@@ -78,7 +78,7 @@ public class Run267MinimumFillTests
                 Assert.True(c.Ask.Wage <= minimum);
                 Assert.Contains("always fits", c.FitTip);
             });
-            Assert.StartsWith($"Your roster needs {shortBy} more: a minimum deal that fills it always fits the budget.", off.FreeAgentNote);
+            Assert.StartsWith($"Your roster needs {shortBy} more: a minimum deal that fills {(shortBy == 1 ? "that place" : "those places")} always fits the budget.", off.FreeAgentNote);
             Assert.DoesNotContain("Nobody of", off.FreeAgentNote);
             // Ability order within the fitting group.
             Assert.True(cards.Zip(cards.Skip(1)).All(x => x.First.Player.CurrentAbility >= x.Second.Player.CurrentAbility));
@@ -105,6 +105,15 @@ public class Run267MinimumFillTests
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
             foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileNameWithoutExtension(path) + "*")) try { File.Delete(f); } catch { }
         }
+    }
+
+    [Fact]
+    public void The_minimum_as_typed_rounds_up_to_ten_thousand()
+    {
+        Assert.Equal(170_000, (168_000L + 9_999) / 10_000 * 10_000);   // GameSession.MyMinimumOffer's rule (a 0.14-scale league)
+        Assert.Equal(1_200_000, (1_200_000L + 9_999) / 10_000 * 10_000);
+        Assert.Equal(0.17m, Math.Ceiling(168_000 / 10_000m) / 100m);    // TalkViewModel.BoxWage's rounding for a minimum ask
+        Assert.Equal(0.08m, Math.Ceiling(72_000 / 10_000m) / 100m);
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]

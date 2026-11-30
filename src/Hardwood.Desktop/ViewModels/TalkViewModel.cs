@@ -67,9 +67,15 @@ public sealed partial class TalkViewModel : ViewModelBase
             + (s.AskingFloorNote(p) is { } floor ? " " + floor : "")   // H61 (run 110): why a star asks more than your league pays
             + (s.ReleaseClauseNote(p) is { } clause ? " " + clause : "");   // K1 (run 111)
         RefreshBudget();
-        Wage = Math.Round((decimal)(d.Wage / 1e6), 2);
+        Wage = BoxWage(s, d.Wage);
         Years = d.Years;
     }
+
+    /// <summary>His ask as the wage box shows it ($M, two places). H280 (the review of #337): a minimum ask that fills a short
+    /// roster is rounded up, so a $168,000 minimum goes in as 0.17 and the deal still counts as the minimum (rounded to 0.17 or
+    /// down to 0.07 it was refused by the owner or met with "Close, but not there yet").</summary>
+    private static decimal BoxWage(GameSession s, long wage) =>
+        SummerCards.FillsAtMinimum(s, wage) ? Math.Ceiling(wage / 10_000m) / 100m : Math.Round((decimal)(wage / 1e6), 2);
 
     /// <summary>The panel's first sentence (his ask, why you can't talk, or the deal he signed) and whether the budget line follows.</summary>
     private string? _lead;
@@ -148,7 +154,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         {
             var d = Session.PeekDemand(p);
             Reply = $"Enter a wage and years first. His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}, so the boxes are back at his ask: press Make offer to offer that, or change it.";
-            if (Wage is not > 0) Wage = Math.Round((decimal)(d.Wage / 1e6), 2);
+            if (Wage is not > 0) Wage = BoxWage(Session, d.Wage);
             if (Years is not >= 1) Years = d.Years;
             return;
         }
