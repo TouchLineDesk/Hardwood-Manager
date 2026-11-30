@@ -378,13 +378,13 @@ public sealed partial class BoardViewModel : PageViewModel
         RefreshRivalCoaches();
         RefreshMyCareer();
         RefreshPlan();
-        ShowJobs = !s.Employed || HasVacancies;
+        ShowJobs = !s.Employed || HasVacancies || s.LosingSeasonJobsNote().Length > 0; // H281: the reason shows with no openings too
         JobsTitle = s.Employed ? "Your career: bigger jobs" : "Out of work: open jobs";
         JobsNote = s.Employed
-            ? $"These clubs changed coach and would be a step up from {s.HumanTeam.TheFullName}. Apply without leaving your job; if an offer comes and you accept it, you move at once and your history goes with you. Openings close when the new season starts."
+            ? (HasVacancies ? $"These clubs changed coach and would be a step up from {s.HumanTeam.TheFullName}. Apply without leaving your job; if an offer comes and you accept it, you move at once and your history goes with you. Openings close when the new season starts."
               + (s.InCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.CollegeToProReputation
-                  ? " Pro clubs hire college coaches with a record: titles and deep March runs build the reputation they look for." : "")
-              + (s.LosingSeasonJobsNote() is { Length: > 0 } lose ? " " + lose : "") // H281 (run 269)
+                  ? " Pro clubs hire college coaches with a record: titles and deep March runs build the reputation they look for." : "") + " " : "")
+              + s.LosingSeasonJobsNote() // H281 (run 269): the panel shows with no openings too, for this line
             // H220 (run 212): an empty list says so, rather than showing nothing under the title.
             : (HasVacancies ? "" : "No openings right now. Clubs post them when they change coach, and most come in the spring. ")
               + "Clubs that change coach post openings here. Apply, wait for a decision, then accept or decline an offer. Keep pressing Continue while you wait: the computer runs every team."

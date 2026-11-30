@@ -96,11 +96,10 @@ public sealed partial class GameSession
     /// <summary>H281: in work at a pro club, and the last season judged there was a losing one.</summary>
     public bool LosingSeasonInWork => Employed && !InCollege && Job.LastSeasonWinning == false;
 
-    /// <summary>H281: the Board's line for a coach in work after a losing season (empty otherwise).</summary>
-    public string LosingSeasonJobsNote() => !LosingSeasonInWork ? ""
-        : PyramidLevelOf(HumanTeam) == 1
-            ? "After a losing season, bigger clubs wait to see a winning one before they come for you."
-            : "After a losing season, NBA clubs and clubs two or more levels above yours won't consider you: a winning season or a promotion changes that.";
+    /// <summary>H281: the Board's line for a coach in work after a losing season (empty otherwise).
+    /// In the NBA nothing is above you, so there is no line (the review of PR #339).</summary>
+    public string LosingSeasonJobsNote() => !LosingSeasonInWork || PyramidLevelOf(HumanTeam) == 1 ? ""
+        : "After a losing season, NBA clubs and clubs two or more levels above yours won't consider you, and a club one level up is a longer shot: a winning season changes that.";
 
     /// <summary>H124 (run 254): a recently sacked low-reputation coach's chance at a top club at his own level.</summary>
     public const double SackedProTopClubFactor = 0.15;
@@ -322,6 +321,11 @@ public sealed partial class GameSession
     private void CareerApproaches(bool overachieved)
     {
         if (!Employed) return;
+        // H281 (review of PR #339): an opening posted to you before a losing season was judged isn't one you can have now:
+        // the club fills it (its held successor, else a name from the career path's own stream).
+        var closer = CareerRng(7);
+        foreach (var v in LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open").ToList())
+            if (FindTeam(v.TeamId) is { } shut && InWorkStepFactor(shut) == 0) { v.Status = "filled"; shut.CoachName = Successor(v, closer); }
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)

@@ -53,6 +53,7 @@ public class Run269StepUpOffersTests
         Assert.Contains("NBA clubs and clubs two or more levels above yours won't consider you", s.LosingSeasonJobsNote());
 
         // The opening isn't posted to you either: the club just hires.
+        Assert.True(s.IsStepUp(nba)); // so the refusal below is H281's, not the step-up rule's
         var open = typeof(GameSession).GetMethod("OpenWhileEmployed", BindingFlags.NonPublic | BindingFlags.Instance)!;
         Assert.False((bool)open.Invoke(s, new object[] { nba, "Pat Example" })!);
         Assert.DoesNotContain(s.LiveVacancies, v => v.TeamId == nba.Id);
@@ -73,13 +74,32 @@ public class Run269StepUpOffersTests
         var s = GameSession.NewGame(77, club.Id, null);
         s.Job.LastSeasonWinning = false;
         Assert.Equal(0, s.HireChanceFor(AtLevel(s, 1)));
-        // In the NBA nothing is above you; the note says only that bigger clubs wait.
+        // In the NBA nothing is above you: no line, and other NBA clubs weigh you as before.
         int nbaClub = probe.League.Teams.First().Id;
         var n = GameSession.NewGame(77, nbaClub, null);
         n.Job.LastSeasonWinning = false;
-        Assert.StartsWith("After a losing season, bigger clubs wait", n.LosingSeasonJobsNote());
+        Assert.Equal("", n.LosingSeasonJobsNote());
         var other = n.League.Teams.First(t => t != n.HumanTeam);
         Assert.Equal(Board.HireChance(n.Coach, n.ContextOf(other), other), n.HireChanceFor(other), 9);
+    }
+
+    [Fact]
+    public void An_opening_posted_before_a_losing_season_is_filled_at_the_review()
+    {
+        var s = TierFiveCareer();
+        var nba = AtLevel(s, 1); var four = AtLevel(s, 4);
+        var open = typeof(GameSession).GetMethod("OpenWhileEmployed", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        // Posted in March, while last season still counted as a winning one.
+        s.Job.LastSeasonWinning = true;
+        Assert.True((bool)open.Invoke(s, new object[] { nba, "Pat Example" })!);
+        Assert.True((bool)open.Invoke(s, new object[] { four, "Lee Example" })!);
+        // The review judges a losing season; then the approaches run.
+        s.Job.LastSeasonWinning = false;
+        typeof(GameSession).GetMethod("CareerApproaches", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(s, new object[] { true });
+        Assert.DoesNotContain(s.LiveVacancies, v => v.TeamId == nba.Id);
+        Assert.Equal("Pat Example", nba.CoachName);
+        Assert.Contains(s.LiveVacancies, v => v.TeamId == four.Id); // one level up stays, a longer shot
+        Assert.DoesNotContain(s.Inbox, m => m.Body.Contains(nba.FullName) && m.Category == "Board");
     }
 
     [Fact]
