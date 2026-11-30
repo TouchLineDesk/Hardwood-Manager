@@ -115,6 +115,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Graphics.LogoPackService.UseTeams(session.League.Teams.Concat(session.World.Clubs).Concat(session.World.College?.Programs ?? new List<Team>()));
         Portraits.PortraitService.Instance.Request(session);
         _pages.Clear();
+        _pagesFor = session.HumanTeam;
         Nav.Clear();
         foreach (var (name, icon, factory) in new (string, string, Func<PageViewModel>)[]
         {
@@ -306,9 +307,32 @@ public sealed partial class MainViewModel : ViewModelBase
         finally { IsBusy = false; RequestPortraits(); }
     }
 
+    /// <summary>The club the cached pages were built for (H274, run 264).</summary>
+    private Team? _pagesFor;
+
+    /// <summary>
+    /// H274 (run 264): a page is built once and kept, and some keep the club they were built for (the Roster's team and
+    /// its Team box of that league's clubs). After a new job the Roster opened on the old club ("Dallas Mavericks" on the
+    /// first day at Indiana). So when your club changes, the kept pages are dropped and built again for the new club.
+    /// The page you're on is rebuilt in place, except the Board, which is kept so its "You have a new job." line stays.
+    /// A player or team page you opened from a link stays open; Back from it goes Home (the old pages are gone).
+    /// </summary>
+    private void RebuildPagesForNewClub()
+    {
+        if (Session == null || ReferenceEquals(Session.HumanTeam, _pagesFor)) return;
+        _pagesFor = Session.HumanTeam;
+        string? here = CurrentPage is PageViewModel cp ? _pages.FirstOrDefault(kv => kv.Value == cp).Key : null;
+        var board = here == "Board" ? _pages["Board"] : null;
+        _pages.Clear();
+        _back.Clear();
+        if (board != null) _pages["Board"] = board;
+        else if (here != null && !InLiveGame) Navigate(here);
+    }
+
     public void AfterTick()
     {
         Controls.CollegeRank.RaiseChanged();
+        RebuildPagesForNewClub();
         // H52 (run 84): a page closed out of work isn't refreshed (Rotation's refresh wrote a chart to the old club), and
         // if you were on one when the sack came, you go to the Board page and its open jobs.
         foreach (var (name, p) in _pages) if (!IsClosed(name)) p.Refresh();

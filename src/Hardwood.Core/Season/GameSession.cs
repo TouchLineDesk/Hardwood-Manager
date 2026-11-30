@@ -1148,6 +1148,7 @@ public sealed partial class GameSession
         if (v == null) return "There's no offer from that club.";
         var team = FindTeam(teamId)!;
         bool moving = Employed;
+        LapseOtherOffers(team, Job.Vacancies.Where(x => x.Status == "offered" && x != v).Select(x => FindTeam(x.TeamId)).OfType<Team>().ToList());
         foreach (var other in Job.Vacancies.Where(x => x.Status is "open" or "applied" or "offered" && x != v))
         {
             other.Status = "filled";
@@ -1158,6 +1159,33 @@ public sealed partial class GameSession
         TakeJob(team);
         SaveNow();
         return null;
+    }
+
+    /// <summary>The suffix a lapsed offer's title carries (H277, run 264).</summary>
+    public const string LapsedSuffix = " · lapsed";
+
+    /// <summary>
+    /// H277 (run 264): taking a job ends the other offers, so their inbox messages say so instead of sitting under the
+    /// Welcome as live offers ("Job offer: Leuven Bears" the day after you took Portland City). Only the offers that were
+    /// still open now: an offer from an earlier job search keeps its words. The title keeps its "Job offer: " start.
+    /// </summary>
+    private void LapseOtherOffers(Team taken, IReadOnlyCollection<Team> lapsed)
+    {
+        var since = Today.AddDays(-30); // offers are answered within a week, a summer approach before the season starts
+        string note = $"Lapsed: you took the job at {taken.TheFullName} on {Today:MMM d, yyyy}.";
+        for (int i = 0; i < Inbox.Count; i++)
+        {
+            var m = Inbox[i];
+            if (m.Category != "Board" || m.Date < since || m.Title.EndsWith(LapsedSuffix)) continue;
+            bool single = lapsed.Any(t => m.Title == $"Job offer: {t.FullName}");
+            // A summer approach from several clubs is one message; it lapses when one of its clubs is still waiting.
+            bool several = m.Title.EndsWith(" job offers") && lapsed.Any(t => m.Body.Contains(t.TheFullName));
+            if (!single && !several) continue;
+            string body = several && m.Body.Contains(taken.TheFullName)
+                ? $"You took the job at {taken.TheFullName} on {Today:MMM d, yyyy}; the other offers lapsed.\n\n{m.Body}"
+                : $"{note}\n\n{m.Body}";
+            Inbox[i] = new InboxMessage { Id = m.Id, Date = m.Date, Title = m.Title + LapsedSuffix, Body = body, Category = m.Category, Read = true };
+        }
     }
 
     public void DeclineOffer(int teamId)
