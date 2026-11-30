@@ -221,7 +221,10 @@ public class CharacterizationTests
         // abroad plays its first month with different home sides.
         // Run 245 (the ABA League's 18, VTB's 2026-27 clubs, Stade Malien): re-pinned (was E630DFC0CB9898B4). Eight more clubs
         // and the ABA's Saturday-and-Monday rounds move the first month's quick results on the shared stream.
-        Pin("career seed 2026, 30 days, no saves", "134BD393ADAFF939", Session(s)); // run 252 (H254): pairings split home and away (was B4CE642EA546E2D3, run 245)
+        // Run 252 (H254): pairings split home and away (was B4CE642EA546E2D3, run 245).
+        // Run 266 (H151): re-pinned (was 134BD393ADAFF939). Each league abroad and below the NBA is given money its players cost, so
+        // the day-one banks abroad (a share of revenue) are smaller. With the banks taken out the first month is line for line the same.
+        Pin("career seed 2026, 30 days, no saves", "F598FA36DAA6B610", Session(s));
     }
 
     [Fact]

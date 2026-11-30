@@ -32,7 +32,8 @@ public class MyBidsTests
         {
             var path = Path.Combine(dir, "career.hwsave");
             var s = SummerSession(path);
-            var targets = s.Market().Where(x => !s.League.Teams.Contains(x.club) && x.player.Contract is { Years: >= 1 } && s.WontCome(x.player) == null && s.AskingPrice(x.player) <= 20_000_000)
+            var targets = s.Market().Where(x => !s.League.Teams.Contains(x.club) && x.player.Contract is { Years: >= 1 } && s.WontCome(x.player) == null && s.AskingPrice(x.player) <= 20_000_000
+                    && s.DemandOf(x.player).Wage <= s.MyWageRoom) // run 266: terms the owner sanctions (the summer budget, not WageBudget)
                 .OrderByDescending(x => x.player.CurrentAbility).Take(3).ToList();
             Assert.True(targets.Count == 3, $"{s.Market().Count()} on the market, {s.Market().Count(x => s.WontCome(x.player) == null)} would come");
             var (a, _) = targets[0]; var (b, _) = targets[1]; var (c, clubC) = targets[2];
@@ -80,7 +81,8 @@ public class MyBidsTests
             // Agreeing his terms turns the row to Signed, with his wage.
             var pc = l.Market().First(x => x.player.Id == c.Id).player;
             var d = l.DemandOf(pc);
-            Assert.True(l.Offer(pc, d.Wage, d.Years).Accepted);
+            var reply = l.Offer(pc, d.Wage, d.Years);
+            Assert.True(reply.Accepted, $"{pc.Name} CA {pc.CurrentAbility}: {d.Wage} x {d.Years}: {reply.Text}");
             var signed = l.BidsToShow().Single(x => x.PlayerId == c.Id);
             Assert.Equal(MyBidStatus.Signed, signed.Status);
             Assert.Equal(d.Wage, signed.Wage);
