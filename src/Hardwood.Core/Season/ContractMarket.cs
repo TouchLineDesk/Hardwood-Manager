@@ -196,6 +196,26 @@ public static class ContractMarket
 
     public static long Payroll(Team t) => t.Roster.Sum(p => p.Contract?.Salary ?? 0);
 
+    /// <summary>
+    /// H288 (run 272): a free agent who'd take a minimum deal: his market asks at most twice the minimum, the same line
+    /// <c>Offseason.SigningOption</c> uses for its minimum route.
+    /// </summary>
+    public static bool TakesMinimum(Player p, DateOnly on, Finance fin)
+        => MarketSalary(p.CurrentAbility, p.Age(on), fin) <= fin.MinSalary * 2;
+
+    /// <summary>
+    /// H288 (run 272): the order in which a club short of the roster minimum fills it with minimum deals. Players who'd take
+    /// the minimum come first, best first; then, only if they run out, the rest from the cheapest ask up, so a star is the
+    /// last name on the list, never the first. Before, the fills took the best free agents by ability, and Cooper Flagg
+    /// (CA 170) signed for a promoted club at $1.2M × 3.
+    /// </summary>
+    public static List<Player> MinimumFillOrder(IEnumerable<Player> pool, DateOnly on, Finance fin)
+        => pool.Select(p => (p, ask: MarketSalary(p.CurrentAbility, p.Age(on), fin)))
+            .OrderBy(x => x.ask <= fin.MinSalary * 2 ? 0 : 1)
+            .ThenBy(x => x.ask <= fin.MinSalary * 2 ? -Value(x.p, on) : x.ask)
+            .ThenBy(x => x.p.Id)
+            .Select(x => x.p).ToList();
+
     public static int ContractLength(Player p, DateOnly on, Rng rng)
     {
         int age = p.Age(on);
