@@ -55,6 +55,13 @@ public class Run264NewClubPagesTests
             // Sacked, two offers come in; you take Indiana while still on the Roster page.
             s.Fire();
             vm.AfterTick();
+            // Review (PR #334): out of work, the old club isn't "my club", so no way-back button or "not your club" line.
+            roster.Team = bos;
+            Assert.False(roster.ViewingOther);
+            Assert.DoesNotContain("not your club", roster.Summary);
+            roster.Team = dal;
+            var nykEarly = s.League.Teams.First(t => t.Abbreviation == "NYK");
+            s.Post($"Job offer: {nykEarly.FullName}", "An earlier offer from the same search, answered or expired.", "Board");
             var ind = s.League.Teams.First(t => t.Abbreviation == "IND");
             var nyk = s.League.Teams.First(t => t.Abbreviation == "NYK");
             foreach (var t in new[] { ind, nyk })
@@ -77,7 +84,9 @@ public class Run264NewClubPagesTests
             Assert.NotSame(before, vm.Page("Roster"));
 
             // H277: the Knicks' offer lapsed and says so; Indiana's (the one you took) is unchanged.
-            var knicks = s.Inbox.Single(m => m.Title.StartsWith($"Job offer: {nyk.FullName}"));
+            // Review (PR #334): the Knicks' older message from the same search keeps its words; only the newest lapses.
+            Assert.Single(s.Inbox, m => m.Title == $"Job offer: {nyk.FullName}" && m.Body.StartsWith("An earlier offer"));
+            var knicks = s.Inbox.Single(m => m.Title.StartsWith($"Job offer: {nyk.FullName}") && !m.Body.Contains("An earlier offer"));
             Assert.Equal($"Job offer: {nyk.FullName}{GameSession.LapsedSuffix}", knicks.Title);
             Assert.StartsWith($"Lapsed: you took the job at {ind.TheFullName} on ", knicks.Body);
             Assert.True(knicks.Read);
@@ -97,8 +106,7 @@ public class Run264NewClubPagesTests
             Assert.Same(mia, Assert.IsType<RosterViewModel>(vm.Page("Roster")).Team);
 
             // An offer from an earlier job search keeps its words: the Knicks' message isn't lapsed twice.
-            Assert.Single(s.Inbox, m => m.Title.StartsWith($"Job offer: {nyk.FullName}"));
-            Assert.EndsWith(GameSession.LapsedSuffix, s.Inbox.Single(m => m.Title.StartsWith($"Job offer: {nyk.FullName}")).Title);
+            Assert.Single(s.Inbox, m => m.Title == $"Job offer: {nyk.FullName}{GameSession.LapsedSuffix}");
             window.Close();
         }
         finally

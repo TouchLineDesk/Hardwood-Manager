@@ -1177,7 +1177,9 @@ public sealed partial class GameSession
         {
             var m = Inbox[i];
             if (m.Category != "Board" || m.Date < since || m.Title.EndsWith(LapsedSuffix)) continue;
-            bool single = lapsed.Any(t => m.Title == $"Job offer: {t.FullName}");
+            // Review (PR #334): only a club's newest offer message; an older one from the same search lapsed on its own.
+            bool single = lapsed.Any(t => m.Title == $"Job offer: {t.FullName}")
+                && !Inbox.Any(o => (o.Title == m.Title || o.Title == m.Title + LapsedSuffix) && o.Date >= since && (o.Date > m.Date || (o.Date == m.Date && o.Id > m.Id)));
             // A summer approach from several clubs is one message; it lapses when one of its clubs is still waiting.
             bool several = m.Title.EndsWith(" job offers") && lapsed.Any(t => m.Body.Contains(t.TheFullName));
             if (!single && !several) continue;

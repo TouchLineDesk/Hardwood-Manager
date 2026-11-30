@@ -10,9 +10,9 @@
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
         <TextBlock Text="{Binding Team.FullName}" Classes="h1" Margin="0" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <Button Content="{Binding BackToMineText}" Command="{Binding BackToMineCommand}" IsVisible="{Binding ViewingOther}" ToolTip.Tip="{Binding BackToMineTip}" Margin="0,4,0,0"/>
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Content="{Binding BackToMineText}" Command="{Binding BackToMineCommand}" IsVisible="{Binding ViewingOther}" ToolTip.Tip="{Binding BackToMineTip}"/>
         <ToggleButton Content="Cards" IsChecked="{Binding CardView}"/>
         <TextBlock Text="Team" VerticalAlignment="Center" Classes="muted"/>
         <ComboBox ItemsSource="{Binding Teams}" SelectedItem="{Binding Team}" Width="220">
