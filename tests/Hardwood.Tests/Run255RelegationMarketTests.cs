@@ -48,7 +48,7 @@ public class Run255RelegationMarketTests
         // agents all ask one; the best 150 reach the role players below.
         foreach (var p in s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(150))
         {
-            long below = s.World.SummerAskingFloor(p, s.Offseason!.Date);
+            long below = s.World.SummerAskingFloor(p, s.Offseason!.Date, relegation: true);   // run 271: a relegation summer keeps run 265's ramp
             long ask = s.PeekDemand(p).Wage;
             long floor = s.MyRelegationFloor(p);
             if (below > 0)

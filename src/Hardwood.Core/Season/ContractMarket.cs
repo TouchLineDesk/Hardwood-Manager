@@ -75,9 +75,11 @@ public static class ContractMarket
     /// <see cref="TopLeagueMargin"/>, with no step anywhere; further below he is a fringe player and signs abroad at the usual
     /// price. (A first try started the ramp at the level itself: Jrue Holiday (113 at 113.4) still signed at tier 5 for $0.12M
     /// and Luguentz Dort (115 at 115.4) in Lithuania for $0.82M.)
-    public static long TopLeagueFloor(Player p, DateOnly on, double topLevel)
+    /// Run 271 (review): <paramref name="rampTo"/> is where the ramp tops out; a relegation summer keeps run 265's
+    /// (<see cref="TopLeagueMargin"/>), since its floor is divided by the clause's keep and isn't the H282 case.
+    public static long TopLeagueFloor(Player p, DateOnly on, double topLevel, double rampTo = TopLeagueRampTo)
     {
-        double share = TopLeagueShare(p.CurrentAbility, topLevel);
+        double share = TopLeagueShare(p.CurrentAbility, topLevel, rampTo);
         if (share <= 0) return 0;
         long top = MarketSalary(p.CurrentAbility, p.Age(on), Finance.HardCapDefault);
         return (long)Math.Round(top * share / 10_000) * 10_000;
@@ -85,13 +87,25 @@ public static class ContractMarket
 
     /// <summary>Run 265: the share of his top-league market a free agent of this ability asks of any other club while the top
     /// league's market is open: 0 up to <see cref="TopLeagueRampFrom"/> from its level, rising in a straight line to
-    /// <see cref="OptionShare"/> at <see cref="TopLeagueMargin"/> above it.</summary>
-    public static double TopLeagueShare(int ca, double topLevel)
+    /// <see cref="OptionShare"/> at its level (run 271: <see cref="TopLeagueRampTo"/>).</summary>
+    public static double TopLeagueShare(int ca, double topLevel, double rampTo = TopLeagueRampTo)
     {
         if (topLevel <= 0) return 0;
-        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (TopLeagueMargin - TopLeagueRampFrom), 0, 1);
+        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (rampTo - TopLeagueRampFrom), 0, 1);
         return OptionShare * t;
     }
+
+    /// <summary>Run 271 (H282): where the ramp reaches <see cref="OptionShare"/>: the top league's average player. Run 265 ran it
+    /// to <see cref="TopLeagueMargin"/> above, so the NBA's average player asked a G League club about a quarter of his market
+    /// (Ja Morant, CA 116, for $4.16M × 3 at the Houston Mustangs while NBA clubs were still signing).</summary>
+    public const double TopLeagueRampTo = 0;
+
+    /// <summary>
+    /// Run 271 (H282, #932 "stars refuse leagues far below their level, unless no better offer comes"): a free agent at or
+    /// above the top league's average player won't talk to a club outside it while its free agency is open: he is one of
+    /// its rotation players and waits for its offers. Once it closes and nobody there signed him, he talks as usual.
+    /// </summary>
+    public static bool WaitsForTopOffers(int ca, double topLevel) => topLevel > 0 && ca >= topLevel + TopLeagueRampTo;
 
     /// <summary>Run 265: how far from the top league's mean ability (CA) a free agent starts to wait for its offers: a bench
     /// player there, 5 under its average.</summary>

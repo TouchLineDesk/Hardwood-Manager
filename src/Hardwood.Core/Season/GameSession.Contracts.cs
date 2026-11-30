@@ -160,7 +160,7 @@ public sealed partial class GameSession
     public long MyRelegationFloor(Player p)
     {
         if (!Employed || !InNabl || Phase != SessionPhase.Offseason || RelegationKeep() is not double keep || keep >= 1) return 0;
-        long floor = League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate);
+        long floor = League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate, relegation: true) : World.AskingFloor(p, ContractDate);
         if (floor <= 0) return 0;
         long gross = (long)Math.Round(floor / keep / 10_000) * 10_000;
         return Math.Min(gross, ContractMarket.MaxSalary(p, ContractDate, League.Finance));
@@ -205,7 +205,9 @@ public sealed partial class GameSession
         if (MyHomeFloor(p) is > 0 and var home && home >= floor && home > World.AskingFloor(p, ContractDate))
             return $"{p.Name} would rather play on at home in the USA, where the lower leagues still carry a name: to move abroad he asks at least {Budgets.Money(floor)} a year.";
         if (floor > World.AskingFloor(p, ContractDate))
-            return World.Options(p)[0].Level is var top && p.CurrentAbility < top   // run 265 (review): the ramp's low end is the NBA's bench
+            // Run 265 (review): the ramp's low end is the NBA's bench. Run 271 (H282): outside the top league a free agent at its
+            // level or above won't talk at all while its market is open (WaitsForTopOffers), so there only the bench's line shows.
+            return World.Options(p)[0].Level is var top && p.CurrentAbility < top
                 ? $"{p.Name} could still get a deal in the {Hardwood.Core.Names.Brand.Top} and is waiting for its offers: until its free agency ends he asks at least {Budgets.Money(floor)} a year."
                 : $"{p.Name} is good enough for the {Hardwood.Core.Names.Brand.Top} and is waiting for its offers: until its free agency ends he asks at least {Budgets.Money(floor)} a year.";
         return $"{p.Name} could earn far more in a bigger league, so he asks more than the {HumanLeague!.Profile.Name}'s usual wage for his level: at least {Budgets.Money(floor)} a year.";
@@ -322,6 +324,7 @@ public sealed partial class GameSession
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
         if (!ignoreRoster && RosterFullReason is { } full) return full;
         if (AimsHigher(p) is { } higher) return higher;
+        if (WaitsForTopOffers(p) is { } waits) return waits;
         if (Phase == SessionPhase.Offseason && Offseason?.Phase == OffseasonPhase.ReSigning && InNabl)
             return "Free agency opens after the re-signing period. Continue to free agency first.";
         return null;
@@ -338,6 +341,18 @@ public sealed partial class GameSession
         if (!World.Levels.TryGetValue(lg.Key, out var level)) return null;
         double gap = p.CurrentAbility - level;
         return gap > 22 ? $"{p.Name} is aiming higher than the {lg.Profile.Name}. Players of his level want a stronger league." : null;
+    }
+
+    /// <summary>
+    /// Run 271 (H282): a free agent good enough for the top league won't talk to a club outside it while its free agency is
+    /// open (<see cref="GameWorld.WaitsForTopOffers"/>). Before, Houston's G League club could sign Ja Morant (CA 116, the NBA's
+    /// average player) for $4.16M while NBA clubs were still signing. Null in the top league, at college and once it closes.
+    /// </summary>
+    public string? WaitsForTopOffers(Player p)
+    {
+        if (InNabl || InCollege || !League.FreeAgents.Contains(p) || !World.WaitsForTopOffers(p)) return null;
+        string top = Hardwood.Core.Names.Brand.Top;
+        return $"{p.Name} is good enough for the {top} and is waiting for its offers. If no {top} club has signed him when its free agency ends, he'll listen to yours then, unless a club abroad signs him first or, at 34 or older, he retires.";
     }
 
     /// <summary>

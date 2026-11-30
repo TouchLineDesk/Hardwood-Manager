@@ -77,6 +77,7 @@ public static class SummerCards
     public static string Blocked(string why) =>
         why.Contains("roster is full", StringComparison.OrdinalIgnoreCase) ? "Roster full"
         : why.Contains("aiming higher", StringComparison.OrdinalIgnoreCase) ? "Aims higher"
+        : why.Contains("waiting for its offers", StringComparison.OrdinalIgnoreCase) ? $"Waits for {Hardwood.Core.Names.Brand.TopShort}"
         : why.Contains("won't talk to you again", StringComparison.OrdinalIgnoreCase) ? "Talks over"
         : "Can't talk now";
 
@@ -90,6 +91,8 @@ public static class SummerCards
         // now judged as if you had a free place (would he talk, does his ask fit), so the list still leads with the players
         // worth making room for; the chip says "Roster full" and its hover line says what freeing a place would get you.
         bool rosterBlocked = why != null && s.RosterFull && s.CannotTalkWithRoom(p) == null;
+        // Run 271 (review): a full roster hid a deeper reason (he's waiting for NBA offers): show the one a free place wouldn't fix.
+        if (why != null && !rosterBlocked && s.RosterFull && s.CannotTalkWithRoom(p) is { } deeper) why = deeper;
         var fit = rosterBlocked ? ("Roster full", Grey, why + " " + FitOnceRoom(d.Wage, room))
             : why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
         // H280 (run 267): while the roster is short of the league's minimum, a minimum deal fills it whatever the budget

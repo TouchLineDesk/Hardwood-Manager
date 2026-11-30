@@ -1110,11 +1110,18 @@ public sealed class GameWorld
     /// Once its free agency is over and nobody there signed him, the usual floor applies (#932 "unless no better offer
     /// comes"). Only your own club's talks use it: the computer's clubs abroad sign from the pool at the end of the summer.
     /// </summary>
-    public long SummerAskingFloor(Player p, DateOnly on)
+    /// Run 271 (review): <paramref name="relegation"/> (a top-league club's relegation summer) keeps run 265's ramp.
+    public long SummerAskingFloor(Player p, DateOnly on, bool relegation = false)
     {
         long floor = AskingFloor(p, on);
-        return TopMarketOpen ? Math.Max(floor, ContractMarket.TopLeagueFloor(p, on, Options(p)[0].Level)) : floor;
+        return TopMarketOpen
+            ? Math.Max(floor, ContractMarket.TopLeagueFloor(p, on, Options(p)[0].Level, relegation ? ContractMarket.TopLeagueMargin : ContractMarket.TopLeagueRampTo))
+            : floor;
     }
+
+    /// <summary>Run 271 (H282): this free agent is good enough for the top league and its free agency is still open, so he
+    /// waits for its offers and won't talk to a club anywhere else yet (<see cref="ContractMarket.WaitsForTopOffers"/>).</summary>
+    public bool WaitsForTopOffers(Player p) => TopMarketOpen && ContractMarket.WaitsForTopOffers(p.CurrentAbility, Options(p)[0].Level);
 
     /// <summary>
     /// H61 (run 110): would this player turn down a deal in <paramref name="comp"/>? Yes when his asking floor (from the

@@ -31,17 +31,18 @@ public class Run265StarsForPenniesTests
         const double top = 110;
         Assert.Equal(0, ContractMarket.TopLeagueShare(100, top));
         Assert.Equal(0, ContractMarket.TopLeagueShare(105, top));
-        Assert.Equal(0.05, ContractMarket.TopLeagueShare(106, top), 6);   // no step at the ramp's foot (review)
-        Assert.Equal(0.25, ContractMarket.TopLeagueShare(110, top), 6);
-        Assert.Equal(0.5, ContractMarket.TopLeagueShare(115, top), 6);
-        Assert.Equal(0.75, ContractMarket.TopLeagueShare(120, top), 6);
+        Assert.Equal(0.15, ContractMarket.TopLeagueShare(106, top), 6);   // no step at the ramp's foot (review)
+        // Run 271 (H282): the ramp now reaches most of his market at the top league's average player, not 10 above it.
+        Assert.Equal(0.6, ContractMarket.TopLeagueShare(109, top), 6);
+        Assert.Equal(0.75, ContractMarket.TopLeagueShare(110, top), 6);
+        Assert.Equal(0.75, ContractMarket.TopLeagueShare(115, top), 6);
         Assert.Equal(0.75, ContractMarket.TopLeagueShare(150, top), 6);   // run 226's star share, unchanged above the margin
         long prev = 0;
         for (int ca = 95; ca <= 135; ca++)
         {
             long f = ContractMarket.TopLeagueFloor(Make(ca, ca, 33), On, top);
             Assert.True(f >= prev, $"the floor never falls as ability rises (CA {ca})");
-            Assert.True(f - prev <= 1_000_000, $"no step in the floor (CA {ca}: {Budgets.Money(prev)} to {Budgets.Money(f)})");
+            Assert.True(f - prev <= 2_500_000, $"no step in the floor (CA {ca}: {Budgets.Money(prev)} to {Budgets.Money(f)})");   // run 271: a 5-CA ramp
             prev = f;
         }
         // The hunt's cases, at their own ability and the top league's level that summer.
@@ -80,6 +81,7 @@ public class Run265StarsForPenniesTests
         Assert.True(ask.Wage > usual * 2);
         Assert.Contains("waiting for its offers", s.AskingFloorNote(player));
         Assert.Contains("is good enough for", s.AskingFloorNote(player));
+        Assert.Contains("waiting for its offers", s.CannotTalkWithRoom(player));   // run 271 (H282): he won't talk until it closes
 
         // One of its bench players (a few under its average) asks less, and the talks say he could still get a deal there.
         var bench = s.League.Teams.SelectMany(t => t.Roster)
@@ -101,5 +103,6 @@ public class Run265StarsForPenniesTests
         // Free agency over and no NBA club signed him: he takes what's there (#932 "unless no better offer comes").
         s.World.SummerEnded = y;
         Assert.Equal(usual, s.MyAskingFloor(player));
+        Assert.Null(s.WaitsForTopOffers(player));
     }
 }
