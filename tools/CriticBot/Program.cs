@@ -62,7 +62,8 @@ int teamId = label switch
 var path = Path.Combine(Path.GetTempPath(), $"critic-{label}.hwsave"); if (File.Exists(path)) File.Delete(path);
 var sw = Stopwatch.StartNew();
 var s = GameSession.NewGame(seed, teamId, path);
-// H70 (run 268): CRITIC_PASSIVE=1 plays Continue only, with the summer's signings delegated (hunt 42's Sam), and logs every season review.
+// H70 (run 268): CRITIC_PASSIVE=1 plays Continue only, with the summer's signings delegated (hunt 42's Sam), and logs every season review
+// (H281, run 269: and every job offer or list of bigger openings).
 bool passive = Environment.GetEnvironmentVariable("CRITIC_PASSIVE") == "1";
 if (passive) s.Delegated.Signings = true;
 int reviewMark = 0;
@@ -116,7 +117,8 @@ while (s.League.Season < startYear + seasons)
 {
     // --- weekly management
     if (passive)
-        foreach (var m in s.Inbox.Where(m => m.Id > reviewMark && m.Category == "Board" && (m.Title.StartsWith("Season review") || m.Title.Contains("sacked"))).OrderBy(m => m.Id).ToList())
+        foreach (var m in s.Inbox.Where(m => m.Id > reviewMark && m.Category == "Board" && (m.Title.StartsWith("Season review") || m.Title.Contains("sacked")
+            || m.Title.StartsWith("Job offer") || m.Title.EndsWith("job offers") || m.Title.Contains("bigger job"))).OrderBy(m => m.Id).ToList())
         { reviewMark = m.Id; L($"{s.Today}: {m.Title}: {m.Body.Replace("\n", " | ")}"); }
     if (passive && s.Employed) { }
     else if (s.Today.DayNumber - lastDay >= 7)
