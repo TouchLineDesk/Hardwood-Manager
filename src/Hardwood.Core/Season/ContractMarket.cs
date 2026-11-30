@@ -85,13 +85,25 @@ public static class ContractMarket
 
     /// <summary>Run 265: the share of his top-league market a free agent of this ability asks of any other club while the top
     /// league's market is open: 0 up to <see cref="TopLeagueRampFrom"/> from its level, rising in a straight line to
-    /// <see cref="OptionShare"/> at <see cref="TopLeagueMargin"/> above it.</summary>
+    /// <see cref="OptionShare"/> at its level (run 271: <see cref="TopLeagueRampTo"/>).</summary>
     public static double TopLeagueShare(int ca, double topLevel)
     {
         if (topLevel <= 0) return 0;
-        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (TopLeagueMargin - TopLeagueRampFrom), 0, 1);
+        double t = Math.Clamp((ca - topLevel - TopLeagueRampFrom) / (TopLeagueRampTo - TopLeagueRampFrom), 0, 1);
         return OptionShare * t;
     }
+
+    /// <summary>Run 271 (H282): where the ramp reaches <see cref="OptionShare"/>: the top league's average player. Run 265 ran it
+    /// to <see cref="TopLeagueMargin"/> above, so the NBA's average player asked a G League club about a quarter of his market
+    /// (Ja Morant, CA 116, for $4.16M × 3 at the Houston Mustangs while NBA clubs were still signing).</summary>
+    public const double TopLeagueRampTo = 0;
+
+    /// <summary>
+    /// Run 271 (H282, #932 "stars refuse leagues far below their level, unless no better offer comes"): a free agent at or
+    /// above the top league's average player won't talk to a club outside it while its free agency is open: he is one of
+    /// its rotation players and waits for its offers. Once it closes and nobody there signed him, he talks as usual.
+    /// </summary>
+    public static bool WaitsForTopOffers(int ca, double topLevel) => topLevel > 0 && ca >= topLevel + TopLeagueRampTo;
 
     /// <summary>Run 265: how far from the top league's mean ability (CA) a free agent starts to wait for its offers: a bench
     /// player there, 5 under its average.</summary>

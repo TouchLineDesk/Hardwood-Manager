@@ -1116,6 +1116,10 @@ public sealed class GameWorld
         return TopMarketOpen ? Math.Max(floor, ContractMarket.TopLeagueFloor(p, on, Options(p)[0].Level)) : floor;
     }
 
+    /// <summary>Run 271 (H282): this free agent is good enough for the top league and its free agency is still open, so he
+    /// waits for its offers and won't talk to a club anywhere else yet (<see cref="ContractMarket.WaitsForTopOffers"/>).</summary>
+    public bool WaitsForTopOffers(Player p) => TopMarketOpen && ContractMarket.WaitsForTopOffers(p.CurrentAbility, Options(p)[0].Level);
+
     /// <summary>
     /// H61 (run 110): would this player turn down a deal in <paramref name="comp"/>? Yes when his asking floor (from the
     /// best league open to him) is more than <paramref name="comp"/> pays a player of his level.
