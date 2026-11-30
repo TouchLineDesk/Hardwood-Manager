@@ -910,8 +910,36 @@ public static class Board
     /// <summary>CS2: for a "build the program" goal, the regular season (wins per 82 below the target, about 2 of a 28-game season) that still shows progress.</summary>
     public const double CollegeProgressSlack = 6;
 
+    /// <summary>
+    /// H70 (run 268): a pro "develop the squad and show progress" season shows none when it is a losing season more than this
+    /// many wins short of the target (K40's college rule, in season wins). Wichita (tier 5) read "satisfied" after 8-54, 14-48,
+    /// 13-49 and 15-47 against targets of 17-18, and its owner's confidence rose every year.
+    /// </summary>
+    public const int ProgressShortWins = 1;
+
+    /// <summary>H70 (run 268): the most a losing "show progress" season short of its target lifts confidence.</summary>
+    public const double ShortProgressRise = 3;
+
+    /// <summary>H70 (run 268): wins past last season's (scaled to this season's games) that count as progress whatever the target.</summary>
+    public const double ProgressGainWins = 3;
+
+    /// <summary>
+    /// H70 (run 268): whether a pro "develop" season showed no progress: a losing record more than <see cref="ProgressShortWins"/>
+    /// short of the target, and no clear gain (<see cref="ProgressGainWins"/>) on last season's win share when that is known.
+    /// </summary>
+    public static bool NoProProgress(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, double? lastSeasonPct)
+    {
+        if (ctx.IsCollege || e.Survive || e.Goal != SeasonGoal.Develop || achieved != SeasonGoal.Develop) return false;
+        int games = wins + losses;
+        if (games <= 0 || wins >= losses) return false;
+        double target = e.TargetWins * games / Math.Max(1.0, ctx.SeasonGames);
+        if (target - wins <= ProgressShortWins) return false;
+        if (lastSeasonPct is { } last && wins - last * games >= ProgressGainWins) return false;
+        return true;
+    }
+
     public static SeasonJudgement Judge(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, bool relegated = false, bool goingUp = false,
-        int seed = 0, int madnessRound = -1)
+        int seed = 0, int madnessRound = -1, double? lastSeasonPct = null)
     {
         // College goals sit on a shorter ladder (in the field, Sweet 16, Final Four, title): a 1-seed set "win it all" who
         // goes out in the round of 32 is three steps short, not four (the college-strong critic career, C2).
@@ -931,6 +959,9 @@ public static class Board
         }
         // Review #14 bug #16: "stay up" is judged on staying up (met; more than met with a playoff place), and a relegation is
         // never a goal met (a 25-57 relegated season read "the owner is satisfied").
+        // H70 (run 268): the pros' "show progress" is judged as college's is: a losing season well short of the target hasn't
+        // shown any, unless it clearly beat last season.
+        if (NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
         if (e.Survive) diff = relegated ? -1 : achieved >= SeasonGoal.Playoffs ? 1 : 0;
         else if (relegated) diff = Math.Min(diff, -1);
         // H70: going up is the season a lower-tier owner wants most, so it beats any goal (the Kings went up at 50-12 and read
@@ -949,7 +980,9 @@ public static class Board
         // Older callers pass only wonDivision: a division winner went up before the promotion playoffs (run 102).
         bool up = goingUp ?? wonDivision;
         double impatience = (1.3 - team.Owner.Patience / 40.0) * (ctx.Grassroots ? 0.6 : 1);
-        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound);
+        // H70 (run 268): last season's share here, read before this review overwrites it (a new job starts with none).
+        double? lastPct = job.LastSeasonPct;
+        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
@@ -995,6 +1028,10 @@ public static class Board
         // CS2 (run 126): a "build the program" season with no progress is a warning, not a second punishment on top of the
         // weekly drift that already followed the record (the review's share is at most 8).
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0) delta = Math.Max(delta, -8);
+        // H70 (run 268): a pro "show progress" season that counts as progress only because it was a win short (or beat last
+        // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
+        bool shortProgress = !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
+        if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
         string goalText = e.Survive ? (e.SurviveNote is { } note ? $"stay up ({note})" : "stay up") : LowerFirst(Describe(e.Goal, ctx));
         string result = DescribeResult(achieved, ctx, relegated, wonDivision, madnessRound, up);
         if (e.Survive && !relegated) result = "stayed up, " + result;
@@ -1062,7 +1099,8 @@ public static class Board
         // Meet the goal, or beat the win target clearly, and next season is protected (critic review #5: a coach who won
         // the title at 59-23 was sacked the next May at 41-41).
         // K7 (run 115): a relegated season earns no protection, whatever the record.
-        bool earned = !relegated && (j.BeatTarget || (diff >= 0 && winsVsTarget >= -CreditWins)
+        // H70 (run 268): a losing "show progress" season short of its target earns no shield (Tucson, 16-46 against 17).
+        bool earned = !relegated && (j.BeatTarget || (diff >= 0 && winsVsTarget >= -CreditWins && !shortProgress)
             // CS2 (run 126): in college, a regular season on target and a March run at least as far as the seed earns it too
             // (Kentucky went 25-2 and reached the Elite Eight as a 1-seed, then was sacked at 15-12 the next spring).
             || (ctx.IsCollege && seed > 0 && seedOver >= 0 && winsVsTarget >= 0));
@@ -1130,6 +1168,9 @@ public static class Board
             // CS2: a "build the program" season that missed the tournament well short of the target showed no progress.
             : ctx.IsCollege && e.Goal == SeasonGoal.Develop && diff < 0 && !reachedPost
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(wins >= e.TargetWins ? ", but the program missed the tournament" : "")}. AD confidence: {job.Confidence:0}/100."
+            // H70 (run 268): the pros' "show progress" season that showed none says so, not "expected more".
+            : !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0 && !relegated
+                ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(lastPct is { } lp && wins / Math.Max(1.0, wins + losses) <= lp + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
             // H70 (run 117): the word follows the confidence. Cincinnati went 14-14 against a 21-win target and read "satisfied" at 32.
             // Run 188 (run 182's review, finding 3): at low confidence a goal met with a regular season past the target still
             // credits that season, so a 9-seed's Round of 32 never reads below the same team's Round of 64 exit ("pleased with
@@ -1152,6 +1193,9 @@ public static class Board
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins && wins <= losses && e.TargetWins - wins > 1
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins ? $"{owner} is satisfied with the progress, though {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
+            // H70 (run 268): a pro "develop" season a win short is progress, and the verdict names the target it missed.
+            : diff == 0 && !relegated && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && wins < e.TargetWins
+                ? $"{owner} is satisfied with the progress{(lastPct is { } gp && (int)Math.Round(wins - gp * (wins + losses)) is var gain && gain >= ProgressGainWins ? $" ({gain} more wins than last season)" : "")}, though {TargetPhrase(wins, losses, e.TargetWins)}."
             : diff == 0 && !relegated ? $"{owner} is satisfied."
             // H70: the verdict follows the whole season, so a record well past the target isn't met with "expected more".
             : relegated && wins > losses ? $"{owner} is disappointed: a winning record wasn't enough to stay up, last in the division. Board confidence: {job.Confidence:0}/100."
