@@ -168,27 +168,56 @@
           </DockPanel>
         </TabItem>
         <TabItem Header="Overseas (buyouts)" IsVisible="{Binding ShowBuyouts}">
-          <Grid RowDefinitions="Auto,Auto,*">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="primary" Content="Buy out selected" Command="{Binding BuyOutCommand}" IsEnabled="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first" ToolTip.ShowOnDisabled="True"/>
-              <TextBlock Text="Players under contract abroad" Classes="h2" Margin="0" VerticalAlignment="Center"/>
+          <!-- H125/H126 (run 261): the best player is picked as the tab opens, the button says why it's greyed, the side panel
+               is his buyout (not the last contract talk), the columns fit at 1280 px and 130%, and the US lower tiers are
+               their own list rather than "abroad". -->
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
+              <WrapPanel Orientation="Horizontal">
+                <Button x:Name="BuyOutButton" Classes="primary" Content="Buy out selected" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}"
+                        ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True" Margin="0,0,10,4"/>
+                <ComboBox x:Name="BuyoutWhere" ItemsSource="{Binding BuyoutWheres}" SelectedItem="{Binding BuyoutWhere}" MinWidth="150" Margin="0,0,10,4"
+                          ToolTip.Tip="Players at clubs abroad, or at clubs in the US lower tiers (their contracts carry the same clause)" VerticalAlignment="Center"/>
+              </WrapPanel>
+              <TextBlock x:Name="BuyOutHint" Text="{Binding BuyOutHint}" TextWrapping="Wrap" FontWeight="SemiBold"
+                         Classes.good="{Binding CanBuyOut}" Classes.muted="{Binding !CanBuyOut}"/>
+              <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                         Text="Every contract outside the NBA has a buyout clause. You pay up to the league's buyout allowance; the player pays the rest himself, but only if the move is worth it to him."/>
             </StackPanel>
-            <TextBlock Grid.Row="1" TextWrapping="Wrap" Opacity="0.75" Margin="0,4,0,6"
-                       Text="Every overseas contract has a buyout clause. You pay up to the league's buyout allowance; the player pays the rest himself, but only if the move is worth it to him. (The full transfer market comes next.)"/>
-            <DataGrid Grid.Row="2" ItemsSource="{Binding Overseas}" SelectedItem="{Binding SelectedOverseas}">
+            <c:ColumnPicker DockPanel.Dock="Top" Key="buyouts" Target="{Binding #OverseasGrid}" FitDrop="PA,Age,Pos,Contract,Club,League"/>
+            <DataGrid x:Name="OverseasGrid" ItemsSource="{Binding Overseas}" SelectedItem="{Binding SelectedOverseas}">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="150"/>
-                <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
-                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="56"/>
-                <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="80"/>
-                <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="80"/>
-                <DataGridTextColumn Header="Club" Binding="{Binding Club}" Width="200"/>
-                <DataGridTextColumn Header="Contract" Binding="{Binding Salary}" Width="100"/>
-                <DataGridTextColumn Header="Buyout" Binding="{Binding Buyout}" Width="80"/>
-                <DataGridTextColumn Header="Can you sign him?" Binding="{Binding Terms}" Width="*"/>
+                <DataGridTemplateColumn Header="Player" Width="140">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:OverseasRow">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" Margin="12,0,4,0"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="SizeToCells" MinWidth="50"/>
+                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="46"/>
+                <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="SizeToCells" MinWidth="48"/>
+                <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="SizeToCells" MinWidth="48"/>
+                <DataGridTemplateColumn Header="Club" Width="140">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:OverseasRow">
+                      <TextBlock Text="{Binding Club}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Club}" VerticalAlignment="Center" Margin="12,0,4,0"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="League" Binding="{Binding League}" Width="SizeToCells" MinWidth="60"/>
+                <DataGridTextColumn Header="Contract" Binding="{Binding Salary}" Width="SizeToCells" MinWidth="80"/>
+                <DataGridTextColumn Header="Buyout" Binding="{Binding Buyout}" Width="SizeToCells" MinWidth="64"/>
+                <DataGridTemplateColumn Header="Can sign?" Width="SizeToCells" MinWidth="84">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:OverseasRow">
+                      <TextBlock Text="{Binding CanSign}" ToolTip.Tip="{Binding Terms}" Classes.good="{Binding Possible}" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
-          </Grid>
+          </DockPanel>
         </TabItem>
         <TabItem Header="Your roster">
           <Grid RowDefinitions="Auto,Auto,*">
@@ -301,6 +330,45 @@
       </TabControl>
       <ScrollViewer Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowTalkPanel}">
         <ContentControl Content="{Binding Talk}"/>
+      </ScrollViewer>
+      <!-- H126 (run 261): on the buyouts tab, the picked player's buyout in place of the last contract talk. -->
+      <ScrollViewer x:Name="BuyoutPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowBuyoutPanel}">
+        <Border Classes="panel" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Kind="Plane" Width="20" Height="20" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+              <TextBlock Text="Buyout" Classes="h2" Margin="0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="{Binding BuyOutHint}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNull}}"/>
+            <StackPanel Spacing="6" IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid ColumnDefinitions="56,*">
+                <c:Avatar Player="{Binding SelectedOverseas.Player}" Width="52" Height="52" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="{Binding SelectedOverseas.Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedOverseas.Name}"/>
+                  <TextBlock Text="{Binding SelectedOverseas.CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="BuyoutClub" TextWrapping="Wrap">
+                <Run Text="{Binding SelectedOverseas.Club}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding SelectedOverseas.LeagueName}"/>
+              </TextBlock>
+              <Grid x:Name="BuyoutFigures" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                <TextBlock Text="Contract there" Classes="muted" Margin="0,0,12,2"/>
+                <TextBlock Grid.Column="1" Text="{Binding SelectedOverseas.Salary}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="1" Text="Buyout clause" Classes="muted" Margin="0,0,12,2"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedOverseas.Buyout}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="2" Text="You pay" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="Up to the league's buyout allowance"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedOverseas.YouPay}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="3" Text="He pays" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="The rest of the clause, from his own pocket"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedOverseas.HePays}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="4" Text="He'd sign for" Classes="muted" Margin="0,0,12,2"/>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedOverseas.NablSalary}" HorizontalAlignment="Right"/>
+              </Grid>
+              <TextBlock Text="{Binding SelectedOverseas.Terms}" TextWrapping="Wrap" FontWeight="SemiBold" Classes.good="{Binding CanBuyOut}" Classes.bad="{Binding !CanBuyOut}"/>
+              <Button Classes="primary" Content="Buy out" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}" HorizontalAlignment="Left"
+                      ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </ScrollViewer>
       <!-- H18 (run 100): on the Draft tab, the picked graduate's scouting card in place of the last contract talk. -->
       <ScrollViewer x:Name="ProspectPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowProspectPanel}">
