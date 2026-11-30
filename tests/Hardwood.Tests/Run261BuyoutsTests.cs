@@ -97,7 +97,9 @@ public class Run261BuyoutsTests
                 Assert.StartsWith($"{no.Name} can't come: ", off.BuyOutHint);
                 Assert.False(Named<Button>("BuyOutButton").IsEnabled);
             }
-            off.SelectedOverseas = first; Settle();
+            // Your own pick: a row further down (review, PR #331: the pick must survive the other list's fill).
+            var mine = off.Overseas[Math.Min(4, off.Overseas.Count - 1)];
+            off.SelectedOverseas = mine; Settle();
 
             // H126: "abroad" means abroad: no club of the US pyramid in the default list; the lower tiers are their own list.
             var pyramid = s.World.Competitions.Where(c => UsaPyramid.IsPyramid(c.Key)).SelectMany(c => c.Clubs).ToHashSet();
@@ -111,7 +113,8 @@ public class Run261BuyoutsTests
             Assert.NotNull(off.SelectedOverseas);
             _out.WriteLine($"lower tiers: {off.Overseas.Count}, first {off.Overseas[0].Name} ({off.Overseas[0].League})");
             off.BuyoutWhere = OffseasonViewModel.AbroadWhere; Settle();
-            Assert.Equal(first.Player, off.SelectedOverseas!.Player);   // the pick survives the rebuild
+            Assert.Equal(mine.Player, off.SelectedOverseas!.Player);   // your pick survives the other list and the rebuild
+            off.SelectedOverseas = off.Overseas.First(r => r.Player == first.Player); Settle();
 
             // H125: at 1280 px and 130% the columns fit; the name, CA, buyout and the answer always show, and the club is in the
             // side panel when its column steps aside.

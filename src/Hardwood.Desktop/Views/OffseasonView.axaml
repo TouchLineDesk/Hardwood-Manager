@@ -340,33 +340,34 @@
               <TextBlock Text="Buyout" Classes="h2" Margin="0" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding BuyOutHint}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNull}}"/>
-            <StackPanel Spacing="6" IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <!-- The row is this part's DataContext, so an empty pick (a refresh) leaves it blank instead of failing every binding. -->
+            <StackPanel Spacing="6" DataContext="{Binding SelectedOverseas}" x:DataType="vm:OverseasRow" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
               <Grid ColumnDefinitions="56,*">
-                <c:Avatar Player="{Binding SelectedOverseas.Player}" Width="52" Height="52" VerticalAlignment="Center"/>
+                <c:Avatar Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="1">
-                  <TextBlock Text="{Binding SelectedOverseas.Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedOverseas.Name}"/>
-                  <TextBlock Text="{Binding SelectedOverseas.CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                  <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
               </Grid>
               <TextBlock x:Name="BuyoutClub" TextWrapping="Wrap">
-                <Run Text="{Binding SelectedOverseas.Club}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding SelectedOverseas.LeagueName}"/>
+                <Run Text="{Binding Club}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding LeagueName}"/>
               </TextBlock>
               <Grid x:Name="BuyoutFigures" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
                 <TextBlock Text="Contract there" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Column="1" Text="{Binding SelectedOverseas.Salary}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Column="1" Text="{Binding Salary}" HorizontalAlignment="Right"/>
                 <TextBlock Grid.Row="1" Text="Buyout clause" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedOverseas.Buyout}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Buyout}" HorizontalAlignment="Right"/>
                 <TextBlock Grid.Row="2" Text="You pay" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="Up to the league's buyout allowance"/>
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedOverseas.YouPay}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding YouPay}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                 <TextBlock Grid.Row="3" Text="He pays" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="The rest of the clause, from his own pocket"/>
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedOverseas.HePays}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding HePays}" HorizontalAlignment="Right"/>
                 <TextBlock Grid.Row="4" Text="He'd sign for" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedOverseas.NablSalary}" HorizontalAlignment="Right"/>
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NablSalary}" HorizontalAlignment="Right"/>
               </Grid>
-              <TextBlock Text="{Binding SelectedOverseas.Terms}" TextWrapping="Wrap" FontWeight="SemiBold" Classes.good="{Binding CanBuyOut}" Classes.bad="{Binding !CanBuyOut}"/>
-              <Button Classes="primary" Content="Buy out" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}" HorizontalAlignment="Left"
-                      ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True"/>
+              <TextBlock Text="{Binding Terms}" TextWrapping="Wrap" FontWeight="SemiBold" Classes.good="{Binding Possible}" Classes.bad="{Binding !Possible}"/>
             </StackPanel>
+            <Button Classes="primary" Content="Buy out" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}" HorizontalAlignment="Left"
+                    IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True"/>
           </StackPanel>
         </Border>
       </ScrollViewer>

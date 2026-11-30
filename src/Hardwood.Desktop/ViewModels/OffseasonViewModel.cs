@@ -572,7 +572,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     partial void OnSelectedOverseasChanged(OverseasRow? value)
     {
         OnPropertyChanged(nameof(CanBuyOut)); OnPropertyChanged(nameof(BuyOutHint));
-        if (value != null) { _overseasPick = value.Player; return; }
+        // Only your own pick is remembered: the fill's fallback to the best row must not overwrite it (review, PR #331).
+        if (value != null) { if (!_filling) _overseasPick = value.Player; return; }
         // The table pushes a null selection when it's first drawn (the tab opening, the view switching to the table): put the
         // pick back once it settles, so the panel and the button never sit empty beside a full list.
         if (!_filling && Overseas.Count > 0)
