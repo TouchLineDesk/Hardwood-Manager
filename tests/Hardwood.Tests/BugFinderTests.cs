@@ -20,10 +20,11 @@ namespace Hardwood.Tests;
 /// the game's invariants every day and a save and reload along the way. It writes a ranked report rather than
 /// failing on the first problem.
 /// <para>Off by default (it takes a while): set HW_BUGFINDER to a folder for the report and screenshots;
-/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired);
+/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, abroad, abroad-aba);
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
-/// "live game" adds the live court and its box score tab, mid-game and at the final).</para>
+/// "live game" adds the live court and its box score tab, mid-game and at the final); HW_BUGFINDER_SCALE (1.3) plays at
+/// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
 public class BugFinderTests
@@ -43,12 +44,16 @@ public class BugFinderTests
 
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
-        AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false });
+        // Bug hunt 43: HW_BUGFINDER_SCALE (for example 1.3) plays at a larger text size on a 1280x800 window, the way the
+        // panel's Ana (130% text) and Run261's fixture see the game, so the tour's shots show what is cut at that size.
+        double scale = double.TryParse(Environment.GetEnvironmentVariable("HW_BUGFINDER_SCALE"), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var sc) && sc > 1 ? sc : 1.0;
+        AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false, UiScale = scale });
         var sink = new BugFinder.BindingSink();
         var oldSink = Avalonia.Logging.Logger.Sink;
         Avalonia.Logging.Logger.Sink = sink;
         var vm = new MainViewModel();
-        var window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
+        var window = new MainWindow { DataContext = vm, Width = scale > 1 ? 1280 : 1480, Height = scale > 1 ? 800 : 900 };
         window.Show();
         var bf = new BugFinder(vm, window, Path.Combine(dir, "shots"));
         var log = new List<string>();
@@ -82,7 +87,7 @@ public class BugFinderTests
 
     private static void Play(string career, int seasons, MainViewModel vm, MainWindow window, BugFinder bf, Action<string> L)
     {
-        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, _ => 2026 };
+        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, "abroad" => 31, "abroad-aba" => 77, _ => 2026 };
         // Bug hunt 21: HW_BUGFINDER_SEED plays every career on another seed, so a hunt can vary the program
         // (CriticBot's `college 3 77` is Providence, sacked in year 3) without a new career name.
         if (ulong.TryParse(Environment.GetEnvironmentVariable("HW_BUGFINDER_SEED"), out var seedOverride)) seed = seedOverride;
@@ -100,6 +105,10 @@ public class BugFinderTests
             "college-low" => world.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(280).Id,
             // Bug hunt 21: a mid-major (the 151st strongest) on seed 9.
             "college-mid" => world.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(150).Id,
+            // Bug hunt 43: careers abroad, which the finder had never reached (the checklist's "an ABA or EuroLeague career"):
+            // Spain's strongest club (the Liga ACB and the EuroLeague) and a mid-table ABA League club.
+            "abroad" => world[Competitions.Spain].Clubs.OrderByDescending(t => QuickSim.Strength(t)).First().Id,
+            "abroad-aba" => world[WorldLeagues.Aba].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(world[WorldLeagues.Aba].Clubs.Count / 2).Id,
             _ => throw new ArgumentException(career),
         };
         var path = Path.Combine(Path.GetTempPath(), $"hw-bug-{career}-{Guid.NewGuid():N}.hwsave");
