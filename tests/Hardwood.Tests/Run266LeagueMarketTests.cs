@@ -66,10 +66,15 @@ public class Run266LeagueMarketTests
             Club(4, 900_000, 1_000_000),   // a club already near its budget keeps at least its payroll (+4%)
             Club(5, 400_000, 1_000_000),   // yours
         };
+        var over = Club(6, 1_200_000, 1_000_000);   // a club already over its budget: not raised
+        clubs.Add(over);
         Budgets.SettleMarket(clubs, scale, new HashSet<int> { 5 });
+        Assert.Equal(1_000_000, over.Money.WageBudget);
+        Assert.True(over.Money.Revenue <= 1_500_000);
         Assert.Equal(500_000, clubs[0].Money.WageBudget);
         Assert.Equal(800_000, clubs[0].Money.Revenue);   // 1.5M × 0.5, to $0.1M
         Assert.Equal(1_000_000, clubs[3].Money.WageBudget);   // max(0.5M, 0.9M × 1.04 → 1.0M)
+        Assert.Equal(1_500_000, clubs[3].Money.Revenue);      // and the income to pay it at the owner's share (review), never raised
         Assert.Equal(1_000_000, clubs[4].Money.WageBudget);   // your owner's budget stands
         Assert.Equal(1_500_000, clubs[4].Money.Revenue);
         // A league already spending most of its money is left alone, and so is the NBA.

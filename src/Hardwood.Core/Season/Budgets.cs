@@ -89,9 +89,12 @@ public static class Budgets
         {
             if (skip.Contains(t.Id)) continue;
             var m = t.Money;
-            long floor = (long)Math.Ceiling(ContractMarket.Payroll(t) * 1.04 / 100_000.0) * 100_000;
-            m.Revenue = Math.Max(Round(m.Revenue * k), 100_000);
+            // Never below the payroll (+4%), and never raised: a club already over its budget keeps the one it had.
+            long floor = Math.Min(m.WageBudget, (long)Math.Ceiling(ContractMarket.Payroll(t) * 1.04 / 100_000.0) * 100_000);
             m.WageBudget = Math.Max(Round(m.WageBudget * k), floor);
+            // The revenue still pays that budget at the owner's share (review): a club held at its payroll keeps the income
+            // to pay it, rather than a cut that would put it in debt at the next books.
+            m.Revenue = Math.Min(m.Revenue, Math.Max(Round(m.Revenue * k), Round(m.WageBudget / WageShare(t.Owner))));
         }
     }
 
