@@ -1048,10 +1048,11 @@ public static class UsaPyramid
             var gone = t.Roster.Where(p => p.CurrentAbility < bar && !(p.Draft != null && p.RookieSeason >= on.Year)).OrderBy(p => p.CurrentAbility).Take(Math.Min(3, Math.Max(0, t.Roster.Count - 10))).ToList();
             foreach (var p in gone) { t.Roster.Remove(p); p.TeamId = null; p.Contract = null; top.FreeAgents.Add(p); }
             var signed = new List<Player>();
-            void Sign(Player p, long salary)
+            void Sign(Player p, long salary, int? years = null)
             {
                 top.FreeAgents.Remove(p);
-                p.Contract = new Contract { Years = Season.ContractMarket.ContractLength(p, on, rng), Salary = salary, StartSeason = on.Year };
+                int length = Season.ContractMarket.ContractLength(p, on, rng); // drawn even for a one-year fill, so the stream is unchanged (run 272 review)
+                p.Contract = new Contract { Years = years ?? length, Salary = salary, StartSeason = on.Year };
                 p.TeamId = t.Id; p.DraftRightsTeamId = null;
                 t.Roster.Add(p); signed.Add(p);
             }
@@ -1062,10 +1063,12 @@ public static class UsaPyramid
                 long salary = Math.Max(fin.MinSalary, Season.ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), fin));
                 if (Season.ContractMarket.Payroll(t) + salary <= t.Money.WageBudget) Sign(p, salary);
             }
-            foreach (var p in top.FreeAgents.Where(p => !gone.Contains(p) && p.DraftRightsTeamId == null).OrderByDescending(p => p.CurrentAbility).ToList())
+            // H288 (run 272): the gap is made up by players who'd take the minimum (cheapest asks after them), on one-year
+            // deals. It took the best free agents by ability for a normal deal's length: Cooper Flagg (CA 170) at $1.2M × 3.
+            foreach (var p in Season.ContractMarket.MinimumFillOrder(top.FreeAgents.Where(p => !gone.Contains(p) && p.DraftRightsTeamId == null), on, fin))
             {
                 if (t.Roster.Count >= fin.RosterMin) break;
-                Sign(p, fin.MinSalary);
+                Sign(p, fin.MinSalary, years: 1);
             }
             if (gone.Count + signed.Count > 0)
                 news.Add(($"{t.FullName} rebuild for the {Hardwood.Core.Names.Brand.Top}",
@@ -1074,11 +1077,11 @@ public static class UsaPyramid
         }
         // H29/H12 (run 78): your own club skips the rebuild above (you pick your squad), but it still opens the top league's
         // season at that league's minimum: promotion comes after the top league's own opening-night fill, so a promoted
-        // club came up with the lower tier's 11. The best unsigned players take one-year minimum deals to make up the numbers.
+        // club came up with the lower tier's 11. Unsigned players who'd take the minimum (H288, run 272: not the best by ability) make up the numbers on one-year deals.
         if (up.FirstOrDefault(t => t.Id == world.ManagedClubId) is { } mine && mine.Roster.Count < fin.RosterMin)
         {
             var filled = new List<Player>();
-            foreach (var p in top.FreeAgents.Where(p => p.DraftRightsTeamId == null || p.DraftRightsTeamId == mine.Id).OrderByDescending(p => p.CurrentAbility).ToList())
+            foreach (var p in Season.ContractMarket.MinimumFillOrder(top.FreeAgents.Where(p => p.DraftRightsTeamId == null || p.DraftRightsTeamId == mine.Id), on, fin))
             {
                 if (mine.Roster.Count >= fin.RosterMin) break;
                 top.FreeAgents.Remove(p);

@@ -757,11 +757,11 @@ public sealed class Offseason
         AiFreeAgency(DelegateSignings ? null : HumanTeamId);
         AiSettle(HumanTeamId);
         // Every club reaches the roster minimum before opening night (review #10: a promoted club opened with 10; #358): the
-        // best players still unsigned take a one-year minimum deal.
+        // players still unsigned who'd take the minimum take a one-year minimum deal (H288, run 272: it took the best by value,
+        // so a star nobody could afford filled a short roster for $1.2M; now he's the last name on the list).
         int MinFor(Team t) => t.Id == HumanTeamId && HumanRosterMin is int hm ? hm : fin.RosterMin;
         foreach (var team in _league.Teams.Where(t => t.Roster.Count < MinFor(t)))
-            foreach (var p in _league.FreeAgents.Where(p => p.DraftRightsTeamId == null || p.DraftRightsTeamId == team.Id)
-                         .OrderByDescending(p => ContractMarket.Value(p, Date)).ToList())
+            foreach (var p in ContractMarket.MinimumFillOrder(_league.FreeAgents.Where(p => p.DraftRightsTeamId == null || p.DraftRightsTeamId == team.Id), Date, fin))
             {
                 if (team.Roster.Count >= MinFor(team)) break;
                 SignFreeAgent(team, p, 1, fin.MinSalary);

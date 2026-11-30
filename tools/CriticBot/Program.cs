@@ -88,6 +88,10 @@ void Stars(string when)
     // every career is real (D61 B)
     var top = s.League.Teams.SelectMany(t => t.Roster.Select(p => (p, t))).OrderByDescending(x => x.p.CurrentAbility).Take(8);
     L($"{when} top players: " + string.Join("; ", top.Select(x => $"{x.p.Name} {x.t.Abbreviation} CA {x.p.CurrentAbility} age {x.p.Age(s.Today)} ${(x.p.Contract?.Salary ?? 0) / 1e6:F1}M x{x.p.Contract?.Years}")));
+    // H288 (run 272): stars on minimum deals.
+    var cheap = s.League.Teams.SelectMany(t => t.Roster.Where(p => p.CurrentAbility >= 130 && p.Contract is { } c && c.Salary <= s.League.Finance.MinSalary).Select(p => (p, t)))
+        .OrderByDescending(x => x.p.CurrentAbility).ToList();
+    L($"{when} CA 130+ on the minimum: {cheap.Count}" + (cheap.Count > 0 ? " (" + string.Join("; ", cheap.Take(6).Select(x => $"{x.p.Name} {x.t.Abbreviation} CA {x.p.CurrentAbility} x{x.p.Contract!.Years}")) + ")" : ""));
     L($"{when} real players still in the league: {s.League.Teams.Sum(t => t.Roster.Count(p => realNames.Contains(p.Name)))}; ages 35+: {s.League.Teams.Sum(t => t.Roster.Count(p => p.Age(s.Today) >= 35))}");
     var where = s.World.Clubs.Concat(s.League.Teams).Distinct().SelectMany(t => t.Roster.Where(p => realNames.Contains(p.Name)).Select(p => s.League.Teams.Contains(t) ? "NBA" : s.World.LeagueOf(t)?.Profile.Name ?? "?"))
         .Concat(s.League.FreeAgents.Where(p => realNames.Contains(p.Name)).Select(_ => "free agent")).GroupBy(x => x).OrderByDescending(g => g.Count());
