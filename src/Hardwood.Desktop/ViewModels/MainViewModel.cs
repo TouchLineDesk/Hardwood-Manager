@@ -403,12 +403,6 @@ public sealed partial class MainViewModel : ViewModelBase
         if (off != null) off.Badge = s.Phase == SessionPhase.Offseason ? "!" : "";
     }
 
-    /// <summary>
-    /// Bug hunt H10 (run 71): in the postseason the top bar showed the league's stage ("conference finals") for a club that
-    /// was no longer playing. This is your own line once you're out: "your season is over" (you didn't make it) or
-    /// "out in the first round" (you lost a series and have nothing left to play); null while you're still in it.
-    /// A pro club only (college has its own line); a series you won with the next round not yet drawn counts as still in.
-    /// </summary>
     /// <summary>H269 (run 263): the top bar for a club in the top league's third-place tournament (D33): "Third-place
     /// tournament · quarter-finals", "… · out in the semi-finals", "… · through to the final", "… · winners". Null for
     /// any club whose latest series isn't a third-place round.</summary>
@@ -442,6 +436,12 @@ public sealed partial class MainViewModel : ViewModelBase
     public static string ThirdPlaceRound(string round) =>
         round.StartsWith("Third-place ", StringComparison.Ordinal) ? round["Third-place ".Length..] : round.ToLower();
 
+    /// <summary>
+    /// Bug hunt H10 (run 71): in the postseason the top bar showed the league's stage ("conference finals") for a club that
+    /// was no longer playing. This is your own line once you're out: "your season is over" (you didn't make it) or
+    /// "out in the first round" (you lost a series and have nothing left to play); null while you're still in it.
+    /// A pro club only (college has its own line); a series you won with the next round not yet drawn counts as still in.
+    /// </summary>
     public static string? SeasonOverText(GameSession s)
     {
         if (!s.Employed || s.InCollege) return null;

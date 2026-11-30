@@ -59,7 +59,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
             // H269 (run 263): the third-place tournament isn't the playoffs: "NABL THIRD-PLACE TOURNAMENT · SEMI-FINALS · GAME 2".
             bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(series.Round);
             string label = third ? Hardwood.Core.Season.Postseason.ThirdPlaceName.ToUpperInvariant() : "PLAYOFFS";
-            string round = (third ? series.Round["Third-place ".Length..] : series.Round).ToUpperInvariant(),
+            string round = (third && series.Round.Length > "Third-place ".Length ? series.Round["Third-place ".Length..] : series.Round).ToUpperInvariant(),
                 number = series.WinsNeeded == 1 ? "" : $"GAME {series.GameNumber}";
             // "NABL FINALS · GAME 4"; "NABL PLAYOFFS · EAST SEMIFINALS · GAME 3".
             string game = finals ? (number.Length > 0 ? number : "THE FINALS") : number.Length > 0 ? $"{round} · {number}" : round;
