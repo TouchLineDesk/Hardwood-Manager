@@ -90,4 +90,17 @@ public static class CrowdMix
         double shape = age < 0.25 ? age / 0.25 : 1 - (age - 0.25) / (SwellTime - 0.25);
         return 1 + 0.8 * Math.Clamp(depth, 0, 1) * shape;
     }
+
+    /// <summary>How long the bed's lift under a reaction lasts (run 281).</summary>
+    public const double LiftTime = 2.2;
+
+    /// <summary>The high bed's multiplier <paramref name="age"/> seconds into a reaction's lift of strength
+    /// <paramref name="depth"/> (0–1; run 281): up over 0.3 s to 1 + 0.6 × depth, held, then back down by
+    /// <see cref="LiftTime"/>. The house roars with the cheer and settles after it, so the clip doesn't sit on a flat bed.</summary>
+    public static double Lift(double age, double depth)
+    {
+        if (age < 0 || age >= LiftTime) return 1;
+        double shape = age < 0.3 ? age / 0.3 : age < 0.9 ? 1 : 1 - (age - 0.9) / (LiftTime - 0.9);
+        return 1 + 0.6 * Math.Clamp(depth, 0, 1) * shape;
+    }
 }
