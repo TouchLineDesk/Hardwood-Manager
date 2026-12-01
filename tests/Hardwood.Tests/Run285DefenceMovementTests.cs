@@ -176,6 +176,29 @@ public class Run285DefenceMovementTests
         Assert.True(s.HardMet >= 0.87, $"play keys met within 3 ft {s.HardMet:P1}");
     }
 
+    /// <summary>Review (run 285): after the guarding pass every track still runs forward in time, and every key the play
+    /// needs is still indexed (a whole game, every possession).</summary>
+    [Fact]
+    public void Tracks_stay_in_time_order_and_play_keys_survive_the_guarding_pass()
+    {
+        int checkedKeys = 0;
+        MovementProbe.Play(5, c =>
+        {
+            foreach (var tr in c.Tracks)
+                for (int i = 1; i < tr.Count; i++) Assert.True(tr[i].T > tr[i - 1].T, $"key {i} at {tr[i].T} after {tr[i - 1].T}");
+            foreach (var (slot, key) in c.HardKeys) { Assert.InRange(key, 0, c.Tracks[slot].Count - 1); checkedKeys++; }
+        });
+        Assert.True(checkedKeys > 500);
+    }
+
+    [Fact]
+    public void A_missed_catch_and_shoot_is_closed_out_too()
+    {
+        var c = PossessionChoreographer.Build(Input(DefensiveScheme.Man, index: 3, made: false));
+        // A miss has no assister in the engine, but the PG's pass still reached him.
+        if (c.Ball.Any(b => b.Mode == BallMode.Pass && b.To == 2)) Assert.Contains(c.Actions, x => x.Tag == "closeout");
+    }
+
     public sealed record DefStats(int Trips, double OnBall, double Closeout, double Contest, double HelpAtRim, double Paint, double ZoneSlide, double Boxed, double Pickup)
     {
         public override string ToString() =>
