@@ -113,8 +113,21 @@ public sealed partial class CollegeWorld
     {
         if (NotASenior(p, r, today) is { } junior && !(r.CourtedBy == t.Id && r.OnBoard)) return junior; // taking an old pick off stays possible
         Courting(r, t);
-        r.OnBoard = !r.OnBoard;
-        return r.OnBoard ? $"{p.Name} is on your board." : $"{p.Name} is off your board.";
+        // Danny's Dec 1 play-test (run 275): "remove a player from my recruiting board does nothing". My board lists everyone
+        // you've offered as well as everyone on it, so taking an offered prospect off left him there as "Offered". Off the
+        // board now means off it: a commitment to you stands (he's in your class), and an open offer is withdrawn (his
+        // interest stays, as with WithdrawLostCauses).
+        if (r.CommittedTo == t.Id)
+            return $"{p.Name} has committed to you, so he stays on your board: he's part of your class.";
+        bool off = r.OnBoard || r.Offered;
+        if (off)
+        {
+            bool hadOffer = r.Offered;
+            r.OnBoard = false; r.Offered = false;
+            return hadOffer ? $"{p.Name} is off your board, and your scholarship offer to him is withdrawn." : $"{p.Name} is off your board.";
+        }
+        r.OnBoard = true;
+        return $"{p.Name} is on your board.";
     }
 
     /// <summary>Scout him (1 hour): your staff's own read of his ceiling, and what he cares about most.</summary>
