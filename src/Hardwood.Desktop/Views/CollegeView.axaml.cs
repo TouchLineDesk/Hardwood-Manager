@@ -31,7 +31,11 @@ public partial class CollegeView : UserControl
             RecruitLeft.Margin = stacked ? new Avalonia.Thickness(0, 8, 0, 0) : new Avalonia.Thickness(0);
         };
         // Run 282: a row in the full table opens his screen, as a card does.
-        TrailGrid.CellPointerPressed += (_, e) => { if (DataContext is CollegeViewModel vm && e.Row.DataContext is TrailRow row) vm.PickTrail(row); };
+        TrailGrid.CellPointerPressed += (_, e) =>
+        {
+            if (DataContext is CollegeViewModel vm && e.Row.DataContext is TrailRow row
+                && e.PointerPressedEventArgs.GetCurrentPoint(null).Properties.IsLeftButtonPressed) vm.PickTrail(row);
+        };
     }
 
     // Run 68: a star card press picks the prospect, as a row click in the table does.

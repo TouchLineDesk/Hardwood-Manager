@@ -41,7 +41,11 @@ public class Run282RecruitOutlookTests
         var o = c.Outlook(me, p, r, s.Today, board);
         Assert.False(o.Mine.CanPick);
         Assert.DoesNotContain(o.Schools, x => x.Program == me);
-        Assert.Equal(c.StandingOf(me, p, r, board), o.MyPlace);
+        // Review: "with an offer" includes the offer's own lift, so your row is today's appeal plus it.
+        double lift = CollegeWorld.OfferLift(r, me);
+        Assert.True(lift > 0);
+        Assert.Equal(c.Appeal(me, p, r, board, null, c.PrestigeRanks()) + lift, o.Mine.Appeal, 6);
+        Assert.Equal(1 + c.Considering(p, r, board).Count(x => x.Appeal > o.Mine.Appeal), o.MyPlace);
         Assert.True(o.Schools.Count <= CollegeWorld.OutlookRows);
         Assert.Equal(o.Schools.OrderByDescending(x => x.Appeal).Select(x => x.Program), o.Schools.Select(x => x.Program));
         Assert.InRange(o.Schools.Sum(x => x.Chance) + o.OthersChance, 0.999, 1.001);
@@ -50,8 +54,12 @@ public class Run282RecruitOutlookTests
         Assert.Equal(o.Schools.Select(x => x.Chance), again.Schools.Select(x => x.Chance));
         Assert.Equal(o.Mine.Chance, again.Mine.Chance);
 
-        // After an offer you're on his list, at the place the rule gives.
+        // The offer's real lift is the one the outlook added: after it, your appeal is what the row said.
+        double predicted = o.Mine.Appeal;
         s.ScoutProspect(p); s.OfferProspect(p);
+        Assert.Equal(predicted, c.Appeal(me, p, r, c.BoardFor(r.ClassOf), null, c.PrestigeRanks()), 6);
+        Assert.Equal(0, CollegeWorld.OfferLift(r, me));
+        // After an offer you're on his list, at the place the rule gives.
         board = c.BoardFor(r.ClassOf);
         o = c.Outlook(me, p, r, s.Today, board);
         Assert.True(o.Mine.CanPick);
@@ -184,6 +192,20 @@ public class Run282RecruitScreenTests
             col.PickTrail(col.TrailRows[2]); Settle();
             Assert.True(col.RecruitOpen);
             Assert.Equal(col.TrailRows[2].Player, col.SelectedTrail!.Player);
+
+            // Review: a refresh that re-picks someone else (he left the view) closes the screen instead of swapping him.
+            col.PickTrail(col.TrailRows[0]); Settle();
+            var shown = col.SelectedTrail!.Player;
+            Assert.Equal(shown.Name, col.TrailName);
+            s.TrailWorld!.RecruitOf(shown)!.CommittedTo = s.TrailWorld.Programs.First(t => t != s.HumanTeam).Id;   // he commits elsewhere
+            col.TrailView = "All uncommitted"; Settle();          // a view change closes it anyway; reopen and refresh in place
+            col.PickTrail(col.TrailRows[0]); Settle();
+            shown = col.SelectedTrail!.Player;
+            s.TrailWorld!.RecruitOf(shown)!.CommittedTo = s.TrailWorld.Programs.First(t => t != s.HumanTeam).Id;
+            col.ScoutTrailCommand.Execute(null); Settle();        // any refresh: he's gone from "All uncommitted"
+            Assert.False(col.RecruitOpen);
+            Assert.NotEqual(shown, col.SelectedTrail?.Player);
+            col.CloseRecruitCommand.Execute(null);
 
             // Taking him off the board (My board) sends you back to the board, where the reply shows.
             col.CloseRecruitCommand.Execute(null);

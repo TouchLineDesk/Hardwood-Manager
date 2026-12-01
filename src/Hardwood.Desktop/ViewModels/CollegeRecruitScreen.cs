@@ -34,7 +34,9 @@ public sealed partial class CollegeViewModel
 {
     [ObservableProperty] private bool _recruitOpen;
     public bool BoardShown => !RecruitOpen;
-    partial void OnRecruitOpenChanged(bool value) { OnPropertyChanged(nameof(BoardShown)); if (value) FillRecruitScreen(); }
+    partial void OnRecruitOpenChanged(bool value) { OnPropertyChanged(nameof(BoardShown)); if (value) FillRecruitScreen(); else _screenPlayer = null; }
+    /// <summary>The prospect the screen shows (review: a refresh that re-picks someone else closes it instead).</summary>
+    private Player? _screenPlayer;
 
     public ObservableCollection<RecruitSchoolRow> RecruitSchools { get; } = new();
     public ObservableCollection<RecruitFactorRow> RecruitFactors { get; } = new();
@@ -61,11 +63,11 @@ public sealed partial class CollegeViewModel
     [ObservableProperty] private string _recruitStarsOff = "";
     [ObservableProperty] private Avalonia.Media.IBrush? _recruitInterestBrush;
     public bool HasRecruitFactors => RecruitFactors.Count > 0;
-    public string RecruitInterestTip => "His goodwill toward your program, 0 to 100: calls, visits and an offer raise it (scouting doesn't), and it fades 1% a week while he's undecided. "
+    public string RecruitInterestTip => "His goodwill toward your program, 0 to 100: calls, visits, an offer and your road trips raise it (scouting doesn't), and it fades 1% a week while he's undecided. "
         + "It is one part of what he weighs (the courting line below): prestige, home, playing time and winning count too.";
 
     /// <summary>Open the picked prospect's recruiting screen (a card press or a table row).</summary>
-    public void OpenRecruitScreen() { if (SelectedTrail != null) { if (RecruitOpen) FillRecruitScreen(); else RecruitOpen = true; } }
+    public void OpenRecruitScreen() { if (SelectedTrail != null && !RecruitOpen) RecruitOpen = true; }   // a new pick refills it in OnSelectedTrailChanged
     [RelayCommand] private void CloseRecruit() => RecruitOpen = false;
     [RelayCommand] private void NextRecruit() => StepRecruit(1);
     [RelayCommand] private void PrevRecruit() => StepRecruit(-1);
@@ -75,7 +77,6 @@ public sealed partial class CollegeViewModel
         if (TrailRows.Count == 0) return;
         int i = SelectedTrail is { } s ? TrailRows.IndexOf(s) : -1;
         SelectedTrail = TrailRows[((i < 0 ? 0 : i + d) % TrailRows.Count + TrailRows.Count) % TrailRows.Count];
-        FillRecruitScreen();
     }
 
     private void FillRecruitScreen()
@@ -83,7 +84,14 @@ public sealed partial class CollegeViewModel
         RecruitSchools.Clear(); RecruitFactors.Clear();
         OnPropertyChanged(nameof(RecruitStepText));
         if (!RecruitOpen || SelectedTrail?.Player is not { } p || Session.TrailWorld is not { } c || c.RecruitOf(p) is not { } r)
-        { OnPropertyChanged(nameof(HasRecruitFactors)); return; }
+        {
+            // Review: nothing of the last prospect lingers.
+            RecruitPlayer = null; RecruitRanks = RecruitBio = RecruitStars = RecruitStarsOn = RecruitStarsOff = RecruitPlace = RecruitPlaceSub = RecruitPlaceShort = "";
+            RecruitInterestText = RecruitInterestHelp = RecruitInterestHeader = RecruitSchoolsNote = RecruitFactorsHeader = RecruitCares = RecruitCaresSub = RecruitDecision = RecruitDone = "";
+            RecruitInterest = 0;
+            OnPropertyChanged(nameof(HasRecruitFactors)); return;
+        }
+        _screenPlayer = p;
         var me = Session.HumanTeam;
         var board = c.BoardFor(r.ClassOf);
         bool ours = r.CourtedBy == me.Id;
@@ -106,7 +114,7 @@ public sealed partial class CollegeViewModel
         double courting = mine.First(x => x.Factor == "courting").Value;
         RecruitInterestHelp = (interest <= 0 ? "You haven't courted him yet. " : "")
             + $"Each point is worth {CollegeWorld.WeightOf(r):0.##} with a {CollegeWorld.StarText(r.Stars)} (the best hear from everyone). "
-            + $"With your staff's everyday courting, it adds {courting:+0.#;−0.#;0} to your appeal with him (the points in the Behind column).";
+            + $"With your staff's everyday courting, it adds {courting:+0.#;−0.#;0} to your appeal with him (the Courting line under his schools).";
 
         // His schools, ranked, with the cutoff and your place.
         var o = c.Outlook(me, p, r, Session.Today, board);
@@ -144,10 +152,12 @@ public sealed partial class CollegeViewModel
             string ord = Ordinal(o.MyPlace);
             RecruitPlace = cant != "" ? $"You'd be {ord}, but {cant}"
                 : o.MyPlace <= CollegeWorld.TopSchools ? $"You're {ord} in his top {CollegeWorld.TopSchools}" : $"You're {ord}: outside his top {CollegeWorld.TopSchools}";
-            RecruitPlaceSub = (cant != "" ? $"With an offer he'd pick you {About(o.Mine.Chance)} of the time today." : $"He'd pick you {About(o.Mine.Chance)} of the time if he chose today.")
+            RecruitPlaceSub = (open <= 0 ? $"No offer can change that until a place opens up. At today's appeal he'd pick you {About(o.Mine.Chance)} of the time."
+                : cant != "" ? $"With an offer (its lift included) he'd pick you {About(o.Mine.Chance)} of the time today." : $"He'd pick you {About(o.Mine.Chance)} of the time if he chose today.")
                 + $" {o.Considered} school{(o.Considered == 1 ? " is" : "s are")} recruiting him.";
         }
         RecruitPlaceShort = r.CommittedTo != null || o.Considered == 0 ? RecruitPlace
+            : open <= 0 ? $"You'd be {Ordinal(o.MyPlace)}: no scholarship left"
             : cant != "" ? $"You'd be {Ordinal(o.MyPlace)} of {o.Considered + (o.Mine.CanPick ? 0 : 1)} with an offer"
             : $"You're {Ordinal(o.MyPlace)} of {o.Considered}" + (o.MyPlace <= CollegeWorld.TopSchools ? $": in his top {CollegeWorld.TopSchools}" : "");
         RecruitInterestHeader = $"What {interest:0} of 100 means";
@@ -184,7 +194,8 @@ public sealed partial class CollegeViewModel
         // When he decides (the weekly step's rule).
         RecruitDecision = r.CommittedTo != null ? ""
             : $"He can commit from {CollegeWorld.CommitmentsOpen(r.ClassOf):MMM d, yyyy}. Each week some prospects decide (the more stars, the sooner), many in the November early period "
-              + $"({CollegeWorld.EarlySigningStart(r.ClassOf):MMM d}–{CollegeWorld.EarlySigningEnd(r.ClassOf):MMM d}), everyone faster in March and April, and the rest on signing day ({CollegeWorld.SigningDay(r.ClassOf):MMM d}).";
+              + $"({CollegeWorld.EarlySigningStart(r.ClassOf):MMM d}–{CollegeWorld.EarlySigningEnd(r.ClassOf):MMM d}), everyone faster in March and April, and the rest on signing day ({CollegeWorld.SigningDay(r.ClassOf):MMM d}), "
+              + "when any school with a place can sign him. Lower-ranked prospects wait while the places left are few for the prospects ranked above them.";
 
         // What you've done.
         var did = new List<string>();

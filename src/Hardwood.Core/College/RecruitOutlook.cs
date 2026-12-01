@@ -33,8 +33,8 @@ public sealed partial class CollegeWorld
     /// The schools he's considering, best first, with the chance he'd pick each if he chose today: the share of
     /// <see cref="OutlookDraws"/> draws of <see cref="Choose"/>'s own rule (appeal plus a normal draw of
     /// <see cref="ChoiceNoise"/>, the best wins) that each school wins. Your row is always there: when he can't pick you
-    /// yet (no offer, or no scholarship) its place and chance are what you'd have with an offer, and the other schools'
-    /// chances are without you. A private <see cref="Rng"/> seeded from his id and the day, so the shared stream is untouched.
+    /// yet (no offer, or no scholarship) its place and chance are what you'd have with an offer (its lift included; with no
+    /// scholarship left, at today's appeal), and the other schools' chances are without you. A private <see cref="Rng"/> seeded from his id and the day, so the shared stream is untouched.
     /// </summary>
     public RecruitOutlook Outlook(Team me, Player p, Recruit r, DateOnly today, ClassBoard? board = null)
     {
@@ -42,7 +42,9 @@ public sealed partial class CollegeWorld
         var list = Considering(p, r, board);
         int mine = list.FindIndex(x => x.Program == me);
         bool canPick = mine >= 0;
-        double myAppeal = canPick ? list[mine].Appeal : Appeal(me, p, r, board, null, PrestigeRanks());
+        // Run 282 review: "with an offer" includes the offer's own lift (Offer's Gain of 8 × ContactScale, none after a
+        // pulled offer), which counts through CourtingEdge at WeightOf per point. No lift when no scholarship is left.
+        double myAppeal = canPick ? list[mine].Appeal : Appeal(me, p, r, board, null, PrestigeRanks()) + (board.Open[me.Id] > 0 ? OfferLift(r, me) : 0);
         var field = list.Select(x => (x.Program, x.Appeal)).ToList();
         if (!canPick) field.Add((me, myAppeal));
         ulong seed = (ulong)(uint)p.Id * 0x9E3779B97F4A7C15UL ^ (ulong)today.DayNumber;
@@ -55,6 +57,16 @@ public sealed partial class CollegeWorld
                             : new SchoolOutlook(me, myAppeal, myChance, false);
         double shown = rows.Sum(x => x.Chance);
         return new RecruitOutlook(rows, myRow, place, list.Count, Math.Max(0, wins.Sum() - shown));
+    }
+
+    /// <summary>The appeal an offer would add today: its interest gain (<see cref="Offer"/>: 8 × <see cref="ContactScale"/>,
+    /// capped at 100, nothing after a pulled offer) at <see cref="WeightOf"/> a point. 0 once he holds your offer.</summary>
+    public static double OfferLift(Recruit r, Team me)
+    {
+        bool mine = r.CourtedBy == me.Id;
+        if (mine && (r.Offered || r.OfferPulled)) return 0;
+        double i = InterestIn(r, me);
+        return (Math.Min(100, i + 8 * ContactScale(r)) - i) * WeightOf(r);
     }
 
     /// <summary>The share of draws each appeal wins with <see cref="ChoiceNoise"/> added (empty field: no shares).</summary>

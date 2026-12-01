@@ -139,8 +139,10 @@ public sealed partial class CollegeViewModel
         foreach (var r in TrailRows) r.Picked = r == value;
         OnPropertyChanged(nameof(HasTrail)); OnPropertyChanged(nameof(TrailName)); TrailReply = ""; FillTrailPanel();
         OnPropertyChanged(nameof(BoardTrailText)); OnPropertyChanged(nameof(BoardTrailTip));
-        if (RecruitOpen) FillRecruitScreen();
+        if (RecruitOpen && !_trailFilling) FillRecruitScreen();
     }
+    /// <summary>Run 282 review: FillTrail rebuilds the rows and re-picks; the screen is filled once, at its end.</summary>
+    private bool _trailFilling;
     /// <summary>Run 68: your board as star cards (the best 30 of the view; the picked prospect is kept on it).</summary>
     public ObservableCollection<TrailRow> TrailCards { get; } = new();
     [ObservableProperty] private string _trailCardNote = "";
@@ -160,6 +162,18 @@ public sealed partial class CollegeViewModel
     private int TrailYear => int.TryParse(TrailClass.Replace("Class of ", "").Split(' ')[0], out var y) ? y : 0;
 
     private void FillTrail()
+    {
+        _trailFilling = true;
+        try { FillTrailRows(); }
+        finally { _trailFilling = false; }
+        // Run 282 review: the screen never silently swaps to another prospect. If the one on it left the view (he committed
+        // elsewhere, or a day's step dropped him from "Best fits"), or nothing is picked, it closes; otherwise it refreshes.
+        if (!RecruitOpen) return;
+        if (SelectedTrail == null || (_screenPlayer != null && SelectedTrail.Player != _screenPlayer)) RecruitOpen = false;
+        else FillRecruitScreen();
+    }
+
+    private void FillTrailRows()
     {
         var keep = SelectedTrail?.Player;
         TrailRows.Clear(); TrailCards.Clear(); TrailEmpty = ""; TrailCardNote = "";
@@ -374,7 +388,7 @@ public sealed partial class CollegeViewModel
         // the view (taken off My board), the reply goes above the board, not into the next prospect's panel.
         TrailBoardReply = acted != null && !TrailRows.Any(r => r.Player == acted) ? reply : "";
         // Run 282: he left the view (taken off My board): back to the board, where the reply shows; otherwise his screen refreshes.
-        if (TrailBoardReply.Length > 0) RecruitOpen = false; else if (RecruitOpen) FillRecruitScreen();
+        if (TrailBoardReply.Length > 0) RecruitOpen = false;
         OnPropertyChanged(nameof(BoardTrailText)); OnPropertyChanged(nameof(BoardTrailTip));
         Shell.Guide.Refresh();
     }
