@@ -183,7 +183,7 @@ public sealed partial class TeamViewModel : PageViewModel
 
         int injured = t.Roster.Count(p => p.IsHurt(today));
         RosterNote = $"{t.Roster.Count} players, most minutes first" + (injured > 0 ? $" · {injured} injured" : "")
-            + (IsYours ? "" : " · ability as your scouts believe") + ". Click to flip, double-click to open.";
+            + (IsYours ? "" : " · ability as your scouts believe") + ". CA is current ability, PA potential. Click to flip, double-click to open.";
 
         // Games in every competition this season.
         Games.Clear();

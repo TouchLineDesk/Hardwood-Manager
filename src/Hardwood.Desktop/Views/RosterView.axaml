@@ -31,7 +31,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PlayerRow">
             <c:PlayerCard Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="180" Height="268" Margin="0,0,10,10"
-                          DoubleTapped="OnCardDoubleTapped" ToolTip.Tip="Click to flip · double-click to open his page"/>
+                          DoubleTapped="OnCardDoubleTapped" ToolTip.Tip="CA: current ability · PA: potential (a range is your scouts' read) · click to flip · double-click to open his page"/>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

@@ -109,6 +109,7 @@ public sealed partial class MainViewModel : ViewModelBase
         Controls.PlayerCard.BackSource = pl => Hardwood.Core.Season.CollectorCard.BackOf(session, pl);
         Controls.PlayerCard.Today = () => session.Today;
         Controls.PlayerCard.ClassYear = p => PlayerViewModel.ShownClass(session, p)?.Short; // CS3 (run 127); H187 (run 184)
+        Controls.PlayerCard.CollegePotential = session.CollegePotentialOf; // run 275: the card's PA badge reads the Roster table's range
         // The college Top 25 rank travels with the team (#528): logos and team links read it from the live poll.
         Controls.CollegeRank.Of = t => session.World.College is { } cw && t.Id >= Hardwood.Core.College.CollegeWorld.FirstId ? cw.Rank(t.Id) : null;
         Controls.Portraits.UseSave(session.Save?.Path);
