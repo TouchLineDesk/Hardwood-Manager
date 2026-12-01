@@ -117,6 +117,33 @@
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="CalendarDays" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="{Binding PlanTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/></StackPanel>
             <TextBlock Text="Drawn when the schedule is made at the end of the summer." Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+            <!-- Run 277 (Danny's Dec 1 note `-nonconference`): what each choice means, in this program's numbers, and a pick. -->
+            <TextBlock x:Name="PlanRecommendationText" Text="{Binding PlanRecommendation}" Foreground="{DynamicResource HwAccentBrush}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="12.5"
+                       IsVisible="{Binding PlanRecommendation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding PlanWhy}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"
+                       IsVisible="{Binding PlanWhy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <WrapPanel Orientation="Horizontal" IsVisible="{Binding PlanRecommendation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <Button x:Name="PlanUseRecommendation" Content="Use the recommendation" Command="{Binding UsePlanRecommendationCommand}" Margin="0,0,8,4"
+                      ToolTip.Tip="Sets the non-conference games and the showcase to the pick above; the holiday choice stays yours"/>
+              <Button x:Name="PlanGuideToggle" Content="{Binding PlanGuideToggleText}" Command="{Binding TogglePlanGuideCommand}" Margin="0,0,8,4"/>
+            </WrapPanel>
+            <StackPanel x:Name="PlanGuide" Spacing="6" IsVisible="{Binding PlanGuideOpen}">
+              <TextBlock Text="{Binding PlanStanding}" TextWrapping="Wrap" FontSize="12"/>
+              <ItemsControl ItemsSource="{Binding PlanGuideRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PlanGuideRow">
+                    <Border Background="{StaticResource HwPanelAltBrush}" CornerRadius="8" Padding="10" Margin="0,3">
+                      <StackPanel Spacing="3">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding What}" TextWrapping="Wrap" FontSize="12"/>
+                        <TextBlock Text="{Binding Changes}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding PlanUnchanged}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
+            </StackPanel>
             <TextBlock Text="Non-conference games" Classes="muted" FontSize="11.5"/>
             <ComboBox x:Name="PlanMixBox" ItemsSource="{Binding PlanMixes}" SelectedItem="{Binding PlanMix}" HorizontalAlignment="Stretch" ToolTip.Tip="How your open dates are filled"/>
             <TextBlock Text="{Binding PlanEffect}" TextWrapping="Wrap" FontSize="12.5"/>
@@ -124,9 +151,11 @@
             <ComboBox x:Name="PlanHolidayBox" ItemsSource="{Binding PlanHolidays}" SelectedItem="{Binding PlanHoliday}" HorizontalAlignment="Stretch" ToolTip.Tip="An eight-team bracket on a neutral floor: two or three games"/>
             <TextBlock Text="{Binding PlanHolidayNote}" Foreground="{DynamicResource HwAccentBrush}" TextWrapping="Wrap" FontSize="12.5"
                        IsVisible="{Binding PlanHolidayNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <CheckBox x:Name="PlanShowcaseBox" IsChecked="{Binding PlanShowcase}" ToolTip.Tip="December 19-21: a top-30 opponent on a neutral floor, an extra game">
+            <CheckBox x:Name="PlanShowcaseBox" IsChecked="{Binding PlanShowcase}" ToolTip.Tip="An extra game on December 19-21, on a neutral floor, against one of the best-rated programs from another conference">
               <TextBlock Text="Ask for a December showcase game" TextWrapping="Wrap"/>
             </CheckBox>
+            <TextBlock x:Name="PlanShowcaseNoteText" Text="{Binding PlanShowcaseNote}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"
+                       IsVisible="{Binding PlanShowcaseNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding PlanSeries}" TextWrapping="Wrap" FontSize="12.5" IsVisible="{Binding PlanSeries, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding PlanNow}" Classes="muted" TextWrapping="Wrap" FontSize="11.5" IsVisible="{Binding PlanNow, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>

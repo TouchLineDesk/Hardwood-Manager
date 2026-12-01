@@ -69,6 +69,9 @@ public sealed class CarouselRow
 }
 
 /// <summary>Item M (#281): a project the front office proposes.</summary>
+/// <summary>Run 277 (Danny's `-nonconference` note): one non-conference option in plain words.</summary>
+public sealed record PlanGuideRow(string Title, string What, string Changes);
+
 public sealed class ProposalRow
 {
     public string Title { get; init; } = "";
@@ -440,6 +443,27 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private string _planHolidayNote = "";
     [ObservableProperty] private string _planNow = "";
     [ObservableProperty] private string _planSeries = "";
+    // Run 277 (Danny's Dec 1 note `-nonconference`): every choice explained, in this program's own numbers, with a pick.
+    [ObservableProperty] private string _planStanding = "";
+    [ObservableProperty] private string _planRecommendation = "";
+    [ObservableProperty] private string _planWhy = "";
+    [ObservableProperty] private string _planUnchanged = "";
+    [ObservableProperty] private string _planShowcaseNote = "";
+    [ObservableProperty] private bool _planGuideOpen;
+    public ObservableCollection<PlanGuideRow> PlanGuideRows { get; } = new();
+    private Hardwood.Core.College.NonConferenceGuide? _guide;
+    public string PlanGuideToggleText => PlanGuideOpen ? "Hide how these choices work" : "How these choices work";
+    partial void OnPlanGuideOpenChanged(bool value) => OnPropertyChanged(nameof(PlanGuideToggleText));
+    [RelayCommand] private void TogglePlanGuide() => PlanGuideOpen = !PlanGuideOpen;
+
+    /// <summary>Run 277: sets the plan to the guide's pick (the mix and the showcase; the holiday choice is left as it is).</summary>
+    [RelayCommand]
+    private void UsePlanRecommendation()
+    {
+        if (_guide is not { } g) return;
+        PlanMix = g.RecommendedMix switch { Hardwood.Core.College.ScheduleMix.BuyGames => MixBuy, Hardwood.Core.College.ScheduleMix.Tough => MixTough, _ => MixDraw };
+        PlanShowcase = g.RecommendShowcase;
+    }
     private bool _planLoading;
 
     partial void OnPlanMixChanged(string? value) => SavePlan();
@@ -467,7 +491,11 @@ public sealed partial class BoardViewModel : PageViewModel
         PlanEffect = EffectText(plan.Mix);
     }
 
-    private static string EffectText(Hardwood.Core.College.ScheduleMix mix) => mix switch
+    /// <summary>Run 277: the chosen mix's own line from the guide (its numbers), else the fixed text.</summary>
+    private string EffectText(Hardwood.Core.College.ScheduleMix mix) =>
+        _guide is { } g ? g.Mixes[mix switch { Hardwood.Core.College.ScheduleMix.BuyGames => 1, Hardwood.Core.College.ScheduleMix.Tough => 2, _ => 0 }].Changes : FixedEffectText(mix);
+
+    private static string FixedEffectText(Hardwood.Core.College.ScheduleMix mix) => mix switch
     {
         Hardwood.Core.College.ScheduleMix.BuyGames => "Five low-majors (prestige under C-) are paid to come to your gym: near-certain wins. The AD expects one more win, and they barely move your rating, so your strength of schedule falls.",
         Hardwood.Core.College.ScheduleMix.Tough => "Three power programs (prestige B or better), one game this season and the return next season. The AD allows one win for them; a win moves your rating most, and your strength of schedule rises.",
@@ -482,6 +510,19 @@ public sealed partial class BoardViewModel : PageViewModel
         var c = s!.World.College!;
         int me = s.HumanTeam.Id, next = c.Season.Year + 1;
         var plan = s.HumanTeam.Money.Program.Schedule;
+        _guide = c.ScheduleGuide(me);
+        PlanGuideRows.Clear();
+        if (_guide is { } g)
+        {
+            foreach (var o in g.Mixes) PlanGuideRows.Add(new PlanGuideRow(o.Title, o.What, o.Changes));
+            PlanGuideRows.Add(new PlanGuideRow(g.Holiday.Title, g.Holiday.What, g.Holiday.Changes));
+            PlanGuideRows.Add(new PlanGuideRow(g.Showcase.Title, g.Showcase.What, g.Showcase.Changes));
+        }
+        PlanStanding = _guide?.Standing ?? "";
+        PlanRecommendation = _guide?.Recommendation ?? "";
+        PlanWhy = _guide?.Why ?? "";
+        PlanUnchanged = _guide?.Unchanged ?? "";
+        PlanShowcaseNote = _guide?.Showcase.Changes ?? "";
         _planLoading = true;
         PlanTitle = $"Your non-conference schedule for {next}-{(next + 1) % 100:00}";
         PlanHolidays.Clear();
