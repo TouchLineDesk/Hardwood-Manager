@@ -14,6 +14,7 @@ namespace Hardwood.Tests;
 /// H304: with a full roster the talks panel said "Your roster is full (15/15). Release someone first." of Ajay Mitchell, who
 /// waits for the NBA: a release (which can't be undone) wouldn't have helped. The reason a free place wouldn't fix comes first.
 /// </summary>
+[Collection(SharedUiState.Name)]
 public class Run274SummerLevelTests
 {
     private readonly ITestOutputHelper _out;
@@ -72,7 +73,8 @@ public class Run274SummerLevelTests
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
-    [Fact]
+    // Review of the first CI run: a card (SummerCards' brushes) must be built on the UI thread (run 239's lesson).
+    [Avalonia.Headless.XUnit.AvaloniaFact]
     public void A_full_roster_isnt_told_to_release_someone_for_a_player_who_wont_sign()
     {
         var s = Houston(null);

@@ -16,6 +16,7 @@ namespace Hardwood.Tests;
 /// higher US tier now asks a lower one the share of that tier's wage the NBA's summer ramp uses (0 five under its average
 /// player, 75% at it).
 /// </summary>
+[Collection(SharedUiState.Name)]
 public class Run273LadderFloorTests
 {
     private readonly ITestOutputHelper _out;
@@ -35,7 +36,7 @@ public class Run273LadderFloorTests
         return GameSession.NewGame(seed, club.Id, null);
     }
 
-    [Fact]
+    [Avalonia.Headless.XUnit.AvaloniaFact]   // run 274: it builds a card (UI brushes); off the UI thread it broke Run259 when run first
     public void A_tier_5_club_pays_an_nba_veteran_what_the_g_league_would()
     {
         var s = Career(UsaPyramid.Tier5, 2026, out var club);
