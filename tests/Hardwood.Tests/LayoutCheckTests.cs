@@ -542,6 +542,7 @@ public class LayoutCheckTests
                         col.TrailPitch = CollegeWorld.PitchName(miss);
                         col.CallTrailCommand.Execute(null);
                     }
+                    col.OpenRecruitScreen();   // run 282: his own recruiting screen, with the longest reply
                 }),
                 ("Recruiting leaning elsewhere", v => { v.Navigate("College"); var col = (CollegeViewModel)v.CurrentPage!; col.Tab = 5; col.TrailView = CollegeViewModel.LeaningElsewhere; col.BoardView = "Cards"; }),
                 // Run 68 (review #13 rank 7): the board's full table, the high-school class as star cards (the longest
