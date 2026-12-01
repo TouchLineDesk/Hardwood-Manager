@@ -25,12 +25,11 @@ public static class MovementProbe
     /// <summary>A marker's radius on the court is 1.05 ft (MatchCourt), so two touch when their centres are closer than 2.1.</summary>
     public const double Touch = 2.1;
 
-    public static Stats Play(int seed, Func<Team, Team, (Team, Team)>? setup = null)
+    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null)
     {
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var h = l.Teams[seed % 10]; var a = l.Teams[(seed % 10) + 1];
         h.Tactic = new Tactic(); a.Tactic = new Tactic();
-        setup?.Invoke(h, a);
         var live = new GameSimulator().StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
         var r = live.Result;
         Dictionary<Player, Spot>? spots = null;
@@ -40,6 +39,7 @@ public static class MovementProbe
         var speeds = new List<double>();
         int jumps = 0, frames = 0, touching = 0, stacked = 0;
         double seconds = 0;
+        (Player[] who, Spot[] at)? last = null;
         var misses = new List<double>();
         var shots = new List<double>();
         int offMiss = 0, defMiss = 0;
@@ -59,8 +59,13 @@ public static class MovementProbe
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace,
             };
             var c = PossessionChoreographer.Build(input);
+            check?.Invoke(c);
             const double dt = 1.0 / 30;
-            var prev = c.Sample(0);
+            // Review (run 283): the first frame of a possession against the last of the one before (no jump between them).
+            var first = c.Sample(0);
+            if (last != null) for (int i = 0; i < 10; i++)
+                if (c.Players[i] is var p && Array.IndexOf(last.Value.who, p) is var j && j >= 0 && first.Players[i].DistanceTo(last.Value.at[j]) > 40 * dt) jumps++;
+            var prev = first;
             for (double t = dt; t <= c.Length; t += dt)
             {
                 var f = c.Sample(t);
@@ -95,8 +100,10 @@ public static class MovementProbe
                 shots.Add(c.PositionOf(b.Holder, b.T0).DistanceTo(plan));
             }
             seconds += c.Length;
+            last = (c.Players, c.Players.Select((_, i) => c.PositionOf(i, c.Length)).ToArray());
             spots = c.FinalSpots(); next = c.Next; ballWith = c.EndHolder;
         }
+        result?.Invoke(r);
         speeds.Sort();
         double Q(double q) => speeds[(int)Math.Min(speeds.Count - 1, speeds.Count * q)];
         return new Stats(index, seconds, Q(0.5), Q(0.95), Q(0.99), speeds[^1], speeds.Count(v => v > Sprint) / (double)speeds.Count, jumps,
@@ -133,5 +140,40 @@ public class Run283MovementProbeTests
     {
         var a = MovementProbe.Play(5); var b = MovementProbe.Play(5);
         Assert.Equal(a, b);
+        // Path by path, not only the totals (review, run 283).
+        var input = Run149Input();
+        var c1 = PossessionChoreographer.Build(input); var c2 = PossessionChoreographer.Build(input);
+        Assert.NotNull(c1.Paths);
+        for (int i = 0; i < 10; i++) Assert.Equal(c1.Paths![i], c2.Paths![i]);
+    }
+
+    /// <summary>Review (run 283): a turnover's loose ball leaves from where its man is drawn, and a game watched through
+    /// the choreographer is the same game (the engine's result is untouched by drawing it).</summary>
+    [Fact]
+    public void The_loose_ball_leaves_the_drawn_hand_and_the_result_is_the_engines()
+    {
+        var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
+        var (h, a) = (l.Teams[3], l.Teams[4]);
+        h.Tactic = new Tactic(); a.Tactic = new Tactic();
+        var plain = new GameSimulator().StartLive(h, a, Rules.Nba, 3, new DateOnly(2026, 11, 5)); plain.Finish();
+        var (hp, ap) = (plain.Result.Home.Points, plain.Result.Away.Points);
+        MovementProbe.Play(3, check: c =>
+        {
+            foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Loose && b.Holder >= 0))
+            {
+                var f = c.Sample(b.T0 + 0.001);
+                Assert.True(f.Ball.DistanceTo(c.PositionOf(b.Holder, b.T0)) < 2, "the loose ball leaves his drawn hand");
+            }
+        }, result: r => Assert.Equal((hp, ap), (r.Home.Points, r.Away.Points)));
+    }
+
+    private static PossessionInput Run149Input()
+    {
+        var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
+        var hf = l.Teams[0].Roster.OrderByDescending(p => p.Overall).Take(5).ToList();
+        var af = l.Teams[1].Roster.OrderByDescending(p => p.Overall).Take(5).ToList();
+        var ev = new List<PlayEvent> { new(1, 500, PlayKind.Shot, true, hf[2], hf[0], ShotZone.CornerThree, true, 3, 0) };
+        var start = hf.Concat(af).Select((p, i) => (p, i)).ToDictionary(x => x.p, x => new Spot(20 + (x.i < 5 ? -4 : 4), 10 + (x.i % 5) * 7));
+        return new PossessionInput(7, 2026, ev, 516, 500, hf, af, start, 0, 0, true, "Home", "Away", DefensiveScheme.Man, DefensiveScheme.Man, PossessionStart.AfterStop, 4, false);
     }
 }

@@ -274,7 +274,12 @@ public sealed class Choreography
                 return (Spot.Lerp(from, seg.Dest, u), 1 + Math.Sin(Math.PI * u) * seg.Arc, -1);
             }
             default:
-                return (Spot.Lerp(seg.From, seg.Dest, u), Math.Abs(Math.Sin(u * Math.PI * 2)) * seg.Arc, -1);
+            {
+                // Review (run 283): a loose ball that leaves a player's hands (a turnover, the horn) starts from where his
+                // marker is drawn, which can be short of his key now that markers run at a player's speed.
+                var from = seg.Holder >= 0 ? Hand(PositionOf(seg.Holder, seg.T0)) : seg.From;
+                return (Spot.Lerp(from, seg.Dest, u), Math.Abs(Math.Sin(u * Math.PI * 2)) * seg.Arc, -1);
+            }
         }
     }
 
@@ -681,8 +686,8 @@ public static class PossessionChoreographer
                     Go(target, go, playAt - 0.1, shotSpot);
                     if (e.Zone == ShotZone.Rim) { c.Lines.Add(new(go, Vary(input.Index / 2, $"{N(players[target])} drives to the basket", $"{N(players[target])} puts it on the floor and goes", $"{N(players[target])} gets downhill"), false)); Act(go, "drive", target); }
                 }
-                // Run 283: a catch-and-shoot waits for the shooter to be on his spot.
-                if (e.Kind == PlayKind.Shot && assister >= 0) playAt = Math.Max(playAt, ready[target] + 0.1);
+                // Run 283: the shot waits for the shooter to be on his spot (review: a short drive too).
+                if (e.Kind == PlayKind.Shot) playAt = Math.Max(playAt, ready[target] + 0.1);
                 // The defence follows its men and the ball through the set.
                 for (int k = 0; k < 5; k++) Drift(defBase + k, setStart + 0.5, Math.Max(setStart + 0.6, playAt - 0.2), DefSpot(k, cur[target]));
                 if (c.Ball.Count > 0 && c.Ball[^1].Mode != BallMode.Held || LastEnd(c) < playAt)
@@ -739,7 +744,7 @@ public static class PossessionChoreographer
                     case PlayKind.Turnover:
                     {
                         var outSpot = new Spot(cur[target].X + J(rng, 3), cur[target].Y < 25 ? 0.2 : 49.8);
-                        c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, -1, -1, cur[target], outSpot, 0.5));
+                        c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, target, -1, cur[target], outSpot, 0.5));
                         c.Lines.Add(new(t, $"{N(e.Actor)} turns it over. {(e.Home ? input.AwayName : input.HomeName)} ball", false));
                         c.Moments.Add((t, e));
                         t += TurnoverTime;
@@ -873,7 +878,10 @@ public static class PossessionChoreographer
                     c.Lines.Add(new(t, $"That's the end of {name}: {input.AwayName} {e.AwayScore}, {input.HomeName} {e.HomeScore}", true));
                     c.Moments.Add((t, e));
                     c.Length = t;   // review (run 148): Sample clamps to Length, so set it before reading where the ball is
-                    c.Ball.Add(new BallSegment(t, t + PeriodEndTime, BallMode.Loose, -1, -1, BallAt(c, t), new Spot(47, 25), 0.2));
+                    // Review (run 283): if someone holds it at the horn, it leaves from his drawn hand (the paths are baked later).
+                    int hornHolder = c.Ball.Count == 0 ? -1 : c.Ball[^1] is { Mode: BallMode.Held } hh ? hh.Holder
+                        : c.Ball[^1] is { Mode: BallMode.Pass, To: >= 0 } hp && hp.T1 <= t + 0.01 ? hp.To : -1;
+                    c.Ball.Add(new BallSegment(t, t + PeriodEndTime, BallMode.Loose, hornHolder, -1, BallAt(c, t), new Spot(47, 25), 0.2));
                     // M2: both fives head for their benches, in front of the scorer's table.
                     for (int k = 0; k < 10; k++) Drift(k, t, t + PeriodEndTime, BenchSpot(k));
                     Act(t, "to-bench", -1);
