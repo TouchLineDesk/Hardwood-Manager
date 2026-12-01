@@ -124,10 +124,10 @@ public sealed partial class TacticsViewModel : PageViewModel
     public ObservableCollection<SystemOption> Systems { get; } = new();
     public ObservableCollection<SystemOption> Schemes { get; } = new();
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SystemDescription), nameof(SystemReasons), nameof(HasSystemReasons))]
+    [NotifyPropertyChangedFor(nameof(SystemDescription), nameof(SystemReasons), nameof(HasSystemReasons), nameof(SystemMatchup))]
     private SystemOption? _selectedSystem;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SchemeDescription), nameof(SchemeReasons), nameof(HasSchemeReasons))]
+    [NotifyPropertyChangedFor(nameof(SchemeDescription), nameof(SchemeReasons), nameof(HasSchemeReasons), nameof(SchemeMatchup))]
     private SystemOption? _selectedScheme;
     // Bug list #13: the panels bind to these, never to SelectedSystem.X, so a cleared selection (the lists are rebuilt
     // on every refresh) shows a hint instead of logging a binding error.
@@ -188,6 +188,33 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private string _scoutingReport = "";
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _fitSummary = "";
+
+    // Run 279 (Danny's Dec 1 note `-tactics`): the page's guide, from the engine's own constants (TacticsGuide).
+    [ObservableProperty] private IReadOnlyList<TacticsGuideSection> _guide = Array.Empty<TacticsGuideSection>();
+    /// <summary>The guide in two columns (sections 1, 3, 5 and 2, 4), so a short section doesn't leave a gap beside a long one.</summary>
+    public IReadOnlyList<TacticsGuideSection> GuideLeft => Guide.Where((_, i) => i % 2 == 0).ToList();
+    public IReadOnlyList<TacticsGuideSection> GuideRight => Guide.Where((_, i) => i % 2 == 1).ToList();
+    partial void OnGuideChanged(IReadOnlyList<TacticsGuideSection> value) { OnPropertyChanged(nameof(GuideLeft)); OnPropertyChanged(nameof(GuideRight)); }
+    /// <summary>The guide starts open; one press folds it away for the rest of the session.</summary>
+    [ObservableProperty] private bool _guideOpen = true;
+    private static bool _guideFolded;
+    partial void OnGuideOpenChanged(bool value) { _guideFolded = !value; OnPropertyChanged(nameof(GuideButton)); }
+    public string GuideButton => GuideOpen ? "Hide the guide" : "How tactics work";
+    [RelayCommand] private void ToggleGuide() => GuideOpen = !GuideOpen;
+    [ObservableProperty] private string _assistantPickLine = "";
+    public bool HasAssistantPick => AssistantPickLine.Length > 0;
+    partial void OnAssistantPickLineChanged(string value) => OnPropertyChanged(nameof(HasAssistantPick));
+    public string SystemMatchup => SelectedSystem?.System is { } s ? TacticsGuide.MatchupLine(s, College) : "";
+    public string SchemeMatchup => SelectedScheme?.Scheme is { } d ? TacticsGuide.MatchupLine(d) : "";
+    /// <summary>What each fine-tuning slider does at its current value.</summary>
+    public IReadOnlyList<string> SliderLines => new[]
+    {
+        TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, Pace, Tac.System),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, ThreeEmphasis),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, CrashGlass),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, Aggression),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.StarUsage, StarUsage),
+    };
 
     private Tactic Tac => Session.HumanTeam.Tactic;
     private bool College => Session.InCollege;
@@ -316,6 +343,9 @@ public sealed partial class TacticsViewModel : PageViewModel
         SelectedSystem = Systems.First(o => o.System == t.System);
         SelectedScheme = Schemes.FirstOrDefault(o => o.Scheme == t.Scheme) ?? Schemes[0];
 
+        Guide = TacticsGuide.HowItWorks(College, team.Coach?[Hardwood.Core.Jobs.CoachAttr.Tactics]);
+        GuideOpen = !_guideFolded;
+        AssistantPickLine = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), College); // the rotation AssistantSetup reads
         Pace = t.Pace; ThreeEmphasis = t.ThreePointEmphasis; CrashGlass = t.CrashGlass; Aggression = t.DefensiveAggression; StarUsage = t.StarUsage;
 
         RoleRows.Clear();
@@ -376,6 +406,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()} {StarText(df * 5)}."
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
+        OnPropertyChanged(nameof(SliderLines));
     }
 
     public void RoleChanged(RoleRow row)
