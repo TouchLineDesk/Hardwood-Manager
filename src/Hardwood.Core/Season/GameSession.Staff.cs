@@ -156,7 +156,9 @@ public sealed partial class GameSession
         // It reads the minutes the summer will (the box scores over the program's games) and the next July 1.
         if (InCollege && World.College is { } cw)
             return cw.ExpectedGrowth(HumanTeam, p, Hardwood.Core.College.CollegeWorld.NextSummer(Today));
-        double q = StaffEffects.TrainingQualityFor(HumanTeam, p, summer);
+        // Run 286: outside the NBA your club grows in the world's summer at the league standard (10 plus facilities, no staff
+        // and no focus: `GameWorld`), so the projection reads the same number rather than promising your staff's.
+        double q = InNabl ? StaffEffects.TrainingQualityFor(HumanTeam, p, summer) : 10 + StaffEffects.FacilityTraining(HumanTeam, p, summer);
         var (g, d) = DevelopmentEngine.Expected(p, age, mpg, q);
         var (g0, d0) = DevelopmentEngine.Expected(p, age, mpg, 10);
         double change = Math.Min(g - d, p.PotentialAbility - p.CurrentAbility);

@@ -245,6 +245,18 @@ public class LayoutCheckTests
             st.View = "Cards"; st.FindFor(Hardwood.Core.Model.StaffRole.StrengthCoach);
             if (st.MarketCards.Count > 0) st.PickMarket(st.MarketCards.OrderByDescending(r => r.Name.Length).First());
         });
+        // Run 286 (Danny's `-staff-training`, S1): the Overview's department panels with an empty post, Your staff's job and
+        // impact lines, and Responsibilities.
+        yield return ("Staff overview", v =>
+        {
+            var t = v.Session!.HumanTeam;
+            if (t.Staff.FirstOrDefault(x => x.Role == Hardwood.Core.Model.StaffRole.Physio) is { } ph) v.Session.FireStaff(ph);
+            v.Navigate("Staff & Training");
+            ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab;
+        });
+        yield return ("Staff yours", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.StaffTab; });
+        yield return ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; });
+        yield return ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; });
         // Danny, #447 / D54: the My bids list, one row in every status, with the longest names and reactions.
         yield return ("My bids", v =>
         {
@@ -565,7 +577,11 @@ public class LayoutCheckTests
                 ("High school table", v => { v.Navigate("College"); var col = (CollegeViewModel)v.CurrentPage!; col.Tab = 6; col.BoardView = "Full table"; }),
                 ("Class rankings", v => { v.Navigate("College"); var col = (CollegeViewModel)v.CurrentPage!; col.Tab = 7; col.BoardView = "Cards"; }),
                 // CP2 (run 131): the Staff page's college projection, and a freshman's player page with "This summer".
-                ("Staff", v => v.Navigate("Staff & Training")),
+                ("Staff", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab; }),
+                // Run 286 (S1): the staff tabs in college words (the recruiting department, the athletic trainer).
+                ("Staff yours", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.StaffTab; }),
+                ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; }),
+                ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; }),
                 ("Player", v => v.ShowPlayer(v.Session!.HumanTeam.Roster.Where(p => v.Session.ClassYearOf(p) is { Final: false })
                     .OrderByDescending(p => p.Name.Length).First())),
                 // CP3 (run 132): the alumni tracker. A new career has no graduates yet, so a few NBA players stand in as
