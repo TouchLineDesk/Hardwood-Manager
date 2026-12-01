@@ -42,6 +42,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     public int Voices { get { lock (_gate) return _voices.Count; } }
     /// <summary>The crowd's main reactions sounding now, not fading (run 281: at most one).</summary>
     public int CrowdVoices { get { lock (_gate) return _voices.Count(v => v.Crowd && v.FadeLeft < 0); } }
+    /// <summary>The crowd's reactions sounding now, fading ones included (review, run 281: two only inside a cross-fade).</summary>
+    public int CrowdVoicesFading { get { lock (_gate) return _voices.Count(v => v.Crowd); } }
     /// <summary>The high bed's lift under a reaction right now (1 = none; run 281, for tests).</summary>
     public double BedLift { get { lock (_gate) return _lifts.Count == 0 ? 1 : _lifts.Max(l => CrowdMix.Lift(l.Age, l.Depth)); } }
 
@@ -153,7 +155,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             if (crowd)
             {
                 var live = _voices.Where(v => v.Crowd && v.FadeLeft < 0).ToList();
-                if (live.Any(v => v.Age < CrowdHold && v.Strength >= strength)) return;
+                // Review: a weaker reaction doesn't cut a stronger one short either until it has had its moment.
+                if (live.Any(v => v.Age < CrowdHold && v.Strength >= strength || v.Age < OutrankFor && v.Strength > strength)) return;
                 foreach (var v in live) v.Cut(CrossFade);
                 // The reaction is the house's: a thin or beaten house cheers softer, as its bed is quieter.
                 g *= (float)HouseScale(_target.Total);
@@ -162,7 +165,7 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
                 if (lift > 0) _lifts.Add((0, lift * Math.Min(1, gain)));
             }
             // The dribbles and squeaks sit under a big reaction (the crowd covers them in a real arena).
-            if (cue is Cue.Bounce or Cue.Squeak && _voices.Any(v => v.Crowd && v.FadeLeft < 0 && v.Age < DuckCourtFor && v.Strength >= 0.6f))
+            if (cue is Cue.Bounce or Cue.Squeak && _voices.Any(v => v.Crowd && v.FadeLeft < 0 && v.Age < DuckCourtFor && v.Strength >= 0.75f))
                 g *= (float)CourtUnderCrowd;
             int turn = _turns.GetValueOrDefault(cue);
             _turns[cue] = turn + 1;
@@ -204,6 +207,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
 
     /// <summary>A new reaction within this long of a stronger one is part of it (run 281).</summary>
     public const double CrowdHold = 0.9;
+    /// <summary>A weaker reaction can't take over from a stronger one younger than this (review, run 281: applause a second
+    /// into the eruption mustn't end it).</summary>
+    public const double OutrankFor = 2.0;
     /// <summary>A reaction taken over by a stronger one fades out over this long (run 281).</summary>
     public const double CrossFade = 0.35;
     /// <summary>A crowd reaction swells in over this long rather than starting on a hard edge (run 281).</summary>
@@ -227,10 +233,10 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
 
     /// <summary>The sounds that vary a little each time (run 281): the crowd and the court, not the band, the whistle or the buzzer.</summary>
     public static bool Varies(Cue cue) => cue is not (Cue.FightSong or Cue.FightHit or Cue.Drumline or Cue.Brass or Cue.Whistle or Cue.Buzzer);
-    /// <summary>The k-th play's pitch: seven steps between 0.97 and 1.03, in a shuffled order.</summary>
-    public static double VaryRate(int k) => 0.97 + 0.01 * (k * 3 % 7);
+    /// <summary>The k-th play's pitch: seven steps between 0.97 and 1.03, in a shuffled order (the first play is the file as it is).</summary>
+    public static double VaryRate(int k) => 0.97 + 0.01 * ((k * 3 + 3) % 7);
     /// <summary>The k-th play's level: five steps between 0.88 and 1.0, in another order.</summary>
-    public static double VaryGain(int k) => 0.88 + 0.03 * (k * 2 % 5);
+    public static double VaryGain(int k) => 0.88 + 0.03 * ((k * 2 + 4) % 5);
     private int _variant;
     private readonly List<(double Age, double Depth)> _lifts = new();
 
@@ -253,7 +259,7 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     };
 
     /// <summary>Stop the one-shots (a jump in the game, the final, leaving the page).</summary>
-    public void StopReactions() { lock (_gate) { foreach (var v in _voices) v.Cut(); _groans.Clear(); _swells.Clear(); _lifts.Clear(); } }
+    public void StopReactions() { lock (_gate) { foreach (var v in _voices) v.Cut(); _groans.Clear(); _swells.Clear(); } }   // review: the bed's lift settles on its own (no thump on a jump)
 
     public int Read(float[] buffer, int offset, int count)
     {

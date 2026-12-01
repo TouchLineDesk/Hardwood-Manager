@@ -55,9 +55,14 @@ public class Run281GameAudioMixTests
         // The students' chant is a layer on the eruption, not a rival to it.
         mix.Play(Cue.Student, 0.6);
         Assert.Equal(1, mix.CrowdVoices);
+        // Applause a second into the eruption doesn't cut it short (a weaker reaction waits 2 s).
+        Run(mix, 0.6);
+        mix.Play(Cue.Applause, 0.9);
+        Assert.Equal(1, mix.CrowdVoices);
+        Assert.Equal(1, mix.Voices);
         // The bed lifts under the eruption and settles after it.
         Assert.True(mix.BedLift > 1.3, $"lift {mix.BedLift:0.00}");
-        Run(mix, CrowdMix.LiftTime);
+        Run(mix, CrowdMix.LiftTime - 0.6);
         Assert.Equal(1, mix.BedLift);
         // Later than 0.9 s, a new reaction is the crowd's next one: it plays, and the eruption fades under it.
         mix.Play(Cue.Cheer, 1.0);
@@ -167,7 +172,7 @@ public class Run281GameAudioMixTests
 
             // The new mix, played block by block (23 ms).
             var buf = new float[2048];
-            double t = 0; int next = 0, peakAfter = 0, blocks = 0, twoBlocks = 0; long hot = 0, samples = 0;
+            double t = 0; int next = 0, peakAfter = 0, blocks = 0, twoBlocks = 0, peakAll = 0, overlapBlocks = 0, takeovers = 0; long hot = 0, samples = 0;
             var ordered = timeline.OrderBy(x => x.T).ToList();
             double end = ordered[^1].T + 3;
             while (t < end)
@@ -175,24 +180,33 @@ public class Run281GameAudioMixTests
                 while (next < ordered.Count && ordered[next].T <= t)
                 {
                     var q = ordered[next++].Cue;
-                    if (Reactions.Plays(q, 1, false)) mix.Play(q.Kind, q.Gain, q.Pan);
+                    if (!Reactions.Plays(q, 1, false)) continue;
+                    int before = mix.CrowdVoices;
+                    mix.Play(q.Kind, q.Gain, q.Pan);
+                    if (CrowdMixer.IsCrowdBus(q.Kind) && before > 0 && mix.CrowdVoicesFading > before) takeovers++;
                 }
                 mix.Read(buf, 0, buf.Length);
                 foreach (var x in buf) { if (Math.Abs(x) > 0.8f) hot++; samples++; }
                 int c = mix.CrowdVoices;
                 peakAfter = Math.Max(peakAfter, c);
                 if (c >= 2) twoBlocks++;
+                int all = mix.CrowdVoicesFading;
+                peakAll = Math.Max(peakAll, all);
+                if (all >= 2) overlapBlocks++;
                 blocks++;
                 t += buf.Length / 2.0 / Synth.Rate;
             }
             double mean = dribbleGaps.Average(), sd = Math.Sqrt(dribbleGaps.Average(g => (g - mean) * (g - mean)));
             _out.WriteLine($"{live.AwayTeam.City} at {live.HomeTeam.City}: {clock / 60:0.0} min of play, {timeline.Count} sounds, {crowdCues.Count} crowd reactions");
             _out.WriteLine($"before: {stackedBefore} of {crowdCues.Count} reactions ({100.0 * stackedBefore / crowdCues.Count:0}%) stacked on one still sounding; peak {peakBefore} at once");
-            _out.WriteLine($"after: peak {peakAfter} crowd reaction at once; {twoBlocks} blocks of {blocks} with two; samples over the knee {100.0 * hot / samples:0.000}%");
+            _out.WriteLine($"after: peak {peakAfter} crowd reaction at once; {takeovers} take-overs, {overlapBlocks} blocks of {blocks} inside a cross-fade (peak {peakAll} with fades); samples over the knee {100.0 * hot / samples:0.000}%");
             _out.WriteLine($"dribble gaps: mean {mean:0.000} s, spread {sd:0.000} s (was 0.42 s every time)");
             Assert.True(stackedBefore > 0);
             Assert.Equal(1, peakAfter);
             Assert.Equal(0, twoBlocks);
+            // Review: two reactions sound together only inside a take-over's 0.35 s cross-fade (16 blocks of 23 ms).
+            Assert.True(peakAll <= 2);
+            Assert.True(overlapBlocks <= takeovers * ((int)(CrowdMixer.CrossFade * Synth.Rate / 1024) + 2), $"{overlapBlocks} overlapping blocks for {takeovers} take-overs");
             Assert.True(sd > 0.02);
             Assert.True(100.0 * hot / samples < 0.5);
         }
