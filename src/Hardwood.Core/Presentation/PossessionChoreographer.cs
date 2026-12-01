@@ -1205,7 +1205,7 @@ public static class PossessionChoreographer
                     if (v == 1 && iso != from) Drift(from, w0, w0 + 0.25 * L, S(21, 25 + weak * 13));
                     for (int s = offBase; s < offBase + 5; s++) if (s != iso && s != from && wi < spotsWeak.Length) Drift(s, w0 + 0.3 * L, w0 + 0.75 * L, Space(spotsWeak[wi++]));
                     Act(w0 + 0.3 * L, "clear-out", iso);
-                    c.Lines.Add(new(w0 + 0.3 * L, v == 1 ? $"{offName} empty the floor for {N(players[iso])} up top"
+                    c.Lines.Add(new(w0 + 0.3 * L, v == 1 ? $"{offName} clear out both sides for {N(players[iso])} up top"
                         : v == 2 ? $"{N(players[iso])} wants it at the elbow, {offName} clear out" : $"{offName} clear out for {N(players[iso])}", false));
                     break;
                 }
