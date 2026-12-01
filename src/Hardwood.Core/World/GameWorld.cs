@@ -979,6 +979,9 @@ public sealed class GameWorld
     public void BeginSummer(int summerYear, GameSimulator sim, List<Player> freeAgents)
     {
         if (SummerStarted == summerYear) return;
+        // Run 274 (H303): the top league's level for this summer's talks, read once as it starts (every player still on its
+        // rosters, expiring deals included), so a free agent doesn't wait for its offers in one step and not the next.
+        SummerTopLevel = Nabl.Teams.SelectMany(t => t.Roster).Select(x => (double)x.CurrentAbility).DefaultIfEmpty(0).Average();
         FinishSeasons(sim);
         var date = new DateOnly(summerYear, 7, 1);
         LeftClub.Clear(); SignedAbroad.Clear(); BuyoutMoves.Clear(); Stashes.Clear(); Departed.Clear();
@@ -1104,6 +1107,16 @@ public sealed class GameWorld
     /// </summary>
     public bool TopMarketOpen => SummerStarted > SummerEnded;
 
+    /// <summary>Run 274 (H303): the top league's mean ability as this summer started (0: not read, an older save), kept for the
+    /// summer so the rules that wait for its offers read one level from re-signing to the end of free agency. The live level
+    /// (<see cref="Options"/>) moved as clubs released their expiring players and refilled: 113.6 in re-signing, 110.0 in free
+    /// agency (Houston, seed 9), so Dort (CA 114) talked to a G League club in one step and waited in the next.</summary>
+    public double SummerTopLevel { get; set; }
+
+    /// <summary>Run 274 (H303): the level the summer's talks read for this player: <see cref="SummerTopLevel"/> while it's
+    /// known, else the live one.</summary>
+    public double TopLevelForTalks(Player p) => SummerTopLevel > 0 ? SummerTopLevel : Options(p)[0].Level;
+
     /// <summary>
     /// H61 (run 226): the least this player takes of a club below the top league while the top league's free agency is open:
     /// his usual floor, or, if he is good enough for the top league, most of his top-league market (he waits for its offers).
@@ -1115,13 +1128,13 @@ public sealed class GameWorld
     {
         long floor = AskingFloor(p, on);
         return TopMarketOpen
-            ? Math.Max(floor, ContractMarket.TopLeagueFloor(p, on, Options(p)[0].Level, relegation ? ContractMarket.TopLeagueMargin : ContractMarket.TopLeagueRampTo))
+            ? Math.Max(floor, ContractMarket.TopLeagueFloor(p, on, TopLevelForTalks(p), relegation ? ContractMarket.TopLeagueMargin : ContractMarket.TopLeagueRampTo))
             : floor;
     }
 
     /// <summary>Run 271 (H282): this free agent is good enough for the top league and its free agency is still open, so he
     /// waits for its offers and won't talk to a club anywhere else yet (<see cref="ContractMarket.WaitsForTopOffers"/>).</summary>
-    public bool WaitsForTopOffers(Player p) => TopMarketOpen && ContractMarket.WaitsForTopOffers(p.CurrentAbility, Options(p)[0].Level);
+    public bool WaitsForTopOffers(Player p) => TopMarketOpen && ContractMarket.WaitsForTopOffers(p.CurrentAbility, TopLevelForTalks(p));
 
     /// <summary>
     /// H61 (run 110): would this player turn down a deal in <paramref name="comp"/>? Yes when his asking floor (from the
