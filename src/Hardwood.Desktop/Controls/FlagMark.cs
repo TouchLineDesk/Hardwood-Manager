@@ -25,6 +25,9 @@ public sealed class FlagMark : Control
         HeightProperty.OverrideDefaultValue<FlagMark>(15);
     }
 
+    /// <summary>Hidden until a nation arrives: a binding that delivers null (the default) raises no change (review of PR #351).</summary>
+    public FlagMark() => IsVisible = false;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
