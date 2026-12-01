@@ -84,6 +84,31 @@
                 <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding !DecisionOpen}"/>
               </StackPanel>
             </Border>
+            <!-- Danny, Dec 1 (run 276): a message about an unhappy player carries the talk, and a team leader's word. -->
+            <Border IsVisible="{Binding HasTalk}" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="10" Margin="0,6,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding TalkHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding TalkMood}" Classes="muted" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding TalkButtons}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TalkAction">
+                      <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" Margin="0,0,6,6"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding TalkNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasLeaderButton}">
+                  <Button Content="{Binding LeaderButton.Label}" Command="{Binding LeaderButton.Command}" MinWidth="150" VerticalAlignment="Top"/>
+                  <TextBlock Grid.Column="1" Text="{Binding LeaderButton.Hint}" Classes="muted" TextWrapping="Wrap" Margin="10,4,0,0"/>
+                </Grid>
+                <TextBlock Text="{Binding TalkReply}" IsVisible="{Binding HasTalkReply}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <Button Content="Open the Squad page" Command="{Binding OpenSquadCommand}" Classes="link" HorizontalAlignment="Left"
+                        ToolTip.Tip="Everyone's mood, what drives it and your promises"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </Border>
