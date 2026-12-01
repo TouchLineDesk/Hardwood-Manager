@@ -35,14 +35,15 @@ public class Run279TacticsGuideTests
         Assert.Equal(new[] { "What tactics change", "How fit is judged", "Matchups and film", "What your assistant does", "Late games" }, pro.Select(s => s.Heading));
         var all = string.Join(" ", pro.SelectMany(s => s.Lines));
         Assert.Contains("up to about 2 points of shooting percentage", all);
-        Assert.Contains("Your Tactics attribute (15) scales fit and matchup by 1.25×", all);   // Coach.FitMultiplier
+        Assert.Contains("Your Tactics attribute (15) scales the fit and matchup on your team's possessions by 1.25×", all);   // Coach.FitMultiplier
         Assert.Contains($"{CoachAi.FilmReadGames} games running", all);
         Assert.Contains("ability 150+", all);
         Assert.DoesNotContain("press", all);                                                   // the press is college only
         var college = string.Join(" ", TacticsGuide.HowItWorks(true, null).SelectMany(s => s.Lines));
-        Assert.Contains($"presses full court only when your rotation suits the press {CoachAi.PressFitToPress * 5:0.#} stars", college);
+        Assert.Contains($"turns the full-court press on only when your rotation suits it {CoachAi.PressFitToPress * 5:0.#} stars", college);
         Assert.DoesNotContain("Tactics attribute", college);
         Assert.Contains("college rotation", college);
+        Assert.Contains("Offensive systems are rated on the pros' scale", college);   // Systems.Fit(OffensiveSystem) has no college centres
     }
 
     [Fact]
@@ -51,13 +52,16 @@ public class Run279TacticsGuideTests
         // TryTurnover: pressure + (aggression − 50) / 25, times TurnoverSkillBeta.
         Assert.Contains("about +1.7 turnovers forced per 100 possessions", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 100));
         Assert.Contains("the usual pressure", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 50));
+        // College games scale TurnoverSkillBeta by Rules.College's talent scale (1.9): review of PR #350.
+        Assert.Contains("about +3.2 turnovers forced", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 100, college: true));
         // Rebound: (glass − 50) / 50 × 0.05.
         Assert.Contains("about +5 offensive rebounds per 100", TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, 100));
         Assert.Contains("about -2 offensive rebounds per 100", TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, 30));
         // PickZone: threes weighted by emphasis / 50.
-        Assert.Contains("times 1.5 against the middle", TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, 75));
+        Assert.Contains("weigh 1.5× what they do at the middle", TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, 75));
         // The possession clock: the average of both benches, plus the system's shift.
         Assert.Contains("+4 for pace and space", TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, 100, OffensiveSystem.PaceAndSpace));
+        Assert.Contains("+3 on their possessions while you press", TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, 100, OffensiveSystem.Motion, true, true));
         Assert.DoesNotContain(" for ", TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, 100, OffensiveSystem.Motion).Split("pace")[1].Split('.')[0]);
         Assert.StartsWith("Star usage (80): more shots", TacticsGuide.SliderLine(TacticsGuide.Slider.StarUsage, 80));
     }
@@ -83,6 +87,7 @@ public class Run279TacticsGuideTests
         CoachAi.AssistantSetup(team);
         Assert.Contains($"run {Systems.Name(team.Tactic.System).ToLower()}", line);
         Assert.Contains($"play {Systems.Name(team.Tactic.Scheme).ToLower()}", line);
+        Assert.DoesNotContain("weakness", line);   // only a strength is given as the reason
     }
 }
 
@@ -99,11 +104,12 @@ public class Run279TacticsGuidePageTests
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
         AppSettings.Use(new AppSettings { AutoPortraits = false });
         MainWindow? window = null;
+        MainViewModel? vm0 = null;
         var oldSink = Avalonia.Logging.Logger.Sink;
         var problems = new List<string>();
         try
         {
-            var vm = new MainViewModel();
+            var vm = vm0 = new MainViewModel();
             window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
             window.Show();
             var w = window;
@@ -155,13 +161,15 @@ public class Run279TacticsGuidePageTests
 
                 // A slider's line follows its value.
                 t.Aggression = 100; Settle();
-                Assert.Contains("about +1.7 turnovers forced", t.SliderLines[3]);
+                Assert.Equal(TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 100, college: college), t.SliderLines[3]);
+                Assert.Contains(college ? "about +3.2 turnovers forced" : "about +1.7 turnovers forced", t.SliderLines[3]);
             }
             Assert.Empty(sink.Errors);
         }
         finally
         {
             Avalonia.Logging.Logger.Sink = oldSink;
+            if (vm0?.CurrentPage is TacticsViewModel open && !open.GuideOpen) open.GuideOpen = true;   // don't leave the guide folded for other tests
             window?.Close();
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
         }

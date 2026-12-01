@@ -58,7 +58,7 @@ public static class TacticsGuide
         if (tacticsAttr is { } ta)
         {
             double mult = 1 + (ta - 10) / 20.0; // Coach.FitMultiplier
-            change.Add($"Your Tactics attribute ({ta}) scales fit and matchup by {mult:0.##}×: from 0.75× at 5 to 1.5× at 20 (see your Profile).");
+            change.Add($"Your Tactics attribute ({ta}) scales the fit and matchup on your team's possessions by {mult:0.##}× (1.5× at 20; see your Profile). On their possessions, their coach's attribute does the same.");
         }
         sections.Add(new TacticsGuideSection("What tactics change", change));
 
@@ -67,7 +67,8 @@ public static class TacticsGuide
         {
             "Each system and scheme needs a few things (a ball handler and a roll man, shooters, a rim protector …). The \"Why this fit\" lines name them, and your player who supplies each.",
             college
-                ? "The stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty."
+                ? "Scheme stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty. "
+                  + "Offensive systems are rated on the pros' scale, so most college rosters read low on every system: compare them with each other."
                 : "The stars compare your nine best healthy players with an average pro rotation: 2½ stars is average, 5 is about the best in fifty.",
             "In a game, fit is measured on the five on the floor, so a bench unit can fit worse than your starters.",
             "Fit measures how good your players are at those things, so a strong roster fits most systems well. Pick the one it fits best.",
@@ -77,7 +78,7 @@ public static class TacticsGuide
         // Matchups and film: Tactics.Matchup and CoachAi.Expected (FilmReadGames).
         sections.Add(new TacticsGuideSection("Matchups and film", new List<string>
         {
-            "Switching kills pick-and-roll but gives up post mismatches; a zone stops the post and isolation but motion and shooters beat it; drop coverage concedes pull-ups.",
+            "Switching kills pick-and-roll but gives up post mismatches; the 2-3 zone stops the post and isolation but motion and shooters beat it; drop coverage concedes pull-ups.",
             $"Opponents scout you: run the same system or scheme {CoachAi.FilmReadGames} games running and they read it from film and counter it. Until then they guess from your players.",
             "The matchup board shows tonight's two sides: your system against their scheme, and theirs against yours.",
         }));
@@ -85,11 +86,11 @@ public static class TacticsGuide
         // The assistant: CoachAi.AssistantSetup, BestSystem/BestScheme, TheirStar, Presses, the halftime read.
         var assistant = new List<string>
         {
-            "\"Assistant: set up for me\" picks the system and scheme your roster fits best, ignoring the opponent, and puts every player in his best role.",
+            "\"Assistant: set up for me\" picks the system and scheme your roster fits best, ignoring the opponent, puts every player in his best role, and clears your star matchup and double team.",
             "\"Use the assistant's game plan\" weighs fit against tonight's matchup: a clear counter to what they'll run can beat a better fit. It keeps your roles and sliders.",
-            "He doubles their go-to scorer only when he's a star (ability 150+) at least 22 better than anyone else they play, and puts your best on-ball defender on him.",
+            "In a game plan he puts your best on-ball defender on their go-to scorer, and doubles him only when he's a star (ability 150+) at least 22 better than anyone else they play.",
         };
-        if (college) assistant.Add($"He leans to man-to-man, as most programs do, and presses full court only when your rotation suits the press {StarWords(CoachAi.PressFitToPress)}.");
+        if (college) assistant.Add($"He leans to man-to-man, as most programs do, and turns the full-court press on only when your rotation suits it {StarWords(CoachAi.PressFitToPress)} (off otherwise).");
         assistant.Add("\"Assistant plans every game\" lets him set the system, scheme and star matchup before each game; \"Halftime read\" lets him switch to the counter at half in games you don't watch.");
         sections.Add(new TacticsGuideSection("What your assistant does", assistant));
 
@@ -108,9 +109,11 @@ public static class TacticsGuide
     /// <c>GameSimulator</c>'s possession clock, three-point emphasis in <c>PickZone</c>, the glass in <c>Rebound</c>,
     /// aggression in <c>TryTurnover</c>, star usage in <c>PickShooter</c>.
     /// </summary>
-    public static string SliderLine(Slider s, double value, OffensiveSystem system = OffensiveSystem.Balanced)
+    /// <param name="college">College games play with <see cref="Rules.College"/>'s talent scale, which multiplies
+    /// <see cref="EngineConfig.TurnoverSkillBeta"/> (review of PR #350).</param>
+    public static string SliderLine(Slider s, double value, OffensiveSystem system = OffensiveSystem.Balanced, bool college = false, bool press = false)
     {
-        var cfg = EngineConfig.Default;
+        var cfg = college ? EngineConfig.Default.For(Rules.College) : EngineConfig.Default;
         switch (s)
         {
             case Slider.Pace:
@@ -118,10 +121,11 @@ public static class TacticsGuide
                 double shift = Tactics.PaceShift(system);
                 return $"Pace ({value:0}): possessions per 48 minutes. The game is played at the average of both benches' pace"
                        + (shift != 0 ? $", {shift:+0.#;-0.#} for {Systems.Name(system).ToLower()}" : "")
+                       + (press ? $", {Tactics.PressPace:+0.#} on their possessions while you press" : "")
                        + ". More possessions favour the better team; fewer give the weaker team a better chance of an upset.";
             }
             case Slider.ThreeEmphasis:
-                return $"Three-point emphasis ({value:0}): how often shooters choose a three, times {value / 50.0:0.##} against the middle (50). "
+                return $"Three-point emphasis ({value:0}): three-point looks weigh {value / 50.0:0.##}× what they do at the middle (50) when a shooter picks his shot. "
                        + "Each player's own three-point habit still decides most of it; at 0 almost nobody shoots threes, and mid-range shots rise as threes fall.";
             case Slider.CrashGlass:
             {
@@ -169,9 +173,11 @@ public static class TacticsGuide
         if (rot.Count == 0) return "";
         var s = CoachAi.BestSystem(rot); var d = CoachAi.BestScheme(rot, null, college);
         // "Ball handler: a real strength (best is X, 19.7)" reads as "(ball handler: a real strength, best is X, 19.7)".
-        static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault() is { } r
+        // Only a strength is a reason to pick it (Reasons sorts by size, so the first can be a weakness: review of PR #350).
+        static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault(r => r.Effect > 0) is { } r
             ? $" ({char.ToLowerInvariant(r.Text[0])}{r.Text[1..].Replace(" (", ", ").TrimEnd(')')})" : none;
-        return $"For this roster your assistant would run {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot), " (no system suits it better than the baseline)")} "
-               + $"and play {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), " (no scheme suits it better than the baseline)")}.";
+        string noScheme = college ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
+        return $"For this roster your assistant would run {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
+               + $"and play {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
     }
 }

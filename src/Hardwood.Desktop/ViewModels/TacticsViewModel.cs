@@ -209,10 +209,10 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>What each fine-tuning slider does at its current value.</summary>
     public IReadOnlyList<string> SliderLines => new[]
     {
-        TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, Pace, Tac.System),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, Pace, Tac.System, College, Tac.FullCourtPress),
         TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, ThreeEmphasis),
         TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, CrashGlass),
-        TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, Aggression),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, Aggression, college: College),
         TacticsGuide.SliderLine(TacticsGuide.Slider.StarUsage, StarUsage),
     };
 
@@ -419,6 +419,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     private void ApplySliders()
     {
+        if (!_loading) OnPropertyChanged(nameof(SliderLines));   // run 279: the lines follow the value even out of work
         if (_loading || !Session.Employed) return;   // H52 (run 84)
         var t = Tac;
         t.Pace = Pace; t.ThreePointEmphasis = (int)ThreeEmphasis; t.CrashGlass = (int)CrashGlass; t.DefensiveAggression = (int)Aggression; t.StarUsage = (int)StarUsage;
