@@ -433,7 +433,8 @@
       <TabItem Header="Recruiting" IsVisible="{Binding IsCollegeCoach}">
         <!-- H198 (run 184): the scroll bar stays shown, so a detail pane that runs past the bottom (Promise, Board) has a cue. -->
         <ScrollViewer x:Name="TrailPageScroll" AllowAutoHide="False">
-          <StackPanel Spacing="6">
+          <Panel>
+          <StackPanel x:Name="TrailBoardPage" Spacing="6" IsVisible="{Binding BoardShown}">
             <TextBlock Text="{Binding TrailNote}" Classes="muted" TextWrapping="Wrap"/>
             <c:StatStrip ItemsSource="{Binding TrailChips}" Accent="{DynamicResource HwAccent}"/>
             <!-- Run 164 (critic review #21 item 5): the first week on the trail in three steps; gone once all three are done. -->
@@ -493,7 +494,7 @@
                 <Button x:Name="TrailOtherClassButton" Content="{Binding TrailOtherClassText}" Command="{Binding OtherTrailClassCommand}" IsVisible="{Binding HasTrailOtherClass}" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
-            <Grid x:Name="TrailRowGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+            <Grid x:Name="TrailRowGrid">
               <Panel x:Name="TrailBoard" VerticalAlignment="Top">
               <ScrollViewer x:Name="TrailCardScroll" IsVisible="{Binding ShowBoardCards}" Height="500" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="TrailCards" ItemsSource="{Binding TrailCards}" VerticalAlignment="Top">
@@ -568,15 +569,126 @@
                 </DataGrid.Columns>
               </DataGrid>
               </Panel>
-              <StackPanel x:Name="TrailPanel" Grid.Column="1" Width="330" Margin="10,0,0,0" Spacing="8" VerticalAlignment="Top">
-                <TextBlock Text="Pick a prospect to recruit him." Classes="muted" IsVisible="{Binding !HasTrail}" TextWrapping="Wrap"/>
-                <Border Classes="panel" IsVisible="{Binding HasTrail}">
+            </Grid>
+          </StackPanel>
+          <!-- Run 282 (Danny's Dec 1 note -recruiting): a prospect's own recruiting screen, in place of the board. -->
+          <StackPanel x:Name="RecruitScreen" Spacing="8" IsVisible="{Binding RecruitOpen}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+              <Button x:Name="RecruitBackButton" Content="‹ Back to your board" Command="{Binding CloseRecruitCommand}" Margin="0,0,10,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding RecruitStepText}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" Margin="0,0,6,0"/>
+              <Button Grid.Column="2" Content="‹ Previous" Command="{Binding PrevRecruitCommand}" Margin="0,0,6,0" ToolTip.Tip="The prospect before him on the board"/>
+              <Button Grid.Column="3" Content="Next ›" Command="{Binding NextRecruitCommand}" ToolTip.Tip="The prospect after him on the board"/>
+            </Grid>
+            <Border Classes="panel">
+              <Grid x:Name="RecruitHeaderGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                <c:Avatar Player="{Binding RecruitPlayer}" Width="76" Height="76" VerticalAlignment="Top" Margin="0,0,12,0"/>
+                <StackPanel x:Name="RecruitProfile" Grid.Column="1" Spacing="2">
+                  <TextBlock x:Name="RecruitNameText" Text="{Binding TrailName}" Classes="h1" Margin="0" TextWrapping="Wrap"/>
+                  <TextBlock FontSize="16" TextWrapping="Wrap"><Run Text="{Binding RecruitStarsOn}" Foreground="#FFC83D"/><Run Text="{Binding RecruitStarsOff}" Foreground="#3A4452"/><Run Text="  "/><Run Text="{Binding RecruitStars}" FontSize="12"/></TextBlock>
+                  <TextBlock x:Name="RecruitRanksText" Text="{Binding RecruitRanks}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="RecruitBioText" Text="{Binding RecruitBio}" Classes="muted" TextWrapping="Wrap"/>
+                </StackPanel>
+                <!-- The two answers first: your interest on its scale, and your place among his schools. -->
+                <StackPanel x:Name="RecruitSummary" Grid.Column="2" Width="230" Margin="12,0,0,0" Spacing="3" VerticalAlignment="Top" ToolTip.Tip="{Binding RecruitInterestTip}">
+                  <TextBlock Text="Your interest with him" Classes="muted" FontSize="11"/>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <c:RatingBar Value="{Binding RecruitInterest}" Maximum="100" Fill="{Binding RecruitInterestBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="RecruitInterestValue" Grid.Column="1" Text="{Binding RecruitInterestText}" FontSize="16" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBlock x:Name="RecruitPlaceShort" Text="{Binding RecruitPlaceShort}" FontWeight="SemiBold" Foreground="{DynamicResource HwAccent}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Grid x:Name="RecruitScreenGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <StackPanel x:Name="RecruitLeft" Spacing="8" VerticalAlignment="Top">
+                <!-- His schools, ranked, with the top-5 cutoff and your place. -->
+                <Border Classes="panel">
                   <StackPanel Spacing="6">
-                    <TextBlock Text="{Binding TrailName}" Classes="h2" Margin="0"/>
-                    <TextBlock Text="{Binding TrailHeader}" Classes="muted" TextWrapping="Wrap"/>
-                    <c:StatStrip ItemsSource="{Binding ProspectChips}" Accent="{DynamicResource HwAccent}"/>
-                    <TextBlock Text="{Binding TrailConsidering}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    <TextBlock Text="His schools" Classes="h2" Margin="0"/>
+                    <TextBlock x:Name="RecruitPlaceText" Text="{Binding RecruitPlace}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource HwAccent}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="RecruitPlaceSubText" Text="{Binding RecruitPlaceSub}" TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="30,*,150,64" Margin="0,4,0,0">
+                      <TextBlock Text="#" Classes="muted" FontSize="11"/>
+                      <TextBlock Grid.Column="1" Text="School" Classes="muted" FontSize="11"/>
+                      <TextBlock Grid.Column="2" Text="Chance if he chose today" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="3" Text="Behind" Classes="muted" FontSize="11" HorizontalAlignment="Right" ToolTip.Tip="Appeal points behind the school he leans to"/>
+                    </Grid>
+                    <ItemsControl x:Name="RecruitSchoolList" ItemsSource="{Binding RecruitSchools}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecruitSchoolRow">
+                          <StackPanel>
+                            <Border Height="1" Background="#3A4452" Margin="0,2,0,4" IsVisible="{Binding Detached}"/>
+                            <Grid ColumnDefinitions="30,*,150,64" Height="28" ToolTip.Tip="{Binding Tip}">
+                              <TextBlock Text="{Binding PlaceText}" FontWeight="{Binding Weight}" VerticalAlignment="Center"/>
+                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <c:TeamLogo Team="{Binding Program}" Width="22" Height="22" ShowText="False" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <Grid Grid.Column="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center" Margin="0,0,6,0">
+                                <c:RatingBar Value="{Binding ChanceBar}" Maximum="100" Fill="{Binding ChanceBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ChanceText}" FontSize="12" FontWeight="{Binding Weight}" Margin="6,0,0,0" MinWidth="58" VerticalAlignment="Center"/>
+                              </Grid>
+                              <TextBlock Grid.Column="3" Text="{Binding Gap}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto,*" Margin="0,4" IsVisible="{Binding CutoffAfter}">
+                              <Border Height="1" Background="#E0A030" VerticalAlignment="Center"/>
+                              <TextBlock Grid.Column="1" Text="his top 5" FontSize="11" Foreground="#E0A030" Margin="8,0"/>
+                              <Border Grid.Column="2" Height="1" Background="#E0A030" VerticalAlignment="Center"/>
+                            </Grid>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="RecruitSchoolsNoteText" Text="{Binding RecruitSchoolsNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+                <!-- Your interest, on its scale. -->
+                <Border Classes="panel" ToolTip.Tip="{Binding RecruitInterestTip}">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding RecruitInterestHeader}" Classes="h2" Margin="0"/>
+                    <TextBlock x:Name="RecruitInterestHelpText" Text="{Binding RecruitInterestHelp}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+                <Border Classes="panel">
+                  <StackPanel Spacing="4">
+                    <TextBlock x:Name="RecruitCaresText" Text="{Binding RecruitCares}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding RecruitCaresSub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding RecruitDecision}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding RecruitDecision, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  </StackPanel>
+                </Border>
+                <!-- You against the leader, factor by factor. -->
+                <Border Classes="panel" IsVisible="{Binding HasRecruitFactors}">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding RecruitFactorsHeader}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
                     <TextBlock x:Name="TrailWhyText" Text="{Binding TrailWhy}" TextWrapping="Wrap" IsVisible="{Binding HasTrailWhy}"/>
+                    <Grid ColumnDefinitions="*,70,70,96" Margin="0,4,0,0">
+                      <TextBlock Text="What he weighs" Classes="muted" FontSize="11"/>
+                      <TextBlock Grid.Column="1" Text="You" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Text="Them" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="3" Text="Edge" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <ItemsControl x:Name="RecruitFactorList" ItemsSource="{Binding RecruitFactors}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecruitFactorRow">
+                          <Grid ColumnDefinitions="*,70,70,96" Height="22">
+                            <TextBlock Text="{Binding Factor}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding You}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Them}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="3" Text="{Binding Edge}" Foreground="{Binding EdgeBrush}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <StackPanel x:Name="RecruitRight" Grid.Column="1" Width="360" Margin="10,0,0,0" Spacing="8" VerticalAlignment="Top">
+                <!-- What you've done, and what you can do. -->
+                <Border Classes="panel">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Recruit him" Classes="h2" Margin="0"/>
+                    <TextBlock x:Name="RecruitHoursText" Text="{Binding RecruitHours}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="So far: " Foreground="Gray"/><Run Text="{Binding RecruitDone}"/></TextBlock>
                     <Grid ColumnDefinitions="Auto,*">
                       <TextBlock Text="Pitch" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                       <ComboBox x:Name="TrailPitchBox" Grid.Column="1" ItemsSource="{Binding TrailPitches}" SelectedItem="{Binding TrailPitch}" HorizontalAlignment="Stretch" ToolTip.Tip="What your calls and visits sell him (free to change)"/>
@@ -592,12 +704,13 @@
                       <Button x:Name="BoardTrailButton" Content="{Binding BoardTrailText}" Command="{Binding BoardTrailCommand}" Margin="0,0,6,6" ToolTip.Tip="{Binding BoardTrailTip}"/>
                       <Button Content="Open player" Command="{Binding OpenTrailCommand}" Margin="0,0,6,6"/>
                     </WrapPanel>
-                    <TextBlock Text="{Binding TrailReply}" Classes="accent" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TrailReplyText" Text="{Binding TrailReply}" Classes="accent" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Border>
               </StackPanel>
             </Grid>
           </StackPanel>
+          </Panel>
         </ScrollViewer>
       </TabItem>
       <!-- Recruiting (decision #162): the high-school classes and where they're going. -->
