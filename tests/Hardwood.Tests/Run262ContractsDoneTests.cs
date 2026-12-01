@@ -126,12 +126,20 @@ public class Run262ContractsDoneTests
             var go = Named<Button>("GoToFreeAgentsButton");
             void Press()
             {
-                Settle(); window.CaptureRenderedFrame()?.Dispose(); Settle();   // the hit test reads the last rendered scene
-                var c = Avalonia.VisualExtensions.TranslatePoint(go, new Avalonia.Point(go.Bounds.Width / 2, go.Bounds.Height / 2), window);
-                Assert.NotNull(c);
-                var hit = window.InputHitTest(c!.Value) as Avalonia.Visual;
+                // The hit test reads the last rendered scene, which can lag a tab change by a frame or more on a loaded CI
+                // runner (run 277: 4 sightings across runs 269-277). Re-render until the scene has caught up, at most 5 times;
+                // the assertion below still fails if the button is covered.
+                Avalonia.Point? c = null; Avalonia.Visual? hit = null;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    Settle(); window.CaptureRenderedFrame()?.Dispose(); Settle();
+                    c = Avalonia.VisualExtensions.TranslatePoint(go, new Avalonia.Point(go.Bounds.Width / 2, go.Bounds.Height / 2), window);
+                    Assert.NotNull(c);
+                    hit = window.InputHitTest(c!.Value) as Avalonia.Visual;
+                    if (hit == go || (hit != null && hit.GetVisualAncestors().Contains(go))) break;
+                }
                 Assert.True(hit == go || (hit != null && hit.GetVisualAncestors().Contains(go)), $"the press lands on {hit?.GetType().Name} {(hit as Control)?.Name} in " + string.Join(" < ", (hit?.GetVisualAncestors() ?? Enumerable.Empty<Avalonia.Visual>()).Take(8).Select(v => v.GetType().Name + ":" + (v as Control)?.Name)));
-                window.MouseDown(c.Value, Avalonia.Input.MouseButton.Left); window.MouseUp(c.Value, Avalonia.Input.MouseButton.Left); Settle();
+                window.MouseDown(c!.Value, Avalonia.Input.MouseButton.Left); window.MouseUp(c.Value, Avalonia.Input.MouseButton.Left); Settle();
             }
             Assert.True(go.IsEffectivelyVisible && go.IsEnabled);
             Press();
