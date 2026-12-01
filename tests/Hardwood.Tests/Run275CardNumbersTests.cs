@@ -79,6 +79,19 @@ public class Run275CardNumbersTests
             var (pca, ppa) = PlayerCard.Numbers(pro, 1.0);
             Assert.Equal(pro.CurrentAbility.ToString(), pca.ToString());
             Assert.Equal(pro.PotentialAbility.ToString(), ppa.ToString());
+            // Review (Low): the Team page's table and its cards agree too, for a pro club and for your college program.
+            foreach (var club in new[] { s.League.Teams[0], s.HumanTeam })
+            {
+                vm.ShowTeam(club); Settle();
+                var team = (TeamViewModel)vm.CurrentPage!;
+                Assert.NotEmpty(team.Players);
+                foreach (var r in team.Players)
+                {
+                    var (tca, tpa) = PlayerCard.Numbers(r.Player, r.Knowledge);
+                    Assert.Equal(r.CA, tca.ToString());
+                    Assert.Equal(r.PA, tpa.ToString());
+                }
+            }
             vm.ShowTeam(s.League.Teams[0]); Settle();
             if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run275-pro-team-cards.png"));
         }
