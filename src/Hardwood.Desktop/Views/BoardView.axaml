@@ -148,7 +148,7 @@
             <ComboBox x:Name="PlanMixBox" ItemsSource="{Binding PlanMixes}" SelectedItem="{Binding PlanMix}" HorizontalAlignment="Stretch" ToolTip.Tip="How your open dates are filled"/>
             <TextBlock Text="{Binding PlanEffect}" TextWrapping="Wrap" FontSize="12.5"/>
             <TextBlock Text="Holiday tournament (Thanksgiving week)" Classes="muted" FontSize="11.5"/>
-            <ComboBox x:Name="PlanHolidayBox" ItemsSource="{Binding PlanHolidays}" SelectedItem="{Binding PlanHoliday}" HorizontalAlignment="Stretch" ToolTip.Tip="An eight-team bracket on a neutral floor: two or three games"/>
+            <ComboBox x:Name="PlanHolidayBox" ItemsSource="{Binding PlanHolidays}" SelectedItem="{Binding PlanHoliday}" HorizontalAlignment="Stretch" ToolTip.Tip="An eight-team bracket on a neutral floor: one to three games (lose and you're out)"/>
             <TextBlock Text="{Binding PlanHolidayNote}" Foreground="{DynamicResource HwAccentBrush}" TextWrapping="Wrap" FontSize="12.5"
                        IsVisible="{Binding PlanHolidayNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <CheckBox x:Name="PlanShowcaseBox" IsChecked="{Binding PlanShowcase}" ToolTip.Tip="An extra game on December 19-21, on a neutral floor, against one of the best-rated programs from another conference">

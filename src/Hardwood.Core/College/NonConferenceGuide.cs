@@ -47,7 +47,7 @@ public sealed partial class CollegeWorld
 
     /// <summary>
     /// Run 277: every non-conference choice in plain words (what it is, what it changes, in this program's own numbers) and
-    /// which to pick. Read-only: it draws nothing and writes nothing. "A win" and "a loss" are by <see cref="GuideMargin"/>
+    /// which to pick. Read-only: it draws nothing and changes nothing (it may refresh the NET's cache). "A win" and "a loss" are by <see cref="GuideMargin"/>
     /// points, through the same rating formula the games use; the NET places are counted on today's NET.
     /// </summary>
     public NonConferenceGuide? ScheduleGuide(int id)
@@ -70,7 +70,15 @@ public sealed partial class CollegeWorld
         int TypicalNet(IEnumerable<int> ids) { var r = ids.Select(NetRank).Where(n => n > 0).OrderBy(n => n).ToList(); return r.Count == 0 ? 0 : r[r.Count / 2]; }
         int buyNet = TypicalNet(buyIds), powerNet = TypicalNet(powerIds);
 
-        double pBuy = WinChance(me, buy, homeEdge), pDraw = WinChance(me, draw, homeEdge);
+        // The draw (StartSeason): random programs from other conferences, and the bigger name usually hosts.
+        double HomeShare(int o) => 0.5 + Math.Clamp((prestige - Prestige.GetValueOrDefault(o, 50)) / 50.0, -0.45, 0.45);
+        double homeShare = others.Count == 0 ? 0.5 : others.Average(HomeShare);
+        double pDraw = others.Count == 0 ? 0.5 : others.Average(o =>
+        {
+            double e = elo.GetValueOrDefault(o, 1500), h = HomeShare(o);
+            return h * WinChance(me, e, homeEdge) + (1 - h) * WinChance(me, e, -homeEdge);
+        });
+        double pBuy = WinChance(me, buy, homeEdge);
         // A series is one home game and one away game over two seasons: the guide averages the two floors.
         double pPower = (WinChance(me, power, homeEdge) + WinChance(me, power, -homeEdge)) / 2;
         double pShow = WinChance(me, showcase, 0);
@@ -84,20 +92,20 @@ public sealed partial class CollegeWorld
         var mixes = new List<ScheduleOptionGuide>
         {
             new("The conference office's draw",
-                "You leave the dates to the conference office, as every other program does: mostly home games against smaller names, a few road trips.",
-                $"You'd win about {Pct(pDraw)} of these at home (fewer on the road). The AD's win target is set as usual."),
+                "You leave the dates to the conference office, as every other program does: opponents from other conferences, and the bigger name usually hosts.",
+                $"For you that's about {Pct(homeShare)} of them at home; you'd win about {Pct(pDraw)} of them. The AD's win target is set as usual."),
             new($"Buy games ({BuyGameCount} at home)",
-                $"{BuyGameCount} low-majors (prestige under {PrestigeLetter(BuyGameMaxPrestige)}) come to play at your gym. In real college basketball the big school \"buys\" the game with a guarantee cheque; in this game no money changes hands.",
+                $"{BuyGameCount} low-majors (prestige under {BuyGameMaxPrestige:0}/100) come to play at your gym. In real college basketball the big school \"buys\" the game with a guarantee cheque; in this game no money changes hands.",
                 $"You'd win about {Pct(pBuy)} of them. A win moves you about {Signed(buyWin)} NET {Places(buyWin)}; a loss about {Signed(buyLoss)} NET {Places(buyLoss)}, and it is a {buyQuad} loss{(buyNet == 0 || Quad(buyNet, 'H') >= 3 ? ", the kind of \"bad loss\" the committee holds against a bubble team" : "")}. " +
                 $"The AD expects one more win for the easier slate (when {Math.Min(3, BuyGameCount)} or more are booked), and your strength of schedule falls."),
             new($"Home-and-homes ({NewSeriesCount} series)",
-                $"You sign {NewSeriesCount} two-year series with power programs (prestige {PrestigeLetter(PowerPrestige)} or better): one game this season, the return game next season on the other floor.",
+                $"You sign {NewSeriesCount} two-year series with power programs (prestige {PrestigeLetter(PowerPrestige)} or better): one game the season the plan is drawn, the return game the season after on the other floor.",
                 $"You'd win about {Pct(pPower)} of them. A win moves you about {Signed(powWin)} NET {Places(powWin)}; a loss {(-powLoss * 2 < powWin ? "only " : "")}about {Signed(powLoss)} NET {Places(powLoss)}. " +
-                $"At home they're usually {powerQuadHome} games, away {powerQuadAway}: the games the bubble's résumé line counts. The AD allows one win for them (when two or more are booked), and your strength of schedule rises. The return games are already on next season's schedule."),
+                $"At home they're usually {powerQuadHome} games, away {powerQuadAway}: the games the bubble's résumé line counts. The AD allows one win for them in a season you're on home-and-homes (when two or more are booked), and your strength of schedule rises. The return games are booked the season after whatever you pick then, and the AD only allows for them if you stay on home-and-homes."),
         };
 
         var holiday = new ScheduleOptionGuide("Holiday tournament (Thanksgiving week)",
-            $"An eight-team bracket on a neutral floor: two or three games. The three biggest ({string.Join(", ", Invitationals.Take(MajorHolidays))}) invite only programs of prestige {PrestigeLetter(MajorHolidayPrestige)} or better; the others take anyone. \"Take an invitation\" keeps whatever the organisers offer; \"No holiday tournament\" turns it down.",
+            $"An eight-team bracket on a neutral floor: one to three games (lose and you're out). The three biggest ({string.Join(", ", Invitationals.Take(MajorHolidays))}) invite only programs of prestige {PrestigeLetter(MajorHolidayPrestige)} or better; the others take anyone. \"Take an invitation\" keeps whatever the organisers offer; \"No holiday tournament\" turns it down.",
             "No home edge for either side. A bigger bracket means better opponents, so bigger NET moves either way (a neutral win over a top-50 team is Quad 1). The AD's target doesn't change for it.");
 
         var showcaseGuide = new ScheduleOptionGuide("The December showcase",
@@ -105,8 +113,8 @@ public sealed partial class CollegeWorld
             $"You'd win about {Pct(pShow)} of the time. A win moves you about {Signed(showWin)} NET {Places(showWin)}, and it is a Quad 1 win the committee looks for; a loss about {Signed(showLoss)} NET {Places(showLoss)}. " +
             "It's one more game, so it can only add wins to the AD's count (the target doesn't change), but a loss counts against the winning record an at-large bid needs.");
 
-        string unchanged = "None of these move money: in this game the program's money comes from the boosters, who give for winning, March runs and rivalry wins, not for home dates or guarantee cheques. " +
-                           "Recruits don't read your schedule either, only your rating, which the results move (12 rating points are worth one point of a recruit's \"winning\" appeal). Extra games don't tire your players.";
+        string unchanged = "Money moves only through your record: the program's money comes from the boosters, whose mood (and so their summer gift) follows your winning percentage, March runs and rivalry wins, not home dates or guarantee cheques. " +
+                           "Recruits don't read your schedule either, only your rating, which the results move (12 rating points are worth one point of a recruit's \"winning\" appeal). Extra games don't tire your players, though every game carries the usual injury risk.";
 
         // The pick. The NET moves on results against what was expected, so no slate lifts it by itself on average; what a
         // choice changes on average is the wins against the AD's target (and a winning record, which an at-large bid needs).
@@ -122,7 +130,7 @@ public sealed partial class CollegeWorld
                      : net <= GuideBubbleNet ? $"You're {Ordinal(net)} in the NET: on the bubble." : net <= GuideLongShotNet ? $"You're {Ordinal(net)} in the NET: outside the bubble."
                      : $"You're {Ordinal(net)} in the NET: an at-large bid is a long way off, and your route to March is the conference tournament.";
         string why = pick == ScheduleMix.Tough && contender && pick != best.Mix
-            ? $"{where} {math} The series cost a little against the target, but a win over a power program is your biggest jump ({Signed(powWin)} NET {Places(powWin)})."
+            ? $"{where} {math} {(toughGain < 0 ? "The series cost a little against the target" : "The series gain a little less against the target")}, but a win over a power program is worth {Signed(powWin)} NET {Places(powWin)} and the target barely moves."
             : $"{where} {math}";
         // The showcase: one more game, so it can only add to the wins the AD counts; it's worth it when a win is a real chance
         // or when NET places matter (a seed or the bubble). Otherwise it is mostly one more loss against a winning record.

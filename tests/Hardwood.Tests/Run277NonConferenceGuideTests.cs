@@ -58,6 +58,11 @@ public class Run277NonConferenceGuideTests
         Assert.Contains("boosters", g.Unchanged);
         Assert.Contains("don't tire", g.Unchanged);
         Assert.StartsWith("Recommended for George Mason", g.Recommendation);
+        // Review fixes: the bracket can be one game; the series' return games bind next year's plan; money follows the record.
+        Assert.Contains("one to three games", g.Holiday.What);
+        Assert.Contains("whatever you pick then", g.Mixes[2].Changes);
+        Assert.Contains("winning percentage", g.Unchanged);
+        Assert.Contains("injury", g.Unchanged);
 
         // Read-only: no rating moved and no plan was made.
         Assert.Equal(elo, c.Season.Elo.ToDictionary(kv => kv.Key, kv => kv.Value));
@@ -89,7 +94,14 @@ public class Run277NonConferenceGuideTests
         double bestGain = Math.Max(0, Math.Max(buy, tough));
         double picked = gl.RecommendedMix switch { ScheduleMix.BuyGames => buy, ScheduleMix.Tough => tough, _ => 0 };
         Assert.True(picked >= bestGain - 0.05, $"picked {gl.RecommendedMix} at {picked} with {bestGain} on offer");
-        Assert.False(gl.RecommendShowcase);   // a 355th-ish program would lose the showcase almost every time
+        Assert.False(gl.RecommendShowcase);
+
+        // The draw: the bigger name usually hosts, so a low-major gets mostly road games, and its line says so.
+        var share = System.Text.RegularExpressions.Regex.Match(gl.Mixes[0].Changes, @"about (\d+)% of them at home");
+        Assert.True(share.Success, gl.Mixes[0].Changes);
+        Assert.True(int.Parse(share.Groups[1].Value) < 50, gl.Mixes[0].Changes);
+        var topShare = System.Text.RegularExpressions.Regex.Match(gt.Mixes[0].Changes, @"about (\d+)% of them at home");
+        Assert.True(int.Parse(topShare.Groups[1].Value) > 50, gt.Mixes[0].Changes);   // a 355th-ish program would lose the showcase almost every time
 
         // The numbers point the right way: a win over a power program is worth more than one over a low-major, and a loss to
         // a low-major costs more than one to a power program.

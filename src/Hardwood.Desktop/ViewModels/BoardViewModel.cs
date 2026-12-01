@@ -68,10 +68,10 @@ public sealed class CarouselRow
     public bool HasTag => Tag.Length > 0;
 }
 
-/// <summary>Item M (#281): a project the front office proposes.</summary>
 /// <summary>Run 277 (Danny's `-nonconference` note): one non-conference option in plain words.</summary>
 public sealed record PlanGuideRow(string Title, string What, string Changes);
 
+/// <summary>Item M (#281): a project the front office proposes.</summary>
 public sealed class ProposalRow
 {
     public string Title { get; init; } = "";
@@ -497,7 +497,7 @@ public sealed partial class BoardViewModel : PageViewModel
 
     private static string FixedEffectText(Hardwood.Core.College.ScheduleMix mix) => mix switch
     {
-        Hardwood.Core.College.ScheduleMix.BuyGames => "Five low-majors (prestige under C-) are paid to come to your gym: near-certain wins. The AD expects one more win, and they barely move your rating, so your strength of schedule falls.",
+        Hardwood.Core.College.ScheduleMix.BuyGames => "Five low-majors (prestige under 40/100) are paid to come to your gym: near-certain wins. The AD expects one more win, and they barely move your rating, so your strength of schedule falls.",
         Hardwood.Core.College.ScheduleMix.Tough => "Three power programs (prestige B or better), one game this season and the return next season. The AD allows one win for them; a win moves your rating most, and your strength of schedule rises.",
         _ => "The conference office fills the dates, leaning to home games against smaller names. The AD's target is set as usual.",
     };
