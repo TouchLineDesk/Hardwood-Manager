@@ -187,11 +187,13 @@ public static class Reactions
         static double Pan(double x) => Math.Clamp((x - 47) / 47.0, -1, 1) * 0.8;
         // Before the tip: the home band's fight song (run 161; the drumline when there's no band).
         if (band && input.Index == 0) cues.Add(new SoundCue(0.1, Cue.FightSong, 0.8));
-        // Dribbles while the ball is carried: one every 0.42 s, at the carrier (at most 12 a possession).
+        // Dribbles while the ball is carried, at the carrier (at most 8 a possession). Run 281 (Danny: "the sounds dont
+        // really mesh well"): a hand's rhythm, not a metronome: the gap drifts between 0.36 and 0.48 s and every other
+        // bounce is softer, from the possession's own index (no random stream).
         int bounces = 0;
         foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow && b.T1 - b.T0 >= 0.5))
-            for (double t = b.T0 + 0.25; t < b.T1 - 0.1 && bounces < 12; t += 0.42, bounces++)
-                cues.Add(new SoundCue(t, Cue.Bounce, 0.8, Pan(c.PositionOf(b.Holder, t).X)));
+            for (double t = b.T0 + 0.25; t < b.T1 - 0.1 && bounces < MaxBounces; t += DribbleGap(input.Index, bounces), bounces++)
+                cues.Add(new SoundCue(t, Cue.Bounce, bounces % 2 == 0 ? 0.8 : 0.62, Pan(c.PositionOf(b.Holder, t).X)));
         // Squeaks on cuts, drives and closeouts (at most 4).
         foreach (var a in c.Actions.Where(a => a.Tag is "cut" or "drive" or "attack-paint" or "hedge" or "switch" && a.Slot >= 0).OrderBy(a => a.T).Take(4))
             cues.Add(new SoundCue(a.T + 0.1, Cue.Squeak, 0.7, Pan(c.PositionOf(a.Slot, a.T + 0.1).X)));
@@ -236,6 +238,12 @@ public static class Reactions
         }
         return cues.OrderBy(q => q.T).ToList();
     }
+
+    /// <summary>At most this many dribbles a possession (run 281: 12 → 8; the crowd covers the rest).</summary>
+    public const int MaxBounces = 8;
+
+    /// <summary>The gap after the k-th dribble of a possession (run 281): 0.36–0.48 s in five steps.</summary>
+    public static double DribbleGap(int possession, int k) => 0.36 + 0.03 * ((possession * 3 + k * 2) % 5);
 
     /// <summary>
     /// The band's hit (run 161, fight songs plan): after a home run of 8-0 or more, the song's last strain at the next dead

@@ -40,6 +40,10 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     /// <summary>The bed's current (eased) levels, for tests.</summary>
     public BedLevels Bed { get { lock (_gate) return _bed; } }
     public int Voices { get { lock (_gate) return _voices.Count; } }
+    /// <summary>The crowd's main reactions sounding now, not fading (run 281: at most one).</summary>
+    public int CrowdVoices { get { lock (_gate) return _voices.Count(v => v.Crowd && v.FadeLeft < 0); } }
+    /// <summary>The high bed's lift under a reaction right now (1 = none; run 281, for tests).</summary>
+    public double BedLift { get { lock (_gate) return _lifts.Count == 0 ? 1 : _lifts.Max(l => CrowdMix.Lift(l.Age, l.Depth)); } }
 
     /// <summary>True when the licensed match-day pack (the Splice crowd, court and band, run 160) is in this build: the
     /// release build fetches it from the private repo; dev, CI and fork builds play the M6 files instead.</summary>
@@ -141,19 +145,94 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             // One song at a time: a new song or hit takes over from one still playing.
             if (cue is Cue.FightSong or Cue.FightHit) foreach (var v in _voices.Where(v => v.Band)) v.Cut();
             if (!_shots.TryGetValue(cue, out var set) || set.Length == 0) return;
+            float g = (float)(gain * Level(cue)), strength = (float)(gain * Weight(cue));
+            // Run 281 (Danny's Dec 1 note: "the sounds dont really mesh well"): the crowd is one voice. A reaction that
+            // lands while a stronger one has only just begun is part of it (no second cheer stacked on the first); a
+            // stronger one takes over, and the one it replaces fades out under it rather than running on for 5 s.
+            bool crowd = IsCrowdBus(cue);
+            if (crowd)
+            {
+                var live = _voices.Where(v => v.Crowd && v.FadeLeft < 0).ToList();
+                if (live.Any(v => v.Age < CrowdHold && v.Strength >= strength)) return;
+                foreach (var v in live) v.Cut(CrossFade);
+                // The reaction is the house's: a thin or beaten house cheers softer, as its bed is quieter.
+                g *= (float)HouseScale(_target.Total);
+                // The bed breathes with it, so the clip rises out of the arena rather than sitting on top of it.
+                double lift = Lift(cue);
+                if (lift > 0) _lifts.Add((0, lift * Math.Min(1, gain)));
+            }
+            // The dribbles and squeaks sit under a big reaction (the crowd covers them in a real arena).
+            if (cue is Cue.Bounce or Cue.Squeak && _voices.Any(v => v.Crowd && v.FadeLeft < 0 && v.Age < DuckCourtFor && v.Strength >= 0.6f))
+                g *= (float)CourtUnderCrowd;
             int turn = _turns.GetValueOrDefault(cue);
             _turns[cue] = turn + 1;
             var clip = set[turn % set.Length];
-            // Applause and cheers sit a little under the code-made whistle and buzzer, which cut through; the court's
-            // sounds and the band sit under the crowd (the starting point is the approved demo mix, run 160).
-            float g = (float)(gain * Level(cue));
+            // No two plays of a sound are quite alike: a small, fixed step in pitch and level (from a counter, never the
+            // engine's random stream), so ten dribbles or a run of cheers don't sound like one sample on repeat. The band
+            // keeps its tuning; the referee's whistle and the buzzer are always the same.
+            double rate = 1, vary = 1;
+            if (Varies(cue)) { int k = _variant++; rate = VaryRate(k); vary = VaryGain(k); }
+            g *= (float)vary;
             // At most 8 sounds at once; the oldest court sound gives way first (review: a run of dribbles mustn't cut the
             // eruption or the band), else the oldest.
-            var live = _voices.Where(v => v.FadeLeft < 0).ToList();
-            if (live.Count >= MaxVoices) (live.FirstOrDefault(v => v.Court) ?? live.FirstOrDefault(v => !v.Band) ?? live[0]).Cut();
-            _voices.Add(new Voice(clip, g, pan) { Band = cue is Cue.FightSong or Cue.FightHit, Court = cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam });
+            var playing = _voices.Where(v => v.FadeLeft < 0).ToList();
+            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
+            _voices.Add(new Voice(clip, g, pan, rate, crowd ? FadeIn : 0)
+            {
+                Band = cue is Cue.FightSong or Cue.FightHit,
+                Court = cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam,
+                Crowd = crowd,
+                Strength = strength,
+            });
         }
     }
+
+    /// <summary>The crowd's main reactions (run 281): one at a time. The students' chant (it answers the eruption) and a
+    /// lone fan's whistle are layers on top, not the crowd's voice.</summary>
+    public static bool IsCrowdBus(Cue cue) => cue is Cue.Cheer or Cue.BigCheer or Cue.Erupt or Cue.Oh or Cue.Applause or Cue.Boo;
+
+    /// <summary>How much a reaction outranks another on the crowd's one voice (run 281): the house erupting beats a big
+    /// cheer or the boos, which beat a cheer, an "ohh" or applause.</summary>
+    public static double Weight(Cue cue) => cue switch
+    {
+        Cue.Erupt => 1.0,
+        Cue.BigCheer or Cue.Boo => 0.8,
+        Cue.Cheer => 0.6,
+        Cue.Oh => 0.5,
+        _ => 0.4,
+    };
+
+    /// <summary>A new reaction within this long of a stronger one is part of it (run 281).</summary>
+    public const double CrowdHold = 0.9;
+    /// <summary>A reaction taken over by a stronger one fades out over this long (run 281).</summary>
+    public const double CrossFade = 0.35;
+    /// <summary>A crowd reaction swells in over this long rather than starting on a hard edge (run 281).</summary>
+    public const double FadeIn = 0.08;
+    /// <summary>The dribbles and squeaks play at this share for the first <see cref="DuckCourtFor"/> s of a big reaction.</summary>
+    public const double CourtUnderCrowd = 0.55, DuckCourtFor = 1.5;
+
+    /// <summary>A reaction's level for the house (run 281): whole in a full, loud house (the bed at 0.75 or more), down to
+    /// 0.6 in an empty or silent one. The reactions and the bed come from the same crowd.</summary>
+    public static double HouseScale(double bedTotal) => 0.6 + 0.4 * Math.Clamp(bedTotal / 0.75, 0, 1);
+
+    /// <summary>How far the bed lifts under a reaction (0 = not at all; run 281).</summary>
+    public static double Lift(Cue cue) => cue switch
+    {
+        Cue.Erupt => 1.0,
+        Cue.BigCheer => 0.7,
+        Cue.Cheer => 0.4,
+        Cue.Applause or Cue.Oh => 0.25,
+        _ => 0,
+    };
+
+    /// <summary>The sounds that vary a little each time (run 281): the crowd and the court, not the band, the whistle or the buzzer.</summary>
+    public static bool Varies(Cue cue) => cue is not (Cue.FightSong or Cue.FightHit or Cue.Drumline or Cue.Brass or Cue.Whistle or Cue.Buzzer);
+    /// <summary>The k-th play's pitch: seven steps between 0.97 and 1.03, in a shuffled order.</summary>
+    public static double VaryRate(int k) => 0.97 + 0.01 * (k * 3 % 7);
+    /// <summary>The k-th play's level: five steps between 0.88 and 1.0, in another order.</summary>
+    public static double VaryGain(int k) => 0.88 + 0.03 * (k * 2 % 5);
+    private int _variant;
+    private readonly List<(double Age, double Depth)> _lifts = new();
 
     /// <summary>At most this many one-shots at once (6 in M6; the court's sounds need a little more room).</summary>
     public const int MaxVoices = 8;
@@ -161,16 +240,20 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     /// <summary>Each sound's level under its cue's gain.</summary>
     public static double Level(Cue cue) => cue switch
     {
-        Cue.Whistle or Cue.Buzzer => 0.9,
-        Cue.Bounce or Cue.Squeak => 0.45,
-        Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam => 0.6,
+        // Run 281: the whistle and buzzer cut through without stabbing (0.9 → 0.75); the dribbles sit lower (0.45 → 0.32),
+        // as in an arena where the crowd covers them; the net and the rim a little lower (0.6 → 0.5); the crowd's one-shots
+        // nearer the bed they rise out of (0.75 → 0.65).
+        Cue.Whistle or Cue.Buzzer => 0.75,
+        Cue.Bounce => 0.32,
+        Cue.Squeak => 0.4,
+        Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam => 0.5,
         Cue.Drumline or Cue.Brass => 0.6,
         Cue.FightSong or Cue.FightHit => 0.55,
-        _ => 0.75,
+        _ => 0.65,
     };
 
     /// <summary>Stop the one-shots (a jump in the game, the final, leaving the page).</summary>
-    public void StopReactions() { lock (_gate) { foreach (var v in _voices) v.Cut(); _groans.Clear(); _swells.Clear(); } }
+    public void StopReactions() { lock (_gate) { foreach (var v in _voices) v.Cut(); _groans.Clear(); _swells.Clear(); _lifts.Clear(); } }
 
     public int Read(float[] buffer, int offset, int count)
     {
@@ -205,8 +288,17 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
                     age += dt;
                     if (age >= CrowdMix.SwellTime) _swells.RemoveAt(g); else _swells[g] = (age, depth);
                 }
-                // The swell lifts the low bed by part of the whole bed (the murmur turns to a rumble).
-                float lo = (float)((_bed.Low + (swell - 1) * 0.6 * _bed.Total) * dip), hi = (float)(_bed.High * dip);
+                double lift = 1;
+                for (int g = _lifts.Count - 1; g >= 0; g--)
+                {
+                    var (age, depth) = _lifts[g];
+                    lift = Math.Max(lift, CrowdMix.Lift(age, depth));
+                    age += dt;
+                    if (age >= CrowdMix.LiftTime) _lifts.RemoveAt(g); else _lifts[g] = (age, depth);
+                }
+                // The swell lifts the low bed by part of the whole bed (the murmur turns to a rumble); a reaction's lift
+                // raises the high bed (the house's roar under the cheer, run 281).
+                float lo = (float)((_bed.Low + (swell - 1) * 0.6 * _bed.Total) * dip), hi = (float)(_bed.High * lift * dip);
                 for (int f = f0; f < f1; f++)
                 {
                     int i = 2 * f;
@@ -217,17 +309,25 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             for (int v = _voices.Count - 1; v >= 0; v--)
             {
                 var voice = _voices[v];
-                int n = Math.Min(count, voice.Clip.Length - voice.Pos);
-                if (voice.FadeLeft >= 0) n = Math.Min(n, voice.FadeLeft * 2);
-                for (int i = 0; i < n; i++)
+                int clipFrames = voice.Clip.Length / 2;
+                for (int f = 0; f < frames; f++)
                 {
-                    float g = voice.Gain * ((voice.Pos + i) % 2 == 0 ? voice.Left : voice.Right);
-                    if (voice.FadeLeft >= 0) g *= (voice.FadeLeft - i / 2) / (float)CutFade;
-                    buffer[offset + i] += voice.Clip[voice.Pos + i] * g;
+                    if (voice.FadeLeft == 0) break;
+                    int a = (int)voice.Pos;
+                    if (a >= clipFrames) break;
+                    double u = voice.Pos - a;
+                    int b = Math.Min(a + 1, clipFrames - 1);
+                    float env = voice.Gain;
+                    if (voice.Played < voice.FadeInFrames) env *= (voice.Played + 1) / (float)voice.FadeInFrames;
+                    if (voice.FadeLeft > 0) { env *= voice.FadeLeft / (float)voice.FadeLen; voice.FadeLeft--; }
+                    float l = (float)(voice.Clip[2 * a] * (1 - u) + voice.Clip[2 * b] * u);
+                    float r = (float)(voice.Clip[2 * a + 1] * (1 - u) + voice.Clip[2 * b + 1] * u);
+                    buffer[offset + 2 * f] += l * env * voice.Left;
+                    buffer[offset + 2 * f + 1] += r * env * voice.Right;
+                    voice.Pos += voice.Rate;
+                    voice.Played++;
                 }
-                voice.Pos += n;
-                if (voice.FadeLeft >= 0) voice.FadeLeft -= n / 2;
-                if (voice.Pos >= voice.Clip.Length || voice.FadeLeft == 0) _voices.RemoveAt(v);
+                if ((int)voice.Pos >= clipFrames || voice.FadeLeft == 0) _voices.RemoveAt(v);
             }
             // The master glides to its target over about 20 ms (mute, minimise, the slider), then a soft knee above 0.8,
             // continuous, so a cheer on a loud bed never clips or crackles.
@@ -263,22 +363,35 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
 
     private sealed class Voice
     {
-        public readonly float[] Clip; public readonly float Gain; public int Pos;
+        public readonly float[] Clip; public readonly float Gain;
+        /// <summary>The read position in clip frames (fractional: a play can run a little fast or slow, run 281) and the step.</summary>
+        public double Pos; public readonly double Rate;
+        /// <summary>Frames played, for the fade-in and the age.</summary>
+        public int Played;
+        public readonly int FadeInFrames;
         /// <summary>The balance: the middle is whole on both sides; panned, the far side fades (to 0.2 at the edge).</summary>
         public readonly float Left, Right;
         /// <summary>A court sound (stolen first when the voices run out).</summary>
         public bool Court { get; init; }
         /// <summary>The fight song or its hit (one at a time).</summary>
         public bool Band { get; init; }
-        /// <summary>Frames left in a cut's fade, or −1 while it plays out.</summary>
-        public int FadeLeft = -1;
-        public Voice(float[] clip, float gain, double pan)
+        /// <summary>One of the crowd's main reactions (run 281: one at a time).</summary>
+        public bool Crowd { get; init; }
+        /// <summary>Frames left in a cut's fade, or −1 while it plays out; and the fade's length.</summary>
+        public int FadeLeft = -1, FadeLen = CutFade;
+        /// <summary>Seconds since it started.</summary>
+        public double Age => Played / (double)Synth.Rate;
+        /// <summary>Its rank on the crowd's one voice: the cue's <see cref="Weight"/> × its gain (run 281).</summary>
+        public float Strength { get; init; }
+        public Voice(float[] clip, float gain, double pan, double rate = 1, double fadeIn = 0)
         {
-            Clip = clip; Gain = gain;
+            Clip = clip; Gain = gain; Rate = rate;
+            FadeInFrames = Math.Max(1, (int)(fadeIn * Synth.Rate));
             pan = Math.Clamp(pan, -1, 1);
             Left = (float)(pan > 0 ? 1 - 0.8 * pan : 1); Right = (float)(pan < 0 ? 1 + 0.8 * pan : 1);
         }
-        public void Cut() { if (FadeLeft < 0) FadeLeft = CutFade; }
+        public void Cut() => Cut(CutFade / (double)Synth.Rate);
+        public void Cut(double seconds) { if (FadeLeft < 0) { FadeLen = Math.Max(1, (int)(seconds * Synth.Rate)); FadeLeft = FadeLen; } }
     }
 
     /// <summary>An embedded crowd OGG (Assets/Audio/Crowd), or null if it's missing.</summary>
