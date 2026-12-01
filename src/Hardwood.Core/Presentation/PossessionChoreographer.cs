@@ -544,6 +544,9 @@ public static class PossessionChoreographer
             {
                 // K25 (run 174): the same walk-up said three ways (by the possession's number, never the random stream),
                 // one with the score, so the bar doesn't read the same line every trip.
+                // Review (run 284): a fast side pushes after a make too.
+                PossessionStart.AfterMake when fast && D > 8 => Vary(input.Index, $"{N(players[handler])} gets it in and goes, {offName} pushing",
+                    $"Quick inbound, {offName} push it up"),
                 PossessionStart.AfterStop when !slow => Vary(input.Index, $"{N(players[handler])} pushes it up the floor for {offName}",
                     $"{N(players[handler])} pushes the pace", $"{N(players[handler])} out in front, {offName} running"),
                 // K32 (run 186): the opening possession is the tip; later periods say which one.
@@ -591,7 +594,7 @@ public static class PossessionChoreographer
                 Act(t, "lanes", -1); Act(t, "get-back", -1);
                 c.Pushed = true;
                 // K25 (run 174): the push line already says they're running; only a fast side's break gets a second line.
-                if (paceK > 0.2) c.Lines.Add(new(said.Count > 0 ? Math.Max(t + 0.3, lead + NoteTime * said.Count + 1.2) : t + 0.3, $"{offName} run, and {defName} scramble back", false));
+                if (paceK > 0.2 && input.How != PossessionStart.AfterMake) c.Lines.Add(new(said.Count > 0 ? Math.Max(t + 0.3, lead + NoteTime * said.Count + 1.2) : t + 0.3, $"{offName} run, and {defName} scramble back", false));
                 t = mid;
             }
             for (int k = 0; k < 5; k++)
@@ -664,7 +667,8 @@ public static class PossessionChoreographer
                     int fit = Math.Max(1, (int)((span - 0.4 - 2.7) / 1.6));
                     for (int x = chain.Count - 2; x >= 0 && chain.Count > fit; x--)
                         if (chain[x] != assister && chain[x] != entry) chain.RemoveAt(x);
-                    if (chain.Count > 1 && chain[0] == from) chain.RemoveAt(0);
+                    // Review (run 284): never a pass to the man who has it (an unassisted shooter keeps it).
+                    if (chain.Count > 0 && chain[0] == from) chain.RemoveAt(0);
                     for (int x = chain.Count - 1; x > 0; x--) if (chain[x] == chain[x - 1]) chain.RemoveAt(x);
                 }
                 double passTime = 0.55;
@@ -838,7 +842,7 @@ public static class PossessionChoreographer
                         bool ofOff = k / 5 == offBase / 5;
                         if (ofOff && crashing.Contains(k)) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
                         else if (ofOff && glass <= 30 && k % 5 <= 2) Drift(k, t - 0.4, t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
-                        else if (ofOff && k == offBase && crashers < 4) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
+                        else if (ofOff && k == offBase && crashers < 4 && cur[k].DistanceTo(rim) > 15) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
                         else Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, ofOff ? 0.15 : 0.25));
                     }
                     Act(t, "crashers:" + crashers, -1);
@@ -984,7 +988,7 @@ public static class PossessionChoreographer
                     int other = Enumerable.Range(offBase + 3, 2).Concat(Enumerable.Range(offBase, 3)).First(s => s != sc && s != from);
                     bool pop = RoleAt(sc) == Role.StretchBig;
                     var h = cur[from];
-                    double sT = 0.35;
+                    double sT = 0.42;   // review (run 284): the screener gets there at a run (0.35 left him short on a short set)
                     if (v == 1)
                     {
                         // Side pick-and-roll: the handler takes it to a wing, the big comes out to him there.
@@ -1159,7 +1163,7 @@ public static class PossessionChoreographer
                         Go(wing, w0 + 0.4 * L, w0 + 0.7 * L, S(18, 25 - 4 * Low(w)));
                         Go(big, w0 + 0.45 * L, w0 + 0.8 * L, S(5, 25 - 6 * Low(w)));
                         Drift(from, w0 + 0.35 * L, w0 + 0.7 * L, S(22, 25 - 15 * Low(w)));
-                        c.Lines.Add(new(w0 + 0.35 * L, $"{N(players[big])} hands it off to {N(players[wing])}", false));
+                        c.Lines.Add(new(w0 + 0.35 * L, $"{N(players[big])} comes out to screen for {N(players[wing])}, who curls into the middle", false));
                     }
                     else
                     {
@@ -1196,7 +1200,10 @@ public static class PossessionChoreographer
                         ? new[] { S(3, 2.8), S(3, 47.2), S(20, 6), S(20, 44) }
                         : new[] { S(3, 25 + weak * 22.2), S(18, 25 + weak * 17), S(8, 25 + weak * 14), S(25, 25 + weak * 8) };
                     int wi = 0;
-                    for (int s = offBase; s < offBase + 5; s++) if (s != iso && (s != from || v == 1) && wi < spotsWeak.Length) Drift(s, w0 + 0.3 * L, w0 + 0.75 * L, Space(spotsWeak[wi++]));
+                    // Review (run 284): the man with the ball doesn't clear to a corner before he has given it up; for the
+                    // isolation up top he steps to the wing to make the entry.
+                    if (v == 1 && iso != from) Drift(from, w0, w0 + 0.25 * L, S(21, 25 + weak * 13));
+                    for (int s = offBase; s < offBase + 5; s++) if (s != iso && s != from && wi < spotsWeak.Length) Drift(s, w0 + 0.3 * L, w0 + 0.75 * L, Space(spotsWeak[wi++]));
                     Act(w0 + 0.3 * L, "clear-out", iso);
                     c.Lines.Add(new(w0 + 0.3 * L, v == 1 ? $"{offName} empty the floor for {N(players[iso])} up top"
                         : v == 2 ? $"{N(players[iso])} wants it at the elbow, {offName} clear out" : $"{offName} clear out for {N(players[iso])}", false));
@@ -1256,10 +1263,13 @@ public static class PossessionChoreographer
     {
         int n = Math.Max(1, ActionsOf(set).Count);
         if (n == 1) return 0;
-        ulong Raw(int i) => Mix(seed ^ 0xA5A5_5A5A_1234UL ^ (ulong)(i * 0x2545F491L) ^ ((ulong)set << 40));
+        // Review (run 284): the sides alternate possessions, so a side's trips are every other index: walk each parity
+        // on its own (index / 2), and a side's next trip never repeats its last.
+        int k = Math.Max(0, index) / 2; ulong side = (ulong)(Math.Max(0, index) & 1) << 50;
+        ulong Raw(int i) => Mix(seed ^ 0xA5A5_5A5A_1234UL ^ side ^ (ulong)(i * 0x2545F491L) ^ ((ulong)set << 40));
         // A walk: each trip steps 1..n−1 actions on from the last, so the next is never the same.
         int v = (int)(Raw(0) % (ulong)n);
-        for (int i = 1; i <= Math.Max(0, index); i++) v = (v + 1 + (int)(Raw(i) % (ulong)(n - 1))) % n;
+        for (int i = 1; i <= k; i++) v = (v + 1 + (int)(Raw(i) % (ulong)(n - 1))) % n;
         return v;
     }
 
