@@ -187,16 +187,16 @@ public sealed class PlayerCard : Control
             GradientStops = { new GradientStop(A(Ink, 0), 0), new GradientStop(Ink, 1) },
         }, null, new Rect(x0, y0 + photoH - 18, w, 18));
 
-        // Ability badge (top left) and the club crest (top right).
-        string ab = Scouting.Ability(p, Knowledge).ToString();
+        // Danny's Dec 1 play-test note (run 275): the card says both numbers plainly. The CA badge (top left) carries his
+        // current ability and a "CA" label; the PA badge under it his potential, in the metal his potential would reach.
+        // A college player's potential is your scouts' range ("75-93"), as on the Roster table (CP3); everything else is exact (#119).
+        var (caR, paR) = Numbers(p, Knowledge);
         double bw = small ? 34 : Math.Max(40, w * 0.2), bh = small ? 34 : bw * 1.12;
         var badge = new Rect(x0 + 7, y0 + 7, bw, bh);
-        ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(frame), small ? 1.2 : 1.6), new RoundedRect(badge, 7));
-        var abT = Text(ab, Black, ab.Length > 3 ? bw * 0.3 : bw * 0.48, Brushes.White);
-        var posT = Text(p.PrimaryPosition.ToString(), Bold, small ? 8.5 : Math.Max(9, bw * 0.22), B(frame));
-        double stack = abT.Height + posT.Height - 4;
-        ctx.DrawText(abT, new Point(badge.X + (bw - abT.Width) / 2, badge.Y + (bh - stack) / 2 - 1));
-        ctx.DrawText(posT, new Point(badge.X + (bw - posT.Width) / 2, badge.Y + (bh - stack) / 2 + abT.Height - 4));
+        DrawNumberBadge(ctx, badge, caR.ToString(), "CA", frame, small, big: true);
+        double ph = small ? 26 : bw * 0.86;
+        var paFrame = Color.Parse(CollectorCard.FrameColor(paR.High));
+        DrawNumberBadge(ctx, new Rect(badge.X, badge.Bottom + (small ? 3 : 4), bw, ph), paR.ToString(), "PA", paFrame, small, big: false);
         if (Team != null)
         {
             double cs = small ? 26 : Math.Max(30, w * 0.17);
@@ -248,7 +248,7 @@ public sealed class PlayerCard : Control
         // Foot: the given footer (or the potential line) and the flip hint.
         if (!small)
         {
-            string left = string.IsNullOrEmpty(Footer) ? CollectorCard.PotentialLine(p, Knowledge) : Footer!;
+            string left = string.IsNullOrEmpty(Footer) ? FootLine(p, Knowledge) : Footer!;
             var hint = FlipOnClick ? Text("Flip ↻", Semi, 9, B(A(frame, 220))) : null;
             var lt = Text(left, Regular, 9, B(Muted));
             lt.MaxTextWidth = w - 16 - (hint?.Width + 8 ?? 0); lt.Trimming = TextTrimming.CharacterEllipsis; lt.MaxLineCount = 1;
@@ -256,6 +256,50 @@ public sealed class PlayerCard : Control
             ctx.DrawText(lt, new Point(x0 + 8, fy));
             if (hint != null) ctx.DrawText(hint, new Point(x0 + w - hint.Width - 8, fy));
         }
+    }
+
+    /// <summary>Run 275: the card's two numbers as the Roster table shows them: the exact current ability (#119), and the
+    /// potential, a college player's scouting range from the session (<see cref="CollegePotential"/>, CP3) else exact.</summary>
+    public static (Scouting.Range Ca, Scouting.Range Pa) Numbers(Player p, double knowledge)
+    {
+        var ca = Scouting.Ability(p, knowledge);
+        var pa = CollegePotential?.Invoke(p) ?? Scouting.Potential(p, knowledge);
+        return (ca, pa);
+    }
+    /// <summary>A college player's potential as your scouts read it (null: not a college player). Set when a career opens.</summary>
+    public static Func<Player, Scouting.Range?>? CollegePotential { get; set; }
+
+    /// <summary>The front's default foot when the page gives none: how far he can still grow, from the badges' numbers.</summary>
+    public static string FootLine(Player p, double knowledge)
+    {
+        var (ca, pa) = Numbers(p, knowledge);
+        return pa.High <= ca.High ? "At his ceiling" : pa.Exact && ca.Exact ? $"Room to grow: +{pa.High - ca.High}" : "Still growing";
+    }
+
+    /// <summary>A badge's width: <paramref name="width"/>, or wider when a scouting range ("75-93") would otherwise shrink
+    /// below a readable size (9 pt on a compact card, 12 pt otherwise).</summary>
+    public static double BadgeWidth(string value, double width, bool small)
+        => Math.Max(width, Text(value, Black, small ? 9 : 12, Brushes.White).Width + 8);
+
+    /// <summary>The largest size (up to <paramref name="max"/>) at which <paramref name="s"/> fits in <paramref name="room"/>.</summary>
+    public static double FitSize(string s, Typeface tf, double max, double room)
+    {
+        double per = Text(s, tf, 10, Brushes.White).Width / 10.0;
+        return Math.Max(6, Math.Min(max, room / Math.Max(0.1, per)));
+    }
+
+    /// <summary>A number badge: the value (fitted to the badge) over its label ("CA" / "PA") in the badge's metal.</summary>
+    private static void DrawNumberBadge(DrawingContext ctx, Rect r, string value, string label, Color metal, bool small, bool big)
+    {
+        r = r.WithWidth(BadgeWidth(value, r.Width, small));
+        ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(metal), small ? 1.2 : 1.6), new RoundedRect(r, 7));
+        var labT = Text(label, Bold, small ? 7.5 : 9, B(metal));
+        double vmax = big ? r.Width * 0.48 : r.Width * 0.4;
+        var valT = Text(value, Black, FitSize(value, Black, vmax, r.Width - 6), Brushes.White);
+        double stack = valT.Height + labT.Height - 4;
+        double top = r.Y + (r.Height - stack) / 2 - 1;
+        ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
+        ctx.DrawText(labT, new Point(r.X + (r.Width - labT.Width) / 2, top + valT.Height - 4));
     }
 
     private static string PosLine(Player p) => p.SecondaryPosition is { } s ? $"{p.PrimaryPosition}/{s}" : p.PrimaryPosition.ToString();

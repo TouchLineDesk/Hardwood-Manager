@@ -46,7 +46,7 @@ public sealed partial class CollegeWorld
         if (r.CourtedBy != t.Id)
         {
             r.CourtedBy = t.Id; r.Interest = 0; r.OnBoard = false; r.Scouted = false; r.Calls = 0; r.CalledWeek = null;
-            r.HomeVisit = false; r.OfficialVisit = false; r.Offered = false; r.Pitch = null; r.PitchChosen = false; r.Promised = false; r.FlipOffer = false;
+            r.HomeVisit = false; r.OfficialVisit = false; r.Offered = false; r.Pitch = null; r.PitchChosen = false; r.Promised = false; r.FlipOffer = false; r.OfferPulled = false;
         }
         return r;
     }
@@ -113,8 +113,24 @@ public sealed partial class CollegeWorld
     {
         if (NotASenior(p, r, today) is { } junior && !(r.CourtedBy == t.Id && r.OnBoard)) return junior; // taking an old pick off stays possible
         Courting(r, t);
-        r.OnBoard = !r.OnBoard;
-        return r.OnBoard ? $"{p.Name} is on your board." : $"{p.Name} is off your board.";
+        // Danny's Dec 1 play-test (run 275): "remove a player from my recruiting board does nothing". My board lists everyone
+        // you've offered as well as everyone on it, so taking an offered prospect off left him there as "Offered". Off the
+        // board now means off it: an open offer is pulled (his interest stays, as with WithdrawLostCauses; a later offer
+        // brings no new lift). A commitment to you stands (he's in your class), and so does a starting-role promise, which
+        // can't be taken back (K15b): he keeps your offer and his place on the board.
+        if (r.CommittedTo == t.Id)
+            return $"{p.Name} has committed to you, so he stays on your board: he's part of your class.";
+        if (r.OnBoard || r.Offered)
+        {
+            if (r.Promised && r.Offered)
+                return $"You promised {p.Name} a starting role, and a promise can't be taken back: he keeps your offer and stays on your board.";
+            bool hadOffer = r.Offered;
+            r.OnBoard = false; r.Offered = false; r.FlipOffer = false;
+            if (hadOffer) r.OfferPulled = true;
+            return hadOffer ? $"{p.Name} is off your board, and your scholarship offer to him is withdrawn." : $"{p.Name} is off your board.";
+        }
+        r.OnBoard = true;
+        return $"{p.Name} is on your board.";
     }
 
     /// <summary>Scout him (1 hour): your staff's own read of his ceiling, and what he cares about most.</summary>
@@ -181,7 +197,8 @@ public sealed partial class CollegeWorld
         if (Spend(OfferHours, today) is { } no) return no;
         r.Offered = true; r.OnBoard = true;
         r.FlipOffer = r.CommittedTo is { } elsewhere && elsewhere != t.Id;
-        return $"You offered {p.Name} a scholarship. " + Gain(r, 8 * ContactScale(r))
+        // Run 275 review: an offer you pulled once brings no new lift when it's made again.
+        return $"You offered {p.Name} a scholarship. " + (r.OfferPulled ? $"You pulled your offer once, so this one brings no new lift (interest {r.Interest:0})." : Gain(r, 8 * ContactScale(r)))
             + (r.CommittedTo is { } other && other != t.Id
                 ? $" He is committed to {Program(other)?.FullName}, but only verbally: lead them clearly and he may flip to you before he signs."
                 : " He can now commit to you.");
@@ -266,6 +283,7 @@ public sealed partial class CollegeWorld
             foreach (var (p, r) in targets)
             {
                 if (TrailHours <= 0) break;
+                if (r.CourtedBy == t.Id && r.OfferPulled && !r.OnBoard) continue; // run 275: you took him off; he stays off
                 bool any = false;
                 foreach (var act in new Func<string>[]
                 {

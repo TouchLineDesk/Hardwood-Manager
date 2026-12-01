@@ -69,7 +69,8 @@ public class Run132PayoffUiTests
             vm.ShowPlayer(mine); Settle();
             var page = (PlayerViewModel)vm.CurrentPage!;
             Assert.Contains("-", page.Chips.First(c => c.Label == "Potential").Value);
-            Assert.StartsWith("POT ", page.CardFooter);
+            Assert.Null(page.CardFooter); // run 275: the card's PA badge carries the range now
+            Assert.False(Hardwood.Desktop.Controls.PlayerCard.Numbers(mine, page.Knowledge).Pa.Exact);
             // A pro keeps his exact number (#119).
             vm.ShowPlayer(s.League.Teams[0].Roster[0]); Settle();
             Assert.Null(((PlayerViewModel)vm.CurrentPage!).CardFooter);

@@ -51,8 +51,9 @@ public sealed partial class PlayerViewModel : PageViewModel
     public string Name => Player.Name;
     public Hardwood.Core.Model.Team? TeamObj => Player.TeamId is { } id ? Session.FindTeam(id)! : null;
     public double Knowledge => Core.Season.Scouting.Knowledge(Session.HumanTeam, Player);
-    /// <summary>CP3 (run 132): the card's foot shows a college player's potential as a range ("POT 75-93"); null keeps the card's own line.</summary>
-    public string? CardFooter => Session.CollegePotentialOf(Player) is { } r ? $"POT {r}" : null;
+    /// <summary>The card's foot. Run 275: null for everyone, since the card's PA badge now shows the potential (a college player's
+    /// range, CP3) and the foot says how much room he has left; run 132's "POT 75-93" foot repeated it.</summary>
+    public string? CardFooter => null;
     public string TierLine { get; private set; } = "";
     public string Headline { get; private set; } = "";
     public string Bio { get; private set; } = "";

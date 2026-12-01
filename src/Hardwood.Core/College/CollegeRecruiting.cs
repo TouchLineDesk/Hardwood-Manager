@@ -46,6 +46,10 @@ public sealed class Recruit
     public bool Promised { get; set; }
     /// <summary>K15b review: the offer was made while he was verbally committed elsewhere, so it counts against the offer limit until he signs. Saved; reset with the courting.</summary>
     public bool FlipOffer { get; set; }
+    /// <summary>Run 275: the coach took him off the board while an offer was out, so the offer was pulled. A later offer brings
+    /// no new lift (no farming interest by pulling and re-offering), and the assistant leaves him alone unless he's back on the
+    /// board. Saved (older saves: false); reset with the courting.</summary>
+    public bool OfferPulled { get; set; }
 }
 
 /// <summary>

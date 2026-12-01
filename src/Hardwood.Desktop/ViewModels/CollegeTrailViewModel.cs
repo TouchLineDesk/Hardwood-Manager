@@ -132,12 +132,13 @@ public sealed partial class CollegeViewModel
     public string TrailName => SelectedTrail?.Name ?? "";
     private bool _trailLoading;
 
-    partial void OnTrailViewChanged(string value) => FillTrail();
-    partial void OnTrailClassChanged(string value) => FillTrail();
+    partial void OnTrailViewChanged(string value) { TrailBoardReply = ""; FillTrail(); }
+    partial void OnTrailClassChanged(string value) { TrailBoardReply = ""; FillTrail(); }
     partial void OnSelectedTrailChanged(TrailRow? value)
     {
         foreach (var r in TrailRows) r.Picked = r == value;
         OnPropertyChanged(nameof(HasTrail)); OnPropertyChanged(nameof(TrailName)); TrailReply = ""; FillTrailPanel();
+        OnPropertyChanged(nameof(BoardTrailText)); OnPropertyChanged(nameof(BoardTrailTip));
     }
     /// <summary>Run 68: your board as star cards (the best 30 of the view; the picked prospect is kept on it).</summary>
     public ObservableCollection<TrailRow> TrailCards { get; } = new();
@@ -363,12 +364,33 @@ public sealed partial class CollegeViewModel
             : $"The word is he cares about {CollegeWorld.PriorityText(CollegeWorld.WordOf(p))}, and it's right about {CollegeWorld.WordAccuracy * 10:0} times in 10. Scout him to be sure: a wrong pitch lands worse than none.");
     }
 
-    private void AfterTrail(string reply)
+    private void AfterTrail(string reply, Player? acted = null)
     {
         FillTrail();
         TrailReply = reply;
+        // Run 275 (Danny: "remove a player from my recruiting board does nothing"): when the prospect you acted on leaves
+        // the view (taken off My board), the reply goes above the board, not into the next prospect's panel.
+        TrailBoardReply = acted != null && !TrailRows.Any(r => r.Player == acted) ? reply : "";
+        OnPropertyChanged(nameof(BoardTrailText)); OnPropertyChanged(nameof(BoardTrailTip));
         Shell.Guide.Refresh();
     }
+
+    /// <summary>Run 275: a reply about a prospect no longer in the view, shown above the board.</summary>
+    [ObservableProperty] private string _trailBoardReply = "";
+    public bool HasTrailBoardReply => TrailBoardReply.Length > 0;
+    partial void OnTrailBoardReplyChanged(string value) => OnPropertyChanged(nameof(HasTrailBoardReply));
+    private Hardwood.Core.College.Recruit? PickedRecruit => SelectedTrail?.Player is { } p ? Session.TrailWorld?.RecruitOf(p) : null;
+    private bool PickedMine => PickedRecruit is { } r && r.CourtedBy == Session.HumanTeam.Id;
+    private bool PickedOnBoard => PickedMine && PickedRecruit is { } r && (r.OnBoard || r.Offered);
+    /// <summary>Run 275: the board button says what it will do (it read "Board +/-"), from his recruiting flags, not the status line
+    /// (a verbal commit elsewhere holding your offer reads "Committed: City" and is still on your board).</summary>
+    public string BoardTrailText => PickedRecruit?.CommittedTo == Session.HumanTeam.Id ? "In your class"
+        : PickedOnBoard && PickedRecruit is { Offered: true, Promised: true } ? "Promised: on your board"
+        : PickedOnBoard ? "Remove from board" : "Add to board";
+    public string BoardTrailTip => PickedRecruit?.CommittedTo == Session.HumanTeam.Id ? "He has committed to you: he stays in your class."
+        : PickedOnBoard && PickedRecruit is { Offered: true, Promised: true } ? "You promised him a starting role, so he keeps your offer and stays on your board."
+        : PickedOnBoard && PickedRecruit is { Offered: true } ? "Takes him off your board and withdraws your scholarship offer (his interest in you stays; offering again later brings no new lift)."
+        : PickedOnBoard ? "Takes him off your board." : "Puts him on your board, so your assistant and the road trips keep him in mind.";
 
     [RelayCommand] private void ScoutTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.ScoutProspect(p)); }
     [RelayCommand] private void CallTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.CallProspect(p)); }
@@ -376,7 +398,7 @@ public sealed partial class CollegeViewModel
     [RelayCommand] private void OfficialVisitTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.OfficialVisitProspect(p)); }
     [RelayCommand] private void PromiseTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.PromiseProspect(p)); }
     [RelayCommand] private void OfferTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.OfferProspect(p)); }
-    [RelayCommand] private void BoardTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.BoardProspect(p)); }
+    [RelayCommand] private void BoardTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.BoardProspect(p), p); }
     [RelayCommand] private void OpenTrail() { if (SelectedTrail?.Player is { } p) Shell.ShowPlayer(p); }
 
     /// <summary>
