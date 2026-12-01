@@ -46,8 +46,9 @@ public class Run274SummerLevelTests
             Assert.True(s.World.TopMarketOpen);
             Assert.InRange(level, 100, 125);
             // The hunt's player: at the summer's level, a free agent in the pool in re-signing.
-            var waits = s.League.FreeAgents.Where(p => p.CurrentAbility >= level && p.CurrentAbility < level + 6).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
-            var under = s.League.FreeAgents.Where(p => p.CurrentAbility >= level - 4 && p.CurrentAbility < level - 1).OrderBy(p => p.Id).ToList();
+            double line = level + ContractMarket.TopLeagueRampTo;   // review: the waiting line, whatever the ramp's end
+            var waits = s.League.FreeAgents.Where(p => p.CurrentAbility >= line && p.CurrentAbility < line + 6).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+            var under = s.League.FreeAgents.Where(p => p.CurrentAbility >= line - 4 && p.CurrentAbility < line - 1).OrderBy(p => p.Id).ToList();
             _out.WriteLine($"summer level {level:0.0}, live in re-signing {liveReSigning:0.0}; waiting {waits.Count}, just under {under.Count}");
             Assert.NotEmpty(waits);
             Assert.All(waits, p => Assert.NotNull(s.WaitsForTopOffers(p)));
