@@ -16,9 +16,13 @@
               <TextBlock Text="{Binding Name}" FontSize="28" FontWeight="Bold" TextWrapping="Wrap"/>
               <WrapPanel>
                 <TextBlock Text="{Binding Headline}" Classes="accent" FontSize="14" Margin="0,0,10,0"/>
+                <StackPanel x:Name="NationalityMark" Orientation="Horizontal" Spacing="5" Margin="0,0,10,0" VerticalAlignment="Center">
+                  <c:FlagMark Nation="{Binding Nationality}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Nationality}" FontSize="12" VerticalAlignment="Center"/>
+                </StackPanel>
                 <c:TeamLink Team="{Binding Club}" IsVisible="{Binding Club, Converter={x:Static ObjectConverters.IsNotNull}}" Text="Open team page" ShowRank="False" FontSize="12" VerticalAlignment="Center"/>
               </WrapPanel>
-              <TextBlock Text="{Binding TierLine}" Classes="muted" FontSize="12"/>
+              <TextBlock Text="{Binding TierLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
             </StackPanel>
             <Button Grid.Column="2" Content="Back" Command="{Binding BackCommand}" VerticalAlignment="Top"/>
           </Grid>

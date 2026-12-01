@@ -18,7 +18,8 @@
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="Flag" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+              <c:Icon Kind="Flag" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding JobCode, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+              <c:FlagMark Nation="{Binding JobCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"/>
               <TextBlock Text="{Binding JobTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding CoachingNation}">
@@ -30,12 +31,13 @@
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NationalOfferRow">
-                <Grid ColumnDefinitions="*,Auto" Margin="0,4">
-                  <StackPanel>
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
+                  <c:FlagMark Nation="{Binding Code}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,1,8,0"/>
+                  <StackPanel Grid.Column="1">
                     <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Content="Accept" Classes="primary" Command="{Binding Accept}"/>
                     <Button Content="Decline" Command="{Binding Decline}"/>
                   </StackPanel>
@@ -54,13 +56,37 @@
             <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
             <TextBlock Text="{Binding CupTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
           </StackPanel>
-          <TextBlock Text="{Binding CupMedals}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <!-- Run 280 (-flags): the podium, each nation with its flag -->
+          <ItemsControl ItemsSource="{Binding CupPodium}" ToolTip.Tip="{Binding CupMedals}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FlagLine">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1,16,1">
+                  <c:FlagMark Nation="{Binding Code}" Width="24" Height="18" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Text}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <TextBlock Text="{Binding CupMvp}" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding CupFive}" FontSize="12" TextWrapping="Wrap"/>
           <TextBlock Text="Knockouts" Classes="muted" FontSize="11" Margin="0,4,0,0"/>
           <ItemsControl ItemsSource="{Binding CupKnockouts}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+              <DataTemplate x:DataType="vm:KnockoutRow">
+                <WrapPanel Margin="0,1" ToolTip.Tip="{Binding Text}">
+                  <TextBlock Text="{Binding Label, StringFormat='{}{0}:'}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                  <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <c:FlagMark Nation="{Binding HomeCode}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding HomeName}" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Score}" FontSize="12" FontWeight="SemiBold" Margin="2,0" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <c:FlagMark Nation="{Binding AwayCode}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding AwayName}" FontSize="12" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </WrapPanel>
+              </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Text="Groups (wins-losses, in finishing order)" Classes="muted" FontSize="11" Margin="0,4,0,0"/>
@@ -87,13 +113,23 @@
           </StackPanel>
           <ItemsControl ItemsSource="{Binding Tournaments}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+              <DataTemplate x:DataType="vm:FlagLine">
+                <Grid ColumnDefinitions="26,*" Margin="0,1">
+                  <c:FlagMark Nation="{Binding Code}" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"/>
+                </Grid>
+              </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Text="{Binding MedalNote}" Classes="muted" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding MedalNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <ItemsControl ItemsSource="{Binding Medals}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
+              <DataTemplate x:DataType="vm:FlagLine">
+                <Grid ColumnDefinitions="26,*" Margin="0,1">
+                  <c:FlagMark Nation="{Binding Code}" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"/>
+                </Grid>
+              </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
@@ -109,7 +145,7 @@
             </StackPanel>
             <ComboBox Grid.Column="1" ItemsSource="{Binding Zones}" SelectedItem="{Binding Zone}" MinWidth="120"/>
           </Grid>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="30,42,*,100,50,50" Margin="12,0,12,2">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="30,66,*,100,50,50" Margin="12,0,12,2">
             <TextBlock Text="#" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="FIBA" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="Nation" Classes="muted" FontSize="11"/>
@@ -126,9 +162,12 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:NationRow">
-                <Grid ColumnDefinitions="30,42,*,100,50,50" ToolTip.Tip="{Binding Tip}">
+                <Grid ColumnDefinitions="30,66,*,100,50,50" ToolTip.Tip="{Binding Tip}">
                   <TextBlock Text="{Binding Rank}" FontSize="12" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Code}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <c:FlagMark Nation="{Binding Code}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Code}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                  </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Classes.accent="{Binding Mine}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="3" Text="{Binding Zone}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="4" Text="{Binding Points}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -160,7 +199,7 @@
         <Border Classes="panel">
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="Flag" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+              <c:FlagMark Nation="{Binding SquadCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"/>
               <TextBlock Text="{Binding SquadTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
             </StackPanel>
             <TextBlock Text="{Binding SquadNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>

@@ -57,6 +57,8 @@ public sealed partial class PlayerViewModel : PageViewModel
     public string TierLine { get; private set; } = "";
     public string Headline { get; private set; } = "";
     public string Bio { get; private set; } = "";
+    /// <summary>Run 280 (Danny's -flags): his nationality, shown with its flag in the header.</summary>
+    public string Nationality { get; private set; } = "";
     public string Contract { get; private set; } = "";
     public string InjuryText { get; private set; } = "";
     public string MoodText { get; private set; } = "";
@@ -106,6 +108,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         Headline = $"{p.PrimaryPosition}{(p.SecondaryPosition is { } sp ? "/" + sp : "")} · {team}";
         // The collector card (D58 B) has no tier label, so the header names his skills instead of a card tier.
         TierLine = string.Join(" · ", CollectorCard.Badges(p, Scouting.Knowledge(s.HumanTeam, p))) + "  ·  click his card to flip it";
+        Nationality = p.Nationality;
         double k = Scouting.Knowledge(s.HumanTeam, p);
         // CS3 (run 127): a college player's class year leads his line ("Senior · age 21 …").
         // H187 (run 189): after graduation day the line reads next season's class, as the card and the Class chip do.

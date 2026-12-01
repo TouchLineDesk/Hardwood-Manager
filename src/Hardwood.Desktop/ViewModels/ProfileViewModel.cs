@@ -27,6 +27,8 @@ public sealed partial class ProfileViewModel : PageViewModel
 
     [ObservableProperty] private string _coachName = "";
     [ObservableProperty] private string _coachBio = "";
+    /// <summary>Run 280 (Danny's -flags): your nationality, for the flag beside your bio.</summary>
+    [ObservableProperty] private string _coachNationality = "";
     [ObservableProperty] private string _currentJob = "";
     [ObservableProperty] private double _reputation;
     [ObservableProperty] private string _reputationText = "";
@@ -61,6 +63,7 @@ public sealed partial class ProfileViewModel : PageViewModel
         var s = Session; var coach = s.Coach;
         CoachName = coach.Name;
         // K14 (run 133): a coaching licence is a pro thing; a college head coach's line leaves it out.
+        CoachNationality = coach.Nationality;
         CoachBio = $"Age {coach.Age(s.Today)} · {coach.Nationality} · {BoardViewModel.Bio(coach.Background)}" + (s.InCollege ? "" : $" · licence {coach.Licence}");
         CurrentJob = s.Employed
             ? $"Head coach of {s.HumanTeam.TheFullName} since {(s.Job.HiredOn == default ? JobRecords.Season(s.Job.HiredSeason > 0 ? s.Job.HiredSeason : s.League.Season) : s.Job.HiredOn.ToString("MMM d, yyyy"))}."
