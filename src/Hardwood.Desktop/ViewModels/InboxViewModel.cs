@@ -49,7 +49,6 @@ public sealed class TalkAction
 {
     public required string Label { get; init; }
     public required string Tip { get; init; }
-    public required bool Enabled { get; init; }
     public required IRelayCommand Command { get; init; }
 }
 
@@ -251,8 +250,8 @@ public sealed partial class InboxViewModel : PageViewModel
     private InboxItem MakeItem(InboxMessage m)
     {
         var d = Session.Media.ForMessage(m.Id);
-        if (Session.MessageSubject(m) is { } who) return TalkItem(m, who);
-        if (d == null || d.TeamId != Session.HumanTeam.Id) return new InboxItem { Message = m, IsRead = m.Read };
+        if (d == null || d.TeamId != Session.HumanTeam.Id)
+            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : new InboxItem { Message = m, IsRead = m.Read };
         InboxItem? item = null;
         var answers = d.Options.Select((o, i) => new DecisionButton
         {
@@ -280,7 +279,6 @@ public sealed partial class InboxViewModel : PageViewModel
         var topics = Hardwood.Core.People.Talks.Available(p, s.InCollege).Select(t => new TalkAction
         {
             Label = Hardwood.Core.People.Talks.Label(t),
-            Enabled = blocked == null,
             Tip = blocked ?? $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}",
             Command = new RelayCommand(() =>
             {

@@ -17,6 +17,9 @@ public sealed partial class GameSession
     /// <summary>The lift a leader's word gives, and the lasting part (for four weeks).</summary>
     public const double LeaderLift = 6, LeaderBoost = 4;
     public const string LeaderBoostPrefix = "A word from ";
+    /// <summary>Review (run 276, High): a team leader talks to the same player at most once in four weeks, whatever the outcome,
+    /// kept on the player (saved), so deleting the result message or a later talk can't reopen it.</summary>
+    public const int LeaderCooldownDays = 28;
 
     private static readonly string[] SubjectSuffixes = { " still wants a word", " wants a word", " requests a trade" };
 
@@ -28,7 +31,9 @@ public sealed partial class GameSession
             if (m.Title.EndsWith(suffix, StringComparison.Ordinal))
             {
                 string name = m.Title[..^suffix.Length];
-                return HumanTeam.Roster.FirstOrDefault(p => p.Name == name);
+                // Review (run 276): two players with the same name can't be told apart from a title, so neither is picked.
+                var named = HumanTeam.Roster.Where(p => p.Name == name).Take(2).ToList();
+                return named.Count == 1 ? named[0] : null;
             }
         return null;
     }
@@ -63,13 +68,8 @@ public sealed partial class GameSession
     {
         if (!Employed || p.TeamId != HumanTeam.Id) return "He isn't one of your players.";
         string last = p.LastName;
-        if (p.BoostReason is { } r && r.StartsWith(LeaderBoostPrefix, StringComparison.Ordinal) && p.BoostUntil is { } u && u > Today)
-            return $"{r[LeaderBoostPrefix.Length..]} has already spoken to {last}; give it until {u:MMM d}.";
-        // A word that didn't land can be tried again a week later (the result message is the record, so it survives a save).
-        string spoke = $" spoke to {p.Name}";
-        if (Inbox.FirstOrDefault(m => m.Category == "Squad" && m.Title.EndsWith(spoke, StringComparison.Ordinal)
-                                      && Today.DayNumber - m.Date.DayNumber < People.Talks.CooldownDays) is { } tried)
-            return $"{tried.Title[..^spoke.Length]} spoke to {last} on {tried.Date:MMM d}; give it a week.";
+        if (p.LastLeaderTalk is { } last2 && Today.DayNumber - last2.DayNumber < LeaderCooldownDays)
+            return $"A team-mate spoke to {last} on {last2:MMM d}; it can't be tried again until {last2.AddDays(LeaderCooldownDays):MMM d}.";
         if (p.Morale >= 50 && !p.TradeRequested) return $"{last} is content now: there's nothing for a team-mate to settle.";
         if (TeamLeader(p) == null)
             return $"Nobody in the room can do it: a team leader needs leadership {LeaderPar}+ (of 20) and has to be happy himself.";
@@ -84,12 +84,13 @@ public sealed partial class GameSession
         string role = IsCaptain(leader) ? "your captain" : "a team leader";
         bool lands = LeaderScore(leader, p) >= LeaderLands;
         return $"{leader.Name} ({role}, leadership {leader.Attributes[Attr.Leadership]} of 20) has a word with him. "
-               + (lands ? "He's likely to listen." : "He may not take it from a team-mate.") + " It doesn't use your weekly talk.";
+               + (lands ? $"{leader.LastName} thinks he can get through to him." : $"{leader.LastName} isn't sure {p.LastName} will take it from a team-mate.")
+               + " It doesn't use your weekly talk.";
     }
 
     /// <summary>
     /// Ask the team leader to talk to an unhappy player. It lands or it doesn't (no dice); a word that lands lifts his mood
-    /// (+6, with +4 lasting four weeks), never withdraws a trade request, and the result is posted to the inbox.
+    /// (+6, with +4 lasting four weeks when no other lift is running), at most once in four weeks, never withdraws a trade request, and the result is posted to the inbox.
     /// </summary>
     public People.TalkResult AskLeaderToTalk(Player p)
     {
@@ -100,7 +101,10 @@ public sealed partial class GameSession
         if (LeaderScore(leader, p) >= LeaderLands)
         {
             p.Morale = Math.Clamp(p.Morale + LeaderLift, 0, 100);
-            People.PeopleEngine.Boost(p, LeaderBoost, Today.AddDays(28), LeaderBoostPrefix + leader.Name, Today);
+            // Review (run 276, Medium): the lasting part only when no other lift is running, so it never relabels one that
+            // means something else (a settled player's, or "Waiting his turn").
+            if (p.BoostUntil is not { } bu || bu <= Today)
+                People.PeopleEngine.Boost(p, LeaderBoost, Today.AddDays(LeaderCooldownDays), LeaderBoostPrefix + leader.Name, Today);
             r = new($"{leader.Name} takes {name} aside after practice. {name} listens: \"He's right. I'll keep my head down and work.\" "
                     + $"His mood lifts (+{LeaderLift:0})."
                     + (p.TradeRequested && !InCollege ? " He still wants the trade, though: only you can settle that." : ""), LeaderLift, true);
@@ -108,6 +112,7 @@ public sealed partial class GameSession
         else
             r = new($"{leader.Name} tries, but {name} isn't having it from a team-mate. \"This is between me and the coach.\" "
                     + "Nothing changes: talk to him yourself.", 0, false);
+        p.LastLeaderTalk = Today;
         Post($"{leader.Name} spoke to {p.Name}", r.Reply, "Squad");
         SaveNow();
         return r;

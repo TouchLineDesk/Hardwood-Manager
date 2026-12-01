@@ -54,7 +54,7 @@ public class Run276WouldLikeAWordTests
 
         Assert.Same(q, s.TeamLeader(p));
         Assert.Null(s.LeaderTalkBlocked(p));
-        Assert.Contains("likely to listen", s.LeaderTalkHint(p));
+        Assert.Contains("thinks he can get through", s.LeaderTalkHint(p));
         Assert.Contains("doesn't use your weekly talk", s.LeaderTalkHint(p));
         double before = p.Morale;
         var r = s.AskLeaderToTalk(p);
@@ -63,9 +63,14 @@ public class Run276WouldLikeAWordTests
         Assert.Equal(GameSession.LeaderBoostPrefix + q.Name, p.BoostReason);
         Assert.Equal($"{q.Name} spoke to {p.Name}", s.Inbox[0].Title);   // reported back
         Assert.Null(p.LastTalk);                                          // your own talk is still free
-        Assert.Contains("has already spoken", s.LeaderTalkBlocked(p));
-        Assert.Contains("has already spoken", s.AskLeaderToTalk(p).Reply);
+        Assert.Contains("can't be tried again", s.LeaderTalkBlocked(p));
+        Assert.Contains("can't be tried again", s.AskLeaderToTalk(p).Reply);
         Assert.Equal(before + GameSession.LeaderLift, p.Morale);          // no second lift
+        // Review (High): neither deleting the result nor a coach's talk that lands reopens it.
+        Assert.True(s.DeleteMessage(s.Inbox.First(m => m.Title == $"{q.Name} spoke to {p.Name}").Id));
+        p.Hidden.Professionalism = 20; s.Talk(p, TalkTopic.Criticise);
+        Assert.Contains("can't be tried again", s.LeaderTalkBlocked(p));
+        Assert.Equal(s.Today, p.LastLeaderTalk);
     }
 
     [Fact]
@@ -74,13 +79,13 @@ public class Run276WouldLikeAWordTests
         var s = Miami();
         var (p, q) = Room(s, prof: 2, ego: 20, lead: 12);
         Assert.True(s.LeaderScore(q, p) < GameSession.LeaderLands);
-        Assert.Contains("may not take it", s.LeaderTalkHint(p));
+        Assert.Contains("isn't sure", s.LeaderTalkHint(p));
         double before = p.Morale;
         var r = s.AskLeaderToTalk(p);
         Assert.False(r.Positive);
         Assert.Equal(before, p.Morale);
         Assert.Contains("talk to him yourself", r.Reply);
-        Assert.Contains("give it a week", s.LeaderTalkBlocked(p));       // no retrying the same day for a new message
+        Assert.Contains("can't be tried again", s.LeaderTalkBlocked(p)); // no retrying for a new message
         int messages = s.Inbox.Count;
         s.AskLeaderToTalk(p);
         Assert.Equal(messages, s.Inbox.Count);
@@ -94,6 +99,41 @@ public class Run276WouldLikeAWordTests
         q2.Morale = 70;
         p2.Morale = 70;                                                   // content again: nothing to settle
         Assert.Contains("content now", s2.LeaderTalkBlocked(p2));
+    }
+
+    [Fact]
+    public void The_leaders_cooldown_survives_a_save_and_another_lift_keeps_its_name()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"hw-run276-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026, 2026, GameSession.DefaultFullSim);
+            int id = world.College!.Programs.First(t => t.FullName.StartsWith("Miami (FL)")).Id;
+            var path = Path.Combine(dir, "career.hwsave");
+            var s = GameSession.NewGame(2026, id, path);
+            var (p, _) = Room(s);
+            // Review (Medium): a running lift that means something else keeps its name.
+            PeopleEngine.Boost(p, 8, s.Today.AddDays(60), "Has accepted his situation", s.Today);
+            Assert.True(s.AskLeaderToTalk(p).Positive);
+            Assert.Equal("Has accepted his situation", p.BoostReason);
+            s.SaveNow();
+            var loaded = GameSession.Load(path);
+            var lp = loaded.HumanTeam.Roster.First(x => x.Id == p.Id);
+            Assert.Equal(s.Today, lp.LastLeaderTalk);
+            Assert.Contains("can't be tried again", loaded.LeaderTalkBlocked(lp));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void Two_players_with_one_name_are_not_guessed()
+    {
+        var s = Miami();
+        var a = s.HumanTeam.Roster[0];
+        s.HumanTeam.Roster.Add(new Player { Id = 9_999_999, FirstName = a.FirstName, LastName = a.LastName, TeamId = s.HumanTeam.Id });
+        s.Post($"{a.Name} wants a word", "x", "Squad");
+        Assert.Null(s.MessageSubject(s.Inbox[0]));
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -148,6 +188,7 @@ public class Run276WouldLikeAWordTests
             Assert.Contains($"{q.Name} takes {p.FirstName} aside", item.TalkReply);
             Assert.Contains(inbox.Items, i => i.Title == $"{q.Name} spoke to {p.Name}");
             Assert.False(item.LeaderButton!.Command.CanExecute(null));
+            Assert.Contains("can't be tried again", item.LeaderButton.Hint);
 
             if (Environment.GetEnvironmentVariable("HW_SHOTS") is { Length: > 0 } dir)
             {
