@@ -127,6 +127,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ("Tactics", "ClipboardList", () => new TacticsViewModel(this)),
             ("Squad", "HeartHandshake", () => new SquadViewModel(this)),
             ("Board", "Shield", () => new BoardViewModel(this)),
+            ("Profile", "Trophy", () => new ProfileViewModel(this)), // run 278 (Danny's `-coach-profile` note)
             ("Staff & Training", "Dumbbell", () => new StaffViewModel(this)),
             ("Schedule & Results", "CalendarDays", () => new ScheduleViewModel(this)),
             ("Standings", "ListOrdered", () => new StandingsViewModel(this)),

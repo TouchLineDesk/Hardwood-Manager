@@ -16,12 +16,6 @@ public sealed class DemandRow
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
 
-public sealed class CoachAttrView
-{
-    public string Label { get; init; } = "";
-    public int Value { get; init; }
-}
-
 public sealed class VacancyRow
 {
     public required Team Team { get; init; }
@@ -80,7 +74,8 @@ public sealed class ProposalRow
     public required IRelayCommand Decline { get; init; }
 }
 
-/// <summary>The Board page (decisions #70-74): owner, expectations, board confidence, your coach profile, and jobs when out of work.</summary>
+/// <summary>The Board page (decisions #70-74): owner, expectations, board confidence, a short card on you (the rest is on the
+/// Profile page since run 278), and jobs when out of work.</summary>
 public sealed partial class BoardViewModel : PageViewModel
 {
     /// <summary>The club's money (decision #88).</summary>
@@ -145,10 +140,11 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private string _confidenceRecent = "";
 
     [ObservableProperty] private string _coachName = "";
-    [ObservableProperty] private string _coachBio = "";
     [ObservableProperty] private double _reputation;
-    public ObservableCollection<CoachAttrView> CoachAttrs { get; } = new();
-    [ObservableProperty] private string _jobHistory = "";
+    /// <summary>Run 278 (Danny's `-coach-profile` note): the coach's own records live on the Profile page; the Board keeps a
+    /// short card (name, reputation, resign) with a link there.</summary>
+    [ObservableProperty] private string _profileLink = "";
+    [RelayCommand] private void OpenProfile() => Shell.Navigate("Profile");
 
     public ObservableCollection<VacancyRow> Vacancies { get; } = new();
 
@@ -162,19 +158,6 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private string _carouselToggle = "";
     /// <summary>The carousel panel shows 10 changes until you ask for all.</summary>
     public const int CarouselShown = 10;
-    /// <summary>Slice 9 (run 200): the head coaches you face, your rivals' first, then your conference's.</summary>
-    public ObservableCollection<CarouselRow> RivalCoachRows { get; } = new();
-    [ObservableProperty] private bool _hasRivalCoaches;
-    [ObservableProperty] private string _rivalCoachesNote = "";
-    /// <summary>Slice 10 (run 201): your college coaching career: the record, your seasons, milestones and coaching tree.</summary>
-    [ObservableProperty] private bool _hasMyCareer;
-    [ObservableProperty] private string _myCareerHeadline = "";
-    [ObservableProperty] private string _myCareerNote = "";
-    public ObservableCollection<string> MyCareerSeasons { get; } = new();
-    public ObservableCollection<string> MyCareerMilestones { get; } = new();
-    public ObservableCollection<string> MyCareerTree { get; } = new();
-    [ObservableProperty] private bool _hasMyMilestones;
-    [ObservableProperty] private bool _hasMyTree;
     [CommunityToolkit.Mvvm.Input.RelayCommand] private void ToggleCarousel() { CarouselAll = !CarouselAll; RefreshCarousel(); }
 
     // Item M (#281): facilities.
@@ -335,13 +318,8 @@ public sealed partial class BoardViewModel : PageViewModel
 
         else { HasFacilities = false; HasBusiness = false; HasProgram = false; }
         CoachName = coach.Name;
-        // K14 (run 133): a coaching licence is a pro thing; a college head coach's line leaves it out.
-        CoachBio = $"Age {coach.Age(s.Today)} · {coach.Nationality} · {Bio(coach.Background)}" + (s.InCollege ? "" : $" · licence {coach.Licence}");
         Reputation = coach.Reputation;
-        CoachAttrs.Clear();
-        foreach (var a in Enum.GetValues<CoachAttr>()) CoachAttrs.Add(new CoachAttrView { Label = Coach.Label(a), Value = coach[a] });
-        JobHistory = coach.History.Count == 0 ? "No previous jobs." :
-            string.Join("\n", coach.History.Select(Hardwood.Core.Jobs.JobRecords.Line)); // H19 (run 93): season labels
+        ProfileLink = s.InCollege ? "Your record, honours, coaching tree and rival coaches are on your Profile page." : "Your record, honours and job history are on your Profile page.";
 
         Vacancies.Clear();
         bool summer = s.Phase == Hardwood.Core.Season.SessionPhase.Offseason;
@@ -378,8 +356,6 @@ public sealed partial class BoardViewModel : PageViewModel
         }
         HasVacancies = Vacancies.Count > 0;
         RefreshCarousel();
-        RefreshRivalCoaches();
-        RefreshMyCareer();
         RefreshPlan();
         ShowJobs = !s.Employed || HasVacancies || s.LosingSeasonJobsNote().Length > 0; // H281: the reason shows with no openings too
         JobsTitle = s.Employed ? "Your career: bigger jobs" : "Out of work: open jobs";
@@ -576,94 +552,6 @@ public sealed partial class BoardViewModel : PageViewModel
             + (mine ? " Your conference and your rivals first, then the biggest jobs." : " The biggest jobs first.");
         HasCarouselMore = ordered.Count > CarouselShown;
         CarouselToggle = CarouselAll ? "Show fewer" : $"Show all {ordered.Count}";
-    }
-
-    /// <summary>Slice 9 (run 200): the other benches in your world: each coach's style, his record at the program and in his
-    /// career, his reputation, and your series with his program.</summary>
-    private void RefreshRivalCoaches()
-    {
-        var s = Session;
-        RivalCoachRows.Clear();
-        HasRivalCoaches = s.Employed && s.InCollege && s.World.College != null;
-        if (!HasRivalCoaches) return;
-        var cw = s.World.College!;
-        int me = s.HumanTeam.Id;
-        string conf = cw.ConferenceOf[me];
-        string confShort = Hardwood.Core.College.CollegeWorld.Conferences.First(c => c.Key == conf).Short;
-        var rivals = cw.RivalsOf(me).Select(r => r.RivalId).ToList();
-        var mates = cw.Programs.Where(p => p.Id != me && cw.ConferenceOf.GetValueOrDefault(p.Id) == conf && !rivals.Contains(p.Id))
-            .Select(p => (p, b: cw.BenchOf(p.Id))).Where(x => x.b != null)
-            .OrderByDescending(x => cw.ReputationOf(x.b!)).Select(x => x.p.Id);
-        // The season-end review books the season into every bench (GameSession.SeasonEndCoaching → CollegeCoachingChanges, the
-        // day the summer begins); until then it's added here. The review of PR #281: not judged by the carousel's moves, since a
-        // spring with no changes posts none.
-        bool booked = cw.Season.ChampionId != null && s.Phase == Hardwood.Core.Season.SessionPhase.Offseason;
-        foreach (int id in rivals.Concat(mates).Distinct())
-        {
-            if (cw.Program(id) is not { } t || cw.BenchOf(id) is not { } c) continue;
-            int rep = cw.ReputationOf(c);
-            // H213 (run 212): the book counts completed seasons only (it adds a season each spring), so the games played this
-            // season are added here: Virginia's coach read "in his first season: 0-0 here" after a 32-5 season.
-            var (nw, nl) = booked ? (0, 0) : cw.RegularSeasonRecord(id); // the book counts the regular season
-            string here = $"{c.Wins + nw}-{c.Losses + nl}";
-            string career = c.CareerWins + c.CareerLosses > c.Wins + c.Losses ? $"; {c.CareerWins + nw}-{c.CareerLosses + nl} in his career" : "";
-            string honours = (c.Bids > 0 ? $", {c.Bids} NCAA bid{(c.Bids == 1 ? "" : "s")}" : "") + (c.Titles > 0 ? $", {c.Titles} title{(c.Titles == 1 ? "" : "s")}" : "");
-            string series = cw.SeriesLine(me, id) is { } line ? $" {UpperFirst(line)}." : "";
-            RivalCoachRows.Add(new CarouselRow
-            {
-                Team = t,
-                Detail = $"{c.Name}, {Hardwood.Core.College.RivalCoaches.StyleText(c.Style)}, {c.SeasonText}: {here} here{career}{honours}. "
-                    + $"Reputation {rep} ({Hardwood.Core.College.RivalCoaches.ReputationWord(rep)}).{series}",
-                Tag = rivals.Contains(id) ? "Rival" : confShort,
-            });
-        }
-        HasRivalCoaches = RivalCoachRows.Count > 0;
-        RivalCoachesNote = "The men on the other benches: your rivals first, then your conference by reputation. A coach's style is how he wins "
-            + "and how he recruits; his quotes follow your rivalry games, and he's named when he beats you to a recruit.";
-    }
-
-    /// <summary>Slice 10 (run 201): your college career as the coaching book keeps it (read-only: nothing here writes the book).</summary>
-    private void RefreshMyCareer()
-    {
-        var s = Session;
-        MyCareerSeasons.Clear(); MyCareerMilestones.Clear(); MyCareerTree.Clear();
-        var cw = s.World.College;
-        var book = s.MyCoachBook;
-        bool live = s.CoachingThisCollegeSeason && cw != null;
-        HasMyCareer = cw != null && (s.Employed && s.InCollege || book.Seasons.Count > 0);
-        HasMyMilestones = HasMyTree = false;
-        if (!HasMyCareer) return;
-        int w = book.Wins, l = book.Losses, n = book.Seasons.Count;
-        string Plural(int k, string one, string many) => k == 1 ? $"1 {one}" : $"{k} {many}";
-        MyCareerHeadline = n == 0 ? (book.Partial ? $"{s.Coach.Name}: your seasons count from this one (the book is newer than this save)."
-                : live && cw!.Season.ChampionId != null ? $"{s.Coach.Name}: your first college season is over; it goes in the book at the athletic director's review."
-                : live ? $"{s.Coach.Name}: your first college season is under way." : $"{s.Coach.Name}: your first college season starts in the fall.")
-            : $"{s.Coach.Name}: {w}-{l} ({(w / (double)Math.Max(1, w + l)):.000}) in {Plural(n, "season", "seasons")}"
-              + $" · {Plural(book.Bids, "NCAA bid", "NCAA bids")}" + (book.FinalFours > 0 ? $" · {Plural(book.FinalFours, "Final Four", "Final Fours")}" : "")
-              + (book.Titles > 0 ? $" · {Plural(book.Titles, "national title", "national titles")}" : "");
-        if (live && !book.Seasons.Any(x => x.Year == s.League.Season))
-        {
-            var rec = s.MyRecord;
-            MyCareerSeasons.Add($"{Hardwood.Core.College.CollegeAwards.SeasonText(s.League.Season)} · {s.HumanTeam.FullName} · {rec.Wins}-{rec.Losses}{(cw!.Season.ChampionId != null ? " (season over; counted at the review)" : " so far")}");
-        }
-        foreach (var x in book.Seasons.OrderByDescending(x => x.Year))
-            MyCareerSeasons.Add($"{Hardwood.Core.College.CollegeAwards.SeasonText(x.Year)} · {x.Program} · {x.Wins}-{x.Losses}"
-                + (x.Seed > 0 ? $" · {x.Seed} seed, {Hardwood.Core.College.CollegeAwardsText.Reached(x.Reached)}" : ""));
-        foreach (var m in book.Milestones.OrderByDescending(m => m.Date).Take(8))
-            MyCareerMilestones.Add($"{m.Date:MMM d, yyyy} · {m.Text}");
-        foreach (var b in book.Tree)
-        {
-            var now = cw!.BenchNamed(b.Name);
-            MyCareerTree.Add(now != null && cw.Program(now.ProgramId) is { } t
-                ? $"{b.Name}: head coach at {t.FullName}, {now.SeasonText} ({now.Record}; reputation {cw.ReputationOf(now)}). From your staff, spring {b.Year}."
-                : $"{b.Name}: left your staff for {b.Program} in spring {b.Year}; no longer a head coach.");
-        }
-        HasMyMilestones = MyCareerMilestones.Count > 0;
-        HasMyTree = MyCareerTree.Count > 0;
-        MyCareerNote = "Your college seasons count the day the athletic director reviews them. Milestones are told once, in your inbox and the news. "
-            + $"Once you've had {Hardwood.Core.College.CoachingLegacy.TreeSeasons} seasons at your program, an assistant of yours (coaching {Hardwood.Core.College.CoachingLegacy.TreeCoaching}+) may take a head job in the spring. "
-            + $"A coach who leaves a program after {Hardwood.Core.College.CoachingLegacy.HallSeasons}+ winning seasons with {Hardwood.Core.College.CoachingLegacy.HallBids}+ NCAA bids, "
-            + $"or {Hardwood.Core.College.CoachingLegacy.TitleSeasons}+ seasons with a national title, joins its Hall of Fame. You too.";
     }
 
     private static string UpperFirst(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -973,7 +861,7 @@ public sealed partial class BoardViewModel : PageViewModel
         return Math.Abs(change) < 0.5 ? $"Steady over {weeks}." : $"{(change > 0 ? "Up" : "Down")} {Math.Abs(change):0} over {weeks}.";
     }
 
-    private static string Bio(CoachBackground b) => b switch
+    internal static string Bio(CoachBackground b) => b switch
     {
         CoachBackground.ExAllStar => "former All-Star",
         CoachBackground.ExPro => "former pro",

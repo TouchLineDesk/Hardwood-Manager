@@ -102,7 +102,8 @@ public class Run93OutOfWorkHomeTests
             // See open jobs → Board; Squad and Offseason are closed like Rotation (H52).
             buttons.First(b => b.Content is "See open jobs").Command!.Execute("Board"); Settle();
             var board = Assert.IsType<BoardViewModel>(vm.CurrentPage);
-            Assert.Contains($"{club.FullName}, 2026-27: sacked", board.JobHistory);  // H19
+            // H19; run 278: the job history is on the Profile page.
+            Assert.Contains(((ProfileViewModel)vm.Page("Profile")).Jobs, j => j.Contains($"{club.FullName}, 2026-27: sacked"));
             foreach (var name in new[] { "Squad", "Offseason" })
             {
                 Assert.False(vm.Nav.First(n => n.Name == name).IsVisible, name);

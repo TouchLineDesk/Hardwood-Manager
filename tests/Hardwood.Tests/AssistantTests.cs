@@ -17,7 +17,7 @@ public class AssistantTests
         Assert.Equal(GuideStage.Beginner, advice.Stage);
         Assert.Contains(advice.Tasks, t => t.Key == "visit-Rotation" && t.Page == "Rotation");
         Assert.False(string.IsNullOrWhiteSpace(advice.PageTip));
-        foreach (var page in new[] { "Home", "Inbox", "Roster", "Rotation", "Tactics", "Squad", "Board", "Staff & Training", "Schedule & Results",
+        foreach (var page in new[] { "Home", "Inbox", "Roster", "Rotation", "Tactics", "Squad", "Board", "Profile", "Staff & Training", "Schedule & Results",
                      "Standings", "Leagues", "College", "International", "League Leaders", "Transactions", "Offseason", "Awards", "History", "Settings" })
             Assert.False(string.IsNullOrWhiteSpace(Assistant.PageTip(page, GuideStage.Beginner).Tip), page);
 

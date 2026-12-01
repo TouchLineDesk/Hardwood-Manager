@@ -1,0 +1,67 @@
+namespace Hardwood.Core.Season;
+
+/// <summary>One of your honours as a head coach: the season it belongs to and how it reads.</summary>
+public sealed record CoachHonour(int Season, string Text);
+
+/// <summary>
+/// Run 278 (Danny's Dec 1 note `-coach-profile`): your own record as a coach, for the Profile page. Read-only and no random
+/// draw: it reads your job history, the job you hold, and the champions and awards the game already keeps.
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>Every (club, season) you were its head coach, from your job history and the job you hold. A season is a
+    /// start year (2026 for 2026-27). A job taken after the season's games were over counts from the next season.</summary>
+    public HashSet<(int TeamId, int Season)> CoachedSeasons()
+    {
+        var set = new HashSet<(int, int)>();
+        foreach (var h in Coach.History)
+            for (int y = h.FromSeason; y <= h.ToSeason; y++) set.Add((h.TeamId, y));
+        if (Employed)
+        {
+            int from = Job.HiredSeason > 0 ? Job.HiredSeason : League.Season;
+            if (from == League.Season && HiredAfterSeason()) from++;
+            for (int y = from; y <= League.Season; y++) set.Add((HumanTeam.Id, y));
+        }
+        return set;
+    }
+
+    /// <summary>The seasons you've been a head coach (any club), counting the one under way.</summary>
+    public int SeasonsCoached() => CoachedSeasons().Select(x => x.Season).Distinct().Count();
+
+    /// <summary>Your honours, newest first: titles and finals in the NBA, the leagues below and abroad and college, and Coach
+    /// of the Year awards, each for a club you coached that season.</summary>
+    public List<CoachHonour> CoachHonours()
+    {
+        var mine = CoachedSeasons();
+        var list = new List<(int Season, int Order, string Text)>();
+        string Name(int id) => FindTeam(id)?.FullName ?? "your club";
+
+        foreach (var h in League.History)
+        {
+            string league = League.Name;
+            if (mine.Contains((h.ChampionTeamId, h.Season))) list.Add((h.Season, 0, $"{league} champions with {Name(h.ChampionTeamId)}"));
+            else if (mine.Contains((h.RunnerUpTeamId, h.Season))) list.Add((h.Season, 1, $"Reached the {league} final with {Name(h.RunnerUpTeamId)}"));
+            if (h.Awards?.CoachOfYearTeamId is { } coy && mine.Contains((coy, h.Season)))
+                list.Add((h.Season, 2, $"{league} Coach of the Year with {Name(coy)}"));
+        }
+        foreach (var c in World.Competitions)
+            foreach (var h in c.History)
+            {
+                if (mine.Contains((h.ChampionId, h.Season))) list.Add((h.Season, 0, $"{c.Profile.Name} champions with {h.ChampionName}"));
+                else if (mine.Contains((h.RunnerUpId, h.Season))) list.Add((h.Season, 1, $"Reached the {c.Profile.Name} final with {h.RunnerUpName}"));
+            }
+        if (World.College is { } cw)
+        {
+            foreach (var h in cw.History)
+            {
+                if (mine.Contains((h.ChampionId, h.Year))) list.Add((h.Year, 0, $"National champions with {h.Champion}"));
+                else if (mine.Contains((h.RunnerUpId, h.Year))) list.Add((h.Year, 1, $"Reached the national title game with {h.RunnerUp}"));
+            }
+            foreach (var a in cw.Awards)
+                if (a.CoachProgramId is { } p && mine.Contains((p, a.Year)))
+                    list.Add((a.Year, 2, $"College Coach of the Year with {Name(p)}"));
+        }
+        return list.Distinct().OrderByDescending(x => x.Season).ThenBy(x => x.Order)
+            .Select(x => new CoachHonour(x.Season, $"{Jobs.JobRecords.Season(x.Season)} · {x.Text}")).ToList();
+    }
+}

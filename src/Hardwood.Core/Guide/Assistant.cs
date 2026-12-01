@@ -540,6 +540,8 @@ public static class Assistant
                             "Bid when the window is open; players with a year left are cheaper. Mind the wage budget."),
         ["Offseason"] = ("The summer, in steps: re-sign or release expiring players, then free agency. Continue moves to the next step.",
                          "Decide on every expiring player, then fill the roster before the season starts."),
+        ["Profile"] = ("You, the coach: your reputation, coaching attributes, the jobs you've held, your honours and, in college, your career book and the rival coaches you face.",
+                       "Reputation opens doors: winning seasons and deep runs lift it, a sacking costs it."),
         ["Awards"] = ("Season awards: MVP, All-League teams and more.", "Awards lift a player's reputation and his next contract."),
         ["History"] = ("Past champions and seasons.", "Champions and records over the years."),
         ["Settings"] = ("Face and logo packs, and the assistant: turn it off, or choose how much it explains.", "Assistant level, face and logo packs."),
