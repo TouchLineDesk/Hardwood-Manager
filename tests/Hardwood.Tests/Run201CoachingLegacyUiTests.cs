@@ -43,8 +43,8 @@ public class Run201CoachingLegacyUiTests
             var s = vm.Session!;
             var cw = s.World.College!;
 
-            vm.Navigate("Board");
-            var board = (BoardViewModel)vm.CurrentPage!;
+            vm.Navigate("Profile"); // run 278: the career moved to the Profile page
+            var board = (ProfileViewModel)vm.CurrentPage!;
             Assert.True(board.HasMyCareer);
             Assert.Contains("first college season", board.MyCareerHeadline);
             Assert.Single(board.MyCareerSeasons);
@@ -59,8 +59,8 @@ public class Run201CoachingLegacyUiTests
             var bench = cw.Benches.First(b => b.Seasons >= 2);
             book.Tree.Add(new TreeBranch { Name = bench.Name, Year = 2025, FromProgramId = s.HumanTeam.Id, FromProgram = s.HumanTeam.FullName, ProgramId = bench.ProgramId, Program = cw.Program(bench.ProgramId)!.FullName });
             vm.Navigate("Home");
-            vm.Navigate("Board");
-            board = (BoardViewModel)vm.CurrentPage!;
+            vm.Navigate("Profile");
+            board = (ProfileViewModel)vm.CurrentPage!;
             _out.WriteLine(board.MyCareerHeadline);
             foreach (var l in board.MyCareerSeasons.Concat(board.MyCareerMilestones).Concat(board.MyCareerTree)) _out.WriteLine(l);
             Assert.Contains("53-16", board.MyCareerHeadline);
@@ -74,12 +74,12 @@ public class Run201CoachingLegacyUiTests
             Settle(window);
             var panel = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "MyCareerPanel");
             ScrollTo(panel);
-            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Board career | {p}");
+            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Profile career | {p}");
             Snap(window, "run201-board-career-1480");
             window.Width = 1280;
             Settle(window);
             ScrollTo(panel);
-            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1280px Board career | {p}");
+            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1280px Profile career | {p}");
             Snap(window, "run201-board-career-1280");
         }
         finally

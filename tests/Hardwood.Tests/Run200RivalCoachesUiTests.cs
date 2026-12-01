@@ -54,8 +54,8 @@ public class Run200RivalCoachesUiTests
             Snap(window, "run200-home-coach-1280");
 
             window.Width = 1480;
-            vm.Navigate("Board");
-            var board = (BoardViewModel)vm.CurrentPage!;
+            vm.Navigate("Profile"); // run 278: rival coaches moved to the Profile page
+            var board = (ProfileViewModel)vm.CurrentPage!;
             Assert.True(board.HasRivalCoaches);
             foreach (var r in board.RivalCoachRows) _out.WriteLine($"{r.Name} [{r.Tag}] {r.Detail}");
             int rivals = cw.RivalsOf(s.HumanTeam.Id).Count;
@@ -64,11 +64,11 @@ public class Run200RivalCoachesUiTests
             Assert.All(board.RivalCoachRows, r => Assert.Contains("Reputation", r.Detail));
             Settle(window);
             Settle(window);
-            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Board rival coaches | {p}");
+            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Profile rival coaches | {p}");
             Snap(window, "run200-board-coaches-1480");
             window.Width = 1280;
             Settle(window);
-            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1280px Board rival coaches | {p}");
+            foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1280px Profile rival coaches | {p}");
             Snap(window, "run200-board-coaches-1280");
         }
         finally
