@@ -299,7 +299,10 @@ public sealed class Choreography
 /// Turns one possession's engine plays into the moving picture. M1: walk it up, a set, a pass or two, then the engine's
 /// play, the rebound or the free throws, and the next side's start. M2 (run 149): the set by offensive system and role
 /// (pick-and-roll, motion, post-up, four out, isolation), the defence by scheme (man, switch, the 2-3 zone, drop) and
-/// aggression, transition after a stop, substitutions and period ends as dead-ball scenes, and tired players moving slower. It never decides anything:
+/// aggression, transition after a stop, substitutions and period ends as dead-ball scenes, and tired players moving slower.
+/// Run 285 (V3, #1362): the defence plays its own tactic through the whole trip: it guards the ball and helps off it
+/// (man), slides as one (zones), picks up full court (the press), closes out to the catch, meets a drive with the help
+/// and a rotation, and boxes out on a miss. It never decides anything:
 /// the shooter, zone, make, assister, blocker, stealer, fouler and rebounder all come from the events.
 /// </summary>
 public static class PossessionChoreographer
@@ -373,6 +376,7 @@ public static class PossessionChoreographer
         void Act(double at, string tag, int slot) => c.Actions.Add(new ChoreoAction(at, tag, slot));
         // Who guards whom: defender k (slot defBase + k) guards the offence's slot offBase + guard[k]. A switch swaps two.
         var guard = new[] { 0, 1, 2, 3, 4 };
+        var guardLog = new List<(double T, int[] G)> { (0, (int[])guard.Clone()) };
         int DefOf(int offSlot) => defBase + Array.IndexOf(guard, offSlot - offBase);
         // M3: the offence's best scorer (the one a double goes at), and who leaves his man to double him.
         int star = -1, helper = -1;
@@ -398,13 +402,32 @@ public static class PossessionChoreographer
         // Run 283: when each marker will really stand on his latest key, at the speeds Motion runs (a move squeezed into
         // too little time arrives late), so the shot can wait for its shooter.
         var ready = new double[10];
+        // Run 285 (V3, #1362): the defence guards the play as it happens. Its keys inside a guarding window (the bring-up,
+        // the set and the passes) are drawn last, every half second, from where the ball and the offence are at that
+        // moment (`Guarding`). `soft`: defenders' keys that pass may replace; `locks`: a defender sprinting at the play
+        // (a closeout, a contest, the help at the rim) whom it leaves alone; `guardLog`: who guards whom over time.
+        var soft = new HashSet<(int Slot, double T)>();
+        var windows = new List<(double A, double B, bool Full)>();
+        var locks = new List<(int Slot, double From, double To)>();
+        void Shade(int slot, double t0, double t1, Spot to) { Drift(slot, t0, t1, to); soft.Add((slot, c.Tracks[slot][^1].T)); if (t0 > 0) soft.Add((slot, t0)); }
+        // A sprint at the play with no wait first (he leaves from wherever the guarding pass has him).
+        void Sprint(int slot, double from, double at, Spot to)
+        {
+            locks.Add((slot, from, at + 1.5));
+            Go(slot, Math.Min(from, c.Tracks[slot][^1].T), Math.Max(at, from + 0.3), to);
+        }
         void Go(int slot, double t0, double t1, Spot to, bool hard = true)
         {
             var k = c.Tracks[slot];
             double leave = Math.Max(t0, Math.Min(ready[slot], k[^1].T));
             double dist = cur[slot].DistanceTo(to.Clamp());
             ready[slot] = Math.Max(t1, Math.Max(leave, ready[slot]) + (dist < 0.5 ? 0 : dist / (0.85 * (hard ? Motion.HardRun : c.TopSpeed[slot])) + 0.9));
-            if (t0 > k[^1].T) k.Add((t0, k[^1].P));
+            if (t0 > k[^1].T)
+            {
+                // Run 285 (V3): a defender's wait on a spot the guarding pass may move is itself movable.
+                if (soft.Contains((slot, k[^1].T))) soft.Add((slot, t0));
+                k.Add((t0, k[^1].P));
+            }
             k.Add((Math.Max(t1, k[^1].T + 0.05), to.Clamp()));
             if (hard) c.HardKeys.Add((slot, k.Count - 1));
             cur[slot] = to.Clamp();
@@ -442,33 +465,70 @@ public static class PossessionChoreographer
                 for (int k = 1; k < 5; k++) { if (sp[k].DistanceTo(rim) > 15) sp[k] = Toward(rim, sp[k], 14); }
             return sp;
         }
-        Spot DefSpot(int k, Spot ball)
+        Spot DefSpot(int k, Spot ball) => DefSpotAt(k, ball, s => cur[s], guard, false);
+        // Run 285 (V3, #1362): where defender k stands, from the defence's own tactic: its scheme, its aggression, the
+        // press and the double, given where the ball and the offence are (`at`) and who guards whom (`g`).
+        // `fullCourt`: a pressing side picking up in the backcourt.
+        Spot DefSpotAt(int k, Spot ball, Func<int, Spot> at, int[] g, bool fullCourt)
         {
             // M3: the double comes from the defender nearest their best scorer (not his own man's).
-            if (doubling && k == helper && star >= 0) return Spot.Lerp(cur[star], rim, 0.12).Clamp() with { Y = Math.Clamp(cur[star].Y + (cur[star].Y < 25 ? 2.2 : -2.2), 0.8, 49.2) };
-            if (scheme is DefensiveScheme.Zone23 or DefensiveScheme.Zone131)
+            if (doubling && k == helper && star >= 0 && !fullCourt)
             {
-                // Run 194: the 1-3-1 has one man at the top, three across the free-throw line and one on the baseline.
-                var zone = scheme == DefensiveScheme.Zone23
-                    ? new[] { S(15, 18), S(15, 32), S(6, 9), S(6, 41), S(4, 25) }
-                    : new[] { S(24, 25), S(15, 9), S(15, 41), S(13, 25), S(4, 25) };
-                double shift = (ball.Y - 25) * 0.3;
-                return new Spot(zone[k].X, zone[k].Y + shift).Clamp();
+                var sp = at(star);
+                return Spot.Lerp(sp, rim, 0.12).Clamp() with { Y = Math.Clamp(sp.Y + (sp.Y < 25 ? 2.2 : -2.2), 0.8, 49.2) };
             }
-            // Man, Switch and Drop: between his man and the basket, sagging off the ball; aggression closes the gap.
-            var man = cur[offBase + guard[k]];
-            double close = 1.25 - aggression / 100.0 * 0.5;
-            bool onBall = man.DistanceTo(ball) < 3;
-            double sag = (onBall ? (aggression >= 70 ? 0.06 : 0.18) : 0.35) * close;
-            if (scheme == DefensiveScheme.SwitchEverything) sag *= 0.85;
-            var manSpot = Spot.Lerp(man, rim, sag).Clamp();
+            if (Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone && !fullCourt) return ZoneSpot(k, ball, scheme == DefensiveScheme.Zone23);
+            double agg = aggression / 100.0;
+            var man = at(offBase + g[k]);
+            bool onBall = man.DistanceTo(ball) < 3.5;
+            Spot s;
+            if (onBall)
+            {
+                // On the ball: between him and the rim, the gap set by aggression (about 5 ft at 0, 2 at 100); a press
+                // picks him up tight.
+                double gap = fullCourt ? 2.5 : 5.2 - 3.2 * agg;
+                if (scheme == DefensiveScheme.SwitchEverything) gap *= 0.9;
+                s = Toward(man, rim, Math.Min(gap, man.DistanceTo(rim) * 0.5));
+            }
+            else
+            {
+                bool weak = (man.Y - 25) * (ball.Y - 25) < 0 && Math.Abs(man.Y - 25) > 6 || man.DistanceTo(ball) > 30;
+                if (fullCourt) s = Spot.Lerp(man, ball, 0.15);   // the press denies the next pass
+                else if (weak)
+                {
+                    // Help side: off his man to the nail and the lane, less far the more aggressive the defence.
+                    var nail = S(13, 25 + Math.Sign(ball.Y - 25) * 2);
+                    s = Spot.Lerp(Spot.Lerp(man, rim, 0.3), nail, 0.5 - 0.25 * agg);
+                }
+                else
+                {
+                    // One pass away: in the passing lane when the defence denies (aggression 60+), sagging when it doesn't.
+                    s = agg >= 0.6 ? Spot.Lerp(Spot.Lerp(man, ball, 0.22), rim, 0.1) : Spot.Lerp(man, rim, 0.3 - 0.1 * agg);
+                }
+                if (scheme == DefensiveScheme.Drop && g[k] >= 3) s = Spot.Lerp(s, rim, 0.3);   // the drop big stays home
+                if (scheme == DefensiveScheme.SwitchEverything) s = Spot.Lerp(s, man, 0.15);   // switchers stay attached
+            }
             // Run 194: the match-up zone guards a man inside a 2-3's shape: halfway between the two.
-            if (scheme == DefensiveScheme.MatchUpZone)
-            {
-                var z23 = new[] { S(15, 18), S(15, 32), S(6, 9), S(6, 41), S(4, 25) }[k];
-                return Spot.Lerp(manSpot, new Spot(z23.X, z23.Y + (ball.Y - 25) * 0.3), 0.5).Clamp();
-            }
-            return manSpot;
+            if (scheme == DefensiveScheme.MatchUpZone && !fullCourt) s = Spot.Lerp(s, ZoneSpot(k, ball, true), 0.5);
+            // In the half court nobody guards far beyond the arc, except the man on the ball.
+            if (!fullCourt) { double lim = onBall ? 34 : 28; if (s.DistanceTo(rim) > lim) s = Toward(rim, s, lim); }
+            return s.Clamp();
+        }
+        // Run 285 (V3): a zone moves as one: it slides towards the ball's side and sinks when the ball goes below the
+        // free-throw line, and the man whose area the ball is in steps up to it.
+        Spot ZoneSpot(int k, Spot ball, bool twoThree)
+        {
+            // Run 194: the 1-3-1 has one man at the top, three across the free-throw line and one on the baseline.
+            var zone = twoThree
+                ? new[] { S(15, 18), S(15, 32), S(6, 9), S(6, 41), S(4, 25) }
+                : new[] { S(24, 25), S(15, 9), S(15, 41), S(13, 25), S(4, 25) };
+            double dy = Math.Clamp((ball.Y - 25) * 0.45, -8, 8);
+            double sink = Math.Abs(ball.X - bx) < 12 ? 2.5 : 0;
+            var p = new Spot[5];
+            for (int z = 0; z < 5; z++) p[z] = new Spot(zone[z].X - o * sink * Math.Min(1, Math.Abs(zone[z].X - bx) / 10), zone[z].Y + dy).Clamp();
+            int near = Enumerable.Range(0, 5).OrderBy(z => p[z].DistanceTo(ball)).First();
+            if (k == near && p[k].DistanceTo(ball) < 15 && ball.DistanceTo(rim) > 3) return Spot.Lerp(p[k], Toward(ball, rim, 3.5), 0.75).Clamp();
+            return p[k];
         }
 
         double D = Math.Max(0, input.StartClock - (firstBall?.Clock ?? input.EndClock));
@@ -531,14 +591,20 @@ public static class PossessionChoreographer
         {
             if (input.How == PossessionStart.AfterMake && D > 3)
             {
-                int inb = offBase + 4;
                 // The inbounder steps out under the basket the other side just scored on.
                 var inbAt = new Spot(homeOff ? 1.0 : 93.0, 22);
-                Go(inb, t, t + 0.6, inbAt);
-                Go(handler, t, t + 0.7, new Spot(homeOff ? 8 : 86, 18));
-                c.Ball.Add(new BallSegment(0, t + 0.6, BallMode.Loose, -1, -1, new Spot(homeOff ? 5.25 : 88.75, 25), inbAt, 0.4));
-                c.Ball.Add(new BallSegment(t + 0.6, t + 1.2, BallMode.Pass, inb, handler, inbAt, default, 0.2));
-                t += 1.2;
+                var takeAt = new Spot(homeOff ? 8 : 86, 18);
+                // Run 285 (V3): the nearest man takes it out (it was always the centre, wherever he stood), and the
+                // inbound waits until he and the ball-handler can be there at a run (it was 0.6 s, from anywhere).
+                int inb = Enumerable.Range(offBase, 5).Where(s => s != handler).OrderBy(s => cur[s].DistanceTo(inbAt)).ThenBy(s => s).First();
+                double tIn = Math.Clamp(Motion.TimeFor(cur[inb], inbAt), 0.6, 2.0), tH = Math.Clamp(Motion.TimeFor(cur[handler], takeAt), 0.7, 2.4);
+                double passAt = t + Math.Max(tIn, tH - 0.45);
+                Go(inb, t, t + tIn, inbAt);
+                Go(handler, t, passAt + 0.45, takeAt);
+                c.Ball.Add(new BallSegment(0, t + tIn, BallMode.Loose, -1, -1, new Spot(homeOff ? 5.25 : 88.75, 25), inbAt, 0.4));
+                if (passAt > t + tIn) c.Ball.Add(new BallSegment(t + tIn, passAt, BallMode.Held, inb, -1, default, default, 0));
+                c.Ball.Add(new BallSegment(passAt, passAt + 0.6, BallMode.Pass, inb, handler, inbAt, default, 0.2));
+                t = passAt + 0.6;
             }
             c.Lines.Add(new(lead + NoteTime * said.Count, input.How switch
             {
@@ -579,10 +645,14 @@ public static class PossessionChoreographer
         if (firstBall != null && D > 0.5)
         {
             double bring = Math.Max(walk, t + 0.5);
+            // Run 285 (V3): the bring-up takes the time the ball-handler needs to get there at a dribble (it was set by the
+            // clock alone, so he could arrive 20 ft late), as long as the set keeps a moment.
+            bring = Math.Max(bring, Math.Min(t + Math.Max(Motion.TimeFor(cur[handler], S(26, 25)), Motion.TimeFor(cur[offBase], S(26, 25))) * (transition ? 0.8 : 0.95), Math.Max(walk, lead + D - 1.5)));
             if (transition && bring - t > 1.2)
             {
                 // Transition: the wings fill the wide lanes and the big runs to the rim, while the defence sprints back.
                 double mid = t + (bring - t) * 0.6;
+                mid = Math.Max(mid, Math.Min(t + Motion.TimeFor(cur[offBase], S(30, 25)) * 0.8, bring - 0.4));
                 var lanes = new[] { S(27, 25), S(9, 3.5), S(9, 46.5), S(24, 34), S(6, 26) };
                 for (int k = 0; k < 5; k++)
                 {
@@ -605,7 +675,13 @@ public static class PossessionChoreographer
             // Ball with the handler from wherever it was.
             if (c.Ball.Count == 0) c.Ball.Add(new BallSegment(0, bring, BallMode.Held, handler, -1, default, default, 0));
             else c.Ball.Add(new BallSegment(LastEnd(c), bring, BallMode.Held, handler, -1, default, default, 0));
-            for (int k = 0; k < 5; k++) Drift(defBase + k, t, bring + 0.3, DefSpot(k, cur[handler]));
+            // Run 285 (V3): the defence picks the ball up as it comes (a pressing side full court, the rest in the half
+            // court), drawn by the guarding pass.
+            bool press = (homeOff ? input.AwayPress : input.HomePress) && !transition;
+            for (int k = 0; k < 5; k++) Shade(defBase + k, t, bring + 0.3, DefSpotAt(k, cur[handler], s => cur[s], guard, press));
+            // After a make the side that scored gets back (or picks up, pressing) while the ball is taken out.
+            windows.Add((input.How == PossessionStart.AfterMake ? lead + 0.2 : t + 0.2, bring + 0.3, press));
+            if (press) Act(t, "press", DefOf(handler));
             // M3: what the levers did to the shape, for tests (the spots above already show it), as the walk-up ends.
             if (threes >= 70) Act(bring, "spread", -1); else if (threes <= 30) Act(bring, "attack-paint", -1);
             if (aggression >= 70) Act(bring, "pressure", DefOf(handler)); else if (aggression <= 30) Act(bring, "pack-paint", -1);
@@ -686,6 +762,7 @@ public static class PossessionChoreographer
                 // Shot spot for the shooter, so he gets there as the ball does.
                 Spot shotSpot = e.Kind == PlayKind.Shot ? ShotSpot(e.Zone, bx, rng) : cur[target];
                 double tt = firstPass;
+                double lastPassT = -1, driveAt = -1;
                 int holder = from;
                 for (int x = 0; x < chain.Count; x++)
                 {
@@ -706,6 +783,7 @@ public static class PossessionChoreographer
                         holder = st >= 0 ? st : holder;
                         break;
                     }
+                    lastPassT = tt;
                     c.Ball.Add(new BallSegment(tt, tt + passTime, BallMode.Pass, holder, to, default, default, 0.25));
                     if (last && assister >= 0 && to == target)
                         c.Lines.Add(new(tt, $"{N(players[holder])} finds {N(players[to])} {Where(e.Zone)}", false));
@@ -727,12 +805,19 @@ public static class PossessionChoreographer
                     go = Math.Max(go, ready[target]);
                     playAt = Math.Max(playAt, go + 0.1 + needs);
                     Go(target, go, playAt - 0.1, shotSpot);
+                    driveAt = go;
                     if (e.Zone == ShotZone.Rim) { c.Lines.Add(new(go, Vary(input.Index / 2, $"{N(players[target])} drives to the basket", $"{N(players[target])} puts it on the floor and goes", $"{N(players[target])} gets downhill"), false)); Act(go, "drive", target); }
                 }
                 // Run 283: the shot waits for the shooter to be on his spot (review: a short drive too).
                 if (e.Kind == PlayKind.Shot) playAt = Math.Max(playAt, ready[target] + 0.1);
-                // The defence follows its men and the ball through the set.
-                for (int k = 0; k < 5; k++) Drift(defBase + k, setStart + 0.5, Math.Max(setStart + 0.6, playAt - 0.2), DefSpot(k, cur[target]));
+                // Run 285 (V3, #1362): the defence meets the play. The shooter's man closes out to the catch (a sprint that
+                // pulls up short of him) or contests the pull-up; on a drive the help steps in at the rim and the next man
+                // rotates; a fouler is on his man as the whistle goes. The rest guard the ball and their men through the set
+                // (drawn by the guarding pass, below).
+                var locked = new HashSet<int>();
+                Meet(e, target, shotSpot, assister, lastPassT, passTime, driveAt, setStart, playAt, locked);
+                for (int k = 0; k < 5; k++) if (!locked.Contains(defBase + k)) cur[defBase + k] = DefSpot(k, cur[target]);
+                windows.Add((setStart + 0.3, playAt - 0.15, false));
                 if (c.Ball.Count > 0 && c.Ball[^1].Mode != BallMode.Held || LastEnd(c) < playAt)
                     c.Ball.Add(new BallSegment(LastEnd(c), playAt, BallMode.Held, holder, -1, default, default, 0));
                 // The clock runs down to the play.
@@ -828,23 +913,44 @@ public static class PossessionChoreographer
                 {
                     if (run > 0.3) { c.ClockPoints.Add((t, clockNow)); }
                     int r = Slot(e.Actor);
-                    var at = new Spot(bx + o * (3 + rng.NextDouble() * 4), 25 + J(rng, 7)).Clamp();
-                    if (r >= 0) Go(r, t - 0.6, t + 0.3, at);
+                    double dd = 3 + rng.NextDouble() * 4, jj = J(rng, 7);
+                    var at = new Spot(bx + o * dd, 25 + jj).Clamp();
+                    // Run 285 (V3): the ball comes off towards the side the rebounder is on (it could land 15 ft from him
+                    // with 0.9 s to get there), and he goes for it as the shot comes down.
+                    if (r >= 0 && cur[r].DistanceTo(rim) > 1) at = Toward(rim, new Spot(cur[r].X, cur[r].Y + jj * 0.3), dd);
+                    if (r >= 0) Go(r, t - 1.0, t + 0.45, at);
                     // Everyone else crashes or retreats a little. M3: the offence's glass lever decides how many crash
                     // (high: the wings and bigs go to the rim) or sprint back (low: all but the bigs head for half court).
                     // Run 284 (V2, #1362): graded by the lever: how many of the offence go (the bigs first), from none at
                     // 30 or less to all four at 70 or more; the point guard stays back as the safety unless they all go.
                     int crashers = Crashers(glass);
                     var crashing = Enumerable.Range(offBase, 5).Where(k => k != r).OrderByDescending(k => k).Take(crashers).ToHashSet();
-                    for (int k = 0; k < 10; k++)
+                    var was = (Spot[])cur.Clone();
+                    for (int k = offBase; k < offBase + 5; k++)
                     {
                         if (k == r) continue;
-                        bool ofOff = k / 5 == offBase / 5;
-                        if (ofOff && crashing.Contains(k)) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
-                        else if (ofOff && glass <= 30 && k % 5 <= 2) Drift(k, t - 0.4, t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
-                        else if (ofOff && k == offBase && crashers < 4 && cur[k].DistanceTo(rim) > 15) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
-                        else Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, ofOff ? 0.15 : 0.25));
+                        if (crashing.Contains(k)) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
+                        else if (glass <= 30 && k % 5 <= 2) Drift(k, t - 0.4, t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
+                        else if (k == offBase && crashers < 4 && cur[k].DistanceTo(rim) > 15) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
+                        else Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.15));
                     }
+                    // Run 285 (V3): the defence boxes out: each man on a crasher steps between him and the rim (in a zone,
+                    // the nearest free man takes him); the rest sink to the paint.
+                    bool zoneBox = Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone;
+                    var free = Enumerable.Range(defBase, 5).Where(d => d != r).ToList();
+                    int boxed = 0;
+                    foreach (var m in Enumerable.Range(offBase, 5).Where(m => m != r && cur[m].DistanceTo(rim) < 16).OrderBy(m => cur[m].DistanceTo(rim)).ThenBy(m => m))
+                    {
+                        int d = zoneBox ? free.OrderBy(x => cur[x].DistanceTo(cur[m])).ThenBy(x => x).FirstOrDefault(-1) : DefOf(m);
+                        if (d < 0 || !free.Contains(d)) continue;
+                        free.Remove(d);
+                        // He meets the crasher on his way in (about where he'll be as the ball comes down) and holds him there.
+                        var meetAt = Spot.Lerp(was[m], cur[m], 0.6);
+                        Drift(d, t - 0.9, t + ReboundTime, Toward(rim, meetAt, Math.Max(2.5, meetAt.DistanceTo(rim) - 3.4)));
+                        boxed++;
+                    }
+                    foreach (var d in free) if (cur[d].DistanceTo(rim) > 10) Drift(d, t - 0.4, t + ReboundTime, Spot.Lerp(cur[d], rim, 0.15));
+                    if (boxed > 0) Act(t, "box-out", -1);
                     Act(t, "crashers:" + crashers, -1);
                     if (glass >= 70) Act(t, "crash", -1); else if (glass <= 30) Act(t, "retreat", -1);
                     c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, at, 1.2));
@@ -862,10 +968,18 @@ public static class PossessionChoreographer
                         bool horn = i + 1 < ev.Count && ev[i + 1].Kind == PlayKind.PeriodEnd;
                         if (r >= 0 && r != pg && !horn)
                         {
-                            Go(pg, t - 0.5, t + 0.4, new Spot(bx + o * 18, cur[r].Y < 25 ? 12 : 38));
-                            c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Pass, r, pg, default, default, 0.25));
-                            c.Lines.Add(new(t + 0.1, Vary(input.Index, $"Outlet to {N(players[pg])}", $"{N(players[r])} finds {N(players[pg])} on the outlet", $"{N(players[pg])} takes the outlet"), false));
-                            t += 0.5;
+                            // Run 285 (V3): the point guard comes back for it at a run and the outlet goes when he's there
+                            // (it was 0.9 s from anywhere); a long way off, he meets it part of the way.
+                            var outlet = new Spot(bx + o * 18, cur[r].Y < 25 ? 12 : 38);
+                            double reach = cur[pg].DistanceTo(outlet) / 20 + 0.5;
+                            if (reach > 1.8) outlet = Toward(cur[pg], outlet, (1.8 - 0.5) * 20);
+                            double wnd = Math.Clamp(reach, 0.9, 1.8);
+                            Go(pg, t - 0.5, t - 0.5 + wnd, outlet);
+                            double throwAt = Math.Max(t, t - 0.5 + wnd - 0.3);
+                            if (throwAt > t) c.Ball.Add(new BallSegment(t, throwAt, BallMode.Held, r, -1, default, default, 0));
+                            c.Ball.Add(new BallSegment(throwAt, throwAt + 0.5, BallMode.Pass, r, pg, default, default, 0.25));
+                            c.Lines.Add(new(throwAt + 0.1, Vary(input.Index, $"Outlet to {N(players[pg])}", $"{N(players[r])} finds {N(players[pg])} on the outlet", $"{N(players[pg])} takes the outlet"), false));
+                            t = throwAt + 0.5;
                         }
                         c.Next = PossessionStart.AfterStop;
                     }
@@ -952,6 +1066,8 @@ public static class PossessionChoreographer
         if (input.LateAndClose) c.Key = true;
         // M5: a possession that opens with a call (a run, a lead change, a milestone) is watched at Key moments too.
         if (input.Calls.Count > 0) c.Key = true;
+        // Run 285 (V3): the defence's keys through the bring-up and the sets, from where the play actually is.
+        Guarding();
         // K25's leftover (run 237): the commentary hears the crowd, from the same moments and rules as its sounds.
         CrowdCalls.AddLines(c);
         // Run 283: the markers run the keys at believable speeds, keeping their spacing.
@@ -1030,6 +1146,7 @@ public static class PossessionChoreographer
                     {
                         int a = Array.IndexOf(guard, sc - offBase), b = Array.IndexOf(guard, from - offBase);
                         (guard[a], guard[b]) = (guard[b], guard[a]);
+                        guardLog.Add((w0 + (0.4 + d) * L, (int[])guard.Clone()));
                         Go(dS, w0 + (0.4 + d) * L, w0 + (0.65 + d) * L, Spot.Lerp(cur[from], rim, 0.15));
                         Go(dH, w0 + (0.4 + d) * L, w0 + Math.Min(0.95, 0.8 + d) * L, Spot.Lerp(cur[sc], rim, 0.2));
                         Act(w0 + (0.4 + d) * L, "switch", dS);
@@ -1212,8 +1329,129 @@ public static class PossessionChoreographer
             }
             // The defence settles on the new spots (a zone shifts with the ball).
             int ballSlot = c.Ball.Count > 0 && c.Ball[^1].Mode == BallMode.Held && c.Ball[^1].Holder >= 0 ? c.Ball[^1].Holder : from;
-            for (int k = 0; k < 5; k++) Drift(defBase + k, w0 + 0.55 * L, w1, DefSpot(k, cur[ballSlot]));
+            for (int k = 0; k < 5; k++) Shade(defBase + k, w0 + 0.55 * L, w1, DefSpot(k, cur[ballSlot]));
             if (Engine.Tactics.IsZone(scheme)) Act(w0, "zone", -1);
+        }
+
+        // Run 285 (V3, #1362): the shooter's (or fouler's) man meets the play; on a drive the help and the rotation.
+        void Meet(PlayEvent e, int target, Spot shotSpot, int assister, double lastPass, double passTime, double driveAt, double setStart, double playAt, HashSet<int> locked)
+        {
+            double agg = aggression / 100.0;
+            bool zone = Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone;
+            int Nearest(Spot p, int not = -1) => Enumerable.Range(defBase, 5).Where(d => d != not).OrderBy(d => cur[d].DistanceTo(p)).ThenBy(d => d).First();
+            if (e.Kind == PlayKind.Foul)
+            {
+                int fo = Slot(e.Actor);
+                if (fo < defBase || fo >= defBase + 5) return;
+                double from = Math.Max(setStart + 0.3, playAt - 1.6);
+                if (playAt - 0.2 - from < 0.4) return;
+                Sprint(fo, from, playAt - 0.2, Toward(cur[target], rim, 2.8));
+                Act(from, "on-ball", fo);
+                locked.Add(fo);
+                return;
+            }
+            if (e.Kind != PlayKind.Shot) return;
+            int man = zone ? Nearest(shotSpot) : DefOf(target);
+            // The gap he gives a shooter: about 4.5 ft for a sagging side, under 3 for an aggressive one.
+            double gap = 2.8 + 1.7 * (1 - agg);
+            if (assister >= 0 && lastPass >= 0)
+            {
+                // The closeout: he leaves as the ball is thrown and sprints at the catch, pulling up short of the shooter.
+                double catchAt = lastPass + passTime;
+                Sprint(man, lastPass, Math.Min(playAt - 0.05, catchAt + 0.35), Toward(shotSpot, rim, gap));
+                Act(lastPass, "closeout", man);
+                locked.Add(man);
+                return;
+            }
+            double go = driveAt >= 0 ? driveAt : Math.Max(setStart + 0.3, playAt - 1.5);
+            if (playAt - go < 0.5) return;
+            if (e.Zone == ShotZone.Rim && driveAt >= 0)
+            {
+                // Beaten off the dribble: he trails the driver; the help comes from the man nearest the rim, and the next
+                // man rotates to the helper's man.
+                Sprint(man, go, playAt - 0.1, Toward(shotSpot, rim, -3.2));
+                locked.Add(man);
+                int help = zone ? Nearest(rim, man)
+                    : Enumerable.Range(defBase, 5).Where(d => d != man).OrderBy(d => cur[offBase + guard[d - defBase]].DistanceTo(rim)).ThenBy(d => d).First();
+                double hFrom = go + 0.2 * (playAt - go);
+                // He meets the driver at the rim, a step to his own side.
+                var mid = Spot.Lerp(shotSpot, rim, 0.5);
+                double px = -(rim.Y - shotSpot.Y), py = rim.X - shotSpot.X, pl = Math.Max(1e-6, Math.Sqrt(px * px + py * py));
+                if ((cur[help].X - mid.X) * px + (cur[help].Y - mid.Y) * py < 0) { px = -px; py = -py; }
+                var meet = pl < 0.5 ? new Spot(mid.X, mid.Y + (cur[help].Y >= mid.Y ? 2.8 : -2.8)).Clamp() : new Spot(mid.X + px / pl * 2.8, mid.Y + py / pl * 2.8).Clamp();
+                Sprint(help, hFrom, playAt - 0.1, meet);
+                locked.Add(help);
+                Act(hFrom, "help", help);
+                if (!zone)
+                {
+                    int hm = offBase + guard[help - defBase];
+                    int rot = Enumerable.Range(defBase, 5).Where(d => d != man && d != help).OrderBy(d => cur[d].DistanceTo(cur[hm])).ThenBy(d => d).First();
+                    Sprint(rot, hFrom + 0.2, playAt, Spot.Lerp(cur[hm], rim, 0.3));
+                    locked.Add(rot);
+                    Act(hFrom + 0.2, "rotate", rot);
+                }
+                if (playAt - go >= 1.8)
+                    c.Lines.Add(new(hFrom + 0.1, Vary(input.Index / 2, $"{N(players[help])} steps over to help", $"Help from {N(players[help])}", $"{N(players[help])} comes across to meet him"), false));
+                return;
+            }
+            // A pull-up: his man stays with him and contests.
+            Sprint(man, go, playAt - 0.05, Toward(shotSpot, rim, gap * 0.9));
+            Act(go, "contest", man);
+            locked.Add(man);
+        }
+
+        // Run 285 (V3): where the ball is at time `at` (in a hand, in the air between two hands, or loose), from the keys.
+        Spot BallPos(double at)
+        {
+            BallSegment? seg = null;
+            foreach (var b in c.Ball) if (at >= b.T0 && at < b.T1) { seg = b; break; }
+            seg ??= c.Ball.LastOrDefault(b => b.T0 <= at);
+            if (seg == null) return c.PositionOf(handler, at);
+            double span = seg.T1 - seg.T0, u = span <= 1e-9 ? 1 : Math.Clamp((at - seg.T0) / span, 0, 1);
+            if (seg.Mode == BallMode.Held && seg.Holder >= 0) return c.PositionOf(seg.Holder, at);
+            if (seg.Mode == BallMode.Pass && seg.Holder >= 0 && seg.To >= 0) return Spot.Lerp(c.PositionOf(seg.Holder, seg.T0), c.PositionOf(seg.To, seg.T1), u);
+            if (seg.Holder >= 0) return c.PositionOf(seg.Holder, Math.Min(at, seg.T0));
+            return Spot.Lerp(seg.From, seg.Dest, u);
+        }
+        int[] GuardAt(double at) => guardLog.Last(g => g.T <= at + 1e-9).G;
+
+        // Run 285 (V3): the guarding pass. Inside each window the defenders' movable keys are replaced by one every half
+        // second, read from where the ball and the offence are at that moment, so the defence moves with the play (it
+        // used to aim once for where the shot would be). It leaves alone a defender's own scripted moves (the hedge,
+        // the switch, the drop, the post defender) and a man sprinting at the play.
+        void Guarding()
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                int slot = defBase + k;
+                var tr = c.Tracks[slot];
+                var hardKeys = c.HardKeys.Where(h => h.Slot == slot).Select(h => tr[h.Key]).ToList();
+                c.HardKeys.RemoveWhere(h => h.Slot == slot);
+                var keys = tr.ToList();
+                foreach (var (a, b, full) in windows)
+                {
+                    if (b - a < 0.4) continue;
+                    keys.RemoveAll(kk => kk.T > a && kk.T <= b + 0.01 && soft.Contains((slot, kk.T)) && !hardKeys.Contains(kk));
+                    var anchors = keys.Where(kk => kk.T > a - 0.9 && kk.T < b + 0.9).Select(kk => kk.T).ToList();
+                    var times = new List<double>();
+                    for (double at = a + 0.5; at < b - 0.1; at += 0.5) times.Add(at);
+                    times.Add(b);
+                    foreach (var at in times)
+                    {
+                        if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
+                        if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
+                        keys.Add((at, DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
+                    }
+                }
+                var clean = new List<(double T, Spot P)>();
+                foreach (var kk in keys.OrderBy(kk => kk.T))
+                {
+                    if (clean.Count > 0 && kk.T - clean[^1].T < 0.05) { if (hardKeys.Contains(kk)) clean[^1] = kk; continue; }
+                    clean.Add(kk);
+                }
+                tr.Clear(); tr.AddRange(clean);
+                foreach (var h in hardKeys) { int i = tr.IndexOf(h); if (i >= 0) c.HardKeys.Add((slot, i)); }
+            }
         }
     }
 
