@@ -152,8 +152,29 @@ public sealed class Choreography
     public static bool IsDunk(PlayEvent e) =>
         e.Kind == PlayKind.Shot && e.Made && e.Zone == ShotZone.Rim && e.Actor is { } p && p.Attributes[Attr.Dunk] >= DunkRating;
 
+    /// <summary>Run 283 (`-2d-movement`, V1): each slot's top running speed in ft/s (tired legs run slower).</summary>
+    public double[] TopSpeed { get; } = Enumerable.Repeat(Motion.Run, 10).ToArray();
+    /// <summary>Run 283: the keys a player must meet (the engine's play needs him there: the shooter, the passer, the
+    /// rebounder); he may run harder for them. The rest are where he drifts to at his own pace.</summary>
+    public HashSet<(int Slot, int Key)> HardKeys { get; } = new();
+    /// <summary>Run 283: the path each marker actually runs, sampled every <see cref="Motion.Step"/> s: the keys above
+    /// steered at believable speeds, with acceleration and spacing (no marker on top of another).</summary>
+    public Spot[][]? Paths { get; private set; }
+
+    /// <summary>Run 283: turn the keys into the paths the markers run (see <see cref="Motion"/>). Presentation only: no
+    /// draw, so the same keys always give the same paths.</summary>
+    public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle);
+
     public Spot PositionOf(int slot, double t)
     {
+        if (Paths is { } paths)
+        {
+            var p = paths[slot];
+            double x = Math.Max(0, t) / Motion.Step;
+            int i = (int)x;
+            if (i >= p.Length - 1) return p[^1];
+            return Spot.Lerp(p[i], p[i + 1], x - i);
+        }
         var k = Tracks[slot];
         if (k.Count == 0) return new Spot(47, 25);
         if (t <= k[0].T) return k[0].P;
@@ -253,7 +274,12 @@ public sealed class Choreography
                 return (Spot.Lerp(from, seg.Dest, u), 1 + Math.Sin(Math.PI * u) * seg.Arc, -1);
             }
             default:
-                return (Spot.Lerp(seg.From, seg.Dest, u), Math.Abs(Math.Sin(u * Math.PI * 2)) * seg.Arc, -1);
+            {
+                // Review (run 283): a loose ball that leaves a player's hands (a turnover, the horn) starts from where his
+                // marker is drawn, which can be short of his key now that markers run at a player's speed.
+                var from = seg.Holder >= 0 ? Hand(PositionOf(seg.Holder, seg.T0)) : seg.From;
+                return (Spot.Lerp(from, seg.Dest, u), Math.Abs(Math.Sin(u * Math.PI * 2)) * seg.Arc, -1);
+            }
         }
     }
 
@@ -353,16 +379,25 @@ public static class PossessionChoreographer
             c.Tracks[i].Add((0, cur[i]));
         }
         // Keyframing: hold where you are until t0, then move to `to` by t1.
-        void Go(int slot, double t0, double t1, Spot to)
+        // Run 283: a Go is a key the play needs (he may run harder for it); a Drift is an off-ball move at his own pace.
+        // Run 283: when each marker will really stand on his latest key, at the speeds Motion runs (a move squeezed into
+        // too little time arrives late), so the shot can wait for its shooter.
+        var ready = new double[10];
+        void Go(int slot, double t0, double t1, Spot to, bool hard = true)
         {
             var k = c.Tracks[slot];
+            double leave = Math.Max(t0, Math.Min(ready[slot], k[^1].T));
+            double dist = cur[slot].DistanceTo(to.Clamp());
+            ready[slot] = Math.Max(t1, Math.Max(leave, ready[slot]) + (dist < 0.5 ? 0 : dist / (0.85 * (hard ? Motion.HardRun : c.TopSpeed[slot])) + 0.9));
             if (t0 > k[^1].T) k.Add((t0, k[^1].P));
             k.Add((Math.Max(t1, k[^1].T + 0.05), to.Clamp()));
+            if (hard) c.HardKeys.Add((slot, k.Count - 1));
             cur[slot] = to.Clamp();
         }
         // An off-ball move: a fresh player gets there with time to spare, a tired one only just (never later than t1,
         // so the picture still meets the engine's play on time).
-        void Drift(int slot, double t0, double t1, Spot to) => Go(slot, t0, t0 + (t1 - t0) * (0.7 + 0.3 * Tired(slot)), to);
+        void Drift(int slot, double t0, double t1, Spot to) => Go(slot, t0, t0 + (t1 - t0) * (0.7 + 0.3 * Tired(slot)), to, hard: false);
+        for (int i = 0; i < 10; i++) c.TopSpeed[i] = Motion.Run * (1 - Motion.TiredDrop * Tired(i));
 
         // The offence's half-court spots by slot (PG, SG, SF, PF, C), by system, then by role.
         Spot[] OffSpots()
@@ -613,7 +648,8 @@ public static class PossessionChoreographer
                 {
                     int to = chain[x];
                     bool last = x == chain.Count - 1;
-                    if (last && e.Kind == PlayKind.Shot && assister >= 0) Go(to, tt - 1.0, tt + passTime, shotSpot);
+                    // Run 283: the shooter leaves for his spot early enough to get there at a run, not in a blur.
+                    if (last && e.Kind == PlayKind.Shot && assister >= 0) Go(to, Math.Min(tt - 1.0, tt + passTime - Motion.TimeFor(cur[to], shotSpot)), tt + passTime, shotSpot);
                     else Go(to, tt - 0.8, tt + passTime, Spot.Lerp(cur[to], cur[holder], 0.15));
                     c.Ball.Add(new BallSegment(LastEnd(c), tt, BallMode.Held, holder, -1, default, default, 0));
                     if (last && e.Kind == PlayKind.Steal)
@@ -641,10 +677,17 @@ public static class PossessionChoreographer
                 {
                     // His own shot: he takes it there off the dribble.
                     // Review (run 149): after the set, so its lines don't talk over the drive.
-                    double go = Math.Max(Math.Max(caught, playAt - 2.2), Math.Min(setDone, playAt - 0.6));
+                    // Run 283: the drive takes the time its length needs at a driving pace (a 25-ft drive in half a second
+                    // was a blur); if the catch leaves too little, the shot goes up a moment later (the clock keeps time).
+                    double needs = Math.Max(0.5, Motion.TimeFor(cur[target], shotSpot));
+                    double go = Math.Max(caught, Math.Min(Math.Max(playAt - 2.2, setDone), playAt - 0.1 - needs));
+                    go = Math.Max(go, ready[target]);
+                    playAt = Math.Max(playAt, go + 0.1 + needs);
                     Go(target, go, playAt - 0.1, shotSpot);
                     if (e.Zone == ShotZone.Rim) { c.Lines.Add(new(go, Vary(input.Index / 2, $"{N(players[target])} drives to the basket", $"{N(players[target])} puts it on the floor and goes", $"{N(players[target])} gets downhill"), false)); Act(go, "drive", target); }
                 }
+                // Run 283: the shot waits for the shooter to be on his spot (review: a short drive too).
+                if (e.Kind == PlayKind.Shot) playAt = Math.Max(playAt, ready[target] + 0.1);
                 // The defence follows its men and the ball through the set.
                 for (int k = 0; k < 5; k++) Drift(defBase + k, setStart + 0.5, Math.Max(setStart + 0.6, playAt - 0.2), DefSpot(k, cur[target]));
                 if (c.Ball.Count > 0 && c.Ball[^1].Mode != BallMode.Held || LastEnd(c) < playAt)
@@ -701,7 +744,7 @@ public static class PossessionChoreographer
                     case PlayKind.Turnover:
                     {
                         var outSpot = new Spot(cur[target].X + J(rng, 3), cur[target].Y < 25 ? 0.2 : 49.8);
-                        c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, -1, -1, cur[target], outSpot, 0.5));
+                        c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, target, -1, cur[target], outSpot, 0.5));
                         c.Lines.Add(new(t, $"{N(e.Actor)} turns it over. {(e.Home ? input.AwayName : input.HomeName)} ball", false));
                         c.Moments.Add((t, e));
                         t += TurnoverTime;
@@ -835,7 +878,10 @@ public static class PossessionChoreographer
                     c.Lines.Add(new(t, $"That's the end of {name}: {input.AwayName} {e.AwayScore}, {input.HomeName} {e.HomeScore}", true));
                     c.Moments.Add((t, e));
                     c.Length = t;   // review (run 148): Sample clamps to Length, so set it before reading where the ball is
-                    c.Ball.Add(new BallSegment(t, t + PeriodEndTime, BallMode.Loose, -1, -1, BallAt(c, t), new Spot(47, 25), 0.2));
+                    // Review (run 283): if someone holds it at the horn, it leaves from his drawn hand (the paths are baked later).
+                    int hornHolder = c.Ball.Count == 0 ? -1 : c.Ball[^1] is { Mode: BallMode.Held } hh ? hh.Holder
+                        : c.Ball[^1] is { Mode: BallMode.Pass, To: >= 0 } hp && hp.T1 <= t + 0.01 ? hp.To : -1;
+                    c.Ball.Add(new BallSegment(t, t + PeriodEndTime, BallMode.Loose, hornHolder, -1, BallAt(c, t), new Spot(47, 25), 0.2));
                     // M2: both fives head for their benches, in front of the scorer's table.
                     for (int k = 0; k < 10; k++) Drift(k, t, t + PeriodEndTime, BenchSpot(k));
                     Act(t, "to-bench", -1);
@@ -859,6 +905,8 @@ public static class PossessionChoreographer
         if (input.Calls.Count > 0) c.Key = true;
         // K25's leftover (run 237): the commentary hears the crowd, from the same moments and rules as its sounds.
         CrowdCalls.AddLines(c);
+        // Run 283: the markers run the keys at believable speeds, keeping their spacing.
+        c.Bake();
         // The commentary reads in time order (the set's lines are written before the passes', at earlier times).
         var sorted = c.Lines.OrderBy(l => l.T).ToList();
         c.Lines.Clear(); c.Lines.AddRange(sorted);

@@ -152,7 +152,8 @@ public class Run149ChoreographyTests
         var lanes = Assert.Single(c.Actions, x => x.Tag == "lanes");
         Assert.Contains(c.Actions, x => x.Tag == "get-back");
         // The wings fill the wide lanes: one near each sideline as they come down.
-        var mid = c.Actions.First(x => x.Tag == "lanes").T + 2.5;
+        // Run 283: they run there at a player's speed (from 12 ft to the far lanes takes about 3.5 s).
+        var mid = c.Actions.First(x => x.Tag == "lanes").T + 3.5;
         var f = c.Sample(mid);
         Assert.True(f.Players[1].Y < 12 || f.Players[2].Y < 12, "a wing in the low lane");
         Assert.True(f.Players[1].Y > 38 || f.Players[2].Y > 38, "a wing in the high lane");
