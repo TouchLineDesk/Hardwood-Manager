@@ -27,6 +27,7 @@ public static class WorldStore
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('rng_seed', $v)", ("$v", ((long)world.SaveRngSeed()).ToString()));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('summer_started', $v)", ("$v", world.SummerStarted.ToString()));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('summer_ended', $v)", ("$v", world.SummerEnded.ToString()));
+        SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('summer_top_level', $v)", ("$v", world.SummerTopLevel.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('departed', $v)", ("$v", SaveFile.ToJson(world.Departed)));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('levels', $v)", ("$v", SaveFile.ToJson(world.Levels)));
         // Paired divisions (#424): the national tiers' clubs keep their division from season to season (no schema change: a
@@ -144,6 +145,8 @@ public static class WorldStore
             if (cmd.ExecuteScalar() is string v && int.TryParse(v, out var y)) world.SummerStarted = y;
             cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'summer_ended'";
             if (cmd.ExecuteScalar() is string e && int.TryParse(e, out var ye)) world.SummerEnded = ye;
+            cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'summer_top_level'";   // run 274; older saves: 0, the live level
+            if (cmd.ExecuteScalar() is string tl && double.TryParse(tl, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var level)) world.SummerTopLevel = level;
             cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'departed'";
             if (cmd.ExecuteScalar() is string dj && SaveFile.FromJson<Dictionary<int, List<GameWorld.Departure>>>(dj) is { } departed)
                 foreach (var (k, list) in departed) world.Departed[k] = list;

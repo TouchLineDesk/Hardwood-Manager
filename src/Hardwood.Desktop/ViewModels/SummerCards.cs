@@ -91,8 +91,8 @@ public static class SummerCards
         // now judged as if you had a free place (would he talk, does his ask fit), so the list still leads with the players
         // worth making room for; the chip says "Roster full" and its hover line says what freeing a place would get you.
         bool rosterBlocked = why != null && s.RosterFull && s.CannotTalkWithRoom(p) == null;
-        // Run 271 (review): a full roster hid a deeper reason (he's waiting for NBA offers): show the one a free place wouldn't fix.
-        if (why != null && !rosterBlocked && s.RosterFull && s.CannotTalkWithRoom(p) is { } deeper) why = deeper;
+        // Run 271 (review) / run 274 (H304): a full roster no longer hides a deeper reason: CannotTalk leads with the one a free
+        // place wouldn't fix (he's waiting for NBA offers), for this card and the talks panel alike.
         var fit = rosterBlocked ? ("Roster full", Grey, why + " " + FitOnceRoom(d.Wage, room))
             : why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
         // H280 (run 267): while the roster is short of the league's minimum, a minimum deal fills it whatever the budget

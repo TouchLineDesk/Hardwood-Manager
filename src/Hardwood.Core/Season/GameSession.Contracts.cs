@@ -219,7 +219,7 @@ public sealed partial class GameSession
         if (floor > World.AskingFloor(p, ContractDate))
             // Run 265 (review): the ramp's low end is the NBA's bench. Run 271 (H282): outside the top league a free agent at its
             // level or above won't talk at all while its market is open (WaitsForTopOffers), so there only the bench's line shows.
-            return World.Options(p)[0].Level is var top && p.CurrentAbility < top
+            return World.TopLevelForTalks(p) is var top && p.CurrentAbility < top
                 ? $"{p.Name} could still get a deal in the {Hardwood.Core.Names.Brand.Top} and is waiting for its offers: until its free agency ends he asks at least {Budgets.Money(floor)} a year."
                 : $"{p.Name} is good enough for the {Hardwood.Core.Names.Brand.Top} and is waiting for its offers: until its free agency ends he asks at least {Budgets.Money(floor)} a year.";
         return $"{p.Name} could earn far more in a bigger league, so he asks more than the {HumanLeague!.Profile.Name}'s usual wage for his level: at least {Budgets.Money(floor)} a year.";
@@ -334,11 +334,14 @@ public sealed partial class GameSession
         if (AgreedFees.ContainsKey(p.Id))
             return !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
-        if (!ignoreRoster && RosterFullReason is { } full) return full;
+        // Run 274 (H304): the reasons a free place wouldn't help come before "release someone first", so the panel doesn't ask
+        // for a release (which can't be undone) to talk to a player who won't sign anyway (Houston's Ajay Mitchell, waiting
+        // for the NBA).
         if (AimsHigher(p) is { } higher) return higher;
         if (WaitsForTopOffers(p) is { } waits) return waits;
         if (Phase == SessionPhase.Offseason && Offseason?.Phase == OffseasonPhase.ReSigning && InNabl)
             return "Free agency opens after the re-signing period. Continue to free agency first.";
+        if (!ignoreRoster && RosterFullReason is { } full) return full;
         return null;
     }
 
