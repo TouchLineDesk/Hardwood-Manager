@@ -156,8 +156,18 @@ public class Run276WouldLikeAWordTests
             vm.AttachSession(s);
             var w = window;
             void Settle() { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
+            var oldSink = Avalonia.Logging.Logger.Sink;
+            var sink = new BugFinder.BindingSink();
+            Avalonia.Logging.Logger.Sink = sink;
             vm.Navigate("Inbox"); Settle();
             var inbox = (InboxViewModel)vm.CurrentPage!;
+            // The bug finder (run 276): a message without the talk bound the leader's button anyway (135 binding errors).
+            try
+            {
+                foreach (var other in inbox.Items.Where(i => !i.HasTalk).Take(3).ToList()) { inbox.Selected = other; Settle(); }
+            }
+            finally { Avalonia.Logging.Logger.Sink = oldSink; }
+            Assert.DoesNotContain(sink.Errors, e => e.Contains("Leader") || e.Contains("Talk"));
             inbox.Selected = inbox.Items.First(i => i.Message.Id == id); Settle();
             var item = inbox.Selected!;
             Assert.True(item.HasTalk);
