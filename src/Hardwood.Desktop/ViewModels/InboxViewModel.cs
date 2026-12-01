@@ -28,6 +28,28 @@ public sealed partial class InboxItem : ObservableObject
     public string DecisionHeading => Decision == null ? "" : Decision.Kind == "press" ? "Your answer to the press" : "How do you handle it?";
     public List<DecisionButton> Answers { get; init; } = new();
     [ObservableProperty] private string _outcome = "";
+
+    /// <summary>Danny's Dec 1 note (run 276): the unhappy player a "wants a word" or "requests a trade" message is about,
+    /// while he's still yours. The message carries the talk: his mood, the topics, and a team leader's word.</summary>
+    public Hardwood.Core.Model.Player? Subject { get; init; }
+    public bool HasTalk => Subject != null;
+    public string TalkHeading { get; init; } = "";
+    public string TalkMood { get; init; } = "";
+    public string TalkNote { get; init; } = "";
+    public List<TalkAction> TalkButtons { get; init; } = new();
+    public DecisionButton? LeaderButton { get; init; }
+    public bool HasLeaderButton => LeaderButton != null;
+    public IRelayCommand? OpenSquadCommand { get; init; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTalkReply))] private string _talkReply = "";
+    public bool HasTalkReply => !string.IsNullOrEmpty(TalkReply);
+}
+
+/// <summary>One talk topic under a message about an unhappy player; a blocked one says why in its tooltip.</summary>
+public sealed class TalkAction
+{
+    public required string Label { get; init; }
+    public required string Tip { get; init; }
+    public required IRelayCommand Command { get; init; }
 }
 
 /// <summary>One answer under a press question or locker-room moment, with what it will do.</summary>
@@ -222,10 +244,14 @@ public sealed partial class InboxViewModel : PageViewModel
                   + (hurt.Count > 0 ? $" · Injured: {string.Join(", ", hurt.Select(p => $"{p.LastName} ({p.Injury!.DaysOut(s.Today)}d)"))}" : "");
     }
 
+    /// <summary>The last reply in each message's talk panel (by message id), so it survives the refresh a talk causes.</summary>
+    private readonly Dictionary<int, string> _talkReplies = new();
+
     private InboxItem MakeItem(InboxMessage m)
     {
         var d = Session.Media.ForMessage(m.Id);
-        if (d == null || d.TeamId != Session.HumanTeam.Id) return new InboxItem { Message = m, IsRead = m.Read };
+        if (d == null || d.TeamId != Session.HumanTeam.Id)
+            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : new InboxItem { Message = m, IsRead = m.Read };
         InboxItem? item = null;
         var answers = d.Options.Select((o, i) => new DecisionButton
         {
@@ -239,6 +265,62 @@ public sealed partial class InboxViewModel : PageViewModel
         }).ToList();
         item = new InboxItem { Message = m, IsRead = m.Read, Decision = d, Answers = answers, Outcome = d.Outcome ?? "" };
         return item;
+    }
+
+    /// <summary>
+    /// Danny, Dec 1: "'marcus cross would like a word' ok? so... what now?" The message is where you talk to him (the same
+    /// topics as the Squad page) or ask a team leader to have a word, and the reply shows right under the buttons.
+    /// </summary>
+    private InboxItem TalkItem(InboxMessage m, Hardwood.Core.Model.Player p)
+    {
+        var s = Session;
+        var blocked = Hardwood.Core.People.Talks.Unavailable(p, s.Today);
+        string last = p.LastName;
+        var topics = Hardwood.Core.People.Talks.Available(p, s.InCollege).Select(t => new TalkAction
+        {
+            Label = Hardwood.Core.People.Talks.Label(t),
+            Tip = blocked ?? $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}",
+            Command = new RelayCommand(() =>
+            {
+                _talkReplies[m.Id] = s.Talk(p, t).Reply;
+                Shell.RefreshHeader();
+                Refresh();
+            }, () => blocked == null),
+        }).ToList();
+        var leaderBlocked = s.LeaderTalkBlocked(p);
+        var leader = leaderBlocked == null ? s.TeamLeader(p) : null;
+        var leaderButton = new DecisionButton
+        {
+            Label = leader != null ? $"Ask {leader.LastName} to talk to him" : "Ask a team leader",
+            Hint = s.LeaderTalkHint(p),
+            Command = new RelayCommand(() =>
+            {
+                _talkReplies[m.Id] = s.AskLeaderToTalk(p).Reply;
+                Shell.RefreshHeader();
+                Refresh();
+            }, () => leaderBlocked == null),
+        };
+        var worst = Hardwood.Core.People.PeopleEngine.Factors(p, s.HumanTeam, s.MyRecord.Games > 0 ? s.MyRecord.WinPct : 0.5, s.MoodStats(p),
+                s.League.Finance, s.Today, s.HumanLeague?.Profile.SalaryScale ?? 1, s.InCollege)
+            .Where(x => x.effect < 0).OrderBy(x => x.effect).FirstOrDefault();
+        string mood = $"Now: {Hardwood.Core.People.PeopleEngine.Mood(p.Morale).ToLower()} ({Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)}/100)"
+                      + (worst.reason != null ? $" · biggest worry: {worst.reason.ToLower()}" : "")
+                      + (p.TradeRequested && !s.InCollege ? " · wants a trade" : "");
+        return new InboxItem
+        {
+            Message = m, IsRead = m.Read, Subject = p,
+            TalkHeading = $"Talk to {p.Name}",
+            TalkMood = mood,
+            TalkNote = blocked ?? "One talk a week. Personality matters: professionals take criticism well, hot-heads don't, and a broken promise costs his trust.",
+            TalkButtons = topics,
+            LeaderButton = leaderButton,
+            OpenSquadCommand = new RelayCommand(() =>
+            {
+                Shell.Navigate("Squad");
+                if (Shell.CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) sq.Pick(row);
+            }),
+            TalkReply = _talkReplies.TryGetValue(m.Id, out var said) ? said : "",
+        };
     }
 
     private static string Ordinal(int n) => n % 100 is 11 or 12 or 13 ? $"{n}th" : (n % 10) switch { 1 => $"{n}st", 2 => $"{n}nd", 3 => $"{n}rd", _ => $"{n}th" };

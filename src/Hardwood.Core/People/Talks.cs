@@ -128,8 +128,11 @@ public static class Talks
             case TalkTopic.AskWhatsWrong:
             {
                 var worst = PeopleEngine.Factors(p, team, winPct, stats, finance, today, college: college).Where(x => x.effect < 0).OrderBy(x => x.effect).Take(2).ToList();
+                // Run 276: an unhappy player with no single reason no longer says "All good, coach".
                 r = worst.Count == 0
-                    ? new($"{name} says he's {PeopleEngine.Mood(p.Morale).ToLower()}. \"All good, coach.\"", 1, true)
+                    ? p.Morale < 50
+                        ? new($"{name} says he's {PeopleEngine.Mood(p.Morale).ToLower()}, but can't put a finger on why. \"Just a rough patch, coach.\"", 1, true)
+                        : new($"{name} says he's {PeopleEngine.Mood(p.Morale).ToLower()}. \"All good, coach.\"", 1, true)
                     : new($"{name} opens up: {string.Join("; ", worst.Select(x => x.reason.ToLower()))}.", 1, true);
                 break;
             }

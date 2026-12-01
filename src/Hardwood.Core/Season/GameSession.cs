@@ -1383,7 +1383,7 @@ public sealed partial class GameSession
         Inbox.Remove(old);
         int weeks = Math.Max(1, p.UnhappyWeeks);
         return (again, $"{body} He has been unhappy for {weeks} week{(weeks == 1 ? "" : "s")} (first raised on {raised}). "
-            + "Talk to him on the Squad page, or change what he's unhappy about (minutes, role).");
+            + "Talk to him below (or on the Squad page), ask a team leader to have a word, or change what he's unhappy about (minutes, role).");
     }
 
     /// <summary>

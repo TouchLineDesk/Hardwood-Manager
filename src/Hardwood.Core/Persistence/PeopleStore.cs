@@ -12,7 +12,7 @@ namespace Hardwood.Core.Persistence;
 public static class PeopleStore
 {
     private sealed record PlayerMood(double Morale, int UnhappyWeeks, bool TradeRequested, DateOnly? LastTalk, DateOnly? DistrustUntil,
-        double MoodBoost = 0, DateOnly? BoostUntil = null, string? BoostReason = null);
+        double MoodBoost = 0, DateOnly? BoostUntil = null, string? BoostReason = null, DateOnly? LastLeaderTalk = null);
     private sealed record TeamMood(double Chemistry, Dictionary<int, int> WeeksTogether);
 
     public static void SavePeople(this SaveFile file, GameSession s)
@@ -34,7 +34,7 @@ public static class PeopleStore
         // Run 185: kept to the last bit (they were rounded to 2 places), so a reloaded career makes the same mood-driven
         // choices as the career that saved it (the summer market drew differently after a reload).
         var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(abroad.SelectMany(t => t.Roster)).DistinctBy(p => p.Id)
-            .ToDictionary(p => p.Id, p => new PlayerMood(p.Morale, p.UnhappyWeeks, p.TradeRequested, p.LastTalk, p.DistrustUntil, p.MoodBoost, p.BoostUntil, p.BoostReason));
+            .ToDictionary(p => p.Id, p => new PlayerMood(p.Morale, p.UnhappyWeeks, p.TradeRequested, p.LastTalk, p.DistrustUntil, p.MoodBoost, p.BoostUntil, p.BoostReason, p.LastLeaderTalk));
         var teams = s.League.Teams.Concat(abroad).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => new TeamMood(t.Chemistry, t.WeeksTogether));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('players', $v)", ("$v", SaveFile.ToJson(players)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('teams', $v)", ("$v", SaveFile.ToJson(teams)));
@@ -62,6 +62,7 @@ public static class PeopleStore
                     p.Morale = m.Morale; p.UnhappyWeeks = m.UnhappyWeeks; p.TradeRequested = m.TradeRequested;
                     p.LastTalk = m.LastTalk; p.DistrustUntil = m.DistrustUntil;
                     p.MoodBoost = m.MoodBoost; p.BoostUntil = m.BoostUntil; p.BoostReason = m.BoostReason;
+                    p.LastLeaderTalk = m.LastLeaderTalk;
                 }
         if (Get("teams") is { } tj && SaveFile.FromJson<Dictionary<int, TeamMood>>(tj) is { } teams)
             foreach (var t in s.League.Teams.Concat(s.World.Clubs).Concat(s.World.College?.Programs ?? Enumerable.Empty<Team>()))

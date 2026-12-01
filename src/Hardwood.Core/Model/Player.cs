@@ -81,6 +81,8 @@ public sealed class Player
     public bool TradeRequested { get; set; }
     /// <summary>Last time his coach spoke to him one-on-one (talks have a cooldown).</summary>
     public DateOnly? LastTalk { get; set; }
+    /// <summary>Run 276: when a team leader last had a word with him (once in <see cref="Hardwood.Core.Season.GameSession.LeaderCooldownDays"/>).</summary>
+    public DateOnly? LastLeaderTalk { get; set; }
     /// <summary>After a broken promise he won't believe another until this date.</summary>
     public DateOnly? DistrustUntil { get; set; }
     /// <summary>A lasting lift to his mood after something resolved (he accepted his role, a talk landed, a promise was kept), until <see cref="BoostUntil"/>.</summary>

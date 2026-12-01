@@ -84,6 +84,38 @@
                 <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding !DecisionOpen}"/>
               </StackPanel>
             </Border>
+            <!-- Danny, Dec 1 (run 276): a message about an unhappy player carries the talk, and a team leader's word. -->
+            <Border IsVisible="{Binding HasTalk}" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="10" Margin="0,6,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding TalkHeading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding TalkMood}" Classes="muted" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding TalkButtons}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TalkAction">
+                      <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" Margin="0,0,6,6"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding TalkNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                <!-- A ContentControl, so a message without the talk (LeaderButton null) binds nothing (run 276's finder: 135 binding errors). -->
+                <ContentControl Content="{Binding LeaderButton}" IsVisible="{Binding HasLeaderButton}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:DecisionButton">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <Button Content="{Binding Label}" Command="{Binding Command}" MinWidth="150" VerticalAlignment="Top"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Hint}" Classes="muted" TextWrapping="Wrap" Margin="10,4,0,0"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+                <TextBlock Text="{Binding TalkReply}" IsVisible="{Binding HasTalkReply}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <Button Content="Open the Squad page" Command="{Binding OpenSquadCommand}" Classes="link" HorizontalAlignment="Left"
+                        ToolTip.Tip="Everyone's mood, what drives it and your promises"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </Border>
