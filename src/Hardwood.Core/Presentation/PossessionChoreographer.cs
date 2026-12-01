@@ -128,6 +128,14 @@ public sealed class Choreography
     public OffensiveSystem Set { get; set; } = OffensiveSystem.Balanced;
     /// <summary>The defence's scheme this possession.</summary>
     public DefensiveScheme Scheme { get; set; }
+    /// <summary>Run 284 (V2, #1362): which of the set's actions this trip runs, 0–2 (see <see cref="PossessionChoreographer.ActionsOf"/>).</summary>
+    public int Variant { get; set; }
+    /// <summary>Run 284 (V2): the offence ran the floor at the start of this trip (after a stop, or a fast side after a
+    /// make); a slow side walks it up instead.</summary>
+    public bool Pushed { get; set; }
+    /// <summary>Run 284 (V2): the half-court action actually drawn (a tag from <see cref="PossessionChoreographer.ActionsOf"/>), or
+    /// null when the trip had no time for a set.</summary>
+    public string? SetAction { get; set; }
     /// <summary>Players walking off at a substitution: from where they stood to the scorer's table over [0, ExitTime].</summary>
     public List<(Player Who, bool Home, Spot From)> Leaving { get; } = new();
     public double ExitTime { get; set; }
@@ -338,19 +346,26 @@ public static class PossessionChoreographer
 
         // M2: the offence's system (Balanced runs a mix of the others), the defence's scheme, roles, pace and energy.
         var system = homeOff ? input.HomeSystem : input.AwaySystem;
-        var set = system != OffensiveSystem.Balanced ? system
-            : new[] { OffensiveSystem.PickAndRoll, OffensiveSystem.Motion, OffensiveSystem.PostCentric, OffensiveSystem.PaceAndSpace, OffensiveSystem.Isolation }[rng.Next(5)];
+        Role RoleAt(int slot) => input.RoleOf?.Invoke(players[slot]) ?? Roles.Best(players[slot]);
+        int offBase0 = homeOff ? 0 : 5;
+        // Run 284 (V2, #1362): Balanced mixes the systems by the five's roles (a post scorer brings post-ups, rim runners and
+        // stretch bigs the pick-and-roll, shooters four out, slashers isolations), one draw as before.
+        var set = system != OffensiveSystem.Balanced ? system : BalancedSet(Enumerable.Range(offBase0, 5).Select(RoleAt).ToList(), rng.NextDouble());
         var scheme = homeOff ? input.AwayScheme : input.HomeScheme;
         c.Set = set; c.Scheme = scheme;
+        // Run 284 (V2): which of the system's actions this trip runs. Its own generator (the possession's number and the
+        // game's seed), so the shared presentation stream above isn't moved, and consecutive trips differ.
+        c.Variant = VariantOf(input.Seed, input.Index, set);
         // K28 (run 203): the college side down 4 to 10 in the final minute shoots early (LateGame.Hurry), so the trip has no
         // set to run: it was drawn as a slow clear-out. It reads as a hurried trip instead.
         int offMargin = homeOff ? input.StartHomeScore - input.StartAwayScore : input.StartAwayScore - input.StartHomeScore;
         bool hurried = input.Periods == 2 && (firstBall?.Period ?? 0) >= input.Periods && input.StartClock <= Engine.LateGame.HurryWindowSeconds
             && offMargin is <= -Engine.LateGame.FoulMin and >= -Engine.LateGame.FoulMax;
         c.Hurried = hurried;
-        Role RoleAt(int slot) => input.RoleOf?.Invoke(players[slot]) ?? Roles.Best(players[slot]);
         double Tired(int slot) => Math.Clamp((0.9 - (input.EnergyOf?.Invoke(players[slot]) ?? 1.0)) / 0.6, 0, 1);
-        double paceK = Math.Clamp(((homeOff ? input.HomePace : input.AwayPace) - 99) / 15, -1, 1);
+        // Run 284 (V2): the team's own pace, with its system's lean (the engine's `Tactics.PaceShift`): pace and space
+        // runs, a post-up team walks it up.
+        double paceK = Math.Clamp(((homeOff ? input.HomePace : input.AwayPace) + Engine.Tactics.PaceShift(system) - 99) / 15, -1, 1);
         double aggression = homeOff ? input.AwayAggression : input.HomeAggression;
         int threes = homeOff ? input.HomeThrees : input.AwayThrees;
         int glass = homeOff ? input.HomeGlass : input.AwayGlass;
@@ -399,6 +414,9 @@ public static class PossessionChoreographer
         void Drift(int slot, double t0, double t1, Spot to) => Go(slot, t0, t0 + (t1 - t0) * (0.7 + 0.3 * Tired(slot)), to, hard: false);
         for (int i = 0; i < 10; i++) c.TopSpeed[i] = Motion.Run * (1 - Motion.TiredDrop * Tired(i));
 
+        // Run 284 (V2): the man a post team plays through: its post scorer, else the centre, else the four.
+        int PostMan(int from) => Enumerable.Range(offBase, 5).Where(s => s != from)
+            .OrderBy(s => RoleAt(s) == Role.PostScorer ? 0 : s == offBase + 4 ? 1 : s == offBase + 3 ? 2 : 3).ThenBy(s => s).First();
         // The offence's half-court spots by slot (PG, SG, SF, PF, C), by system, then by role.
         Spot[] OffSpots()
         {
@@ -508,6 +526,7 @@ public static class PossessionChoreographer
         if (input.Calls.Count > 0) Act(lead, "call", -1);
 
         // 1. The start: an inbound after a make, a push after a stop, or a walk up.
+        bool slow = paceK <= -SlowPace, fast = paceK >= SlowPace;
         if (firstBall != null)
         {
             if (input.How == PossessionStart.AfterMake && D > 3)
@@ -525,7 +544,7 @@ public static class PossessionChoreographer
             {
                 // K25 (run 174): the same walk-up said three ways (by the possession's number, never the random stream),
                 // one with the score, so the bar doesn't read the same line every trip.
-                PossessionStart.AfterStop => Vary(input.Index, $"{N(players[handler])} pushes it up the floor for {offName}",
+                PossessionStart.AfterStop when !slow => Vary(input.Index, $"{N(players[handler])} pushes it up the floor for {offName}",
                     $"{N(players[handler])} pushes the pace", $"{N(players[handler])} out in front, {offName} running"),
                 // K32 (run 186): the opening possession is the tip; later periods say which one.
                 PossessionStart.PeriodStart => firstBall?.Period is 1 or null ? $"{offName} win the tip"
@@ -543,7 +562,10 @@ public static class PossessionChoreographer
         }
 
         // How the build-up is split: bring it up, then the set (its signature, then a pass or two), then the play.
-        bool transition = input.How == PossessionStart.AfterStop;
+        // Run 284 (V2, #1362): the team's pace decides whether it runs. A slow side walks it up even after a stop; a fast
+        // side pushes after a make too, once the ball is in.
+        bool transition = input.How == PossessionStart.AfterStop && !slow || input.How == PossessionStart.AfterMake && fast && D > 8;
+        if (input.How == PossessionStart.AfterStop && slow) Act(t, "walk-up", handler);
         // K32 (run 186): a period's first trip doesn't stand still for 8 s: the walk-up is a transition's length.
         double walk = transition ? Math.Min(4, D * 0.3) * (1 - 0.25 * paceK)
             : input.How == PossessionStart.PeriodStart ? Math.Min(4, D * 0.3) : Math.Min(7, D * 0.4);
@@ -567,6 +589,7 @@ public static class PossessionChoreographer
                 var back = new[] { S(16, 25), S(10, 12), S(10, 38), S(6, 19), S(4, 27) };
                 for (int k = 0; k < 5; k++) Drift(defBase + k, t, mid, back[k]);
                 Act(t, "lanes", -1); Act(t, "get-back", -1);
+                c.Pushed = true;
                 // K25 (run 174): the push line already says they're running; only a fast side's break gets a second line.
                 if (paceK > 0.2) c.Lines.Add(new(said.Count > 0 ? Math.Max(t + 0.3, lead + NoteTime * said.Count + 1.2) : t + 0.3, $"{offName} run, and {defName} scramble back", false));
                 t = mid;
@@ -619,15 +642,31 @@ public static class PossessionChoreographer
                 if (from < 0 || from / 5 != offBase / 5) from = handler;
                 double span = setEnd - setStart;
                 int extra = span > 9 ? 2 : span > 4 ? 1 : 0;
+                // Run 284 (V2): the system decides how much the ball moves. Isolation hardly passes; motion swings it
+                // round; a post team's first pass is the entry to the block.
                 if (set == OffensiveSystem.Isolation) extra = 0;
-                else if (set == OffensiveSystem.Motion && span > 7) extra++;
+                else if (set == OffensiveSystem.Motion) extra = span > 11 ? 3 : span > 5.5 ? 2 : span > 3 ? 1 : 0;
+                int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried ? PostMan(from) : -1;
+                if (entry >= 0 && entry != from && entry != target && entry != assister) { chain.Add(entry); extra = Math.Max(0, extra - 1); }
+                else if (entry >= 0 && entry == target) extra = 0;   // the man on the block gets it and goes to work
                 for (int x = 0; x < extra; x++)
                 {
                     int pick = offBase + rng.Next(5);
                     if (pick != from && pick != target && pick != assister && (chain.Count == 0 || chain[^1] != pick)) chain.Add(pick);
                 }
-                if (assister >= 0 && assister != from && assister != target) chain.Add(assister);
+                // Run 284: the engine's assister makes the last pass, even when he started with the ball and moved it on.
+                if (assister >= 0 && assister != target && (chain.Count > 0 ? chain[^1] != assister : assister != from)) chain.Add(assister);
                 if ((chain.Count == 0 ? from : chain[^1]) != target) chain.Add(target);
+                // Run 284: on the first trip down, the passes leave the set its time (about 2.7 s): extras go first,
+                // never the post entry or the assist.
+                if (firstChance && !hurried && span >= 5)
+                {
+                    int fit = Math.Max(1, (int)((span - 0.4 - 2.7) / 1.6));
+                    for (int x = chain.Count - 2; x >= 0 && chain.Count > fit; x--)
+                        if (chain[x] != assister && chain[x] != entry) chain.RemoveAt(x);
+                    if (chain.Count > 1 && chain[0] == from) chain.RemoveAt(0);
+                    for (int x = chain.Count - 1; x > 0; x--) if (chain[x] == chain[x - 1]) chain.RemoveAt(x);
+                }
                 double passTime = 0.55;
                 double firstPass = setStart + Math.Max(0.5, span - chain.Count * 1.6 - 0.4);
                 // The set's signature, in the time before the passes (first chance only, when there's time for it).
@@ -789,14 +828,20 @@ public static class PossessionChoreographer
                     if (r >= 0) Go(r, t - 0.6, t + 0.3, at);
                     // Everyone else crashes or retreats a little. M3: the offence's glass lever decides how many crash
                     // (high: the wings and bigs go to the rim) or sprint back (low: all but the bigs head for half court).
+                    // Run 284 (V2, #1362): graded by the lever: how many of the offence go (the bigs first), from none at
+                    // 30 or less to all four at 70 or more; the point guard stays back as the safety unless they all go.
+                    int crashers = Crashers(glass);
+                    var crashing = Enumerable.Range(offBase, 5).Where(k => k != r).OrderByDescending(k => k).Take(crashers).ToHashSet();
                     for (int k = 0; k < 10; k++)
                     {
                         if (k == r) continue;
                         bool ofOff = k / 5 == offBase / 5;
-                        if (ofOff && glass >= 70 && k % 5 >= 1) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
+                        if (ofOff && crashing.Contains(k)) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
                         else if (ofOff && glass <= 30 && k % 5 <= 2) Drift(k, t - 0.4, t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
+                        else if (ofOff && k == offBase && crashers < 4) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
                         else Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, ofOff ? 0.15 : 0.25));
                     }
+                    Act(t, "crashers:" + crashers, -1);
                     if (glass >= 70) Act(t, "crash", -1); else if (glass <= 30) Act(t, "retreat", -1);
                     c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, at, 1.2));
                     if (r >= 0) c.Ball.Add(new BallSegment(t + 0.5, t + ReboundTime, BallMode.Held, r, -1, default, default, 0));
@@ -917,44 +962,80 @@ public static class PossessionChoreographer
         {
             double L = w1 - w0;
             int Pick(params int[] prefs) { foreach (var p in prefs) if (p != from && p >= offBase && p < offBase + 5) return p; return offBase + 4 == from ? offBase + 3 : offBase + 4; }
+            // Run 284 (V2, #1362; K50): the system's own actions, one per trip (Variant), so trips vary but read as the system.
+            int v = c.Variant;
+            var names = ActionsOf(set);
+            if (names.Count > 0) { c.SetAction = names[v % names.Count]; Act(w0, c.SetAction, from); }
+            double Low(Spot p) => p.Y < 25 ? 1 : -1;   // +1 when he's on the low (y < 25) side
+            // Run 284 (V2): the three-point lever decides where the spacers stand: inside the arc for a side that
+            // attacks the paint, on it for a side that hunts threes.
+            Spot Space(Spot p)
+            {
+                double d = p.DistanceTo(rim);
+                if (threes <= 30 && d > 17) return Toward(rim, p, 16);
+                if (threes >= 70 && d > 9 && d < 23.5 && Math.Abs(p.X - bx) > 14) return Toward(rim, p, 24);   // not the corners (22 ft already)
+                return p;
+            }
             switch (set)
             {
                 case OffensiveSystem.PickAndRoll:
                 {
                     int sc = Pick(Enumerable.Range(offBase + 3, 2).Reverse().OrderBy(s => RoleAt(s) is Role.RimRunner or Role.StretchBig ? 0 : 1).ToArray());
+                    int other = Enumerable.Range(offBase + 3, 2).Concat(Enumerable.Range(offBase, 3)).First(s => s != sc && s != from);
                     bool pop = RoleAt(sc) == Role.StretchBig;
                     var h = cur[from];
+                    double sT = 0.35;
+                    if (v == 1)
+                    {
+                        // Side pick-and-roll: the handler takes it to a wing, the big comes out to him there.
+                        h = S(24, h.Y < 25 ? 15 : 35);
+                        Go(from, w0, w0 + 0.25 * L, h);
+                        sT = 0.5;
+                    }
+                    else if (v == 2)
+                    {
+                        // Horns: both bigs at the elbows, one comes to the ball, the other pops away.
+                        Go(sc, w0, w0 + 0.25 * L, S(17, 25 - 6 * Low(h)));
+                        Drift(other, w0, w0 + 0.25 * L, S(17, 25 + 6 * Low(h)));
+                        c.Lines.Add(new(w0 + 0.05, $"{offName} set up in horns, a big at each elbow", false));
+                        sT = 0.55;
+                    }
                     double side = h.Y < 25 ? 1 : -1;
-                    var screen = new Spot(h.X - o * 1.5, h.Y + side * 2.5);
-                    Go(sc, w0, w0 + 0.35 * L, screen);
-                    Act(w0 + 0.35 * L, "screen", sc);
-                    c.Lines.Add(new(w0 + 0.1, $"{N(players[sc])} comes up to set the ball screen for {N(players[from])}", false));
-                    Go(from, w0 + 0.4 * L, w0 + 0.65 * L, new Spot(h.X + o * 6, h.Y + side * 5));
+                    // (A side screen comes from the middle of the floor, square to the sideline.)
+                    var screen = v == 1 ? new Spot(h.X + o * 0.5, h.Y + side * 2.5) : new Spot(h.X - o * 1.5, h.Y + side * 2.5);
+                    Go(sc, w0 + (v == 2 ? 0.25 * L : 0), w0 + sT * L, screen);
+                    Act(w0 + sT * L, "screen", sc);
+                    c.Lines.Add(new(w0 + (v == 0 ? 0.1 : 0.3 * L), v == 1 ? $"{N(players[sc])} comes out to set a side ball screen for {N(players[from])}"
+                        : $"{N(players[sc])} comes up to set the ball screen for {N(players[from])}", false));
+                    double d = sT - 0.35;   // the rest of the action runs that much later
+                    // He comes off the screen towards the middle of the floor.
+                    Go(from, w0 + (0.4 + d) * L, w0 + (0.65 + d) * L, v == 0 ? new Spot(h.X + o * 6, h.Y + side * 5) : new Spot(h.X - o * 5, h.Y + side * 6));
                     var after = pop ? S(21, h.Y < 25 ? 14 : 36) : S(5, h.Y < 25 ? 22 : 28);
-                    Go(sc, w0 + 0.5 * L, w0 + 0.85 * L, after);
-                    Act(w0 + 0.5 * L, pop ? "pop" : "roll", sc);
-                    c.Lines.Add(new(w0 + 0.5 * L, pop ? $"{N(players[sc])} pops out for the jumper" : $"{N(players[sc])} rolls hard to the rim", false));
+                    Go(sc, w0 + (0.5 + d) * L, w0 + Math.Min(0.97, 0.85 + d) * L, after);
+                    Act(w0 + (0.5 + d) * L, pop ? "pop" : "roll", sc);
+                    c.Lines.Add(new(w0 + (0.5 + d) * L, pop ? $"{N(players[sc])} pops out for the jumper" : $"{N(players[sc])} rolls hard to the rim", false));
+                    if (v == 2) Drift(other, w0 + (0.55 + d) * L, w0 + L, S(21, 25 + 13 * Low(h)));
                     int dS = DefOf(sc), dH = DefOf(from);
                     if (scheme == DefensiveScheme.Drop)
                     {
-                        Go(dS, w0 + 0.3 * L, w0 + 0.6 * L, S(10, 25));
-                        Act(w0 + 0.35 * L, "drop", dS);
-                        c.Lines.Add(new(w0 + 0.38 * L, $"{N(players[dS])} drops back into the paint", false));
+                        Go(dS, w0 + (0.3 + d) * L, w0 + (0.6 + d) * L, S(10, 25));
+                        Act(w0 + (0.35 + d) * L, "drop", dS);
+                        c.Lines.Add(new(w0 + (0.38 + d) * L, $"{N(players[dS])} drops back into the paint", false));
                     }
                     else if (scheme == DefensiveScheme.SwitchEverything)
                     {
                         int a = Array.IndexOf(guard, sc - offBase), b = Array.IndexOf(guard, from - offBase);
                         (guard[a], guard[b]) = (guard[b], guard[a]);
-                        Go(dS, w0 + 0.4 * L, w0 + 0.65 * L, Spot.Lerp(cur[from], rim, 0.15));
-                        Go(dH, w0 + 0.4 * L, w0 + 0.8 * L, Spot.Lerp(cur[sc], rim, 0.2));
-                        Act(w0 + 0.4 * L, "switch", dS);
-                        c.Lines.Add(new(w0 + 0.4 * L, $"{defName} switch it: {N(players[dS])} picks up {N(players[from])}", false));
+                        Go(dS, w0 + (0.4 + d) * L, w0 + (0.65 + d) * L, Spot.Lerp(cur[from], rim, 0.15));
+                        Go(dH, w0 + (0.4 + d) * L, w0 + Math.Min(0.95, 0.8 + d) * L, Spot.Lerp(cur[sc], rim, 0.2));
+                        Act(w0 + (0.4 + d) * L, "switch", dS);
+                        c.Lines.Add(new(w0 + (0.4 + d) * L, $"{defName} switch it: {N(players[dS])} picks up {N(players[from])}", false));
                     }
                     else if (scheme == DefensiveScheme.Man)
                     {
-                        Go(dH, w0 + 0.4 * L, w0 + 0.65 * L, Spot.Lerp(cur[from], rim, 0.2));
-                        Go(dS, w0 + 0.4 * L, w0 + 0.6 * L, Spot.Lerp(cur[from], cur[sc], 0.5));
-                        Act(w0 + 0.4 * L, "hedge", dS);
+                        Go(dH, w0 + (0.4 + d) * L, w0 + (0.65 + d) * L, Spot.Lerp(cur[from], rim, 0.2));
+                        Go(dS, w0 + (0.4 + d) * L, w0 + (0.6 + d) * L, Spot.Lerp(cur[from], cur[sc], 0.5));
+                        Act(w0 + (0.4 + d) * L, "hedge", dS);
                     }
                     break;
                 }
@@ -966,29 +1047,89 @@ public static class PossessionChoreographer
                     int cutter = Pick(offBase + 2, offBase + 1, offBase + 3);
                     if (cutter == curler || cutter == screener) cutter = Enumerable.Range(offBase, 5).First(s => s != from && s != curler && s != screener);
                     var cs = cur[curler];
-                    Go(screener, w0, w0 + 0.35 * L, new Spot(cs.X - o * 1.5, cs.Y + (cs.Y < 25 ? 2 : -2)));
-                    Act(w0 + 0.35 * L, "screen", screener);
-                    Go(curler, w0 + 0.4 * L, w0 + 0.75 * L, S(20, cs.Y < 25 ? 17 : 33));
-                    c.Lines.Add(new(w0 + 0.35 * L, Vary(input.Index / 3, $"{N(players[curler])} comes off a down screen from {N(players[screener])}", $"{N(players[screener])} screens for {N(players[curler])}", $"{N(players[curler])} curls off {N(players[screener])}"), false));
                     var cy = cur[cutter].Y;
-                    Go(cutter, w0 + 0.15 * L, w0 + 0.5 * L, S(5, 25));
-                    Go(cutter, w0 + 0.5 * L, w0 + 0.95 * L, S(19, cy < 25 ? 43 : 7));
-                    Act(w0 + 0.15 * L, "cut", cutter);
-                    c.Lines.Add(new(w0 + 0.15 * L, Vary(input.Index / 2, $"{N(players[cutter])} cuts through the lane", $"{N(players[cutter])} slashes through", $"Cut from {N(players[cutter])}"), false));
-                    Drift(screener, w0 + 0.5 * L, w0 + L, S(13, cur[screener].Y < 25 ? 18 : 32));
+                    if (v == 1)
+                    {
+                        // A back cut: the overplayed wing steps up, then goes backdoor through the rim and out to the far
+                        // corner; a flare screen lets another shooter fade to the wing.
+                        Go(cutter, w0 + 0.1 * L, w0 + 0.3 * L, S(22, cy < 25 ? 6 : 44));
+                        Go(cutter, w0 + 0.3 * L, w0 + 0.55 * L, S(4.5, cy < 25 ? 22 : 28));
+                        Go(cutter, w0 + 0.55 * L, w0 + 0.95 * L, S(3, cy < 25 ? 47.2 : 2.8));
+                        Act(w0 + 0.3 * L, "cut", cutter);
+                        c.Lines.Add(new(w0 + 0.3 * L, Vary(input.Index / 2, $"{N(players[cutter])} goes backdoor", $"Back cut from {N(players[cutter])}", $"{N(players[cutter])} beats his man backdoor"), false));
+                        Go(screener, w0, w0 + 0.35 * L, new Spot(cs.X + o * 1.5, cs.Y - 2 * Low(cs)));
+                        Act(w0 + 0.35 * L, "screen", screener);
+                        Go(curler, w0 + 0.4 * L, w0 + 0.75 * L, S(24, cs.Y < 25 ? 9 : 41));
+                        c.Lines.Add(new(w0 + 0.4 * L, $"{N(players[screener])} sets a flare screen for {N(players[curler])}", false));
+                        Drift(screener, w0 + 0.5 * L, w0 + L, S(15, cur[screener].Y < 25 ? 19 : 31));
+                    }
+                    else if (v == 2)
+                    {
+                        // A UCLA cut: the big steps up to the high post, a guard cuts off him to the rim and out, and the
+                        // big then pins down for a shooter on the far side.
+                        int ucla = curler;
+                        Go(screener, w0, w0 + 0.3 * L, S(17, 25 + 4 * Low(cur[ucla])));
+                        Act(w0 + 0.3 * L, "screen", screener);
+                        Go(ucla, w0 + 0.3 * L, w0 + 0.6 * L, S(4.5, 25 + 3 * Low(cur[ucla])));
+                        Act(w0 + 0.3 * L, "cut", ucla);
+                        c.Lines.Add(new(w0 + 0.3 * L, Vary(input.Index / 2, $"{N(players[ucla])} cuts off {N(players[screener])} at the high post", $"UCLA cut from {N(players[ucla])}", $"{N(players[ucla])} rubs off the high post to the rim"), false));
+                        Go(ucla, w0 + 0.6 * L, w0 + 0.95 * L, S(3, cur[ucla].Y < 25 ? 2.8 : 47.2));
+                        var far = cur[cutter];
+                        Go(screener, w0 + 0.55 * L, w0 + 0.8 * L, new Spot(far.X - o * 4, far.Y + 2 * Low(far)));
+                        Drift(cutter, w0 + 0.7 * L, w0 + L, S(20, far.Y));
+                    }
+                    else
+                    {
+                        Go(screener, w0, w0 + 0.35 * L, new Spot(cs.X - o * 1.5, cs.Y + (cs.Y < 25 ? 2 : -2)));
+                        Act(w0 + 0.35 * L, "screen", screener);
+                        Go(curler, w0 + 0.4 * L, w0 + 0.75 * L, S(20, cs.Y < 25 ? 17 : 33));
+                        c.Lines.Add(new(w0 + 0.35 * L, Vary(input.Index / 3, $"{N(players[curler])} comes off a down screen from {N(players[screener])}", $"{N(players[screener])} screens for {N(players[curler])}", $"{N(players[curler])} curls off {N(players[screener])}"), false));
+                        Go(cutter, w0 + 0.15 * L, w0 + 0.5 * L, S(5, 25));
+                        Go(cutter, w0 + 0.5 * L, w0 + 0.95 * L, S(19, cy < 25 ? 43 : 7));
+                        Act(w0 + 0.15 * L, "cut", cutter);
+                        c.Lines.Add(new(w0 + 0.15 * L, Vary(input.Index / 2, $"{N(players[cutter])} cuts through the lane", $"{N(players[cutter])} slashes through", $"Cut from {N(players[cutter])}"), false));
+                        Drift(screener, w0 + 0.5 * L, w0 + L, S(13, cur[screener].Y < 25 ? 18 : 32));
+                    }
                     break;
                 }
                 case OffensiveSystem.PostCentric:
                 {
-                    int post = Pick(Enumerable.Range(offBase, 5).OrderBy(s => RoleAt(s) == Role.PostScorer ? 0 : s == offBase + 4 ? 1 : s == offBase + 3 ? 2 : 3).ToArray());
+                    int post = PostMan(from);
                     var block = S(5, cur[post].Y < 25 ? 19 : 31);
                     Go(post, w0, w0 + 0.45 * L, block);
                     Act(w0 + 0.45 * L, "post-up", post);
                     c.Lines.Add(new(w0 + 0.1, $"{N(players[post])} posts up on the block", false));
+                    double bs = block.Y < 25 ? 1 : -1;   // +1: the block is on the low side
+                    var used = new HashSet<int> { post, from };
+                    if (v == 1)
+                    {
+                        // High-low: the other big flashes to the high post on the far side.
+                        int hi = Enumerable.Range(offBase + 3, 2).Concat(Enumerable.Range(offBase, 3)).First(s => !used.Contains(s));
+                        used.Add(hi);
+                        Go(hi, w0 + 0.3 * L, w0 + 0.6 * L, S(16, 25 + 3 * bs));
+                        Act(w0 + 0.3 * L, "high-low", hi);
+                        c.Lines.Add(new(w0 + 0.3 * L, $"{N(players[hi])} flashes to the high post, high-low with {N(players[post])}", false));
+                    }
+                    else if (v == 2)
+                    {
+                        // Split action: two perimeter men screen and cut off the post.
+                        var perim = Enumerable.Range(offBase, 5).Where(s => !used.Contains(s)).OrderBy(s => cur[s].DistanceTo(block)).Take(2).ToList();
+                        if (perim.Count == 2)
+                        {
+                            int scr = perim[0], cut = perim[1];
+                            used.Add(scr); used.Add(cut);
+                            Go(scr, w0 + 0.45 * L, w0 + 0.65 * L, S(16, 25 - 6 * bs));
+                            Go(cut, w0 + 0.55 * L, w0 + 0.8 * L, S(6, 25 - 1 * bs));
+                            Go(cut, w0 + 0.8 * L, w0 + L, S(3, block.Y < 25 ? 47.2 : 2.8));
+                            Drift(scr, w0 + 0.7 * L, w0 + L, S(22, 25 - 12 * bs));
+                            Act(w0 + 0.5 * L, "split", scr);
+                            c.Lines.Add(new(w0 + 0.5 * L, $"{N(players[scr])} and {N(players[cut])} split the post", false));
+                        }
+                    }
                     // The others space the floor round him.
                     var space = new[] { S(23, 25), S(19, block.Y < 25 ? 44 : 6), S(3, block.Y < 25 ? 47 : 3), S(17, block.Y < 25 ? 8 : 42) };
                     int si = 0;
-                    for (int s = offBase; s < offBase + 5; s++) if (s != post && s != from && si < space.Length) Drift(s, w0, w0 + 0.6 * L, space[si++]);
+                    for (int s = offBase; s < offBase + 5; s++) if (!used.Contains(s) && si < space.Length) Drift(s, w0, w0 + 0.6 * L, Space(space[si++]));
                     int dP = DefOf(post);
                     Go(dP, w0 + 0.2 * L, w0 + 0.55 * L, Spot.Lerp(block, rim, 0.35));
                     break;
@@ -998,7 +1139,8 @@ public static class PossessionChoreographer
                     // Four out round the arc, the fifth in the dunker spot or out too.
                     Act(w0, "four-out", -1);
                     c.Lines.Add(new(w0 + 0.05, Vary(input.Index, $"{offName} spread the floor, four out", $"Four out for {offName}, {N(players[from])} up top", $"{offName} space it out for {N(players[from])}"), false));
-                    if (transition)
+                    var h = cur[from];
+                    if (v == 0 && transition)
                     {
                         int big = Pick(offBase + 4, offBase + 3);
                         Go(big, w0, w0 + 0.3 * L, new Spot(cur[from].X - o * 1.5, cur[from].Y + 2));
@@ -1006,25 +1148,58 @@ public static class PossessionChoreographer
                         c.Lines.Add(new(w0 + 0.2 * L, $"Early drag screen from {N(players[big])}", false));
                         Drift(big, w0 + 0.35 * L, w0 + 0.7 * L, S(4, 32));
                     }
-                    var h = cur[from];
-                    Go(from, w0 + 0.45 * L, w0 + 0.85 * L, S(13, h.Y + (h.Y < 25 ? 3 : -3)));
-                    Act(w0 + 0.45 * L, "drive", from);
-                    c.Lines.Add(new(w0 + 0.45 * L, Vary(input.Index / 2, $"{N(players[from])} attacks the gap", $"{N(players[from])} probes the defence", $"{N(players[from])} looks to get to the rim"), false));
+                    if (v == 2)
+                    {
+                        // A dribble handoff: the big comes out to a wing, the wing curls off him towards the middle.
+                        int big = Pick(offBase + 4, offBase + 3);
+                        int wing = Enumerable.Range(offBase, 5).Where(s => s != from && s != big).OrderBy(s => cur[s].DistanceTo(h)).First();
+                        var w = cur[wing];
+                        Go(big, w0, w0 + 0.35 * L, new Spot(w.X + o * 1.5, w.Y + 3 * Low(w)));
+                        Act(w0 + 0.35 * L, "screen", big);
+                        Go(wing, w0 + 0.4 * L, w0 + 0.7 * L, S(18, 25 - 4 * Low(w)));
+                        Go(big, w0 + 0.45 * L, w0 + 0.8 * L, S(5, 25 - 6 * Low(w)));
+                        Drift(from, w0 + 0.35 * L, w0 + 0.7 * L, S(22, 25 - 15 * Low(w)));
+                        c.Lines.Add(new(w0 + 0.35 * L, $"{N(players[big])} hands it off to {N(players[wing])}", false));
+                    }
+                    else
+                    {
+                        // Drive and kick (and the hammer: a baseline drive while the far-side shooter slides to the
+                        // corner behind a big's screen).
+                        bool baseline = v == 1;
+                        Go(from, w0 + 0.45 * L, w0 + 0.85 * L, baseline ? S(6, h.Y < 25 ? 12 : 38) : S(13, h.Y + (h.Y < 25 ? 3 : -3)));
+                        Act(w0 + 0.45 * L, "drive", from);
+                        c.Lines.Add(new(w0 + 0.45 * L, baseline ? $"{N(players[from])} turns the corner on the baseline"
+                            : Vary(input.Index / 2, $"{N(players[from])} attacks the gap", $"{N(players[from])} probes the defence", $"{N(players[from])} looks to get to the rim"), false));
+                        if (baseline)
+                        {
+                            double far = h.Y < 25 ? 1 : -1;   // the far side from his drive
+                            int shooter = Enumerable.Range(offBase, 5).Where(s => s != from).OrderByDescending(s => (cur[s].Y - 25) * far).First();
+                            int big = Enumerable.Range(offBase + 3, 2).Concat(Enumerable.Range(offBase, 3)).First(s => s != from && s != shooter);
+                            Go(big, w0 + 0.45 * L, w0 + 0.75 * L, S(7, 25 + 14 * far));
+                            Act(w0 + 0.6 * L, "screen", big);
+                            Go(shooter, w0 + 0.6 * L, w0 + 0.9 * L, S(3, 25 + 22.2 * far));
+                            c.Lines.Add(new(w0 + 0.6 * L, $"{N(players[big])} sets the hammer screen for {N(players[shooter])}", false));
+                        }
+                    }
                     break;
                 }
                 case OffensiveSystem.Isolation:
                 {
                     int iso = ownShot && target != from ? target : from;
-                    // The scorer comes up to the strong-side wing to get the ball (the pass comes after the clear-out).
-                    if (iso != from) Go(iso, w0, w0 + 0.25 * L, S(22, cur[iso].Y < 25 ? 15 : 35));
-                    var at = cur[iso];
-                    bool strongLow = at.Y < 25;
+                    bool strongLow = cur[iso].Y < 25;
                     double weak = strongLow ? 1 : -1;
-                    var spotsWeak = new[] { S(3, 25 + weak * 22.2), S(18, 25 + weak * 17), S(8, 25 + weak * 14), S(25, 25 + weak * 8) };
+                    // The scorer gets to his spot (the pass comes after the clear-out): the wing, the top or the elbow.
+                    var isoAt = v == 1 ? S(24, 25 - 2 * weak) : v == 2 ? S(17, 25 - 6 * weak) : S(22, strongLow ? 15 : 35);
+                    if (iso != from || v != 0) Go(iso, w0, w0 + 0.25 * L, isoAt);
+                    // The others clear out: to the weak side (the wing and elbow isos), or to both corners and wings (the top).
+                    var spotsWeak = v == 1
+                        ? new[] { S(3, 2.8), S(3, 47.2), S(20, 6), S(20, 44) }
+                        : new[] { S(3, 25 + weak * 22.2), S(18, 25 + weak * 17), S(8, 25 + weak * 14), S(25, 25 + weak * 8) };
                     int wi = 0;
-                    for (int s = offBase; s < offBase + 5; s++) if (s != iso && s != from && wi < spotsWeak.Length) Drift(s, w0 + 0.3 * L, w0 + 0.75 * L, spotsWeak[wi++]);
+                    for (int s = offBase; s < offBase + 5; s++) if (s != iso && (s != from || v == 1) && wi < spotsWeak.Length) Drift(s, w0 + 0.3 * L, w0 + 0.75 * L, Space(spotsWeak[wi++]));
                     Act(w0 + 0.3 * L, "clear-out", iso);
-                    c.Lines.Add(new(w0 + 0.3 * L, $"{offName} clear out for {N(players[iso])}", false));
+                    c.Lines.Add(new(w0 + 0.3 * L, v == 1 ? $"{offName} empty the floor for {N(players[iso])} up top"
+                        : v == 2 ? $"{N(players[iso])} wants it at the elbow, {offName} clear out" : $"{offName} clear out for {N(players[iso])}", false));
                     break;
                 }
             }
@@ -1034,6 +1209,14 @@ public static class PossessionChoreographer
             if (Engine.Tactics.IsZone(scheme)) Act(w0, "zone", -1);
         }
     }
+
+    /// <summary>Run 284 (V2): how far from the middle a side's pace (scaled −1..1, 15 possessions a 48 to the end) must
+    /// be to walk it up after a stop (slow) or push after a make (fast): about 94 or 104 possessions.</summary>
+    public const double SlowPace = 0.33;
+
+    /// <summary>Run 284 (V2): how many of the offence go to the glass on a shot, by the lever (0–100): none at 30 or
+    /// less, all four at 70 or more, one to three between.</summary>
+    public static int Crashers(int glass) => glass <= 30 ? 0 : glass >= 70 ? 4 : Math.Clamp((int)Math.Round(glass / 25.0), 1, 3);
 
     /// <summary>K25 (run 174): how long a shot's result stays on the bar before the horn's line.</summary>
     public const double ResultHold = 1.4;
@@ -1054,6 +1237,49 @@ public static class PossessionChoreographer
         },
         _ => null,
     };
+
+    /// <summary>Run 284 (V2, #1362; K50): each system's own half-court actions. A trip runs one of them, so trips vary but
+    /// always look like the system the team plays.</summary>
+    public static IReadOnlyList<string> ActionsOf(OffensiveSystem s) => s switch
+    {
+        OffensiveSystem.PickAndRoll => new[] { "pnr-high", "pnr-side", "pnr-horns" },
+        OffensiveSystem.Motion => new[] { "down-screen", "back-cut", "ucla-cut" },
+        OffensiveSystem.PostCentric => new[] { "post-entry", "high-low", "post-split" },
+        OffensiveSystem.PaceAndSpace => new[] { "drive-kick", "hammer", "handoff" },
+        OffensiveSystem.Isolation => new[] { "iso-wing", "iso-top", "iso-elbow" },
+        _ => Array.Empty<string>(),
+    };
+
+    /// <summary>Run 284 (V2): which of a system's actions possession <paramref name="index"/> runs, from its own generator
+    /// (the game's seed and the possession's number), never the same as the trip before's for that set.</summary>
+    public static int VariantOf(ulong seed, int index, OffensiveSystem set)
+    {
+        int n = Math.Max(1, ActionsOf(set).Count);
+        if (n == 1) return 0;
+        ulong Raw(int i) => Mix(seed ^ 0xA5A5_5A5A_1234UL ^ (ulong)(i * 0x2545F491L) ^ ((ulong)set << 40));
+        // A walk: each trip steps 1..n−1 actions on from the last, so the next is never the same.
+        int v = (int)(Raw(0) % (ulong)n);
+        for (int i = 1; i <= Math.Max(0, index); i++) v = (v + 1 + (int)(Raw(i) % (ulong)(n - 1))) % n;
+        return v;
+    }
+
+    /// <summary>Run 284 (V2): what a Balanced side runs this trip, weighted by the five's roles (<paramref name="u"/> is
+    /// one draw in [0, 1)). Every system keeps some weight, so a Balanced side still mixes them.</summary>
+    public static OffensiveSystem BalancedSet(IReadOnlyList<Role> roles, double u)
+    {
+        int Count(params Role[] r) => roles.Count(r.Contains);
+        var w = new (OffensiveSystem S, double W)[]
+        {
+            (OffensiveSystem.PickAndRoll, 1.0 + 0.8 * Count(Role.RimRunner, Role.StretchBig) + 0.4 * Count(Role.FloorGeneral)),
+            (OffensiveSystem.Motion, 1.0 + 0.6 * Count(Role.GlueGuy, Role.PointForward, Role.FloorGeneral)),
+            (OffensiveSystem.PostCentric, 0.6 + 1.2 * Count(Role.PostScorer)),
+            (OffensiveSystem.PaceAndSpace, 0.8 + 0.6 * Count(Role.SpotUpShooter, Role.ThreeAndD, Role.StretchBig)),
+            (OffensiveSystem.Isolation, 0.5 + 0.8 * Count(Role.ScoringGuard, Role.Slasher)),
+        };
+        double x = Math.Clamp(u, 0, 0.999999) * w.Sum(p => p.W);
+        foreach (var (s, wt) in w) { if (x < wt) return s; x -= wt; }
+        return w[^1].S;
+    }
 
     /// <summary>K25 (run 174): one of a line's wordings, by the possession's number (never the random stream).</summary>
     public static string Vary(int index, params string[] ways) => ways[((index % ways.Length) + ways.Length) % ways.Length];
