@@ -42,9 +42,33 @@ public sealed class NationPlayerRow
     public bool Mine { get; init; }
 }
 
+/// <summary>Run 280 (Danny's -flags): a line led by a nation's flag (a medal, a tournament's champion).</summary>
+public sealed class FlagLine
+{
+    /// <summary>A FIBA code, or null for a line with no single nation (the flag is hidden).</summary>
+    public string? Code { get; init; }
+    public string Text { get; init; } = "";
+    public bool HasFlag => !string.IsNullOrEmpty(Code);
+    public override string ToString() => Text;
+}
+
+/// <summary>Run 280: one knockout game, each side with its flag.</summary>
+public sealed class KnockoutRow
+{
+    public string Label { get; init; } = "";
+    public string HomeCode { get; init; } = "";
+    public string HomeName { get; init; } = "";
+    public string AwayCode { get; init; } = "";
+    public string AwayName { get; init; } = "";
+    public string Score { get; init; } = "";
+    public string Text => $"{Label}: {HomeName} {Score} {AwayName}";
+    public override string ToString() => Text;
+}
+
 /// <summary>I6a (run 214): a federation's offer of its head coach's job.</summary>
 public sealed class NationalOfferRow
 {
+    public string Code { get; init; } = "";
     public string Title { get; init; } = "";
     public string Detail { get; init; } = "";
     public required IRelayCommand Accept { get; init; }
@@ -93,6 +117,10 @@ public sealed partial class InternationalViewModel : PageViewModel
     public ObservableCollection<FibaEventRow> Calendar { get; } = new();
     [ObservableProperty] private string _summary = "";
     [ObservableProperty] private string _squadTitle = "";
+    /// <summary>Run 280: the selected nation's FIBA code, for the panel's flag.</summary>
+    [ObservableProperty] private string? _squadCode;
+    /// <summary>Run 280: the nation you coach (its flag leads the job panel), or null.</summary>
+    [ObservableProperty] private string? _jobCode;
     [ObservableProperty] private string _squadNote = "";
     [ObservableProperty] private string _yours = "";
 
@@ -102,15 +130,17 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private string _cupMedals = "";
     [ObservableProperty] private string _cupMvp = "";
     [ObservableProperty] private string _cupFive = "";
-    public ObservableCollection<string> CupKnockouts { get; } = new();
+    public ObservableCollection<KnockoutRow> CupKnockouts { get; } = new();
+    /// <summary>Run 280: gold, silver and bronze, each with its flag.</summary>
+    public ObservableCollection<FlagLine> CupPodium { get; } = new();
     public ObservableCollection<string> CupGroups { get; } = new();
     public ObservableCollection<string> CupScorers { get; } = new();
 
     // I4 (run 211): every tournament played (newest first) and the medal table of the World Cups and Olympics.
     [ObservableProperty] private bool _hasHonours;
     [ObservableProperty] private string _medalNote = "";
-    public ObservableCollection<string> Tournaments { get; } = new();
-    public ObservableCollection<string> Medals { get; } = new();
+    public ObservableCollection<FlagLine> Tournaments { get; } = new();
+    public ObservableCollection<FlagLine> Medals { get; } = new();
 
     // I3 (run 210): the current qualifying cycle's groups and the latest window.
     [ObservableProperty] private bool _hasQualifying;
@@ -178,6 +208,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         var job = s.NationalJobState;
         Offers.Clear();
         CoachingNation = job.Code != null;
+        JobCode = job.Code;
         if (job.Code != null)
         {
             var t = _teams.FirstOrDefault(x => x.Nation.Code == job.Code);
@@ -198,6 +229,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             string code = o.Code;
             Offers.Add(new NationalOfferRow
             {
+                Code = code,
                 Title = $"{o.Name} (No. {o.Rank} in the world)",
                 Detail = $"Offered {o.Made:MMM d} · answer by {o.Expires:MMM d} · coach them alongside " + (s.Employed ? "your club job" : "your next club job"),
                 Accept = new RelayCommand(() =>
@@ -261,7 +293,7 @@ public sealed partial class InternationalViewModel : PageViewModel
     {
         Squad.Clear();
         FillPool(value);
-        if (value == null) { SquadTitle = ""; SquadNote = ""; return; }
+        if (value == null) { SquadTitle = ""; SquadNote = ""; SquadCode = null; return; }
         var s = Session;
         var t = value.Team;
         var today = s.Today;
@@ -280,6 +312,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         }
         string rank = t.Rank > 0 ? $"No. {t.Rank} in the world ({t.Points:F0} points), No. {t.ZoneRank} in {NationalTeams.ZoneName(t.Nation.Zone)}" : "suspended by FIBA";
         SquadTitle = $"{t.Name} ({t.Nation.Code}) · {rank}";
+        SquadCode = t.Nation.Code;
         int abroad = t.Squad.Count(x => x.Club != null && !PlaysAtHome(s, x.Club, x.College, t.Nation.Name));
         int colleges = t.Pool.Count(x => x.College);
         SquadNote = (t.CoachPicked ? $"Your twelve (you're the head coach) from {t.Pool.Count} eligible players" : $"The federation's best twelve from {t.Pool.Count} eligible players")
@@ -325,15 +358,21 @@ public sealed partial class InternationalViewModel : PageViewModel
     /// <summary>I2 (run 209): the latest World Cup: medals, the knockouts, the group tables, the top scorers and the all-star five.</summary>
     private void FillCup(WorldCupRecord? rec)
     {
-        CupKnockouts.Clear(); CupGroups.Clear(); CupScorers.Clear();
+        CupKnockouts.Clear(); CupGroups.Clear(); CupScorers.Clear(); CupPodium.Clear();
         HasCup = rec?.Final != null;
         if (rec?.Final == null) { CupTitle = CupMedals = CupMvp = CupFive = ""; return; }
         CupTitle = $"{rec.Title} · {rec.Host}";
         CupMedals = $"Gold {rec.NameOf(rec.Gold)} · Silver {rec.NameOf(rec.Silver)} · Bronze {rec.NameOf(rec.Bronze)}";
+        foreach (var (medal, code) in new[] { ("Gold", rec.Gold), ("Silver", rec.Silver), ("Bronze", rec.Bronze) })
+            if (code != "") CupPodium.Add(new FlagLine { Code = code, Text = $"{medal} {rec.NameOf(code)}" });
         CupMvp = rec.Mvp is { } m ? $"MVP: {m.Name} ({m.Code}), {m.Ppg:0.0} pts, {m.Rpg:0.0} reb, {m.Apg:0.0} ast a game" : "";
         CupFive = rec.AllStarFive.Count > 0 ? "All-star five: " + string.Join(", ", rec.AllStarFive.Select(p => $"{p.Name} ({p.Code})")) : "";
         foreach (var g in rec.Games.Where(g => g.Round is Tournament.RoundOf16 or WorldCup.QuarterRound or WorldCup.SemiRound or WorldCup.BronzeRound or WorldCup.FinalRound))
-            CupKnockouts.Add($"{g.Round}, {g.Day}: {rec.NameOf(g.Home)} {g.HomePts}-{g.AwayPts} {rec.NameOf(g.Away)}");
+            CupKnockouts.Add(new KnockoutRow
+            {
+                Label = $"{g.Round}, {g.Day}", HomeCode = g.Home, HomeName = rec.NameOf(g.Home),
+                AwayCode = g.Away, AwayName = rec.NameOf(g.Away), Score = $"{g.HomePts}-{g.AwayPts}",
+            });
         for (int i = 0; i < rec.Groups.Count; i++)
         {
             string round = WorldCup.GroupName(i);
@@ -349,23 +388,23 @@ public sealed partial class InternationalViewModel : PageViewModel
     private void FillHonours(InternationalHistory h)
     {
         Tournaments.Clear(); Medals.Clear();
-        var lines = new List<(int Year, int Order, string Text)>();
+        var lines = new List<(int Year, int Order, string Text, string? Code)>();
         foreach (var r in h.Majors.Where(r => r.Final != null))
-            lines.Add((r.Year, 0, $"{r.Short}, {r.Host}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}"));
+            lines.Add((r.Year, 0, $"{r.Short}, {r.Host}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
         foreach (var g in h.OlympicQualifiers.GroupBy(q => q.Year))
-            lines.Add((g.Key, 1, $"Olympic qualifying {g.Key}: " + Joined(g.Select(q => $"{q.NameOf(q.Gold)} (in {q.Host})").ToList()) + " went through"));
+            lines.Add((g.Key, 1, $"Olympic qualifying {g.Key}: " + Joined(g.Select(q => $"{q.NameOf(q.Gold)} (in {q.Host})").ToList()) + " went through", null));
         foreach (var r in h.Continentals.Where(r => r.Final != null))
-            lines.Add((r.Year, 2, $"{r.Short}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)} ({r.Teams.Count} teams)"));
+            lines.Add((r.Year, 2, $"{r.Short}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)} ({r.Teams.Count} teams)", r.Gold));
         foreach (var r in h.U23Cups.Where(r => r.Final != null)) // I5 (run 213): a game event, not in the medal table
-            lines.Add((r.Year, 3, $"{r.Short} (under-23s): gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}"));
-        foreach (var l in lines.OrderByDescending(l => l.Year).ThenBy(l => l.Order)) Tournaments.Add(l.Text);
+            lines.Add((r.Year, 3, $"{r.Short} (under-23s): gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
+        foreach (var l in lines.OrderByDescending(l => l.Year).ThenBy(l => l.Order)) Tournaments.Add(new FlagLine { Code = l.Code, Text = l.Text });
         var table = h.Majors.Where(r => r.Final != null)
-            .SelectMany(r => new[] { (r.NameOf(r.Gold), 0), (r.NameOf(r.Silver), 1), (r.NameOf(r.Bronze), 2) })
+            .SelectMany(r => new[] { (r.NameOf(r.Gold), 0, r.Gold), (r.NameOf(r.Silver), 1, r.Silver), (r.NameOf(r.Bronze), 2, r.Bronze) })
             .Where(x => x.Item1 != "")
             .GroupBy(x => x.Item1)
-            .Select(g => (Name: g.Key, G: g.Count(x => x.Item2 == 0), S: g.Count(x => x.Item2 == 1), B: g.Count(x => x.Item2 == 2)))
+            .Select(g => (Name: g.Key, Code: g.First().Item3, G: g.Count(x => x.Item2 == 0), S: g.Count(x => x.Item2 == 1), B: g.Count(x => x.Item2 == 2)))
             .OrderByDescending(x => x.G).ThenByDescending(x => x.S).ThenByDescending(x => x.B).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
-        foreach (var m in table.Take(10)) Medals.Add($"{m.Name}: {m.G} gold, {m.S} silver, {m.B} bronze");
+        foreach (var m in table.Take(10)) Medals.Add(new FlagLine { Code = m.Code, Text = $"{m.Name}: {m.G} gold, {m.S} silver, {m.B} bronze" });
         HasHonours = Tournaments.Count > 0;
         int majors = h.Majors.Count();
         MedalNote = majors == 0 ? ""

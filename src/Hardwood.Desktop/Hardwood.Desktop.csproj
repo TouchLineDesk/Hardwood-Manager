@@ -37,6 +37,8 @@
     <EmbeddedResource Include="$(LicensedAudioDir)\*.ogg" Exclude="$(LicensedAudioDir)\demo-mix*.ogg" Condition="'$(LicensedAudioDir)' != '' And Exists('$(LicensedAudioDir)')" LogicalName="Licensed.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Court\*.jpg" />
     <EmbeddedResource Include="Assets\Cards\*.jpg" />
+    <!-- Run 280 (Danny's -flags): national flags, flag-icons 7.6.0 (MIT) rendered to 64x48 PNG by tools/Assets/flags.py. -->
+    <EmbeddedResource Include="Assets\Flags\*.png" LogicalName="Flags.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Hardwood.Core\Hardwood.Core.csproj" />

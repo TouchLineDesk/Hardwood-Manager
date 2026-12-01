@@ -68,7 +68,16 @@
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="52"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="52"/>
-              <DataGridTextColumn Header="Nat" Binding="{Binding Nat}" Width="150"/>
+              <DataGridTemplateColumn Header="Nat" Width="150" SortMemberPath="Nat">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:TeamPlayerRow">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="6,0" VerticalAlignment="Center">
+                      <c:FlagMark Nation="{Binding Nat}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Nat}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="56"/>
               <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="56"/>
               <DataGridTextColumn Header="Contract" Binding="{Binding Contract}" Width="120"/>

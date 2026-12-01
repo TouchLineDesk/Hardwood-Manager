@@ -114,6 +114,14 @@ public static class NationalTeams
     /// <summary>The FIBA nation for a player's nationality, or null when the game doesn't know it.</summary>
     public static Nation? NationOf(string nationality) => ByName.GetValueOrDefault(nationality.Trim());
 
+    private static readonly Dictionary<string, Nation> ByCodeIndex = Known.ToDictionary(n => n.Code, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Run 280: the nation for a FIBA code ("ESP"), or null.</summary>
+    public static Nation? ByCode(string code) => ByCodeIndex.GetValueOrDefault(code.Trim());
+
+    /// <summary>Run 280: every nation the game knows.</summary>
+    public static IReadOnlyList<Nation> All => Known;
+
     public static string ZoneName(FibaZone z) => z switch
     {
         FibaZone.Africa => "Africa",
