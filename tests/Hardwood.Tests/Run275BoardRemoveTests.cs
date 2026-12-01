@@ -43,6 +43,19 @@ public class Run275BoardRemoveTests
         Assert.Equal(interest, r.Interest);                       // his interest stays
         Assert.Equal(me.Id, r.CourtedBy);
 
+        // Review (High): pulling and re-offering doesn't farm interest.
+        Assert.Contains("no new lift", s.OfferProspect(p));
+        Assert.True(r.Offered);
+        Assert.Equal(interest, r.Interest);
+        s.BoardProspect(p);
+        Assert.False(r.Offered);
+
+        // Review (Medium): a starting-role promise can't be taken back, so he keeps the offer and his place.
+        var (q, rq) = c.Fits(me, c.SeniorClass, want: 3)[1];
+        s.ScoutProspect(q); s.OfferProspect(q); rq.Promised = true;
+        Assert.Contains("can't be taken back", s.BoardProspect(q));
+        Assert.True(rq.Offered && rq.OnBoard);
+
         // A prospect committed to you stays in your class.
         r.CommittedTo = me.Id; r.OnBoard = true;
         Assert.Contains("committed to you", s.BoardProspect(p));
@@ -85,14 +98,26 @@ public class Run275BoardRemoveTests
             Assert.NotEqual(p, col.SelectedTrail?.Player);
 
             // Every other view: he reads Open and the button offers to add him back.
-            col.TrailView = "Best fits"; Settle();
+            col.TrailView = "All uncommitted"; Settle();
             Assert.False(col.HasTrailBoardReply);
-            if (col.TrailRows.FirstOrDefault(x => x.Player == p) is { } row)
-            {
-                col.SelectedTrail = row; Settle();
-                Assert.Equal("Open", row.Status);
-                Assert.Equal("Add to board", col.BoardTrailText);
-            }
+            var row = col.TrailRows.First(x => x.Player == p);
+            col.SelectedTrail = row; Settle();
+            Assert.Equal("Open", row.Status);
+            Assert.Equal("Add to board", col.BoardTrailText);
+
+            // Review (Medium): a verbal commit elsewhere who holds your (flip) offer reads "Committed: City" but is on your
+            // board, so the button offers to remove him; a commitment to you reads "In your class".
+            var r2 = c.RecruitOf(fits[1].p)!;
+            var other = c.Programs.First(t => t != me);
+            r2.CommittedTo = other.Id; r2.FlipOffer = true;
+            col.TrailView = "My board"; Settle();
+            col.SelectedTrail = col.TrailRows.First(x => x.Player == fits[1].p); Settle();
+            Assert.StartsWith("Committed:", col.SelectedTrail!.Status);
+            Assert.Equal("Remove from board", col.BoardTrailText);
+            r2.CommittedTo = me.Id; r2.FlipOffer = false;
+            col.TrailView = "Committed to you"; Settle();
+            col.SelectedTrail = col.TrailRows.First(x => x.Player == fits[1].p); Settle();
+            Assert.Equal("In your class", col.BoardTrailText);
         }
         finally
         {

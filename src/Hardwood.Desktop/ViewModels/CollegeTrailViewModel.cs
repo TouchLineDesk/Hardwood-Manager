@@ -379,12 +379,17 @@ public sealed partial class CollegeViewModel
     [ObservableProperty] private string _trailBoardReply = "";
     public bool HasTrailBoardReply => TrailBoardReply.Length > 0;
     partial void OnTrailBoardReplyChanged(string value) => OnPropertyChanged(nameof(HasTrailBoardReply));
-    private bool PickedOnBoard => SelectedTrail?.Status is "On your board" or "Offered";
-    /// <summary>Run 275: the board button says what it will do (it read "Board +/-").</summary>
-    public string BoardTrailText => SelectedTrail?.Status is { } st && st.StartsWith("Committed to you") || SelectedTrail?.Status == "Signed with you" ? "In your class"
+    private Hardwood.Core.College.Recruit? PickedRecruit => SelectedTrail?.Player is { } p ? Session.TrailWorld?.RecruitOf(p) : null;
+    private bool PickedMine => PickedRecruit is { } r && r.CourtedBy == Session.HumanTeam.Id;
+    private bool PickedOnBoard => PickedMine && PickedRecruit is { } r && (r.OnBoard || r.Offered);
+    /// <summary>Run 275: the board button says what it will do (it read "Board +/-"), from his recruiting flags, not the status line
+    /// (a verbal commit elsewhere holding your offer reads "Committed: City" and is still on your board).</summary>
+    public string BoardTrailText => PickedRecruit?.CommittedTo == Session.HumanTeam.Id ? "In your class"
+        : PickedOnBoard && PickedRecruit is { Offered: true, Promised: true } ? "Promised: on your board"
         : PickedOnBoard ? "Remove from board" : "Add to board";
-    public string BoardTrailTip => SelectedTrail?.Status == "Offered"
-        ? "Takes him off your board and withdraws your scholarship offer (his interest in you stays)."
+    public string BoardTrailTip => PickedRecruit?.CommittedTo == Session.HumanTeam.Id ? "He has committed to you: he stays in your class."
+        : PickedOnBoard && PickedRecruit is { Offered: true, Promised: true } ? "You promised him a starting role, so he keeps your offer and stays on your board."
+        : PickedOnBoard && PickedRecruit is { Offered: true } ? "Takes him off your board and withdraws your scholarship offer (his interest in you stays; offering again later brings no new lift)."
         : PickedOnBoard ? "Takes him off your board." : "Puts him on your board, so your assistant and the road trips keep him in mind.";
 
     [RelayCommand] private void ScoutTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.ScoutProspect(p)); }
