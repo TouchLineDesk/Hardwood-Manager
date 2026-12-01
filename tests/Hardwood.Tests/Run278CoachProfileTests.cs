@@ -54,6 +54,20 @@ public class Run278CoachProfileTests
             $"{JobRecords.Season(season - 2)} · Reached the {league} final with {other.FullName}",
             $"{JobRecords.Season(season - 2)} · {league} Coach of the Year with {other.FullName}",
         }, honours);
+        // Review of PR #349: a job you left mid-season doesn't take that season's title (your successor won it), a summer
+        // hire who left before the season coached nothing, and a Coach of the Year named for someone else isn't yours.
+        var fourth = s.League.Teams.First(t => t.Id != mine.Id && t.Id != other.Id && t.Id != third.Id);
+        s.Coach.History.Add(new JobRecord(third.Id, third.FullName, season - 4, season - 4, 9, 11, "Sacked"));
+        s.Coach.History.Add(new JobRecord(fourth.Id, fourth.FullName, season - 5, season - 5, 0, 0, "Left for " + other.FullName));
+        s.League.History.Add(new SeasonSummary { Season = season - 4, ChampionTeamId = third.Id, RunnerUpTeamId = other.Id,
+            Awards = new SeasonAwards { Season = season - 4, CoachOfYearTeamId = third.Id, CoachOfYearName = "Somebody Else" } });
+        s.League.History.Add(new SeasonSummary { Season = season - 5, ChampionTeamId = fourth.Id, RunnerUpTeamId = other.Id });
+        Assert.Contains((third.Id, season - 4), s.CoachedSeasons());              // he did coach 20 games there
+        Assert.DoesNotContain((fourth.Id, season - 5), s.CoachedSeasons());       // but none here
+        Assert.Equal(honours, s.CoachHonours().Select(h => h.Text).ToList());
+        s.League.History.Add(new SeasonSummary { Season = season - 6, ChampionTeamId = third.Id, RunnerUpTeamId = other.Id,
+            Awards = new SeasonAwards { Season = season - 6, CoachOfYearTeamId = mine.Id, CoachOfYearName = s.Coach.Name } });
+        Assert.Equal(honours, s.CoachHonours().Select(h => h.Text).ToList());    // named for you, but you weren't there then
     }
 }
 

@@ -76,15 +76,23 @@ public sealed partial class ProfileViewModel : PageViewModel
         CoachAttrs.Clear();
         foreach (var a in Enum.GetValues<CoachAttr>()) CoachAttrs.Add(new ProfileAttrRow { Label = Coach.Label(a), Value = coach[a], What = Coach.Describe(a) });
         // GameSession.CoachGrowth: one point in up to two attributes a season, never past 20.
-        AttrNote = "1 to 20; 10 is neutral. The effects are small on purpose: a great coach tilts games, he doesn't win them alone. "
+        AttrNote = $"{Coach.MinAttr} to {Coach.MaxAttr}; 10 is neutral. The effects are small on purpose: a great coach tilts games, he doesn't win them alone. "
             + "At the end of a season you can gain a point in up to two: Motivation for press conferences and locker-room moments you front yourself, "
-            + "Man management for one-on-one talks, Tactics for a winning season, Development for planning young players' training yourself.";
+            + "Man management for one-on-one talks, Tactics for a season of 20+ games at .600 or better, Development for planning young players' training yourself.";
 
         Jobs.Clear();
         if (s.Employed)
         {
-            var rec = s.MyRecord;
-            Jobs.Add($"{s.HumanTeam.FullName}, {JobRecords.Season(s.League.Season)}: current job ({rec.Wins}-{rec.Losses} this season)");
+            // Review of PR #349: your own games (H225: not the club's before you came), and a summer hire's season is next year's (H80).
+            if (s.Job.HiredSeason > s.League.Season)
+                Jobs.Add($"{s.HumanTeam.FullName}, from {JobRecords.Season(s.Job.HiredSeason)}: current job (starts with the new season)");
+            else
+            {
+                var rec = s.MyRecord;
+                bool mid = s.Job.HiredSeason == s.League.Season;
+                int w = Math.Max(0, rec.Wins - (mid ? s.Job.HiredWins ?? 0 : 0)), l = Math.Max(0, rec.Losses - (mid ? s.Job.HiredLosses ?? 0 : 0));
+                Jobs.Add($"{s.HumanTeam.FullName}, {JobRecords.Season(s.League.Season)}: current job ({w}-{l} this season{(w + l < rec.Wins + rec.Losses ? ", your games" : "")})");
+            }
         }
         foreach (var h in coach.History.AsEnumerable().Reverse()) Jobs.Add(JobRecords.Line(h)); // H19 (run 93): season labels
         if (Jobs.Count == 0) Jobs.Add("No jobs yet.");
@@ -93,7 +101,7 @@ public sealed partial class ProfileViewModel : PageViewModel
         foreach (var h in s.CoachHonours()) Honours.Add(h.Text);
         HasHonours = Honours.Count > 0;
         HonoursNote = HasHonours ? "Titles, finals and Coach of the Year awards with the clubs and programs you coached."
-            : "None yet. League and national titles, finals reached and Coach of the Year awards with your clubs and programs are listed here.";
+            : "None yet. League titles and college national titles, finals reached and Coach of the Year awards with your clubs and programs are listed here.";
 
         int seasons = s.SeasonsCoached();
         int jobs = coach.History.Select(h => h.TeamId).Append(s.Employed ? s.HumanTeam.Id : -1).Where(id => id >= 0).Distinct().Count();
