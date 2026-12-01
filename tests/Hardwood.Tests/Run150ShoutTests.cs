@@ -138,7 +138,9 @@ public class Run150ShoutTests
         double Offence(Choreography c)
         {
             var reb = c.Actions.FirstOrDefault(x => x.Tag is "crash" or "retreat");
-            double at = (reb?.T ?? c.Length - 1) + PossessionChoreographer.ReboundTime;
+            // Run 283: markers run at a player's speed now, so read the shape as the possession ends (a retreat of 20 ft
+            // isn't run in the rebound's 0.8 s).
+            double at = c.Length;
             return Enumerable.Range(1, 4).Average(k => c.PositionOf(k, at).DistanceTo(Rim));
         }
         var crash = PossessionChoreographer.Build(Input(made: false, glass: 75));
