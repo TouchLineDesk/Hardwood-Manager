@@ -76,7 +76,12 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         _shots[Cue.Cheer] = Either(Pack(4.5, "crowd-yeah-1.ogg"), Own("crowd-cheer-1.ogg", "crowd-cheer-3.ogg"));
         _shots[Cue.BigCheer] = Either(Pack(6, "crowd-cheer-1.ogg"), Own("crowd-cheer-2.ogg"));
         _shots[Cue.Erupt] = Either(Pack(7, "crowd-erupt-1.ogg"), _shots[Cue.BigCheer]);
-        _shots[Cue.Student] = Pack(7, Numbered("crowd-student", 2));
+        // Run 295 (A2): the student section's two clips, each to its own use: the stomp is the "DE-FENSE" rhythm; the
+        // chant and claps lead the eruption, greet a timeout, jeer an airball and rise behind the basket at a free throw.
+        _shots[Cue.Student] = Pack(7, "crowd-student-2.ogg");
+        _shots[Cue.Defence] = Pack(9, "crowd-student-1.ogg");
+        _shots[Cue.Distract] = _shots[Cue.Student];
+        _shots[Cue.Hush] = Array.Empty<float[]>();
         _shots[Cue.Oh] = Pack(3, "crowd-oh-1.ogg");
         _shots[Cue.Applause] = Own("crowd-applause.ogg");
         _shots[Cue.FanWhistle] = Own("crowd-fan-whistle.ogg");
@@ -142,6 +147,27 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         lock (_gate)
         {
             if (cue == Cue.Groan) { _groans.Add((0, gain)); return; }
+            // Run 295 (A2): the visitors' trip is over: the students' stomp stops.
+            if (cue == Cue.Hush) { foreach (var v in _voices.Where(v => v.Stomp)) v.Cut(HushFade); return; }
+            // Run 295: the student section is one group: one sound at a time. The chant (Student) takes over from anything
+            // but a chant just begun; the free-throw noise takes over from the stomp or a chant past its first
+            // StudentHold s; the stomp takes over from a chant past StudentHold (review: a timeout's cheer mustn't
+            // swallow the trip's "DE-FENSE"), never from another stomp.
+            if (IsStudents(cue) && _shots.TryGetValue(cue, out var have) && have.Length > 0)
+            {
+                var singing = _voices.Where(v => v.Students && v.FadeLeft < 0).ToList();
+                if (singing.Count > 0)
+                {
+                    bool takes = cue switch
+                    {
+                        Cue.Student => !singing.Any(v => !v.Stomp && v.Age < CrowdHold),
+                        Cue.Distract => singing.All(v => v.Stomp || v.Age >= StudentHold),
+                        _ => singing.All(v => !v.Stomp && v.Age >= StudentHold),
+                    };
+                    if (!takes) return;
+                    foreach (var v in singing) v.Cut(CrossFade);
+                }
+            }
             if (cue == Cue.Boo && _shots[Cue.Boo].Length == 0) { _swells.Add((0, gain)); return; }
             if (cue == Cue.FightSong && _shots[Cue.FightSong].Length == 0)
             {
@@ -192,6 +218,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
                 // Review (run 293): with the dribble running all trip, a bounce or squeak gives way before the net or the rim.
                 Footwork = cue is Cue.Bounce or Cue.Squeak,
                 Crowd = crowd,
+                Students = IsStudents(cue),
+                Stomp = cue == Cue.Defence,
                 Strength = strength,
             });
         }
@@ -200,6 +228,13 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     /// <summary>The court's own sounds (run 160; run 293 adds the rim-in and the back iron).</summary>
     public static bool IsCourt(Cue cue) => cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam
         or Cue.RimIn or Cue.BackIron;
+
+    /// <summary>Run 295 (A2): the student section's sounds (one at a time).</summary>
+    public static bool IsStudents(Cue cue) => cue is Cue.Student or Cue.Defence or Cue.Distract;
+    /// <summary>Run 295: the stomp fades over this long when the visitors' trip ends.</summary>
+    public const double HushFade = 0.6;
+    /// <summary>Run 295 (review): a student chant has this long (s) before the stomp or the free-throw noise may take over.</summary>
+    public const double StudentHold = 2.0;
 
     /// <summary>Run 293 (A1): a sound played from another's clip at its own pitch: in off the rim is lighter and higher,
     /// the back iron heavier and lower.</summary>
@@ -272,6 +307,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         Cue.BackIron => 0.6,
         Cue.Drumline or Cue.Brass => 0.6,
         Cue.FightSong or Cue.FightHit => 0.55,
+        // Run 295 (A2): the stomp sits under the play; the free-throw noise is the students at one end, not the house.
+        Cue.Defence => 0.55,
+        Cue.Distract => 0.5,
         _ => 0.65,
     };
 
@@ -402,6 +440,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         public bool Band { get; init; }
         /// <summary>One of the crowd's main reactions (run 281: one at a time).</summary>
         public bool Crowd { get; init; }
+        /// <summary>Run 295: the student section (one at a time); <see cref="Stomp"/> is its "DE-FENSE" stomp.</summary>
+        public bool Students { get; init; }
+        public bool Stomp { get; init; }
         /// <summary>Frames left in a cut's fade, or −1 while it plays out; and the fade's length.</summary>
         public int FadeLeft = -1, FadeLen = CutFade;
         /// <summary>Seconds since it started.</summary>

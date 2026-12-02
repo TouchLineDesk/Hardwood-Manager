@@ -128,6 +128,9 @@ public sealed class Choreography
     /// arrives, a block, a steal, a whistle, a rebound, a free throw, a period's end). The crowd reacts to these and
     /// nothing else, so the sound never says anything the engine didn't do.</summary>
     public List<(double T, PlayEvent E)> Moments { get; } = new();
+    /// <summary>Run 295 (A2): the missed threes drawn short of the rim (<see cref="PossessionChoreographer.IsAirball"/>):
+    /// no rim or net sound, and the students let the shooter hear it.</summary>
+    public HashSet<PlayEvent> Airballs { get; } = new(ReferenceEqualityComparer.Instance);
     /// <summary>What was drawn, in order (M2): the set's signature, the defence's answer, transition, dead balls.</summary>
     public List<ChoreoAction> Actions { get; } = new();
     /// <summary>The set actually run this possession (Balanced resolves to one of the others).</summary>
@@ -875,6 +878,7 @@ public static class PossessionChoreographer
         bool firstChance = true;
         bool inFreeThrows = false;
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
+        Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
         for (int i = 0; i < ev.Count; i++)
         {
             var e = ev[i];
@@ -1029,10 +1033,24 @@ public static class PossessionChoreographer
                         else
                         {
                             double flight = three ? ShotFlight : e.Zone == ShotZone.Rim ? 0.45 : 0.8;
-                            c.Ball.Add(new BallSegment(t, t + flight, BallMode.Shot, target, -1, default, rim, three ? 6 : e.Zone == ShotZone.Rim ? 1.5 : 4));
+                            bool buzzer = AtTheBuzzer(ev, i);
+                            // Run 295 (A2): now and then a missed three is drawn short (an airball): it lands in front of
+                            // the rim and the rebound comes off the floor there. A presentation pick only (the engine has no
+                            // airball; a miss is a miss).
+                            bool airball = !buzzer && IsAirball(input, ev, i);
+                            var dest = rim;
+                            if (airball)
+                            {
+                                // Short of the rim on the line to the shooter, a foot to one side of it.
+                                double dx = cur[target].X - rim.X, dy = cur[target].Y - rim.Y, len = Math.Max(1e-6, Math.Sqrt(dx * dx + dy * dy));
+                                double side = Mix(input.Seed ^ (ulong)(input.Index * 31 + i)) % 2 == 0 ? 1.0 : -1.0;
+                                dest = new Spot(rim.X + (dx * AirballShort - dy * side) / len, rim.Y + (dy * AirballShort + dx * side) / len).Clamp();
+                                c.Airballs.Add(e);
+                                landed = dest;
+                            }
+                            c.Ball.Add(new BallSegment(t, t + flight, BallMode.Shot, target, -1, default, dest, three ? 6 : e.Zone == ShotZone.Rim ? 1.5 : 4));
                             t += flight;
                             c.Moments.Add((t, e));
-                            bool buzzer = AtTheBuzzer(ev, i);
                             if (e.Made)
                             {
                                 c.Scores.Add((t, e.HomeScore, e.AwayScore));
@@ -1045,7 +1063,8 @@ public static class PossessionChoreographer
                             }
                             else
                             {
-                                c.Lines.Add(new(t, buzzer ? $"{N(e.Actor)}'s {(three ? "three" : "shot")} at the buzzer... no good" : three ? Vary(input.Index / 3, $"{N(e.Actor)}'s three is off the mark", "No good", "Rims out") : Vary(input.Index / 3, $"{N(e.Actor)} misses", "It won't go", $"Off the iron, {N(e.Actor)} can't get it to fall"), buzzer));
+                                if (airball) c.Lines.Add(new(t, $"AIRBALL! {N(e.Actor)}'s three falls short", true));
+                                else c.Lines.Add(new(t, buzzer ? $"{N(e.Actor)}'s {(three ? "three" : "shot")} at the buzzer... no good" : three ? Vary(input.Index / 3, $"{N(e.Actor)}'s three is off the mark", "No good", "Rims out") : Vary(input.Index / 3, $"{N(e.Actor)} misses", "It won't go", $"Off the iron, {N(e.Actor)} can't get it to fall"), buzzer));
                             }
                         }
                         break;
@@ -1136,7 +1155,9 @@ public static class PossessionChoreographer
                     if (boxed > 0) Act(t, "box-out", -1);
                     Act(t, "crashers:" + crashers, -1);
                     if (glass >= 70) Act(t, "crash", -1); else if (glass <= 30) Act(t, "retreat", -1);
-                    c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, at, 1.2));
+                    // Run 295 (A2): an airball's rebound comes up off the floor where it landed.
+                    c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, landed ?? rim, at, landed != null ? 0.6 : 1.2));
+                    landed = null;
                     if (r >= 0) c.Ball.Add(new BallSegment(t + 0.5, t + ReboundTime, BallMode.Held, r, -1, default, default, 0));
                     bool off = e.Kind == PlayKind.OffensiveRebound;
                     c.Lines.Add(new(t + 0.4, off ? $"Offensive board, {N(e.Actor)}!" : Vary(input.Index, $"{N(e.Actor)} secures the rebound for {(e.Home ? input.HomeName : input.AwayName)}", $"{N(e.Actor)} pulls it down", $"Rebound, {N(e.Actor)}"), off));
@@ -1903,6 +1924,26 @@ public static class PossessionChoreographer
         period > periods ? (period - periods == 1 ? "overtime" : $"overtime {period - periods}")
         : periods == 2 ? (period == 1 ? "the first half" : "the second half")
         : period switch { 1 => "the first quarter", 2 => "the second quarter", 3 => "the third quarter", _ => "the fourth quarter" };
+
+    /// <summary>Run 295 (A2): about this share of missed threes are drawn as airballs (real college and NBA: roughly one
+    /// three in 40–60 misses everything).</summary>
+    public const double AirballShare = 0.035;
+    /// <summary>Run 295: an airball lands this far short of the rim (ft).</summary>
+    public const double AirballShort = 2.6;
+
+    /// <summary>
+    /// Run 295 (A2, Danny's Dec 2 note: "AIR-BALL"): the event at <paramref name="i"/> is drawn as an airball: an
+    /// unblocked missed three that the next play rebounds, picked by a hash of the game's seed, the possession and the
+    /// play (never the choreography's or the engine's random stream, so nothing else on screen moves).
+    /// </summary>
+    public static bool IsAirball(PossessionInput input, IReadOnlyList<PlayEvent> ev, int i)
+    {
+        var e = ev[i];
+        if (e.Kind != PlayKind.Shot || e.Made || e.Blocked || e.Zone is not (ShotZone.CornerThree or ShotZone.AboveBreakThree)) return false;
+        if (i + 1 >= ev.Count || ev[i + 1].Kind is not (PlayKind.OffensiveRebound or PlayKind.DefensiveRebound)) return false;
+        ulong z = Mix(input.Seed ^ 0xA1BA11UL ^ ((ulong)(input.Index + 1) * 0x9E3779B97F4A7C15UL) ^ ((ulong)(i + 3) * 0xD1B54A32D192ED03UL));
+        return (z >> 11) * (1.0 / (1UL << 53)) < AirballShare;
+    }
 
     private static ulong Mix(ulong x)
     {

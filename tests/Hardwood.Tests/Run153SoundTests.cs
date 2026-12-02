@@ -53,7 +53,7 @@ public class Run153SoundTests
             Assert.True(Reactions.Plays(big, rate, false));
             Assert.True(Reactions.Plays(buzz, rate, false));
             Assert.False(Reactions.Plays(cheer, rate, false));
-            Assert.False(Reactions.Plays(whistle, rate, false));
+            Assert.True(Reactions.Plays(whistle, rate, false));   // run 295 (K63): the whistle now tells a fast game's fouls apart
             Assert.False(Reactions.Plays(groan, rate, false));
         }
         // Key moments' watched possessions play everything.
@@ -260,6 +260,10 @@ public class Run153SoundTests
             Choreography? last = null;
             int planned = 0, frames = 0;
             var bandRun = new BandRun();   // run 161: the band's hit after a home run
+            // Run 295 (review): a pro game has no student section: the page plans none of its sounds.
+            Assert.False(page.HasBand);
+            int studentCues = 0;
+            page.ScriptPlannedForTest = (_, cues) => studentCues += cues.Count(q => CrowdMixer.IsStudents(q.Kind));
             var lateBeds = new List<double>(); var earlyBeds = new List<double>();
             void Check(Choreography c)
             {
@@ -276,13 +280,14 @@ public class Run153SoundTests
                             Assert.Contains(at, e => e.Kind == PlayKind.Shot && e.Made && e.Home);
                             break;
                         case Cue.Oh:
-                            Assert.Contains(at, e => e.Kind == PlayKind.Shot && e.Home && !e.Made);
+                            // Run 295: a visitor's airball gets the house's "ohh" too.
+                            Assert.Contains(at, e => e.Kind == PlayKind.Shot && !e.Made && (e.Home || c.Airballs.Contains(e)));
                             break;
                         case Cue.Cheer or Cue.BigCheer:
                             Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && e.Home) || (e.Blocked && !e.Home) || (e.Kind == PlayKind.Steal && e.Home) || (e.Kind == PlayKind.Foul && !e.Home && q.Kind == Cue.BigCheer));
                             break;
                         case Cue.Groan:
-                            Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && !e.Home) || (e.Blocked && e.Home) || (e.Kind == PlayKind.Steal && !e.Home) || (e.Kind == PlayKind.Turnover && e.Home));
+                            Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && !e.Home) || (e.Blocked && e.Home) || (c.Airballs.Contains(e) && e.Home) || (e.Kind == PlayKind.Steal && !e.Home) || (e.Kind == PlayKind.Turnover && e.Home));
                             break;
                         case Cue.Boo: Assert.Contains(at, e => e.Kind == PlayKind.Foul && e.Home); break;
                         case Cue.Whistle: Assert.Contains(at, e => e.Kind is PlayKind.Foul or PlayKind.Turnover); break;
@@ -313,6 +318,7 @@ public class Run153SoundTests
             _out.WriteLine($"bed total: first period avg {(earlyBeds.Count > 0 ? earlyBeds.Average() : 0):0.000}; late and close avg {(lateBeds.Count > 0 ? lateBeds.Average() : 0):0.000} over {lateBeds.Count} samples");
             // At 2× every planned cue plays, once.
             Assert.Equal(planned, rec.Played.Count);
+            Assert.Equal(0, studentCues);
             // Every period end has a buzzer; every foul and dead-ball turnover a whistle; a cheer for each home basket at least.
             Assert.Equal(plays.Count(p => p.Kind == PlayKind.PeriodEnd), played.GetValueOrDefault(Cue.Buzzer));
             Assert.Equal(plays.Count(p => p.Kind is PlayKind.Foul or PlayKind.Turnover), played.GetValueOrDefault(Cue.Whistle));

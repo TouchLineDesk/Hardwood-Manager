@@ -61,7 +61,9 @@ public class Run157CrowdFlowTests
             var dunk = Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, big, null, ShotZone.Rim, true, 12, 10) });
             Assert.True(Choreography.IsDunk(dunk.Moments.Single(m => m.E.Kind == PlayKind.Shot).E));
             // Run 160: a home dunk brings the house down (the eruption), and the students join in.
-            Assert.Equal(new[] { Cue.Erupt, Cue.Student }, Kinds(dunk));
+            // Run 295: the students (a college home side only) lead the eruption.
+            Assert.Equal(new[] { Cue.Erupt, Cue.Student }, Reactions.Plan(dunk, students: true).Select(q => q.Kind));
+            Assert.Equal(new[] { Cue.Erupt }, Kinds(dunk));
             Assert.Contains(dunk.Lines, l => l.Text.Contains("throws it down"));
             big.Attributes[Attr.Dunk] = 8;
             var layup = Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, big, null, ShotZone.Rim, true, 12, 10) });
@@ -156,6 +158,6 @@ public class Run157CrowdFlowTests
         Assert.InRange(after, settled * 0.7, settled * 1.3);
         Assert.Equal(0, mix.Voices);
         // At 4× and 8× a boo gives way, as the normal cheers do.
-        Assert.False(Reactions.Plays(new SoundCue(0, Cue.Boo), 4, false));
+        Assert.True(Reactions.Plays(new SoundCue(0, Cue.Boo), 4, false));   // run 295 (K63): a fast game still boos the call
     }
 }
