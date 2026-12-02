@@ -33,6 +33,7 @@ public static class MovementProbe
         var live = new GameSimulator().StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
         var r = live.Result;
         Dictionary<Player, Spot>? spots = null;
+        Dictionary<Player, (double X, double Y)>? vel = null;   // run 290: the speed each man carries into the next trip
         var next = PossessionStart.PeriodStart;
         Player? ballWith = null;
         int index = 0;
@@ -57,6 +58,7 @@ public static class MovementProbe
                 RoleOf = p => (h.Roster.Contains(p) ? h : a).Tactic.RoleOf(p),
                 EnergyOf = live.EnergyOf, BallWith = ballWith,
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace,
+                StartVelocity = vel,
             };
             var c = PossessionChoreographer.Build(input);
             check?.Invoke(c);
@@ -101,7 +103,7 @@ public static class MovementProbe
             }
             seconds += c.Length;
             last = (c.Players, c.Players.Select((_, i) => c.PositionOf(i, c.Length)).ToArray());
-            spots = c.FinalSpots(); next = c.Next; ballWith = c.EndHolder;
+            spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder;
         }
         result?.Invoke(r);
         speeds.Sort();

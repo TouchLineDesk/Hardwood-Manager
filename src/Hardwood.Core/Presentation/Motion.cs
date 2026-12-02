@@ -43,7 +43,16 @@ public static class Motion
     /// <summary>The floor and its surround (the scorer's table side is a little wider: subs walk on from there).</summary>
     private static Spot Floor(Spot p) => new(Math.Clamp(p.X, 0.3, 93.7), Math.Clamp(p.Y, 0.3, 50.7));
 
-    public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end)
+    /// <summary>Run 290 (Danny's Dec 2 note, B1): the half-width of the smoothing every baked path gets (s). The steering
+    /// below still nudges markers apart and stops them on their spots a step at a time; seen at 60 frames a second that
+    /// was about 290 jolts a minute over 60 ft/s² (the slide-and-stop look). A short weighted average over ±0.25 s turns
+    /// each nudge into a lean and each stop into a plant, and never moves a marker faster than he already ran.</summary>
+    public const double Smooth = 0.25;
+    /// <summary>Run 290 (B1): the spacing correction after the smoothing is itself averaged over ±0.35 s (a lean away).</summary>
+    public const double SpacingSmooth = 0.35;
+
+    public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
+        IReadOnlyList<(double X, double Y)>? start = null)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -55,6 +64,14 @@ public static class Motion
         {
             paths[i] = new Spot[samples];
             pos[i] = tracks[i].Count > 0 ? tracks[i][0].P : new Spot(47, 25);
+            // Run 290 (B1): he carries on at the speed and heading he ended the last possession with (at most a sprint),
+            // instead of every possession starting from a stand.
+            if (start != null && i < start.Count && double.IsFinite(start[i].X) && double.IsFinite(start[i].Y))
+            {
+                double sx = start[i].X, sy = start[i].Y, sp = Math.Sqrt(sx * sx + sy * sy);
+                double k = sp > HardRun ? HardRun / sp : 1;
+                vx[i] = sx * k; vy[i] = sy * k;
+            }
         }
         for (int s = 0; s < samples; s++)
         {
@@ -78,7 +95,11 @@ public static class Motion
                 double want = left > Step ? Math.Min(cap, isHard ? d / left * 1.5 + 3 : d / left * 1.2) : cap;
                 // He runs through a key that leads straight on somewhere else; otherwise he slows to stand on it.
                 bool through = k + 1 < keys.Count && keys[k + 1].T - keys[k].T < Through && keys[k + 1].P.DistanceTo(target) > 0.5;
-                if (!through) want = Math.Min(want, Math.Sqrt(2 * Brake * d));
+                // Run 290 (B1): off the ball he brakes on a curve he can hold (it assumed 28 ft/s² while the turn rate allowed
+                // 16, so he came in too fast and was stopped dead on the spot), and eases the last foot onto it. A key the play needs
+                // (a closeout, the shooter's spot) keeps the late, hard stop: he gets there on time.
+                if (!through) want = Math.Min(want, isHard ? Math.Sqrt(2 * Brake * d)
+                    : Math.Min(Math.Sqrt(2 * Brake * 0.8 * Math.Max(0, d - 0.05)), d / (3 * Step)));
                 double wx = d > 1e-6 ? dx / d * want : 0, wy = d > 1e-6 ? dy / d * want : 0;
                 double ax = wx - vx[i], ay = wy - vy[i];
                 double a = Math.Sqrt(ax * ax + ay * ay), lim = (isHard ? HardAccel : Accel) * Step;
@@ -86,7 +107,7 @@ public static class Motion
                 vx[i] += ax; vy[i] += ay;
                 double mx = vx[i] * Step, my = vy[i] * Step;
                 // Never past a spot he means to stand on.
-                if (!through && mx * mx + my * my >= d * d) { pos[i] = target; vx[i] = 0; vy[i] = 0; }
+                if (!through && (mx * mx + my * my >= d * d || d < 0.02)) { pos[i] = target; vx[i] = 0; vy[i] = 0; }
                 else pos[i] = Floor(new Spot(pos[i].X + mx, pos[i].Y + my));
             }
             // Spacing: no marker on top of another (each gives way half the overlap, softly, so nobody jumps).
@@ -103,6 +124,85 @@ public static class Motion
                     pos[j] = Floor(new Spot(pos[j].X + ux * push, pos[j].Y + uy * push));
                 }
         }
+        // How much of each sample is pinned to a key the play needs (0–1): the spacing correction below leaves those alone.
+        var pin = new double[n][];
+        for (int i = 0; i < n; i++) pin[i] = new double[samples];
+        for (int i = 0; i < n; i++)
+        {
+            var raw = paths[i];
+            var sm = Smoothed(raw);
+            // A key the play needs (the shooter on his spot, the closeout at the catch) is kept exactly: around its time
+            // the drawn path is the steered one, blending back to the smoothed one over a quarter second either side.
+            foreach (var (slot, key) in hard)
+            {
+                if (slot != i || key >= tracks[i].Count) continue;
+                double kt = tracks[i][key].T;
+                int a = Math.Max(1, (int)Math.Floor((kt - 0.35) / Step)), b = Math.Min(samples - 1, (int)Math.Ceiling((kt + 0.35) / Step));
+                for (int s = a; s <= b; s++)
+                {
+                    double w = Math.Clamp(1 - (Math.Abs(s * Step - kt) - 0.1) / 0.25, 0, 1);
+                    if (w > 0) pin[i][s] = Math.Max(pin[i][s], w);
+                    if (w > 0) sm[s] = new Spot(sm[s].X + (raw[s].X - sm[s].X) * w, sm[s].Y + (raw[s].Y - sm[s].Y) * w);
+                }
+            }
+            paths[i] = sm;
+        }
+        // The average can bring two markers the steering held apart back into touch: push them apart again, by a
+        // correction that is itself smoothed (a lean away, not a nudge), and never at the first sample (the seam).
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var corr = new Spot[n][];
+            for (int i = 0; i < n; i++) corr[i] = new Spot[samples];
+            bool any = false;
+            for (int s = 1; s < samples; s++)
+                for (int i = 0; i < n; i++)
+                    for (int j = i + 1; j < n; j++)
+                    {
+                        double dx = paths[j][s].X - paths[i][s].X, dy = paths[j][s].Y - paths[i][s].Y;
+                        double d = Math.Sqrt(dx * dx + dy * dy);
+                        if (d >= Gap) continue;
+                        any = true;
+                        if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
+                        double push = (Gap - Math.Max(d, 1e-6)) * 0.5;
+                        double ux = dx / Math.Max(d, 1e-6) * push, uy = dy / Math.Max(d, 1e-6) * push;
+                        corr[i][s] = new Spot(corr[i][s].X - ux, corr[i][s].Y - uy);
+                        corr[j][s] = new Spot(corr[j][s].X + ux, corr[j][s].Y + uy);
+                    }
+            if (!any) break;
+            for (int i = 0; i < n; i++)
+            {
+                var sm = Smoothed(corr[i], SpacingSmooth);
+                for (int s = 1; s < samples; s++)
+                {
+                    double keep = 1 - pin[i][s];
+                    paths[i][s] = Floor(new Spot(paths[i][s].X + sm[s].X * keep, paths[i][s].Y + sm[s].Y * keep));
+                }
+            }
+        }
         return paths;
+    }
+
+    /// <summary>Run 290 (B1): a triangle-weighted average over ±<see cref="Smooth"/>. Before the first sample the path is
+    /// mirrored through it (2·p0 − p), so the first point and the speed he started with are kept exactly: a possession
+    /// still starts where and how the last one ended. Past the last sample he stands.</summary>
+    public static Spot[] Smoothed(Spot[] p, double? half = null)
+    {
+        int h = (int)Math.Round((half ?? Smooth) / Step), len = p.Length;
+        if (len < 3 || h < 1) return p;
+        var o = new Spot[len];
+        o[0] = p[0];
+        for (int s = 1; s < len; s++)
+        {
+            double x = 0, y = 0, w = 0;
+            for (int k = -h; k <= h; k++)
+            {
+                int j = s + k;
+                double wk = h + 1 - Math.Abs(k);
+                Spot q = j < 0 ? new Spot(2 * p[0].X - p[Math.Min(-j, len - 1)].X, 2 * p[0].Y - p[Math.Min(-j, len - 1)].Y) : p[Math.Min(j, len - 1)];
+                x += q.X * wk; y += q.Y * wk; w += wk;
+            }
+            o[s] = new Spot(x / w, y / w);
+        }
+        return o;
     }
 }
