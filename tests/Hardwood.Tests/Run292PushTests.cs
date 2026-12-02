@@ -14,11 +14,11 @@ namespace Hardwood.Tests;
 public static class PushProbe
 {
     public sealed record Stats(int Stops, double StopToHalfP50, double StopToHalfP90, double StillP95, double StillMax, double StillOver,
-        int Makes, double MakeToHalfP50, double MakeToHalfP90, double MakeStillP95, double OutletCaughtSpeed)
+        int Makes, double MakeToHalfP50, double MakeToHalfP90, double MakeStillP95, double OutletCaughtSpeed, double CarrierLowP10)
     {
         public override string ToString() =>
             $"{Stops} stops: to half court p50 {StopToHalfP50:0.0} s, p90 {StopToHalfP90:0.0} s; ball still (longest) p95 {StillP95:0.00} s, max {StillMax:0.00} s, " +
-            $"{StillOver:P0} over 0.6 s; outlet caught at {OutletCaughtSpeed:0.0} ft/s; {Makes} makes: to half court p50 {MakeToHalfP50:0.0} s, p90 {MakeToHalfP90:0.0} s, ball still p95 {MakeStillP95:0.00} s";
+            $"{StillOver:P0} over 0.6 s; outlet caught at {OutletCaughtSpeed:0.0} ft/s; the man with the ball, slowest after he has it (p10) {CarrierLowP10:0.0} ft/s; {Makes} makes: to half court p50 {MakeToHalfP50:0.0} s, p90 {MakeToHalfP90:0.0} s, ball still p95 {MakeStillP95:0.00} s";
     }
 
     /// <summary>Slower than this (ft/s) the ball counts as still (a dribble in place reads about 0).</summary>
@@ -38,7 +38,7 @@ public static class PushProbe
         int index = 0;
         const double dt = 1.0 / 30;
         var stopHalf = new List<double>(); var stopStill = new List<double>(); var makeHalf = new List<double>(); var makeStill = new List<double>();
-        var outletSpeed = new List<double>();
+        var outletSpeed = new List<double>(); var carrierLow = new List<double>();
         Choreography? prevC = null;
         while (!live.Complete)
         {
@@ -94,6 +94,20 @@ public static class PushProbe
                         (made ? makeStill : stopStill).Add(longest);
                     }
                 }
+                // Review (run 292): the man who has the ball after a stop (the outlet's catcher, the stealer) keeps
+                // running from the moment it is his to the end of the trip: his slowest speed over that stretch.
+                if (!made && at >= 0 && prevC.EndHolder is { } eh && Array.IndexOf(prevC.Players, eh) is var ehs && ehs >= 0)
+                {
+                    double from = at + 0.4;   // a stealer who was standing when he took it gets his first step
+                    foreach (var seg in prevC.Ball) if (seg.Mode == BallMode.Pass && seg.To == ehs && seg.T0 >= at - 0.2) from = seg.T1;
+                    double low = double.MaxValue;
+                    for (double t = from + 0.1; t <= prevC.Length; t += dt)
+                    {
+                        var v = prevC.VelocityOf(ehs, t);
+                        low = Math.Min(low, Math.Sqrt(v.X * v.X + v.Y * v.Y));
+                    }
+                    if (low < double.MaxValue) carrierLow.Add(low);
+                }
                 // The outlet's catch: how fast the point guard is moving as the pass reaches him.
                 foreach (var seg in prevC.Ball)
                     if (!made && seg.Mode == BallMode.Pass && seg.To >= 0 && prevC.Moments.Any(m => m.E.Kind == PlayKind.DefensiveRebound && m.T <= seg.T0 && seg.T0 - m.T < 2.5))
@@ -108,7 +122,7 @@ public static class PushProbe
         static double Q(List<double> xs, double q) { if (xs.Count == 0) return 0; var s = xs.OrderBy(x => x).ToList(); return s[(int)Math.Min(s.Count - 1, s.Count * q)]; }
         return new Stats(stopHalf.Count, Q(stopHalf, 0.5), Q(stopHalf, 0.9), Q(stopStill, 0.95), stopStill.DefaultIfEmpty().Max(),
             stopStill.Count == 0 ? 0 : stopStill.Count(x => x > 0.6) / (double)stopStill.Count,
-            makeHalf.Count, Q(makeHalf, 0.5), Q(makeHalf, 0.9), Q(makeStill, 0.95), outletSpeed.Count == 0 ? 0 : outletSpeed.Average());
+            makeHalf.Count, Q(makeHalf, 0.5), Q(makeHalf, 0.9), Q(makeStill, 0.95), outletSpeed.Count == 0 ? 0 : outletSpeed.Average(), Q(carrierLow, 0.1));
     }
 }
 
@@ -120,7 +134,8 @@ public class Run292PushTests
     /// <summary>Before (v0.278.0), read the same way (seeds 3/7): from a defensive rebound or a steal to half court
     /// p50 3.0–3.2 s, p90 3.5–3.7 s at a fast pace (108); the ball stood still more than 0.6 s after 55–63% of the stops
     /// (the rebounder held it up to 1.3 s while the guard came back, and the guard stopped where he caught it); the outlet
-    /// was caught at 5–10 ft/s; from a make to half court p50 4.5–5.1 s whatever the pace.</summary>
+    /// was caught at 5–10 ft/s; from a make to half court p50 4.5–5.1 s whatever the pace. Review (run 292): the man with the
+    /// ball must keep running once it is his (his slowest, p10), not brake to a stand on the catch spot.</summary>
     [Theory]
     [InlineData(3)]
     [InlineData(7)]
@@ -136,6 +151,7 @@ public class Run292PushTests
         {
             Assert.True(s.StillMax <= 0.6, $"the ball still {s.StillMax:0.00} s after a stop");
             Assert.True(s.OutletCaughtSpeed >= 10, $"the outlet caught at {s.OutletCaughtSpeed:0.0} ft/s");
+            Assert.True(s.CarrierLowP10 >= (s == fast ? 6 : 3), $"the man with the ball slows to {s.CarrierLowP10:0.0} ft/s (p10) after he has it");
         }
         Assert.True(fast.MakeToHalfP50 <= mid.MakeToHalfP50 - 0.3, $"a fast side's inbound {fast.MakeToHalfP50:0.0} s v {mid.MakeToHalfP50:0.0} s");
         Assert.True(slow.StopToHalfP50 >= fast.StopToHalfP50 + 0.5, $"a slow side jogs: {slow.StopToHalfP50:0.0} s v {fast.StopToHalfP50:0.0} s");

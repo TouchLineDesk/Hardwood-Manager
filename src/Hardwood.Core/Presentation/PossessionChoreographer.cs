@@ -176,6 +176,9 @@ public sealed class Choreography
     public HashSet<(int Slot, int Key)> FollowKeys { get; } = new();
     /// <summary>Run 291 (B2): the closeouts' last keys, run in under control (a chop over the last 6 ft).</summary>
     public HashSet<(int Slot, int Key)> ChopKeys { get; } = new();
+    /// <summary>Run 292 (B3): keys a man runs through on time and carries straight on from (the outlet's catch, the
+    /// steal, a quick inbound), by their time: he never arrives early and dawdles on the spot (see <see cref="Motion.Run10"/>).</summary>
+    public HashSet<(int Slot, double T)> CarryKeys { get; } = new();
     /// <summary>Run 291 (B2): who guards whom over time (defender k, slot defence base + k, guards the offence's slot
     /// offence base + G[k]), so the view can turn each defender to his man and the ball.</summary>
     public List<(double T, int[] G)> Guards { get; } = new();
@@ -202,7 +205,8 @@ public sealed class Choreography
 
     private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
         Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
-        FollowKeys, ChopKeys);
+        FollowKeys, ChopKeys,
+        CarryKeys.Select(ck => (ck.Slot, Tracks[ck.Slot].FindIndex(k => Math.Abs(k.T - ck.T) < 1e-9))).Where(ck => ck.Item2 >= 0).ToHashSet());
 
     /// <summary>Run 290 (B1; review): a trip carries the last one's speeds only when the ball changed hands in live play
     /// (after a stop or a make) with no stoppage said first (a timeout, a change): a new period, a dead ball or a timeout
@@ -828,6 +832,7 @@ public static class PossessionChoreographer
                 for (int k = 0; k < 5; k++)
                 {
                     // Run 292 (B3): the man who caught it on the run carries straight on (no stop where he caught it).
+                    if (k == 0 && pushOn.Contains(offBase)) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
                     if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, mid, S(30, 25));
                     else Drift(offBase + k, t, mid, lanes[k]);
                 }
@@ -842,7 +847,9 @@ public static class PossessionChoreographer
             for (int k = 0; k < 5; k++)
             {
                 var to = k == 0 ? S(26, 25) : spots[k];
-                if (k == 0) Go(offBase, t, bring, to); else Drift(offBase + k, t, bring, to);
+                // Review (run 292): a quick inbound caught on the run carries on here too when there's no break.
+                if (k == 0 && pushOn.Contains(offBase) && c.Tracks[offBase][^1].T < t) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
+                if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to); else Drift(offBase + k, t, bring, to);
             }
             // Ball with the handler from wherever it was.
             if (c.Ball.Count == 0) c.Ball.Add(new BallSegment(0, bring, BallMode.Held, handler, -1, default, default, 0));
@@ -1150,12 +1157,17 @@ public static class PossessionChoreographer
                             // Run 292 (B3, the push): the rebounder lands, turns and throws it (he held it up to 1.3 s
                             // while the guard came back), and the guard takes it on the move: a lead pass to where he
                             // will be, which he catches running up the floor (his next move carries straight on).
-                            double throwAt = t + OutletHold, flight = 0.45;
+                            double throwAt = t + OutletHold;
+                            // Review (run 292): a long outlet flies longer (about 60 ft/s), never a 90 ft/s laser.
+                            double flight = Math.Clamp(cur[r].DistanceTo(outlet) / 60, 0.45, 0.8);
                             double wnd = throwAt + flight - (t - 0.5);
                             double reach = cur[pg].DistanceTo(outlet) / 20 + 0.5;
                             if (reach > wnd) outlet = Toward(cur[pg], outlet, Math.Max(0, (wnd - 0.5) * 20));
-                            // He meets it already turned: the catch is a step up the floor from where he came back to.
+                            // He meets it already turned: the catch is a step up the floor from where he came back to,
+                            // and (review, run 292) at least 10 ft from where he stood, so he is running when it arrives
+                            // (a guard already near the spot walked onto it and caught it standing).
                             outlet = new Spot(outlet.X + o * 2.5, outlet.Y);
+                            if (cur[pg].DistanceTo(outlet) < 10) outlet = new Spot(cur[pg].X + o * 10, cur[pg].Y + (outlet.Y - cur[pg].Y) * 0.5).Clamp();
                             Go(pg, t - 0.5, throwAt + flight, outlet);
                             c.Ball.Add(new BallSegment(t, throwAt, BallMode.Held, r, -1, default, default, 0));
                             c.Ball.Add(new BallSegment(throwAt, throwAt + flight, BallMode.Pass, r, pg, default, default, 0.25));
@@ -1163,6 +1175,8 @@ public static class PossessionChoreographer
                             t = throwAt + flight;
                             pushOn.Add(pg);
                         }
+                        // Run 292 (B3): a guard who rebounds it himself pushes it up the floor (he stood under the rim).
+                        else if (r >= 0 && r == pg && !horn) pushOn.Add(r);
                         c.Next = PossessionStart.AfterStop;
                     }
                     break;
@@ -1266,7 +1280,11 @@ public static class PossessionChoreographer
                 {
                     bool slowSide = Math.Clamp(((homeOff ? input.AwayPace : input.HomePace) + Engine.Tactics.PaceShift(homeOff ? input.AwaySystem : input.HomeSystem) - 99) / 15, -1, 1) <= -SlowPace;
                     to = new Spot(cur[k].X + far * (slowSide ? 14 : 30), 25 + (cur[k].Y - 25) * 0.6);
-                    Go(k, c.Tracks[k][^1].T, runTo, to.Clamp(), hard: false);
+                    // Review (run 292): the next key within Motion.Through of his catch, so Motion runs through it
+                    // (a key 2.2 s on let him brake to a stand on the catch spot first).
+                    double lastT = c.Tracks[k][^1].T;
+                    c.CarryKeys.Add((k, lastT));
+                    Go(k, lastT, Math.Min(runTo, lastT + Motion.Through - 0.1), to.Clamp(), hard: false);
                     turned = true;
                     continue;
                 }
