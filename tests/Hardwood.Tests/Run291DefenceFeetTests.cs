@@ -12,30 +12,38 @@ namespace Hardwood.Tests;
 public static class DefenceFeetProbe
 {
     public sealed record Stats(double Minutes, int Facing, double OffBallShare, double TargetJumpsPerMin, double DefAccP99, double DefJoltsPerMin,
-        int Closeouts, double CloseoutPeak, double CloseoutLast6, double FlipsPerMin)
+        int Closeouts, double CloseoutPeak, double CloseoutLast6, double FlipsPerMin, double SeamFlipShare)
     {
         public override string ToString() =>
             $"{Minutes:0.0} min; defender frames within 20 ft of the ball {Facing}: heading > 100° off the ball {OffBallShare:P1} (sprints back excluded); " +
             $"guard-target jumps {TargetJumpsPerMin:0.0}/min; defenders' acceleration p99 {DefAccP99:0} ft/s², jolts (>45) {DefJoltsPerMin:0.0}/min; " +
-            $"{Closeouts} closeouts: peak {CloseoutPeak:0.0} ft/s, mean over the last 6 ft {CloseoutLast6:0.0} ft/s; defender heading flips (>90° in a frame) {FlipsPerMin:0.0}/min";
+            $"{Closeouts} closeouts: peak {CloseoutPeak:0.0} ft/s, mean over the last 6 ft {CloseoutLast6:0.0} ft/s; defender heading flips (>90° in a frame) {FlipsPerMin:0.0}/min; at a live change of possession {SeamFlipShare:P1} of players flip";
     }
-
-    /// <summary>When the defence stops being the defence this trip: the first steal, turnover or defensive rebound, or a
-    /// make landing (after that the side runs the other way).</summary>
-    public static double DefenceUntil(Choreography c) =>
-        c.Moments.Where(m => m.E.Kind is PlayKind.Steal or PlayKind.Turnover or PlayKind.DefensiveRebound || m.E.Kind == PlayKind.Shot && m.E.Made)
-            .Select(m => m.T).DefaultIfEmpty(c.Length).Min();
 
     public static Stats Play(int seed)
     {
-        double seconds = 0; int facing = 0, off = 0, jumps = 0, jolts = 0, closeouts = 0, flips = 0;
+        double seconds = 0; int facing = 0, off = 0, jumps = 0, jolts = 0, closeouts = 0, flips = 0, seamFlips = 0, seamAll = 0;
+        Choreography? prevC = null;
         var acc = new List<double>(); var peaks = new List<double>(); var last6 = new List<double>();
         const double dt = 1.0 / 30;
         MovementProbe.Play(seed, c =>
         {
             seconds += c.Length;
+            // Review (run 291): the seam. The first frame of a carried trip against the last frame of the one before.
+            if (prevC != null && c.Carries)
+            {
+                var a0 = prevC.Sample(prevC.Length); var b0 = c.Sample(1.0 / 30);
+                for (int i = 0; i < 10; i++)
+                {
+                    int j = Array.IndexOf(prevC.Players, c.Players[i]);
+                    if (j < 0) continue;
+                    seamAll++;
+                    if (Math.Abs(Math.IEEERemainder(b0.Headings[i] - a0.Headings[j], 2 * Math.PI)) > Math.PI / 2) seamFlips++;
+                }
+            }
+            prevC = c;
             int defBase = c.HomeOffense ? 5 : 0;
-            double until = DefenceUntil(c);
+            double until = c.DefenceUntil;
             double[]? lastHead = null;
             for (double t = 0.2; t < until - 0.1; t += dt)
             {
@@ -98,7 +106,7 @@ public static class DefenceFeetProbe
         acc.Sort();
         double min = seconds / 60;
         return new Stats(min, facing, off / (double)Math.Max(1, facing), jumps / min, acc[(int)(acc.Count * 0.99)], jolts / min,
-            closeouts, peaks.DefaultIfEmpty(0).Average(), last6.DefaultIfEmpty(0).Average(), flips / min);
+            closeouts, peaks.DefaultIfEmpty(0).Average(), last6.DefaultIfEmpty(0).Average(), flips / min, seamFlips / (double)Math.Max(1, seamAll));
     }
 }
 
@@ -122,6 +130,7 @@ public class Run291DefenceFeetTests
         Assert.True(s.DefJoltsPerMin <= 12, $"defenders' jolts {s.DefJoltsPerMin:0.0}/min");
         Assert.True(s.DefAccP99 <= 32, $"defenders' acceleration p99 {s.DefAccP99:0}");
         Assert.True(s.Closeouts >= 15 && s.CloseoutLast6 <= 11.5, $"{s.Closeouts} closeouts, last 6 ft at {s.CloseoutLast6:0.0} ft/s");
+        Assert.True(s.SeamFlipShare <= 0.05, $"seam flips {s.SeamFlipShare:P1}");
         Assert.True(s.FlipsPerMin <= 6, $"heading flips {s.FlipsPerMin:0.0}/min");
     }
 

@@ -183,7 +183,9 @@ public sealed class Choreography
     public List<(int Slot, double From, double To)> Contests { get; } = new();
     /// <summary>Run 291 (B2): when the defence stops being the defence this trip: the first steal, turnover or defensive
     /// rebound, or a make landing. After it the side runs the other way and faces where it runs.</summary>
-    public double DefenceUntil => Moments
+    public double DefenceUntil => _defenceUntil ?? DefenceEnd();
+    private double? _defenceUntil;
+    private double DefenceEnd() => Moments
         .Where(m => m.E.Kind is PlayKind.Steal or PlayKind.Turnover or PlayKind.DefensiveRebound || m.E.Kind == PlayKind.Shot && m.E.Made)
         .Select(m => m.T).DefaultIfEmpty(Length).Min();
     /// <summary>Run 283: the path each marker actually runs, sampled every <see cref="Motion.Step"/> s: the keys above
@@ -192,7 +194,13 @@ public sealed class Choreography
 
     /// <summary>Run 283: turn the keys into the paths the markers run (see <see cref="Motion"/>). Presentation only: no
     /// draw, so the same keys always give the same paths.</summary>
-    public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
+    public void Bake()
+    {
+        _defenceUntil = DefenceEnd();   // review (run 291): read once, not on every frame
+        BakePaths();
+    }
+
+    private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
         Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
         FollowKeys, ChopKeys);
 
@@ -276,21 +284,30 @@ public sealed class Choreography
         {
             double from = Math.Max(0, t - TurnWindow);
             Pose(from, out var h);
-            for (double u = from + Motion.Step; u < t + 1e-9; u = Math.Min(t, u + Motion.Step))
+            // Review (run 291): a trip that carries the last one's speeds starts each man facing the way he was running,
+            // so the side that just lost the ball turns to it instead of snapping round at the seam.
+            if (from <= 0 && Carries && Input.StartVelocity is { } sv)
+                for (int i = 0; i < 10; i++)
+                    if (sv.TryGetValue(Players[i], out var v) && v.X * v.X + v.Y * v.Y > 4) h[i] = Math.Atan2(v.Y, v.X);
+            double prev = from;
+            while (prev < t - 1e-9)
             {
+                double u = Math.Min(t, prev + Motion.Step);
                 double[] target;
                 if (u >= t - 1e-9) target = head; else Pose(u, out target);
+                double lim = TurnRate * (u - prev);
                 for (int i = 0; i < 10; i++)
                 {
-                    double d = Math.IEEERemainder(target[i] - h[i], 2 * Math.PI), lim = TurnRate * Motion.Step;
+                    double d = Math.IEEERemainder(target[i] - h[i], 2 * Math.PI);
                     h[i] += Math.Clamp(d, -lim, lim);
                 }
-                if (u >= t - 1e-9) break;
+                prev = u;
             }
             head = h;
         }
         var hands = new bool[10];
-        foreach (var (slot, from, to) in Contests) if (t >= from && t <= to && t < DefenceUntil + 0.6) hands[slot] = true;
+        double until = DefenceUntil;
+        foreach (var (slot, from, to) in Contests) if (t >= from && t <= to && t < until + 0.6) hands[slot] = true;
         int hs = Input.StartHomeScore, aws = Input.StartAwayScore;
         foreach (var s in Scores) if (s.T <= t) { hs = s.Home; aws = s.Away; }
         string line = ""; bool big = false;
