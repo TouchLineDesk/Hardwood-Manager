@@ -36,6 +36,8 @@ public sealed record DepartmentPanel(string Name, string About, string Headcount
     public bool HasRank => Rank.Length > 0;
     public bool HasLeague => Bars.Any(b => b.High >= 0);
     public Avalonia.Media.IBrush HeaderBrush { get; init; } = StaffCards.Neutral;
+    /// <summary>Review (run 301): the header's text colour, readable on the club's accent (gold or yellow clubs get dark ink).</summary>
+    public Avalonia.Media.IBrush HeaderInk { get; init; } = Avalonia.Media.Brushes.White;
     public string ChartTip { get; init; } = "";
 }
 
@@ -102,7 +104,8 @@ public sealed partial class StaffViewModel
         var panels = new List<DepartmentPanel>();
         string chartTip = s.InNabl
             ? "Each bar is a post's key rating, out of 20. Yellow marks the league's highest, purple its lowest. An empty post reads 0."
-            : "Each bar is a post's key rating, out of 20. An empty post reads 0. Clubs in this league aren't rated staff by staff, so there's no league line.";
+            : college ? "Each bar is a post's key rating, out of 20. An empty post reads 0. Other programs aren't rated staff by staff, so there's no league line."
+            : "Each bar is a post's key rating, out of 20. An empty post reads 0. Other clubs in this league aren't rated staff by staff, so there's no league line.";
         foreach (var d in Enum.GetValues<StaffDepartment>())
         {
             var r = StaffDepartments.Report(team, league, d);
@@ -128,14 +131,16 @@ public sealed partial class StaffViewModel
                 ? $"{boss} is happy with the department's size: every post is filled."
                 : $"{boss} pays for {r.Allowed} post{(r.Allowed == 1 ? "" : "s")} here and {empty} {(empty == 1 ? "is" : "are")} empty. An empty post works at a poor default.";
             int headcount = r.Filled + (d == StaffDepartment.Coaching ? 1 : 0);
-            var brush = new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(team));
+            var accent = ThemeService.AccentFor(team);
+            var brush = new Avalonia.Media.SolidColorBrush(accent);
+            var ink = new Avalonia.Media.SolidColorBrush(ThemeService.ReadableOn(accent, Avalonia.Media.Colors.White));
             string leagueName = s.ContextOf(team).Name;
             var bars = StaffDepartments.Compare(team, league, d).Select(c =>
             {
                 string role = Staff.RoleName(c.Role, college);
                 string tip = $"{role}: {StaffCards.KeyName(c.Role)} {c.Mine} of 20" + (c.Mine == 0 ? " (empty post)" : "")
                     + (c.High is { } hi ? $"\nLeague high {hi} ({c.HighClub}) · low {c.Low} ({c.LowClub})" : "");
-                return new DeptBar(c.Short, c.Mine, c.High ?? -1, c.Low ?? -1, brush, tip);
+                return new DeptBar(c.Short, c.Mine, c.High ?? -1, c.Low ?? -1, BarFill, tip);
             }).ToList();
             string note, rank = "";
             if (r.LeagueBest is { } best && r.LeagueAverage is { } avg)
@@ -144,12 +149,15 @@ public sealed partial class StaffViewModel
                 rank = $"{Ordinal(r.Rank)}/{r.Of}";
             }
             else note = college ? "Other programs aren't rated staff by staff, so there's no league chart." : "Other clubs in this league aren't rated staff by staff, so there's no league chart.";
-            panels.Add(new DepartmentPanel(Name(d, college), AboutOf(d, college), $"{headcount} staff", bossLine, empty == 0, people, posts, bars, note, rank) { HeaderBrush = brush, ChartTip = chartTip });
+            panels.Add(new DepartmentPanel(Name(d, college), AboutOf(d, college), $"{headcount} staff", bossLine, empty == 0, people, posts, bars, note, rank) { HeaderBrush = brush, HeaderInk = ink, ChartTip = chartTip });
         }
         Departments = panels;
         OverviewNote = $"Each bar is a post's key rating, out of 20: yellow marks the league's highest, purple its lowest. Staff wages {PlayerViewModel.Money(team.Staff.Sum(x => x.Salary))} a season ({PayrollNote}).";
         Duties = DutiesFor();
     }
+
+    /// <summary>Review (run 301): one slate fill for every bar, so the yellow and purple ticks show on any club's colours.</summary>
+    public static readonly Avalonia.Media.IBrush BarFill = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E8BAA"));
 
     /// <summary>Run 301: FM's footer buttons under the Overview ("Staff Search ›", "Responsibilities ›").</summary>
     [RelayCommand] private void OpenSearch() => Tab = SearchTab;

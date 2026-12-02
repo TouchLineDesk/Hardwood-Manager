@@ -38,7 +38,7 @@ public sealed class TeamCompareBar : Control
     public override void Render(DrawingContext context)
     {
         double w = Bounds.Width, h = Bounds.Height;
-        if (w <= 0 || h <= 0) return;
+        if (w < 4 || h <= 0) return;   // review: Math.Clamp below needs room for a tick
         double barH = Math.Min(10, h - 4), y = (h - barH) / 2;
         context.DrawRectangle(Track, null, new Rect(0, y, w, barH), 2, 2);
         double fill = TickX(Value, Maximum, w);

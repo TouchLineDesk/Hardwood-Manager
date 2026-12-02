@@ -40,7 +40,7 @@
                   <Border Classes="panel" Margin="0,0,10,10" Padding="0">
                     <StackPanel Spacing="8">
                       <Border Background="{Binding HeaderBrush}" CornerRadius="6,6,0,0" Padding="12,5" ToolTip.Tip="{Binding About}">
-                        <TextBlock Text="{Binding Header, StringFormat='{}{0} ›'}" Foreground="White" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Header, StringFormat='{}{0} ›'}" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
                       </Border>
                       <StackPanel Spacing="8" Margin="12,0,12,10">
                         <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">

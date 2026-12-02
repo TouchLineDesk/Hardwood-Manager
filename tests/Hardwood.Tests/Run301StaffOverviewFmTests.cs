@@ -130,6 +130,21 @@ public class Run301StaffOverviewFmTests
     }
 
     [Fact]
+    public void Every_nba_clubs_header_is_readable_and_the_ticks_show_on_the_bars()
+    {
+        // Review (run 301): the header is the club's accent, and gold/yellow accents (Golden State, the Lakers, Indiana …)
+        // made white text vanish; the bars wore the accent too, hiding the yellow "highest" tick.
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
+        foreach (var t in probe.Teams)
+        {
+            var accent = ThemeService.AccentFor(t);
+            Assert.True(ThemeService.Contrast(ThemeService.ReadableOn(accent, Avalonia.Media.Colors.White), accent) >= 3, t.FullName);
+        }
+        var fill = ((Avalonia.Media.ISolidColorBrush)StaffViewModel.BarFill).Color;
+        Assert.True(ThemeService.Contrast(((Avalonia.Media.ISolidColorBrush)TeamCompareBar.HighBrush).Color, fill) >= 1.8);
+    }
+
+    [Fact]
     public void A_college_staff_has_no_league_ticks()
     {
         var s = Run282RecruitOutlookTests.Miami();
