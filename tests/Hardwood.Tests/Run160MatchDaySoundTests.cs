@@ -125,20 +125,21 @@ public class Run160MatchDaySoundTests
         var court = Reactions.Court(jumper);
         _out.WriteLine(string.Join(", ", court.Select(q => $"{q.T:0.00} {q.Kind} {q.Pan:+0.00;-0.00}")));
         Assert.Contains(court, q => q.Kind == Cue.Bounce);
-        Assert.InRange(court.Count(q => q.Kind == Cue.Bounce), 1, 12);
+        // Run 293 (A1): the dribble runs the whole time the ball is carried, and a loose ball bounces too.
+        Assert.InRange(court.Count(q => q.Kind == Cue.Bounce), 1, 40);
         var swish = Assert.Single(court, q => q.Kind == Cue.Swish);
         var shot = jumper.Moments.Single(m => m.E.Kind == PlayKind.Shot);
         Assert.Equal(shot.T, swish.T, 6);
         var rim = jumper.Ball.Last(b => b.Mode == BallMode.Shot).Dest;
         Assert.Equal(Math.Sign(rim.X - 47), Math.Sign(swish.Pan));
         Assert.DoesNotContain(court, q => q.Kind is Cue.Drumline or Cue.Brass);
-        // Every dribble is while the ball is held, at the carrier's side of the floor.
+        // Every bounce is while the ball is held (a dribble) or loose (run 293: nobody has it, so it bounces on the floor).
         foreach (var q in court.Where(q => q.Kind == Cue.Bounce))
-            Assert.Contains(jumper.Ball, b => b.Mode == BallMode.Held && b.T0 <= q.T && q.T <= b.T1);
+            Assert.Contains(jumper.Ball, b => b.Mode is BallMode.Held or BallMode.Loose && b.T0 <= q.T && q.T <= b.T1);
 
         // A miss: the rim or the glass, never the net.
         var miss = Reactions.Court(Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, hf[1], null, ShotZone.LongMid, false, 10, 10) }));
-        Assert.Contains(miss, q => q.Kind is Cue.Rim or Cue.Backboard);
+        Assert.Contains(miss, q => q.Kind is Cue.Rim or Cue.Backboard or Cue.BackIron);
         Assert.DoesNotContain(miss, q => q.Kind is Cue.Swish or Cue.Finish or Cue.Slam);
 
         // A home dunk: the backboard slam and the brass; the crowd erupts and the students join in.

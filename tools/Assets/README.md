@@ -55,6 +55,18 @@ indoors. The beds are normalised to −26 and −20 dBFS RMS, the cheers to −1
 | `court-rim-1..2`, `court-backboard-2` | misses |
 | `band-drumline-1..2`, `band-brass-stab-1` | before the tip and at each break; after a home dunk or late lead change |
 
+**Run 293 (match day A1, the court's own sounds):** no new files. The same clips are placed from the game itself
+(`Reactions.Court`): the dribble runs under the handler the whole time he has the ball, its tempo from his speed;
+a ball nobody has (after a make, a long loose ball) bounces on the floor; squeaks come from the drawn paths (a hard stop
+or a sharp cut) and from bodies landing on a rebound; each shot's sound is read from the engine's result: a make always
+ends in the net (`court-swish-1`, the glass finish or the slam), now and then after a touch of the rim (`court-rim-*`
+played lighter and higher, `RimIn`) or the glass on a mid-range bank; a miss never sounds the net (the rim out; the back
+iron, `court-rim-*` heavier and lower, on a long one; the glass on a short one). The way in or out is a presentation pick
+(a hash of the game's seed, the possession and the moment), never the engine's random stream. The referee has four
+code-made whistles (`Synth.Whistles`: a long trill, a sharp blast, a lower trill and a double tweet), played in turn.
+Not done: an airball (the engine has no such result; the students' "AIR-BALL" waits for A2 with the ball drawn short),
+and new Splice clips (the private audio repo isn't reachable from the scheduled runs).
+
 ## Looked at and not used
 
 - ambientCG WoodFloor068/069/070: parquet (basket weave), not court strips.

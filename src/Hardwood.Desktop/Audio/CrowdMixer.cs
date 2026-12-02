@@ -82,7 +82,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         _shots[Cue.FanWhistle] = Own("crowd-fan-whistle.ogg");
         // Boos: the pack's four; until it's here, the bed swells (run 157).
         _shots[Cue.Boo] = Either(Pack(7.5, Numbered("crowd-boo", 4)), Own(Numbered("crowd-boo", 4)));
-        _shots[Cue.Whistle] = new[] { Synth.Whistle() };
+        // Run 293 (A1): four referees' whistles in turn (a long trill, a sharp blast, a lower one, a double tweet).
+        _shots[Cue.Whistle] = Synth.Whistles();
         _shots[Cue.Buzzer] = new[] { Synth.Buzzer() };
         // The court and the band (run 160): only from the pack, never faked in code (Danny's note).
         _shots[Cue.Bounce] = Pack(1, "court-bounce-1.ogg");
@@ -92,6 +93,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         _shots[Cue.Rim] = Pack(2.5, Numbered("court-rim", 2));
         _shots[Cue.Backboard] = Pack(2.5, "court-backboard-2.ogg");
         _shots[Cue.Slam] = Pack(2, "court-backboard-1.ogg");
+        // Run 293 (A1): the rim's own clips, played lighter and higher (in off the rim) or heavier and lower (back iron).
+        _shots[Cue.RimIn] = _shots[Cue.Rim];
+        _shots[Cue.BackIron] = _shots[Cue.Rim];
         _shots[Cue.Drumline] = Pack(10, Numbered("band-drumline", 2));
         _shots[Cue.Brass] = Pack(1, "band-brass-stab-1.ogg");
         _shots[Cue.FightSong] = Array.Empty<float[]>();
@@ -175,6 +179,7 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             // keeps its tuning; the referee's whistle and the buzzer are always the same.
             double rate = 1, vary = 1;
             if (Varies(cue)) { int k = _variant++; rate = VaryRate(k); vary = VaryGain(k); }
+            rate *= BaseRate(cue);
             g *= (float)vary;
             // At most 8 sounds at once; the oldest court sound gives way first (review: a run of dribbles mustn't cut the
             // eruption or the band), else the oldest.
@@ -183,12 +188,20 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             _voices.Add(new Voice(clip, g, pan, rate, crowd ? FadeIn : 0)
             {
                 Band = cue is Cue.FightSong or Cue.FightHit,
-                Court = cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam,
+                Court = IsCourt(cue),
                 Crowd = crowd,
                 Strength = strength,
             });
         }
     }
+
+    /// <summary>The court's own sounds (run 160; run 293 adds the rim-in and the back iron).</summary>
+    public static bool IsCourt(Cue cue) => cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam
+        or Cue.RimIn or Cue.BackIron;
+
+    /// <summary>Run 293 (A1): a sound played from another's clip at its own pitch: in off the rim is lighter and higher,
+    /// the back iron heavier and lower.</summary>
+    public static double BaseRate(Cue cue) => cue switch { Cue.RimIn => 1.18, Cue.BackIron => 0.8, _ => 1 };
 
     /// <summary>The crowd's main reactions (run 281): one at a time. The students' chant (it answers the eruption) and a
     /// lone fan's whistle are layers on top, not the crowd's voice.</summary>
@@ -253,6 +266,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         Cue.Bounce => 0.32,
         Cue.Squeak => 0.4,
         Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam => 0.5,
+        Cue.RimIn => 0.35,
+        Cue.BackIron => 0.6,
         Cue.Drumline or Cue.Brass => 0.6,
         Cue.FightSong or Cue.FightHit => 0.55,
         _ => 0.65,

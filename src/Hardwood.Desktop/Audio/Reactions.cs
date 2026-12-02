@@ -47,6 +47,10 @@ public enum Cue
     Backboard,
     /// <summary>A dunk: the backboard slam.</summary>
     Slam,
+    /// <summary>Run 293 (A1): a make that touches the rim on the way in (the rim's clip, lighter and higher, just before the net).</summary>
+    RimIn,
+    /// <summary>Run 293 (A1): a long miss off the back of the rim (the rim's clip, heavier and lower).</summary>
+    BackIron,
     // The band (run 160; pack only).
     /// <summary>The drumline's cadence at a dead ball: before the tip and at each period's end.</summary>
     Drumline,
@@ -175,28 +179,23 @@ public static class Reactions
     }
 
     /// <summary>The court's sounds and the band for one possession (run 160; Danny's note: "zero basketball court noises …
-    /// where is the big college band"). Pure: read from the choreography's ball, actions and moments, panned to where the
-    /// play is. Nothing here touches the engine or its random stream. The players' shouts wait for a file (none in the
-    /// pack), and the fight songs come in their own runs.</summary>
+    /// where is the big college band"). Pure: read from the choreography's ball, paths and moments, panned to where the
+    /// play is. Nothing here touches the engine or its random stream. Run 293 (A1, Danny's Dec 2 note: "the ball hittign the
+    /// rim like you hear in those real march madness broadcasts"): the dribble runs under the handler the whole time he has
+    /// it, its tempo from his speed; squeaks come from the drawn paths (a hard stop or a sharp cut); each shot's sound is
+    /// read from the engine's result (made, missed, blocked, the zone), with the way it goes in or out a presentation pick
+    /// from the game's seed and the possession (never a new engine draw).</summary>
     /// <param name="band">K44 (run 216): only a college game has a band. The pros and national teams get the court's
     /// sounds with no fight song, drumline or brass (a pro PA or a FIBA horn waits for files).</param>
     public static List<SoundCue> Court(Choreography c, bool band = true)
     {
         var cues = new List<SoundCue>();
         var input = c.Input;
-        static double Pan(double x) => Math.Clamp((x - 47) / 47.0, -1, 1) * 0.8;
         // Before the tip: the home band's fight song (run 161; the drumline when there's no band).
         if (band && input.Index == 0) cues.Add(new SoundCue(0.1, Cue.FightSong, 0.8));
-        // Dribbles while the ball is carried, at the carrier (at most 8 a possession). Run 281 (Danny: "the sounds dont
-        // really mesh well"): a hand's rhythm, not a metronome: the gap drifts between 0.36 and 0.48 s and every other
-        // bounce is softer, from the possession's own index (no random stream).
-        int bounces = 0;
-        foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow && b.T1 - b.T0 >= 0.5))
-            for (double t = b.T0 + 0.25; t < b.T1 - 0.1 && bounces < MaxBounces; t += DribbleGap(input.Index, bounces), bounces++)
-                cues.Add(new SoundCue(t, Cue.Bounce, bounces % 2 == 0 ? 0.8 : 0.62, Pan(c.PositionOf(b.Holder, t).X)));
-        // Squeaks on cuts, drives and closeouts (at most 4).
-        foreach (var a in c.Actions.Where(a => a.Tag is "cut" or "drive" or "attack-paint" or "hedge" or "switch" && a.Slot >= 0).OrderBy(a => a.T).Take(4))
-            cues.Add(new SoundCue(a.T + 0.1, Cue.Squeak, 0.7, Pan(c.PositionOf(a.Slot, a.T + 0.1).X)));
+        Dribbles(c, cues);
+        LooseBounces(c, cues);
+        Squeaks(c, cues);
         // The rim, the glass and the net where the shot lands.
         double RimX(double t) => c.Ball.LastOrDefault(b => b.Mode == BallMode.Shot && Math.Abs(b.T1 - t) < 0.05)?.Dest.X ?? 47;
         int home = input.StartHomeScore, away = input.StartAwayScore;
@@ -210,20 +209,24 @@ public static class Reactions
                 case PlayKind.Shot when !e.Blocked:
                 {
                     double pan = Pan(RimX(t));
+                    ShotSound(e, Pick(input, i), t, pan, cues);
                     if (e.Made)
                     {
                         bool dunk = Choreography.IsDunk(e);
-                        cues.Add(new SoundCue(t, dunk ? Cue.Slam : e.Zone == ShotZone.Rim ? Cue.Finish : Cue.Swish, 1.0, pan));
                         bool leadChange = e.Period >= input.Periods && hBefore <= aBefore && home > away;
                         // The brass after a home dunk or a late lead change (not in a blowout).
                         if (band && e.Home && (dunk || leadChange) && aBefore - hBefore < BlowoutDeficit) cues.Add(new SoundCue(t + 0.5, Cue.Brass, 0.7));
                     }
-                    else cues.Add(new SoundCue(t, (input.Index + i) % 3 == 0 && e.Zone != ShotZone.Rim ? Cue.Backboard : Cue.Rim, 0.9, pan));
                     break;
                 }
                 case PlayKind.FreeThrow:
-                    cues.Add(new SoundCue(t, e.Made ? Cue.Swish : Cue.Rim, 0.7, Pan(RimX(t))));
+                {
+                    // A free throw: mostly the net; one in five rattles in; a miss off the front or the back of the rim.
+                    double pan = Pan(RimX(t)), u = Pick(input, i);
+                    if (e.Made) { if (u < 0.2) cues.Add(new SoundCue(t - RimInLead, Cue.RimIn, 0.5, pan)); cues.Add(new SoundCue(t, Cue.Swish, 0.7, pan)); }
+                    else cues.Add(new SoundCue(t, u < 0.4 ? Cue.BackIron : Cue.Rim, 0.7, pan));
                     break;
+                }
                 case PlayKind.PeriodEnd when band:
                 {
                     // The band strikes up at the break (after the buzzer and the applause): the fight song at halftime and
@@ -239,11 +242,151 @@ public static class Reactions
         return cues.OrderBy(q => q.T).ToList();
     }
 
-    /// <summary>At most this many dribbles a possession (run 281: 12 → 8; the crowd covers the rest).</summary>
-    public const int MaxBounces = 8;
+    private static double Pan(double x) => Math.Clamp((x - 47) / 47.0, -1, 1) * 0.8;
 
-    /// <summary>The gap after the k-th dribble of a possession (run 281): 0.36–0.48 s in five steps.</summary>
-    public static double DribbleGap(int possession, int k) => 0.36 + 0.03 * ((possession * 3 + k * 2) % 5);
+    /// <summary>Run 293 (A1): a make's touch on the rim (or the glass) comes this long before the net.</summary>
+    public const double RimInLead = 0.12;
+
+    /// <summary>
+    /// Run 293 (A1): the sound of one unblocked shot, from the engine's result. A make always ends in the net at the
+    /// moment it lands (a dunk's slam, a layup off the glass or through, a jumper's swish, now and then after the rim or a
+    /// bank); a miss never sounds the net (the rim out, the back iron on a long one, the glass on a short one). <paramref name="u"/>
+    /// is the presentation pick in [0, 1).
+    /// </summary>
+    public static void ShotSound(PlayEvent e, double u, double t, double pan, List<SoundCue> cues)
+    {
+        bool three = e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree;
+        bool mid = e.Zone is ShotZone.ShortMid or ShotZone.LongMid;
+        if (e.Made)
+        {
+            if (Choreography.IsDunk(e)) { cues.Add(new SoundCue(t, Cue.Slam, 1.0, pan)); return; }
+            if (e.Zone == ShotZone.Rim) { cues.Add(new SoundCue(t, u < 0.55 ? Cue.Finish : Cue.Swish, u < 0.55 ? 1.0 : 0.8, pan)); return; }
+            // A jumper: clean (most), in off the rim, or (from mid-range) off the glass.
+            if (mid && u >= 0.85) cues.Add(new SoundCue(t - RimInLead, Cue.Backboard, 0.55, pan));
+            else if (u >= (three ? 0.75 : 0.65)) cues.Add(new SoundCue(t - RimInLead, Cue.RimIn, 0.6, pan));
+            cues.Add(new SoundCue(t, Cue.Swish, 1.0, pan));
+            return;
+        }
+        if (e.Zone == ShotZone.Rim)
+        {
+            // A missed layup: off the glass and out, or rolled off the rim.
+            if (u < 0.5) { cues.Add(new SoundCue(t, Cue.Backboard, 0.9, pan)); cues.Add(new SoundCue(t + 0.15, Cue.Rim, 0.55, pan)); }
+            else cues.Add(new SoundCue(t, Cue.Rim, 0.9, pan));
+            return;
+        }
+        if (three) { cues.Add(new SoundCue(t, u < 0.4 ? Cue.BackIron : Cue.Rim, 0.95, pan)); return; }
+        cues.Add(new SoundCue(t, u < 0.25 ? Cue.Backboard : u < 0.5 ? Cue.BackIron : Cue.Rim, 0.9, pan));
+    }
+
+    /// <summary>Run 293 (A1): the presentation pick for the possession's <paramref name="moment"/>-th moment, in [0, 1): a
+    /// hash of the game's seed, the possession and the moment (never the engine's random stream).</summary>
+    public static double Pick(PossessionInput input, int moment)
+    {
+        ulong z = input.Seed ^ 0x9E3779B97F4A7C15UL * (ulong)(input.Index + 1) ^ 0xBF58476D1CE4E5B9UL * (ulong)(moment + 7);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        z ^= z >> 31;
+        return (z >> 11) * (1.0 / (1UL << 53));
+    }
+
+    /// <summary>The first <see cref="LoudBounces"/> dribbles of a possession play at full strength; later ones softer (run
+    /// 281 kept 8 and dropped the rest; run 293 keeps the rhythm going under the crowd instead).</summary>
+    public const int LoudBounces = 8;
+
+    /// <summary>
+    /// Run 293 (A1): the dribble under the handler, the whole time he has the ball on the floor: a hand's rhythm whose gap
+    /// follows his speed (about 0.55 s standing, 0.32 s at a sprint) and drifts a little by the possession's index, every
+    /// other bounce softer. No dribble while a man is out of bounds (an inbound), at the line, or holding it for a
+    /// moment (a rebound before the outlet, a catch and shoot).
+    /// </summary>
+    private static void Dribbles(Choreography c, List<SoundCue> cues)
+    {
+        int bounces = 0;
+        foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow && b.T1 - b.T0 >= MinDribbleHold))
+            for (double t = b.T0 + 0.2; t < b.T1 - 0.1; bounces++)
+            {
+                var at = c.PositionOf(b.Holder, t);
+                if (at.X > 1.5 && at.X < 92.5 && at.Y > 1 && at.Y < 49)
+                {
+                    double gain = (bounces % 2 == 0 ? 0.8 : 0.62) * (bounces < LoudBounces ? 1 : 0.7);
+                    cues.Add(new SoundCue(t, Cue.Bounce, gain, Pan(at.X)));
+                }
+                var (vx, vy) = c.VelocityOf(b.Holder, t);
+                t += DribbleGap(c.Input.Index, bounces, Math.Sqrt(vx * vx + vy * vy));
+            }
+    }
+
+    /// <summary>
+    /// Run 293 (A1): a ball nobody has bounces on the floor: after a make it drops through and bounces away under the
+    /// basket until it's picked up for the inbound; a long loose ball bounces as it's chased. The bounces come quicker and
+    /// softer each time, from where the ball is.
+    /// </summary>
+    private static void LooseBounces(Choreography c, List<SoundCue> cues)
+    {
+        foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Loose && b.T1 - b.T0 >= 0.8))
+        {
+            double t = b.T0 + 0.35, gap = 0.5, gain = 0.7;
+            for (int k = 0; k < 6 && t < b.T1 - 0.1; k++, t += gap, gap *= 0.82, gain *= 0.72)
+            {
+                double u = (t - b.T0) / (b.T1 - b.T0);
+                cues.Add(new SoundCue(t, Cue.Bounce, gain, Pan(Spot.Lerp(b.From, b.Dest, u).X)));
+            }
+        }
+    }
+
+    /// <summary>A hold shorter than this (s) is a catch, not a dribble (run 293; run 160's was 0.5).</summary>
+    public const double MinDribbleHold = 0.45;
+
+    /// <summary>
+    /// Run 293 (A1): sneaker squeaks where a drawn man plants: a hard stop (from 11+ ft/s to under 5 within 0.3 s) or a
+    /// sharp cut (55°+ at 9+ ft/s). The strongest few, at least <see cref="SqueakSpacing"/> s apart, at most
+    /// <see cref="MaxSqueaks"/> a possession; the cuts, drives and closeouts the play names fill in where the paths have none.
+    /// </summary>
+    private static void Squeaks(Choreography c, List<SoundCue> cues)
+    {
+        var found = new List<(double T, double Strength, int Slot)>();
+        double len = c.Length;
+        for (int s = 0; s < 10; s++)
+            for (double t = 0.3; t < len - 0.2; t += 0.1)
+            {
+                var (ax, ay) = c.VelocityOf(s, t - 0.15);
+                var (bx, by) = c.VelocityOf(s, t + 0.15);
+                double sa = Math.Sqrt(ax * ax + ay * ay), sb = Math.Sqrt(bx * bx + by * by);
+                if (sa >= 11 && sb < 5) { found.Add((t, sa - sb, s)); continue; }
+                if (sa >= 9 && sb >= 9)
+                {
+                    double cos = (ax * bx + ay * by) / (sa * sb);
+                    if (cos <= Math.Cos(55 * Math.PI / 180)) found.Add((t, Math.Min(sa, sb) * (1 - cos), s));
+                }
+            }
+        foreach (var a in c.Actions.Where(a => a.Tag is "cut" or "drive" or "attack-paint" or "hedge" or "switch" && a.Slot >= 0))
+            found.Add((a.T + 0.1, 0.5, a.Slot));
+        // The bodies landing on a rebound (the strongest squeak of a trip).
+        foreach (var (t, e) in c.Moments.Where(m => m.E.Kind is PlayKind.OffensiveRebound or PlayKind.DefensiveRebound))
+            if (Array.IndexOf(c.Players, e.Actor) is var slot and >= 0) found.Add((t + 0.05, 30, slot));
+        var kept = new List<(double T, double Strength, int Slot)>();
+        foreach (var f in found.OrderByDescending(f => f.Strength))
+        {
+            if (kept.Count >= MaxSqueaks) break;
+            if (kept.Any(k => Math.Abs(k.T - f.T) < SqueakSpacing)) continue;
+            kept.Add(f);
+        }
+        foreach (var k in kept)
+            cues.Add(new SoundCue(k.T, Cue.Squeak, Math.Clamp(0.45 + k.Strength / 40, 0.45, 0.8), Pan(c.PositionOf(k.Slot, k.T).X)));
+    }
+
+    /// <summary>Squeaks at least this far apart (s), so a hard stop by two men at once is one sound.</summary>
+    public const double SqueakSpacing = 0.6;
+    /// <summary>At most this many squeaks a possession.</summary>
+    public const int MaxSqueaks = 6;
+
+    /// <summary>The gap after the k-th dribble of a possession (run 281: 0.36–0.48 s in five steps; run 293: from the
+    /// handler's speed, 0.55 s standing to 0.32 s at 20+ ft/s, with the same small drift).</summary>
+    public static double DribbleGap(int possession, int k, double speed = 8)
+    {
+        double basis = 0.55 - 0.0115 * Math.Clamp(speed, 0, 20);
+        return basis + 0.03 * (((possession * 3 + k * 2) % 5) - 2);
+    }
 
     /// <summary>
     /// The band's hit (run 161, fight songs plan): after a home run of 8-0 or more, the song's last strain at the next dead
