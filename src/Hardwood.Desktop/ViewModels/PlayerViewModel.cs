@@ -216,7 +216,7 @@ public sealed partial class PlayerViewModel : PageViewModel
             new("Height", PlayerRow.FormatHeight(p.HeightCm), $"{p.HeightCm} cm · {p.WingspanCm} span · {p.WeightKg} kg"),
             new("Ability", Scouting.Ability(p, k).ToString(), k >= 0.999 ? $"overall {p.Overall:F1}" : $"scouted {k * 100:F0}%", "team"),
             s.CollegePotentialOf(p) is { } range
-                ? new("Potential", range.ToString(), p.TeamId == s.HumanTeam.Id ? "your staff's read: it narrows each year he's with you" : "your scouts' read: a range until he turns pro", "team")
+                ? new("Potential", range.ToString(), range.ToString() == (s.CollegeAbilityOf(p) ?? Scouting.Ability(p, k)).ToString() ? "at his peak" : "", "team")
                 : new("Potential", Scouting.Potential(p, k).ToString(), Scouting.Potential(p, k).ToString() == Scouting.Ability(p, k).ToString() ? "at his peak" : "", "team"),
         };
         if (p.Contract is { } c)
@@ -278,6 +278,6 @@ public sealed partial class PlayerViewModel : PageViewModel
     /// season's, so the player page's card and its Class chip agree.</summary>
     public static Hardwood.Core.College.ClassYear? ShownClass(GameSession s, Player p) => NextSeasonClass(s, p) ?? s.ClassYearOf(p);
 
-    /// <summary>CP3 (run 132): a college player's or recruit's potential is a range; a pro's stays exact (#119).</summary>
+    /// <summary>A player's potential: one exact number for everyone (run 289, Danny's "no ranges on pa").</summary>
     internal static string PotentialText(GameSession s, Player p, double k) => s.CollegePotentialOf(p)?.ToString() ?? Scouting.Potential(p, k).ToString();
 }

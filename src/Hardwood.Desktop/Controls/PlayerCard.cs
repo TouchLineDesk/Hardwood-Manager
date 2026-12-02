@@ -189,7 +189,7 @@ public sealed class PlayerCard : Control
 
         // Danny's Dec 1 play-test note (run 275): the card says both numbers plainly. The CA badge (top left) carries his
         // current ability and a "CA" label; the PA badge under it his potential, in the metal his potential would reach.
-        // A college player's potential is your scouts' range ("75-93"), as on the Roster table (CP3); everything else is exact (#119).
+        // Both numbers are exact (#119; a college player's PA since run 289).
         var (caR, paR) = Numbers(p, Knowledge);
         double bw = small ? 34 : Math.Max(40, w * 0.2), bh = small ? 34 : bw * 1.12;
         var badge = new Rect(x0 + 7, y0 + 7, bw, bh);
@@ -259,7 +259,7 @@ public sealed class PlayerCard : Control
     }
 
     /// <summary>Run 275: the card's two numbers as the Roster table shows them: the exact current ability (#119), and the
-    /// potential, a college player's scouting range from the session (<see cref="CollegePotential"/>, CP3) else exact.</summary>
+    /// potential, a college player's from the session (<see cref="CollegePotential"/>, CP3) else exact.</summary>
     public static (Scouting.Range Ca, Scouting.Range Pa) Numbers(Player p, double knowledge)
     {
         var ca = Scouting.Ability(p, knowledge);

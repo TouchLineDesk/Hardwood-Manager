@@ -28,7 +28,7 @@ public sealed record ProRecord(int Pros, int TopLeague, int AllStars, int Awards
 /// </summary>
 public sealed partial class GameSession
 {
-    /// <summary>A college player's or high-school recruit's potential as you see it (a range); null for anyone else,
+    /// <summary>A college player's or high-school recruit's potential (exact since run 289); null for anyone else,
     /// whose potential stays exact (#119).</summary>
     public Scouting.Range? CollegePotentialOf(Player p) =>
         CollegeKnowledgeOf(p) is { } k ? Scouting.CollegePotential(p, k) : null;

@@ -465,7 +465,7 @@ public static class Assistant
         "The board judges the season against the goal they set, not the table. Know the target.",
         "Depth matters in the playoffs: injuries pile up, and an eight-man rotation needs eight real players.",
         "Pace up when you have the athletes and the depth; slow down to hide a short bench.",
-        "Scouts' ranges narrow as they watch a player more. Don't pay for potential you can't see yet.",
+        "Scouts' ranges on attributes narrow as they watch a player more. Don't pay for skills you can't see yet.",
     };
 
     /// <summary>College coaching in a sentence each (C2): no money, four-year players, March Madness.</summary>
@@ -513,7 +513,7 @@ public static class Assistant
                     "Glance at the board meter and next opponent, then play on. Next game skips quiet days."),
         ["Inbox"] = ("Messages from the board, your staff, players and the league. Most are news; the coloured ones need a decision.",
                      "Skim for injuries, offers and board warnings; the rest is colour."),
-        ["Roster"] = ("Everyone on the team. CA is current ability, PA potential (a range when your scouts aren't sure). Click a player for his full page: attributes, contract, history.",
+        ["Roster"] = ("Everyone on the team. CA is current ability, PA potential. Click a player for his full page: attributes, contract, history.",
                       "Sort by CA to see the real pecking order; watch contract years for who to extend or sell."),
         ["Rotation"] = ("Who starts and how many minutes each player plays. Leave it on automatic to let your assistant choose, or set it yourself. About 240 minutes are shared between the players each game.",
                         "Starters around 30-34 minutes, an 8-9 man rotation, and real minutes for prospects you want to grow."),
