@@ -173,7 +173,7 @@ public sealed partial class GameSession
         if (!Delegated.Training || !Employed) return;
         var t = HumanTeam;
         int hurt = t.Roster.Count(p => p.IsHurt(Today));
-        t.Training.Intensity = hurt >= 3 ? 35 : hurt == 2 ? 45 : 60;
+        t.Training.SetIntensity(hurt >= 3 ? 35 : hurt == 2 ? 45 : 60);   // run 287: his ready week for that intensity
         int changed = 0;
         foreach (var p in t.Roster)
         {

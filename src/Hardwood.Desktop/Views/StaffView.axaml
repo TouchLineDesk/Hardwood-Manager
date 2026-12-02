@@ -11,6 +11,10 @@
       <Setter Property="MinHeight" Value="40"/>
       <Setter Property="Padding" Value="10,0"/>
     </Style>
+    <!-- Run 287 (S2): the picked session on the palette wears a white outline. -->
+    <Style Selector="ItemsControl#SessionPalette Button.picked">
+      <Setter Property="BorderThickness" Value="2"/>
+    </Style>
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Spacing="10">
@@ -311,6 +315,70 @@
         <TabItem Header="Training">
           <StackPanel Spacing="10">
           <TextBlock Text="{Binding TrainingNote}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding HasTrainingNote}"/>
+          <!-- Run 287 (Danny's `-staff-training`, S2): the weekly practice calendar, FM21's Training Calendar in basketball words. -->
+          <Border Classes="panel" Name="PracticeWeek" IsEnabled="{Binding TrainingManual}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Practice week" Classes="h2" Margin="0"/>
+                <Button Grid.Column="1" Content="Use the ready week" Command="{Binding ResetWeekCommand}" IsVisible="{Binding WeekIsYours}"
+                        ToolTip.Tip="Go back to the ready week for this intensity (moving the slider does the same)"/>
+              </Grid>
+              <TextBlock Text="{Binding WeekHelp}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+              <ItemsControl Name="SessionPalette" ItemsSource="{Binding SessionChoices}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SessionChoice">
+                    <Button Command="{Binding Owner.PickSessionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Margin="0,0,6,6" Padding="8,3"
+                            Background="{Binding Fill}" BorderBrush="White" BorderThickness="0" Classes.picked="{Binding Picked}">
+                      <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <!-- Run 287: the grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                <StackPanel Width="700" Spacing="4">
+                <Grid ColumnDefinitions="78,*">
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding WeekDays}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:WeekDay">
+                        <StackPanel Margin="2,0" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Date}" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Load}" Foreground="{Binding LoadBrush}" FontSize="11" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+                <Grid ColumnDefinitions="78,*">
+                  <UniformGrid Rows="3" Columns="1">
+                    <TextBlock Text="Morning" Classes="muted" VerticalAlignment="Center"/>
+                    <TextBlock Text="Afternoon" Classes="muted" VerticalAlignment="Center"/>
+                    <TextBlock Text="Evening" Classes="muted" VerticalAlignment="Center"/>
+                  </UniformGrid>
+                  <ItemsControl Grid.Column="1" Name="WeekGrid" ItemsSource="{Binding WeekCells}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:WeekCell">
+                        <Button Command="{Binding Owner.PaintCommand}" CommandParameter="{Binding}" IsHitTestVisible="{Binding Paintable}" ToolTip.Tip="{Binding Tip}"
+                                Background="{Binding Fill}" Margin="2" Padding="2,3" Height="46" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Sub}" Foreground="#DDE3EA" FontSize="10" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+                </StackPanel>
+              </Viewbox>
+              <TextBlock Text="{Binding WeekSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding WeekTilt}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding WeekTilt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
           <Border Classes="panel" IsEnabled="{Binding TrainingManual}">
                   <StackPanel>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Training intensity" FontWeight="SemiBold"/><TextBlock Grid.Column="1" Text="{Binding IntensityText}" Classes="muted"/></Grid>

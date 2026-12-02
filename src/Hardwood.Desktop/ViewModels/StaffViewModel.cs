@@ -199,7 +199,10 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Review (run 286): the Training tab's own words follow where training counts.</summary>
     public string IntensityHelp => StaffTrainsHere ? "Harder training grows players faster and wears them down; your strength coach decides how much it costs."
         : "Harder training wears players down; your strength coach decides how much it costs. In this league it doesn't change growth.";
-    public string FocusHelp => StaffTrainsHere
+    public string FocusHelp => Session.InCollege
+        // Run 287: college growth follows each player's path (CollegeWorld); a focus doesn't steer it, so don't say it does.
+        ? "Projected is where this summer's development is heading at his minutes (before luck); Staff is your program's share of it (your staff, facility and Development rating) against an average program. Focus is kept, but in college a player's growth follows his own path: what he works on doesn't steer it."
+        : StaffTrainsHere
         ? "Pick what each player works on. Focus tilts skill growth toward one area; young players with headroom benefit most. Projected is where this summer's development is heading at his minutes (before luck); Staff is your staff's share of it against average training."
         : "Projected is where this summer's development is heading at his minutes (before luck), at this league's standard; the Staff column is your practice facility's share of it. Focus is kept for when it counts.";
     public bool TrainingManual => !DelegateTraining;
@@ -231,10 +234,11 @@ public sealed partial class StaffViewModel : PageViewModel
     partial void OnIntensityChanged(double value)
     {
         if (_loading || !Session.Employed) return;   // H52 (run 84)
-        Session.HumanTeam.Training.Intensity = (int)value;
+        Session.HumanTeam.Training.SetIntensity((int)value);   // run 287 (S2): the calendar goes back to the ready week
         IntensityText = Describe((int)value);
         UpdateEffects();
         foreach (var r in Ours) r.Impact = ImpactOf(r.Staff);   // review: the cards' numbers move with the slider
+        FillWeek();
         Session.SaveNow();
     }
 
@@ -296,6 +300,7 @@ public sealed partial class StaffViewModel : PageViewModel
         IntensityText = Describe(team.Training.Intensity);
         UpdateEffects();
         FillOverview();
+        FillWeek();
         OnPropertyChanged(nameof(TrainingNote)); OnPropertyChanged(nameof(HasTrainingNote)); OnPropertyChanged(nameof(IntensityHelp)); OnPropertyChanged(nameof(FocusHelp));
         _loading = false;
     }

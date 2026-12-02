@@ -211,8 +211,9 @@ public sealed class SaveFile
                 ("$t", (object?)st.TeamId ?? DBNull.Value), ("$sal", st.Salary), ("$y", st.ContractYears));
         // Clubs abroad only matter once you've coached one (they have staff then).
         foreach (var t in clubs.Where(t => league.Teams.Contains(t) || t.Staff.Count > 0))
-            Exec(conn, "INSERT INTO training(team_id, intensity, focus) VALUES($t, $i, $f)",
-                ("$t", t.Id), ("$i", t.Training.Intensity), ("$f", string.Join(",", t.Training.Focus.Select(kv => $"{kv.Key}:{(int)kv.Value}"))));
+            Exec(conn, "INSERT INTO training(team_id, intensity, focus, week) VALUES($t, $i, $f, $w)",
+                ("$t", t.Id), ("$i", t.Training.Intensity), ("$f", string.Join(",", t.Training.Focus.Select(kv => $"{kv.Key}:{(int)kv.Value}"))),
+                ("$w", (object?)t.Training.Week ?? DBNull.Value));   // run 287 (S2): the practice week you set, or none
 
         foreach (var c in league.Careers.Values)
             Exec(conn, "INSERT INTO career(player_id, json) VALUES($p, $j)", ("$p", c.PlayerId), ("$j", ToJson(c)));
@@ -494,11 +495,13 @@ public sealed class SaveFile
         }
         using (var cmd = conn.CreateCommand())
         {
-            cmd.CommandText = "SELECT team_id, intensity, focus FROM training";
+            bool hasWeek = HasColumn(conn, "training", "week");   // run 287: an older save has no week column
+            cmd.CommandText = hasWeek ? "SELECT team_id, intensity, focus, week FROM training" : "SELECT team_id, intensity, focus, NULL FROM training";
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                var plan = new TrainingPlan { Intensity = r.GetInt32(1) };
+                // Run 287 (S2): an older save has no week: the calendar shows its intensity's ready week.
+                var plan = new TrainingPlan { Intensity = r.GetInt32(1), Week = r.IsDBNull(3) ? null : r.GetString(3) };
                 var f = r.GetString(2);
                 if (f.Length > 0) foreach (var kv in f.Split(',')) { var parts = kv.Split(':'); plan.Focus[int.Parse(parts[0])] = (AttrGroup)int.Parse(parts[1]); }
                 if (league.Teams.FirstOrDefault(t => t.Id == r.GetInt32(0)) is { } team) team.Training = plan;
@@ -590,7 +593,7 @@ public sealed class SaveFile
             CREATE TABLE IF NOT EXISTS season_history(season INTEGER PRIMARY KEY, champion_team_id INTEGER, runner_up_team_id INTEGER, mvp_player_id INTEGER, scoring_leader_player_id INTEGER, finals_mvp_player_id INTEGER, awards_json TEXT);
             CREATE TABLE IF NOT EXISTS career(player_id INTEGER PRIMARY KEY, json TEXT);
             CREATE TABLE IF NOT EXISTS staff(id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, birth_date TEXT, role INTEGER, coaching INTEGER, development INTEGER, fitness INTEGER, medical INTEGER, scouting INTEGER, reputation INTEGER, team_id INTEGER, salary INTEGER, years INTEGER);
-            CREATE TABLE IF NOT EXISTS training(team_id INTEGER PRIMARY KEY, intensity INTEGER, focus TEXT);
+            CREATE TABLE IF NOT EXISTS training(team_id INTEGER PRIMARY KEY, intensity INTEGER, focus TEXT, week TEXT);
             CREATE TABLE IF NOT EXISTS hall_of_fame(player_id INTEGER PRIMARY KEY, year INTEGER, score REAL);
             CREATE TABLE IF NOT EXISTS retired_number(team_id INTEGER, player_id INTEGER, PRIMARY KEY(team_id, player_id));
             CREATE TABLE IF NOT EXISTS season_record(season INTEGER, team_id INTEGER, wins INTEGER, losses INTEGER, PRIMARY KEY(season, team_id));
@@ -598,6 +601,19 @@ public sealed class SaveFile
                 points INTEGER, fgm INTEGER, fga INTEGER, tpm INTEGER, tpa INTEGER, ftm INTEGER, fta INTEGER, oreb INTEGER, dreb INTEGER,
                 ast INTEGER, stl INTEGER, blk INTEGER, tov INTEGER, pf INTEGER, plus_minus INTEGER, zones TEXT, PRIMARY KEY(player_id, season));
             """);
+        // Run 287 (S2): the weekly practice calendar, a nullable column read as "no week set" (the intensity's ready week). It is
+        // added here, on the write path, not in Migrate: a load must leave a save it refuses (a newer college format) untouched,
+        // and older saves load unchanged with no format bump (#1372).
+        if (!HasColumn(conn, "training", "week")) Exec(conn, "ALTER TABLE training ADD COLUMN week TEXT");
+    }
+
+    internal static bool HasColumn(SqliteConnection conn, string table, string column)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info({table})";
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) if (string.Equals(r.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     /// <summary>
