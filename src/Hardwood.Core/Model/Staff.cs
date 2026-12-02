@@ -126,6 +126,13 @@ public static class StaffEffects
 {
     private static Staff? Find(Team t, StaffRole role, Staff? without = null) => t.Staff.FirstOrDefault(s => s.Role == role && s != without);
 
+    /// <summary>Run 288 (S3): what the intensity adds to training quality (±2 at 0 and 100), read by <see cref="TrainingQuality"/>
+    /// and by the session card, so the card's numbers are the game's.</summary>
+    public static double IntensityQuality(int intensity) => (intensity - 50) / 50.0 * 2.0;
+
+    /// <summary>Run 288 (S3): the intensity's share of the injury risk (<see cref="InjuryRiskFactor"/>).</summary>
+    public static double IntensityRisk(int intensity) => 0.85 + intensity / 330.0;
+
     /// <summary>Training quality 1–20 fed into development (10 with no staff).</summary>
     /// <param name="without">Run 286 (Danny's `-staff-training` note): read the team as if this man's post were empty, so the
     /// Staff page can say what he changes from the same formula the game plays with.</param>
@@ -134,7 +141,7 @@ public static class StaffEffects
         var dev = Find(t, StaffRole.DevelopmentCoach, without);
         var asst = Find(t, StaffRole.AssistantCoach, without);
         double q = ((dev?.Development ?? 7) * 0.7 + (asst?.Coaching ?? 7) * 0.3);
-        return q + (t.Training.Intensity - 50) / 50.0 * 2.0 // intensity shifts it ±2
+        return q + IntensityQuality(t.Training.Intensity)  // intensity shifts it ±2
                + (t.Coach?.TrainingBonus ?? 0)                  // your Development rating (decision #70)
                + 0.4 * t.Money.Facilities.Practice.Edge;        // the practice facility against the league's (item M, #281)
     }
@@ -164,7 +171,7 @@ public static class StaffEffects
     {
         var sc = Find(t, StaffRole.StrengthCoach, without);
         double fit = sc?.Fitness ?? 7;
-        return (1.25 - fit / 20.0 * 0.5) * (0.85 + t.Training.Intensity / 330.0)
+        return (1.25 - fit / 20.0 * 0.5) * IntensityRisk(t.Training.Intensity)
                * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio, without)?.Is("Preventer") == true ? 0.96 : 1)
                * Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2); // sports science (item M, #281)
     }

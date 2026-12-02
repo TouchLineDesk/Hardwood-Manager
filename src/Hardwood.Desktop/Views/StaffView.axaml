@@ -340,6 +340,26 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Text="{Binding BrushLine}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
+              <!-- Run 288 (S3): the picked session's card: what it trains and what it costs, from the game's own formulas. -->
+              <Border Name="SessionCard" BorderBrush="{Binding CardFill}" BorderThickness="4,0,0,0" Padding="10,6" Background="#14FFFFFF" CornerRadius="3"
+                      IsVisible="{Binding HasCard}">
+                <StackPanel Spacing="3">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" FontSize="14"/>
+                    <TextBlock Text="{Binding CardKind}" Classes="muted" FontSize="12" VerticalAlignment="Bottom"/>
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding CardLines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CardLine">
+                        <Grid ColumnDefinitions="96,*" Margin="0,1">
+                          <TextBlock Text="{Binding Label}" Classes="muted" FontSize="12"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
               <!-- Run 287: the grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
               <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                 <StackPanel Width="700" Spacing="4">
@@ -352,6 +372,10 @@
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                           <TextBlock Text="{Binding Date}" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
                           <TextBlock Text="{Binding Load}" Foreground="{Binding LoadBrush}" FontSize="11" HorizontalAlignment="Center"/>
+                          <Border Height="6" CornerRadius="3" Background="#22FFFFFF" Width="76" Margin="0,2,0,0" HorizontalAlignment="Center">
+                            <Border Width="{Binding BarWidth}" Background="{Binding LoadBrush}" CornerRadius="3" HorizontalAlignment="Left"/>
+                          </Border>
+                          <TextBlock Text="{Binding Why}" Classes="muted" FontSize="10" HorizontalAlignment="Center" Height="14"/>
                         </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -380,7 +404,14 @@
                 </Grid>
                 </StackPanel>
               </Viewbox>
+              <StackPanel Orientation="Horizontal" Spacing="8" Name="WeekBar">
+                <Border Height="8" Width="260" CornerRadius="4" Background="#22FFFFFF" VerticalAlignment="Center"
+                        ToolTip.Tip="The week's load against the full 40 (intensity 100)">
+                  <Border Width="{Binding WeekBarWidth}" Background="{Binding WeekBarFill}" CornerRadius="4" HorizontalAlignment="Left"/>
+                </Border>
+              </StackPanel>
               <TextBlock Text="{Binding WeekSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding WeekMorale}" TextWrapping="Wrap" FontSize="12"/>
               <TextBlock Text="{Binding WeekTilt}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding WeekTilt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
           </Border>

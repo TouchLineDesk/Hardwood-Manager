@@ -104,6 +104,46 @@ public static class PracticeWeek
         return top.Load / total >= TiltShare && top.Load >= TiltMinLoad ? top.Area : null;
     }
 
+    // --- Run 288 (S3, #1371): the one new effect. A day of three loaded sessions costs a little happiness; a full day off wins
+    // some of it back (never more than the hard days took). Read only for a week you set (a ready week costs nothing, so nothing
+    // changes for anyone who never touches the calendar), and only for your club.
+
+    /// <summary>A session at this load or more is "loaded" (court or strength work: Shooting, Skills and up).</summary>
+    public const double LoadedSession = 2;
+    /// <summary>What one hard day (three loaded sessions) takes off each player's morale target.</summary>
+    public const double HardDayCost = 1.5;
+    /// <summary>What one full day off (no load at all) wins back.</summary>
+    public const double DayOffBack = 1;
+    /// <summary>The most a week can take off a morale target.</summary>
+    public const double MaxWeekCost = 6;
+
+    /// <summary>Days with three loaded sessions.</summary>
+    public static int HardDays(IReadOnlyList<PracticeSession> week) =>
+        Enumerable.Range(0, Days).Count(d => Enumerable.Range(0, Parts).All(p => Of(week[Slot(d, p)]).Load >= LoadedSession));
+
+    /// <summary>Days with no load at all (off, recovery).</summary>
+    public static int DaysOff(IReadOnlyList<PracticeSession> week) => Enumerable.Range(0, Days).Count(d => DayLoad(week, d) <= 0);
+
+    public static bool IsHardDay(IReadOnlyList<PracticeSession> week, int day) => Enumerable.Range(0, Parts).All(p => Of(week[Slot(day, p)]).Load >= LoadedSession);
+
+    /// <summary>The week's effect on each player's morale target: 0 or less (days off only win back what hard days took).</summary>
+    public static double MoraleEffect(IReadOnlyList<PracticeSession> week)
+    {
+        int hard = HardDays(week);
+        if (hard == 0) return 0;
+        return -Math.Min(MaxWeekCost, Math.Max(0, hard * HardDayCost - DaysOff(week) * DayOffBack));
+    }
+
+    /// <summary>The morale line a week you set adds for your club's players (null when it costs nothing).</summary>
+    public static (string Reason, double Effect)? MoraleFactor(TrainingPlan plan)
+    {
+        if (Decode(plan.Week) is not { } week) return null;
+        double e = MoraleEffect(week);
+        if (e > -0.5) return null;
+        int hard = HardDays(week);
+        return ($"A hard practice week ({hard} day{(hard == 1 ? "" : "s")} of three loaded sessions)", e);
+    }
+
     public static string Encode(IReadOnlyList<PracticeSession> week) => new(week.Select(s => Of(s).Code).ToArray());
 
     /// <summary>Reads a saved week; anything malformed reads as no week (the calendar then shows the intensity's template).</summary>
