@@ -84,7 +84,10 @@ public class Run300CrowdTests
         }
         double front = EmptyShare(x => x.Depth == 0), rear = EmptyShare(x => x.Depth == 2);
         _out.WriteLine($"a thin house: empty courtside {front:P0}, empty at the back {rear:P0}");
-        Assert.True(front < rear);
+        Assert.True(front < rear - 0.25, "the seats nearest the floor sell first");
+        Assert.True(front < 0.25);
+        // A sell-out has no empty seat anywhere.
+        Assert.DoesNotContain(Layout(new Size(1480, 920), CampusHome with { Crowd = 1.0 }).Seats, x => x.Kind == CrowdLayout.Kind.Empty);
         int Empties(ArenaDress d) => Layout(new Size(1480, 920), d).Seats.Count(x => x.Kind == CrowdLayout.Kind.Empty);
         Assert.True(Empties(thin) > Empties(CampusHome with { Crowd = 1.0 }));
 

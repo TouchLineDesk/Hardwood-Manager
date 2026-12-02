@@ -182,7 +182,7 @@ public sealed class MatchCourt : Control
     public bool HasLogo => _logo != null;
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -527,6 +527,7 @@ public sealed class MatchCourt : Control
     // D1 (run 300): the student section is drawn each frame (it bounces), from geometry built with the static layer.
     private (Geometry Geo, IBrush Brush)[] _students = Array.Empty<(Geometry, IBrush)>();
     private double _studentSize;
+    private Rect _studentBlock;
     private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
     /// <summary>Seats with a fan in them, and how many of those are students (tests read them).</summary>
     public int CrowdFans { get; private set; }
@@ -563,6 +564,7 @@ public sealed class MatchCourt : Control
         var pulseHome = new StreamGeometry(); var pulseAway = new StreamGeometry();
         var ph = pulseHome.Open(); var pa = pulseAway.Open();
         int fans = 0, studentsN = 0;
+        Rect? block = null;
         double studentSize = 0;
         foreach (var seat in seats)
         {
@@ -579,19 +581,24 @@ public sealed class MatchCourt : Control
             // Every fan sits in a seat: its back shows behind him, so the rows read as rows.
             Shoulders(G(2, 0, seat.Depth), c - f * (sz * 0.55), f, sz * 0.95, 0.4);
             fans++;
-            bool student = seat.Kind == CrowdLayout.Kind.Student;
+            bool student = seat.Kind is CrowdLayout.Kind.Student or CrowdLayout.Kind.Band;
             int shirt = seat.Kind switch
             {
                 CrowdLayout.Kind.Student => 0,
                 CrowdLayout.Kind.Band => 1,
                 _ => (int)seat.Kind,
             };
-            if (student) { studentsN++; studentSize = sz; }
+            if (student)
+            {
+                if (seat.Kind == CrowdLayout.Kind.Student) { studentsN++; studentSize = sz; }
+                var r = new Rect(c.X - sz * 1.4, c.Y - sz * 1.2, sz * 2.8, sz * 2.4);
+                block = block is { } b0 ? b0.Union(r) : r;
+            }
             int layer = student ? 10 : 0;
             Shoulders(G(layer, shirt, student ? 0 : seat.Depth), c, f, sz, 0.72);
             Circle(G(layer + 1, seat.Skin, student ? 0 : seat.Depth), c + f * (sz * 0.1), sz * 0.42);
-            if (seat.Instrument == 1) Circle(G(4, 0, 0), c + new Vector(-f.Y, f.X) * (sz * 0.95) + f * (sz * 0.4), sz * 0.36);
-            else if (seat.Instrument == 2) Circle(G(5, 0, 0), c + f * (sz * 0.95), sz * 0.5);
+            if (seat.Instrument == 1) Circle(G(layer + 4, 0, 0), c + new Vector(-f.Y, f.X) * (sz * 0.95) + f * (sz * 0.4), sz * 0.36);
+            else if (seat.Instrument == 2) Circle(G(layer + 5, 0, 0), c + f * (sz * 0.95), sz * 0.5);
             if (seat.Rises && !student)
             {
                 // Hands up on a make: one each side of the head, out past the shoulders.
@@ -610,7 +617,7 @@ public sealed class MatchCourt : Control
             1 or 11 => AtDepth(skins[k.Index], k.Depth),
             2 => AtDepth(Color.Parse("#2A303B"), k.Depth),
             3 => Color.Parse("#07090C"),
-            4 => Color.Parse("#D9B44A"),
+            4 or 14 => Color.Parse("#D9B44A"),
             _ => Color.Parse("#EDEFF2"),
         });
         // Shirts under heads, the back tiers first.
@@ -618,6 +625,7 @@ public sealed class MatchCourt : Control
             .Select(g => ((Geometry)g.Value, Brush(g.Key))).ToArray();
         _students = groups.Where(g => g.Key.Layer >= 10).OrderBy(g => g.Key.Layer).Select(g => ((Geometry)g.Value, Brush(g.Key))).ToArray();
         _studentSize = studentSize;
+        _studentBlock = block ?? default;
         _pulseHome = pulseHome; _pulseAway = away != null ? pulseAway : null;
         CrowdFans = fans; StudentFans = studentsN;
     }
@@ -631,6 +639,8 @@ public sealed class MatchCourt : Control
         if (Frame is { Burst: { Made: true } } f && f.BurstAge < 1 && f.HomeOffense)
             dy -= Math.Abs(Math.Sin(f.BurstAge * Math.PI * 3)) * sz * 0.9 * (1 - f.BurstAge * 0.5);
         StudentOffset = new Vector(dx, dy);
+        // Kept inside its own block, so a jump never spills over the seats round it.
+        using (ctx.PushClip(_studentBlock))
         using (ctx.PushTransform(Matrix.CreateTranslation(dx, dy)))
             foreach (var (geo, brush) in _students) ctx.DrawGeometry(brush, null, geo);
     }

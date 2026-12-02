@@ -82,7 +82,7 @@ public static class CrowdLayout
                 if (studentEnd && p.Y >= bandTop && p.Y < bandBottom && ring < 4) k = Kind.Band;
                 else if (studentEnd) k = Kind.Student;
                 // The seats nearest the floor sell first; the back fills last.
-                else if (seatDraw > Math.Clamp(fill * (1.12 - 0.012 * ring), 0, 1)) k = Kind.Empty;
+                else if (seatDraw > Math.Clamp(fill + (1 - fill) * (0.9 - 0.09 * ring), 0, 1)) k = Kind.Empty;
                 else if (awayEnd && p.X < floor.Left) k = q < 0.7 ? Kind.Away : q < 0.85 ? Kind.White : Kind.Dark;
                 else k = q < 0.6 ? Kind.Home : q < 0.82 ? Kind.Trim : q < 0.91 ? Kind.White : Kind.Dark;
                 bool rises = k is Kind.Student or Kind.Band || (k is not Kind.Empty && rise < 0.4);
