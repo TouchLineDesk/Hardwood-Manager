@@ -61,7 +61,8 @@ public static class Motion
     public const double SpacingSmooth = 0.35;
 
     public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
-        IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null)
+        IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null,
+        IReadOnlySet<(int Slot, int Key)>? carry = null)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -104,6 +105,19 @@ public static class Motion
                 double want = left > Step ? Math.Min(cap, isHard ? d / left * 1.5 + 3 : d / left * 1.2) : cap;
                 // He runs through a key that leads straight on somewhere else; otherwise he slows to stand on it.
                 bool through = k + 1 < keys.Count && keys[k + 1].T - keys[k].T < Through && keys[k + 1].P.DistanceTo(target) > 0.5;
+                // Run 292 (B3, the push): a key he carries on from (the outlet's catch, the steal) is met on time, not
+                // early, and in its last 2.5 ft he already heads for the next one: he is running as the ball arrives.
+                if (carry != null && k + 1 < keys.Count && carry.Contains((i, k)))
+                {
+                    through = true;
+                    if (left > Step) want = Math.Min(cap, d / left * 1.1 + 1);
+                    if (d < 2.5)
+                    {
+                        target = keys[k + 1].P; dx = target.X - pos[i].X; dy = target.Y - pos[i].Y; d = Math.Sqrt(dx * dx + dy * dy);
+                        double left2 = keys[k + 1].T - t;
+                        want = left2 > Step ? Math.Min(cap, Math.Max(want, d / left2 * 1.2)) : cap;
+                    }
+                }
                 // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
                 bool follows = follow != null && follow.Contains((i, k)) && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
                 if (follows) through = true;
