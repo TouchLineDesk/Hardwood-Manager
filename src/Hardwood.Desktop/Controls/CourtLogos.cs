@@ -27,18 +27,22 @@ public static class CourtLogos
     /// <summary>Run 298: a competition's logo (a tournament, a conference, a league) from the logo pack, by the first of
     /// the "|"-separated names that has a file (<c>March Madness.png</c>, <c>Big Ten.png</c>, <c>NBA.png</c>), with a key
     /// that changes when the file does; or (null, "").</summary>
-    public static (Bitmap? Image, string Stamp) Named(string alternatives)
+    public static (Bitmap? Image, string Stamp) Named(string alternatives) { var (img, stamp, _) = NamedAs(alternatives); return (img, stamp); }
+
+    /// <summary>As <see cref="Named"/>, with the name whose file was found (so a board panel takes the logo only when its
+    /// text is that name: "NABL FINALS" keeps its words when only NABL.png exists).</summary>
+    public static (Bitmap? Image, string Stamp, string Name) NamedAs(string alternatives)
     {
         try
         {
-            if (alternatives.Length == 0) return (null, "");
+            if (alternatives.Length == 0) return (null, "", "");
             var pack = LogoPackService.Pack;
             foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 if (pack.FindName(name) is { } file && LogoPackService.BitmapForFile(file) is { } img)
-                    return (img, $"{file}@{File.GetLastWriteTimeUtc(file).Ticks}");
+                    return (img, $"{file}@{File.GetLastWriteTimeUtc(file).Ticks}", name);
         }
         catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.Named", e); }
-        return (null, "");
+        return (null, "", "");
     }
 
     /// <summary>The largest rectangle of the image's shape that fits inside <paramref name="box"/>, centred in it.</summary>

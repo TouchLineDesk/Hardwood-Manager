@@ -121,7 +121,7 @@ public sealed class MatchCourt : Control
             (_logo, _logoStamp) = dress.CrestTeam is { } home ? CourtLogos.For(home) : (null, "");
             string eventStamp, markStamp;
             (_eventLogo, eventStamp) = CourtLogos.Named(dress.EventLogo);
-            (_markLogo, markStamp) = CourtLogos.Named(dress.Marks);
+            (_markLogo, markStamp, _markName) = CourtLogos.NamedAs(dress.Marks);
             _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}";
         }
         string key = StaticKey(dress, scaling);
@@ -159,6 +159,7 @@ public sealed class MatchCourt : Control
 
     private ArenaDress? _logoDress;
     private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo;
+    private string _markName = "";
     /// <summary>True when the floor drew a competition's logo file (the event's at centre court, or the wing marks; tests read them).</summary>
     public bool HasEventLogo => _eventLogo != null;
     public bool HasMarkLogo => _markLogo != null;
@@ -387,7 +388,7 @@ public sealed class MatchCourt : Control
             // Run 298: the home side's abbreviation panel carries its logo file, when the player has one.
             var panelLogo = _logo != null && dress.CrestTeam is { } home && label == home.Abbreviation ? _logo
                 : _eventLogo != null && dress.CentreText.Length > 0 && label == dress.CentreText ? _eventLogo
-                : _markLogo != null && dress.Marks.Split('|').Any(m => m.Length > 0 && string.Equals(m, label, StringComparison.OrdinalIgnoreCase)) ? _markLogo
+                : _markLogo != null && string.Equals(_markName, label, StringComparison.OrdinalIgnoreCase) ? _markLogo
                 : null;
             if (panelLogo != null)
             {
