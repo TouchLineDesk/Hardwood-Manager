@@ -45,6 +45,9 @@ public sealed partial class StaffViewModel
         Picked = i.Session == PracticeSession.Shooting,
     }).ToList();
     [ObservableProperty] private SessionChoice? _brush;
+    /// <summary>Bug finder (run 287): a palette press must show something: the line names the picked session.</summary>
+    public string BrushLine => Brush is { } b ? $"Picked: {b.Name} ({PracticeWeek.Of(b.Session).Kind.ToLowerInvariant()}, load {PracticeWeek.Of(b.Session).Load:0.#}). Click a slot to put it there." : "";
+    partial void OnBrushChanged(SessionChoice? value) => OnPropertyChanged(nameof(BrushLine));
     [ObservableProperty] private string _weekSummary = "";
     [ObservableProperty] private string _weekTilt = "";
     [ObservableProperty] private bool _weekIsYours;

@@ -12,7 +12,10 @@
       <Setter Property="Padding" Value="10,0"/>
     </Style>
     <!-- Run 287 (S2): the picked session on the palette wears a white outline. -->
-    <Style Selector="ItemsControl#SessionPalette Button.picked">
+    <Style Selector="ItemsControl#SessionPalette Border.pick">
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ItemsControl#SessionPalette Border.pick.picked">
       <Setter Property="BorderThickness" Value="2"/>
     </Style>
   </UserControl.Styles>
@@ -328,13 +331,15 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SessionChoice">
-                    <Button Command="{Binding Owner.PickSessionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Margin="0,0,6,6" Padding="8,3"
-                            Background="{Binding Fill}" BorderBrush="White" BorderThickness="0" Classes.picked="{Binding Picked}">
-                      <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
+                    <Button Command="{Binding Owner.PickSessionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Margin="0,0,6,6" Padding="0">
+                      <Border Classes="pick" Classes.picked="{Binding Picked}" Background="{Binding Fill}" BorderBrush="White" Padding="8,3" CornerRadius="3">
+                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
+                      </Border>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Text="{Binding BrushLine}" FontSize="12" Classes="muted" TextWrapping="Wrap"/>
               <!-- Run 287: the grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
               <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                 <StackPanel Width="700" Spacing="4">

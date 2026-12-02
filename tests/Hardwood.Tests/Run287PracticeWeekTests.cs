@@ -152,6 +152,7 @@ public class Run287PracticeWeekTests
             var dev = st.Ours.Single(r => r.Staff.Role == StaffRole.DevelopmentCoach);
             st.PickSessionCommand.Execute(st.SessionChoices.Single(c => c.Session == PracticeSession.Conditioning)); Settle();
             Assert.Single(st.SessionChoices, c => c.Picked);
+            Assert.StartsWith("Picked: Conditioning", st.BrushLine);   // the bug finder: a palette press shows something
             var open = st.WeekCells.First(c => c.Paintable && s.HumanTeam.Training.Sessions()[c.Slot] != PracticeSession.Conditioning);
             st.PaintCommand.Execute(open); Settle();
             var plan = s.HumanTeam.Training;
