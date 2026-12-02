@@ -333,7 +333,7 @@ public sealed partial class GameSession
         LastDigest = Today;
     }
 
-    /// <summary>K18 (run 155): a freshman's potential as the staff's range ("PA 150-168"), never the exact number.</summary>
+    /// <summary>K18 (run 155): a freshman's potential ("PA 158"; exact since run 289, Danny's "no ranges on pa").</summary>
     private string NewcomerPotential(Player p) => CollegePotentialOf(p) is { } r ? $"PA {r}" : "potential unknown";
 
     private static string Targets(int n) => n == 1 ? "a target" : $"{n} targets";

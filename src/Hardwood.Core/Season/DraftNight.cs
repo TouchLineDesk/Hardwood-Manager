@@ -106,7 +106,7 @@ public static class DraftNight
     /// <summary>
     /// The draft broadcast: the picks made so far, then the club on the clock (while the draft is still going), or the
     /// close. <paramref name="school"/> names a graduate's program; <paramref name="range"/> is the viewer's read on his
-    /// potential (a range in a college career, the pros' number otherwise); <paramref name="myGraduates"/> are the coached
+    /// potential (an exact number since run 289); <paramref name="myGraduates"/> are the coached
     /// program's seniors of this summer, flagged on their picks.
     /// </summary>
     /// <param name="myClass">The coached program's seniors of this summer as players, drafted or not (they leave the
@@ -144,7 +144,7 @@ public static class DraftNight
             else if (rank == 1) { who = Numbers; line = d.Pick == 1 ? $"The best graduate on our board goes first. No surprise." : $"The best graduate on our board, and he lasted to {Ordinal(d.Pick)}. {d.Team.FullName} will be thrilled."; }
             else if (rank <= d.Pick - 4) { who = Numbers; line = $"A steal at {d.Pick}: our board had {first} {Ordinal(rank)}."; }
             else if (rank >= d.Pick + 5) { who = Numbers; line = $"A reach: our board had {first} {Ordinal(rank)}. {d.Team.FullName} see something we don't."; }
-            else { who = Host; line = $"{Pos(p, true)} out of {sch}; the staff's read on his potential is {r}."; }
+            else { who = Host; line = $"{Pos(p, true)} out of {sch}; potential {r}."; }
             beats.Add(new DraftBeat(PickIn, d.Pick, d.Team, p, sch, r.ToString(), announce, who, line, myClub, grad));
         }
         if (!o.DraftComplete && o.OnTheClock is { } clock)

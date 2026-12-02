@@ -129,7 +129,7 @@ public sealed partial class FocusRow : ObservableObject
     public string Name => Player.Name;
     public string Pos => Player.PrimaryPosition.ToString();
     public int Age { get; init; }
-    /// <summary>CP3 (run 132): a college player's potential reads as your staff's range.</summary>
+    /// <summary>CP3 (run 132): a college player's potential (exact since run 289).</summary>
     public string? PaText { get; init; }
     public string Ability => $"{Player.CurrentAbility} / {PaText ?? Player.PotentialAbility.ToString()}";
     /// <summary>Where this summer's development is heading at his minutes, and your staff's share of it (roadmap 12).</summary>

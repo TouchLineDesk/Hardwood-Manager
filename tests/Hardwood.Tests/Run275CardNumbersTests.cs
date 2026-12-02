@@ -13,7 +13,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 275, Danny's Dec 1 play-test note (`danny-playtest-dec1-roster-cards`): "roster cards need to tell me current and potential
 /// ability". Every collector card's front carries two labelled badges: CA (current ability) and PA (potential), the same as the
-/// Roster table's columns: CA exact (#119), PA a scouting range for a college player (CP3) and exact for a pro.
+/// Roster table's columns: CA exact (#119), PA exact for everyone (run 289; it was a scouting range for a college player, CP3).
 /// </summary>
 [Collection(SharedUiState.Name)]   // it swaps AppSettings and the card's static hooks, app-wide state
 public class Run275CardNumbersTests
@@ -44,7 +44,7 @@ public class Run275CardNumbersTests
         MainWindow? window = null;
         try
         {
-            // A college career: CA exact, PA a range, the same as the Roster table's.
+            // A college career: CA and PA exact (run 289), the same as the Roster table's.
             var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026, 2026, GameSession.DefaultFullSim);
             int id = world.College!.Programs.First(p => p.FullName.StartsWith("Miami (FL)")).Id;
             var s = GameSession.NewGame(2026, id, Path.Combine(Path.GetTempPath(), $"hw-run275-{Guid.NewGuid():N}.hwsave"));
@@ -66,7 +66,7 @@ public class Run275CardNumbersTests
                 Assert.Equal(r.PA, pa.ToString());
                 Assert.True(pa.High >= ca.Low, $"{r.Player.Name}: PA {pa} below CA {ca}");
             }
-            Assert.Contains(roster.Rows, r => !PlayerCard.Numbers(r.Player, r.Knowledge).Pa.Exact);
+            Assert.All(roster.Rows, r => Assert.Equal(r.Player.PotentialAbility.ToString(), PlayerCard.Numbers(r.Player, r.Knowledge).Pa.ToString()));
             if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run275-college-roster-cards.png"));
 
             // The player page's big card: no "POT" foot repeating the badge.

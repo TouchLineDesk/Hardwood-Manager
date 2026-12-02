@@ -23,7 +23,7 @@ public sealed class PlayerRow
     public double Knowledge { get; init; } = 1.0;
     public string Ovr => Knowledge >= 0.999 ? Player.Overall.ToString("0.0") : $"{Scouting.Ability(Player, Knowledge).Low / 200.0 * 14 + 4:0.0}-{Scouting.Ability(Player, Knowledge).High / 200.0 * 14 + 4:0.0}";
     public string CA => Scouting.Ability(Player, Knowledge).ToString();
-    /// <summary>CP3 (run 132): a college player's potential range (set for college rosters); pros stay exact.</summary>
+    /// <summary>CP3 (run 132): a college player's potential (set for college rosters; exact since run 289).</summary>
     public string? PaText { get; init; }
     public string PA => PaText ?? Scouting.Potential(Player, Knowledge).ToString();
     public int CaSort => Player.CurrentAbility;

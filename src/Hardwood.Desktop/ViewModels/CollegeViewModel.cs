@@ -73,7 +73,7 @@ public sealed class ProspectListRow
     public string Program { get; init; } = "";
     public double Knowledge { get; init; } = 1;
     public string CA => Scouting.Ability(Player, Knowledge).ToString();
-    /// <summary>CP3 (run 132): potential as your scouts' range ("150-168"), never exact for a college player or recruit.</summary>
+    /// <summary>A college player's or recruit's potential (CP3, run 132; one exact number since run 289).</summary>
     public Scouting.Range PaRange { get; init; }
     public string PA => PaRange.ToString();
     public string Line { get; init; } = "";
@@ -1013,7 +1013,7 @@ public sealed partial class CollegeViewModel : PageViewModel
             .Where(x => Position == "All" || x.p.PrimaryPosition.ToString() == Position)
             .Select(x => (x.p, x.t, age: x.p.Age(today), left: YearsLeft(x.p)))
             .Where(x => Age switch { "Turning pro next summer" => x.left <= 1, "College (18-22)" => x.t != null && x.age >= 18, "High school (14-17)" => x.t == null || x.age <= 17, _ => true })
-            // CP3 (run 132): ordered as your scouts see them (the middle of each potential range), not by the hidden number.
+            // Ordered by potential (exact since run 289).
             .Select(x => (x.p, x.t, x.age, x.left, pa: Scouting.CollegePotential(x.p, Scouting.CollegeKnowledge(team, x.p,
                 x.t != null ? (c.ClassYearOf(x.p, today)?.Year ?? 1) - 1 : 0, x.t == null && c.RecruitOf(x.p) is { Scouted: true } r && r.CourtedBy == team.Id))))
             .OrderByDescending(x => x.pa.Mid * 0.6 + x.p.CurrentAbility * 0.4).Take(200);

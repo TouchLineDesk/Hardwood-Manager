@@ -8,8 +8,8 @@ namespace Hardwood.Tests;
 
 /// <summary>
 /// Run 132, CP3 (`claude/college-pipeline-design.md`): show the payoff of developing players.
-/// - A college player's or recruit's potential is a scouting range: it holds his potential, never reads below his ability,
-///   narrows with knowledge (and time on your roster) and never becomes exact. Pros stay exact (#119).
+/// - A college player's or recruit's potential was a scouting range; since run 289 (Danny: "no ranges on pa") it is exact,
+///   like a pro's (#119).
 /// - Every graduate's program is kept (the alumni record), saved with the career, and read by the alumni tracker.
 /// - Draft night tells a college coach where his graduates went, even after a load, and ends with the program's pro record.
 /// - The program's pro record is a small, explained recruiting pitch, for the coached program only.
@@ -22,29 +22,22 @@ public class Run132PayoffTests
     private static Player P(int id, int ca, int pa) => new() { Id = id, FirstName = "A", LastName = "B", CurrentAbility = ca, PotentialAbility = pa };
 
     [Fact]
-    public void Potential_ranges_hold_the_truth_and_narrow_with_knowledge()
+    public void Potential_is_one_exact_number_at_any_knowledge()
     {
+        // Run 289 (Danny, Dec 1: "no ranges on pa"): CP3's range is gone; a college player's potential is exact, like a pro's.
         for (int id = 1; id <= 400; id++)
         {
             int ca = 40 + id % 90, pa = Math.Min(200, ca + id % 70);
             var p = P(id, ca, pa);
-            int last = int.MaxValue;
-            foreach (var k in new[] { 0.3, 0.5, 0.55, 0.65, 0.75, 0.85, 0.95, 1.0 })
+            foreach (var k in new[] { 0.0, 0.3, 0.5, 0.55, 0.85, 1.0 })
             {
                 var r = Scouting.CollegePotential(p, k);
-                Assert.InRange(pa, r.Low, r.High);
-                Assert.True(r.Low >= ca, $"id {id}: {r} below CA {ca}");
-                Assert.False(r.Exact, $"id {id} at {k}: exact");
-                Assert.True(r.High <= 200);
-                Assert.True(r.High - r.Low <= last, $"id {id}: widened at {k}");
-                last = r.High - r.Low;
-                Assert.Equal(r, Scouting.CollegePotential(p, k)); // stable from screen to screen
+                Assert.True(r.Exact, $"id {id} at {k}: {r}");
+                Assert.Equal(pa.ToString(), r.ToString());
+                // The college CA range never reads above the (now exact) potential, unless he is already past it.
+                Assert.True(Scouting.CollegeAbility(p, k).High <= Math.Max(pa, ca), $"id {id} at {k}: CA {Scouting.CollegeAbility(p, k)} over PA {pa}");
             }
         }
-        // About 20 wide for a recruit you know little about, 6 for your own senior.
-        var x = P(7, 90, 160);
-        Assert.InRange(Scouting.CollegePotential(x, 0.5).High - Scouting.CollegePotential(x, 0.5).Low, 18, 22);
-        Assert.InRange(Scouting.CollegePotential(x, 0.85).High - Scouting.CollegePotential(x, 0.85).Low, 4, 7);
     }
 
     [Fact]

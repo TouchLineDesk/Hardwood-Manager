@@ -52,25 +52,25 @@ public class Run132PayoffUiTests
             Assert.Contains("overall records until conference play", st.LeftTitle);
             Assert.All(st.East, r => Assert.NotEqual("Playoffs", r.Zone));
 
-            // CP3: potential is a range for college players and recruits on the College page.
+            // Run 289 (Danny: "no ranges on pa"): potential is one exact number for college players and recruits too.
             vm.Navigate("College"); Settle();
             var col = (CollegeViewModel)vm.CurrentPage!;
             col.Age = "All"; Settle();
             Assert.NotEmpty(col.Prospects);
-            Assert.All(col.Prospects, r => Assert.Contains("-", r.PA));
+            Assert.All(col.Prospects, r => Assert.Equal(r.Player.PotentialAbility.ToString(), r.PA));
             // The alumni tracker: before anyone has graduated, only Miami's real NBA alumni (K12b, run 137), marked Earlier.
             col.Tab = 8; Settle();
             Assert.True(col.HasAlumni);
             Assert.All(col.Alumni, r => Assert.Equal("Earlier", r.Class));
             Assert.Contains("Rows marked Earlier are real NBA players", col.AlumniNote);
 
-            // The player page's chip and card foot show the range.
+            // The player page's chip and card badge show the exact number.
             var mine = s.HumanTeam.Roster[0];
             vm.ShowPlayer(mine); Settle();
             var page = (PlayerViewModel)vm.CurrentPage!;
-            Assert.Contains("-", page.Chips.First(c => c.Label == "Potential").Value);
-            Assert.Null(page.CardFooter); // run 275: the card's PA badge carries the range now
-            Assert.False(Hardwood.Desktop.Controls.PlayerCard.Numbers(mine, page.Knowledge).Pa.Exact);
+            Assert.Equal(mine.PotentialAbility.ToString(), page.Chips.First(c => c.Label == "Potential").Value);
+            Assert.Null(page.CardFooter); // run 275: the card's PA badge carries the number
+            Assert.True(Hardwood.Desktop.Controls.PlayerCard.Numbers(mine, page.Knowledge).Pa.Exact);
             // A pro keeps his exact number (#119).
             vm.ShowPlayer(s.League.Teams[0].Roster[0]); Settle();
             Assert.Null(((PlayerViewModel)vm.CurrentPage!).CardFooter);

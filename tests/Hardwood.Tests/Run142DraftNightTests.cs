@@ -131,7 +131,7 @@ public class Run142DraftNightTests
             page.NightNextCommand.Execute(null);
             Assert.True(page.NightShowsCard && page.CardHasPlayer);
             Assert.Equal(o.Report.Draft[0].Player.Name, page.CardName);
-            Assert.Contains("(your staff's read)", page.CardRange);
+            Assert.Matches(@"^Potential \d+$", page.CardRange); // run 289: one exact number, no "(your staff's read)"
             Assert.StartsWith("With the 1st pick in the draft,", page.CardAnnounce);
             Assert.Equal(o.PickOwners.Take(DraftNight.OnStage), page.RepCards.Select(r => r.Team));
             Snap(window, "run142-draft-first-pick");

@@ -8,7 +8,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 155 (polish, college): the critic's K16, K18 and K20 and the hunter's H160, H163 and H176.
 /// - K16: a college coach's digest carries the college world only (no NBA milestones, overseas champions or pro transfers).
-/// - K18: the enrollment message gives a freshman's potential as the staff's range, never the exact number.
+/// - K18: the enrollment message gives a freshman's CA and PA (PA exact since run 289, Danny's "no ranges on pa").
 /// - K20: the inbox's conference place reads the same order as Home and Standings before conference play.
 /// </summary>
 public class Run155CollegePolishTests
@@ -80,7 +80,7 @@ public class Run155CollegePolishTests
     }
 
     [Fact]
-    public void The_new_class_reads_as_ranges()
+    public void The_new_class_reads_CA_and_an_exact_PA()
     {
         var s = Career("Duke", 7);
         int guard = 0;
@@ -91,8 +91,8 @@ public class Run155CollegePolishTests
         _out.WriteLine(post.Body);
         var line = post.Body.Split("\n\n").First(l => l.StartsWith("Your new class") || l.StartsWith("No new players"));
         if (line.StartsWith("No new players")) return;
-        // "Theodore Randall (SF, CA 69, PA 150-168)", never "(SF, 69/97)".
+        // "Theodore Randall (SF, CA 69, PA 158)", never "(SF, 69/97)" nor a PA range (run 289).
         Assert.DoesNotMatch(@"\(\w+, \d+/\d+\)", line);
-        Assert.Matches(@"\(\w+, CA \d+, PA \d+-\d+\)", line);
+        Assert.Matches(@"\(\w+, CA \d+, PA \d+\)", line);
     }
 }

@@ -45,7 +45,7 @@ public sealed partial class ProspectRow : ObservableObject
     public string CardLine => $"{Pos} · {Age} · {Height}";
     public string RankText => $"#{Rank}";
     public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, Knowledge);
-    public string PaTip => Knowledge >= 0.999 ? "Potential: how good he can become" : "Potential as your scouts see him (a range until they know him well)";
+    public string PaTip => "Potential: how good he can become";
     public string Name => Player.Name;
     public string Pos => PosText.Of(Player);
     public int Age { get; init; }
@@ -54,7 +54,7 @@ public sealed partial class ProspectRow : ObservableObject
     public string CA => CaText ?? Scouting.Ability(Player, Knowledge).ToString();
     /// <summary>H119 (run 176): in a college career a graduate's current ability is a scouting range too.</summary>
     public string? CaText { get; init; }
-    /// <summary>CP3 (run 132, H119's college half): in a college career the graduates' potential is a scouting range.</summary>
+    /// <summary>CP3 (run 132, H119's college half): in a college career the graduates' ability is a scouting range (potential is exact since run 289).</summary>
     public string? PaText { get; init; }
     public string PA => PaText ?? Scouting.Potential(Player, Knowledge).ToString();
     public string Sho => Scouting.GroupAverage(Player, AttrGroup.Shooting, Knowledge);
@@ -564,7 +564,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         DraftText += " College players turn pro after four years, at 22, so the prospects are 22" + (o.Prospects.Any(p => p.Age(DraftAgeDay(s.Today)) > Hardwood.Core.College.CollegeWorld.GraduateAge) ? " (this summer also the last class from five-year college, at 23)." : ".");
         int rank = 1;
         var keep = _boardPick;
-        // CP3 (run 132): a college coach sees the graduates' potential as ranges (H119's college half), ordered by their middle.
+        // A college coach sees the graduates' potential (exact since run 289), ordered by it.
         bool college = s.InCollege;
         Scouting.Range Pa(Player p) => college ? s.CollegePotentialOf(p) ?? Scouting.CollegePotential(p, Scouting.Knowledge(team, p)) : Scouting.Potential(p, Scouting.Knowledge(team, p));
         foreach (var p in o.Prospects.OrderByDescending(p => Pa(p).Mid).ThenByDescending(p => p.CurrentAbility))

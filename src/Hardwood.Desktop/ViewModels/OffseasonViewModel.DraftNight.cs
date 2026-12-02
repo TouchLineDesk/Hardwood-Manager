@@ -179,7 +179,7 @@ public sealed partial class OffseasonViewModel
             CardAnnounce = beat.Kind == DraftNight.Clock ? $"{beat.Team?.FullName} are on the clock" : beat.Announce;
             CardName = beat.Player?.Name ?? "";
             CardLine = beat.Player is { } p ? $"{p.PrimaryPosition} · {beat.School}" : "";
-            CardRange = beat.Player == null ? "" : Session.InCollege ? $"Potential {beat.Range} (your staff's read)" : $"Potential {beat.Range}";
+            CardRange = beat.Player == null ? "" : $"Potential {beat.Range}";
             CardMine = beat.MyGraduate || beat.MyClub;
             BoardTitle = "THE PICKS";
             BoardColumns = 1;
