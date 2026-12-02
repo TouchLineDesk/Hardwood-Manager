@@ -31,6 +31,9 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
     public string BoardLine { get; init; } = "";
     public IReadOnlyList<string> Boards => BoardLine.Length == 0 ? Array.Empty<string>() : BoardLine.Split(" | ");
     private static string Join(params string[] panels) => string.Join(" | ", panels.Where(p => p.Length > 0));
+    /// <summary>C1 (run 297): a campus floor's own look (wood, paint, centre mark, arena and court names), or null for the
+    /// template floor (the pros, and every event floor).</summary>
+    public CourtStyle? Court { get; init; }
     /// <summary>The scorer's table's front, e.g. "HSN COLLEGE HOOPS".</summary>
     public string TableText { get; init; } = "HSN LIVE";
 
@@ -148,10 +151,12 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
             crowd = CampusCrowd(tradition, home.ArenaCapacity, big);
         }
         string school = home.City.ToUpperInvariant();
-        return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", school, home.Name.ToUpperInvariant(),
-            "", home, "", false)
+        // C1 (run 297): the school's own floor (its record, or one made from its colours), whose baselines are the floor's.
+        var court = CourtRecords.For(home);
+        return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", court.LeftBaseline, court.RightBaseline,
+            court.Sideline, home, "", false)
         {
-            Crowd = crowd, BoardLine = Join($"{school} {home.Name.ToUpperInvariant()}", "HSN COLLEGE HOOPS", home.Abbreviation),
+            Crowd = crowd, Court = court, BoardLine = Join($"{school} {home.Name.ToUpperInvariant()}", "HSN COLLEGE HOOPS", home.Abbreviation),
             TableText = $"{school} · HSN COLLEGE HOOPS",
         };
     }
