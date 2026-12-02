@@ -113,6 +113,17 @@ public sealed class MatchCourt : Control
         var (s, o) = Fit(size, Reserve);
         Point P(double x, double y) => new(o.X + x * s, o.Y + y * s);
         double scaling = (VisualRoot as TopLevel)?.RenderScaling ?? 1;
+        // Run 298: the home side's logo file from the player's logo or graphics pack, if he has one (looked up once per
+        // dress, and again when the pack changes; never per frame).
+        if (!ReferenceEquals(dress, _logoDress))
+        {
+            _logoDress = dress;
+            (_logo, _logoStamp) = dress.CrestTeam is { } home ? CourtLogos.For(home) : (null, "");
+            string eventStamp, markStamp;
+            (_eventLogo, eventStamp) = CourtLogos.Named(dress.EventLogo);
+            (_markLogo, markStamp, _markName) = CourtLogos.NamedAs(dress.Marks);
+            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}";
+        }
         string key = StaticKey(dress, scaling);
         if (_staticSize != size || _staticKey != key) BuildStatic(size, s, o, dress, scaling, key);
 
@@ -135,6 +146,8 @@ public sealed class MatchCourt : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        Hardwood.Desktop.Graphics.LogoPackService.Changed -= OnLogosChanged;
+        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
         _staticBitmap?.Dispose(); _staticBitmap = null;
         _staticSize = default; _staticKey = "";
     }
@@ -144,8 +157,31 @@ public sealed class MatchCourt : Control
     /// <summary>How many times the static layer was built (once per size or dress; tests read it).</summary>
     public int StaticBuilds { get; private set; }
 
+    private ArenaDress? _logoDress;
+    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo;
+    private string _markName = "";
+    /// <summary>True when the floor drew a competition's logo file (the event's at centre court, or the wing marks; tests read them).</summary>
+    public bool HasEventLogo => _eventLogo != null;
+    public bool HasMarkLogo => _markLogo != null;
+    // Review (run 298): Reload disposes the pack's bitmaps before raising Changed, so drop ours at once (on the UI thread,
+    // where Changed is raised) rather than in a posted callback a resize could beat.
+    private void OnLogosChanged()
+    {
+        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Reset(); else Avalonia.Threading.Dispatcher.UIThread.Post(Reset);
+    }
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Hardwood.Desktop.Graphics.LogoPackService.Changed += OnLogosChanged;
+    }
+    private Avalonia.Media.Imaging.Bitmap? _logo;
+    private string _logoStamp = "";
+    /// <summary>True when the floor drew the school's own logo file (tests read it).</summary>
+    public bool HasLogo => _logo != null;
+
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -270,7 +306,9 @@ public sealed class MatchCourt : Control
 
         // Centre court: a campus floor's own mark and names (C1); else the home crest (a shield with its letter) or the
         // event's name.
-        if (cs != null) CampusCentre(ctx, cs, P, s);
+        if (cs != null) CampusCentre(ctx, cs, P, s, _logo);
+        else if (dress.CrestTeam is not null && _logo != null)
+            DrawLogo(ctx, _logo, new Rect(P(47 - 8.5, 25 - 6), P(47 + 8.5, 25 + 6)));   // run 298: the club's logo file
         else if (dress.CrestTeam is { } crest)
         {
             double crestSize = 4.2 * s;
@@ -287,10 +325,19 @@ public sealed class MatchCourt : Control
             var letter = Text(crest.Abbreviation.Length > 0 ? crest.Abbreviation[..1] : "?", crestSize * 1.1, paint, true, "Georgia");
             ctx.DrawText(letter, new Point(c0.X - letter.Width / 2, c0.Y - letter.Height / 2));
         }
+        else if (dress.CentreText.Length > 0 && _eventLogo != null)
+            DrawLogo(ctx, _eventLogo, new Rect(P(47 - 9, 25 - 6.5), P(47 + 9, 25 + 6.5)));   // run 298: the event's logo file
         else if (dress.CentreText.Length > 0)
         {
             var t = Text(dress.CentreText, Math.Max(10, s * 1.5), trim, true);
             ctx.DrawText(t, new Point(P(47, 25).X - t.Width / 2, P(47, 25).Y - t.Height / 2));
+        }
+        // Run 298: the competition's mark on the wings (the conference on a campus floor, the league or cup on a pro floor,
+        // the NCAA at March Madness), between the three-point line and the sideline, when the logo pack has one.
+        if (_markLogo != null)
+        {
+            DrawLogo(ctx, _markLogo, new Rect(P(26, 40), P(34, 45)));
+            DrawLogo(ctx, _markLogo, new Rect(P(60, 5), P(68, 10)));
         }
         // The baselines' lettering, in the apron.
         double letterSize = Math.Clamp(s * 1.3, 9, 26);
@@ -337,7 +384,18 @@ public sealed class MatchCourt : Control
             bool dark = (i + offset) % 2 == 1;
             var r = new Rect(band.X + i * w, band.Y, w - 1, band.Height);
             ctx.FillRectangle(dark ? BoardDark : new SolidColorBrush(paint), r);
-            var t = Text(texts[(i + offset) % texts.Count], size, dark ? Colors.White : ThemeService.ReadableOn(paint, trim), true); // H193 (run 184)
+            string label = texts[(i + offset) % texts.Count];
+            // Run 298: the home side's abbreviation panel carries its logo file, when the player has one.
+            var panelLogo = _logo != null && dress.CrestTeam is { } home && label == home.Abbreviation ? _logo
+                : _eventLogo != null && dress.CentreText.Length > 0 && label == dress.CentreText ? _eventLogo
+                : _markLogo != null && string.Equals(_markName, label, StringComparison.OrdinalIgnoreCase) ? _markLogo
+                : null;
+            if (panelLogo != null)
+            {
+                DrawLogo(ctx, panelLogo, r.Deflate(new Thickness(6, 2)));
+                continue;
+            }
+            var t = Text(label, size, dark ? Colors.White : ThemeService.ReadableOn(paint, trim), true); // H193 (run 184)
             if (t.Width > r.Width - 8) continue;
             ctx.DrawText(t, new Point(r.Center.X - t.Width / 2, r.Y + (r.Height - t.Height) / 2));
         }
@@ -540,6 +598,14 @@ public sealed class MatchCourt : Control
         }
     }
 
+    /// <summary>Run 298: a logo image scaled to fit <paramref name="box"/> (its shape kept, centred), smoothly filtered.</summary>
+    private static void DrawLogo(DrawingContext ctx, Avalonia.Media.Imaging.Bitmap logo, Rect box)
+    {
+        var dest = CourtLogos.Fit(logo, box);
+        using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality }))
+            ctx.DrawImage(logo, new Rect(logo.Size), dest);
+    }
+
     /// <summary>The text drawn at eight small offsets round <paramref name="at"/>: an outline under the real text.</summary>
     private static void Halo(DrawingContext ctx, FormattedText edge, Point at, double d)
     {
@@ -588,11 +654,17 @@ public sealed class MatchCourt : Control
 
     /// <summary>C1 (run 297): centre court on a campus floor: the school's big letter or word in a heavy face (an outline in
     /// white keeps it off the paint), the arena's name above the circle and the court's name below it.</summary>
-    private void CampusCentre(DrawingContext ctx, CourtStyle cs, Func<double, double, Point> P, double s)
+    private void CampusCentre(DrawingContext ctx, CourtStyle cs, Func<double, double, Point> P, double s, Avalonia.Media.Imaging.Bitmap? logo)
     {
         var c0 = P(47, 25);
         var mark = Color.Parse(cs.CentreColour.Length == 7 ? cs.CentreColour : "#FFFFFF");
-        if (cs.Centre != CentreMark.Circle && cs.CentreText.Length > 0)
+        if (logo != null)
+        {
+            // Run 298: the player's own logo file at centre court, scaled to fit a 17 x 12 ft box (wider than the circle,
+            // as real centre logos are), keeping its shape.
+            DrawLogo(ctx, logo, new Rect(P(47 - 8.5, 25 - 6), P(47 + 8.5, 25 + 6)));
+        }
+        else if (cs.Centre != CentreMark.Circle && cs.CentreText.Length > 0)
         {
             // A letter fills the circle; a word spans it (shrunk to fit 15 ft).
             double size = cs.Centre == CentreMark.Letter ? 9.5 * s : 5.5 * s;
