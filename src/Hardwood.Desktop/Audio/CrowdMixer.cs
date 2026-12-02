@@ -149,14 +149,22 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             if (cue == Cue.Groan) { _groans.Add((0, gain)); return; }
             // Run 295 (A2): the visitors' trip is over: the students' stomp stops.
             if (cue == Cue.Hush) { foreach (var v in _voices.Where(v => v.Stomp)) v.Cut(HushFade); return; }
-            // Run 295: the student section is one group: one chant at a time. The chant (Student) takes over from the
-            // stomp or the free-throw noise; anything else waits for the one sounding to finish.
+            // Run 295: the student section is one group: one sound at a time. The chant (Student) takes over from anything
+            // but a chant just begun; the free-throw noise takes over from the stomp or a chant past its first
+            // StudentHold s; the stomp takes over from a chant past StudentHold (review: a timeout's cheer mustn't
+            // swallow the trip's "DE-FENSE"), never from another stomp.
             if (IsStudents(cue) && _shots.TryGetValue(cue, out var have) && have.Length > 0)
             {
                 var singing = _voices.Where(v => v.Students && v.FadeLeft < 0).ToList();
                 if (singing.Count > 0)
                 {
-                    if (cue != Cue.Student || singing.Any(v => !v.Stomp && v.Age < CrowdHold)) return;
+                    bool takes = cue switch
+                    {
+                        Cue.Student => !singing.Any(v => !v.Stomp && v.Age < CrowdHold),
+                        Cue.Distract => singing.All(v => v.Stomp || v.Age >= StudentHold),
+                        _ => singing.All(v => !v.Stomp && v.Age >= StudentHold),
+                    };
+                    if (!takes) return;
                     foreach (var v in singing) v.Cut(CrossFade);
                 }
             }
@@ -225,6 +233,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     public static bool IsStudents(Cue cue) => cue is Cue.Student or Cue.Defence or Cue.Distract;
     /// <summary>Run 295: the stomp fades over this long when the visitors' trip ends.</summary>
     public const double HushFade = 0.6;
+    /// <summary>Run 295 (review): a student chant has this long (s) before the stomp or the free-throw noise may take over.</summary>
+    public const double StudentHold = 2.0;
 
     /// <summary>Run 293 (A1): a sound played from another's clip at its own pitch: in off the rim is lighter and higher,
     /// the back iron heavier and lower.</summary>

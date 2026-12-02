@@ -19,7 +19,7 @@ public static class StudentSectionProbe
 {
     public sealed record Stats(int Possessions, double LongestGap1x, int GapsOver6, double TypesPerMinute8x, int MinTypes8x,
         double OldTypesPerMinute8x, int Defence, int Student, int Distract, int Airballs, int AwayThreeMisses, int Timeouts, int FightHits,
-        int ChantsOnHomeTrips, int StudentsWithoutStudents, int AwaySets, int AwaySetsClose, string Final)
+        int ChantsOnHomeTrips, int StudentsWithoutStudents, int AwaySets, int AwaySetsClose, string Final, int StompsPastAWhistle)
     {
         public override string ToString() =>
             $"{Possessions} trips; 1×: longest gap {LongestGap1x:0.0} s, {GapsOver6} over 6 s; 8×: {TypesPerMinute8x:0.0} kinds a minute " +
@@ -42,7 +42,7 @@ public static class StudentSectionProbe
         IReadOnlyDictionary<Player, (double X, double Y)>? vel = null;
         var next = PossessionStart.PeriodStart;
         Player? ballWith = null;
-        int awaySets = 0, awayClose = 0;
+        int awaySets = 0, awayClose = 0, pastWhistle = 0;
         int index = 0, defence = 0, student = 0, distract = 0, airballs = 0, threeMisses = 0, timeouts = 0, hits = 0, homeChants = 0, leaked = 0;
         double clock = 0;
         var all = new List<(double T, Cue K)>();
@@ -73,6 +73,9 @@ public static class StudentSectionProbe
             foreach (var q in Reactions.Plan(c).Concat(Reactions.Court(c, band: true)).Where(q => !c.Airballs.Any() || q.Kind != Cue.Oh)) old.Add((clock + q.T, q.Kind));
             leaked += Reactions.Plan(c).Count(q => CrowdMixer.IsStudents(q.Kind));
             defence += cues.Count(q => q.Kind == Cue.Defence);
+            // The stomp's hush comes no later than the trip's first whistle.
+            if (cues.Any(q => q.Kind == Cue.Defence) && c.Moments.FirstOrDefault(m => m.E.Kind is PlayKind.Foul or PlayKind.FreeThrow) is { E: not null } w
+                && cues.Single(q => q.Kind == Cue.Hush).T > w.T + 1e-9) pastWhistle++;
             if (c.HomeOffense) homeChants += cues.Count(q => q.Kind == Cue.Defence);
             student += cues.Count(q => q.Kind == Cue.Student);
             distract += cues.Count(q => q.Kind == Cue.Distract);
@@ -99,7 +102,7 @@ public static class StudentSectionProbe
         var now = Kinds(all, k => Reactions.Plays(new SoundCue(0, k), 8, false), clock);
         var was = Kinds(old, OldBig, clock);
         return new Stats(index, gaps.Max(), gaps.Count(g => g > 6), now.Mean, now.Min, was.Mean, defence, student, distract, airballs, threeMisses,
-            timeouts, hits, homeChants, leaked, awaySets, awayClose, $"{live.HomeScore}-{live.AwayScore}");
+            timeouts, hits, homeChants, leaked, awaySets, awayClose, $"{live.HomeScore}-{live.AwayScore}", pastWhistle);
     }
 }
 
@@ -118,7 +121,9 @@ public sealed class Run295StudentSectionTests
         // K63: no stretch over 6 s without a sound at 1×; at least 3 kinds of sound in every minute at 8×.
         Assert.Equal(0, s.GapsOver6);
         Assert.True(s.MinTypes8x >= 3, $"fewest kinds in a minute at 8×: {s.MinTypes8x}");
-        // The students chant on the visitors' trips only, and only when the student section is there.
+        // The students chant on the visitors' trips only, never through a foul trip's whistle, and only when the student
+        // section is there.
+        Assert.Equal(0, s.StompsPastAWhistle);
         Assert.InRange(s.Defence, 8, 60);
         Assert.Equal(0, s.ChantsOnHomeTrips);
         Assert.Equal(0, s.StudentsWithoutStudents);
@@ -213,8 +218,22 @@ public sealed class Run295StudentSectionTests
         Assert.True(mix.HasPack);
         mix.Play(Cue.Defence, 0.8);
         Assert.Equal(1, mix.Voices);
-        // The free-throw noise waits for the stomp; the chant takes over from it.
+        // A second stomp is part of the first.
+        mix.Play(Cue.Defence, 0.8);
+        Assert.Equal(1, mix.Voices);
+        // Review: the free-throw noise takes over from the stomp (the trip went to the line).
         mix.Play(Cue.Distract, 0.7);
+        Run(mix, CrowdMixer.CrossFade + 0.05);
+        Assert.Equal(1, mix.Voices);
+        // The stomp waits while a chant is fresh, and takes over once it has had its StudentHold.
+        mix.StopReactions(); Run(mix, 0.2);
+        mix.Play(Cue.Student, 0.8);
+        Run(mix, 0.5);
+        mix.Play(Cue.Defence, 0.8);
+        Assert.Equal(1, mix.Voices);
+        Run(mix, CrowdMixer.StudentHold);
+        mix.Play(Cue.Defence, 0.8);
+        Run(mix, CrowdMixer.CrossFade + 0.05);
         Assert.Equal(1, mix.Voices);
         Run(mix, 0.2);
         mix.Play(Cue.Student, 0.8);

@@ -316,7 +316,9 @@ public static class Reactions
         if (TimeoutAtStart(input)) cues.Add(new SoundCue(0.3, Cue.Student, 0.7));
         if (c.HomeOffense || c.SetAction == null) return;
         double from = c.Actions.Where(a => a.Tag == c.SetAction).Select(a => a.T).DefaultIfEmpty(double.NaN).First();
-        double until = c.DefenceUntil;
+        // Review (run 295): the stomp stops at a whistle too (a foul sends the visitors to the line: a dead ball).
+        double until = Math.Min(c.DefenceUntil, c.Moments.Where(m => m.E.Kind is PlayKind.Foul or PlayKind.FreeThrow or PlayKind.PeriodEnd)
+            .Select(m => m.T).DefaultIfEmpty(double.MaxValue).Min());
         if (double.IsNaN(from) || until - from < ChantMinWindow) return;
         int margin = input.StartHomeScore - input.StartAwayScore;
         int period = input.Events.FirstOrDefault()?.Period ?? 1;

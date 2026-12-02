@@ -260,6 +260,10 @@ public class Run153SoundTests
             Choreography? last = null;
             int planned = 0, frames = 0;
             var bandRun = new BandRun();   // run 161: the band's hit after a home run
+            // Run 295 (review): a pro game has no student section: the page plans none of its sounds.
+            Assert.False(page.HasBand);
+            int studentCues = 0;
+            page.ScriptPlannedForTest = (_, cues) => studentCues += cues.Count(q => CrowdMixer.IsStudents(q.Kind));
             var lateBeds = new List<double>(); var earlyBeds = new List<double>();
             void Check(Choreography c)
             {
@@ -314,6 +318,7 @@ public class Run153SoundTests
             _out.WriteLine($"bed total: first period avg {(earlyBeds.Count > 0 ? earlyBeds.Average() : 0):0.000}; late and close avg {(lateBeds.Count > 0 ? lateBeds.Average() : 0):0.000} over {lateBeds.Count} samples");
             // At 2× every planned cue plays, once.
             Assert.Equal(planned, rec.Played.Count);
+            Assert.Equal(0, studentCues);
             // Every period end has a buzzer; every foul and dead-ball turnover a whistle; a cheer for each home basket at least.
             Assert.Equal(plays.Count(p => p.Kind == PlayKind.PeriodEnd), played.GetValueOrDefault(Cue.Buzzer));
             Assert.Equal(plays.Count(p => p.Kind is PlayKind.Foul or PlayKind.Turnover), played.GetValueOrDefault(Cue.Whistle));
