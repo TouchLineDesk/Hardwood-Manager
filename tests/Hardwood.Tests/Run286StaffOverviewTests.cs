@@ -133,6 +133,10 @@ public class Run286StaffOverviewTests
             Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him, {StaffEffects.TrainingQuality(t, dev.Staff):0.0} with the post empty", dev.Impact);
             var sc = st.Ours.Single(r => r.Staff.Role == StaffRole.StrengthCoach);
             Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
+            // Review: the cards' numbers follow the intensity slider.
+            st.Intensity = t.Training.Intensity >= 50 ? 10 : 90; Settle();
+            Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him", dev.Impact);
+            Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
             var jobText = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == dev.Job && x.DataContext == dev);
             Assert.True(jobText.IsEffectivelyVisible);
 

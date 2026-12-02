@@ -48,8 +48,9 @@ public sealed partial class StaffViewModel
     private static string Initials(Staff s) => $"{(s.FirstName.Length > 0 ? s.FirstName[0] : ' ')}{(s.LastName.Length > 0 ? s.LastName[0] : ' ')}".Trim();
 
     /// <summary>What a role does, in plain words (Danny: "what does the staff member do?").</summary>
-    public static string JobOf(StaffRole r, bool college) => r switch
+    public static string JobOf(StaffRole r, bool college, bool trainsHere = true) => r switch
     {
+        StaffRole.DevelopmentCoach when !trainsHere => "Teaches skills on the practice floor. Hand him Training and he sets the focus and intensity every Monday.",
         StaffRole.AssistantCoach => "Helps you run practice and prepares the game plan. Hand him Tactics and he picks the system for each opponent; hand him the press and he fronts it.",
         StaffRole.DevelopmentCoach => "Teaches skills on the practice floor: the biggest staff lever on how fast your players grow. Hand him Training and he sets the focus and intensity every Monday.",
         StaffRole.StrengthCoach => "Keeps bodies fit and strong. The fitter the programme, the fewer players get hurt, at any training intensity.",
@@ -83,7 +84,9 @@ public sealed partial class StaffViewModel
     private void FillOverview()
     {
         var s = Session; var team = s.HumanTeam; bool college = s.CollegeWords;
-        var league = s.ContextOf(team).Teams;
+        // Review (run 286): only the NBA's clubs all have a staff the game rates. In the pyramid a relegated club keeps its old
+        // staff, which the world's summer ignores, so charting against those few would be a made-up league.
+        IEnumerable<Team> league = s.InNabl ? s.ContextOf(team).Teams : new[] { team };
         string boss = team.Owner.Name.Length > 0 ? $"{team.Owner.Name} ({s.BossTitle})" : $"The {s.BossTitle}";
         var panels = new List<DepartmentPanel>();
         foreach (var d in Enum.GetValues<StaffDepartment>())
@@ -98,7 +101,7 @@ public sealed partial class StaffViewModel
                 else people.Add(new PersonDot("", StaffCards.RoleBrush(p.Role), true, $"{role}: empty post"));
                 int have = p.Holder != null ? 1 : 0;
                 posts.Add(new PostLine($"{have}/{p.Allowed}", role, have < p.Allowed,
-                    have < p.Allowed ? $"The {s.BossTitle} pays for {p.Allowed}; nobody holds it. Staff search finds one." : $"{p.Holder!.Name}"));
+                    have < p.Allowed ? $"The {s.BossTitle} pays for {p.Allowed}; nobody holds it. Find one on the Staff search tab." : $"{p.Holder!.Name}"));
             }
             if (d == StaffDepartment.Coaching)
             {
@@ -111,7 +114,8 @@ public sealed partial class StaffViewModel
                 ? $"{boss} is happy with the department's size: every post is filled."
                 : $"{boss} pays for {r.Allowed} post{(r.Allowed == 1 ? "" : "s")} here and {empty} {(empty == 1 ? "is" : "are")} empty. An empty post works at a poor default.";
             int headcount = r.Filled + (d == StaffDepartment.Coaching ? 1 : 0);
-            var bars = new List<DeptBar> { new(team.Abbreviation, r.Quality, new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(team)), $"{team.FullName}: average key rating {r.Quality:0.0} of 20 (an empty post counts 0)") };
+            var bars = new List<DeptBar> { new(team.Abbreviation, r.Quality, new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(team)),
+                $"{team.FullName}: average key rating {r.Quality:0.0} of 20 (an empty post counts 0)" + (d == StaffDepartment.Coaching ? ". It's your assistant's Coaching: you aren't rated here." : "")) };
             string note;
             if (r.LeagueBest is { } best && r.LeagueAverage is { } avg)
             {
@@ -153,7 +157,8 @@ public sealed partial class StaffViewModel
         {
             new("Training: focus and intensity", Who(StaffRole.DevelopmentCoach, d.Training), !d.Training, "The Training tab, every week"),
             new("Tactics for each opponent", Who(StaffRole.AssistantCoach, t.Tactic.Auto), !t.Tactic.Auto, "The Tactics page"),
-            new("The press and the locker room", Who(StaffRole.AssistantCoach, d.Media), !d.Media, "Press conferences and players' moments"),
+            // Review: with the post empty the game hands the press back to you (`GameSession.Media`), so the list says so.
+            new("The press and the locker room", d.Media && t.Staff.All(x => x.Role != StaffRole.AssistantCoach) ? "You (no assistant to hand it to)" : Who(StaffRole.AssistantCoach, d.Media), !d.Media, "Press conferences and players' moments"),
         };
         if (ShowDelegateRecruiting)
             list.Add(new(college ? "Recruiting: the unused hours" : "Courting college seniors", Who(StaffRole.Scout, d.Recruiting), !d.Recruiting, college ? "College > Recruiting" : "The draft's senior board"));
@@ -165,9 +170,4 @@ public sealed partial class StaffViewModel
         return list;
     }
 
-    /// <summary>Run 286 (S1): a department panel's post line or the overview's "Staff search" sends you to the market.</summary>
-    public void OpenSearch(StaffRole? role = null)
-    {
-        if (role is { } r) FindFor(r); else Tab = SearchTab;
-    }
 }
