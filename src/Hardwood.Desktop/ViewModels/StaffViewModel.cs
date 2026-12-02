@@ -203,7 +203,7 @@ public sealed partial class StaffViewModel : PageViewModel
         // Run 287: college growth follows each player's path (CollegeWorld); a focus doesn't steer it, so don't say it does.
         ? "Projected is where this summer's development is heading at his minutes (before luck); Staff is your program's share of it (your staff, facility and Development rating) against an average program. Focus is kept, but in college a player's growth follows his own path: what he works on doesn't steer it."
         : StaffTrainsHere
-        ? "Pick what each player works on. Focus tilts skill growth toward one area; young players with headroom benefit most. Projected is where this summer's development is heading at his minutes (before luck); Staff is your staff's share of it against average training."
+        ? ("Pick what each player works on. Focus tilts skill growth toward one area; young players with headroom benefit most. Projected is where this summer's development is heading at his minutes (before luck); Staff is your staff's share of it against average training." + WeekLeanNote)
         : "Projected is where this summer's development is heading at his minutes (before luck), at this league's standard; the Staff column is your practice facility's share of it. Focus is kept for when it counts.";
     public bool TrainingManual => !DelegateTraining;
     partial void OnSelectedMarketChanged(StaffRow? value)

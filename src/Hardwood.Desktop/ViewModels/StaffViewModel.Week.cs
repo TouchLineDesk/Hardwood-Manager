@@ -9,7 +9,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// over it from this week's schedule.</summary>
 public sealed record WeekCell(int Slot, int Day, int Part, string Text, string Sub, IBrush Fill, bool IsSchedule, string Tip)
 {
-    /// <summary>A slot with a game, travel or recovery in it this week isn't painted (your session there shows in other weeks).</summary>
+    /// <summary>A slot with a game, travel or recovery in it this week isn't painted (Paint checks it; the cell still shows its tip) (your session there shows in other weeks).</summary>
     public bool Paintable => !IsSchedule;
     public StaffViewModel? Owner { get; init; }
 }
@@ -53,6 +53,10 @@ public sealed partial class StaffViewModel
         + "the travel day before a road game and the recovery morning after a game are drawn over it. The week's load is the "
         + "training intensity the game reads" + (StaffTrainsHere ? ", so it moves growth and injuries exactly as the slider does." : ": in this league it changes injuries, not growth.");
 
+    /// <summary>Review (run 287): the focus table says "Balanced" for players your week tilts, so its help names the lean.</summary>
+    private string WeekLeanNote => Session.HumanTeam.Training is { Week: not null } plan && PracticeWeek.Tilt(plan.Sessions()) is { } t
+        ? $" Players on Balanced follow your week's lean: {AreaName(t)}." : "";
+
     private static string AreaName(AttrGroup g) => g switch
     {
         AttrGroup.Shooting => "shooting", AttrGroup.Playmaking => "ball-handling and passing", AttrGroup.Defense => "defence",
@@ -72,7 +76,7 @@ public sealed partial class StaffViewModel
         if (_loading || !Session.Employed || !TrainingManual || !cell.Paintable) return;
         var pick = Brush ?? SessionChoices.First(c => c.Picked);
         var plan = Session.HumanTeam.Training;
-        if (plan.Sessions()[cell.Slot] == pick.Session && plan.Week != null) return;
+        if (plan.Sessions()[cell.Slot] == pick.Session) return;   // review: no change, so the ready week and its intensity stay
         plan.Set(cell.Slot, pick.Session);
         AfterWeekChanged();
     }
@@ -141,7 +145,7 @@ public sealed partial class StaffViewModel
             }
             var brush = load >= 6 ? StandingRow.RelegationBrush : load >= 4 ? StandingRow.PlayInBrush : StandingRow.PlayoffBrush;
             days.Add(new WeekDay(PracticeWeek.DayNames[d], date.ToString("MMM d"), $"load {load:0.#}", brush,
-                $"{date:dddd, MMM d}: load {load:0.#} this week (a game counts 3). Above 6 is a heavy day."));
+                $"{date:dddd, MMM d}: load {load:0.#} this week (a game counts 3). 6 or more is a heavy day."));
         }
         cells = cells.Select(c => c with { Owner = this }).ToList();
         foreach (var c in SessionChoices) c.Owner = this;
@@ -155,6 +159,6 @@ public sealed partial class StaffViewModel
             ? (tilt is { } t0 ? $"Your week leans toward {AreaName(t0)}, but in this league what a player works on doesn't change his growth." : "")
             : tilt is { } t ? $"Your week leans toward {AreaName(t)}: players left on Balanced work on {AreaName(t)} this summer (a focus you set below still wins)."
             : "A balanced week: players left on Balanced spread their work (at least 40% of the load on one area tilts them).";
-        OnPropertyChanged(nameof(WeekHelp));
+        OnPropertyChanged(nameof(WeekHelp)); OnPropertyChanged(nameof(FocusHelp));
     }
 }

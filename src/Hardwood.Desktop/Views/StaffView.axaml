@@ -362,7 +362,7 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:WeekCell">
-                        <Button Command="{Binding Owner.PaintCommand}" CommandParameter="{Binding}" IsHitTestVisible="{Binding Paintable}" ToolTip.Tip="{Binding Tip}"
+                        <Button Command="{Binding Owner.PaintCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}"
                                 Background="{Binding Fill}" Margin="2" Padding="2,3" Height="46" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
                           <StackPanel>
                             <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
