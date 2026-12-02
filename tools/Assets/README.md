@@ -67,6 +67,16 @@ code-made whistles (`Synth.Whistles`: a long trill, a sharp blast, a lower trill
 Not done: an airball (the engine has no such result; the students' "AIR-BALL" waits for A2 with the ball drawn short),
 and new Splice clips (the private audio repo isn't reachable from the scheduled runs).
 
+**Run 295 (match day A2, the student section):** no new files. The two student clips now have their own uses
+(`Reactions.StudentSection`, college home side only, #1051): `crowd-student-1` (the stomp) is the "DE-FENSE" rhythm from
+when the visitors set up in the half court until their trip ends (some trips in a close game, most late and close and
+louder, a few when well ahead, none when well behind); `crowd-student-2` (the chant and claps) leads the eruption, greets
+a timeout (with the band's hit), jeers a visitor's airball (a missed three now and then drawn short of the rim, a
+presentation pick) and rises behind the basket as a visitor steps to the line. One student sound at a time; the stomp
+fades when the trip ends. Still missing (no clip in the pack): a voiced "DE-FENSE" and "AIR-BALL", and organised
+cheers such as "LET'S GO <school>". `tests/Hardwood.Tests/AudioFixtures/crowd-student-1..2.ogg` are stand-in sine tones
+made with ffmpeg for the mixer's tests, not the licensed clips.
+
 ## Looked at and not used
 
 - ambientCG WoodFloor068/069/070: parquet (basket weave), not court strips.

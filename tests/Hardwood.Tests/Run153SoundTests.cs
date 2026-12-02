@@ -53,7 +53,7 @@ public class Run153SoundTests
             Assert.True(Reactions.Plays(big, rate, false));
             Assert.True(Reactions.Plays(buzz, rate, false));
             Assert.False(Reactions.Plays(cheer, rate, false));
-            Assert.False(Reactions.Plays(whistle, rate, false));
+            Assert.True(Reactions.Plays(whistle, rate, false));   // run 295 (K63): the whistle now tells a fast game's fouls apart
             Assert.False(Reactions.Plays(groan, rate, false));
         }
         // Key moments' watched possessions play everything.
@@ -276,13 +276,14 @@ public class Run153SoundTests
                             Assert.Contains(at, e => e.Kind == PlayKind.Shot && e.Made && e.Home);
                             break;
                         case Cue.Oh:
-                            Assert.Contains(at, e => e.Kind == PlayKind.Shot && e.Home && !e.Made);
+                            // Run 295: a visitor's airball gets the house's "ohh" too.
+                            Assert.Contains(at, e => e.Kind == PlayKind.Shot && !e.Made && (e.Home || c.Airballs.Contains(e)));
                             break;
                         case Cue.Cheer or Cue.BigCheer:
                             Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && e.Home) || (e.Blocked && !e.Home) || (e.Kind == PlayKind.Steal && e.Home) || (e.Kind == PlayKind.Foul && !e.Home && q.Kind == Cue.BigCheer));
                             break;
                         case Cue.Groan:
-                            Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && !e.Home) || (e.Blocked && e.Home) || (e.Kind == PlayKind.Steal && !e.Home) || (e.Kind == PlayKind.Turnover && e.Home));
+                            Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && !e.Home) || (e.Blocked && e.Home) || (c.Airballs.Contains(e) && e.Home) || (e.Kind == PlayKind.Steal && !e.Home) || (e.Kind == PlayKind.Turnover && e.Home));
                             break;
                         case Cue.Boo: Assert.Contains(at, e => e.Kind == PlayKind.Foul && e.Home); break;
                         case Cue.Whistle: Assert.Contains(at, e => e.Kind is PlayKind.Foul or PlayKind.Turnover); break;

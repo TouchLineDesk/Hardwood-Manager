@@ -87,7 +87,8 @@ public static class CourtSoundProbe
                 var near = cues.Where(q => q.T >= t - 0.2 && q.T <= t + 0.3).Select(q => q.Kind).ToList();
                 bool net = near.Any(k => k is Cue.Swish or Cue.Finish or Cue.Slam);
                 bool iron = near.Any(k => k is Cue.Rim or Cue.Backboard or Cue.BackIron or Cue.RimIn);
-                bool ok = e.Blocked ? !net && !iron : e.Made ? cues.Any(q => Math.Abs(q.T - t) < 1e-6 && q.Kind is Cue.Swish or Cue.Finish or Cue.Slam)
+                // Run 295: an airball touches nothing (no rim, no net).
+                bool ok = e.Blocked || c.Airballs.Contains(e) ? !net && !iron : e.Made ? cues.Any(q => Math.Abs(q.T - t) < 1e-6 && q.Kind is Cue.Swish or Cue.Finish or Cue.Slam)
                     : !net && iron;
                 if (!ok) disagree++;
                 if (e.Made && !e.Blocked) { makes++; if (near.Contains(Cue.RimIn)) rimIns++; if (near.Contains(Cue.Backboard)) banks++; }

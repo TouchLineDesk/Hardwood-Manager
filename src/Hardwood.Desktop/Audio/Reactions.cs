@@ -28,8 +28,17 @@ public enum Cue
     /// <summary>The house erupts: a home dunk, an and-one or a late lead change (run 160; the pack's eruption, else
     /// the big cheer).</summary>
     Erupt,
-    /// <summary>The student section's chant and stomp after the house erupts (pack only).</summary>
+    /// <summary>The student section's chant and claps (pack only, <c>crowd-student-2</c>): after the house erupts (the
+    /// students lead it, run 295), at a timeout, and at an away airball. College home side only (run 295, #1051).</summary>
     Student,
+    /// <summary>Run 295 (A2): the student section's "DE-FENSE" stomp while the visitors are in the half court at a close
+    /// score, louder late (pack only, <c>crowd-student-1</c>: the stomp; no voiced "DE-FENSE" clip yet).</summary>
+    Defence,
+    /// <summary>Run 295 (A2): the students behind the basket as a visitor steps to the line (the chant's clip, panned to
+    /// that end; pack only).</summary>
+    Distract,
+    /// <summary>Run 295 (A2): the stomp stops (the visitors' trip is over): the mixer fades any <see cref="Defence"/> out.</summary>
+    Hush,
     /// <summary>"Ohh": a home three that rims out in a close game (the pack's file; nothing without it).</summary>
     Oh,
     // The court (run 160; pack only, panned to where the play is; never made in code).
@@ -75,8 +84,11 @@ public sealed class BandRun
 /// <summary>One sound at a time on the possession's playback clock (seconds into the possession on screen).</summary>
 public sealed record SoundCue(double T, Cue Kind, double Gain = 1.0, double Pan = 0)
 {
-    /// <summary>The cues that still play at 4× and 8×: the biggest reactions, the buzzer and the band at a period's end.</summary>
-    public bool Big => Kind is Cue.BigCheer or Cue.Erupt or Cue.Buzzer or Cue.Drumline or Cue.FightSong;
+    /// <summary>The cues that still play at 4× and 8×: the biggest reactions, the buzzer and the band at a period's end;
+    /// run 295 (K63: "repeats itself at speed") adds the students' chant, the boos, the whistle and the net or slam of a
+    /// make, so a fast game still tells the plays apart (the dribbles, squeaks and stomp stay 1×/2× sounds).</summary>
+    public bool Big => Kind is Cue.BigCheer or Cue.Erupt or Cue.Buzzer or Cue.Drumline or Cue.FightSong
+        or Cue.Student or Cue.Boo or Cue.Whistle or Cue.Swish or Cue.Slam or Cue.Hush;
 }
 
 /// <summary>
@@ -93,10 +105,13 @@ public static class Reactions
     /// team starts to really get beat hard").</summary>
     public const int BlowoutDeficit = CrowdCalls.BlowoutDeficit;
 
-    public static List<SoundCue> Plan(Choreography c)
+    /// <param name="students">Run 295 (A2): a college home side brings its student section (the same games as the band:
+    /// not the pros, not a national team). The pros' crowd never chants.</param>
+    public static List<SoundCue> Plan(Choreography c, bool students = false)
     {
         var cues = new List<SoundCue>();
         var input = c.Input;
+        if (students) StudentSection(c, cues);
         int home = input.StartHomeScore, away = input.StartAwayScore;
         // A line change (two or more walking on from the scorer's table at once) gets a ripple of applause; a single
         // sub doesn't, or the crowd would clap sixty times a game.
@@ -125,7 +140,8 @@ public static class Reactions
                     if (dunk || andOne || leadChange)
                     {
                         cues.Add(new SoundCue(t, Cue.Erupt, 1.0));
-                        if (!beaten) cues.Add(new SoundCue(t + 0.8, Cue.Student, 0.6));
+                        // Run 295 (A2): the students lead it (at once, not after); the pros have no student section.
+                        if (students && !beaten) cues.Add(new SoundCue(t + 0.1, Cue.Student, 0.75));
                     }
                     else if (three) cues.Add(new SoundCue(t, Cue.BigCheer, 1.0));
                     else if (!beaten) cues.Add(new SoundCue(t, Cue.Cheer, 1.0));
@@ -135,6 +151,16 @@ public static class Reactions
                     // The blocker is on the other side from the shooter (e.Home is the shooter's).
                     if (!e.Home) cues.Add(new SoundCue(t, Cue.BigCheer, 1.0));
                     else if (!beaten) cues.Add(new SoundCue(t, Cue.Groan, 0.5));
+                    break;
+                case PlayKind.Shot when c.Airballs.Contains(e):
+                    // Run 295 (A2): an airball. The visitors' draws the house's "ohh" and the students' jeer (no voiced
+                    // "AIR-BALL" clip yet: the chant's clip stands in); the home side's, a groan.
+                    if (e.Home) { if (!beaten) cues.Add(new SoundCue(t, Cue.Groan, 0.6)); }
+                    else
+                    {
+                        cues.Add(new SoundCue(t, Cue.Oh, 0.7));
+                        if (students) cues.Add(new SoundCue(t + 0.6, Cue.Student, 0.8));
+                    }
                     break;
                 case PlayKind.Shot when e.Home && Math.Abs(hBefore - aBefore) <= 6 && e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree:
                     // Run 160: in a close game, a home three that rims out gets the crowd's "ohh" (the pack's file; nothing
@@ -163,6 +189,12 @@ public static class Reactions
                     bool firstOfTrip = !(i > 0 && moments[i - 1].E.Kind == PlayKind.FreeThrow && moments[i - 1].E.Actor == e.Actor);
                     if (!e.Home && !beaten && firstOfTrip && input.Index % 3 == 0) cues.Add(new SoundCue(Math.Max(0, t - 1.6), Cue.FanWhistle, 0.7));
                     bool lastOfTrip = !(i + 1 < moments.Count && moments[i + 1].E.Kind == PlayKind.FreeThrow && moments[i + 1].E.Actor == e.Actor);
+                    // Run 295 (A2): the students behind the basket go up as a visitor steps to the line, and cheer his miss.
+                    if (students && !e.Home && !beaten)
+                    {
+                        if (firstOfTrip) cues.Add(new SoundCue(Math.Max(0, t - 1.4), Cue.Distract, 0.7, FreeThrowPan(c, t)));
+                        if (!e.Made) cues.Add(new SoundCue(t + 0.1, Cue.Cheer, 0.55));
+                    }
                     if (!lastOfTrip || !e.Made) break;
                     bool leadChange = late && hBefore <= aBefore && home > away;
                     if (e.Home) { if (leadChange) cues.Add(new SoundCue(t, Cue.BigCheer, 0.6)); else if (!beaten) cues.Add(new SoundCue(t, Cue.Cheer, 0.6)); }
@@ -193,6 +225,8 @@ public static class Reactions
         var input = c.Input;
         // Before the tip: the home band's fight song (run 161; the drumline when there's no band).
         if (band && input.Index == 0) cues.Add(new SoundCue(0.1, Cue.FightSong, 0.8));
+        // Run 295 (A2): the band plays into a timeout (the song's last strain), as a college band does at every stoppage.
+        else if (band && TimeoutAtStart(input)) cues.Add(new SoundCue(0.6, Cue.FightHit, 0.7));
         Dribbles(c, cues);
         LooseBounces(c, cues);
         Squeaks(c, cues);
@@ -206,6 +240,13 @@ public static class Reactions
             home = e.HomeScore; away = e.AwayScore;
             switch (e.Kind)
             {
+                case PlayKind.Shot when c.Airballs.Contains(e):
+                {
+                    // Run 295 (A2): an airball touches nothing: the ball hits the floor short of the rim.
+                    double pan = Pan(RimX(t));
+                    cues.Add(new SoundCue(t + 0.05, Cue.Bounce, 0.7, pan));
+                    break;
+                }
                 case PlayKind.Shot when !e.Blocked:
                 {
                     double pan = Pan(RimX(t));
@@ -243,6 +284,51 @@ public static class Reactions
     }
 
     private static double Pan(double x) => Math.Clamp((x - 47) / 47.0, -1, 1) * 0.8;
+
+    /// <summary>Run 295: the end a free throw at <paramref name="t"/> is shot at (its ball's rim), as a pan.</summary>
+    private static double FreeThrowPan(Choreography c, double t) =>
+        Pan(c.Ball.Where(b => b.FreeThrow && b.T1 >= t - 0.05).Select(b => b.Dest.X).DefaultIfEmpty(47).First());
+
+    /// <summary>Run 295 (A2): the possession starts out of a timeout (a coach's or the college media timeout), as the live
+    /// page says it (<c>LiveGameViewModel.TimeoutLine</c> and <c>MediaLine</c>).</summary>
+    public static bool TimeoutAtStart(PossessionInput input) =>
+        input.Notes.Any(n => n.StartsWith("Timeout, ", StringComparison.Ordinal) || n.StartsWith("MEDIA TIMEOUT", StringComparison.Ordinal));
+
+    /// <summary>Run 295 (A2): within this margin the students chant "DE-FENSE" on some of the visitors' trips; late (the
+    /// last period) and within <see cref="ChantLateMargin"/>, on most of them, and louder; trailing by more, not at all.</summary>
+    public const int ChantMargin = 10, ChantLateMargin = 6;
+    /// <summary>Run 295: the share of the visitors' half-court trips the students chant on (a close game; late and close).</summary>
+    public const double ChantShare = 0.45, ChantLateShare = 0.85;
+    /// <summary>Run 295: the share when the home side leads by more than <see cref="ChantMargin"/> (the game's won).</summary>
+    public const double ChantAheadShare = 0.25;
+    /// <summary>Run 295: a half-court trip shorter than this (s) has no time for the chant.</summary>
+    public const double ChantMinWindow = 4;
+
+    /// <summary>
+    /// Run 295 (A2, Danny's Dec 2 note: "i dont hear a student section, designated chants"): the student section's own
+    /// sounds for one possession, from the choreography's windows. "DE-FENSE" (the stomp) from when the visitors set up
+    /// in the half court (the set's first action) until their trip ends, on some trips in a close game, most late
+    /// and close (louder), a few when well ahead (softer), none when well behind; a cheer out of a timeout. Pure; the share is a hash of the seed and the possession.
+    /// </summary>
+    private static void StudentSection(Choreography c, List<SoundCue> cues)
+    {
+        var input = c.Input;
+        if (TimeoutAtStart(input)) cues.Add(new SoundCue(0.3, Cue.Student, 0.7));
+        if (c.HomeOffense || c.SetAction == null) return;
+        double from = c.Actions.Where(a => a.Tag == c.SetAction).Select(a => a.T).DefaultIfEmpty(double.NaN).First();
+        double until = c.DefenceUntil;
+        if (double.IsNaN(from) || until - from < ChantMinWindow) return;
+        int margin = input.StartHomeScore - input.StartAwayScore;
+        int period = input.Events.FirstOrDefault()?.Period ?? 1;
+        bool late = period >= input.Periods;
+        bool lateClose = late && Math.Abs(margin) <= ChantLateMargin;
+        // Trailing by more than the margin, the section has gone quiet; well ahead, it still chants now and then, softer.
+        if (margin < -ChantMargin) return;
+        bool ahead = margin > ChantMargin;
+        if (Pick(input, 101) >= (lateClose ? ChantLateShare : ahead ? ChantAheadShare : ChantShare)) return;
+        cues.Add(new SoundCue(from, Cue.Defence, lateClose ? 0.9 : ahead ? 0.5 : late ? 0.75 : 0.6));
+        cues.Add(new SoundCue(until, Cue.Hush, 1));
+    }
 
     /// <summary>Run 293 (A1): a make's touch on the rim (or the glass) comes this long before the net.</summary>
     public const double RimInLead = 0.12;

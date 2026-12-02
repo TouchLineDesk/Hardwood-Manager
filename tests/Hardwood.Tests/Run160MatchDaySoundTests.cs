@@ -150,7 +150,7 @@ public class Run160MatchDaySoundTests
             var dunk = Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, big, null, ShotZone.Rim, true, 12, 10) });
             Assert.Contains(Reactions.Court(dunk), q => q.Kind == Cue.Slam);
             Assert.Contains(Reactions.Court(dunk), q => q.Kind == Cue.Brass);
-            Assert.Equal(new[] { Cue.Erupt, Cue.Student }, Reactions.Plan(dunk).Select(q => q.Kind));
+            Assert.Equal(new[] { Cue.Erupt, Cue.Student }, Reactions.Plan(dunk, students: true).Select(q => q.Kind));
             // Down 20, the house still erupts for a dunk, but the students and the band stay quiet.
             var beaten = Build(hf, af, new() { new(2, 505, PlayKind.Shot, true, big, null, ShotZone.Rim, true, 42, 60) }, 7, 40, 60);
             Assert.Equal(new[] { Cue.Erupt }, Reactions.Plan(beaten).Select(q => q.Kind));
@@ -172,7 +172,8 @@ public class Run160MatchDaySoundTests
 
         // The speed rules: at 4× and 8× the court's small sounds go; the eruption and the break's drumline stay.
         Assert.False(Reactions.Plays(new SoundCue(1, Cue.Bounce), 4, false));
-        Assert.False(Reactions.Plays(new SoundCue(1, Cue.Swish), 8, false));
+        Assert.True(Reactions.Plays(new SoundCue(1, Cue.Swish), 8, false));   // run 295 (K63): a make's net at speed
+        Assert.False(Reactions.Plays(new SoundCue(1, Cue.Defence), 8, false));   // the stomp is a 1×/2× sound
         Assert.True(Reactions.Plays(new SoundCue(1, Cue.Erupt), 8, false));
         Assert.True(Reactions.Plays(new SoundCue(1, Cue.Drumline), 4, false));
         Assert.True(Reactions.Plays(new SoundCue(1, Cue.Bounce), 2, false));

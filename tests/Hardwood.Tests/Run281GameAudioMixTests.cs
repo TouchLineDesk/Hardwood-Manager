@@ -59,7 +59,7 @@ public class Run281GameAudioMixTests
         Run(mix, 0.6);
         mix.Play(Cue.Applause, 0.9);
         Assert.Equal(1, mix.CrowdVoices);
-        Assert.Equal(1, mix.Voices);
+        Assert.Equal(2, mix.Voices);   // run 295: the eruption and the students' layer (a stand-in chant is in AudioFixtures now)
         // The bed lifts under the eruption and settles after it.
         Assert.True(mix.BedLift > 1.3, $"lift {mix.BedLift:0.00}");
         Run(mix, CrowdMix.LiftTime - 0.6);

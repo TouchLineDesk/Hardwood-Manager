@@ -119,7 +119,8 @@ public sealed partial class LiveGameViewModel
         // The crowd's reactions, then the court and the band (run 160), on one clock.
         // K44 (run 216): the band (fight song, drumline, brass and the run's hit) plays at college games only.
         bool band = HasBand;
-        _cues = _script == null ? new() : Reactions.Plan(_script).Concat(Reactions.Court(_script, band))
+        // Run 295 (A2): the student section comes with the band (a college home side).
+        _cues = _script == null ? new() : Reactions.Plan(_script, students: band).Concat(Reactions.Court(_script, band))
             .Concat(band ? Reactions.Band(_script, _bandRun) : Enumerable.Empty<SoundCue>()).OrderBy(q => q.T).ToList();
         _cueNext = 0;
         if (_script != null) ScriptPlannedForTest?.Invoke(_script, _cues);
