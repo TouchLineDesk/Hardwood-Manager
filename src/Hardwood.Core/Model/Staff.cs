@@ -96,13 +96,15 @@ public sealed class TrainingPlan
 /// <summary>Convenience views over a team's staff, with sensible defaults when a role is empty.</summary>
 public static class StaffEffects
 {
-    private static Staff? Find(Team t, StaffRole role) => t.Staff.FirstOrDefault(s => s.Role == role);
+    private static Staff? Find(Team t, StaffRole role, Staff? without = null) => t.Staff.FirstOrDefault(s => s.Role == role && s != without);
 
     /// <summary>Training quality 1–20 fed into development (10 with no staff).</summary>
-    public static double TrainingQuality(Team t)
+    /// <param name="without">Run 286 (Danny's `-staff-training` note): read the team as if this man's post were empty, so the
+    /// Staff page can say what he changes from the same formula the game plays with.</param>
+    public static double TrainingQuality(Team t, Staff? without = null)
     {
-        var dev = Find(t, StaffRole.DevelopmentCoach);
-        var asst = Find(t, StaffRole.AssistantCoach);
+        var dev = Find(t, StaffRole.DevelopmentCoach, without);
+        var asst = Find(t, StaffRole.AssistantCoach, without);
         double q = ((dev?.Development ?? 7) * 0.7 + (asst?.Coaching ?? 7) * 0.3);
         return q + (t.Training.Intensity - 50) / 50.0 * 2.0 // intensity shifts it ±2
                + (t.Coach?.TrainingBonus ?? 0)                  // your Development rating (decision #70)
@@ -130,30 +132,30 @@ public static class StaffEffects
     public static double FacilityTraining(Team t, Player p, DateOnly on) => 0.4 * t.Money.Facilities.Practice.Edge;
 
     /// <summary>Injury probability multiplier.</summary>
-    public static double InjuryRiskFactor(Team t)
+    public static double InjuryRiskFactor(Team t, Staff? without = null)
     {
-        var sc = Find(t, StaffRole.StrengthCoach);
+        var sc = Find(t, StaffRole.StrengthCoach, without);
         double fit = sc?.Fitness ?? 7;
         return (1.25 - fit / 20.0 * 0.5) * (0.85 + t.Training.Intensity / 330.0)
-               * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio)?.Is("Preventer") == true ? 0.96 : 1)
+               * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio, without)?.Is("Preventer") == true ? 0.96 : 1)
                * Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2); // sports science (item M, #281)
     }
 
     /// <summary>Injury duration multiplier.</summary>
-    public static double RecoveryFactor(Team t)
+    public static double RecoveryFactor(Team t, Staff? without = null)
     {
-        var ph = Find(t, StaffRole.Physio);
+        var ph = Find(t, StaffRole.Physio, without);
         double med = ph?.Medical ?? 7;
-        return (1.25 - med / 20.0 * 0.5) * (ph?.Is("Healer") == true ? 0.93 : 1) * (Find(t, StaffRole.StrengthCoach)?.Is("Builder") == true ? 0.97 : 1)
+        return (1.25 - med / 20.0 * 0.5) * (ph?.Is("Healer") == true ? 0.93 : 1) * (Find(t, StaffRole.StrengthCoach, without)?.Is("Builder") == true ? 0.97 : 1)
                * Math.Clamp(1 - 0.06 * t.Money.Facilities.Medical.Edge, 0.76, 1.24); // the medical centre (item M, #281)
     }
 
     /// <summary>How much of the truth the team sees about outsiders: 0.3 (no scout) to 0.95.</summary>
-    public static double ScoutingKnowledge(Team t)
+    public static double ScoutingKnowledge(Team t, Staff? without = null)
     {
-        var sc = Find(t, StaffRole.Scout);
+        var sc = Find(t, StaffRole.Scout, without);
         double judge = sc?.Scouting ?? 4;
-        double style = (sc?.Is("Analyst") == true ? 0.05 : 0) + (Find(t, StaffRole.AssistantCoach)?.Is("Film junkie") == true ? 0.03 : 0);
+        double style = (sc?.Is("Analyst") == true ? 0.05 : 0) + (Find(t, StaffRole.AssistantCoach, without)?.Is("Film junkie") == true ? 0.03 : 0);
         return Math.Clamp(0.3 + judge / 20.0 * 0.65 + style + 0.03 * t.Money.Facilities.Analytics.Edge, 0.3, 0.97); // analytics (item M, #281)
     }
 }

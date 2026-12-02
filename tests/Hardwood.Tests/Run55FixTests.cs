@@ -115,8 +115,10 @@ public class Run55FixTests
             vm.Navigate("Staff & Training"); Settle();
             if (vm.CurrentPage is StaffViewModel staff)
             {
-                staff.SelectedOurs = null; staff.SelectedMarket = null; Settle();
+                staff.SelectedOurs = null; staff.SelectedMarket = null;
+                staff.Tab = StaffViewModel.StaffTab; Settle();   // run 286: Your staff and the market are tabs
                 Assert.False(Button("Release selected").IsEffectivelyEnabled);
+                staff.Tab = StaffViewModel.SearchTab; Settle();
                 Assert.False(Button("Interview").IsEffectivelyEnabled);
             }
 

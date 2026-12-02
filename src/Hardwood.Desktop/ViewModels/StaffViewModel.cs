@@ -48,6 +48,10 @@ public sealed partial class StaffRow : ObservableObject
     public string Past { get; init; } = "";
     public string PastTip { get; init; } = "";
     public bool HasPast => Past.Length > 0;
+    /// <summary>Run 286 (S1, Danny: "what does the staff member do?"): his job in plain words, and what his ratings change.</summary>
+    public string Job { get; init; } = "";
+    [ObservableProperty] private string _impact = "";
+    public bool HasJob => Job.Length > 0;
     /// <summary>The five ratings as bars, the role's own first and in bold.</summary>
     public List<StaffBar> Bars => StaffCards.Bars(Staff);
     /// <summary>Your staff: years left, amber in his final year. The market: what he'd ask a season.</summary>
@@ -189,6 +193,15 @@ public sealed partial class StaffViewModel : PageViewModel
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _coachChips = new();
     [ObservableProperty] private string _coachNote = "";
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _developmentChips = new();
+    /// <summary>Run 286: outside the NBA and college, what training does and doesn't change here (empty where it all counts).</summary>
+    public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. Intensity still changes the injury risk.";
+    public bool HasTrainingNote => TrainingNote.Length > 0;
+    /// <summary>Review (run 286): the Training tab's own words follow where training counts.</summary>
+    public string IntensityHelp => StaffTrainsHere ? "Harder training grows players faster and wears them down; your strength coach decides how much it costs."
+        : "Harder training wears players down; your strength coach decides how much it costs. In this league it doesn't change growth.";
+    public string FocusHelp => StaffTrainsHere
+        ? "Pick what each player works on. Focus tilts skill growth toward one area; young players with headroom benefit most. Projected is where this summer's development is heading at his minutes (before luck); Staff is your staff's share of it against average training."
+        : "Projected is where this summer's development is heading at his minutes (before luck), at this league's standard; the Staff column is your practice facility's share of it. Focus is kept for when it counts.";
     public bool TrainingManual => !DelegateTraining;
     partial void OnSelectedMarketChanged(StaffRow? value)
     {
@@ -205,6 +218,7 @@ public sealed partial class StaffViewModel : PageViewModel
         Session.Delegated.Training = value;
         if (value) { Session.DelegateTrainingNow(); Refresh(); }
         Session.SaveNow();
+        FillDelegationNote();   // run 286: Responsibilities and the note follow the switch both ways
     }
     partial void OnDelegateRecruitingChanged(bool value) { if (_loading) return; Session.Delegated.Recruiting = value; Session.SaveNow(); FillDelegationNote(); }
     partial void OnDelegateTacticsChanged(bool value) { if (_loading || !Session.Employed) return; Session.HumanTeam.Tactic.Auto = value; Session.SaveNow(); FillDelegationNote(); }
@@ -220,6 +234,7 @@ public sealed partial class StaffViewModel : PageViewModel
         Session.HumanTeam.Training.Intensity = (int)value;
         IntensityText = Describe((int)value);
         UpdateEffects();
+        foreach (var r in Ours) r.Impact = ImpactOf(r.Staff);   // review: the cards' numbers move with the slider
         Session.SaveNow();
     }
 
@@ -234,7 +249,7 @@ public sealed partial class StaffViewModel : PageViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             var st = team.Staff.FirstOrDefault(x => x.Role == role);
-            if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords }));
+            if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords, Job = JobOf(role, s.CollegeWords, StaffTrainsHere), Impact = ImpactOf(st) }));
             else Vacant.Add(new VacantRole(role, VacancyText(role), Session.CollegeWords));
         }
         if (keepOurs != null && Ours.FirstOrDefault(r => r.Staff == keepOurs) is { } again) { again.Picked = true; SelectedOurs = again; }
@@ -260,7 +275,9 @@ public sealed partial class StaffViewModel : PageViewModel
             s.InCollege
                 // CP2 (run 131): in college the program's standing counts too, and growth is against an average program.
                 ? new("Your program adds", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the roster this summer: your staff, facility and Development rating, against an average program", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "")
-                : new("Your staff add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the squad this summer, against average training", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : ""),
+                : StaffTrainsHere ? new("Your staff add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the squad this summer, against average training", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "")
+                // Run 286: outside the NBA only the practice facility moves growth (the league standard is 10).
+                : new("Facilities add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the squad this summer: this league trains at its standard plus facilities", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : ""),
             new("Biggest riser", riser is { } r && r.c >= 0.5 ? $"{r.c:+0} CA" : "None", riser is { } rr ? rr.p.Name : "", riser is { } r2 && r2.c >= 3 ? "good" : ""),
             new("Growing", growing.ToString(), "players heading up at their minutes", "info"),
         };
@@ -273,17 +290,19 @@ public sealed partial class StaffViewModel : PageViewModel
                     + "A season's work grows your ratings: fronting the press builds Motivation, talks build Man management, a winning season Tactics, planning your own training for young players Development (up to two points a season).";
         var ending = s.StaffExpiring;
         if (Renewal.Length == 0 && ending.Count > 0)
-            Renewal = $"{string.Join(", ", ending.Select(x => x.Name))}: contract{(ending.Count == 1 ? "" : "s")} end this summer. Select one in Your staff and press Extend, or he leaves when the season ends.";
+            Renewal = $"{string.Join(", ", ending.Select(x => x.Name))}: contract{(ending.Count == 1 ? "" : "s")} end this summer. Select one on the Your staff tab and press Extend, or he leaves when the season ends.";
         FillDelegationNote();
         Intensity = team.Training.Intensity;
         IntensityText = Describe(team.Training.Intensity);
         UpdateEffects();
+        FillOverview();
+        OnPropertyChanged(nameof(TrainingNote)); OnPropertyChanged(nameof(HasTrainingNote)); OnPropertyChanged(nameof(IntensityHelp)); OnPropertyChanged(nameof(FocusHelp));
         _loading = false;
     }
 
     /// <summary>W4 (run 243): the card's line for a former player.</summary>
     private StaffRow WithPast(StaffRow r) => Session.FormerPlayerOf(r.Staff) is { } sc
-        ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, Compare = r.Compare, CompareBrush = r.CompareBrush, CompareTip = r.CompareTip,
+        ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, Compare = r.Compare, CompareBrush = r.CompareBrush, CompareTip = r.CompareTip, Job = r.Job, Impact = r.Impact,
                          Past = Hardwood.Core.People.SecondCareers.CardLine(sc), PastTip = $"He played: {sc.Career}" + (sc.IsYours ? $" ({sc.Yours})." : ".") }
         : r;
 
@@ -329,6 +348,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public void FindFor(StaffRole role)
     {
         View = "Cards";
+        Tab = SearchTab;   // run 286 (S1): the market is its own tab
         RoleFilter = Staff.RoleName(role, Session.CollegeWords);
     }
 
@@ -368,7 +388,7 @@ public sealed partial class StaffViewModel : PageViewModel
         double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t), rec = StaffEffects.RecoveryFactor(t), sc = StaffEffects.ScoutingKnowledge(t);
         Chips = new List<Hardwood.Desktop.Controls.Chip>
         {
-            new("Training", $"{tq:0.0}", "quality out of 20", tq >= 14 ? "good" : tq < 9 ? "warn" : ""),
+            new("Training", $"{tq:0.0}", StaffTrainsHere ? "quality out of 20" : "out of 20; not used for growth here", tq >= 14 ? "good" : tq < 9 ? "warn" : ""),
             new("Injury risk", $"×{inj:0.00}", inj <= 1 ? "below normal" : "above normal", inj <= 0.95 ? "good" : inj > 1.05 ? "bad" : ""),
             new("Recovery", $"×{rec:0.00}", rec <= 1 ? "faster than normal" : "slower than normal", rec <= 0.95 ? "good" : rec > 1.05 ? "bad" : ""),
             new(Session.InCollege ? "Recruit scouting" : "Scouting", $"{sc * 100:F0}%", Session.InCollege ? "of recruits' and rivals' ratings known" : "of other players' ratings known", sc >= 0.8 ? "good" : sc < 0.5 ? "warn" : ""),
@@ -397,6 +417,7 @@ public sealed partial class StaffViewModel : PageViewModel
         if (d.Signings) lines.Add("Your sporting director makes the end-of-summer signings (one message lists each one)." + (d.LastSignings.Length > 0 ? " Last: " + d.LastSignings + "." : ""));
         if (d.StaffHiring) lines.Add("Your general manager fills empty staff posts when the summer ends.");
         DelegationNote = lines.Count == 0 ? "You're running everything yourself." : string.Join("\n", lines);
+        Duties = DutiesFor();   // run 286 (S1): the Responsibilities list follows the switches
     }
 
     /// <summary>Interview the selected candidate: will he come, and for what (roadmap 12).</summary>
