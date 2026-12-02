@@ -140,6 +140,10 @@ public sealed partial class LiveGameViewModel
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
         if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.BandWarm", e); } });
+        // Run 296 (A3, review): Danny's private band opens with the page, so the walk-in tune is decoded by the tip.
+        if (BandFor() != null)
+            try { _privateBand = Hardwood.Desktop.Audio.PrivateBand.Open(_live.Result.Seed); }
+            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.PrivateBand", e); }
     }
 
     /// <summary>M4 (run 151): the floor for this game: the college program's or the event's, or the pro club's with the

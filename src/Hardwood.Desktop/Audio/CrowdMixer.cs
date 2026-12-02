@@ -244,9 +244,10 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     /// <summary>Run 296: play resumes (the halftime break is over): the band's tune fades out under the crowd.</summary>
     public void FadeBand() { lock (_gate) foreach (var v in _voices.Where(v => v.Private)) v.Cut(BandFadeOut); }
 
-    /// <summary>Run 296 (A3): the private band's level. Its files are levelled to −14 LUFS like the crowd's cheers, which
-    /// play at 0.65; the band sits about 5 dB under them (the intake's "4–6 dB under the cheers"). Danny's ear decides.</summary>
-    public const double PrivateLevel = 0.37;
+    /// <summary>Run 296 (A3): the private band's level (the live page plays its tunes at gain 1). Its files are levelled to
+    /// −14 LUFS like the crowd's cheers, and a home basket's cheer plays at 0.65 × its cue's 0.6 ≈ 0.39; the band sits
+    /// about 5 dB under that (the intake's "4–6 dB under the cheers"). Danny's ear decides.</summary>
+    public const double PrivateLevel = 0.22;
     /// <summary>Run 296: a band tune fades out over this long when its hold runs out or play resumes.</summary>
     public const double BandFadeOut = 2.0;
     public const double PrivateFadeIn = 0.1;

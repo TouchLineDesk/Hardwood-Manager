@@ -39,9 +39,7 @@ public sealed partial class LiveGameViewModel
         if (BandFor() is { } band)
         {
             var (school, spec) = band;
-            // Run 296 (A3): the band's own recordings from the private folder, when Danny has put them there.
-            try { _privateBand = PrivateBand.Open(_live.Result.Seed); }
-            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.PrivateBand", e); }
+
             a.ExpectBand();
             System.Threading.Tasks.Task.Run(() =>
             {
@@ -134,7 +132,9 @@ public sealed partial class LiveGameViewModel
             // A new period is under way (with breaks off there's no Play press to end the break): the break's tune fades.
             if (_script.Input.How == Hardwood.Core.Presentation.PossessionStart.PeriodStart && _script.Input.Index > 0) _audio?.FadeBand();
             int period = _script.Input.Events.FirstOrDefault()?.Period ?? _live.Period;
-            _privateBand.Warm(period * 2 <= _live.Result.Periods ? BandMoment.Halftime : BandMoment.Postgame);
+            // Review (run 296): the home win's tune only while the home side leads late (it's ~70 MB decoded).
+            if (period * 2 <= _live.Result.Periods) _privateBand.Warm(BandMoment.Halftime);
+            else if (BarHomeScore > BarAwayScore) _privateBand.Warm(BandMoment.Postgame);
         }
         if (_script != null) ScriptPlannedForTest?.Invoke(_script, _cues);
     }
@@ -153,9 +153,15 @@ public sealed partial class LiveGameViewModel
             var cue = _cues[_cueNext++];
             if (!Reactions.Plays(cue, Rate, key)) continue;
             // Run 296 (A3): a band moment with a tune in the private folder plays that tune instead.
+            // Its level is the band bus's own (PrivateLevel), not the cue's.
             if (cue.Moment != BandMoment.None && _privateBand?.Take(cue.Moment) is { } clip)
-                audio.PlayPrivate(clip, cue.Gain, BandLibrary.Hold(cue.Moment));
-            else audio.Play(cue.Kind, cue.Gain, cue.Pan);
+                audio.PlayPrivate(clip, 1, BandLibrary.Hold(cue.Moment));
+            else
+            {
+                // Review (run 296): a once-a-game moment that wasn't ready has passed: drop it rather than keep it decoded.
+                if (cue.Moment != BandMoment.None) _privateBand?.Drop(cue.Moment);
+                audio.Play(cue.Kind, cue.Gain, cue.Pan);
+            }
         }
     }
 

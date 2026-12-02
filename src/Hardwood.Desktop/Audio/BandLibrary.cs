@@ -66,6 +66,10 @@ public static class BandLibrary
 
     /// <summary>The longest a file is read (the longest halftime tune is about 3:02).</summary>
     public const int MaxSeconds = 200;
+
+    /// <summary>How much of a moment's file is decoded (review, run 296): a held tune only as far as its fade, so a
+    /// 1:30 walk-in tune costs 32 s of memory, not 90.</summary>
+    public static int DecodeSeconds(BandMoment m) => Hold(m) > 0 ? (int)Math.Ceiling(Hold(m) + CrowdMixer.BandFadeOut) : MaxSeconds;
 }
 
 /// <summary>
@@ -92,7 +96,7 @@ public sealed class PrivateBand
     /// <param name="background">False in tests: decode at once on the caller's thread.</param>
     public PrivateBand(IReadOnlyDictionary<BandMoment, List<string>> files, ulong seed, Func<string, float[]?>? load = null, bool background = true)
     {
-        _load = load ?? (p => FightSongLibrary.Load(p, BandLibrary.MaxSeconds));
+        _load = load ?? (p => FightSongLibrary.Load(p, BandLibrary.DecodeSeconds(BandLibrary.MomentOf(p))));
         _background = background;
         foreach (var (m, list) in files)
         {
@@ -138,6 +142,7 @@ public sealed class PrivateBand
             lock (_gate)
             {
                 _warming.Remove(m);
+                if (_done.Contains(m)) return;   // its moment passed while it decoded
                 if (clip is { Length: > 0 }) _ready[m] = clip;
                 else _next[m]++;   // unreadable: skip it (the next Warm tries the one after)
             }
@@ -162,6 +167,14 @@ public sealed class PrivateBand
         // Halftime and postgame come once a game: nothing to get ready after them.
         if (m is BandMoment.Timeout or BandMoment.Sting) Warm(m);
         return clip;
+    }
+
+    /// <summary>A once-a-game moment (the tip, halftime, a home win) came and went without its tune ready: let it go, so
+    /// nothing stays decoded for the rest of the game. A timeout or sting keeps its next tune for the next one.</summary>
+    public void Drop(BandMoment m)
+    {
+        if (m is not (BandMoment.Pregame or BandMoment.Halftime or BandMoment.Postgame)) return;
+        lock (_gate) { _done.Add(m); _ready[m] = null; }
     }
 
     /// <summary>A stable shuffle (splitmix64 over the seed): the same game hears the same tunes, another game others.</summary>

@@ -108,6 +108,17 @@ public class Run296BandFolderTests
         Assert.Equal(n, loads.Count);
         Assert.Null(a.Take(BandMoment.Halftime));
 
+        // A once-a-game moment that passed unready is dropped, and nothing is decoded for it after.
+        var d = new PrivateBand(files, 5, Load, background: false);
+        d.Drop(BandMoment.Halftime);
+        int before2 = loads.Count;
+        d.Warm(BandMoment.Halftime);
+        Assert.Equal(before2, loads.Count);
+        Assert.Null(d.Take(BandMoment.Halftime));
+        d.Drop(BandMoment.Timeout);   // a timeout isn't once a game: its tune waits for the next one
+        d.Warm(BandMoment.Timeout);
+        Assert.NotNull(d.Take(BandMoment.Timeout));
+
         // An unreadable file is skipped for the next one.
         var s = new PrivateBand(new Dictionary<BandMoment, List<string>> { [BandMoment.Sting] = new() { "band-sting-bad.ogg", "band-sting-2.ogg" } }, 1, Load, background: false);
         s.Warm(BandMoment.Sting);
@@ -215,7 +226,7 @@ public class Run296BandFolderTests
         using var mix = new CrowdMixer(_ => null);
         mix.Volume = 1;
         // A 30 s timeout tune with a 10 s hold: still playing at 9 s, faded out by 10 + 2 s.
-        mix.PlayPrivate(Clip(30), 0.7, BandLibrary.Hold(BandMoment.Timeout));
+        mix.PlayPrivate(Clip(30), 1, BandLibrary.Hold(BandMoment.Timeout));
         Assert.Equal(1, mix.PrivateVoices);
         Run(mix, 9);
         Assert.Equal(1, mix.PrivateVoices);
@@ -235,8 +246,13 @@ public class Run296BandFolderTests
         mix.PlayPrivate(Clip(30), 0.7, 0);
         mix.PlayPrivate(Clip(30), 0.7, 0);
         Assert.Equal(1, mix.PrivateVoices);
-        // And the level: about 5 dB under a cheer's.
-        Assert.InRange(20 * Math.Log10(CrowdMixer.PrivateLevel / CrowdMixer.Level(Cue.Cheer)), -6, -4);
+        mix.Play(Cue.FightHit, 0.8);   // the composed hit (no song set: nothing to play) still clears the band's voice
+        Assert.Equal(0, mix.PrivateVoices);
+        // And the level, as played (gain 1): about 5 dB under a home basket's cheer as the live page plays it (cue gain 0.6).
+        Assert.InRange(20 * Math.Log10(CrowdMixer.PrivateLevel / (CrowdMixer.Level(Cue.Cheer) * 0.6)), -6, -4);
+        // A held tune is decoded only as far as its fade.
+        Assert.Equal(12, BandLibrary.DecodeSeconds(BandMoment.Timeout));
+        Assert.Equal(BandLibrary.MaxSeconds, BandLibrary.DecodeSeconds(BandMoment.Halftime));
         Assert.Equal(0, BandLibrary.Hold(BandMoment.Postgame));
     }
 }
