@@ -60,4 +60,37 @@ public static class StaffDepartments
         int rank = 1 + scores.Count(x => x.q > q + 1e-9);
         return new DepartmentReport(d, posts, q, best.q, best.t.FullName, scores.Average(x => x.q), rank, scores.Count);
     }
+
+    /// <summary>Run 301 (Danny's `danny-staff-replicate-fm-dec2`): the attributes FM's Team Comparison chart draws for a
+    /// department, one bar per post's key rating (an empty post reads 0), so every bar is a number the game plays with.</summary>
+    public static (StaffRole Role, string Short)[] ChartOf(StaffDepartment d) => d switch
+    {
+        StaffDepartment.Coaching => new[] { (StaffRole.AssistantCoach, "Coa") },
+        StaffDepartment.Performance => new[] { (StaffRole.DevelopmentCoach, "Dev"), (StaffRole.StrengthCoach, "Fit"), (StaffRole.Physio, "Med") },
+        _ => new[] { (StaffRole.Scout, "Sco") },
+    };
+
+    /// <summary>One bar of the Team Comparison: your post's key rating and the league's highest and lowest for that post
+    /// (null when fewer than three clubs in the league have a staff, as in <see cref="Report"/>).</summary>
+    public sealed record AttributeCompare(StaffRole Role, string Short, int Mine, int? High, string? HighClub, int? Low, string? LowClub);
+
+    public static int KeyOf(Team t, StaffRole r) => t.Staff.FirstOrDefault(s => s.Role == r)?.KeyAttribute ?? 0;
+
+    public static IReadOnlyList<AttributeCompare> Compare(Team mine, IEnumerable<Team> league, StaffDepartment d)
+    {
+        var rated = league.Where(t => t.Staff.Count > 0 || t == mine).Distinct().ToList();
+        if (!rated.Contains(mine)) rated.Add(mine);
+        bool chart = rated.Count >= 3;
+        var list = new List<AttributeCompare>();
+        foreach (var (role, label) in ChartOf(d))
+        {
+            int me = KeyOf(mine, role);
+            if (!chart) { list.Add(new AttributeCompare(role, label, me, null, null, null, null)); continue; }
+            var byKey = rated.Select(t => (t, k: KeyOf(t, role))).ToList();
+            var hi = byKey.OrderByDescending(x => x.k).ThenBy(x => x.t.Id).First();
+            var lo = byKey.OrderBy(x => x.k).ThenBy(x => x.t.Id).First();
+            list.Add(new AttributeCompare(role, label, me, hi.k, hi.t.FullName, lo.k, lo.t.FullName));
+        }
+        return list;
+    }
 }

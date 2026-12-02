@@ -117,14 +117,16 @@ public class Run286StaffOverviewTests
             Assert.Equal("0/1", perf.Posts.Single(p => p.Role == "Physio").Count);
             Assert.True(perf.Posts.Single(p => p.Role == "Physio").Short);
             Assert.True(st.Departments[2].BossHappy);
-            // The NBA's clubs all have staff, so each department is charted against the league.
-            Assert.All(st.Departments, d => Assert.Equal(new[] { "BOS", "Best", "Average" }, d.Bars.Select(b => b.Label)));
-            Assert.All(st.Departments, d => Assert.True(d.Bars[1].Value >= d.Bars[0].Value && d.Bars[1].Value >= d.Bars[2].Value));
+            // The NBA's clubs all have staff, so each department is charted against the league (run 301: FM's Team
+            // Comparison, one bar per post's key rating with the league's highest and lowest as ticks).
+            Assert.Equal(new[] { "Coa", "Dev|Fit|Med", "Sco" }, st.Departments.Select(d => string.Join("|", d.Bars.Select(b => b.Label))));
+            Assert.All(st.Departments.SelectMany(d => d.Bars), b => Assert.True(b.High >= b.Value && b.Value >= b.Low && b.Low >= 0));
             Assert.Contains("clubs", perf.CompareNote);
-            // The physio's empty post pulls the department's bar down by a third of nothing.
+            // The physio's empty post reads 0 and is the league's lowest.
             var t = s.HumanTeam;
-            double expect = (t.Staff.First(x => x.Role == StaffRole.DevelopmentCoach).Development + t.Staff.First(x => x.Role == StaffRole.StrengthCoach).Fitness) / 3.0;
-            Assert.Equal(expect, perf.Bars[0].Value, 6);
+            Assert.Equal(t.Staff.First(x => x.Role == StaffRole.DevelopmentCoach).Development, perf.Bars[0].Value);
+            Assert.Equal(0, perf.Bars[2].Value);
+            Assert.Equal(0, perf.Bars[2].Low);
 
             // Your staff: each card says what he does and what his rating changes, from the game's own formulas.
             st.Tab = StaffViewModel.StaffTab; Settle();
