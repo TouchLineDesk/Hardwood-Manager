@@ -96,6 +96,10 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// "gone quiet" line is said the first time the home side falls <see cref="CrowdCalls.BlowoutDeficit"/> behind, not
     /// every time the gap swings back over it.</summary>
     public int HomeDeepestDeficit { get; init; }
+    /// <summary>Run 290 (Danny's Dec 2 note `danny-playtest-dec2-match-day`, B1): how fast and which way each player was
+    /// running as the last possession ended (ft/s), so the next one carries on from it instead of starting from a stand.
+    /// Null (the tip, an old caller): everyone starts still.</summary>
+    public IReadOnlyDictionary<Player, (double X, double Y)>? StartVelocity { get; init; }
 }
 
 /// <summary>How the possession began: from the tip or a period's start, after a make (an inbound under the basket),
@@ -171,7 +175,8 @@ public sealed class Choreography
 
     /// <summary>Run 283: turn the keys into the paths the markers run (see <see cref="Motion"/>). Presentation only: no
     /// draw, so the same keys always give the same paths.</summary>
-    public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle);
+    public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
+        Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null);
 
     public Spot PositionOf(int slot, double t)
     {
@@ -204,6 +209,22 @@ public sealed class Choreography
         var d = new Dictionary<Player, Spot>();
         for (int i = 0; i < 10; i++) d[Players[i]] = PositionOf(i, Length);
         return d;
+    }
+
+    /// <summary>Run 290 (B1): how each player is running as the possession ends (ft/s), for the next one to carry on.</summary>
+    public Dictionary<Player, (double X, double Y)> FinalVelocities()
+    {
+        var d = new Dictionary<Player, (double X, double Y)>();
+        for (int i = 0; i < 10; i++) d[Players[i]] = VelocityOf(i, Length);
+        return d;
+    }
+
+    /// <summary>Run 290 (B1): a marker's velocity at <paramref name="t"/> (ft/s), from the baked path.</summary>
+    public (double X, double Y) VelocityOf(int slot, double t)
+    {
+        double a = Math.Max(0, t - Motion.Step), b = a + Motion.Step;
+        var p0 = PositionOf(slot, a); var p1 = PositionOf(slot, b);
+        return ((p1.X - p0.X) / Motion.Step, (p1.Y - p0.Y) / Motion.Step);
     }
 
     public double ClockAt(double t)
@@ -387,6 +408,8 @@ public static class PossessionChoreographer
             helper = Enumerable.Range(0, 5).Where(k => k != own).OrderBy(k => Math.Abs(guard[k] - (star - offBase))).ThenBy(k => k).First();
         }
 
+        // Run 290 (B1): the ball changed hands and everyone is still on the move from the last trip.
+        bool carry = input.StartVelocity != null && input.Start != null && input.How is PossessionStart.AfterStop or PossessionStart.AfterMake;
         // Start: where they stood, or the tip.
         var cur = new Spot[10];
         var entering = new List<int>();
@@ -429,7 +452,9 @@ public static class PossessionChoreographer
             double leave = Math.Max(t0, Math.Min(ready[slot], k[^1].T));
             double dist = cur[slot].DistanceTo(to.Clamp());
             ready[slot] = Math.Max(t1, Math.Max(leave, ready[slot]) + (dist < 0.5 ? 0 : dist / (0.85 * (hard ? Motion.HardRun : c.TopSpeed[slot])) + 0.9));
-            if (t0 > k[^1].T)
+            // Run 290 (B1): after a change of possession nobody waits where the last trip left him before his first move:
+            // he is already running (the carried speed), so he leaves at once and paces himself to arrive on time.
+            if (t0 > k[^1].T && !(carry && k.Count == 1))
             {
                 // Run 285 (V3): a defender's wait on a spot the guarding pass may move is itself movable.
                 if (soft.Contains((slot, k[^1].T))) soft.Add((slot, t0));
@@ -1069,6 +1094,32 @@ public static class PossessionChoreographer
             : c.Ball[^1] is { Mode: BallMode.Held, Holder: >= 0 } held ? players[held.Holder] : null;
         // If nothing happened on the floor (the clock ran out), let the clock run anyway.
         if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.Count == 2 && c.ClockPoints[1].T == lead && c.ClockPoints[1].Clock == input.StartClock)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
+        // Run 290 (Danny's Dec 2 note, B1: "change of possession there is an odd pause"): when the ball changes hands,
+        // everyone turns and runs the other way as it happens, instead of standing through the epilogue and starting
+        // the next trip from a stand. The side that lost it gets back (a pressing side after a make picks up instead);
+        // the side that won it fills its lanes, and after a make its nearest man heads for the baseline to take it out.
+        // The moves end after the possession does, so they are mid-run at the seam and the next trip carries them on.
+        if (c.Next is PossessionStart.AfterStop or PossessionStart.AfterMake && !ev.Any(e => e.Kind == PlayKind.PeriodEnd))
+        {
+            double far = o;   // towards the other end of the floor (o points from this basket out to midcourt)
+            double runTo = t + Epilogue + 1.4;
+            bool made = c.Next == PossessionStart.AfterMake;
+            bool pressBack = made && (homeOff ? input.HomePress : input.AwayPress);
+            var baseline = new Spot(bx > 47 ? 92.5 : 1.5, 22);
+            int taker = made ? Enumerable.Range(defBase, 5).OrderBy(s => cur[s].DistanceTo(baseline)).ThenBy(s => s).First() : -1;
+            for (int k = 0; k < 10; k++)
+            {
+                if (c.Tracks[k][^1].T > t + 0.05) continue;   // already on a move
+                bool wonIt = k / 5 == defBase / 5;
+                Spot to;
+                if (wonIt && k == taker) to = Toward(cur[k], baseline, Math.Min(cur[k].DistanceTo(baseline), 12));
+                else if (wonIt) to = new Spot(cur[k].X + far * (made ? 9 : 15), 25 + (cur[k].Y - 25) * (made ? 0.9 : 1.15));
+                else if (pressBack) to = new Spot(cur[k].X + far * 4, cur[k].Y);
+                else to = new Spot(cur[k].X + far * 16, 25 + (cur[k].Y - 25) * 0.7);
+                Go(k, t, runTo, to.Clamp(), hard: false);
+            }
+            Act(t, "turn", -1);
+        }
         t += Epilogue;
         // Everybody turns for the other end as the possession ends (the next one moves them).
         c.Length = t;
