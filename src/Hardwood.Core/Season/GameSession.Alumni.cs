@@ -24,7 +24,7 @@ public sealed record ProRecord(int Pros, int TopLeague, int AllStars, int Awards
 /// <summary>
 /// CP3 (run 132, `claude/college-pipeline-design.md`): show the payoff of developing players. The college world keeps every
 /// graduate's program (<see cref="CollegeWorld.Alumni"/>); this finds them in the pros for the alumni tracker, the recruiting
-/// pitch and the potential ranges a college coach sees.
+/// pitch and the potentials a college coach sees (exact since run 289).
 /// </summary>
 public sealed partial class GameSession
 {

@@ -216,7 +216,7 @@ public sealed partial class PlayerViewModel : PageViewModel
             new("Height", PlayerRow.FormatHeight(p.HeightCm), $"{p.HeightCm} cm · {p.WingspanCm} span · {p.WeightKg} kg"),
             new("Ability", Scouting.Ability(p, k).ToString(), k >= 0.999 ? $"overall {p.Overall:F1}" : $"scouted {k * 100:F0}%", "team"),
             s.CollegePotentialOf(p) is { } range
-                ? new("Potential", range.ToString(), range.ToString() == (s.CollegeAbilityOf(p) ?? Scouting.Ability(p, k)).ToString() ? "at his peak" : "", "team")
+                ? new("Potential", range.ToString(), range.ToString() == Scouting.Ability(p, k).ToString() ? "at his peak" : "", "team")
                 : new("Potential", Scouting.Potential(p, k).ToString(), Scouting.Potential(p, k).ToString() == Scouting.Ability(p, k).ToString() ? "at his peak" : "", "team"),
         };
         if (p.Contract is { } c)

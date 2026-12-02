@@ -61,8 +61,8 @@ public static class Scouting
     public static Range CollegePotential(Player p, double knowledge) => new(p.PotentialAbility, p.PotentialAbility);
 
     /// <summary>
-    /// H119 (run 176): a college player's current ability as a scouting range ("118-130"), half as wide as his potential's
-    /// for the same knowledge, stable per player, always containing the truth, and never reaching above the potential (run 289: an exact number).
+    /// H119 (run 176): a college player's current ability as a scouting range ("118-130"), 20 points wide at no knowledge,
+    /// narrowing to 4, stable per player, always containing the truth, and never reaching above the potential (run 289: an exact number).
     /// </summary>
     public static Range CollegeAbility(Player p, double knowledge)
     {
@@ -82,7 +82,7 @@ public static class Scouting
     public const int MinCollegeWidth = 4;
 
     /// <summary>
-    /// What a coach knows of a college player's or recruit's potential: his own players from 0.55 as freshmen to 0.85 as
+    /// What a coach knows of a college player or recruit (it sets his CA range; PA is exact since run 289): his own players from 0.55 as freshmen to 0.85 as
     /// seniors (time on your roster); anyone else from the head scout's knowledge, a little less than a pro's, plus 0.1 for
     /// a recruit your staff has scouted.
     /// </summary>
