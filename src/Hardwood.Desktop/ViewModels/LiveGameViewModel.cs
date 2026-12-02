@@ -192,7 +192,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     private bool _breakCardUp;
     public bool CanReopenBreak => _breakCardUp && !ShowBreak;
     [RelayCommand] private void ReopenBreak() { if (_breakCardUp) { Drawer = -1; ShowBreak = true; } }
-    private void EndBreakCard() { _breakCardUp = false; ShowBreak = false; DeskShown = false; HalftimeReel = null; OnPropertyChanged(nameof(CanReopenBreak)); }
+    private void EndBreakCard() { if (_breakCardUp) _audio?.FadeBand(); _breakCardUp = false; ShowBreak = false; DeskShown = false; HalftimeReel = null; OnPropertyChanged(nameof(CanReopenBreak)); }
     public Avalonia.Media.Color HomeDot => Bright(Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor));
     public Avalonia.Media.Color AwayDot => Bright(Distinct(AwayTeam, Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor)));
 

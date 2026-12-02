@@ -115,13 +115,14 @@ public static class FightSongLibrary
     /// <summary>Clear the session's cache (a custom file was added; tests).</summary>
     public static void Forget() { lock (_gate) _cache.Clear(); }
 
-    /// <summary>A custom file decoded to 44.1 kHz stereo floats (at most 3 minutes), or null if it can't be read.</summary>
-    public static float[]? Load(string path)
+    /// <summary>A custom file decoded to 44.1 kHz stereo floats (at most 3 minutes, or <paramref name="maxSeconds"/>: run
+    /// 296's band folder reads up to 200 s), or null if it can't be read.</summary>
+    public static float[]? Load(string path, int maxSeconds = 180)
     {
         try
         {
             string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext == ".ogg") return Nonempty(CrowdMixer.Decode(File.OpenRead(path), 180)) ?? Mono(path);
+            if (ext == ".ogg") return Nonempty(CrowdMixer.Decode(File.OpenRead(path), maxSeconds)) ?? Mono(path, maxSeconds);
             ISampleProvider? sp = null;
             IDisposable? owner = null;
             if (ext == ".wav") { var w = new WaveFileReader(path); owner = w; sp = w.ToSampleProvider(); }
@@ -137,7 +138,7 @@ public static class FightSongLibrary
                 if (ch is < 1 or > 2 || rate < 8000) return null;
                 var all = new List<float>();
                 var buf = new float[8192];
-                long max = 180L * rate * ch;
+                long max = (long)maxSeconds * rate * ch;
                 int got;
                 while (all.Count < max && (got = sp.Read(buf, 0, buf.Length)) > 0) all.AddRange(buf.AsSpan(0, got).ToArray());
                 var raw = all.ToArray();
@@ -151,14 +152,14 @@ public static class FightSongLibrary
     private static float[]? Nonempty(float[] x) => x.Length > 0 ? x : null;
 
     /// <summary>A mono OGG (review, run 161: the crowd's decoder takes stereo only), doubled to both sides.</summary>
-    private static float[]? Mono(string path)
+    private static float[]? Mono(string path, int maxSeconds)
     {
         using var r = new NVorbis.VorbisReader(path);
         if (r.Channels != 1 || r.SampleRate < 8000) return null;
         var all = new List<float>();
         var buf = new float[8192];
         int got;
-        while (all.Count < 180L * r.SampleRate && (got = r.ReadSamples(buf, 0, buf.Length)) > 0) all.AddRange(buf.AsSpan(0, got).ToArray());
+        while (all.Count < (long)maxSeconds * r.SampleRate && (got = r.ReadSamples(buf, 0, buf.Length)) > 0) all.AddRange(buf.AsSpan(0, got).ToArray());
         var st = new float[all.Count * 2];
         for (int i = 0; i < all.Count; i++) st[2 * i] = st[2 * i + 1] = all[i];
         return Nonempty(r.SampleRate == Synth.Rate ? st : CrowdMixer.Resample(st, r.SampleRate, Synth.Rate));

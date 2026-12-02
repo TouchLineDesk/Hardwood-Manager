@@ -105,6 +105,23 @@ public sealed partial class SettingsViewModel : PageViewModel
     }
     public string FightSongsFolder => Audio.FightSongLibrary.CustomFolder;
 
+    /// <summary>Run 296 (A3): Danny's own band recordings (pregame, timeout, sting, halftime, postgame), found by name.</summary>
+    public string BandText => Audio.BandLibrary.CountLine();
+    public string BandFolder => Audio.BandLibrary.CustomFolder;
+    public string BandTip => $"{BandFolder}\nFiles named band-pregame-*, band-timeout-*, band-sting-*, band-halftime-* or band-postgame-* (.ogg, .wav or .mp3) play at that moment of a college home game, in place of the fight song. With none, the band plays as before.";
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void OpenBand()
+    {
+        try
+        {
+            Directory.CreateDirectory(BandFolder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(BandFolder) { UseShellExecute = true });
+        }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("Settings.OpenBand", e); }
+        OnPropertyChanged(nameof(BandText));
+    }
+
     /// <summary>Fight songs B (run 167): the real public-domain songs the band knows so far (tier 1).</summary>
     public string RealFightSongsText
     {

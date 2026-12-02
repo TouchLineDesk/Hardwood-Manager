@@ -55,6 +55,10 @@
             <TextBlock Text="{Binding FightSongsText}" VerticalAlignment="Center"/>
             <Button Content="Open folder" Command="{Binding OpenFightSongsCommand}" ToolTip.Tip="{Binding FightSongsFolder}"/>
           </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{Binding BandText}" VerticalAlignment="Center" ToolTip.Tip="{Binding BandTip}"/>
+            <Button Content="Open folder" Command="{Binding OpenBandCommand}" ToolTip.Tip="{Binding BandTip}"/>
+          </StackPanel>
         </StackPanel>
       </Border>
       <Border Classes="panel" Padding="16">

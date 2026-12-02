@@ -225,6 +225,35 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         }
     }
 
+    /// <summary>Run 296 (A3): a tune from Danny's private band folder (<see cref="BandLibrary"/>), in place of the fight
+    /// song or its hit at that moment. It's the band, so one at a time with the fight song and its hit; it swells in over
+    /// 0.1 s and, after <paramref name="holdSeconds"/> (0 = the whole clip), fades under the play over
+    /// <see cref="BandFadeOut"/> s.</summary>
+    public void PlayPrivate(float[] clip, double gain, double holdSeconds)
+    {
+        if (clip.Length == 0) return;
+        lock (_gate)
+        {
+            foreach (var v in _voices.Where(v => v.Band)) v.Cut();
+            var playing = _voices.Where(v => v.FadeLeft < 0).ToList();
+            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Footwork) ?? playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
+            _voices.Add(new Voice(clip, (float)(gain * PrivateLevel), 0, 1, PrivateFadeIn) { Band = true, Private = true, Hold = holdSeconds });
+        }
+    }
+
+    /// <summary>Run 296: play resumes (the halftime break is over): the band's tune fades out under the crowd.</summary>
+    public void FadeBand() { lock (_gate) foreach (var v in _voices.Where(v => v.Private)) v.Cut(BandFadeOut); }
+
+    /// <summary>Run 296 (A3): the private band's level (the live page plays its tunes at gain 1). Its files are levelled to
+    /// −14 LUFS like the crowd's cheers, and a home basket's cheer plays at 0.65 × its cue's 0.6 ≈ 0.39; the band sits
+    /// about 5 dB under that (the intake's "4–6 dB under the cheers"). Danny's ear decides.</summary>
+    public const double PrivateLevel = 0.22;
+    /// <summary>Run 296: a band tune fades out over this long when its hold runs out or play resumes.</summary>
+    public const double BandFadeOut = 2.0;
+    public const double PrivateFadeIn = 0.1;
+    /// <summary>Private band tunes sounding now, not fading (tests).</summary>
+    public int PrivateVoices { get { lock (_gate) return _voices.Count(v => v.Private && v.FadeLeft < 0); } }
+
     /// <summary>The court's own sounds (run 160; run 293 adds the rim-in and the back iron).</summary>
     public static bool IsCourt(Cue cue) => cue is Cue.Bounce or Cue.Squeak or Cue.Swish or Cue.Finish or Cue.Rim or Cue.Backboard or Cue.Slam
         or Cue.RimIn or Cue.BackIron;
@@ -370,6 +399,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             for (int v = _voices.Count - 1; v >= 0; v--)
             {
                 var voice = _voices[v];
+                // Run 296: a band tune past its hold fades under the play.
+                if (voice.Hold > 0 && voice.FadeLeft < 0 && voice.Age >= voice.Hold) voice.Cut(BandFadeOut);
                 int clipFrames = voice.Clip.Length / 2;
                 for (int f = 0; f < frames; f++)
                 {
@@ -443,6 +474,9 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         /// <summary>Run 295: the student section (one at a time); <see cref="Stomp"/> is its "DE-FENSE" stomp.</summary>
         public bool Students { get; init; }
         public bool Stomp { get; init; }
+        /// <summary>Run 296: a tune from the private band folder, and how long (s) it plays before it fades (0 = all of it).</summary>
+        public bool Private { get; init; }
+        public double Hold { get; init; }
         /// <summary>Frames left in a cut's fade, or −1 while it plays out; and the fade's length.</summary>
         public int FadeLeft = -1, FadeLen = CutFade;
         /// <summary>Seconds since it started.</summary>
