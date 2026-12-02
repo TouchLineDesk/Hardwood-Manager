@@ -89,6 +89,10 @@ public sealed record SoundCue(double T, Cue Kind, double Gain = 1.0, double Pan 
     /// make, so a fast game still tells the plays apart (the dribbles, squeaks and stomp stay 1×/2× sounds).</summary>
     public bool Big => Kind is Cue.BigCheer or Cue.Erupt or Cue.Buzzer or Cue.Drumline or Cue.FightSong
         or Cue.Student or Cue.Boo or Cue.Whistle or Cue.Swish or Cue.Slam or Cue.Hush;
+
+    /// <summary>Run 296 (A3): the band's moment this cue stands for (the tip, a timeout, a run's sting, halftime, a home
+    /// win). With a tune for it in Danny's private band folder, that tune plays instead; without one, the cue as before.</summary>
+    public BandMoment Moment { get; init; }
 }
 
 /// <summary>
@@ -224,9 +228,9 @@ public static class Reactions
         var cues = new List<SoundCue>();
         var input = c.Input;
         // Before the tip: the home band's fight song (run 161; the drumline when there's no band).
-        if (band && input.Index == 0) cues.Add(new SoundCue(0.1, Cue.FightSong, 0.8));
+        if (band && input.Index == 0) cues.Add(new SoundCue(0.1, Cue.FightSong, 0.8) { Moment = BandMoment.Pregame });
         // Run 295 (A2): the band plays into a timeout (the song's last strain), as a college band does at every stoppage.
-        else if (band && TimeoutAtStart(input)) cues.Add(new SoundCue(0.6, Cue.FightHit, 0.7));
+        else if (band && TimeoutAtStart(input)) cues.Add(new SoundCue(0.6, Cue.FightHit, 0.7) { Moment = BandMoment.Timeout });
         Dribbles(c, cues);
         LooseBounces(c, cues);
         Squeaks(c, cues);
@@ -275,7 +279,9 @@ public static class Reactions
                     bool half = input.Periods >= 2 && e.Period == input.Periods / 2;
                     bool over = e.Period >= input.Periods && e.HomeScore != e.AwayScore;
                     bool song = half || over && e.HomeScore > e.AwayScore;
-                    if (!over || song) cues.Add(new SoundCue(t + (over ? 1.5 : 1.2), song ? Cue.FightSong : Cue.Drumline, 0.8));
+                    if (!over || song)
+                        cues.Add(new SoundCue(t + (over ? 1.5 : 1.2), song ? Cue.FightSong : Cue.Drumline, 0.8)
+                        { Moment = over && song ? BandMoment.Postgame : half ? BandMoment.Halftime : BandMoment.None });
                     break;
                 }
             }
@@ -495,7 +501,7 @@ public static class Reactions
             bool over = e.Kind == PlayKind.PeriodEnd && e.Period >= c.Input.Periods && home != away;
             if (dead && !over && run.Points >= 8 && !run.Played && away - home < BlowoutDeficit)
             {
-                cues.Add(new SoundCue(t + 0.6, Cue.FightHit, 0.8));
+                cues.Add(new SoundCue(t + 0.6, Cue.FightHit, 0.8) { Moment = BandMoment.Sting });
                 run.Played = true;
             }
         }

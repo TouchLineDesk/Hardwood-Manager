@@ -21,6 +21,8 @@ public sealed partial class LiveGameViewModel
     private int _worstDeficit;
     /// <summary>The home side's run, for the band's hit (run 161).</summary>
     private readonly BandRun _bandRun = new();
+    /// <summary>Run 296 (A3): Danny's private band folder for this game (null: no files, or not a college home side).</summary>
+    private PrivateBand? _privateBand;
 
     /// <summary>The game's sound (opened on the first frame played; silent with no device).</summary>
     public IGameAudio Audio => _audio ??= _audioReleased ? new SilentAudio() : OpenAudio();
@@ -37,6 +39,9 @@ public sealed partial class LiveGameViewModel
         if (BandFor() is { } band)
         {
             var (school, spec) = band;
+            // Run 296 (A3): the band's own recordings from the private folder, when Danny has put them there.
+            try { _privateBand = PrivateBand.Open(_live.Result.Seed); }
+            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.PrivateBand", e); }
             a.ExpectBand();
             System.Threading.Tasks.Task.Run(() =>
             {
@@ -123,6 +128,14 @@ public sealed partial class LiveGameViewModel
         _cues = _script == null ? new() : Reactions.Plan(_script, students: band).Concat(Reactions.Court(_script, band))
             .Concat(band ? Reactions.Band(_script, _bandRun) : Enumerable.Empty<SoundCue>()).OrderBy(q => q.T).ToList();
         _cueNext = 0;
+        // Run 296: the break's tune is decoded during the first half, the home win's during the second.
+        if (_privateBand != null && _script != null)
+        {
+            // A new period is under way (with breaks off there's no Play press to end the break): the break's tune fades.
+            if (_script.Input.How == Hardwood.Core.Presentation.PossessionStart.PeriodStart && _script.Input.Index > 0) _audio?.FadeBand();
+            int period = _script.Input.Events.FirstOrDefault()?.Period ?? _live.Period;
+            _privateBand.Warm(period * 2 <= _live.Result.Periods ? BandMoment.Halftime : BandMoment.Postgame);
+        }
         if (_script != null) ScriptPlannedForTest?.Invoke(_script, _cues);
     }
 
@@ -138,7 +151,11 @@ public sealed partial class LiveGameViewModel
         while (_cueNext < _cues.Count && _cues[_cueNext].T <= t)
         {
             var cue = _cues[_cueNext++];
-            if (Reactions.Plays(cue, Rate, key)) audio.Play(cue.Kind, cue.Gain, cue.Pan);
+            if (!Reactions.Plays(cue, Rate, key)) continue;
+            // Run 296 (A3): a band moment with a tune in the private folder plays that tune instead.
+            if (cue.Moment != BandMoment.None && _privateBand?.Take(cue.Moment) is { } clip)
+                audio.PlayPrivate(clip, cue.Gain, BandLibrary.Hold(cue.Moment));
+            else audio.Play(cue.Kind, cue.Gain, cue.Pan);
         }
     }
 
