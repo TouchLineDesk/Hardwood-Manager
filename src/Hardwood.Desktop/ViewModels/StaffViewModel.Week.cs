@@ -90,7 +90,7 @@ public sealed partial class StaffViewModel
                 _ => info.Trains is { } g ? char.ToUpperInvariant(AreaName(g)[0]) + AreaName(g)[1..] + "." : "—",
             } + (info.Trains != null && (!StaffTrainsHere || Session.InCollege) ? " (In this league what a player works on doesn't steer his growth.)" : "")),
             new("Load", info.Load <= 0 ? "None. It adds nothing to the week's intensity."
-                : $"{info.Load:0.#} of the week's {PracticeWeek.FullLoad:0}: each slot you give it adds about {info.Load / PracticeWeek.FullLoad * 100:0} to the intensity."),
+                : $"{info.Load:0.#} of the week's {PracticeWeek.FullLoad:0}: put in place of a rest slot it adds about {info.Load / PracticeWeek.FullLoad * 100:0} to the intensity (in place of another session, the difference in load)."),
         };
         if (info.Load > 0 && with == now)
         {
@@ -100,12 +100,16 @@ public sealed partial class StaffViewModel
         }
         else if (info.Load > 0)
         {
-            if (StaffTrainsHere)
-                lines.Add(new("Growth", $"+{StaffEffects.IntensityQuality(with) - StaffEffects.IntensityQuality(now):0.00} training quality a slot (your training quality is {StaffEffects.TrainingQuality(team):0.0} now)."));
+            // Review (run 288): growth reads training quality clamped to 1–20, so the card shows what survives the clamp.
+            double q = StaffEffects.TrainingQuality(team), gain = Math.Min(20, q + StaffEffects.IntensityQuality(with) - StaffEffects.IntensityQuality(now)) - Math.Min(20, q);
+            if (StaffTrainsHere && gain <= 0.005)
+                lines.Add(new("Growth", $"No more: your training quality ({q:0.0}) is already at 20, the most the game reads."));
+            else if (StaffTrainsHere)
+                lines.Add(new("Growth", $"+{gain:0.00} training quality in place of a rest slot (your training quality is {q:0.0} now)."));
             else
                 lines.Add(new("Growth", "None here: this league grows players at its standard."));
             double risk = StaffEffects.IntensityRisk(with) / StaffEffects.IntensityRisk(now) - 1;
-            lines.Add(new("Injury risk", $"+{risk * 100:0.0}% on your injury risk a slot (intensity {now} → {with}); your strength coach sets the base."));
+            lines.Add(new("Injury risk", $"+{risk * 100:0.0}% on your injury risk in place of a rest slot (intensity {now} → {with}); your strength coach sets the base."));
         }
         else lines.Add(new("Injury risk", "None: no load."));
         lines.Add(new("Happiness", info.Load >= PracticeWeek.LoadedSession
@@ -221,6 +225,8 @@ public sealed partial class StaffViewModel
                 : PracticeWeek.IsHardDay(week, d) ? ("Hard day", $"three loaded sessions: a hard day ({PracticeWeek.HardDayCost:0.#} off each player's morale target in a week you set)")
                 : PracticeWeek.DayLoad(week, d) <= 0 ? ("Day off", "no load: rest wins back some of what hard days cost")
                 : load >= 6 ? ("Heavy", "a heavy day") : ("", "");
+            // Review (run 288): a hard day under a game or a game eve still costs; the tip says so whatever the label.
+            if (why is "Game" or "Game eve" && PracticeWeek.IsHardDay(week, d)) { why += " · hard"; reason += $"; your week's pattern makes it a hard day ({PracticeWeek.HardDayCost:0.#} off each player's morale target in a week you set)"; }
             days.Add(new WeekDay(PracticeWeek.DayNames[d], date.ToString("MMM d"), $"load {load:0.#}", brush,
                 $"{date:dddd, MMM d}: load {load:0.#} this week (a game counts 3). 6 or more is a heavy day." + (reason.Length > 0 ? $" {char.ToUpperInvariant(reason[0])}{reason[1..]}." : ""),
                 load / 9.0, why));

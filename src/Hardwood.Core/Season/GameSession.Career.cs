@@ -251,6 +251,7 @@ public sealed partial class GameSession
     {
         var club = HumanTeam;
         club.Coach = null;
+        club.Training.SetIntensity(club.Training.Intensity);   // run 288 review: your practice week leaves with you (its lean, its hard days)
         club.Tactic.Auto = true;
         club.DepthChart = null;
         club.CoachName = successor;

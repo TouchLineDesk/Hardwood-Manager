@@ -49,6 +49,13 @@ public class Run288SessionCardTests
         Assert.Equal(1, PracticeWeek.DaysOff(w));
         Assert.Equal(-(2 * PracticeWeek.HardDayCost - PracticeWeek.DayOffBack), PracticeWeek.MoraleEffect(w));
 
+        // The edge: one hard day and one day off leave 0.5, which still counts.
+        var edge = Week((0, 0, PracticeSession.Shooting), (0, 1, PracticeSession.Weights), (0, 2, PracticeSession.Defence),
+                        (1, 0, PracticeSession.Walkthrough), (2, 0, PracticeSession.Walkthrough), (3, 0, PracticeSession.Walkthrough),
+                        (4, 0, PracticeSession.Walkthrough), (5, 0, PracticeSession.Walkthrough));
+        Assert.Equal(-0.5, PracticeWeek.MoraleEffect(edge));
+        Assert.NotNull(PracticeWeek.MoraleFactor(new TrainingPlan { Week = PracticeWeek.Encode(edge) }));
+
         // Every day hard: capped.
         var brutal = Enumerable.Repeat(PracticeSession.Scrimmage, PracticeWeek.Slots).ToArray();
         Assert.Equal(-PracticeWeek.MaxWeekCost, PracticeWeek.MoraleEffect(brutal));
@@ -80,6 +87,16 @@ public class Run288SessionCardTests
         // The slider (the ready week) clears it.
         team.Training.SetIntensity(100);
         Assert.Equal(0, Count(team));
+    }
+
+    [Fact]
+    public void The_intensity_helpers_are_the_old_formulas()
+    {
+        for (int i = 0; i <= 100; i++)
+        {
+            Assert.Equal((i - 50) / 50.0 * 2.0, StaffEffects.IntensityQuality(i));
+            Assert.Equal(0.85 + i / 330.0, StaffEffects.IntensityRisk(i));
+        }
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -131,7 +148,7 @@ public class Run288SessionCardTests
             Assert.StartsWith("A whole day with no load", card["Happiness"]);
 
             // The bars: a game day says so and counts its 3; the week's bar is its load against 40.
-            Assert.Contains(st.WeekDays, d => d.Why == "Game" && d.Tip.Contains("Game night"));
+            Assert.Contains(st.WeekDays, d => d.Why.StartsWith("Game") && d.Tip.Contains("Game night"));
             Assert.All(st.WeekDays, d => Assert.InRange(d.BarWidth, 0, 76));
             Assert.Equal(PracticeWeek.Load(team.Training.Sessions()) / PracticeWeek.FullLoad, st.WeekBar, 3);
             Assert.StartsWith("Happiness: the ready week costs none", st.WeekMorale);
@@ -145,7 +162,7 @@ public class Run288SessionCardTests
             Assert.True(hard > 0);
             Assert.Contains($"{hard} hard day", st.WeekMorale);
             Assert.Contains($"take {-PracticeWeek.MoraleEffect(week):0.#} off", st.WeekMorale);
-            Assert.Contains(st.WeekDays, d => d.Why is "Hard day" or "Game eve" or "Game");
+            Assert.Contains(st.WeekDays, d => d.Why.Contains("hard", StringComparison.OrdinalIgnoreCase));
             // At intensity 100 another session adds nothing the game reads, and the card says so (not "+0.0%").
             Assert.Equal(100, team.Training.Intensity);
             st.PickSessionCommand.Execute(st.SessionChoices.Single(c => c.Session == PracticeSession.Defence)); Settle();
