@@ -29,6 +29,8 @@ public sealed record ChoreoFrame(Spot[] Players, double[] Headings, bool[] Movin
 {
     /// <summary>Players walking off to the scorer's table at a substitution (M2), drawn faded; empty most of the time.</summary>
     public IReadOnlyList<ExitingPlayer> Exits { get; init; } = Array.Empty<ExitingPlayer>();
+    /// <summary>Run 291 (B2): a defender closing out or contesting a shot has a hand up (drawn by the match view).</summary>
+    public bool[] HandsUp { get; init; } = new bool[10];
 }
 
 /// <summary>A player leaving the floor at a dead ball, where he is now.</summary>
@@ -169,14 +171,38 @@ public sealed class Choreography
     /// <summary>Run 283: the keys a player must meet (the engine's play needs him there: the shooter, the passer, the
     /// rebounder); he may run harder for them. The rest are where he drifts to at his own pace.</summary>
     public HashSet<(int Slot, int Key)> HardKeys { get; } = new();
+    /// <summary>Run 291 (B2): the guarding pass's keys, a target that moves every 0.1 s: he follows it rather than
+    /// stopping on each one (see <see cref="Motion.Run10"/>).</summary>
+    public HashSet<(int Slot, int Key)> FollowKeys { get; } = new();
+    /// <summary>Run 291 (B2): the closeouts' last keys, run in under control (a chop over the last 6 ft).</summary>
+    public HashSet<(int Slot, int Key)> ChopKeys { get; } = new();
+    /// <summary>Run 291 (B2): who guards whom over time (defender k, slot defence base + k, guards the offence's slot
+    /// offence base + G[k]), so the view can turn each defender to his man and the ball.</summary>
+    public List<(double T, int[] G)> Guards { get; } = new();
+    /// <summary>Run 291 (B2): a defender's hand is up over [From, To] (a closeout or a contest).</summary>
+    public List<(int Slot, double From, double To)> Contests { get; } = new();
+    /// <summary>Run 291 (B2): when the defence stops being the defence this trip: the first steal, turnover or defensive
+    /// rebound, or a make landing. After it the side runs the other way and faces where it runs.</summary>
+    public double DefenceUntil => _defenceUntil ?? DefenceEnd();
+    private double? _defenceUntil;
+    private double DefenceEnd() => Moments
+        .Where(m => m.E.Kind is PlayKind.Steal or PlayKind.Turnover or PlayKind.DefensiveRebound || m.E.Kind == PlayKind.Shot && m.E.Made)
+        .Select(m => m.T).DefaultIfEmpty(Length).Min();
     /// <summary>Run 283: the path each marker actually runs, sampled every <see cref="Motion.Step"/> s: the keys above
     /// steered at believable speeds, with acceleration and spacing (no marker on top of another).</summary>
     public Spot[][]? Paths { get; private set; }
 
     /// <summary>Run 283: turn the keys into the paths the markers run (see <see cref="Motion"/>). Presentation only: no
     /// draw, so the same keys always give the same paths.</summary>
-    public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
-        Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null);
+    public void Bake()
+    {
+        _defenceUntil = DefenceEnd();   // review (run 291): read once, not on every frame
+        BakePaths();
+    }
+
+    private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
+        Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
+        FollowKeys, ChopKeys);
 
     /// <summary>Run 290 (B1; review): a trip carries the last one's speeds only when the ball changed hands in live play
     /// (after a stop or a make) with no stoppage said first (a timeout, a change): a new period, a dead ball or a timeout
@@ -251,17 +277,37 @@ public sealed class Choreography
     public ChoreoFrame Sample(double t)
     {
         t = Math.Clamp(t, 0, Length);
-        var pos = new Spot[10]; var head = new double[10]; var moving = new bool[10];
-        for (int i = 0; i < 10; i++)
+        var (pos, moving, ball, z, holder) = Pose(t, out var head);
+        // Run 291 (B2): nobody spins on the spot: a heading turns at most TurnRate, read from where it pointed over the
+        // last 0.4 s (no state kept, so a frame is the same however it is reached).
+        if (t > 0)
         {
-            pos[i] = PositionOf(i, t);
-            var a = PositionOf(i, Math.Max(0, t - 0.08)); var b = PositionOf(i, Math.Min(Length, t + 0.08));
-            double dx = b.X - a.X, dy = b.Y - a.Y;
-            moving[i] = dx * dx + dy * dy > 0.0004;
-            // Standing players face the ball's end of the floor.
-            head[i] = moving[i] ? Math.Atan2(dy, dx) : (HomeOffense == (i < 5) ? (HomeOffense ? 0 : Math.PI) : (HomeOffense ? 0 : Math.PI));
+            double from = Math.Max(0, t - TurnWindow);
+            Pose(from, out var h);
+            // Review (run 291): a trip that carries the last one's speeds starts each man facing the way he was running,
+            // so the side that just lost the ball turns to it instead of snapping round at the seam.
+            if (from <= 0 && Carries && Input.StartVelocity is { } sv)
+                for (int i = 0; i < 10; i++)
+                    if (sv.TryGetValue(Players[i], out var v) && v.X * v.X + v.Y * v.Y > 4) h[i] = Math.Atan2(v.Y, v.X);
+            double prev = from;
+            while (prev < t - 1e-9)
+            {
+                double u = Math.Min(t, prev + Motion.Step);
+                double[] target;
+                if (u >= t - 1e-9) target = head; else Pose(u, out target);
+                double lim = TurnRate * (u - prev);
+                for (int i = 0; i < 10; i++)
+                {
+                    double d = Math.IEEERemainder(target[i] - h[i], 2 * Math.PI);
+                    h[i] += Math.Clamp(d, -lim, lim);
+                }
+                prev = u;
+            }
+            head = h;
         }
-        var (ball, z, holder) = BallAt(t, pos);
+        var hands = new bool[10];
+        double until = DefenceUntil;
+        foreach (var (slot, from, to) in Contests) if (t >= from && t <= to && t < until + 0.6) hands[slot] = true;
         int hs = Input.StartHomeScore, aws = Input.StartAwayScore;
         foreach (var s in Scores) if (s.T <= t) { hs = s.Home; aws = s.Away; }
         string line = ""; bool big = false;
@@ -274,7 +320,81 @@ public sealed class Choreography
             double u = ExitTime <= 0 ? 1 : t / ExitTime;
             exits = Leaving.Select(l => new ExitingPlayer(l.Who, l.Home, Spot.Lerp(l.From, PossessionChoreographer.ScorersTable, Ease(u)))).ToList();
         }
-        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) { Exits = exits };
+        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) { Exits = exits, HandsUp = hands };
+    }
+
+    /// <summary>Run 291 (B2): the fastest a marker's heading turns (rad/s, about 720°/s: a full spin in half a second),
+    /// and how far back a frame reads it from.</summary>
+    public const double TurnRate = 4 * Math.PI, TurnWindow = 0.4;
+
+    /// <summary>Where everyone is at <paramref name="t"/>, which way each would face with no turning limit, and the ball.</summary>
+    private (Spot[] Pos, bool[] Moving, Spot Ball, double Z, int Holder) Pose(double t, out double[] head)
+    {
+        var pos = new Spot[10]; head = new double[10]; var moving = new bool[10]; var speed = new double[10];
+        for (int i = 0; i < 10; i++)
+        {
+            pos[i] = PositionOf(i, t);
+            var a = PositionOf(i, Math.Max(0, t - 0.08)); var b = PositionOf(i, Math.Min(Length, t + 0.08));
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            moving[i] = dx * dx + dy * dy > 0.0004;
+            speed[i] = Math.Sqrt(dx * dx + dy * dy) / Math.Max(1e-6, Math.Min(Length, t + 0.08) - Math.Max(0, t - 0.08));
+            // Standing players face the end the offence attacks (run 291: the defence faces its man and the ball below).
+            head[i] = moving[i] ? Math.Atan2(dy, dx) : (HomeOffense ? 0 : Math.PI);
+        }
+        var (ball, z, holder) = BallAt(t, pos);
+        if (t < DefenceUntil) FaceTheBall(t, pos, head, moving, speed, ball);
+        return (pos, moving, ball, z, holder);
+    }
+
+    /// <summary>Run 291 (Danny's Dec 2 note, B2: the defence's feet). A defender faces his man and the ball, not the way
+    /// he runs: sliding with the ball is a shuffle, getting back is a backpedal. He looks between his man and the ball (at
+    /// the ball when he guards it), never more than 80° off the ball. Only a sprint away from the ball (faster than 12
+    /// ft/s, turned fully by 18) or a run far from it (beyond 20 ft, fully by 26) turns him to face where he runs.</summary>
+    private void FaceTheBall(double t, Spot[] pos, double[] head, bool[] moving, double[] speed, Spot ball)
+    {
+        int offBase = HomeOffense ? 0 : 5, defBase = 5 - offBase;
+        var rim = new Spot(HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25);
+        int[]? g = null;
+        foreach (var x in Guards) if (x.T <= t + 1e-9) g = x.G;
+        static double Wrap(double a) => Math.IEEERemainder(a, 2 * Math.PI);
+        for (int k = 0; k < 5; k++)
+        {
+            int i = defBase + k;
+            double bx = ball.X - pos[i].X, by = ball.Y - pos[i].Y, bd = Math.Sqrt(bx * bx + by * by);
+            // Close to the ball its angle swings with every bounce and pass: there he faces out from his basket (his
+            // stance between the ball and the rim), blending into the ball's direction by 7 ft.
+            double ox = pos[i].X - rim.X, oy = pos[i].Y - rim.Y, od = Math.Sqrt(ox * ox + oy * oy);
+            double aOut = od < 0.5 ? (HomeOffense ? Math.PI : 0) : Math.Atan2(oy, ox);
+            double aBall = bd < 0.3 ? aOut : Math.Atan2(by, bx), aLook = aBall;
+            if (g != null && bd >= 0.3)
+            {
+                var man = pos[offBase + g[k]];
+                if (man.DistanceTo(ball) > 3.5)
+                {
+                    var look = Spot.Lerp(man, ball, 0.55);
+                    double lx = look.X - pos[i].X, ly = look.Y - pos[i].Y;
+                    if (lx * lx + ly * ly > 4)
+                        aLook = aBall + Math.Clamp(Wrap(Math.Atan2(ly, lx) - aBall), -80 * Math.PI / 180, 80 * Math.PI / 180);
+                }
+            }
+            // ... but never with the ball behind him (at most 90° off it).
+            if (bd >= 0.3) aOut = aBall + Math.Clamp(Wrap(aOut - aBall), -Math.PI / 2, Math.PI / 2);
+            double wNear = Math.Clamp((bd - 2) / 5, 0, 1);
+            aLook = aOut + Wrap(aLook - aOut) * wNear;
+            double wRun = 0;
+            if (moving[i])
+            {
+                double aRun = head[i];
+                double fast = Math.Clamp((speed[i] - 12) / 6, 0, 1);
+                // Running away from the ball: from 100° off it he turns, fully by 140°.
+                double away = Math.Clamp((Math.Cos(100 * Math.PI / 180) - Math.Cos(Wrap(aRun - aBall))) / (Math.Cos(100 * Math.PI / 180) - Math.Cos(140 * Math.PI / 180)), 0, 1);
+                wRun = fast * away;
+                // Far from the ball and running, he looks where he runs.
+                wRun = Math.Max(wRun, Math.Clamp((bd - 20) / 6, 0, 1) * Math.Clamp((speed[i] - 3) / 5, 0, 1));
+            }
+            // Turned by angle (not by adding the two directions, which flips when they point opposite ways).
+            head[i] = aLook + Wrap(head[i] - aLook) * wRun;
+        }
     }
 
     private (Spot, double, int) BallAt(double t, Spot[] pos)
@@ -403,7 +523,8 @@ public static class PossessionChoreographer
         void Act(double at, string tag, int slot) => c.Actions.Add(new ChoreoAction(at, tag, slot));
         // Who guards whom: defender k (slot defBase + k) guards the offence's slot offBase + guard[k]. A switch swaps two.
         var guard = new[] { 0, 1, 2, 3, 4 };
-        var guardLog = new List<(double T, int[] G)> { (0, (int[])guard.Clone()) };
+        var guardLog = c.Guards;   // run 291: kept on the choreography, so the view turns each defender to his man
+        guardLog.Add((0, (int[])guard.Clone()));
         int DefOf(int offSlot) => defBase + Array.IndexOf(guard, offSlot - offBase);
         // M3: the offence's best scorer (the one a double goes at), and who leaves his man to double him.
         int star = -1, helper = -1;
@@ -1427,7 +1548,13 @@ public static class PossessionChoreographer
             {
                 // The closeout: he leaves as the ball is thrown and sprints at the catch, pulling up short of the shooter.
                 double catchAt = lastPass + passTime;
-                Sprint(man, lastPass, Math.Min(playAt - 0.05, catchAt + 0.35), Toward(shotSpot, rim, gap));
+                double arrive = Math.Min(playAt - 0.05, catchAt + 0.35);
+                bool flies = aggression >= ChopBelow;
+                Sprint(man, lastPass, arrive, Toward(shotSpot, rim, flies ? gap * 0.85 : gap));
+                // Run 291 (B2): the last 6 ft are a chop (short, braking steps under control), with a hand up. An
+                // aggressive defence (65+) flies at the shooter instead: tighter, and easier to drive past.
+                if (!flies) c.ChopKeys.Add((man, c.Tracks[man].Count - 1));
+                c.Contests.Add((man, Math.Max(lastPass, arrive - 0.5), playAt + 0.4));
                 Act(lastPass, "closeout", man);
                 locked.Add(man);
                 return;
@@ -1465,6 +1592,7 @@ public static class PossessionChoreographer
             }
             // A pull-up: his man stays with him and contests.
             Sprint(man, go, playAt - 0.05, Toward(shotSpot, rim, gap * 0.9));
+            c.Contests.Add((man, Math.Max(go, playAt - 0.5), playAt + 0.4));
             Act(go, "contest", man);
             locked.Add(man);
         }
@@ -1496,20 +1624,38 @@ public static class PossessionChoreographer
                 var tr = c.Tracks[slot];
                 var hardKeys = c.HardKeys.Where(h => h.Slot == slot).Select(h => tr[h.Key]).ToList();
                 c.HardKeys.RemoveWhere(h => h.Slot == slot);
+                var chopKeys = c.ChopKeys.Where(h => h.Slot == slot).Select(h => tr[h.Key]).ToList();
+                c.ChopKeys.RemoveWhere(h => h.Slot == slot);
+                var follow = new HashSet<(double T, Spot P)>();
                 var keys = tr.ToList();
                 foreach (var (a, b, full) in windows)
                 {
                     if (b - a < 0.4) continue;
                     keys.RemoveAll(kk => kk.T > a && kk.T <= b + 0.01 && soft.Contains((slot, kk.T)) && !hardKeys.Contains(kk));
                     var anchors = keys.Where(kk => kk.T > a - 0.9 && kk.T < b + 0.9).Select(kk => kk.T).ToList();
+                    // Run 291 (B2): every 0.1 s instead of every 0.5 s, and each target blended with its neighbours over
+                    // ±0.3 s (a triangle average inside the same unbroken run), so the target glides with the play instead
+                    // of jumping a few feet every half second (the marker lurched after each jump).
                     var times = new List<double>();
-                    for (double at = a + 0.5; at < b - 0.1; at += 0.5) times.Add(at);
+                    for (double at = a + GuardStep; at < b - GuardStep / 2; at += GuardStep) times.Add(at);
                     times.Add(b);
+                    var raw = new List<(double T, Spot P)>();
                     foreach (var at in times)
                     {
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
-                        keys.Add((at, DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
+                        raw.Add((at, DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
+                    }
+                    for (int r = 0; r < raw.Count; r++)
+                    {
+                        double x = 0, y = 0, w = 0;
+                        for (int q = r; q >= 0 && raw[r].T - raw[q].T <= GuardBlend + 1e-6 && (q == r || raw[q + 1].T - raw[q].T <= GuardStep * 1.6); q--)
+                        { double wq = GuardBlend + GuardStep - (raw[r].T - raw[q].T); x += raw[q].P.X * wq; y += raw[q].P.Y * wq; w += wq; }
+                        for (int q = r + 1; q < raw.Count && raw[q].T - raw[r].T <= GuardBlend + 1e-6 && raw[q].T - raw[q - 1].T <= GuardStep * 1.6; q++)
+                        { double wq = GuardBlend + GuardStep - (raw[q].T - raw[r].T); x += raw[q].P.X * wq; y += raw[q].P.Y * wq; w += wq; }
+                        var key = (raw[r].T, new Spot(x / w, y / w).Clamp());
+                        keys.Add(key);
+                        follow.Add(key);
                     }
                 }
                 var clean = new List<(double T, Spot P)>();
@@ -1520,6 +1666,9 @@ public static class PossessionChoreographer
                 }
                 tr.Clear(); tr.AddRange(clean);
                 foreach (var h in hardKeys) { int i = tr.IndexOf(h); if (i >= 0) c.HardKeys.Add((slot, i)); }
+                // Run 291: chop keys move with the cleaned track too; a guarding key is followed, not stopped on.
+                foreach (var h in chopKeys) { int i = tr.IndexOf(h); if (i >= 0) c.ChopKeys.Add((slot, i)); }
+                for (int i = 0; i < tr.Count; i++) if (follow.Contains(tr[i]) && !c.HardKeys.Contains((slot, i))) c.FollowKeys.Add((slot, i));
             }
         }
     }
@@ -1527,6 +1676,12 @@ public static class PossessionChoreographer
     /// <summary>Run 284 (V2): how far from the middle a side's pace (scaled −1..1, 15 possessions a 48 to the end) must
     /// be to walk it up after a stop (slow) or push after a make (fast): about 94 or 104 possessions.</summary>
     public const double SlowPace = 0.33;
+
+    /// <summary>Run 291 (B2): how often the guarding pass redraws a defender's target (s), and the half-width of the
+    /// blend over its neighbours (s).</summary>
+    public const double GuardStep = 0.1, GuardBlend = 0.3;
+    /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>
+    public const int ChopBelow = 65;
 
     /// <summary>Run 284 (V2): how many of the offence go to the glass on a shot, by the lever (0–100): none at 30 or
     /// less, all four at 70 or more, one to three between.</summary>
