@@ -145,7 +145,7 @@ public sealed class MatchCourt : Control
     public int StaticBuilds { get; private set; }
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
+        $"{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -175,9 +175,14 @@ public sealed class MatchCourt : Control
         Boards(ctx, new Rect(P(-5, -4.6), P(99, -2.6)), dress, paint, trim, 0, Math.Clamp(s * 0.95, 9, 15));
         Boards(ctx, new Rect(P(-5, 54.2), P(99, 56.0)), dress, paint, trim, 1, Math.Clamp(s * 0.9, 9, 14));
 
-        // The apron, the maple and its grain.
-        ctx.FillRectangle(new SolidColorBrush(paint), new Rect(P(-3, -1.8), P(97, 51.8)));
+        // The apron, the maple and its grain. C1 (run 297): a campus floor with no painted border runs its wood to the
+        // apron's edge; one with a border paints the apron in the border's colour.
+        var cs = dress.Court;
+        var apron = new Rect(P(-3, -1.8), P(97, 51.8));
         var court = new Rect(P(0, 0), P(94, 50));
+        bool woodApron = cs != null && cs.Border.Length == 0;
+        ctx.FillRectangle(new SolidColorBrush(cs is { Border.Length: > 0 } ? Color.Parse(cs.Border) : paint), apron);
+        var wood = woodApron ? apron : court;
         if (Maple.Value is { } maple)
         {
             // The texture's boards run up the image; each tile is turned a quarter so they run the length of the floor, as a
@@ -185,9 +190,9 @@ public sealed class MatchCourt : Control
             // tiles cost nothing per frame).
             double tile = Math.Max(8, Math.Round(9 * s));
             var src = new Rect(0, 0, maple.Size.Width, maple.Size.Height);
-            using (ctx.PushClip(court))
-                for (double ty = court.Y; ty < court.Bottom; ty += tile)
-                    for (double tx = court.X; tx < court.Right; tx += tile)
+            using (ctx.PushClip(wood))
+                for (double ty = wood.Y; ty < wood.Bottom; ty += tile)
+                    for (double tx = wood.X; tx < wood.Right; tx += tile)
                     {
                         var c = new Point(tx + tile / 2, ty + tile / 2);
                         using (ctx.PushTransform(Matrix.CreateTranslation(-c.X, -c.Y) * Matrix.CreateRotation(Math.PI / 2) * Matrix.CreateTranslation(c.X, c.Y)))
@@ -197,19 +202,26 @@ public sealed class MatchCourt : Control
         }
         else
         {
-            ctx.FillRectangle(Wood, court);
+            ctx.FillRectangle(Wood, wood);
             if (_planks != null) ctx.DrawGeometry(null, PlankPen, _planks);
         }
+        if (cs != null) Tone(ctx, cs, wood, P, s);
 
-        // The keys in the floor's paint; the lines by league.
+        // The keys in the floor's paint (a campus floor's own lane paint, or bare wood); the lines by league.
         double lane = Markings == CourtMarkings.College ? 12 : 16;
-        var keyBrush = new SolidColorBrush(Color.FromArgb(230, paint.R, paint.G, paint.B));
-        ctx.FillRectangle(keyBrush, new Rect(P(0, 25 - lane / 2), P(19, 25 + lane / 2)));
-        ctx.FillRectangle(keyBrush, new Rect(P(75, 25 - lane / 2), P(94, 25 + lane / 2)));
+        var laneColour = cs == null ? paint : cs.LaneFill.Length > 0 ? Color.Parse(cs.LaneFill) : (Color?)null;
+        if (laneColour is { } lc)
+        {
+            var keyBrush = new SolidColorBrush(Color.FromArgb(230, lc.R, lc.G, lc.B));
+            ctx.FillRectangle(keyBrush, new Rect(P(0, 25 - lane / 2), P(19, 25 + lane / 2)));
+            ctx.FillRectangle(keyBrush, new Rect(P(75, 25 - lane / 2), P(94, 25 + lane / 2)));
+        }
         var line = new Pen(Brushes.White, Math.Max(1.5, s * 0.17));
+        var laneLine = cs is { LaneLine.Length: > 0 } ? new Pen(new SolidColorBrush(Color.Parse(cs.LaneLine)), Math.Max(1.5, s * 0.17)) : line;
         ctx.DrawRectangle(null, line, court);
         ctx.DrawLine(line, P(47, 0), P(47, 50));
-        ctx.DrawEllipse(new SolidColorBrush(paint), line, P(47, 25), 6 * s, 6 * s);
+        IBrush? circleFill = cs == null ? new SolidColorBrush(paint) : cs.CentreFill.Length > 0 ? new SolidColorBrush(Color.Parse(cs.CentreFill)) : null;
+        ctx.DrawEllipse(circleFill, line, P(47, 25), 6 * s, 6 * s);
         if (Markings != CourtMarkings.Fiba) ctx.DrawEllipse(null, line, P(47, 25), 2 * s, 2 * s);
         // The sideline hashes: the coaching box (28 ft from each baseline) in the NBA and college.
         if (Markings != CourtMarkings.Fiba)
@@ -221,7 +233,7 @@ public sealed class MatchCourt : Control
         foreach (bool right in new[] { false, true })
         {
             double bx = right ? 88.75 : 5.25, dir = right ? -1 : 1, baseX = right ? 94 : 0;
-            ctx.DrawRectangle(null, line, new Rect(P(right ? 75 : 0, 25 - lane / 2), P(right ? 94 : 19, 25 + lane / 2)));
+            ctx.DrawRectangle(null, laneLine, new Rect(P(right ? 75 : 0, 25 - lane / 2), P(right ? 94 : 19, 25 + lane / 2)));
             // The lane's blocks and spaces.
             foreach (double fx in new[] { 7.0, 11.0, 14.0, 17.0 })
             {
@@ -256,21 +268,23 @@ public sealed class MatchCourt : Control
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#FF6A1A")), Math.Max(1.5, s * 0.18)), P(bx, 25), 0.75 * s, 0.75 * s);
         }
 
-        // Centre court: the home crest (a shield with its letter) or the event's name.
-        if (dress.CrestTeam is { } crest)
+        // Centre court: a campus floor's own mark and names (C1); else the home crest (a shield with its letter) or the
+        // event's name.
+        if (cs != null) CampusCentre(ctx, cs, P, s);
+        else if (dress.CrestTeam is { } crest)
         {
-            double cs = 4.2 * s;
+            double crestSize = 4.2 * s;
             var c0 = P(47, 25);
             var shield = new StreamGeometry();
             using (var g = shield.Open())
             {
-                g.BeginFigure(new Point(c0.X, c0.Y - cs), true);
-                g.LineTo(new Point(c0.X + cs * 0.85, c0.Y - cs * 0.62)); g.LineTo(new Point(c0.X + cs * 0.72, c0.Y + cs * 0.48));
-                g.LineTo(new Point(c0.X, c0.Y + cs)); g.LineTo(new Point(c0.X - cs * 0.72, c0.Y + cs * 0.48)); g.LineTo(new Point(c0.X - cs * 0.85, c0.Y - cs * 0.62));
+                g.BeginFigure(new Point(c0.X, c0.Y - crestSize), true);
+                g.LineTo(new Point(c0.X + crestSize * 0.85, c0.Y - crestSize * 0.62)); g.LineTo(new Point(c0.X + crestSize * 0.72, c0.Y + crestSize * 0.48));
+                g.LineTo(new Point(c0.X, c0.Y + crestSize)); g.LineTo(new Point(c0.X - crestSize * 0.72, c0.Y + crestSize * 0.48)); g.LineTo(new Point(c0.X - crestSize * 0.85, c0.Y - crestSize * 0.62));
                 g.EndFigure(true);
             }
             ctx.DrawGeometry(new SolidColorBrush(trim), null, shield);
-            var letter = Text(crest.Abbreviation.Length > 0 ? crest.Abbreviation[..1] : "?", cs * 1.1, paint, true, "Georgia");
+            var letter = Text(crest.Abbreviation.Length > 0 ? crest.Abbreviation[..1] : "?", crestSize * 1.1, paint, true, "Georgia");
             ctx.DrawText(letter, new Point(c0.X - letter.Width / 2, c0.Y - letter.Height / 2));
         }
         else if (dress.CentreText.Length > 0)
@@ -280,11 +294,14 @@ public sealed class MatchCourt : Control
         }
         // The baselines' lettering, in the apron.
         double letterSize = Math.Clamp(s * 1.3, 9, 26);
-        Vertical(ctx, Spaced(dress.LeftBaseline), P(-1.5, 25), letterSize, Color.Parse(dress.Lettering), -Math.PI / 2);
-        Vertical(ctx, Spaced(dress.RightBaseline), P(95.5, 25), letterSize, Color.Parse(dress.Lettering), Math.PI / 2);
+        var lettering = Color.Parse(cs?.Lettering is { Length: 7 } l ? l : dress.Lettering);
+        // On a wood apron the lettering sits on maple: keep it readable there.
+        if (cs != null && woodApron && cs.Wood is not (WoodTone.Dark or WoodTone.Stained) && Luma(lettering) > 0.7) lettering = Color.Parse("#14171C");
+        Vertical(ctx, Spaced(dress.LeftBaseline), P(-1.5, 25), letterSize, lettering, -Math.PI / 2, cs != null);
+        Vertical(ctx, Spaced(dress.RightBaseline), P(95.5, 25), letterSize, lettering, Math.PI / 2, cs != null);
         if (dress.Sideline.Length > 0)
         {
-            var side = Text(dress.Sideline, Math.Clamp(s, 9, 18), Color.Parse(dress.Lettering), true);
+            var side = Text(dress.Sideline, Math.Clamp(s, 9, 18), lettering, true);
             ctx.DrawText(side, new Point(P(47, 0).X - side.Width / 2, P(0, -1.75).Y));
         }
         // The benches (the away bench at the left, the home bench at the right, chairs in kit colours) and the scorer's
@@ -501,23 +518,102 @@ public sealed class MatchCourt : Control
         return geo;
     }
 
-    private FormattedText Text(string s, double size, Color c, bool bold, string? family = null)
+    private FormattedText Text(string s, double size, Color c, bool bold, string? family = null, bool heavy = false)
     {
-        string key = $"{s}|{size:0.0}|{c}|{bold}|{family}";
+        string key = $"{s}|{size:0.0}|{c}|{bold}|{family}|{heavy}";
         if (_text.TryGetValue(key, out var t)) return t;
         if (_text.Count > 400) _text.Clear();
         t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface(family ?? "Inter", FontStyle.Normal, bold ? FontWeight.Bold : FontWeight.Normal), size, new SolidColorBrush(c));
+            new Typeface(family ?? "Inter", FontStyle.Normal, heavy ? FontWeight.Black : bold ? FontWeight.Bold : FontWeight.Normal), size, new SolidColorBrush(c));
         _text[key] = t;
         return t;
     }
 
-    private void Vertical(DrawingContext ctx, string text, Point centre, double size, Color c, double angle)
+    private void Vertical(DrawingContext ctx, string text, Point centre, double size, Color c, double angle, bool heavy = false)
     {
-        var t = Text(text, size, c, true);
+        var t = Text(text, size, c, true, heavy: heavy);
         using (ctx.PushTransform(Matrix.CreateTranslation(-t.Width / 2, -t.Height / 2) * Matrix.CreateRotation(angle) * Matrix.CreateTranslation(centre.X, centre.Y)))
             ctx.DrawText(t, new Point(0, 0));
     }
+
+    /// <summary>C1 (run 297): the wood's tone over the maple: lighter, darker, a stain, or two tones (the floor outside the
+    /// three-point arcs darker than inside them).</summary>
+    private static void Tone(DrawingContext ctx, CourtStyle cs, Rect wood, Func<double, double, Point> P, double s)
+    {
+        IBrush? tint = cs.Wood switch
+        {
+            WoodTone.Light => new SolidColorBrush(Color.FromArgb(60, 255, 246, 225)),
+            WoodTone.Dark => new SolidColorBrush(Color.FromArgb(150, 52, 30, 14)),
+            WoodTone.Stained when cs.Stain.Length == 7 => new SolidColorBrush(Color.Parse(cs.Stain), 0.5),
+            WoodTone.TwoTone => new SolidColorBrush(Color.FromArgb(105, 92, 52, 20)),
+            _ => null,
+        };
+        if (tint == null) return;
+        if (cs.Wood != WoodTone.TwoTone) { ctx.FillRectangle(tint, wood); return; }
+        var inside = new GeometryGroup { Children = { ThreeArea(P, s, false), ThreeArea(P, s, true) } };
+        ctx.DrawGeometry(tint, null, new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(wood), inside));
+    }
+
+    /// <summary>The floor inside one college three-point line (the arc and its corner straights), closed.</summary>
+    private static Geometry ThreeArea(Func<double, double, Point> P, double s, bool right)
+    {
+        const double r = 22.146, corner = 21.65;
+        double bx = right ? 88.75 : 5.25, dir = right ? -1 : 1, baseX = right ? 94 : 0;
+        double straight = Math.Cos(Math.Asin(corner / r)) * r;
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            g.BeginFigure(P(baseX, 25 - corner), true);
+            g.LineTo(P(bx + dir * straight, 25 - corner));
+            g.ArcTo(P(bx + dir * straight, 25 + corner), new Size(r * s, r * s), 0, false, right ? SweepDirection.CounterClockwise : SweepDirection.Clockwise);
+            g.LineTo(P(baseX, 25 + corner));
+            g.EndFigure(true);
+        }
+        return geo;
+    }
+
+    /// <summary>C1 (run 297): centre court on a campus floor: the school's big letter or word in a heavy face (an outline in
+    /// white keeps it off the paint), the arena's name above the circle and the court's name below it.</summary>
+    private void CampusCentre(DrawingContext ctx, CourtStyle cs, Func<double, double, Point> P, double s)
+    {
+        var c0 = P(47, 25);
+        var mark = Color.Parse(cs.CentreColour.Length == 7 ? cs.CentreColour : "#FFFFFF");
+        if (cs.Centre != CentreMark.Circle && cs.CentreText.Length > 0)
+        {
+            // A letter fills the circle; a word spans it (shrunk to fit 15 ft).
+            double size = cs.Centre == CentreMark.Letter ? 9.5 * s : 5.5 * s;
+            var t = Text(cs.CentreText, size, mark, true, heavy: true);
+            if (t.Width > 15 * s) { size *= 15 * s / t.Width; t = Text(cs.CentreText, size, mark, true, heavy: true); }
+            var at = new Point(c0.X - t.Width / 2, c0.Y - t.Height / 2);
+            var edge = Text(cs.CentreText, size, OnMark(mark), true, heavy: true);
+            double d = Math.Max(1, s * 0.12);
+            foreach (var (dx, dy) in new[] { (-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d) }) ctx.DrawText(edge, new Point(at.X + dx, at.Y + dy));
+            ctx.DrawText(t, at);
+        }
+        // The names on the wood: in the school's colour, or the lettering's on a dark floor.
+        var onWood = OnWood(cs, mark);
+        double nameSize = Math.Clamp(s * 1.35, 9, 24);
+        foreach (var (name, y) in new[] { (cs.Arena, 13.5), (cs.CourtName, 36.5) })
+        {
+            if (name.Length == 0) continue;
+            var t = Text(name, nameSize, onWood, true, heavy: true);
+            if (t.Width > 36 * s) t = Text(name, nameSize * 36 * s / t.Width, onWood, true, heavy: true);
+            ctx.DrawText(t, new Point(c0.X - t.Width / 2, P(47, y).Y - t.Height / 2));
+        }
+    }
+
+    /// <summary>Text painted on the wood: on a dark or stained floor the lettering's colour; on maple the darker of the
+    /// centre mark's and the lettering's colours, or near-black when both are too light to read on maple (a gold
+    /// secondary on light maple all but vanished).</summary>
+    private static Color OnWood(CourtStyle cs, Color mark)
+    {
+        var lettering = Color.Parse(cs.Lettering.Length == 7 ? cs.Lettering : "#14171C");
+        if (cs.Wood is WoodTone.Dark or WoodTone.Stained) return lettering;
+        var darker = Luma(mark) <= Luma(lettering) ? mark : lettering;
+        return Luma(darker) <= 0.7 ? darker : Color.Parse("#14171C");
+    }
+
+    private static Color OnMark(Color c) => Luma(c) > 0.6 ? Color.Parse("#14171C") : Colors.White;
 
     private static string Spaced(string s) => s.Length <= 12 ? string.Join(" ", s.ToCharArray()).Replace("   ", "  ") : s;
     private static double Luma(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255;
