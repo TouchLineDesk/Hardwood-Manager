@@ -143,6 +143,7 @@ public sealed class MatchCourt : Control
     {
         base.OnDetachedFromVisualTree(e);
         Hardwood.Desktop.Graphics.LogoPackService.Changed -= OnLogosChanged;
+        _logoDress = null; _logo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
         _staticBitmap?.Dispose(); _staticBitmap = null;
         _staticSize = default; _staticKey = "";
     }
@@ -153,7 +154,13 @@ public sealed class MatchCourt : Control
     public int StaticBuilds { get; private set; }
 
     private ArenaDress? _logoDress;
-    private void OnLogosChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(() => { _logoDress = null; _logo = null; InvalidateVisual(); });
+    // Review (run 298): Reload disposes the pack's bitmaps before raising Changed, so drop ours at once (on the UI thread,
+    // where Changed is raised) rather than in a posted callback a resize could beat.
+    private void OnLogosChanged()
+    {
+        void Reset() { _logoDress = null; _logo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Reset(); else Avalonia.Threading.Dispatcher.UIThread.Post(Reset);
+    }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
