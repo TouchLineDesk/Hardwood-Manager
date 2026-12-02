@@ -297,8 +297,9 @@ public sealed class MatchCourt : Control
         var lettering = Color.Parse(cs?.Lettering is { Length: 7 } l ? l : dress.Lettering);
         // On a wood apron the lettering sits on maple: keep it readable there.
         if (cs != null && woodApron && cs.Wood is not (WoodTone.Dark or WoodTone.Stained) && Luma(lettering) > 0.7) lettering = Color.Parse("#14171C");
-        Vertical(ctx, Spaced(dress.LeftBaseline), P(-1.5, 25), letterSize, lettering, -Math.PI / 2, cs != null);
-        Vertical(ctx, Spaced(dress.RightBaseline), P(95.5, 25), letterSize, lettering, Math.PI / 2, cs != null);
+        bool halo = cs != null && woodApron;   // lettering on wood (no painted border) gets a halo (review, run 297)
+        Vertical(ctx, Spaced(dress.LeftBaseline), P(-1.5, 25), letterSize, lettering, -Math.PI / 2, cs != null, halo);
+        Vertical(ctx, Spaced(dress.RightBaseline), P(95.5, 25), letterSize, lettering, Math.PI / 2, cs != null, halo);
         if (dress.Sideline.Length > 0)
         {
             var side = Text(dress.Sideline, Math.Clamp(s, 9, 18), lettering, true);
@@ -529,11 +530,24 @@ public sealed class MatchCourt : Control
         return t;
     }
 
-    private void Vertical(DrawingContext ctx, string text, Point centre, double size, Color c, double angle, bool heavy = false)
+    private void Vertical(DrawingContext ctx, string text, Point centre, double size, Color c, double angle, bool heavy = false, bool halo = false)
     {
         var t = Text(text, size, c, true, heavy: heavy);
         using (ctx.PushTransform(Matrix.CreateTranslation(-t.Width / 2, -t.Height / 2) * Matrix.CreateRotation(angle) * Matrix.CreateTranslation(centre.X, centre.Y)))
+        {
+            if (halo) Halo(ctx, Text(text, size, OnMark(c), true, heavy: heavy), new Point(0, 0), Math.Max(1, size * 0.07));
             ctx.DrawText(t, new Point(0, 0));
+        }
+    }
+
+    /// <summary>The text drawn at eight small offsets round <paramref name="at"/>: an outline under the real text.</summary>
+    private static void Halo(DrawingContext ctx, FormattedText edge, Point at, double d)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            double a = i * Math.PI / 4;
+            ctx.DrawText(edge, new Point(at.X + d * Math.Cos(a), at.Y + d * Math.Sin(a)));
+        }
     }
 
     /// <summary>C1 (run 297): the wood's tone over the maple: lighter, darker, a stain, or two tones (the floor outside the
@@ -596,9 +610,14 @@ public sealed class MatchCourt : Control
         foreach (var (name, y) in new[] { (cs.Arena, 13.5), (cs.CourtName, 36.5) })
         {
             if (name.Length == 0) continue;
-            var t = Text(name, nameSize, onWood, true, heavy: true);
-            if (t.Width > 36 * s) t = Text(name, nameSize * 36 * s / t.Width, onWood, true, heavy: true);
-            ctx.DrawText(t, new Point(c0.X - t.Width / 2, P(47, y).Y - t.Height / 2));
+            double size = nameSize;
+            var t = Text(name, size, onWood, true, heavy: true);
+            if (t.Width > 36 * s) { size *= 36 * s / t.Width; t = Text(name, size, onWood, true, heavy: true); }
+            // Review (run 297): a mid-tone colour (Carolina blue, an orange) on maple is close in brightness: a thin halo
+            // in the opposite tone keeps every name readable.
+            var at = new Point(c0.X - t.Width / 2, P(47, y).Y - t.Height / 2);
+            Halo(ctx, Text(name, size, OnMark(onWood), true, heavy: true), at, Math.Max(1, s * 0.08));
+            ctx.DrawText(t, at);
         }
     }
 
