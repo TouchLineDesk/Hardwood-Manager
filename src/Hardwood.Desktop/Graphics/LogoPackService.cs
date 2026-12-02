@@ -56,9 +56,11 @@ public static class LogoPackService
         return f;
     }
 
-    public static Bitmap? BitmapFor(Team team)
+    public static Bitmap? BitmapFor(Team team) => FileFor(team) is { } file ? BitmapForFile(file) : null;
+
+    /// <summary>The decoded image for a pack file (kept until <see cref="Reload"/>), or null if it can't be read.</summary>
+    public static Bitmap? BitmapForFile(string file)
     {
-        if (FileFor(team) is not { } file) return null;
         if (Bitmaps.TryGetValue(file, out var b)) return b;
         try { b = new Bitmap(file); } catch (Exception) { b = null; }
         return Bitmaps[file] = b;

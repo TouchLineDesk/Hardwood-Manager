@@ -119,6 +119,10 @@ public sealed class MatchCourt : Control
         {
             _logoDress = dress;
             (_logo, _logoStamp) = dress.CrestTeam is { } home ? CourtLogos.For(home) : (null, "");
+            string eventStamp, markStamp;
+            (_eventLogo, eventStamp) = CourtLogos.Named(dress.EventLogo);
+            (_markLogo, markStamp) = CourtLogos.Named(dress.Marks);
+            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}";
         }
         string key = StaticKey(dress, scaling);
         if (_staticSize != size || _staticKey != key) BuildStatic(size, s, o, dress, scaling, key);
@@ -143,7 +147,7 @@ public sealed class MatchCourt : Control
     {
         base.OnDetachedFromVisualTree(e);
         Hardwood.Desktop.Graphics.LogoPackService.Changed -= OnLogosChanged;
-        _logoDress = null; _logo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
+        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
         _staticBitmap?.Dispose(); _staticBitmap = null;
         _staticSize = default; _staticKey = "";
     }
@@ -154,11 +158,15 @@ public sealed class MatchCourt : Control
     public int StaticBuilds { get; private set; }
 
     private ArenaDress? _logoDress;
+    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo;
+    /// <summary>True when the floor drew a competition's logo file (the event's at centre court, or the wing marks; tests read them).</summary>
+    public bool HasEventLogo => _eventLogo != null;
+    public bool HasMarkLogo => _markLogo != null;
     // Review (run 298): Reload disposes the pack's bitmaps before raising Changed, so drop ours at once (on the UI thread,
     // where Changed is raised) rather than in a posted callback a resize could beat.
     private void OnLogosChanged()
     {
-        void Reset() { _logoDress = null; _logo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
+        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Reset(); else Avalonia.Threading.Dispatcher.UIThread.Post(Reset);
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -316,10 +324,19 @@ public sealed class MatchCourt : Control
             var letter = Text(crest.Abbreviation.Length > 0 ? crest.Abbreviation[..1] : "?", crestSize * 1.1, paint, true, "Georgia");
             ctx.DrawText(letter, new Point(c0.X - letter.Width / 2, c0.Y - letter.Height / 2));
         }
+        else if (dress.CentreText.Length > 0 && _eventLogo != null)
+            DrawLogo(ctx, _eventLogo, new Rect(P(47 - 9, 25 - 6.5), P(47 + 9, 25 + 6.5)));   // run 298: the event's logo file
         else if (dress.CentreText.Length > 0)
         {
             var t = Text(dress.CentreText, Math.Max(10, s * 1.5), trim, true);
             ctx.DrawText(t, new Point(P(47, 25).X - t.Width / 2, P(47, 25).Y - t.Height / 2));
+        }
+        // Run 298: the competition's mark on the wings (the conference on a campus floor, the league or cup on a pro floor,
+        // the NCAA at March Madness), between the three-point line and the sideline, when the logo pack has one.
+        if (_markLogo != null)
+        {
+            DrawLogo(ctx, _markLogo, new Rect(P(26, 40), P(34, 45)));
+            DrawLogo(ctx, _markLogo, new Rect(P(60, 5), P(68, 10)));
         }
         // The baselines' lettering, in the apron.
         double letterSize = Math.Clamp(s * 1.3, 9, 26);
@@ -368,9 +385,13 @@ public sealed class MatchCourt : Control
             ctx.FillRectangle(dark ? BoardDark : new SolidColorBrush(paint), r);
             string label = texts[(i + offset) % texts.Count];
             // Run 298: the home side's abbreviation panel carries its logo file, when the player has one.
-            if (_logo != null && dress.CrestTeam is { } home && label == home.Abbreviation)
+            var panelLogo = _logo != null && dress.CrestTeam is { } home && label == home.Abbreviation ? _logo
+                : _eventLogo != null && dress.CentreText.Length > 0 && label == dress.CentreText ? _eventLogo
+                : _markLogo != null && dress.Marks.Split('|').Any(m => m.Length > 0 && string.Equals(m, label, StringComparison.OrdinalIgnoreCase)) ? _markLogo
+                : null;
+            if (panelLogo != null)
             {
-                DrawLogo(ctx, _logo, r.Deflate(new Thickness(6, 2)));
+                DrawLogo(ctx, panelLogo, r.Deflate(new Thickness(6, 2)));
                 continue;
             }
             var t = Text(label, size, dark ? Colors.White : ThemeService.ReadableOn(paint, trim), true); // H193 (run 184)

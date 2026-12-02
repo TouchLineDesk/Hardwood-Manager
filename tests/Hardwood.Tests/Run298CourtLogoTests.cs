@@ -107,6 +107,71 @@ public class Run298CourtLogoTests
         finally { AppSettings.Use(saved); LogoPackService.Reload(); try { Directory.Delete(dir, true); } catch { } }
     }
 
+    [Fact]
+    public void Every_floor_names_its_competition_logos()
+    {
+        var emu = Program("Eastern Michigan");
+        var madness = ArenaDress.For(emu, new CollegeGame { Date = new DateOnly(2027, 3, 21), Stage = CollegeWorld.Madness, Event = CollegeWorld.Madness, Round = 2 }, emu, null);
+        Assert.StartsWith("March Madness 2027|March Madness|", madness.EventLogo);
+        Assert.Equal(ArenaDress.MadnessMarks, madness.Marks);
+        var ff = ArenaDress.For(emu, new CollegeGame { Date = new DateOnly(2027, 4, 5), Stage = CollegeWorld.Madness, Event = CollegeWorld.Madness, Round = 6 }, emu, null);
+        Assert.StartsWith("Final Four 2027|Final Four|", ff.EventLogo);
+        // A conference tournament: the event's own logo first, then the conference's; its marks are the conference's.
+        var b10 = ArenaDress.For(emu, new CollegeGame { Date = new DateOnly(2027, 3, 13), Stage = "Conference tournament", Event = "Big Ten tournament", Round = 3 }, emu, null);
+        Assert.Equal("Big Ten tournament 2027|Big Ten tournament|Big Ten Conference Tournament|Big Ten Conference|Big Ten", b10.EventLogo);
+        Assert.Equal("Big Ten Conference|Big Ten", b10.Marks);
+        Assert.Equal("Big East Conference", ArenaDress.ConferenceOfEvent("Big East tournament")!.Name);
+        // The pros: the league on a regular night, the playoffs and the Finals, a cup's own logo.
+        var bos = new Team { Id = 7200, City = "Boston", Name = "Harbormen", Abbreviation = "BOS", Division = "D", PrimaryColor = "#007A33", SecondaryColor = "#BA9653", Money = new ClubFinance { FanBase = 60 } };
+        Assert.Equal("NABL", ArenaDress.ForPro(bos, emu, "NABL").Marks);
+        Assert.Equal("Euro Elite League|EEL", ArenaDress.ForPro(bos, emu, "EEL", cup: "Euro Elite League").Marks);
+        Assert.Equal("NABL Finals|NABL Playoffs|NABL", ArenaDress.ForPro(bos, emu, "NABL", new Hardwood.Core.Season.Series { Round = "Finals", Higher = bos, Lower = emu }).Marks);
+        // A campus floor with no world knows no conference; home floors have no event logo.
+        Assert.Equal("", ArenaDress.For(emu, null).Marks);
+        Assert.Equal("", ArenaDress.For(emu, null).EventLogo);
+    }
+
+    [AvaloniaFact]
+    public void Competition_logos_go_at_centre_court_on_the_boards_and_on_the_wings()
+    {
+        var saved = AppSettings.Current;
+        string dir = TempFolder();
+        Directory.CreateDirectory(dir);
+        string? shots = Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } d ? d : null;
+        var emu = Program("Eastern Michigan");
+        try
+        {
+            AppSettings.Use(new AppSettings { LogoFolder = dir });
+            Logo(Path.Combine(dir, "March Madness.png"), 300, 100);
+            Logo(Path.Combine(dir, "competitions", "NCAA.png"), 100, 100);   // subfolders are read too
+            Logo(Path.Combine(dir, "Mid-American Conference.png"), 200, 100);
+            LogoPackService.Reload();
+            var madness = ArenaDress.For(emu, new CollegeGame { Date = new DateOnly(2027, 3, 21), Stage = CollegeWorld.Madness, Event = CollegeWorld.Madness, Round = 2 }, emu, null);
+            var (_, f, s, o) = Draw(madness, 1480, 900, shots == null ? null : Path.Combine(shots, "run298-madness-logos.png"), out var court);
+            Assert.True(court.Event && court.Mark);
+            Assert.True(Red(f.At(o, s, 47, 25)), "the event's logo at centre court");
+            Assert.True(Red(f.At(o, s, 30, 42.5)) && Red(f.At(o, s, 64, 7.5)), "the NCAA's mark on both wings");
+            int onBoards = 0;
+            for (double x = -5; x < 99; x += 0.5) if (Red(f.At(o, s, x, -3.6))) onBoards++;
+            Assert.True(onBoards > 3, "the event's board panels");
+            f.Bmp.Dispose();
+            // A campus floor's wings carry its conference.
+            var home = ArenaDress.For(emu, null) with { Marks = "Mid-American Conference|MAC" };
+            var (_, f2, s2, o2) = Draw(home, 1480, 900, shots == null ? null : Path.Combine(shots, "run298-conference-mark.png"), out var c2);
+            Assert.True(c2.Mark);
+            Assert.False(c2.Event);
+            Assert.True(Red(f2.At(o2, s2, 30, 42.5)));
+            Assert.False(Red(f2.At(o2, s2, 47, 25)), "the home floor's centre is its own");
+            f2.Bmp.Dispose();
+            // No file for a competition: as before.
+            var b10 = ArenaDress.For(emu, new CollegeGame { Date = new DateOnly(2027, 3, 13), Stage = "Conference tournament", Event = "Big Ten tournament", Round = 3 }, emu, null);
+            var (_, f3, _, _) = Draw(b10, 1480, 900, null, out var c3);
+            Assert.False(c3.Event || c3.Mark);
+            f3.Bmp.Dispose();
+        }
+        finally { AppSettings.Use(saved); LogoPackService.Reload(); try { Directory.Delete(dir, true); } catch { } }
+    }
+
     private sealed record Shot(Bitmap Bmp)
     {
         public Color At(Point o, double s, double x, double y)
@@ -122,7 +187,9 @@ public class Run298CourtLogoTests
 
     private static bool Red(Color c) => c.R > 200 && c.G < 60 && c.B < 60;
 
-    private static (bool HasLogo, Shot Frame, double Scale, Point Origin) Draw(ArenaDress dress, int w, int h, string? save)
+    private static (bool HasLogo, Shot Frame, double Scale, Point Origin) Draw(ArenaDress dress, int w, int h, string? save) => Draw(dress, w, h, save, out _);
+
+    private static (bool HasLogo, Shot Frame, double Scale, Point Origin) Draw(ArenaDress dress, int w, int h, string? save, out (bool Event, bool Mark) drawn)
     {
         var court = new MatchCourt { Dress = dress, Markings = CourtMarkings.College, Width = w, Height = h, HomeKit = Colors.DarkGreen, AwayKit = Colors.White };
         var window = new Window { Content = court, Width = w, Height = h };
@@ -135,6 +202,7 @@ public class Run298CourtLogoTests
         if (save != null) { Directory.CreateDirectory(Path.GetDirectoryName(save)!); frame.Save(save); }
         var (s, o) = MatchCourt.Fit(court.Bounds.Size, court.Reserve);
         bool has = court.HasLogo;
+        drawn = (court.HasEventLogo, court.HasMarkLogo);
         window.Close();
         return (has, new Shot(frame), s, o);
     }

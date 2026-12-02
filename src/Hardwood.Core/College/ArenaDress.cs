@@ -34,6 +34,13 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
     /// <summary>C1 (run 297): a campus floor's own look (wood, paint, centre mark, arena and court names), or null for the
     /// template floor (the pros, and every event floor).</summary>
     public CourtStyle? Court { get; init; }
+    /// <summary>Run 298 (Danny: "competition specific logos on the court - tourneys, conferences, league logos"): the names
+    /// the event's own logo file may have, best first, "|"-separated ("March Madness|NCAA Tournament"); drawn at centre
+    /// court and on the event's board panels when the player's logo pack has one. Empty on a home floor.</summary>
+    public string EventLogo { get; init; } = "";
+    /// <summary>Run 298: the names the competition's mark may have (the home side's conference on a campus floor, the league
+    /// or the cup on a pro floor, the NCAA at March Madness), drawn on the floor's wings when the logo pack has one.</summary>
+    public string Marks { get; init; } = "";
     /// <summary>The scorer's table's front, e.g. "HSN COLLEGE HOOPS".</summary>
     public string TableText { get; init; } = "HSN LIVE";
 
@@ -54,6 +61,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
             {
                 CrowdColour = home.PrimaryColor, AwayCrowdColour = away.PrimaryColor, Crowd = Math.Max(crowd, 0.85),
                 BoardLine = Join(c, $"{home.Abbreviation} v {away.Abbreviation}", "HSN LIVE"), TableText = $"{c} · HSN",
+                Marks = $"{cup}|{league}",
             };
         }
         if (series != null)
@@ -72,11 +80,13 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
                 Crowd = 1.0, AwayCrowdColour = away.PrimaryColor,
                 BoardLine = Join(finals ? $"{league} FINALS" : $"{league} {label}", game, home.Abbreviation, "HSN LIVE"),
                 TableText = finals ? $"{league} FINALS" : $"{league} {label}",
+                Marks = finals ? $"{league} Finals|{league} Playoffs|{league}" : third ? $"{Hardwood.Core.Season.Postseason.ThirdPlaceName}|{league}" : $"{league} Playoffs|{league}",
             };
         }
         return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", city, name, "", home, "", false)
         {
             Crowd = crowd, BoardLine = Join($"{city} {name}", league, "HSN LIVE"), TableText = $"{league} · HSN LIVE",
+            Marks = league,
         };
     }
 
@@ -90,6 +100,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         {
             Trim = FinalsTrim, Sideline = $"{c} · {group.ToUpperInvariant()}", Crowd = Math.Max(d.Crowd, 0.9),
             BoardLine = Join(c, $"{home.Abbreviation} v {away.Abbreviation}", group.ToUpperInvariant(), "HSN LIVE"), TableText = $"{c} · HSN",
+            Marks = $"{cup}|{league}",
         };
     }
 
@@ -105,6 +116,23 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
     public const string EventPaint = "#22324A", EventTrim = "#C9D1D9";
 
     public static ArenaDress For(Team home, CollegeGame? game) => For(home, game, null, null);
+
+    /// <summary>March Madness's wing marks: the NCAA's logo, if the player has one.</summary>
+    public const string MadnessMarks = "NCAA|NCAA Tournament";
+
+    /// <summary>The conference whose tournament an event is ("ACC tournament", "Big Ten Tournament"), or null.</summary>
+    public static ConferenceInfo? ConferenceOfEvent(string ev) =>
+        CollegeWorld.Conferences.Where(c => ev.StartsWith(c.Name + " ", StringComparison.OrdinalIgnoreCase) || ev.StartsWith(c.Short + " ", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(c => c.Real).FirstOrDefault();
+
+    /// <summary>An event's logo names, best first: "ACC tournament 2027", "ACC tournament", then the conference's own
+    /// "Atlantic Coast Conference Tournament", "ACC Tournament" and its logo.</summary>
+    private static string EventNames(string ev, int year)
+    {
+        var names = new List<string> { $"{ev} {year}", ev };
+        if (ConferenceOfEvent(ev) is { } c) names.AddRange(new[] { $"{c.Name} Tournament", $"{c.Short} Tournament", c.Name, c.Short });
+        return string.Join("|", names.Distinct(StringComparer.OrdinalIgnoreCase));
+    }
 
     /// <summary>A college game's floor. <paramref name="away"/> dresses the away end at an event; <paramref name="world"/>
     /// fills a campus house by the home program's tradition and arena (with neither, the crowd is a typical 0.8).</summary>
@@ -124,6 +152,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
                     {
                         CrowdColour = "#B8922F", Crowd = 1.0, AwayCrowdColour = away?.PrimaryColor,
                         BoardLine = Join("FINAL FOUR", $"{city.ToUpperInvariant()} {game.Date.Year}", round, "HSN COLLEGE HOOPS"), TableText = $"FINAL FOUR · {city.ToUpperInvariant()}",
+                        EventLogo = $"Final Four {game.Date.Year}|Final Four|{CollegeWorld.Madness}", Marks = MadnessMarks,
                     };
                 }
                 string mround = CollegeWorld.RoundName(game.Round).ToUpperInvariant();
@@ -132,6 +161,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
                 {
                     CrowdColour = "#2F5DA8", Crowd = Math.Min(1.0, 0.78 + 0.04 * game.Round), AwayCrowdColour = away?.PrimaryColor,
                     BoardLine = Join("MARCH MADNESS", mround, "HSN COLLEGE HOOPS"), TableText = "MARCH MADNESS",
+                    EventLogo = $"{CollegeWorld.Madness} {game.Date.Year}|{CollegeWorld.Madness}|NCAA Tournament", Marks = MadnessMarks,
                 };
             }
             string name = ev.ToUpperInvariant();
@@ -140,6 +170,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
             {
                 CrowdColour = "#3F5A80", Crowd = confT ? 0.85 : 0.7, AwayCrowdColour = away?.PrimaryColor,
                 BoardLine = Join(name, game.Date.Year.ToString(), "HSN COLLEGE HOOPS"), TableText = name,
+                EventLogo = EventNames(ev, game.Date.Year), Marks = ConferenceOfEvent(ev) is { } ce ? $"{ce.Name}|{ce.Short}" : "",
             };
         }
         // A campus floor: the program's colours, its school name on one baseline and its nickname on the other.
@@ -156,7 +187,9 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", court.LeftBaseline, court.RightBaseline,
             court.Sideline, home, "", false)
         {
-            Crowd = crowd, Court = court, BoardLine = Join($"{school} {home.Name.ToUpperInvariant()}", "HSN COLLEGE HOOPS", home.Abbreviation),
+            Crowd = crowd, Court = court,
+            Marks = world != null && world.ConferenceOf.TryGetValue(home.Id, out var ck) && CollegeWorld.Conferences.FirstOrDefault(c => c.Key == ck) is { } hc
+                ? $"{hc.Name}|{hc.Short}" : "", BoardLine = Join($"{school} {home.Name.ToUpperInvariant()}", "HSN COLLEGE HOOPS", home.Abbreviation),
             TableText = $"{school} · HSN COLLEGE HOOPS",
         };
     }

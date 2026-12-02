@@ -95,6 +95,12 @@ public sealed class LogoPack
         return null;
     }
 
+    /// <summary>Run 298: a file named for anything that isn't a club (a competition, a conference, a league), matched like a
+    /// club's name (case, spaces and punctuation ignored), or null.</summary>
+    public string? FindName(string name) =>
+        FileCount == 0 || name.Length == 0 ? null
+        : _mapped.TryGetValue(Key(name), out var m) ? m : _byKey.TryGetValue(Key(name), out var f) ? f : null;
+
     /// <summary>Writes <see cref="ListFile"/> into the folder: every club, grouped by league, with the file name it looks for.</summary>
     public static string WriteTeamList(string folder, IEnumerable<(string league, IEnumerable<Team> teams)> leagues)
     {

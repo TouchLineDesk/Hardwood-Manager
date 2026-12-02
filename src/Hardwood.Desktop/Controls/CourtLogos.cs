@@ -24,6 +24,23 @@ public static class CourtLogos
         catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.For", e); return (null, ""); }
     }
 
+    /// <summary>Run 298: a competition's logo (a tournament, a conference, a league) from the logo pack, by the first of
+    /// the "|"-separated names that has a file (<c>March Madness.png</c>, <c>Big Ten.png</c>, <c>NBA.png</c>), with a key
+    /// that changes when the file does; or (null, "").</summary>
+    public static (Bitmap? Image, string Stamp) Named(string alternatives)
+    {
+        try
+        {
+            if (alternatives.Length == 0) return (null, "");
+            var pack = LogoPackService.Pack;
+            foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (pack.FindName(name) is { } file && LogoPackService.BitmapForFile(file) is { } img)
+                    return (img, $"{file}@{File.GetLastWriteTimeUtc(file).Ticks}");
+        }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.Named", e); }
+        return (null, "");
+    }
+
     /// <summary>The largest rectangle of the image's shape that fits inside <paramref name="box"/>, centred in it.</summary>
     public static Avalonia.Rect Fit(Bitmap img, Avalonia.Rect box)
     {
