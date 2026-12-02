@@ -53,9 +53,11 @@ public class Run299CourtRecordC2Tests
         foreach (var c in CourtRecords.Records)
         {
             // A painted lane needs a line that stands off it, and the names must be the school's (upper case, no blanks).
-            if (c.LaneFill.Length > 0) Assert.NotEqual(c.LaneFill, c.LaneLine);
-            Assert.Equal(c.LeftBaseline, c.LeftBaseline.ToUpperInvariant());
-            Assert.Equal(c.Arena, c.Arena.ToUpperInvariant());
+            // Review (run 299): a lane line the eye can't find (Ohio State's grey on scarlet) fails: WCAG contrast of at least 2.
+            if (c.LaneFill.Length > 0) Assert.True(Contrast(c.LaneFill, c.LaneLine) >= 2.0, $"{c.School}: lane line {c.LaneLine} on {c.LaneFill}");
+            foreach (var name in new[] { c.LeftBaseline, c.RightBaseline, c.Arena, c.CourtName }) Assert.Equal(name, name.ToUpperInvariant());
+            // White words on a light painted border wash out (Tennessee's orange): a painted border must be dark enough for them.
+            if (c.Border.Length > 0) Assert.True(Contrast(c.Border, c.Lettering) >= 3.0, $"{c.School}: lettering {c.Lettering} on border {c.Border}");
             Assert.True(c.CentreText.Length is >= 1 and <= 5, $"{c.School}: centre '{c.CentreText}'");
             if (c.Centre == CentreMark.Letter) Assert.Equal(1, c.CentreText.Length);
         }
@@ -97,6 +99,17 @@ public class Run299CourtRecordC2Tests
             drawn++;
         }
         _out.WriteLine($"drawn {drawn}");
+    }
+
+    private static double Contrast(string a, string b)
+    {
+        static double L(string h)
+        {
+            double Ch(int i) { double x = Convert.ToInt32(h.Substring(i, 2), 16) / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Ch(1) + 0.7152 * Ch(3) + 0.0722 * Ch(5);
+        }
+        double la = L(a), lb = L(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     private static bool Near(Color a, Color b, int tol) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < tol * 3 / 2 + 30;
