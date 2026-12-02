@@ -25,8 +25,16 @@ public sealed partial class SessionChoice : ObservableObject
     public StaffViewModel? Owner { get; set; }
 }
 
-/// <summary>Run 287 (S2): a day's column header: the day, its date this week and its load.</summary>
-public sealed record WeekDay(string Name, string Date, string Load, IBrush LoadBrush, string Tip);
+/// <summary>Run 287 (S2): a day's column header: the day, its date this week and its load. Run 288 (S3): the day's intensity
+/// bar (<paramref name="Bar"/> 0–1 of a heavy day's 9) and a short reason under it (<paramref name="Why"/>).</summary>
+public sealed record WeekDay(string Name, string Date, string Load, IBrush LoadBrush, string Tip, double Bar = 0, string Why = "")
+{
+    /// <summary>The bar's width in the 700-px grid (a column is about 88 px).</summary>
+    public double BarWidth => Math.Round(Math.Clamp(Bar, 0, 1) * 76, 1);
+}
+
+/// <summary>Run 288 (S3): one line of the picked session's card (what it trains, its load, growth, injury risk, happiness).</summary>
+public sealed record CardLine(string Label, string Text);
 
 public sealed partial class StaffViewModel
 {
@@ -47,7 +55,69 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private SessionChoice? _brush;
     /// <summary>Bug finder (run 287): a palette press must show something: the line names the picked session.</summary>
     public string BrushLine => Brush is { } b ? $"Picked: {b.Name} ({PracticeWeek.Of(b.Session).Kind.ToLowerInvariant()}, load {PracticeWeek.Of(b.Session).Load:0.#}). Click a slot to put it there." : "";
-    partial void OnBrushChanged(SessionChoice? value) => OnPropertyChanged(nameof(BrushLine));
+    partial void OnBrushChanged(SessionChoice? value) { OnPropertyChanged(nameof(BrushLine)); FillCard(); }
+
+    // --- Run 288 (S3): the session card, FM21's session impacts in basketball words. Every number is read from the formulas
+    // the game plays with (StaffEffects.IntensityQuality / IntensityRisk, PracticeWeek's hard-day rule).
+    [ObservableProperty] private string _cardTitle = "";
+    [ObservableProperty] private string _cardKind = "";
+    [ObservableProperty] private IBrush _cardFill = Brushes.Transparent;
+    [ObservableProperty] private List<CardLine> _cardLines = new();
+    /// <summary>The week's intensity bar: its load against the full 40 (0–1), and the happiness line under it.</summary>
+    [ObservableProperty] private double _weekBar;
+    [ObservableProperty] private string _weekMorale = "";
+    public IBrush WeekBarFill => new SolidColorBrush(Accent);
+    public bool HasCard => CardLines.Count > 0;
+    partial void OnCardLinesChanged(List<CardLine> value) => OnPropertyChanged(nameof(HasCard));
+    public double WeekBarWidth => Math.Round(Math.Clamp(WeekBar, 0, 1) * 260, 1);
+    partial void OnWeekBarChanged(double value) => OnPropertyChanged(nameof(WeekBarWidth));
+
+    internal void FillCard()
+    {
+        if (Brush is not { } b) { CardLines = new(); return; }
+        var info = PracticeWeek.Of(b.Session);
+        var team = Session.HumanTeam;
+        int now = team.Training.Intensity;
+        int with = Math.Min(100, now + (int)Math.Round(info.Load / PracticeWeek.FullLoad * 100));
+        CardTitle = info.Name; CardKind = info.Kind; CardFill = b.Fill;
+        var lines = new List<CardLine>
+        {
+            new("Works on", info.Session switch
+            {
+                PracticeSession.Off => "Nothing: rest.",
+                PracticeSession.Recovery => "Nothing: treatment and the pool.",
+                PracticeSession.Scrimmage => "Everything at game speed (no one area, so it never tilts the week).",
+                _ => info.Trains is { } g ? char.ToUpperInvariant(AreaName(g)[0]) + AreaName(g)[1..] + "." : "—",
+            } + (info.Trains != null && (!StaffTrainsHere || Session.InCollege) ? " (In this league what a player works on doesn't steer his growth.)" : "")),
+            new("Load", info.Load <= 0 ? "None. It adds nothing to the week's intensity."
+                : $"{info.Load:0.#} of the week's {PracticeWeek.FullLoad:0}: put in place of a rest slot it adds about {info.Load / PracticeWeek.FullLoad * 100:0} to the intensity (in place of another session, the difference in load)."),
+        };
+        if (info.Load > 0 && with == now)
+        {
+            // Run 288: at the top of the scale another session adds nothing the game reads (the intensity caps at 100).
+            lines.Add(new("Growth", StaffTrainsHere ? "No more: your week is already at intensity 100, the most the game reads." : "None here: this league grows players at its standard."));
+            lines.Add(new("Injury risk", "No more: your week is already at intensity 100, so the risk is already at its highest."));
+        }
+        else if (info.Load > 0)
+        {
+            // Review (run 288): growth reads training quality clamped to 1–20, so the card shows what survives the clamp.
+            double q = StaffEffects.TrainingQuality(team), gain = Math.Min(20, q + StaffEffects.IntensityQuality(with) - StaffEffects.IntensityQuality(now)) - Math.Min(20, q);
+            if (StaffTrainsHere && gain <= 0.005)
+                lines.Add(new("Growth", $"No more: your training quality ({q:0.0}) is already at 20, the most the game reads."));
+            else if (StaffTrainsHere)
+                lines.Add(new("Growth", $"+{gain:0.00} training quality in place of a rest slot (your training quality is {q:0.0} now)."));
+            else
+                lines.Add(new("Growth", "None here: this league grows players at its standard."));
+            double risk = StaffEffects.IntensityRisk(with) / StaffEffects.IntensityRisk(now) - 1;
+            lines.Add(new("Injury risk", $"+{risk * 100:0.0}% on your injury risk in place of a rest slot (intensity {now} → {with}); your strength coach sets the base."));
+        }
+        else lines.Add(new("Injury risk", "None: no load."));
+        lines.Add(new("Happiness", info.Load >= PracticeWeek.LoadedSession
+            ? $"A loaded session: three in one day make a hard day, {PracticeWeek.HardDayCost:0.#} off each player's morale target (a week you set)."
+            : info.Load <= 0 ? $"A whole day with no load wins back {PracticeWeek.DayOffBack:0} of what hard days cost."
+            : "Light: it never makes a hard day."));
+        CardLines = lines;
+    }
     [ObservableProperty] private string _weekSummary = "";
     [ObservableProperty] private string _weekTilt = "";
     [ObservableProperty] private bool _weekIsYours;
@@ -147,8 +217,19 @@ public sealed partial class StaffViewModel
                 }
             }
             var brush = load >= 6 ? StandingRow.RelegationBrush : load >= 4 ? StandingRow.PlayInBrush : StandingRow.PlayoffBrush;
+            // Run 288 (S3): the day's bar and its reason (#1375: a game counts toward the day, not toward the week's pattern).
+            var tomorrow = games.FirstOrDefault(g => g.Date == date.AddDays(1));
+            double practice = load - (game != null ? 3 : 0);
+            var (why, reason) = game != null ? ("Game", "game night (a game counts 3)")
+                : tomorrow != null && practice >= 4 ? ("Game eve", $"game tomorrow: load {practice:0.#} the day before; a walkthrough keeps legs fresh")
+                : PracticeWeek.IsHardDay(week, d) ? ("Hard day", $"three loaded sessions: a hard day ({PracticeWeek.HardDayCost:0.#} off each player's morale target in a week you set)")
+                : PracticeWeek.DayLoad(week, d) <= 0 ? ("Day off", "no load: rest wins back some of what hard days cost")
+                : load >= 6 ? ("Heavy", "a heavy day") : ("", "");
+            // Review (run 288): a hard day under a game or a game eve still costs; the tip says so whatever the label.
+            if (why is "Game" or "Game eve" && PracticeWeek.IsHardDay(week, d)) { why += " · hard"; reason += $"; your week's pattern makes it a hard day ({PracticeWeek.HardDayCost:0.#} off each player's morale target in a week you set)"; }
             days.Add(new WeekDay(PracticeWeek.DayNames[d], date.ToString("MMM d"), $"load {load:0.#}", brush,
-                $"{date:dddd, MMM d}: load {load:0.#} this week (a game counts 3). 6 or more is a heavy day."));
+                $"{date:dddd, MMM d}: load {load:0.#} this week (a game counts 3). 6 or more is a heavy day." + (reason.Length > 0 ? $" {char.ToUpperInvariant(reason[0])}{reason[1..]}." : ""),
+                load / 9.0, why));
         }
         cells = cells.Select(c => c with { Owner = this }).ToList();
         foreach (var c in SessionChoices) c.Owner = this;
@@ -157,6 +238,15 @@ public sealed partial class StaffViewModel
         double total = PracticeWeek.Load(week);
         WeekSummary = $"Week load {total:0.#} of {PracticeWeek.FullLoad:0} → intensity {plan.Intensity} ({Describe(plan.Intensity).Split(':')[0].ToLowerInvariant()})"
             + (WeekIsYours ? " · your week" : " · the ready week for this intensity");
+        WeekBar = total / PracticeWeek.FullLoad;
+        int hard = PracticeWeek.HardDays(week), off = PracticeWeek.DaysOff(week);
+        double cost = PracticeWeek.MoraleEffect(week);
+        WeekMorale = plan.Week == null
+            ? $"Happiness: the ready week costs none{(hard > 0 ? $" (its {hard} hard day{(hard == 1 ? "" : "s")} included)" : "")}; a week you set with hard days (three loaded sessions) costs a little."
+            : hard == 0 ? "Happiness: no hard days, so your week costs none."
+            : cost > -0.5 ? $"Happiness: {hard} hard day{(hard == 1 ? "" : "s")}, but {off} day{(off == 1 ? "" : "s")} off win it back: no cost."
+            : $"Happiness: {hard} hard day{(hard == 1 ? "" : "s")} (three loaded sessions) take {-cost:0.#} off each player's morale target{(off > 0 ? $", after {off} day{(off == 1 ? "" : "s")} off" : "")}. A day off wins back {PracticeWeek.DayOffBack:0}.";
+        FillCard();
         var tilt = plan.Week != null ? PracticeWeek.Tilt(week) : null;
         WeekTilt = !StaffTrainsHere || s.InCollege
             ? (tilt is { } t0 ? $"Your week leans toward {AreaName(t0)}, but in this league what a player works on doesn't change his growth." : "")
