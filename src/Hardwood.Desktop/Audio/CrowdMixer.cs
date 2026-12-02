@@ -184,11 +184,13 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             // At most 8 sounds at once; the oldest court sound gives way first (review: a run of dribbles mustn't cut the
             // eruption or the band), else the oldest.
             var playing = _voices.Where(v => v.FadeLeft < 0).ToList();
-            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
+            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Footwork) ?? playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
             _voices.Add(new Voice(clip, g, pan, rate, crowd ? FadeIn : 0)
             {
                 Band = cue is Cue.FightSong or Cue.FightHit,
                 Court = IsCourt(cue),
+                // Review (run 293): with the dribble running all trip, a bounce or squeak gives way before the net or the rim.
+                Footwork = cue is Cue.Bounce or Cue.Squeak,
                 Crowd = crowd,
                 Strength = strength,
             });
@@ -394,6 +396,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         public readonly float Left, Right;
         /// <summary>A court sound (stolen first when the voices run out).</summary>
         public bool Court { get; init; }
+        /// <summary>A dribble or a squeak (run 293): the first voice to give way when all are taken.</summary>
+        public bool Footwork { get; init; }
         /// <summary>The fight song or its hit (one at a time).</summary>
         public bool Band { get; init; }
         /// <summary>One of the crowd's main reactions (run 281: one at a time).</summary>

@@ -303,7 +303,7 @@ public static class Reactions
     {
         int bounces = 0;
         foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow && b.T1 - b.T0 >= MinDribbleHold))
-            for (double t = b.T0 + 0.2; t < b.T1 - 0.1; bounces++)
+            for (double t = b.T0 + 0.3; t < b.T1 - 0.1; bounces++)
             {
                 var at = c.PositionOf(b.Holder, t);
                 if (at.X > 1.5 && at.X < 92.5 && at.Y > 1 && at.Y < 49)
@@ -334,8 +334,9 @@ public static class Reactions
         }
     }
 
-    /// <summary>A hold shorter than this (s) is a catch, not a dribble (run 293; run 160's was 0.5).</summary>
-    public const double MinDribbleHold = 0.45;
+    /// <summary>A hold shorter than this (s) is a catch (and shoot, or pass on), not a dribble (run 293; run 160's was 0.5).
+    /// The first bounce comes 0.3 s after the catch.</summary>
+    public const double MinDribbleHold = 0.6;
 
     /// <summary>
     /// Run 293 (A1): sneaker squeaks where a drawn man plants: a hard stop (from 11+ ft/s to under 5 within 0.3 s) or a

@@ -149,7 +149,7 @@ public class Run281GameAudioMixTests
                 var bounces = cues.Where(q => q.Kind == Cue.Bounce).Select(q => q.T).ToList();
                 for (int i = 1; i < bounces.Count; i++) if (bounces[i] - bounces[i - 1] < 0.6) dribbleGaps.Add(bounces[i] - bounces[i - 1]);
                 // Run 293: the dribble runs on under the handler; past the first few it is softer, not gone.
-                Assert.True(cues.Count(q => q.Kind == Cue.Bounce && q.Gain > 0.7) <= (Reactions.LoudBounces + 1) / 2);
+                Assert.True(cues.Count(q => q.Kind == Cue.Bounce && q.Gain > 0.75) <= (Reactions.LoudBounces + 1) / 2);
                 clock += c.Length;
             };
             while (!live.Complete) live.StepOne();

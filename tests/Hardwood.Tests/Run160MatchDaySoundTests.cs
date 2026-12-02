@@ -126,7 +126,7 @@ public class Run160MatchDaySoundTests
         _out.WriteLine(string.Join(", ", court.Select(q => $"{q.T:0.00} {q.Kind} {q.Pan:+0.00;-0.00}")));
         Assert.Contains(court, q => q.Kind == Cue.Bounce);
         // Run 293 (A1): the dribble runs the whole time the ball is carried, and a loose ball bounces too.
-        Assert.InRange(court.Count(q => q.Kind == Cue.Bounce), 1, 40);
+        Assert.InRange(court.Count(q => q.Kind == Cue.Bounce), 1, 30);
         var swish = Assert.Single(court, q => q.Kind == Cue.Swish);
         var shot = jumper.Moments.Single(m => m.E.Kind == PlayKind.Shot);
         Assert.Equal(shot.T, swish.T, 6);
