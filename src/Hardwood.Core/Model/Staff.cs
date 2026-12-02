@@ -91,6 +91,34 @@ public sealed class TrainingPlan
     public int Intensity { get; set; } = 50;
     /// <summary>Attribute group each player works on; missing = balanced.</summary>
     public Dictionary<int, AttrGroup> Focus { get; set; } = new();
+
+    /// <summary>Run 287 (S2): the weekly practice calendar you set (21 slots, <see cref="PracticeWeek.Encode"/>); null = none
+    /// set, and the calendar shows the ready week for <see cref="Intensity"/> (older saves, the slider, delegated training).</summary>
+    public string? Week { get; set; }
+
+    /// <summary>The week the calendar shows: yours if you set one, else the intensity's ready week.</summary>
+    public PracticeSession[] Sessions() => PracticeWeek.Decode(Week) ?? PracticeWeek.Template(Intensity);
+
+    /// <summary>Puts one session in one slot: the week becomes yours and its load becomes the intensity the game reads.</summary>
+    public void Set(int slot, PracticeSession s)
+    {
+        var week = Sessions();
+        week[slot] = s;
+        Week = PracticeWeek.Encode(week);
+        Intensity = PracticeWeek.IntensityOf(week);
+    }
+
+    /// <summary>Sets the intensity directly (the slider, delegated training): the calendar goes back to the ready week.</summary>
+    public void SetIntensity(int intensity)
+    {
+        Intensity = Math.Clamp(intensity, 0, 100);
+        Week = null;
+    }
+
+    /// <summary>The area a player works on: his own focus if set, else the area your week leans toward (only a week you set
+    /// tilts; the ready weeks are balanced), else null (Balanced).</summary>
+    public AttrGroup? FocusFor(int playerId) =>
+        Focus.TryGetValue(playerId, out var f) ? f : PracticeWeek.Decode(Week) is { } w ? PracticeWeek.Tilt(w) : null;
 }
 
 /// <summary>Convenience views over a team's staff, with sensible defaults when a role is empty.</summary>

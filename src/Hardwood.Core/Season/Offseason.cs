@@ -186,8 +186,8 @@ public sealed class Offseason
             foreach (var p in team.Roster.ToList())
             {
                 double mpg = _stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0;
-                team.Training.Focus.TryGetValue(p.Id, out var focus);
-                Report.Development.Add(_dev.Develop(p, Date, mpg, quality + StaffEffects.TrainingQualityFor(team, p, Date) - StaffEffects.TrainingQuality(team), team.Training.Focus.ContainsKey(p.Id) ? focus : null));
+                // Run 287 (S2): a week you set that leans toward one area tilts the players left on Balanced (#1370).
+                Report.Development.Add(_dev.Develop(p, Date, mpg, quality + StaffEffects.TrainingQualityFor(team, p, Date) - StaffEffects.TrainingQuality(team), team.Training.FocusFor(p.Id)));
             }
         }
         foreach (var p in _league.FreeAgents.ToList())
