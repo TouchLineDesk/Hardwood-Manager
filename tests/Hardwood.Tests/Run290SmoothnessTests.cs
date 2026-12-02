@@ -167,6 +167,29 @@ public class Run290SmoothnessTests
     }
 
     [Fact]
+    public void Only_a_live_change_of_possession_carries_the_speed_in()
+    {
+        // Review (run 290): a new period, a dead ball or a timeout starts everyone still; a stop or a make with nothing
+        // said first carries on.
+        int carried = 0, still = 0;
+        MovementProbe.Play(5, c =>
+        {
+            if (c.Input.StartVelocity == null) return;
+            bool live = c.Input.How is PossessionStart.AfterStop or PossessionStart.AfterMake && c.Input.Notes.Count == 0;
+            Assert.Equal(live, c.Carries);
+            if (!live)
+            {
+                still++;
+                // From a stand (the smoothing's first steps blend in his first acceleration: a few ft/s at most).
+                double mean = Enumerable.Range(0, 10).Average(i => { var v = c.VelocityOf(i, Motion.Step); return Math.Sqrt(v.X * v.X + v.Y * v.Y); });
+                Assert.True(mean < 4, $"{c.Input.How}: the ten start at {mean:0.0} ft/s on average");
+            }
+            else carried++;
+        });
+        Assert.True(carried > 50 && still > 5, $"{carried} carried, {still} from a stand");
+    }
+
+    [Fact]
     public void When_the_ball_changes_hands_everyone_is_already_running_the_other_way()
     {
         int turns = 0, away = 0, all = 0;

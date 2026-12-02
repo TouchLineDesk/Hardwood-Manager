@@ -330,6 +330,7 @@ public sealed partial class LiveGameViewModel
         _ballWith = _script.EndHolder;
         _nextStart = _script.Next;
         bool periodEnded = _scriptEndsPeriod;
+        if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still
         _script = null;
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");

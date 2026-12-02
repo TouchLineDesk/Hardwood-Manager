@@ -176,7 +176,13 @@ public sealed class Choreography
     /// <summary>Run 283: turn the keys into the paths the markers run (see <see cref="Motion"/>). Presentation only: no
     /// draw, so the same keys always give the same paths.</summary>
     public void Bake() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
-        Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null);
+        Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null);
+
+    /// <summary>Run 290 (B1; review): a trip carries the last one's speeds only when the ball changed hands in live play
+    /// (after a stop or a make) with no stoppage said first (a timeout, a change): a new period, a dead ball or a timeout
+    /// starts everyone still.</summary>
+    public bool Carries => Input.StartVelocity != null && Input.Start != null && Input.How is PossessionStart.AfterStop or PossessionStart.AfterMake
+        && Input.Notes.Count == 0;
 
     public Spot PositionOf(int slot, double t)
     {
@@ -409,7 +415,8 @@ public static class PossessionChoreographer
         }
 
         // Run 290 (B1): the ball changed hands and everyone is still on the move from the last trip.
-        bool carry = input.StartVelocity != null && input.Start != null && input.How is PossessionStart.AfterStop or PossessionStart.AfterMake;
+        bool carry = input.StartVelocity != null && input.Start != null && input.How is PossessionStart.AfterStop or PossessionStart.AfterMake
+            && input.Notes.Count == 0;   // review: a timeout or a change said first is a stoppage
         // Start: where they stood, or the tip.
         var cur = new Spot[10];
         var entering = new List<int>();
@@ -1103,7 +1110,7 @@ public static class PossessionChoreographer
         {
             double far = o;   // towards the other end of the floor (o points from this basket out to midcourt)
             double runTo = t + Epilogue + 1.4;
-            bool made = c.Next == PossessionStart.AfterMake;
+            bool made = c.Next == PossessionStart.AfterMake, turned = false;
             bool pressBack = made && (homeOff ? input.HomePress : input.AwayPress);
             var baseline = new Spot(bx > 47 ? 92.5 : 1.5, 22);
             int taker = made ? Enumerable.Range(defBase, 5).OrderBy(s => cur[s].DistanceTo(baseline)).ThenBy(s => s).First() : -1;
@@ -1117,8 +1124,9 @@ public static class PossessionChoreographer
                 else if (pressBack) to = new Spot(cur[k].X + far * 4, cur[k].Y);
                 else to = new Spot(cur[k].X + far * 16, 25 + (cur[k].Y - 25) * 0.7);
                 Go(k, t, runTo, to.Clamp(), hard: false);
+                turned = true;
             }
-            Act(t, "turn", -1);
+            if (turned) Act(t, "turn", -1);
         }
         t += Epilogue;
         // Everybody turns for the other end as the possession ends (the next one moves them).

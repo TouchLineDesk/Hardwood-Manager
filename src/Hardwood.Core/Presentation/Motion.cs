@@ -124,6 +124,9 @@ public static class Motion
                     pos[j] = Floor(new Spot(pos[j].X + ux * push, pos[j].Y + uy * push));
                 }
         }
+        // How much of each sample is pinned to a key the play needs (0–1): the spacing correction below leaves those alone.
+        var pin = new double[n][];
+        for (int i = 0; i < n; i++) pin[i] = new double[samples];
         for (int i = 0; i < n; i++)
         {
             var raw = paths[i];
@@ -138,6 +141,7 @@ public static class Motion
                 for (int s = a; s <= b; s++)
                 {
                     double w = Math.Clamp(1 - (Math.Abs(s * Step - kt) - 0.1) / 0.25, 0, 1);
+                    if (w > 0) pin[i][s] = Math.Max(pin[i][s], w);
                     if (w > 0) sm[s] = new Spot(sm[s].X + (raw[s].X - sm[s].X) * w, sm[s].Y + (raw[s].Y - sm[s].Y) * w);
                 }
             }
@@ -168,7 +172,11 @@ public static class Motion
             for (int i = 0; i < n; i++)
             {
                 var sm = Smoothed(corr[i], SpacingSmooth);
-                for (int s = 1; s < samples; s++) paths[i][s] = Floor(new Spot(paths[i][s].X + sm[s].X, paths[i][s].Y + sm[s].Y));
+                for (int s = 1; s < samples; s++)
+                {
+                    double keep = 1 - pin[i][s];
+                    paths[i][s] = Floor(new Spot(paths[i][s].X + sm[s].X * keep, paths[i][s].Y + sm[s].Y * keep));
+                }
             }
         }
         return paths;
