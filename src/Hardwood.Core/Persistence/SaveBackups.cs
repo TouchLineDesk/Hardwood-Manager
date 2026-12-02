@@ -21,8 +21,10 @@ namespace Hardwood.Core.Persistence;
 public static class SaveBackups
 {
     /// <summary>A test seam: called before each file step of a rotation ("copy", "move", "place"). A test throws from it
-    /// to stand in for a locked file or a full disk. Never set in the game.</summary>
-    public static Action<string>? BeforeStep { get; set; }
+    /// to stand in for a locked file or a full disk. Never set in the game. Run 294: flow-local (AsyncLocal), so a test that
+    /// sets it doesn't fail the saves of tests running alongside it (Run258's log count read their failures too).</summary>
+    public static Action<string>? BeforeStep { get => _beforeStep.Value; set => _beforeStep.Value = value; }
+    private static readonly AsyncLocal<Action<string>?> _beforeStep = new();
 
     /// <summary><c>career.hwsave</c> → <c>career.bak1.hwsave</c> (<paramref name="n"/> = 1 or 2).</summary>
     public static string PathOf(string savePath, int n)
