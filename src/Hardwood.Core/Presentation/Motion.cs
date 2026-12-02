@@ -33,6 +33,15 @@ public static class Motion
     /// <summary>How far a tired player's top speed drops (at fully tired).</summary>
     public const double TiredDrop = 0.2;
 
+    /// <summary>Run 291 (B2): two guarding keys this close in time (s) make a moving target he follows.</summary>
+    public const double FollowGap = 0.15;
+    /// <summary>Run 291 (B2): how hard he closes the distance he trails a moving target by (1/s).</summary>
+    public const double FollowGain = 5;
+    /// <summary>Run 291 (B2): a closeout's chop: how fast he may still be going at a distance <paramref name="d"/> (ft) from
+    /// his spot: about 14 ft/s as he enters the last 6 ft, falling to 5 on it; a braking curve before that.</summary>
+    public static double ChopSpeed(double d) => d <= ChopDistance ? 5 + 1.5 * d : Math.Sqrt(14 * 14 + 2 * Brake * (d - ChopDistance));
+    public const double ChopDistance = 6;
+
     /// <summary>A drive or a sprint to a spot with the ball coming (ft/s), for planning how long a move takes.</summary>
     public const double Drive = 18;
 
@@ -52,7 +61,7 @@ public static class Motion
     public const double SpacingSmooth = 0.35;
 
     public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
-        IReadOnlyList<(double X, double Y)>? start = null)
+        IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -95,12 +104,26 @@ public static class Motion
                 double want = left > Step ? Math.Min(cap, isHard ? d / left * 1.5 + 3 : d / left * 1.2) : cap;
                 // He runs through a key that leads straight on somewhere else; otherwise he slows to stand on it.
                 bool through = k + 1 < keys.Count && keys[k + 1].T - keys[k].T < Through && keys[k + 1].P.DistanceTo(target) > 0.5;
+                // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
+                bool follows = follow != null && follow.Contains((i, k)) && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
+                if (follows) through = true;
+                // Run 291 (B2): a closeout's last 6 ft are a chop: he brakes into it and comes in on short steps.
+                if (chop != null && chop.Contains((i, k))) want = Math.Min(want, ChopSpeed(d));
                 // Run 290 (B1): off the ball he brakes on a curve he can hold (it assumed 28 ft/s² while the turn rate allowed
                 // 16, so he came in too fast and was stopped dead on the spot), and eases the last foot onto it. A key the play needs
                 // (a closeout, the shooter's spot) keeps the late, hard stop: he gets there on time.
                 if (!through) want = Math.Min(want, isHard ? Math.Sqrt(2 * Brake * d)
                     : Math.Min(Math.Sqrt(2 * Brake * 0.8 * Math.Max(0, d - 0.05)), d / (3 * Step)));
                 double wx = d > 1e-6 ? dx / d * want : 0, wy = d > 1e-6 ? dy / d * want : 0;
+                if (follows)
+                {
+                    // He runs with the target (its own speed, from this key to the next) and closes what he trails by.
+                    double span = Math.Max(1e-3, keys[k + 1].T - keys[k].T);
+                    wx = (keys[k + 1].P.X - target.X) / span + dx * FollowGain;
+                    wy = (keys[k + 1].P.Y - target.Y) / span + dy * FollowGain;
+                    double wl = Math.Sqrt(wx * wx + wy * wy);
+                    if (wl > cap) { wx *= cap / wl; wy *= cap / wl; }
+                }
                 double ax = wx - vx[i], ay = wy - vy[i];
                 double a = Math.Sqrt(ax * ax + ay * ay), lim = (isHard ? HardAccel : Accel) * Step;
                 if (a > lim) { ax *= lim / a; ay *= lim / a; }

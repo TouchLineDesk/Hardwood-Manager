@@ -72,6 +72,7 @@ public sealed class MatchCourt : Control
     private static readonly IBrush BallShadow = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0));
     private static readonly IBrush BallFill = new SolidColorBrush(Color.Parse("#FF8A1E"));
     private static readonly IPen BallEdge = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1.2);
+    private static readonly IPen HandEdge = new Pen(new SolidColorBrush(Colors.White), 1.2);
     private static readonly IPen BallSeam = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1);
     private static readonly IBrush TagBack = new SolidColorBrush(Color.FromArgb(205, 10, 12, 16));
     private static readonly IPen PlankPen = new Pen(new SolidColorBrush(Color.FromArgb(40, 120, 80, 40)), 1);
@@ -378,6 +379,12 @@ public sealed class MatchCourt : Control
                 g.EndFigure(true);
             }
             ctx.DrawGeometry(home ? homeArrow : awayArrow, null, arrow);
+            // Run 291 (B2): a closeout or a contest gets a hand up: a small glove off his leading side.
+            if (f.HandsUp.Length > i && f.HandsUp[i])
+            {
+                var hand = new Point(c.X + Math.Cos(a - 0.75) * r * 1.45, c.Y + Math.Sin(a - 0.75) * r * 1.45);
+                ctx.DrawEllipse(home ? homeArrow : awayArrow, HandEdge, hand, r * 0.34, r * 0.34);
+            }
             ctx.DrawEllipse(home ? homeFill : awayFill, home ? homeEdge : awayEdge, c, r, r);
             var who = f.Who[i];
             int n = Numbers != null && Numbers.TryGetValue(who, out var num) ? num : i;
