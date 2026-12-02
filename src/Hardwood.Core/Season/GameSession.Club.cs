@@ -321,12 +321,14 @@ public sealed partial class GameSession
         }
     }
 
-    /// <summary>Your club's season is over: no game left to play in any competition (abroad), or the NABL playoffs are done.</summary>
+    /// <summary>Your club's season is over: no game left to play in any competition (abroad) and not still alive in one between
+    /// rounds (H333), or the NABL playoffs are done.</summary>
     public bool HumanSeasonOver =>
         InNabl || !Employed
         || (InCollege ? World.College!.Season.ChampionId != null
             : World.FixturesOf(HumanTeam.Id).All(x => x.fixture.Played)
               && !World.Playing.Any(c => c.Season.Series.Any(s => !s.Complete && (s.HighId == HumanTeam.Id || s.LowId == HumanTeam.Id)))
+              && !World.StillInAny(HumanTeam.Id)   // H333: between rounds you're still in (the next round isn't drawn yet)
               && !AwaitingPromotionPlayoff);
 
     /// <summary>
@@ -342,7 +344,8 @@ public sealed partial class GameSession
         if (UsaPyramid.PromotionSeriesOf(World, t.Id) is { Complete: false }) return false;
         if (League.Teams.Contains(t)) return !Postseason.Series.Any(s => s.Higher == t || s.Lower == t);
         return World.FixturesOf(t.Id).All(x => x.fixture.Played)
-            && !World.Playing.Any(c => c.Season.Series.Any(s => !s.Complete && (s.HighId == t.Id || s.LowId == t.Id)));
+            && !World.Playing.Any(c => c.Season.Series.Any(s => !s.Complete && (s.HighId == t.Id || s.LowId == t.Id)))
+            && !World.StillInAny(t.Id);   // H333
     }
 
     /// <summary>

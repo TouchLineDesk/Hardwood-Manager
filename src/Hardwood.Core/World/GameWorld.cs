@@ -761,6 +761,36 @@ public sealed class GameWorld
     private string T2(int id) => _teams.TryGetValue(id, out var t) ? t.FullName : "?";
 
     /// <summary>Run 222: the play-in's rounds (the names hold "Play-In", which the bracket view leaves out, as it does the NBA's).</summary>
+    /// <summary>
+    /// H333 (run 294): is a club still alive in this competition's season: not crowned, not eliminated? A club between rounds
+    /// (its series won, the round's other series still playing), a direct seed waiting out the play-in, a group's top two
+    /// waiting out the eighth-finals, and a participant whose regular season is done while others play on are all still in.
+    /// Promotion series are left to <c>AwaitingPromotionPlayoff</c> and the open-series check.
+    /// </summary>
+    public static bool StillIn(CompetitionSeason s, CompetitionProfile? p, int teamId)
+    {
+        if (s.IsComplete || !s.Participants.Contains(teamId)) return false;
+        if (s.Stage == CompetitionSeason.RegularSeason) return true;
+        var last = s.Series.Where(x => !UsaPyramid.IsPromotion(x.Round) && (x.HighId == teamId || x.LowId == teamId))
+                           .OrderBy(x => x.Id).LastOrDefault();
+        if (last != null)
+        {
+            if (!last.Complete) return true;
+            if (last.Round == ThirdFinal) return false;          // that bracket's last game
+            return last.WinnerId == teamId || last.Round == PlayInHigh;   // the 7v8 loser plays for the 8th seed
+        }
+        if (p is null || p.Playoffs.Length == 0) return false;
+        // Not in any series yet: a seed that skips the opening round.
+        if (s.Stage is PlayInStage or PlayInFinal)
+            return s.Table().Take(p.Playoffs[0].Teams - 2).Any(r => r.TeamId == teamId);
+        if (s.Stage == p.Playoffs[0].Name && GroupedKnockouts(s, p) && s.GroupTables() is [var a, var b])
+            return a.Take(2).Concat(b.Take(2)).Any(r => r.TeamId == teamId);
+        return false;
+    }
+
+    /// <summary>H333: <see cref="StillIn(CompetitionSeason, CompetitionProfile?, int)"/> in any competition being played.</summary>
+    public bool StillInAny(int teamId) => Playing.Any(c => StillIn(c.Season, c.Profile, teamId));
+
     public const string PlayInStage = "Play-In", PlayInHigh = "Play-In 7/8", PlayInLow = "Play-In 9/10", PlayInFinal = "Play-In Final";
 
     public const string ThirdQuarters = Postseason.ThirdQuarters, ThirdSemis = Postseason.ThirdSemis, ThirdFinal = Postseason.ThirdFinal;
