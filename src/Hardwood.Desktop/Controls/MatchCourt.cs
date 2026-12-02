@@ -136,6 +136,7 @@ public sealed class MatchCourt : Control
         StaticFromCache = _staticBitmap != null;
 
         DrawCrowdReaction(ctx, dress);
+        DrawStudents(ctx);
         DrawFrame(ctx, s, P);
         FramesDrawn++;
         sw.Stop();
@@ -491,50 +492,7 @@ public sealed class MatchCourt : Control
         _staticKey = key;
         StaticBuilds++;
         var floor = Extent(s, o);
-        var crowd = Color.Parse(dress.CrowdColour);
-        var away = dress.AwayCrowdColour is { } ac ? Color.Parse(ac) : (Color?)null;
-        // Home colours, trim, white shirts, dark; then the away end's colour; then the empty seats.
-        var cols = new[] { crowd, Color.Parse(dress.Trim), Color.Parse("#E9ECF1"), Color.Parse("#3A3F49"), away ?? crowd, Color.Parse("#20242C") };
-        var geos = cols.Select(_ => new StreamGeometry()).ToArray();
-        var ctxs = geos.Select(g => g.Open()).ToArray();
-        var pulseHome = new StreamGeometry(); var pulseAway = new StreamGeometry();
-        var ph = pulseHome.Open(); var pa = pulseAway.Open();
-        var rng = new Random(7);
-        double cw = 6, ch = 7, fill = Math.Clamp(dress.Crowd, 0.2, 1);
-        // The away end: the stands beyond the left baseline (the away side's basket end) at a big game.
-        double awayEnd = floor.Left;
-        int row = 0;
-        for (double y = 2; y < size.Height - 2; y += ch, row++)
-        {
-            if (row % 7 == 6) continue;   // an aisle between the tiers
-            for (double x = 2; x < size.Width - 2; x += cw)
-            {
-                if (floor.Contains(new Point(x, y))) continue;
-                double q = rng.NextDouble(), seat = rng.NextDouble();
-                double px = x + rng.NextDouble() * 1.5, py = y + rng.NextDouble() * 1.5;
-                bool awaySide = away != null && x < awayEnd;
-                int k;
-                if (seat > fill) k = 5;
-                else if (awaySide) k = q < 0.7 ? 4 : q < 0.85 ? 2 : 3;
-                else k = q < 0.6 ? 0 : q < 0.82 ? 1 : q < 0.91 ? 2 : 3;
-                var g = ctxs[k];
-                g.BeginFigure(new Point(px, py), true);
-                g.LineTo(new Point(px + 4, py)); g.LineTo(new Point(px + 4, py + 4.5)); g.LineTo(new Point(px, py + 4.5));
-                g.EndFigure(true);
-                // About a third of the fans on each side jump up on a make.
-                if (k != 5 && k != 3 && rng.NextDouble() < 0.35)
-                {
-                    var pg = awaySide ? pa : ph;
-                    pg.BeginFigure(new Point(px, py - 1.5), true);
-                    pg.LineTo(new Point(px + 4, py - 1.5)); pg.LineTo(new Point(px + 4, py + 2)); pg.LineTo(new Point(px, py + 2));
-                    pg.EndFigure(true);
-                }
-            }
-        }
-        foreach (var c in ctxs) c.Dispose();
-        ph.Dispose(); pa.Dispose();
-        _pulseHome = pulseHome; _pulseAway = away != null ? pulseAway : null;
-        _crowd = geos.Select((g, i) => ((Geometry)g, (IBrush)new SolidColorBrush(cols[i], i is 3 or 5 ? 1 : 0.9))).ToArray();
+        BuildCrowd(size, s, floor, dress);
         // The fallback planks (when the maple texture is missing): long lines along the floor, with short joints.
         var planks = new StreamGeometry();
         var pr = new Random(3);
@@ -564,6 +522,149 @@ public sealed class MatchCourt : Control
             _staticBitmap = bmp;
         }
         catch (Exception e) { _staticBitmap = null; LastRenderError = "static cache: " + e.Message; }
+    }
+
+    // D1 (run 300): the student section is drawn each frame (it bounces), from geometry built with the static layer.
+    private (Geometry Geo, IBrush Brush)[] _students = Array.Empty<(Geometry, IBrush)>();
+    private double _studentSize;
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+    /// <summary>Seats with a fan in them, and how many of those are students (tests read them).</summary>
+    public int CrowdFans { get; private set; }
+    public int StudentFans { get; private set; }
+    /// <summary>The student section's offset in the last frame, in pixels (tests read it).</summary>
+    public Vector StudentOffset { get; private set; }
+
+    /// <summary>D1 (run 300; Danny: "the fans in the stands are just green and white dots"): people in the stands. Each fan
+    /// is a pair of shoulders in his shirt and a head turned to the floor, smaller and darker tier by tier; empty seats show
+    /// their backs; stairways and portals break the sections. The fans who jump on a make get raised hands in the pulse
+    /// layer; the student section (a college home game) is kept out of the cached layer so it can bounce.</summary>
+    private void BuildCrowd(Size size, double s, Rect floor, ArenaDress dress)
+    {
+        var crowd = Color.Parse(dress.CrowdColour);
+        var away = dress.AwayCrowdColour is { } ac ? Color.Parse(ac) : (Color?)null;
+        bool students = dress.Court != null && !dress.Neutral;
+        var seats = CrowdLayout.Build(size, floor, s, dress.Crowd, away != null, students);
+        var back = Color.Parse("#12161D");
+        Color AtDepth(Color c, int depth) => Mix(c, back, depth * 0.13);
+        // A shirt too dark to tell from the dark stands is lifted a little (still the team's colour).
+        Color Readable(Color c) => Luma(c) < 0.3 ? Mix(c, Colors.White, 0.22) : c;
+        var shirtCols = new[] { Readable(crowd), Readable(Color.Parse(dress.Trim)), Color.Parse("#E9ECF1"), Color.Parse("#454B57"), Readable(away ?? crowd) };
+        var skins = CrowdLayout.SkinTones.Select(Color.Parse).ToArray();
+        var groups = new Dictionary<(int Layer, int Index, int Depth), StreamGeometry>();
+        var open = new Dictionary<(int, int, int), StreamGeometryContext>();
+        StreamGeometryContext G(int layer, int index, int depth)
+        {
+            var key = (layer, index, depth);
+            if (open.TryGetValue(key, out var c)) return c;
+            var geo = new StreamGeometry(); groups[key] = geo;
+            return open[key] = geo.Open();
+        }
+        // Layers: 0 shirts (by kind), 1 heads (by skin), 2 empty seats, 3 portals, 4 brass, 5 drums; 10+ the students.
+        var pulseHome = new StreamGeometry(); var pulseAway = new StreamGeometry();
+        var ph = pulseHome.Open(); var pa = pulseAway.Open();
+        int fans = 0, studentsN = 0;
+        double studentSize = 0;
+        foreach (var seat in seats)
+        {
+            var c = seat.At; double sz = seat.Size; var f = seat.Facing;
+            switch (seat.Kind)
+            {
+                case CrowdLayout.Kind.Portal:
+                    Box(G(3, 0, 0), c, sz * 1.1, sz * 1.0);
+                    continue;
+                case CrowdLayout.Kind.Empty:
+                    Shoulders(G(2, 0, seat.Depth), c, f, sz * 0.9, 0.55);
+                    continue;
+            }
+            // Every fan sits in a seat: its back shows behind him, so the rows read as rows.
+            Shoulders(G(2, 0, seat.Depth), c - f * (sz * 0.55), f, sz * 0.95, 0.4);
+            fans++;
+            bool student = seat.Kind == CrowdLayout.Kind.Student;
+            int shirt = seat.Kind switch
+            {
+                CrowdLayout.Kind.Student => 0,
+                CrowdLayout.Kind.Band => 1,
+                _ => (int)seat.Kind,
+            };
+            if (student) { studentsN++; studentSize = sz; }
+            int layer = student ? 10 : 0;
+            Shoulders(G(layer, shirt, student ? 0 : seat.Depth), c, f, sz, 0.72);
+            Circle(G(layer + 1, seat.Skin, student ? 0 : seat.Depth), c + f * (sz * 0.1), sz * 0.42);
+            if (seat.Instrument == 1) Circle(G(4, 0, 0), c + new Vector(-f.Y, f.X) * (sz * 0.95) + f * (sz * 0.4), sz * 0.36);
+            else if (seat.Instrument == 2) Circle(G(5, 0, 0), c + f * (sz * 0.95), sz * 0.5);
+            if (seat.Rises && !student)
+            {
+                // Hands up on a make: one each side of the head, out past the shoulders.
+                var pg = seat.Kind == CrowdLayout.Kind.Away ? pa : ph;
+                var across = new Vector(-f.Y, f.X);
+                Shoulders(pg, c, f, sz * 1.05, 0.62);
+                Circle(pg, c + across * (sz * 1.15) - f * (sz * 0.35), sz * 0.32);
+                Circle(pg, c - across * (sz * 1.15) - f * (sz * 0.35), sz * 0.32);
+            }
+        }
+        foreach (var c in open.Values) c.Dispose();
+        ph.Dispose(); pa.Dispose();
+        IBrush Brush((int Layer, int Index, int Depth) k) => new SolidColorBrush(k.Layer switch
+        {
+            0 or 10 => AtDepth(shirtCols[k.Index], k.Depth),
+            1 or 11 => AtDepth(skins[k.Index], k.Depth),
+            2 => AtDepth(Color.Parse("#2A303B"), k.Depth),
+            3 => Color.Parse("#07090C"),
+            4 => Color.Parse("#D9B44A"),
+            _ => Color.Parse("#EDEFF2"),
+        });
+        // Shirts under heads, the back tiers first.
+        _crowd = groups.Where(g => g.Key.Layer < 10).OrderBy(g => g.Key.Layer is 3 or 2 ? 0 : 1).ThenByDescending(g => g.Key.Depth).ThenBy(g => g.Key.Layer)
+            .Select(g => ((Geometry)g.Value, Brush(g.Key))).ToArray();
+        _students = groups.Where(g => g.Key.Layer >= 10).OrderBy(g => g.Key.Layer).Select(g => ((Geometry)g.Value, Brush(g.Key))).ToArray();
+        _studentSize = studentSize;
+        _pulseHome = pulseHome; _pulseAway = away != null ? pulseAway : null;
+        CrowdFans = fans; StudentFans = studentsN;
+    }
+
+    /// <summary>The student section, standing and bouncing: a slow sway, and a jump when the home side scores.</summary>
+    private void DrawStudents(DrawingContext ctx)
+    {
+        if (_students.Length == 0) { StudentOffset = default; return; }
+        double t = Clock.Elapsed.TotalSeconds, sz = Math.Max(1, _studentSize);
+        double dx = Math.Sin(t * 2.1) * sz * 0.22, dy = -Math.Abs(Math.Sin(t * 4.2)) * sz * 0.18;
+        if (Frame is { Burst: { Made: true } } f && f.BurstAge < 1 && f.HomeOffense)
+            dy -= Math.Abs(Math.Sin(f.BurstAge * Math.PI * 3)) * sz * 0.9 * (1 - f.BurstAge * 0.5);
+        StudentOffset = new Vector(dx, dy);
+        using (ctx.PushTransform(Matrix.CreateTranslation(dx, dy)))
+            foreach (var (geo, brush) in _students) ctx.DrawGeometry(brush, null, geo);
+    }
+
+    private static Color Mix(Color a, Color b, double t) =>
+        Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+    /// <summary>A fan's shoulders from above: a rounded six-sided shape, wide across and shallow towards the floor.</summary>
+    private static void Shoulders(StreamGeometryContext g, Point c, Vector facing, double half, double depth)
+    {
+        var across = new Vector(-facing.Y, facing.X);
+        var f = facing * (half * depth);
+        g.BeginFigure(c + across * half, true);
+        g.LineTo(c + across * (half * 0.7) + f);
+        g.LineTo(c - across * (half * 0.7) + f);
+        g.LineTo(c - across * half);
+        g.LineTo(c - across * (half * 0.7) - f);
+        g.LineTo(c + across * (half * 0.7) - f);
+        g.EndFigure(true);
+    }
+
+    private static void Circle(StreamGeometryContext g, Point c, double r)
+    {
+        g.BeginFigure(new Point(c.X + r, c.Y), true);
+        g.ArcTo(new Point(c.X - r, c.Y), new Size(r, r), 0, false, SweepDirection.Clockwise);
+        g.ArcTo(new Point(c.X + r, c.Y), new Size(r, r), 0, false, SweepDirection.Clockwise);
+        g.EndFigure(true);
+    }
+
+    private static void Box(StreamGeometryContext g, Point c, double hw, double hh)
+    {
+        g.BeginFigure(new Point(c.X - hw, c.Y - hh), true);
+        g.LineTo(new Point(c.X + hw, c.Y - hh)); g.LineTo(new Point(c.X + hw, c.Y + hh)); g.LineTo(new Point(c.X - hw, c.Y + hh));
+        g.EndFigure(true);
     }
 
     private static Geometry Arc(Point centre, double radius, double from, double sweep)
