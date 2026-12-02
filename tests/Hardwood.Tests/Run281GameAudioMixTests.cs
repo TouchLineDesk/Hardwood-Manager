@@ -104,9 +104,9 @@ public class Run281GameAudioMixTests
         Assert.False(CrowdMixer.Varies(Cue.FightSong) || CrowdMixer.Varies(Cue.Drumline) || CrowdMixer.Varies(Cue.Whistle) || CrowdMixer.Varies(Cue.Buzzer));
         Assert.True(CrowdMixer.Varies(Cue.Bounce) && CrowdMixer.Varies(Cue.Cheer) && CrowdMixer.Varies(Cue.Swish));
 
-        // The dribble's rhythm drifts between 0.36 and 0.48 s, never the same gap three times running.
+        // The dribble's rhythm drifts (run 293: around a gap set by the handler's speed), never the same gap three times running.
         var gaps = Enumerable.Range(0, 8).Select(k => Reactions.DribbleGap(11, k)).ToList();
-        Assert.All(gaps, g => Assert.InRange(g, 0.359, 0.481));
+        Assert.All(gaps, g => Assert.InRange(g, 0.29, 0.61));
         for (int k = 2; k < gaps.Count; k++) Assert.False(gaps[k] == gaps[k - 1] && gaps[k] == gaps[k - 2]);
 
         // A dribble under a big reaction plays at about half its level (stand-in: the swish's file stands in for a
@@ -148,7 +148,8 @@ public class Run281GameAudioMixTests
                 foreach (var q in cues) timeline.Add((clock + q.T, q));
                 var bounces = cues.Where(q => q.Kind == Cue.Bounce).Select(q => q.T).ToList();
                 for (int i = 1; i < bounces.Count; i++) if (bounces[i] - bounces[i - 1] < 0.6) dribbleGaps.Add(bounces[i] - bounces[i - 1]);
-                Assert.True(bounces.Count <= Reactions.MaxBounces);
+                // Run 293: the dribble runs on under the handler; past the first few it is softer, not gone.
+                Assert.True(cues.Count(q => q.Kind == Cue.Bounce && q.Gain > 0.75) <= (Reactions.LoudBounces + 1) / 2);
                 clock += c.Length;
             };
             while (!live.Complete) live.StepOne();
