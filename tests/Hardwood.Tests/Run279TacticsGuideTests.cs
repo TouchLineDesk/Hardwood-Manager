@@ -129,6 +129,10 @@ public class Run279TacticsGuidePageTests
                 w.Width = 1480; w.Height = 900; Settle();
                 vm.Navigate("Tactics"); Settle();
                 var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
+                // Run 306 (T1, Danny's "text everywhere"): the guide starts closed; "How it works" opens it.
+                Assert.False(t.GuideOpen);
+                Assert.Equal("How it works", t.GuideButton);
+                t.ToggleGuideCommand.Execute(null); Settle();
                 Assert.True(t.GuideOpen);
                 Assert.Equal(5, t.Guide.Count);
                 Assert.Equal(5, t.SliderLines.Count);
@@ -152,7 +156,7 @@ public class Run279TacticsGuidePageTests
                 toggle.Command!.Execute(null); Settle();
                 Assert.False(t.GuideOpen);
                 Assert.False(guide.IsEffectivelyVisible);
-                Assert.Equal("How tactics work", t.GuideButton);
+                Assert.Equal("How it works", t.GuideButton);
                 vm.Navigate("Home"); Settle(); vm.Navigate("Tactics"); Settle();
                 t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
                 Assert.False(t.GuideOpen);
@@ -163,13 +167,14 @@ public class Run279TacticsGuidePageTests
                 t.Aggression = 100; Settle();
                 Assert.Equal(TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 100, college: college), t.SliderLines[3]);
                 Assert.Contains(college ? "about +3.2 turnovers forced" : "about +1.7 turnovers forced", t.SliderLines[3]);
+                t.GuideOpen = false;   // run 306: the next career starts with it closed again
             }
             Assert.Empty(sink.Errors);
         }
         finally
         {
             Avalonia.Logging.Logger.Sink = oldSink;
-            if (vm0?.CurrentPage is TacticsViewModel open && !open.GuideOpen) open.GuideOpen = true;   // don't leave the guide folded for other tests
+            if (vm0?.CurrentPage is TacticsViewModel open && open.GuideOpen) open.GuideOpen = false;   // run 306: leave the guide closed (its default) for other tests
             window?.Close();
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
         }
