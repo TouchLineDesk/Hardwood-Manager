@@ -84,7 +84,7 @@ public static class CollectorCard
             .Select(x => (x.Name, (int)Math.Round(x.v))).ToList();
 
     /// <summary>The frame's metal, from the ability your scouts see: his current tier's colour (run 302: the portrait tiers,
-    /// Pearl … Ruby, so the frame agrees with the CA number in the card's "CA / PA" badge; it was a four-band ice/gold/silver/
+    /// NBA 2K's ladder since Dec 3, so the frame agrees with the CA number in the card's "CA / PA" badge; it was a four-band ice/gold/silver/
     /// bronze scale of its own). Colours only; the card never names a tier.</summary>
     public static string FrameColor(int ability) => Hardwood.Core.Portraits.PortraitTiers.CaInk(ability);
 

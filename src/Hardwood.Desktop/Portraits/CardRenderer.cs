@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.Portraits;
 /// <summary>
 /// Draws the player card natively with SkiaSharp. Version 3 is the 2K-style redesign (#1036, option A;
 /// claude/card-redesign-mockup.md): a tall 2:3 card with angled corners, a tier body (metals drawn in code for Bronze,
-/// Silver and Gold; the Vecteezy gem facets for Amethyst and Ruby; the HOLOFOIL foil for Pearl), the face on a drawn
+/// Silver and Gold; the gem facets and HOLOFOIL foils for NBA 2K's higher tiers, Emerald to Dark Matter), the face on a drawn
 /// neck, shoulders and tank top in the player's own skin tone, the hex POT badge (holographic for Diamond), the crest,
 /// the draft stamp and a name plate. Still no current-rating number.
 /// All measurements are the mock-up's 228x342 card (card_mockup_build.py), scaled to the output size.
@@ -73,6 +73,19 @@ public static class CardRenderer
     public static void RenderToFile(PortraitCard card, string faceFullPath, string outFile, int width = 256, bool potBadge = true)
     {
         using var face = SKBitmap.Decode(faceFullPath) ?? throw new InvalidDataException($"Can't read face {faceFullPath}");
+        Write(card, face, outFile, width, potBadge);
+    }
+
+    /// <summary>Danny, Dec 3: the portrait and its badge-free art copy from one decoded face (review: decode once).</summary>
+    public static void RenderPairToFiles(PortraitCard card, string faceFullPath, string outFile, string artFile, int width = 256)
+    {
+        using var face = SKBitmap.Decode(faceFullPath) ?? throw new InvalidDataException($"Can't read face {faceFullPath}");
+        Write(card, face, artFile, width, potBadge: false);
+        Write(card, face, outFile, width, potBadge: true);   // the main file last: its presence marks the pair done
+    }
+
+    private static void Write(PortraitCard card, SKBitmap face, string outFile, int width, bool potBadge)
+    {
         using var img = Render(card, face, width, potBadge);
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
         Directory.CreateDirectory(Path.GetDirectoryName(outFile)!);

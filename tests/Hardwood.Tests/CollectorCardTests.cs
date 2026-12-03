@@ -67,7 +67,7 @@ public class CollectorCardTests
         Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(150), CollectorCard.FrameColor(150));   // Amethyst
         Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(120), CollectorCard.FrameColor(120));   // Gold
         Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(90), CollectorCard.FrameColor(90));     // Bronze
-        Assert.NotEqual(CollectorCard.FrameColor(80), CollectorCard.FrameColor(105));                    // Pearl, Silver
+        Assert.NotEqual(CollectorCard.FrameColor(80), CollectorCard.FrameColor(105));                    // Bronze, Silver
         var p = Make(4, 10); p.CurrentAbility = 150; p.PotentialAbility = 150;
         Assert.Equal("POT 150 · at his ceiling", CollectorCard.PotentialLine(p, 1.0));
         foreach (var t in Tier.All) Assert.DoesNotContain(t.Name, CollectorCard.PotentialLine(p, 1.0));

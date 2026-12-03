@@ -10,7 +10,7 @@ namespace Hardwood.Desktop.Controls;
 /// panels. the ca number should be colored the current tier the player is followed by a divider / and the pa number should be
 /// colored the tier the player could achieve at highest potential so something could look like this 82 / 150."
 /// One line, "82 / 150": CA in its body tier's colour (<see cref="PortraitTiers.CaInk"/>), a muted slash, PA in the colour of
-/// the tier it reaches (<see cref="PortraitTiers.PaInk"/>), with a small "CA / PA" label under it. A scouting range ("75-93")
+/// the tier it reaches (<see cref="PortraitTiers.PaInk"/>); since Dec 3 no label (Danny: "it doesnt need to say CA / PA"). A scouting range ("75-93")
 /// is coloured by its high end, as the card's frame is. The summer and market cards use this control; the collector card
 /// draws the same text with <see cref="Format"/>.
 /// </summary>

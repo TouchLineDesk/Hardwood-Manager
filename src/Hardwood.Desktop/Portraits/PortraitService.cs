@@ -126,8 +126,8 @@ public sealed class PortraitService
                 if (!File.Exists(face)) { failed++; }
                 else
                 {
-                    CardRenderer.RenderToFile(card, face, Path.Combine(folder, card.PlayerId + ".png"));
-                    CardRenderer.RenderToFile(card, face, Path.Combine(folder, Hardwood.Desktop.Controls.Portraits.ArtFile(card.PlayerId)), potBadge: false);
+                    CardRenderer.RenderPairToFiles(card, face, Path.Combine(folder, card.PlayerId + ".png"),
+                        Path.Combine(folder, Hardwood.Desktop.Controls.Portraits.ArtFile(card.PlayerId)));
                     state[card.PlayerId.ToString()] = card.Key(CardRenderer.Version);
                     batch.Add(card.PlayerId);
                 }

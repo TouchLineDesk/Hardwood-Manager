@@ -69,11 +69,12 @@ public static class Portraits
     public static string ArtFile(int playerId) => playerId + ".art.png";
     private static readonly Dictionary<int, Bitmap?> ArtCache = new();
 
-    /// <summary>The badge-free art, falling back to the full portrait (an older render) and then to none.</summary>
+    /// <summary>The badge-free art, or none (the card then draws the procedural face): falling back to the full portrait would
+    /// put its POT hexagon beside the card's own CA / PA badge (review: retired players keep their last, older portrait).</summary>
     public static Bitmap? GetArt(int playerId)
     {
         if (Folder == null) return null;
-        if (ArtCache.TryGetValue(playerId, out var cached)) return cached ?? Get(playerId);
+        if (ArtCache.TryGetValue(playerId, out var cached)) return cached;
         Bitmap? bmp = null;
         try
         {
@@ -82,7 +83,7 @@ public static class Portraits
         }
         catch (Exception) { bmp = null; }
         ArtCache[playerId] = bmp;
-        return bmp ?? Get(playerId);
+        return bmp;
     }
 
     public static Bitmap? Get(int playerId)

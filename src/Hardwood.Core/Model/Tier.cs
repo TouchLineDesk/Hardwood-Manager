@@ -6,7 +6,7 @@ public sealed record Tier(string Name, int MinCa, string Dark, string Light, str
     /// <summary>Danny, Dec 3: the same ladder as the cards (<see cref="Portraits.PortraitTiers"/>), so the roster's tier chip
     /// and the card never disagree.</summary>
     public static readonly Tier[] All = Portraits.PortraitTiers.Bands
-        .Select(t => new Tier(t.Name, t.Lo == 1 ? 0 : t.Lo, t.Dark, t.Base, t.Light)).ToArray();
+        .Select(t => new Tier(t.Name, t.Lo == 1 ? 0 : t.Lo, t.Dark, t.Light, t.Light)).ToArray();   // review: Light is the chip under dark #111 text
 
     public static Tier ForCa(int ca)
     {
