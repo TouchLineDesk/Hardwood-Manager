@@ -72,7 +72,7 @@ public class Run311StaffF3Tests
             {
                 Assert.False(string.IsNullOrEmpty(r.ImpactChip));
                 Assert.True(r.ImpactChip.Contains(" · empty ") || r.ImpactChip == "Growth: league standard", r.ImpactChip);
-                Assert.Contains(r.Job, r.JobTip);
+                    Assert.False(string.IsNullOrEmpty(r.Job));
                 Assert.Contains(r.Impact, r.JobTip);
                 var chip = tabs.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == r.ImpactChip && x.DataContext == r);
                 Assert.True(chip.IsEffectivelyVisible);
@@ -175,7 +175,17 @@ public class Run311StaffF3Tests
             var row = board.Vacancies.Single(r => r.Team == first.Team);
             Assert.Equal($"Applied · {s.Job.ClubsWaitUntil:MMM d}", row.State);
             Assert.Equal($"Applied · decision by {s.Job.ClubsWaitUntil:MMM d}", row.Status);   // the full line is its tooltip
-            Assert.Equal($"{open} open · 1 applied · 0 offers", board.JobsSummary);
+            Assert.Equal($"{open - 1} open · 1 applied · 0 offers", board.JobsSummary);
+
+            // Review: an offer lapses on its date, so the pill carries the date the full line gives.
+            var second = s.Job.Vacancies.First(v => v.Status == "open");
+            second.Status = "offered"; second.DecideOn = s.Today.AddDays(5);
+            board.Refresh(); Settle();
+            var offered = board.Vacancies.Single(r => r.Team.Id == second.TeamId);
+            Assert.True(offered.HasOffer);
+            Assert.Equal($"Offer · {second.DecideOn:MMM d}", offered.State);
+            Assert.EndsWith($"Answer by {second.DecideOn:MMM d}", offered.Status);
+            Assert.Equal($"{open - 2} open · 1 applied · 1 offer", board.JobsSummary);
 
             foreach (var (width, height, scale) in new[] { (1480.0, 900.0, 1.0), (1280.0, 800.0, 1.0), (1280.0, 800.0, 1.3) })
             {

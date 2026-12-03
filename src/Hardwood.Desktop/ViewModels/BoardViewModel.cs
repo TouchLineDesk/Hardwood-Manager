@@ -373,7 +373,8 @@ public sealed partial class BoardViewModel : PageViewModel
                 ChanceTip = "How likely they are to hire you, from your reputation against the job",
                 State = v.Status switch
                 {
-                    "offered" => v.Approach ? "They came to you" : "Offer",
+                    // Review (run 311): an offer lapses on its date, so the date stays on the pill.
+                    "offered" => (v.Approach ? "They came to you" : "Offer") + (summer ? " · by preseason" : $" · {v.DecideOn:MMM d}"),
                     "applied" => s.WaitsOutSummer || summer ? "Applied" : $"Applied · {v.DecideOn:MMM d}",
                     _ => $"Open · {v.Opened:MMM d}",
                 },
@@ -409,8 +410,9 @@ public sealed partial class BoardViewModel : PageViewModel
         // Staff F3 (run 311, `danny-staff-keep-going-dec3`): FM's Job Centre. The note above is the "?" button's text; on the
         // panel stand one line of counts and short pills for what holds you back (each pill's sentence is its tooltip).
         JobsHelp = new[] { JobsNote };
-        int applied = Vacancies.Count(v => v.State.StartsWith("Applied")), offers = Vacancies.Count(v => v.HasOffer);
-        JobsSummary = HasVacancies ? $"{Vacancies.Count} open · {applied} applied · {offers} offer{(offers == 1 ? "" : "s")}" : "No openings";
+        // Review (run 311): counted from the openings' own states, so "open" is only the ones you can still apply to.
+        int open = Vacancies.Count(v => v.CanApply), offers = Vacancies.Count(v => v.HasOffer), applied = Vacancies.Count - open - offers;
+        JobsSummary = HasVacancies ? $"{open} open · {applied} applied · {offers} offer{(offers == 1 ? "" : "s")}" : "No openings";
         var flags = new List<JobFlag>();
         if (s.ClubsWaiting)
             flags.Add(new JobFlag(s.WaitsOutSummer ? "Clubs wait: summer" : $"Clubs wait: {s.Job.ClubsWaitUntil:MMM d}", s.SackingNote()));
