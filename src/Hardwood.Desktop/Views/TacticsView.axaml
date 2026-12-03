@@ -143,7 +143,7 @@
                       </StackPanel>
                       <Button.Flyout>
                         <Flyout Placement="Bottom">
-                          <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="320" MinWidth="200">
+                          <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="320" MinWidth="200" SelectionChanged="OnBenchRolePicked">
                             <ListBox.ItemTemplate><DataTemplate x:DataType="vm:RoleChoice"><TextBlock Text="{Binding Label}" FontSize="12"/></DataTemplate></ListBox.ItemTemplate>
                           </ListBox>
                         </Flyout>

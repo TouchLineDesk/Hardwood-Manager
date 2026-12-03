@@ -95,7 +95,8 @@ public class Run308DiagramRolesTests
 
                 // H352: over every system's whole play, how often two starters' labels touch: before (name under the dot,
                 // as v0.294.0 drew it) and now.
-                int frames = 0, before = 0, now = 0;
+                int frames = 0, before = 0, now = 0, flips = 0, onDot = 0;
+                var lastSide = new Rect[5];
                 foreach (var sys in Enum.GetValues<OffensiveSystem>())
                 {
                     d.System = sys;
@@ -110,8 +111,21 @@ public class Run308DiagramRolesTests
                         bool Touch(List<Rect> rs) { for (int a = 0; a < 5; a++) for (int b = a + 1; b < 5; b++) if (rs[a].Intersects(rs[b])) return true; return false; }
                         if (Touch(olds)) before++;
                         if (Touch(rects)) now++;
+                        // The review: a label keeps its side from one frame to the next unless it must move; and none
+                        // covers another man's dot.
+                        for (int i = 0; i < 5; i++)
+                        {
+                            var rel = rects[i].Translate(-(Vector)d.DotOf(i));
+                            if (lastSide[i].Width > 0 && Math.Sign(Math.Round(rel.Center.Y)) != Math.Sign(Math.Round(lastSide[i].Center.Y))) flips++;
+                            lastSide[i] = rel;
+                            for (int j = 0; j < 5; j++)
+                                if (j != i && rects[i].Contains(d.DotOf(j))) onDot++;
+                        }
                     }
                 }
+                _out.WriteLine($"{label}: label side changes {flips}, labels over another dot's centre {onDot}");
+                Assert.True(flips <= frames / 10, $"{label}: {flips} side changes in {frames} frames");
+                Assert.Equal(0, onDot);
                 _out.WriteLine($"{label}: frames with labels touching: before {before}/{frames} ({100.0 * before / frames:0.0}%), now {now}/{frames} ({100.0 * now / frames:0.0}%)");
                 Assert.True(now <= frames / 50, $"{label}: {now}/{frames} frames with touching labels");
                 d.System = tac.System; d.Phase = 0; Settle();
@@ -125,7 +139,11 @@ public class Run308DiagramRolesTests
 
                 // A click on starter 1 opens his role picker; a pick writes the tactic and the chip follows.
                 var first = t.StarterRows[0];
-                view.OnDiagramPlayerPressed(d, 0); Settle();
+                // The real click: a mouse press on his dot, where it is drawn.
+                using (w.CaptureRenderedFrame()) { }   // the dots as drawn at this size
+                var dot0 = d.TranslatePoint(d.DotOf(0), w)!.Value;
+                Assert.Equal(0, d.HitPlayer(d.DotOf(0)));
+                w.MouseDown(dot0, Avalonia.Input.MouseButton.Left); w.MouseUp(dot0, Avalonia.Input.MouseButton.Left); Settle();
                 var fly = Assert.IsType<Flyout>(view.RoleFlyout);
                 var list = ((StackPanel)fly.Content!).Children.OfType<ListBox>().Single();
                 Assert.Equal(first.Choices.Count, list.ItemCount);
@@ -146,12 +164,16 @@ public class Run308DiagramRolesTests
                 var bl = Assert.IsType<ListBox>(bf.Content);
                 var pick = benchRow.Choices.First(c => c.Role != benchRow.Selected!.Role);
                 bl.SelectedItem = pick; Settle();
+                Assert.False(bf.IsOpen);   // the review: closes on a pick, as the diagram's picker does
                 Assert.Equal(pick.Role, tac.RoleOf(benchRow.Player));
                 Assert.Equal(TacticsViewModel.RoleShort(pick.Role), benchRow.RoleShort);
                 bf.Hide(); Settle();
                 // The bench strip kept the same chips (nothing torn down under the open picker).
                 Assert.Contains(benchRow, t.BenchRows);
+                // Move the mouse off the diagram so its tooltip doesn't stay up for the next career's layout scan.
+                w.MouseMove(new Point(1, 1)); ToolTip.SetIsOpen(d, false); Settle();
             }
+            foreach (var e in sink.Errors) _out.WriteLine("binding: " + e);
             Assert.Empty(sink.Errors);
         }
         finally

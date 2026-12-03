@@ -89,6 +89,10 @@ public sealed class PlayDiagram : Control
     /// <summary>Run 308 (T2, H352): where starter <paramref name="i"/>'s name and role were last drawn (empty if none).</summary>
     public Rect LabelOf(int i) => _label[i];
     private readonly Rect[] _label = new Rect[5];
+    private readonly int[] _sides = new int[5];
+    private static Cursor? _hand;
+    private static Cursor Hand => _hand ??= new Cursor(StandardCursorType.Hand);
+    private bool _hover;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -100,12 +104,21 @@ public sealed class PlayDiagram : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        Cursor = PlayerPressed != null && HitPlayer(e.GetPosition(this)) >= 0 ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+        bool hover = PlayerPressed != null && HitPlayer(e.GetPosition(this)) >= 0;
+        if (hover == _hover) return;
+        _hover = hover;
+        Cursor = hover ? Hand : Cursor.Default;
     }
 
     /// <summary>Run 308 (T2, H352): place each label where it overlaps no earlier label and no other dot: below the dot,
     /// then above, right, left; if every side is taken, below, pushed down past what it hits.</summary>
-    public static Rect[] PlaceLabels(IReadOnlyList<Point> dots, double r, IReadOnlyList<Size> sizes, Rect bounds)
+    public static Rect[] PlaceLabels(IReadOnlyList<Point> dots, double r, IReadOnlyList<Size> sizes, Rect bounds) =>
+        PlaceLabels(dots, r, sizes, bounds, null);
+
+    /// <summary>Run 308 review: as above, but each label first tries the side it had last frame (<paramref name="sides"/>,
+    /// 0 below, 1 above, 2 right, 3 left), so a label doesn't flip from frame to frame while the play animates. The chosen
+    /// sides are written back.</summary>
+    public static Rect[] PlaceLabels(IReadOnlyList<Point> dots, double r, IReadOnlyList<Size> sizes, Rect bounds, int[]? sides)
     {
         var placed = new Rect[dots.Count];
         Rect Clamp(Rect q) => new(Math.Clamp(q.X, bounds.X + 2, Math.Max(bounds.X + 2, bounds.Right - q.Width - 2)),
@@ -127,7 +140,11 @@ public sealed class PlayDiagram : Control
                 new Rect(c.X + r + 2, c.Y - z.Height / 2, z.Width, z.Height),
                 new Rect(c.X - r - 2 - z.Width, c.Y - z.Height / 2, z.Width, z.Height),
             }.Select(Clamp).ToList();
-            var pick = options.FirstOrDefault(q => Clear(q, i));
+            int prefer = sides != null && i < sides.Length ? sides[i] : 0;
+            int side = Clear(options[prefer], i) ? prefer : -1;
+            for (int o = 0; side < 0 && o < options.Count; o++) if (Clear(options[o], i)) side = o;
+            var pick = side >= 0 ? options[side] : default;
+            if (sides != null && i < sides.Length) sides[i] = Math.Max(0, side);
             if (pick.Width <= 0)
             {
                 pick = options[0];
@@ -270,7 +287,7 @@ public sealed class PlayDiagram : Control
             double hgt = (names[i]?.Height ?? 0) + (roles[i] != null ? roles[i]!.Height + 2 : 0);
             sizes[i] = new Size(wdt, hgt);
         }
-        var spots = PlaceLabels(dots, rr, sizes, new Rect(ox, oy, w, h));
+        var spots = PlaceLabels(dots, rr, sizes, new Rect(ox, oy, w, h), _sides);
         for (int i = 0; i < 5; i++)
         {
             var dotRect = new Rect(dots[i].X - rr, dots[i].Y - rr, 2 * rr, 2 * rr);

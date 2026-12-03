@@ -611,7 +611,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     public void RoleChanged(RoleRow row)
     {
-        if (_loading || row.Selected == null) return;
+        if (_loading || row.Selected == null || !Session.Employed) return;   // run 308 review: as the sliders (H52)
         if (row.Selected.Role == Roles.Best(row.Player)) Tac.Roles.Remove(row.Player.Id);
         else Tac.Roles[row.Player.Id] = row.Selected.Role;
         Changed();

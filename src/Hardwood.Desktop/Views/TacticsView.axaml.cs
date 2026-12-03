@@ -9,6 +9,14 @@ public partial class TacticsView : UserControl
 {
     public TacticsView() => InitializeComponent();
 
+    /// <summary>Run 308 review: a bench chip's picker closes on a pick, as the diagram's does.</summary>
+    public void OnBenchRolePicked(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count == 0 || e.RemovedItems.Count == 0) return;   // the first bind, not a pick
+        foreach (var b in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(this).OfType<Button>())
+            if (b.Name == "BenchChip" && b.Flyout is { IsOpen: true } f) f.Hide();
+    }
+
     /// <summary>Run 308 (T2): the role picker opened from the diagram, kept so tests can read it.</summary>
     public Flyout? RoleFlyout { get; private set; }
 
