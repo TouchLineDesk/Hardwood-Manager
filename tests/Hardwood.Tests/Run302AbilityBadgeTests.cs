@@ -87,7 +87,8 @@ public class Run302AbilityBadgeTests
         var badge = new Rect(o.X + 12, o.Y + 12, bw, size * 1.4);
         Assert.True(Count(frame!, badge, Color.Parse(PortraitTiers.CaInk(ca.High))) > 10, $"CA {ca} in its tier colour");
         Assert.True(Count(frame!, badge, Color.Parse(PortraitTiers.PaInk(pa.High))) > 10, $"PA {pa} in its tier colour");
-        // Nothing of the old second (PA) badge under it: below the badge the photo shows, not a dark badge box.
+        // The frame is the CA's tier colour too (run 302's review): one tier scheme on the whole card.
+        Assert.Equal(PortraitTiers.CaInk(ca.High), CollectorCard.FrameColor(ca.High));
         window.Close();
     }
 

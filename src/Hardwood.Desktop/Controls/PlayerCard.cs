@@ -147,8 +147,10 @@ public sealed class PlayerCard : Control
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
                 GradientStops = { new GradientStop(frame, 0), new GradientStop(Color.Parse("#FFF4C9"), 0.45), new GradientStop(frame, 1) },
             };
-            if (ability >= 160) metal.GradientStops[1] = new GradientStop(Color.Parse("#F2FBFF"), 0.45);
-            else if (ability < 135) metal.GradientStops[1] = new GradientStop(Color.Parse("#F4F6F8"), 0.45);
+            // Run 302: the sheen per portrait tier (warm on Gold and Bronze, cool white otherwise).
+            var tierName = Hardwood.Core.Portraits.PortraitTiers.Body(ability).Name;
+            if (tierName == "Bronze") metal.GradientStops[1] = new GradientStop(Color.Parse("#FFE2C8"), 0.45);
+            else if (tierName != "Gold") metal.GradientStops[1] = new GradientStop(Color.Parse("#F4F6F8"), 0.45);
             ctx.DrawRectangle(metal, null, new RoundedRect(new Rect(0, 0, w, h), r));
             var inner = new Rect(pad, pad, w - pad * 2, h - pad * 2);
             ctx.DrawRectangle(B(Ink), null, new RoundedRect(inner, r - 3));

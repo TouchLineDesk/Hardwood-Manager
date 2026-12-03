@@ -83,14 +83,10 @@ public static class CollectorCard
             .OrderByDescending(x => x.v).ThenBy(x => x.i).Take(count)
             .Select(x => (x.Name, (int)Math.Round(x.v))).ToList();
 
-    /// <summary>The frame's metal, from the ability your scouts see. Colours only; the card never names a tier.</summary>
-    public static string FrameColor(int ability) => ability switch
-    {
-        >= 160 => "#7FD1FF",   // ice
-        >= 135 => "#E3B341",   // gold
-        >= 110 => "#C0C7D0",   // silver
-        _ => "#B87333",        // bronze
-    };
+    /// <summary>The frame's metal, from the ability your scouts see: his current tier's colour (run 302: the portrait tiers,
+    /// Pearl … Ruby, so the frame agrees with the CA number in the card's "CA / PA" badge; it was a four-band ice/gold/silver/
+    /// bronze scale of its own). Colours only; the card never names a tier.</summary>
+    public static string FrameColor(int ability) => Hardwood.Core.Portraits.PortraitTiers.CaInk(ability);
 
     /// <summary>"POT 158" or "POT 158 · at his ceiling" for the front's bottom line.</summary>
     public static string PotentialLine(Player p, double knowledge)

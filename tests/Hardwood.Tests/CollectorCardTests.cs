@@ -62,10 +62,12 @@ public class CollectorCardTests
     [Fact]
     public void The_frame_is_a_metal_by_ability_and_names_no_tier()
     {
-        Assert.Equal("#7FD1FF", CollectorCard.FrameColor(170));
-        Assert.Equal("#E3B341", CollectorCard.FrameColor(150));
-        Assert.Equal("#C0C7D0", CollectorCard.FrameColor(120));
-        Assert.Equal("#B87333", CollectorCard.FrameColor(90));
+        // Run 302: the frame follows the portrait tiers, as the CA number does.
+        Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(170), CollectorCard.FrameColor(170));   // Ruby
+        Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(150), CollectorCard.FrameColor(150));   // Amethyst
+        Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(120), CollectorCard.FrameColor(120));   // Gold
+        Assert.Equal(Hardwood.Core.Portraits.PortraitTiers.CaInk(90), CollectorCard.FrameColor(90));     // Bronze
+        Assert.NotEqual(CollectorCard.FrameColor(80), CollectorCard.FrameColor(105));                    // Pearl, Silver
         var p = Make(4, 10); p.CurrentAbility = 150; p.PotentialAbility = 150;
         Assert.Equal("POT 150 · at his ceiling", CollectorCard.PotentialLine(p, 1.0));
         foreach (var t in Tier.All) Assert.DoesNotContain(t.Name, CollectorCard.PotentialLine(p, 1.0));
