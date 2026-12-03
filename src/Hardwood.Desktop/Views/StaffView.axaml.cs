@@ -14,10 +14,10 @@ public partial class StaffView : UserControl
         if (DataContext is StaffViewModel vm && sender is Button { DataContext: StaffRow row }) vm.PickOurs(row);
     }
 
-    /// <summary>Run 66: a card on the staff market picks him (for Interview).</summary>
-    private void OnMarketClick(object? sender, RoutedEventArgs e)
+    /// <summary>Staff F2 (run 310): the star in a Staff search row adds him to the shortlist or takes him off.</summary>
+    private void OnStarClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is StaffViewModel vm && sender is Button { DataContext: StaffRow row }) vm.PickMarket(row);
+        if (DataContext is StaffViewModel vm && sender is Button { DataContext: StaffRow row }) { vm.ToggleShortlist(row); e.Handled = true; }
     }
 
     /// <summary>Run 66: a role chip on the staff market.</summary>

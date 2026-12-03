@@ -129,7 +129,9 @@ public class Run301StaffOverviewFmTests
         }
     }
 
-    [Fact]
+    // Run 310: on the UI thread, since StaffViewModel's static brushes belong to whichever thread touched them first
+    // (a plain [Fact] after the headless UI tests threw "Call from invalid thread").
+    [Avalonia.Headless.XUnit.AvaloniaFact]
     public void Every_nba_clubs_header_is_readable_and_the_ticks_show_on_the_bars()
     {
         // Review (run 301): the header is the club's accent, and gold/yellow accents (Golden State, the Lakers, Indiana …)

@@ -99,12 +99,12 @@ public class Run66StaffCardTests
             Assert.DoesNotContain(st.Ours, r => r.Picked);
             Assert.False(st.CanExtend);
 
-            // The market: the best 12 by key rating, the same order as the table; role chips with counts that add up.
-            Assert.Equal(st.Market.Take(StaffViewModel.CardCount), st.MarketCards);
+            // The market (run 310: one table, best key rating first); role chips with counts that add up.
+            Assert.Equal(st.Market.OrderByDescending(r => r.Key).Select(r => r.Key), st.Market.Select(r => r.Key));
             Assert.Equal(st.RoleFilters, st.RoleChips.Select(c => c.Name));
             int all = int.Parse(st.RoleChips[0].Record.Replace(",", ""));
             Assert.Equal(all, st.RoleChips.Skip(1).Sum(c => int.Parse(c.Record.Replace(",", ""))));
-            Assert.All(st.MarketCards, r => Assert.True(r.HasCompare));
+            Assert.All(st.Market, r => Assert.True(r.HasCompare));
 
             // "Find one" on the vacant card shows physios, each one filling the vacancy.
             var find = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is VacantRole { Role: StaffRole.Physio } && (b.Content as string)?.StartsWith("Find") == true);
@@ -113,20 +113,19 @@ public class Run66StaffCardTests
             Assert.Equal(StaffViewModel.SearchTab, st.Tab);
             Assert.True(st.RoleChips.Single(c => c.Name == "Physio").Selected);
             Assert.All(st.Market, r => Assert.Equal(StaffRole.Physio, r.Staff.Role));
-            Assert.All(st.MarketCards, r => Assert.Equal("Fills a vacancy", r.Compare));
+            Assert.All(st.Market, r => Assert.Equal("Fills a vacancy", r.Compare));
 
-            // A role chip; a market card picks him for Interview.
+            // A role chip; a market row picks him for Interview.
             var chip = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is FilterChip { Name: "Head scout" });
             chip.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
             Assert.Equal("Head scout", st.RoleFilter);
             st.SetRole("nonsense"); Assert.Equal("Head scout", st.RoleFilter);
-            if (st.MarketCards.Count > 0)
+            if (st.Market.Count > 0)
             {
-                var mc = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("staffCard") && b.DataContext == st.MarketCards[0]);
-                mc.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
-                Assert.Same(st.MarketCards[0], st.SelectedMarket);
-                Assert.True(st.MarketCards[0].Picked);
-                Assert.Contains("press Interview", st.Interview);
+                Named<DataGrid>("StaffMarketGrid").SelectedItem = st.Market[0]; Settle();
+                Assert.Same(st.Market[0], st.SelectedMarket);
+                Assert.True(st.Market[0].Picked);
+                Assert.EndsWith("› Interview", st.Interview);
                 var hint = st.Interview;
                 st.InterviewCandidate();
                 Assert.NotEqual(hint, st.Interview);
@@ -137,12 +136,11 @@ public class Run66StaffCardTests
                 Assert.Equal("", st.Interview);
             }
             st.SetRole("All roles"); Settle();
-            Assert.Contains(st.Market.Count <= StaffViewModel.CardCount ? "All " : $"The best {StaffViewModel.CardCount} of", st.MarketCardsNote);
-
-            // The full tables.
-            st.View = "Full table"; Settle();
+            Assert.Equal("", st.EmptyNote);
             Assert.True(Named<DataGrid>("StaffMarketGrid").IsEffectivelyVisible);
-            Assert.False(Named<ItemsControl>("StaffMarketCards").IsEffectivelyVisible);
+
+            // Your staff's full table.
+            st.View = "Full table"; Settle();
             st.Tab = StaffViewModel.StaffTab; Settle();
             Assert.True(Named<DataGrid>("StaffOursGrid").IsEffectivelyVisible);
             Assert.False(Named<ItemsControl>("OurCards").IsEffectivelyVisible);
@@ -154,7 +152,7 @@ public class Run66StaffCardTests
                 using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-cards.png"));
                 st.Tab = StaffViewModel.SearchTab; Settle();
                 var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.IsEffectivelyVisible && x.Extent.Height > x.Viewport.Height);
-                scroll.Offset = new Avalonia.Vector(0, Avalonia.VisualExtensions.TranslatePoint(Named<ItemsControl>("StaffMarketCards"), new Avalonia.Point(0, 0), (Avalonia.Visual)scroll.Content!)!.Value.Y - 120); Settle();
+                scroll.Offset = new Avalonia.Vector(0, Avalonia.VisualExtensions.TranslatePoint(Named<DataGrid>("StaffMarketGrid"), new Avalonia.Point(0, 0), (Avalonia.Visual)scroll.Content!)!.Value.Y - 120); Settle();
                 using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-market-cards.png"));
                 vm.Guide.On = true; Settle();
                 using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-cards-assistant.png"));

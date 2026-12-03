@@ -169,6 +169,9 @@ public sealed class League
     public People.SecondCareerBook SecondCareers { get; set; } = new();
     /// <summary>W5 (run 246): your club's rivalries and how hot they are. Saved as optional meta <c>rivalry_heat</c>.</summary>
     public Season.RivalryBook RivalryHeat { get; set; } = new();
+    /// <summary>Staff F2 (run 310): the staff you starred on Staff search, by staff id. Saved as optional meta
+    /// <c>staff_shortlist</c>; older saves have none. Ids of men hired since stay until hired by you (then removed).</summary>
+    public List<int> StaffShortlist { get; set; } = new();
     /// <summary>H244 (run 240): retired players who have the Hall of Fame score but are still waiting out the real rule
     /// (four full seasons retired). Player id → the class they join. Saved as optional meta <c>hall_pending</c>.</summary>
     public Dictionary<int, int> HallPending { get; set; } = new();

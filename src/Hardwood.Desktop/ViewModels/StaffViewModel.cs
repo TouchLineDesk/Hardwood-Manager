@@ -11,6 +11,15 @@ public sealed record StaffBar(string Label, int Value, bool IsKey, Avalonia.Medi
     public Avalonia.Media.FontWeight Weight => IsKey ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
 }
 
+/// <summary>Staff F2 (run 310): one rating cell in the Staff search table: the number on its band's colour (15+ green,
+/// 8–14 blue, 7 and under red), bold when it's the role's key rating.</summary>
+public sealed record StaffCell(int Value, bool IsKey, Avalonia.Media.IBrush Brush, string Tip)
+{
+    public Avalonia.Media.FontWeight Weight => IsKey ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
+    /// <summary>The key rating's cell wears a white outline, so the column that matters for his role stands out.</summary>
+    public Avalonia.Thickness Outline => IsKey ? new(1.5) : new(0);
+}
+
 public sealed partial class StaffRow : ObservableObject
 {
     public required Staff Staff { get; init; }
@@ -54,6 +63,25 @@ public sealed partial class StaffRow : ObservableObject
     public bool HasJob => Job.Length > 0;
     /// <summary>The five ratings as bars, the role's own first and in bold.</summary>
     public List<StaffBar> Bars => StaffCards.Bars(Staff);
+    // ---- Staff F2 (run 310): the Staff search table's coloured cells and the shortlist star. ----
+    public StaffCell CoaCell => StaffCards.Cell(Staff, StaffRole.AssistantCoach);
+    public StaffCell DevCell => StaffCards.Cell(Staff, StaffRole.DevelopmentCoach);
+    public StaffCell FitCell => StaffCards.Cell(Staff, StaffRole.StrengthCoach);
+    public StaffCell MedCell => StaffCards.Cell(Staff, StaffRole.Physio);
+    public StaffCell ScoCell => StaffCards.Cell(Staff, StaffRole.Scout);
+    /// <summary>On your staff shortlist (saved with the career).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Star), nameof(StarTip))] private bool _shortlisted;
+    public string Star => Shortlisted ? "★" : "☆";
+    public string StarTip => Shortlisted ? "On your shortlist: press to remove him" : "Add him to your shortlist";
+    /// <summary>What he'd cost a season, for sorting the Asks column by money rather than by text.</summary>
+    public long PayValue => Pay >= 0 ? Pay : Staff.Salary;
+    /// <summary>The "vs yours" pill's key-rating gap, for sorting (a vacancy sorts first).</summary>
+    public int CompareValue { get; init; }
+    /// <summary>A former player's tag in the table; his playing past is its tooltip.</summary>
+    public string PastTag => HasPast ? "Ex-player" : "";
+    /// <summary>The Staff search table's short role word (the full title is its tooltip), so names keep their room.</summary>
+    public string RoleShort => StaffCards.ShortRole(Staff.Role, College);
+    public string PastTagTip => HasPast ? $"{Past}. {PastTip}" : "";
     /// <summary>Your staff: years left, amber in his final year. The market: what he'd ask a season.</summary>
     public string ContractChip => Pay >= 0 ? $"Asks {Salary} a season" : Staff.ContractYears > 1 ? $"{Staff.ContractYears} yrs left · {Salary}" : $"Final year · {Salary}";
     public Avalonia.Media.IBrush ContractBrush => Pay < 0 && Staff.ContractYears <= 1 ? StandingRow.PlayInBrush : StaffCards.Neutral;
@@ -77,6 +105,24 @@ public static class StaffCards
     };
 
     public static Avalonia.Media.IBrush RoleBrush(StaffRole r) => Roles[r];
+
+    /// <summary>Staff F2 (run 310): one word per role for the table's pill (FM's short job names).</summary>
+    public static string ShortRole(StaffRole r, bool college) => r switch
+    {
+        StaffRole.AssistantCoach => "Assistant",
+        StaffRole.DevelopmentCoach => "Development",
+        StaffRole.StrengthCoach => "Strength",
+        StaffRole.Physio => college ? "Trainer" : "Physio",
+        _ => college ? "Recruiting" : "Scout",
+    };
+
+    /// <summary>Staff F2 (run 310): one rating as a table cell, in its band's colour.</summary>
+    public static StaffCell Cell(Staff s, StaffRole column)
+    {
+        var o = Order.First(x => x.Role == column);
+        int v = Value(s, column); bool key = s.Role == column;
+        return new StaffCell(v, key, BandBrush(v), $"{o.Tip}. {v} of 20" + (key ? " (his role's key rating)" : ""));
+    }
 
     /// <summary>15+ green, 8–14 blue, 7 and under red: the same bands the coach chips use.</summary>
     public static Avalonia.Media.IBrush BandBrush(int v) => v >= 15 ? StandingRow.PlayoffBrush : v <= 7 ? StandingRow.RelegationBrush : Mid;
@@ -150,16 +196,22 @@ public sealed partial class StaffViewModel : PageViewModel
     public string[] FocusOptions { get; } = { "Balanced", "Shooting", "Playmaking", "Defense", "Mental", "Physical" };
     [ObservableProperty] private string _roleFilter = "All roles";
     // Run 66 (review #13 rank 5): cards first, the tables one click away; roles as chips with counts.
+    // Staff F2 (run 310): the view picker is Your staff's only; Staff search is always FM's one table.
     public string[] Views { get; } = { "Cards", "Full table" };
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable))] private string _view = "Cards";
     public bool ShowCards => View == "Cards";
     public bool ShowTable => !ShowCards;
-    /// <summary>How many market candidates get a card (the best by their role's key rating); the rest are in the table.</summary>
-    public const int CardCount = 12;
-    public ObservableCollection<StaffRow> MarketCards { get; } = new();
     public ObservableCollection<VacantRole> Vacant { get; } = new();
     [ObservableProperty] private List<FilterChip> _roleChips = new();
-    [ObservableProperty] private string _marketCardsNote = "";
+    /// <summary>Staff F2 (run 310): what the table shows when it's empty ("" when it isn't).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEmptyNote))] private string _emptyNote = "";
+    public bool HasEmptyNote => EmptyNote.Length > 0;
+    /// <summary>Staff F2 (run 310): FM's strip over Staff search: posts filled, staff payroll, people found, the shortlist.</summary>
+    [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _searchChips = new();
+    /// <summary>Staff F2 (run 310): only the men you starred.</summary>
+    [ObservableProperty] private bool _shortlistOnly;
+    [ObservableProperty] private string _shortlistLabel = "★ Shortlist 0";
+    partial void OnShortlistOnlyChanged(bool value) => FillMarket();
     [ObservableProperty] private StaffRow? _selectedOurs;
     [ObservableProperty] private StaffRow? _selectedMarket;
     [ObservableProperty] private string _status = "";
@@ -210,7 +262,8 @@ public sealed partial class StaffViewModel : PageViewModel
     {
         CanHire = false;
         // Run 66: picking a card says what's next (the bug finder saw a pick change nothing but the card's border).
-        Interview = value == null ? "" : $"{value.Name}, {Hardwood.Core.Model.Staff.RoleWords(value.Staff.Role, value.College)}: press Interview to hear whether he'd come and on what terms.";
+        // Run 310: a short line, no sentence (the Interview button's tooltip says what it does).
+        Interview = value == null ? "" : $"{value.Name} · {value.Role} › Interview";
     }
     partial void OnSelectedMarketChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
     partial void OnSelectedOursChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
@@ -316,30 +369,59 @@ public sealed partial class StaffViewModel : PageViewModel
         var keep = SelectedMarket?.Staff;
         Market.Clear();
         var team = Session.HumanTeam;
-        foreach (var st in Session.League.FreeStaff.Where(st => RoleFilter == "All roles" || Staff.RoleName(st.Role, Session.CollegeWords) == RoleFilter).OrderByDescending(st => st.KeyAttribute))
+        var free = Session.League.FreeStaff;
+        var starred = Session.League.StaffShortlist.ToHashSet();
+        foreach (var st in free.Where(st => (RoleFilter == "All roles" || Staff.RoleName(st.Role, Session.CollegeWords) == RoleFilter) && (!ShortlistOnly || starred.Contains(st.Id)))
+                               .OrderByDescending(st => st.KeyAttribute))
         {
-            var (cmp, brush, tip) = CompareWith(team.Staff.FirstOrDefault(x => x.Role == st.Role), st, Session.CollegeWords);
-            Market.Add(WithPast(new StaffRow { Staff = st, College = Session.CollegeWords, Age = st.Age(Session.Today), Pay = Session.StaffPayFor(st), Compare = cmp, CompareBrush = brush, CompareTip = tip }));
+            var mine = team.Staff.FirstOrDefault(x => x.Role == st.Role);
+            var (cmp, brush, tip) = CompareWith(mine, st, Session.CollegeWords);
+            Market.Add(WithPast(new StaffRow { Staff = st, College = Session.CollegeWords, Age = st.Age(Session.Today), Pay = Session.StaffPayFor(st), Compare = cmp, CompareBrush = brush, CompareTip = tip,
+                                               CompareValue = mine == null ? 99 : st.KeyAttribute - mine.KeyAttribute, Shortlisted = starred.Contains(st.Id) }));
         }
-        MarketCards.Clear();
-        foreach (var r in Market.Take(CardCount)) MarketCards.Add(r);
         if (keep != null && Market.FirstOrDefault(r => r.Staff == keep) is { } again)
         {
-            if (!MarketCards.Contains(again)) MarketCards.Insert(0, again);
             again.Picked = true;
             if (SelectedMarket != again) SelectedMarket = again;
         }
         else if (SelectedMarket != null) SelectedMarket = null;
-        var free = Session.League.FreeStaff;
         RoleChips = RoleFilters.Select(f => new FilterChip
         {
             Name = f, Selected = f == RoleFilter,
             Record = (f == "All roles" ? free.Count : free.Count(x => Staff.RoleName(x.Role, Session.CollegeWords) == f)).ToString("N0"),
             Tip = f == "All roles" ? "Every candidate on the staff market" : $"Only {f.ToLowerInvariant()} candidates",
         }).ToList();
-        MarketCardsNote = Market.Count == 0 ? (RoleFilter == "All roles" ? "Nobody is on the staff market right now. Candidates appear as clubs change their staff." : $"No {RoleFilter.ToLowerInvariant()} is on the market right now. Pick another role.")
-            : Market.Count <= CardCount ? $"All {Market.Count} candidates, best first by their role's key rating. Pick one, then Interview."
-            : $"The best {CardCount} of {Market.Count:N0}, by their role's key rating. Pick one, then Interview; Full table lists them all.";
+        EmptyNote = Market.Count > 0 ? ""
+            : ShortlistOnly ? (starred.Count == 0 ? "Shortlist empty · ☆ a candidate to add him" : "No one on your shortlist here · try All roles")
+            : RoleFilter == "All roles" ? "Nobody on the market · candidates appear as clubs change staff"
+            : $"No {RoleFilter.ToLowerInvariant()} on the market · pick another role";
+        FillSearchChips();
+    }
+
+    /// <summary>Staff F2 (run 310): FM's thin strip over the table (found, the best and the typical ask among them, the
+    /// shortlist) and the shortlist button's count. The page's own strip above already carries payroll and vacancies.</summary>
+    private void FillSearchChips()
+    {
+        var onMarket = Session.League.FreeStaff.Select(x => x.Id).ToHashSet();
+        int listed = Session.League.StaffShortlist.Count(onMarket.Contains);
+        ShortlistLabel = $"★ Shortlist {listed}";
+        var best = Market.FirstOrDefault();   // the table opens best key rating first
+        var asks = Market.Select(r => r.PayValue).OrderBy(v => v).ToList();
+        string Money(long v) => v >= 1_000_000 ? $"${v / 1e6:F2}M" : $"${v / 1e3:F0}K";
+        SearchChips = new()
+        {
+            new("Found", Market.Count.ToString("N0"), ShortlistOnly ? "Candidates on your shortlist with this filter" : RoleFilter == "All roles" ? "Candidates on the staff market" : $"{RoleFilter} candidates on the market", "info"),
+            new("Best", best == null ? "-" : $"{best.Key} · {best.Staff.LastName}", best == null ? "Nobody to rate" : $"The best key rating here: {best.Name}, {best.Role.ToLowerInvariant()} ({StaffCards.KeyName(best.Staff.Role).ToLowerInvariant()} {best.Key} of 20)", best != null && best.Key >= 15 ? "good" : ""),
+            new("Typical ask", asks.Count == 0 ? "-" : Money(asks[asks.Count / 2]), $"The middle salary a season these candidates ask ({PayrollNote})", ""),
+            new("Shortlist", listed.ToString(), "Candidates you starred (☆) who are still on the market", listed > 0 ? "info" : ""),
+        };
+    }
+
+    /// <summary>Staff F2 (run 310): the star in a row adds him to your shortlist or takes him off it (saved with the career).</summary>
+    public void ToggleShortlist(StaffRow row)
+    {
+        row.Shortlisted = Session.ToggleShortlist(row.Staff);
+        if (ShortlistOnly && !row.Shortlisted) FillMarket(); else FillSearchChips();
     }
 
     /// <summary>Run 66: a role chip on the staff market.</summary>
@@ -352,8 +434,8 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Run 66: a vacant role's card sends you to the market for that role, in cards.</summary>
     public void FindFor(StaffRole role)
     {
-        View = "Cards";
         Tab = SearchTab;   // run 286 (S1): the market is its own tab
+        ShortlistOnly = false;   // run 310: the whole market for that role
         RoleFilter = Staff.RoleName(role, Session.CollegeWords);
     }
 

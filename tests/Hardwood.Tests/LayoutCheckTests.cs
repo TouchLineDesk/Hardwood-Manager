@@ -243,7 +243,7 @@ public class LayoutCheckTests
             v.Navigate("Staff & Training");
             var st = (StaffViewModel)v.CurrentPage!;
             st.View = "Cards"; st.FindFor(Hardwood.Core.Model.StaffRole.StrengthCoach);
-            if (st.MarketCards.Count > 0) st.PickMarket(st.MarketCards.OrderByDescending(r => r.Name.Length).First());
+            if (st.Market.Count > 0) st.PickMarket(st.Market.OrderByDescending(r => r.Name.Length).First());
         });
         // Run 286 (Danny's `-staff-training`, S1): the Overview's department panels with an empty post, Your staff's job and
         // impact lines, and Responsibilities.

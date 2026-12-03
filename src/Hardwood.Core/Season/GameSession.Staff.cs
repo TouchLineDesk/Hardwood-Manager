@@ -62,6 +62,7 @@ public sealed partial class GameSession
         if (!a.Willing) return a.Text;
         if (!HireStaff(st)) return $"{st.Name} is no longer available.";
         st.Salary = a.Wage; st.ContractYears = a.Years;
+        League.StaffShortlist.Remove(st.Id);   // Staff F2 (run 310): he's yours now, not a target
         SaveNow();
         return $"{st.Name} has joined: ${a.Wage / 1e6:F2}M a year for {a.Years} years.";
     }
@@ -166,6 +167,18 @@ public sealed partial class GameSession
     }
 
     public Delegation Delegated => League.Delegation;
+
+    /// <summary>Staff F2 (run 310): is he on your staff shortlist?</summary>
+    public bool IsShortlisted(Staff st) => League.StaffShortlist.Contains(st.Id);
+
+    /// <summary>Staff F2 (run 310): star or unstar a staff candidate; returns whether he's now on the shortlist. Saves.</summary>
+    public bool ToggleShortlist(Staff st)
+    {
+        bool on = !League.StaffShortlist.Remove(st.Id);
+        if (on) League.StaffShortlist.Add(st.Id);
+        SaveNow();
+        return on;
+    }
 
     /// <summary>The development coach's weekly plan: focus each young player on his weakest area for his position, ease off when injuries pile up.</summary>
     internal void DelegatedTraining()
