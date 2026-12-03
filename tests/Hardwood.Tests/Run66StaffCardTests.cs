@@ -35,10 +35,10 @@ public class Run66StaffCardTests
 
         var mine = new Staff { Id = 8, FirstName = "Bo", LastName = "Hart", Role = StaffRole.Physio, Medical = 12 };
         var up = StaffViewModel.CompareWith(mine, st);
-        Assert.Equal("+4 on Hart", up.Text); Assert.Same(StandingRow.PlayoffBrush, up.Brush);
-        Assert.Equal("-4 on Lee", StaffViewModel.CompareWith(st, mine).Text);
-        Assert.StartsWith("Level with", StaffViewModel.CompareWith(st, st).Text);
-        Assert.Equal("Fills a vacancy", StaffViewModel.CompareWith(null, st).Text);
+        Assert.Equal("+4", up.Text); Assert.Contains("Bo Hart", up.Tip); Assert.Same(StandingRow.PlayoffBrush, up.Brush);
+        Assert.Equal("-4", StaffViewModel.CompareWith(st, mine).Text);   // H360 (run 312): the number alone; the name is the tip
+        Assert.Equal("Level", StaffViewModel.CompareWith(st, st).Text);
+        Assert.Equal("Vacancy", StaffViewModel.CompareWith(null, st).Text);
 
         var ours = new StaffRow { Staff = new Staff { Id = 9, FirstName = "C", LastName = "D", Role = StaffRole.Scout, ContractYears = 1, Salary = 400_000 } };
         Assert.Equal("Final year · $400K", ours.ContractChip);
@@ -113,7 +113,7 @@ public class Run66StaffCardTests
             Assert.Equal(StaffViewModel.SearchTab, st.Tab);
             Assert.True(st.RoleChips.Single(c => c.Name == "Physio").Selected);
             Assert.All(st.Market, r => Assert.Equal(StaffRole.Physio, r.Staff.Role));
-            Assert.All(st.Market, r => Assert.Equal("Fills a vacancy", r.Compare));
+            Assert.All(st.Market, r => Assert.Equal("Vacancy", r.Compare));
 
             // A role chip; a market row picks him for Interview.
             var chip = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is FilterChip { Name: "Head scout" });
