@@ -118,18 +118,38 @@
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,3" ToolTip.Tip="{Binding TimeoutTip}">
           <TextBlock Text="{Binding TimeoutButtonText}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
         </Button>
-        <ItemsControl x:Name="ShoutButtons" ItemsSource="{Binding ShoutRows}" IsVisible="{Binding ShoutsOpen}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ShoutRow">
-              <Button Classes="speed" Classes.primary="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,3,3" Padding="4,3"
-                      Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}">
-                <TextBlock Text="{Binding Label}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center"/>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Border x:Name="ActiveShoutsChip" Background="#2A3A24" BorderBrush="#7FC46A" BorderThickness="1" CornerRadius="4" Padding="6,2" IsVisible="{Binding HasActiveShouts}">
+        <!-- Run 309 (T5): the shouts under the Tactics rail's two headers, in the club's colour. -->
+        <StackPanel x:Name="ShoutGroups" Spacing="2" IsVisible="{Binding ShoutsOpen}">
+          <Border x:Name="OffenceShoutsHeader" Background="{Binding RailHeaderBrush}" CornerRadius="3" Padding="6,0" ToolTip.Tip="The OFFENCE box's levers: Pace, 3PT, Glass, Stars">
+            <TextBlock Text="OFFENCE" FontSize="10" FontWeight="Bold" Foreground="{Binding RailHeaderInk}"/>
+          </Border>
+          <ItemsControl x:Name="OffenceShouts" ItemsSource="{Binding OffenceShoutRows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShoutRow">
+                <Button Classes="speed" Classes.primary="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,3,3" Padding="4,3"
+                        Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}">
+                  <TextBlock Text="{Binding Label}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border x:Name="DefenceShoutsHeader" Background="{Binding RailHeaderBrush}" CornerRadius="3" Padding="6,0" ToolTip.Tip="The DEFENCE box's levers: Pressure, Double">
+            <TextBlock Text="DEFENCE" FontSize="10" FontWeight="Bold" Foreground="{Binding RailHeaderInk}"/>
+          </Border>
+          <ItemsControl x:Name="DefenceShouts" ItemsSource="{Binding DefenceShoutRows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShoutRow">
+                <Button Classes="speed" Classes.primary="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,3,3" Padding="4,3"
+                        Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}">
+                  <TextBlock Text="{Binding Label}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Border x:Name="ActiveShoutsChip" Background="#2A3A24" BorderBrush="#7FC46A" BorderThickness="1" CornerRadius="4" Padding="6,2" IsVisible="{Binding HasActiveShouts}" ToolTip.Tip="{Binding ActiveShoutsTip}">
           <TextBlock Text="{Binding ActiveShoutsLine}" FontSize="11" Foreground="#CFEFC4" TextWrapping="Wrap"/>
         </Border>
         <Border x:Name="SubChipBorder" Background="#3A2A12" BorderBrush="#F0A33A" BorderThickness="1" CornerRadius="4" Padding="6,2" IsVisible="{Binding HasSubChip}">
@@ -352,27 +372,69 @@
         </ScrollViewer>
       </TabItem>
       <TabItem Header="Tactics">
-        <ScrollViewer>
-        <Border Classes="panel">
-          <StackPanel Spacing="8">
-            <TextBlock Text="Tactics (live)" FontWeight="SemiBold"/>
-            <TextBlock Text="Offense" Classes="muted" FontSize="11.5"/>
-            <ComboBox ItemsSource="{Binding SystemChoices}" SelectedItem="{Binding OffenseChoice}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Text="Defense" Classes="muted" FontSize="11.5"/>
-            <ComboBox ItemsSource="{Binding SchemeChoices}" SelectedItem="{Binding DefenseChoice}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
-            <CheckBox Content="Double their best scorer" IsChecked="{Binding DoubleStar}"/>
-            <CheckBox Content="Press full court" IsChecked="{Binding FullCourtPress}" IsVisible="{Binding IsCollegeGame}"/>
-            <TextBlock Text="Pace" Classes="muted" FontSize="11.5"/><Slider Minimum="88" Maximum="110" Value="{Binding Pace}"/>
-            <TextBlock Text="Three-point emphasis" Classes="muted" FontSize="11.5"/><Slider Minimum="0" Maximum="100" Value="{Binding ThreeEmphasis}"/>
-            <TextBlock Text="Offensive glass" Classes="muted" FontSize="11.5"/><Slider Minimum="0" Maximum="100" Value="{Binding CrashGlass}"/>
-            <TextBlock Text="Defensive aggression" Classes="muted" FontSize="11.5"/><Slider Minimum="0" Maximum="100" Value="{Binding Aggression}"/>
-            <TextBlock Text="Star usage" Classes="muted" FontSize="11.5"/><Slider Minimum="0" Maximum="100" Value="{Binding StarUsage}"/>
-          </StackPanel>
-        </Border>
+        <!-- Run 309 (T5): the Tactics rail's OFFENCE and DEFENCE boxes, live; each "› Change" opens that box's controls. -->
+        <ScrollViewer x:Name="LiveTactics">
+        <StackPanel Spacing="8">
+          <Border x:Name="LiveOffenceBox" Classes="panel" Padding="0">
+            <StackPanel>
+              <Border Background="{Binding RailHeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
+                <TextBlock Text="OFFENCE" Foreground="{Binding RailHeaderInk}" FontWeight="Bold" FontSize="12"/>
+              </Border>
+              <StackPanel Spacing="4" Margin="12,6,12,8">
+                <TextBlock x:Name="LiveOffenceName" Text="{Binding LiveOffenceName}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <ItemsControl x:Name="LiveOffenceWords" ItemsSource="{Binding LiveOffenceWords}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TacticWord">
+                      <Grid ColumnDefinitions="64,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="LiveChangeOffence" Classes="link" Content="› Change" Command="{Binding EditLiveOffenceCommand}" HorizontalAlignment="Left"/>
+                <StackPanel x:Name="LiveOffenceEditor" Spacing="4" IsVisible="{Binding LiveOffenceOpen}">
+                  <ComboBox ItemsSource="{Binding SystemChoices}" SelectedItem="{Binding OffenseChoice}" HorizontalAlignment="Stretch" ToolTip.Tip="The offensive system">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pace" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="88" Maximum="110" Value="{Binding Pace}"/></Grid>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="3PT" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding ThreeEmphasis}"/></Grid>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Glass" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding CrashGlass}"/></Grid>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Stars" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding StarUsage}"/></Grid>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border x:Name="LiveDefenceBox" Classes="panel" Padding="0">
+            <StackPanel>
+              <Border Background="{Binding RailHeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
+                <TextBlock Text="DEFENCE" Foreground="{Binding RailHeaderInk}" FontWeight="Bold" FontSize="12"/>
+              </Border>
+              <StackPanel Spacing="4" Margin="12,6,12,8">
+                <TextBlock x:Name="LiveDefenceName" Text="{Binding LiveDefenceName}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <ItemsControl x:Name="LiveDefenceWords" ItemsSource="{Binding LiveDefenceWords}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TacticWord">
+                      <Grid ColumnDefinitions="64,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="LiveChangeDefence" Classes="link" Content="› Change" Command="{Binding EditLiveDefenceCommand}" HorizontalAlignment="Left"/>
+                <StackPanel x:Name="LiveDefenceEditor" Spacing="4" IsVisible="{Binding LiveDefenceOpen}">
+                  <ComboBox ItemsSource="{Binding SchemeChoices}" SelectedItem="{Binding DefenseChoice}" HorizontalAlignment="Stretch" ToolTip.Tip="The defensive scheme">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pressure" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}"/></Grid>
+                  <CheckBox Content="Double their best scorer" IsChecked="{Binding DoubleStar}"/>
+                  <CheckBox Content="Press full court" IsChecked="{Binding FullCourtPress}" IsVisible="{Binding IsCollegeGame}"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
         </ScrollViewer>
       </TabItem>
     </TabControl>
@@ -541,8 +603,19 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding ReadTitle}" FontWeight="Bold" Foreground="#E0A93B"/>
-                    <TextBlock Text="{Binding ReadLine}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding ReadNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ReadLineText" Text="{Binding ReadLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                    <!-- Run 309 (T5): the read as the rail's box lines; each sentence is the row's tooltip. -->
+                    <ItemsControl x:Name="ReadWordRows" ItemsSource="{Binding ReadWords}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TacticWord">
+                          <Grid ColumnDefinitions="76,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Bold" Foreground="#9AA5B4" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ReadNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" ToolTip.Tip="{Binding ReadNoteTip}"/>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
                     <Button Content="Apply the read" Command="{Binding ApplyReadCommand}" IsVisible="{Binding CanApplyRead}" Classes="primary"/>

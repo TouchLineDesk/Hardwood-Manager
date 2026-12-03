@@ -239,9 +239,13 @@ public class BugFinderTests
             if ((label switch { "Double their best scorer" => "Tactics", "Apply lineup" => "Subs", _ => null }) is { } drawerTab
                 && Find(window, drawerTab) is { } dt && !(live.DrawerOpen && live.DrawerTitle.StartsWith(drawerTab))) { Click(dt); bf.Settle(); }
             var tabs = label == "Double their best scorer" ? OpenTab(window, "Tactics") : null;
+            // Run 309 (T5): the drawer is the rail's boxes; the double is under DEFENCE's "› Change".
+            var change = tabs != null ? window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(x => x.Name == "LiveChangeDefence" && x.IsEffectivelyVisible) : null;
+            if (change != null && !live.LiveDefenceOpen) { Click(change); bf.Settle(); }
             var b = Find(window, label);
             if (tabs != null) { if (b != null) { try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); } }
                 else bf.Add("dead end", "Live game", $"no \"{label}\" box on the live game's Tactics tab");
+                if (live.LiveDefenceOpen) { live.EditLiveDefenceCommand.Execute(null); bf.Settle(); }
                 tabs.SelectedIndex = 0; bf.Settle(); continue; }
             if (b == null) { bf.Add("dead end", "Live game", $"no \"{label}\" button mid-game"); continue; }
             try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); }

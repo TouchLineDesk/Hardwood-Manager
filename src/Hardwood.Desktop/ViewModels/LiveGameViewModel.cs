@@ -252,11 +252,11 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public string PlayPauseIcon => Running ? "Pause" : "Play";
 
     // Tactics bound straight to the team: the engine reads them every possession.
-    public double Pace { get => Us.Tactic.Pace; set { Us.Tactic.Pace = value; OnPropertyChanged(); } }
-    public double ThreeEmphasis { get => Us.Tactic.ThreePointEmphasis; set { Us.Tactic.ThreePointEmphasis = (int)value; OnPropertyChanged(); } }
-    public double CrashGlass { get => Us.Tactic.CrashGlass; set { Us.Tactic.CrashGlass = (int)value; OnPropertyChanged(); } }
-    public double Aggression { get => Us.Tactic.DefensiveAggression; set { Us.Tactic.DefensiveAggression = (int)value; OnPropertyChanged(); } }
-    public double StarUsage { get => Us.Tactic.StarUsage; set { Us.Tactic.StarUsage = (int)value; OnPropertyChanged(); } }
+    public double Pace { get => Us.Tactic.Pace; set { Us.Tactic.Pace = value; OnPropertyChanged(); NotifyRail(); } }
+    public double ThreeEmphasis { get => Us.Tactic.ThreePointEmphasis; set { Us.Tactic.ThreePointEmphasis = (int)value; OnPropertyChanged(); NotifyRail(); } }
+    public double CrashGlass { get => Us.Tactic.CrashGlass; set { Us.Tactic.CrashGlass = (int)value; OnPropertyChanged(); NotifyRail(); } }
+    public double Aggression { get => Us.Tactic.DefensiveAggression; set { Us.Tactic.DefensiveAggression = (int)value; OnPropertyChanged(); NotifyRail(); } }
+    public double StarUsage { get => Us.Tactic.StarUsage; set { Us.Tactic.StarUsage = (int)value; OnPropertyChanged(); NotifyRail(); } }
     public List<SystemOption> SystemChoices { get; } = Enum.GetValues<Hardwood.Core.Model.OffensiveSystem>()
         .Select(x => new SystemOption { Name = Hardwood.Core.Model.Systems.Name(x), Description = "", Fit = 0.5, System = x }).ToList();
     /// <summary>Run 194: college games offer the college zones too; built once the session is known.</summary>
@@ -264,18 +264,18 @@ public sealed partial class LiveGameViewModel : PageViewModel
         .Select(x => new SystemOption { Name = Hardwood.Core.Model.Systems.Name(x), Description = "", Fit = 0.5, Scheme = x }).ToList();
     private List<SystemOption>? _schemeChoices;
     public bool IsCollegeGame => CollegeGameNow;
-    public bool FullCourtPress { get => Us.Tactic.FullCourtPress; set { Us.Tactic.FullCourtPress = value; OnPropertyChanged(); } }
+    public bool FullCourtPress { get => Us.Tactic.FullCourtPress; set { Us.Tactic.FullCourtPress = value; OnPropertyChanged(); NotifyRail(); } }
     public SystemOption? OffenseChoice
     {
         get => SystemChoices.FirstOrDefault(o => o.System == Us.Tactic.System);
-        set { if (value?.System is { } x) { Us.Tactic.System = x; OnPropertyChanged(); } }
+        set { if (value?.System is { } x) { Us.Tactic.System = x; OnPropertyChanged(); NotifyRail(); } }
     }
     public SystemOption? DefenseChoice
     {
         get => SchemeChoices.FirstOrDefault(o => o.Scheme == Us.Tactic.Scheme);
-        set { if (value?.Scheme is { } x) { Us.Tactic.Scheme = x; OnPropertyChanged(); } }
+        set { if (value?.Scheme is { } x) { Us.Tactic.Scheme = x; OnPropertyChanged(); NotifyRail(); } }
     }
-    public bool DoubleStar { get => Us.Tactic.DoubleStar; set { Us.Tactic.DoubleStar = value; OnPropertyChanged(); } }
+    public bool DoubleStar { get => Us.Tactic.DoubleStar; set { Us.Tactic.DoubleStar = value; OnPropertyChanged(); NotifyRail(); } }
 
 
     public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played) : base(shell)
@@ -522,27 +522,43 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnHasReadSuggestionChanged(bool value) => OnPropertyChanged(nameof(CanApplyRead));
     partial void OnReadAppliedChanged(bool value) => OnPropertyChanged(nameof(CanApplyRead));
 
+    /// <summary>Run 309 (T5): the read as the rail's two boxes ("OFFENCE  Motion → Pace and space"); its sentences in tooltips.</summary>
+    [ObservableProperty] private IReadOnlyList<TacticWord> _readWords = Array.Empty<TacticWord>();
+    [ObservableProperty] private string _readNoteTip = "";
+
+    private static string R(OffensiveSystem x) => Hardwood.Core.Presentation.RailWords.Name(x);
+    private static string R(DefensiveScheme x) => Hardwood.Core.Presentation.RailWords.Name(x);
+
     private void UpdateRead()
     {
         HasReadSuggestion = ReadSuggestion != null || ReadApplied;
-        if (!HasReadSuggestion) return;
+        if (!HasReadSuggestion) { ReadWords = Array.Empty<TacticWord>(); return; }
         var t = Them.Tactic;
+        var ink = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E0A93B"));
+        ReadLine = $"{Them.Abbreviation} run {R(t.System)} · {R(t.Scheme)}";
         if (ReadApplied && _applied is { } a)
         {
             ReadTitle = "Assistant's read: applied";
-            ReadLine = $"You switched to {N(a.System)} and {D(a.Scheme)} against their {N(t.System)} and {D(t.Scheme)}.";
-            ReadNote = _beforeRead is { } b
-                ? $"For the second half only: after the game your tactics go back to {N(b.System)} and {D(b.Scheme)}."
+            ReadWords = new[]
+            {
+                new TacticWord("OFFENCE", R(a.System), $"You switched to {N(a.System)} against their {D(t.Scheme)}.", ink),
+                new TacticWord("DEFENCE", R(a.Scheme), $"You switched to {D(a.Scheme)} against their {N(t.System)}.", ink),
+            };
+            ReadNote = _beforeRead is { } b ? $"Second half only · then {R(b.System)} · {R(b.Scheme)}" : "Second half only";
+            ReadNoteTip = _beforeRead is { } b2
+                ? $"For the second half only: after the game your tactics go back to {N(b2.System)} and {D(b2.Scheme)}."
                 : "For the second half only.";
             return;
         }
         var (cs, cd) = ReadSuggestion!.Value;
-        var changes = new List<string>();
-        if (cs != Us.Tactic.System) changes.Add($"run {N(cs)}");
-        if (cd != Us.Tactic.Scheme) changes.Add($"play {D(cd)}");
+        var words = new List<TacticWord>();
+        if (cs != Us.Tactic.System) words.Add(new TacticWord("OFFENCE", $"{R(Us.Tactic.System)} → {R(cs)}", $"Our players suit {N(cs)} against their {D(t.Scheme)}.", ink));
+        if (cd != Us.Tactic.Scheme) words.Add(new TacticWord("DEFENCE", $"{R(Us.Tactic.Scheme)} → {R(cd)}", $"Our players suit {D(cd)} against their {N(t.System)}.", ink));
+        ReadWords = words;
         ReadTitle = "Assistant's halftime read";
-        ReadLine = $"{Them.Abbreviation} are running {N(t.System)} and {D(t.Scheme)}. Our players suit the counter: {string.Join(" and ", changes)}.";
-        ReadNote = Us.Tactic.HalftimeAdjust && !Us.Tactic.Auto
+        bool auto = Us.Tactic.HalftimeAdjust && !Us.Tactic.Auto;
+        ReadNote = auto ? "Second half only · applied on Continue" : "Second half only";
+        ReadNoteTip = auto
             ? "On Continue this is applied for you (Tactics: halftime read on). Watching live, it's your call. Second half only."
             : "Second half only: your Tactics page keeps your own plan.";
     }
@@ -558,10 +574,10 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Us.Tactic.System = s.System; Us.Tactic.Scheme = s.Scheme;
         _applied = s;
         ReadApplied = true;
-        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice));
+        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
         UpdateRead();
         // The chip strip's read is the same; no need to rebuild it.
-        Status = $"Second half: {N(s.System)} and {D(s.Scheme)}. Press Play to go on.";
+        Status = $"Second half: OFFENCE {R(s.System)} · DEFENCE {R(s.Scheme)}. Press Play to go on.";
     }
 
     /// <summary>Take the read back off and return to your own plan.</summary>
@@ -570,7 +586,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         if (!ReadApplied) return;
         RestoreRead();
-        Status = $"Back to your plan: {N(Us.Tactic.System)} and {D(Us.Tactic.Scheme)}.";
+        Status = $"Back to your plan: OFFENCE {R(Us.Tactic.System)} · DEFENCE {R(Us.Tactic.Scheme)}.";
     }
 
     /// <summary>
@@ -583,7 +599,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (Us.Tactic.System == a.System) Us.Tactic.System = b.System;
         if (Us.Tactic.Scheme == a.Scheme) Us.Tactic.Scheme = b.Scheme;
         ReadApplied = false; _beforeRead = null; _applied = null;
-        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice));
+        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
         UpdateRead();
     }
     /// <summary>H121 (run 228): the scoreboard's period line says what its numbers are: "By quarter: SAS 28 31 · SEA 25 30"

@@ -180,16 +180,15 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private double _starUsage;
     public string PaceText => Hardwood.Core.Engine.Tactics.PaceShift(Tac.System) is var shift && shift != 0
         ? $"{Pace:0} possessions / 48 ({shift:+0.#;-0.#} from the system)" : $"{Pace:0} possessions / 48";
-    public string ThreeText => Describe(ThreeEmphasis, "Inside-out", "Balanced", "Let it fly");
-    public string CrashText => Describe(CrashGlass, "Get back", "Balanced", "Crash the glass");
-    public string AggressionText => Describe(Aggression, "Contain", "Balanced", "Gamble");
-    public string StarText2 => Describe(StarUsage, "Share the ball", "Balanced", "Feed the stars");
+    public string ThreeText => Hardwood.Core.Presentation.RailWords.Threes(ThreeEmphasis);   // run 309 (T5): one vocabulary
+    public string CrashText => Hardwood.Core.Presentation.RailWords.Glass(CrashGlass);
+    public string AggressionText => Hardwood.Core.Presentation.RailWords.Pressure(Aggression);
+    public string StarText2 => Hardwood.Core.Presentation.RailWords.Stars(StarUsage);
     partial void OnPaceChanged(double value) { OnPropertyChanged(nameof(PaceText)); OnPropertyChanged(nameof(PaceWord)); OnPropertyChanged(nameof(PaceNumber)); OnPropertyChanged(nameof(PaceValue)); ApplySliders(); }
     partial void OnThreeEmphasisChanged(double value) { OnPropertyChanged(nameof(ThreeText)); OnPropertyChanged(nameof(ThreeNumber)); ApplySliders(); }
     partial void OnCrashGlassChanged(double value) { OnPropertyChanged(nameof(CrashText)); OnPropertyChanged(nameof(CrashNumber)); ApplySliders(); }
     partial void OnAggressionChanged(double value) { OnPropertyChanged(nameof(AggressionText)); OnPropertyChanged(nameof(AggressionNumber)); ApplySliders(); }
     partial void OnStarUsageChanged(double value) { OnPropertyChanged(nameof(StarText2)); OnPropertyChanged(nameof(StarNumber)); ApplySliders(); }
-    private static string Describe(double v, string low, string mid, string high) => v < 35 ? low : v > 65 ? high : mid;
 
     public ObservableCollection<RoleRow> RoleRows { get; } = new();
 
@@ -316,7 +315,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     partial void OnBoardNoteChanged(string value) => OnPropertyChanged(nameof(HasBoardNote));
     [ObservableProperty] private Avalonia.Media.IBrush _ourAttackBrush = Avalonia.Media.Brushes.Gray;
     [ObservableProperty] private Avalonia.Media.IBrush _theirAttackBrush = Avalonia.Media.Brushes.Gray;
-    public string PaceWord => Pace < 95 ? "Slow" : Pace > 103 ? "Fast" : "Normal";
+    public string PaceWord => Hardwood.Core.Presentation.RailWords.Pace(Pace);
     public string PaceNumber => $"{Pace:0} poss.";
     /// <summary>Run 306 review: the editors show each slider's number beside its word.</summary>
     public string PaceValue => $"{Pace:0}";
@@ -554,12 +553,9 @@ public sealed partial class TacticsViewModel : PageViewModel
             new TacticWord("Glass", CrashText, lines[2], text),
             new TacticWord("Stars", StarText2, lines[4], text),
         };
-        var dw = new List<TacticWord> { new("Pressure", AggressionText, lines[3], text) };
-        var stopper = t.StarStopperId is { } sid ? Session.HumanTeam.Roster.FirstOrDefault(p => p.Id == sid) : null;
-        dw.Add(new TacticWord("Stopper", stopper?.LastName ?? "None", stopper == null ? "Normal matchups: nobody is assigned to their best scorer." : $"{stopper.Name} guards their best scorer.", text));
-        if (t.DoubleStar) dw.Add(new TacticWord("Double", "On", "Their best scorer is double-teamed: he shoots less and worse; his teammates get open looks.", text));
-        if (College) dw.Add(new TacticWord("Press", t.FullCourtPress ? "On" : "Off", "Full-court press after every basket: more turnovers and a faster game, but a broken press gives up layups and tires your players. " + PressFitText, text));
-        DefenceWords = dw;
+        // Run 309 review: the DEFENCE words come from the same place as the live game's.
+        DefenceWords = Hardwood.Core.Presentation.RailWords.Defence(t, Session.HumanTeam.Roster, College, PressFitText)
+            .Select(x => new TacticWord(x.Label, x.Value, x.Tip, text)).ToList();
 
         var pw = new List<TacticWord>();
         var next = Session.NextMyGame;

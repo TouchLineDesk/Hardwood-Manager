@@ -138,7 +138,12 @@ public class Run158LiveCourtTests
                 page.OpenDrawerCommand.Execute("3"); Settle();
                 Assert.Contains(view.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Apply lineup" && b.IsEffectivelyVisible);
                 page.OpenDrawerCommand.Execute("2"); Settle();
+                // Run 309 (T5): the drawer is the rail's boxes; the double is one "› Change" away under DEFENCE.
+                var change = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LiveChangeDefence");
+                Assert.True(change.IsEffectivelyVisible);
+                change.Command!.Execute(null); Settle();
                 Assert.Contains(view.GetVisualDescendants().OfType<CheckBox>(), b => b.Content as string == "Double their best scorer" && b.IsEffectivelyVisible);
+                page.EditLiveDefenceCommand.Execute(null); Settle();
                 Assert.Contains(tabs.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Box score" && b.IsEffectivelyVisible);
                 // Pressing the open drawer's tab again closes it, and the court takes the room back.
                 double open = MatchCourt.Fit(court.Bounds.Size, court.Reserve).Scale;
