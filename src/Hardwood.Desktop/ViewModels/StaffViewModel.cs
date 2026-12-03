@@ -254,6 +254,15 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Run 286: outside the NBA and college, what training does and doesn't change here (empty where it all counts).</summary>
     public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. Intensity still changes the injury risk.";
     public bool HasTrainingNote => TrainingNote.Length > 0;
+    /// <summary>Run 313: the note is an amber pill ("Growth: league standard"); its sentence is the tooltip.</summary>
+    public string TrainingNotePill => StaffTrainsHere ? "" : "Growth: league standard · intensity: injuries only";
+    /// <summary>Run 313: the intensity panel shows the word ("Light", "Normal", "Hard"); what it does is the tooltip.</summary>
+    public string IntensityWord => $"{(int)Intensity} · {IntensityText.Split(':')[0]}";
+    public string IntensityTip => $"{IntensityText}. {IntensityHelp}";
+    partial void OnIntensityTextChanged(string value) { OnPropertyChanged(nameof(IntensityWord)); OnPropertyChanged(nameof(IntensityTip)); }
+    /// <summary>Run 313: the Individual tab's explanation, one point per line behind its "?".</summary>
+    public string[] FocusHelpLines => FocusHelp.Split(new[] { ". ", "; " }, StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => x.TrimEnd('.') + ".").ToArray();
     /// <summary>Review (run 286): the Training tab's own words follow where training counts.</summary>
     public string IntensityHelp => StaffTrainsHere ? "Harder training grows players faster and wears them down; your strength coach decides how much it costs."
         : "Harder training wears players down; your strength coach decides how much it costs. In this league it doesn't change growth.";
@@ -292,6 +301,7 @@ public sealed partial class StaffViewModel : PageViewModel
     partial void OnRoleFilterChanged(string value) => FillMarket();
     partial void OnIntensityChanged(double value)
     {
+        OnPropertyChanged(nameof(IntensityWord));   // run 313
         if (_loading || !Session.Employed) return;   // H52 (run 84)
         Session.HumanTeam.Training.SetIntensity((int)value);   // run 287 (S2): the calendar goes back to the ready week
         IntensityText = Describe((int)value);
@@ -337,12 +347,15 @@ public sealed partial class StaffViewModel : PageViewModel
         {
             s.InCollege
                 // CP2 (run 131): in college the program's standing counts too, and growth is against an average program.
-                ? new("Your program adds", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the roster this summer: your staff, facility and Development rating, against an average program", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "")
-                : StaffTrainsHere ? new("Your staff add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the squad this summer, against average training", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "")
+                ? new("Your program adds", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "this summer", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "",
+                    "Across the roster this summer: your staff, facility and Development rating, against an average program.")
+                : StaffTrainsHere ? new("Your staff add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "this summer", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "",
+                    "Across the squad this summer, against average training.")
                 // Run 286: outside the NBA only the practice facility moves growth (the league standard is 10).
-                : new("Facilities add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "across the squad this summer: this league trains at its standard plus facilities", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : ""),
-            new("Biggest riser", riser is { } r && r.c >= 0.5 ? $"{r.c:+0} CA" : "None", riser is { } rr ? rr.p.Name : "", riser is { } r2 && r2.c >= 3 ? "good" : ""),
-            new("Growing", growing.ToString(), "players heading up at their minutes", "info"),
+                : new("Facilities add", $"{Math.Round(staffTotal, 1) + 0.0:+0.0;-0.0} CA", "this summer", staffTotal >= 1 ? "good" : staffTotal < 0 ? "bad" : "",
+                    "Across the squad this summer: this league trains at its standard plus facilities."),
+            new("Biggest riser", riser is { } r && r.c >= 0.5 ? $"{r.c:+0} CA" : "None", riser is { } rr ? rr.p.Name : "", riser is { } r2 && r2.c >= 3 ? "good" : "", "The player heading furthest up this summer at his minutes (before luck)."),
+            new("Growing", growing.ToString(), "players", "info", "Players heading up at their minutes."),
         };
         DelegateTraining = s.Delegated.Training; DelegateRecruiting = s.Delegated.Recruiting; DelegateTactics = team.Tactic.Auto; DelegateMedia = s.Delegated.Media;
         DelegateSignings = s.Delegated.Signings; DelegateStaffHiring = s.Delegated.StaffHiring;
@@ -362,6 +375,7 @@ public sealed partial class StaffViewModel : PageViewModel
         FillOverview();
         FillWeek();
         OnPropertyChanged(nameof(TrainingNote)); OnPropertyChanged(nameof(HasTrainingNote)); OnPropertyChanged(nameof(IntensityHelp)); OnPropertyChanged(nameof(FocusHelp));
+        OnPropertyChanged(nameof(TrainingNotePill)); OnPropertyChanged(nameof(IntensityTip)); OnPropertyChanged(nameof(FocusHelpLines));
         _loading = false;
     }
 

@@ -33,8 +33,16 @@ public sealed record WeekDay(string Name, string Date, string Load, IBrush LoadB
     public double BarWidth => Math.Round(Math.Clamp(Bar, 0, 1) * 76, 1);
 }
 
-/// <summary>Run 288 (S3): one line of the picked session's card (what it trains, its load, growth, injury risk, happiness).</summary>
-public sealed record CardLine(string Label, string Text);
+/// <summary>Run 288 (S3): one line of the picked session's card (what it trains, its load, growth, injury risk, happiness).
+/// Run 313 (Danny's `danny-staff-keep-going-dec3`): the card shows <paramref name="Short"/> (a number or a word); the full
+/// sentence (<paramref name="Text"/>) is its tooltip.</summary>
+public sealed record CardLine(string Label, string Text, string Short = "")
+{
+    public string Shown => Short.Length > 0 ? Short : Text;
+}
+
+/// <summary>Run 313: a pill on the Calendar's strip (load, intensity, whose week, happiness, lean); its sentence is the tooltip.</summary>
+public sealed record WeekPill(string Text, IBrush Brush, string Tip, string Name = "");
 
 public sealed partial class StaffViewModel
 {
@@ -53,8 +61,9 @@ public sealed partial class StaffViewModel
         Picked = i.Session == PracticeSession.Shooting,
     }).ToList();
     [ObservableProperty] private SessionChoice? _brush;
-    /// <summary>Bug finder (run 287): a palette press must show something: the line names the picked session.</summary>
-    public string BrushLine => Brush is { } b ? $"Picked: {b.Name} ({PracticeWeek.Of(b.Session).Kind.ToLowerInvariant()}, load {PracticeWeek.Of(b.Session).Load:0.#}). Click a slot to put it there." : "";
+    /// <summary>Bug finder (run 287): a palette press must show something: the line names the picked session.
+    /// Run 313: a short line; "click a slot" is its tooltip and the Calendar's "?".</summary>
+    public string BrushLine => Brush is { } b ? $"Picked: {b.Name} · {PracticeWeek.Of(b.Session).Kind.ToLowerInvariant()} · load {PracticeWeek.Of(b.Session).Load:0.#} › click a slot" : "";
     partial void OnBrushChanged(SessionChoice? value) { OnPropertyChanged(nameof(BrushLine)); FillCard(); }
 
     // --- Run 288 (S3): the session card, FM21's session impacts in basketball words. Every number is read from the formulas
@@ -88,47 +97,78 @@ public sealed partial class StaffViewModel
                 PracticeSession.Recovery => "Nothing: treatment and the pool.",
                 PracticeSession.Scrimmage => "Everything at game speed (no one area, so it never tilts the week).",
                 _ => info.Trains is { } g ? char.ToUpperInvariant(AreaName(g)[0]) + AreaName(g)[1..] + "." : "—",
-            } + (info.Trains != null && (!StaffTrainsHere || Session.InCollege) ? " (In this league what a player works on doesn't steer his growth.)" : "")),
+            } + (info.Trains != null && (!StaffTrainsHere || Session.InCollege) ? " (In this league what a player works on doesn't steer his growth.)" : ""),
+            // Run 313: the card's words are short; the sentence above is the tooltip.
+            info.Session switch
+            {
+                PracticeSession.Off => "Rest",
+                PracticeSession.Recovery => "Recovery",
+                PracticeSession.Scrimmage => "Everything",
+                _ => info.Trains is { } g2 ? ShortArea(g2) : "—",
+            } + (info.Trains != null && (!StaffTrainsHere || Session.InCollege) ? " · no growth effect" : "")),
             new("Load", info.Load <= 0 ? "None. It adds nothing to the week's intensity."
-                : $"{info.Load:0.#} of the week's {PracticeWeek.FullLoad:0}: put in place of a rest slot it adds about {info.Load / PracticeWeek.FullLoad * 100:0} to the intensity (in place of another session, the difference in load)."),
+                : $"{info.Load:0.#} of the week's {PracticeWeek.FullLoad:0}: put in place of a rest slot it adds about {info.Load / PracticeWeek.FullLoad * 100:0} to the intensity (in place of another session, the difference in load).",
+                info.Load <= 0 ? "None" : $"{info.Load:0.#} / {PracticeWeek.FullLoad:0} · +{info.Load / PracticeWeek.FullLoad * 100:0} intensity"),
         };
         if (info.Load > 0 && with == now)
         {
             // Run 288: at the top of the scale another session adds nothing the game reads (the intensity caps at 100).
-            lines.Add(new("Growth", StaffTrainsHere ? "No more: your week is already at intensity 100, the most the game reads." : "None here: this league grows players at its standard."));
-            lines.Add(new("Injury risk", "No more: your week is already at intensity 100, so the risk is already at its highest."));
+            lines.Add(new("Growth", StaffTrainsHere ? "No more: your week is already at intensity 100, the most the game reads." : "None here: this league grows players at its standard.",
+                StaffTrainsHere ? "Maxed (intensity 100)" : "League standard"));
+            lines.Add(new("Injury risk", "No more: your week is already at intensity 100, so the risk is already at its highest.", "Maxed (intensity 100)"));
         }
         else if (info.Load > 0)
         {
             // Review (run 288): growth reads training quality clamped to 1–20, so the card shows what survives the clamp.
             double q = StaffEffects.TrainingQuality(team), gain = Math.Min(20, q + StaffEffects.IntensityQuality(with) - StaffEffects.IntensityQuality(now)) - Math.Min(20, q);
             if (StaffTrainsHere && gain <= 0.005)
-                lines.Add(new("Growth", $"No more: your training quality ({q:0.0}) is already at 20, the most the game reads."));
+                lines.Add(new("Growth", $"No more: your training quality ({q:0.0}) is already at 20, the most the game reads.", "Maxed (quality 20)"));
             else if (StaffTrainsHere)
-                lines.Add(new("Growth", $"+{gain:0.00} training quality in place of a rest slot (your training quality is {q:0.0} now)."));
+                lines.Add(new("Growth", $"+{gain:0.00} training quality in place of a rest slot (your training quality is {q:0.0} now).", $"+{gain:0.00} quality"));
             else
-                lines.Add(new("Growth", "None here: this league grows players at its standard."));
+                lines.Add(new("Growth", "None here: this league grows players at its standard.", "League standard"));
             double risk = StaffEffects.IntensityRisk(with) / StaffEffects.IntensityRisk(now) - 1;
-            lines.Add(new("Injury risk", $"+{risk * 100:0.0}% on your injury risk in place of a rest slot (intensity {now} → {with}); your strength coach sets the base."));
+            lines.Add(new("Injury risk", $"+{risk * 100:0.0}% on your injury risk in place of a rest slot (intensity {now} → {with}); your strength coach sets the base.",
+                $"+{risk * 100:0.0}%"));
         }
-        else lines.Add(new("Injury risk", "None: no load."));
+        else lines.Add(new("Injury risk", "None: no load.", "None"));
         lines.Add(new("Happiness", info.Load >= PracticeWeek.LoadedSession
             ? $"A loaded session: three in one day make a hard day, {PracticeWeek.HardDayCost:0.#} off each player's morale target (a week you set)."
             : info.Load <= 0 ? $"A whole day with no load wins back {PracticeWeek.DayOffBack:0} of what hard days cost."
-            : "Light: it never makes a hard day."));
+            : "Light: it never makes a hard day.",
+            info.Load >= PracticeWeek.LoadedSession ? $"Loaded · 3 in a day: −{PracticeWeek.HardDayCost:0.#}"
+            : info.Load <= 0 ? $"Day off: +{PracticeWeek.DayOffBack:0}" : "Light · no cost"));
         CardLines = lines;
     }
     [ObservableProperty] private string _weekSummary = "";
     [ObservableProperty] private string _weekTilt = "";
     [ObservableProperty] private bool _weekIsYours;
 
-    public string WeekHelp => "Pick a session, then click a slot to put it there. Your week repeats every week; this week's games, "
-        + "the travel day before a road game and the recovery morning after a game are drawn over it. The week's load is the "
-        + "training intensity the game reads" + (StaffTrainsHere ? ", so it moves growth and injuries exactly as the slider does." : ": in this league it changes injuries, not growth.");
+    public string WeekHelp => string.Join(" ", WeekHelpLines);
+
+    /// <summary>Run 313: the Calendar's explanation lives behind its "?" (it was a paragraph under the title).</summary>
+    public string[] WeekHelpLines => new[]
+    {
+        "Pick a session, then click a slot to put it there.",
+        "Your week repeats every week; this week's games, the travel day before a road game and the recovery morning after a game are drawn over it.",
+        "The week's load is the training intensity the game reads" + (StaffTrainsHere ? ", so it moves growth and injuries exactly as the slider does." : ": in this league it changes injuries, not growth."),
+        $"Three loaded sessions in one day make a hard day: {PracticeWeek.HardDayCost:0.#} off each player's morale target in a week you set. A whole day off wins back {PracticeWeek.DayOffBack:0}.",
+        "The ready week (from the intensity slider) costs no happiness.",
+    };
+
+    /// <summary>Run 313: the strip over the calendar: load, intensity, whose week, happiness and the week's lean, as pills.</summary>
+    [ObservableProperty] private List<WeekPill> _weekPills = new();
 
     /// <summary>Review (run 287): the focus table says "Balanced" for players your week tilts, so its help names the lean.</summary>
     private string WeekLeanNote => Session.HumanTeam.Training is { Week: not null } plan && PracticeWeek.Tilt(plan.Sessions()) is { } t
         ? $" Players on Balanced follow your week's lean: {AreaName(t)}." : "";
+
+    /// <summary>Run 313: the area as one or two words for pills ("Shooting", "Ball skills").</summary>
+    private static string ShortArea(AttrGroup g) => g switch
+    {
+        AttrGroup.Shooting => "Shooting", AttrGroup.Playmaking => "Ball skills", AttrGroup.Defense => "Defence",
+        AttrGroup.Mental => "Reads", _ => "Conditioning",
+    };
 
     private static string AreaName(AttrGroup g) => g switch
     {
@@ -252,7 +292,29 @@ public sealed partial class StaffViewModel
             ? (tilt is { } t0 ? $"Your week leans toward {AreaName(t0)}, but in this league what a player works on doesn't change his growth." : "")
             : tilt is { } t ? $"Your week leans toward {AreaName(t)}: players left on Balanced work on {AreaName(t)} this summer (a focus you set below still wins)."
             : "A balanced week: players left on Balanced spread their work (at least 40% of the load on one area tilts them).";
-        OnPropertyChanged(nameof(WeekHelp)); OnPropertyChanged(nameof(FocusHelp));
+        WeekPills = BuildWeekPills(plan, total, hard, cost, tilt);
+        OnPropertyChanged(nameof(WeekHelp)); OnPropertyChanged(nameof(WeekHelpLines)); OnPropertyChanged(nameof(FocusHelp)); OnPropertyChanged(nameof(FocusHelpLines));
         FillCoaches();   // Staff F4 (run 312): the units' workloads follow the week
+    }
+
+    private static readonly IBrush PillGood = new SolidColorBrush(Color.Parse("#2E8B57")), PillWarn = new SolidColorBrush(Color.Parse("#B7791F")),
+        PillBad = new SolidColorBrush(Color.Parse("#C0392B")), PillPlain = new SolidColorBrush(Color.Parse("#3A4654"));
+
+    private List<WeekPill> BuildWeekPills(TrainingPlan plan, double total, int hard, double cost, AttrGroup? tilt)
+    {
+        int i = plan.Intensity;
+        if (plan.Week == null) cost = 0;   // the ready week costs no happiness (its hard days included)
+        var pills = new List<WeekPill>
+        {
+            new($"Load {total:0.#} / {PracticeWeek.FullLoad:0}", new SolidColorBrush(Accent), WeekSummary, "Load"),
+            new($"Intensity {i} · {Describe(i).Split(':')[0]}", i > 70 ? PillWarn : i < 30 ? PillPlain : PillGood, $"{Describe(i)}. {IntensityHelp}", "Intensity"),
+            new(plan.Week == null ? "Ready week" : "Your week", PillPlain,
+                plan.Week == null ? "The ready week for this intensity: move the slider or paint a slot to make it yours." : "A week you set: \"Use the ready week\" goes back.", "Whose"),
+            new(cost > -0.5 ? (hard > 0 && plan.Week != null ? $"Happiness 0 · {hard} hard" : "Happiness 0") : $"Happiness −{-cost:0.#} · {hard} hard",
+                cost > -0.5 ? PillGood : PillBad, WeekMorale, "Happiness"),
+        };
+        if (WeekTilt.Length > 0)
+            pills.Add(new(tilt is { } t ? $"Lean: {ShortArea(t)}" : "Lean: balanced", PillPlain, WeekTilt, "Lean"));
+        return pills;
     }
 }
