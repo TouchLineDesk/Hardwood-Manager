@@ -63,7 +63,8 @@ public class Run312CoachesTests
         t.Staff.RemoveAll(x => x.Role == StaffRole.DevelopmentCoach);
         var after = TrainingUnits.For(t, you, you.Name, week).Single(c => c.Unit == TrainingUnits.Unit.Shooting);
         Assert.True(after.Lead!.IsYou);
-        Assert.Equal(3.5, after.Stars);                          // 14 / 4 = 3.5
+        Assert.Equal(2.0, after.Stars);                          // review: the empty post counts 0: (0 + 14) / 2 = 7 → 1.75 → 2
+        Assert.True(after.Stars < shooting.Stars);               // firing a coach never raises the stars
     }
 
     [Fact]

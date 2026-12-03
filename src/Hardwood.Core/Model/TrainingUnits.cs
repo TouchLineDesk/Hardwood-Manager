@@ -68,7 +68,8 @@ public static class TrainingUnits
             var u = Units[i];
             var working = coaches.Where(c => !c.Vacant).ToList();
             var lead = working.FirstOrDefault();   // the first working coach: the specialist (you in team play), else whoever is left
-            double stars = working.Count == 0 ? 0 : Math.Round(working.Average(c => c.Rating) / 4.0 * 2, MidpointRounding.AwayFromZero) / 2;
+            // Review (run 312): an empty post counts 0 in the average, so firing a coach never raises a unit's stars.
+            double stars = working.Count == 0 ? 0 : Math.Round(coaches.Average(c => c.Vacant ? 0 : c.Rating) / 4.0 * 2, MidpointRounding.AwayFromZero) / 2;
             double leadLoad = lead == null ? 0 : loadOf.GetValueOrDefault(Key(lead));
             cards.Add(new Card(u.U, u.Name, u.WorksOn, u.Sessions, coaches, lead, Math.Clamp(stars, 0, 5), count + (u.U == Unit.Medical ? injured : 0), load,
                 lead == null ? "None" : WorkloadWord(leadLoad), leadLoad));

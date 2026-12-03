@@ -36,9 +36,9 @@ public sealed partial class StaffViewModel
     public static readonly string[] CoachesHelp =
     {
         "Each card is a part of your practice week and the coaches who run it: you, and the staff post that teaches it.",
-        "Stars: the unit's coaches' ratings for that work (out of 20, four points a star). An empty post counts nothing.",
-        $"Workload: the load of the sessions a coach runs this week, shared with the other coach in the unit. Light under {TrainingUnits.AverageLoad:0}, Heavy from {TrainingUnits.HeavyLoad:0}.",
-        "The game reads one training quality for every area (your development coach 70%, your assistant 30%, plus intensity, your Development rating and the practice facility): the cards show who teaches what, not separate growth rates. Workload changes nothing.",
+        "Stars: the average of the unit's coaches' ratings for that work (out of 20, four points a star). An empty post counts 0.",
+        $"Workload: the load of the sessions a coach runs this week, shared with the other coach in the unit; the physio's also counts one per injured player. Light under {TrainingUnits.AverageLoad:0}, Heavy from {TrainingUnits.HeavyLoad:0}.",
+        "In the NBA and college the game reads one training quality for every area (your development coach 70%, your assistant 30%, plus intensity, your Development rating and the practice facility); elsewhere growth runs at the league's standard plus the facility. Either way the cards show who teaches what, not separate growth rates, and workload changes nothing.",
         "Change who runs practice by hiring (Staff search) or by changing the week (Calendar).",
     };
 
@@ -49,8 +49,9 @@ public sealed partial class StaffViewModel
     internal void FillCoaches()
     {
         var s = Session; var team = s.HumanTeam; bool college = s.CollegeWords;
+        if (!s.Employed) { UnitCards = new(); Workloads = new(); UnitsSummary = "Out of work: no practice to run"; return; }   // review (run 312)
         var week = team.Training.Sessions();
-        int injured = s.Employed ? team.Roster.Count(p => p.IsHurt(s.Today)) : 0;
+        int injured = team.Roster.Count(p => p.IsHurt(s.Today));
         var cards = TrainingUnits.For(team, s.Coach, s.Coach.Name, week, injured, college);
         var you = new SolidColorBrush(ThemeService.AccentFor(team));
         PersonDot Dot(TrainingUnits.Coach c) => c.IsYou
@@ -81,7 +82,7 @@ public sealed partial class StaffViewModel
                 ? (l2.IsYou && c.Coaches.Any(x => x.Vacant) ? $"You run it: your {Staff.RoleWords(c.Coaches.First(x => x.Vacant).Role!.Value, college)} post is empty." : $"{(l2.IsYou ? "You" : l2.Name)} runs this unit.")
                 : $"Hire a {Staff.RoleWords(c.Coaches[0].Role!.Value, college)} on Staff search.";
             string wTip = c.Lead == null ? "Nobody runs this work."
-                : $"{(c.Lead.IsYou ? "Your" : c.Lead.Name + "'s")} load this week: {c.LeadLoad:0.#} across every unit {(c.Lead.IsYou ? "you run" : "he runs")} (Light under {TrainingUnits.AverageLoad:0}, Heavy from {TrainingUnits.HeavyLoad:0}). It changes nothing in the game.";
+                : $"{(c.Lead.IsYou ? "Your" : c.Lead.Name + "'s")} load this week: {c.LeadLoad:0.#} across every unit {(c.Lead.IsYou ? "you run" : "he runs")}{(c.Unit == TrainingUnits.Unit.Medical ? ", one per injured player" : "")} (Light under {TrainingUnits.AverageLoad:0}, Heavy from {TrainingUnits.HeavyLoad:0}). It changes nothing in the game.";
             list.Add(new UnitCard(c.Name, fill, new string('★', full), half ? "★" : "", new string('★', 5 - full - (half ? 1 : 0)), starsTip,
                 c.Coaches.Select(Dot).ToList(), ledBy, ledTip, c.Workload, WorkloadBrushOf(c.Workload), wTip, sessions, tip));
         }
