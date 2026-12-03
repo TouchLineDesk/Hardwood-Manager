@@ -21,7 +21,10 @@
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Spacing="10">
-      <TextBlock Text="Staff &amp; Training" Classes="h1" Margin="0"/>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="Staff &amp; Training" Classes="h1" Margin="0" VerticalAlignment="Center"/>
+        <c:HelpButton x:Name="StaffHelp" Title="Staff &amp; Training" Lines="{x:Static vm:StaffViewModel.Help}"/>
+      </StackPanel>
       <c:StatStrip ItemsSource="{Binding Chips}" Accent="{Binding Accent}"/>
       <TextBlock Text="{Binding Status}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 

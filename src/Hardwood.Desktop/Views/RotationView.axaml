@@ -7,9 +7,10 @@
   <Grid>
     <DockPanel>
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-        <StackPanel>
-          <TextBlock Text="Rotation" Classes="h1" Margin="0"/>
-          <TextBlock Text="Starters by position, then minutes for everyone who plays. The engine follows these targets and adjusts for fatigue and foul trouble." Classes="muted" TextWrapping="Wrap"/>
+        <!-- Run 307 (T4): the explanation went from a paragraph under the title to the "?" beside it. -->
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Rotation" Classes="h1" Margin="0" VerticalAlignment="Center"/>
+          <c:HelpButton x:Name="RotationHelp" Title="Rotation" Lines="{x:Static vm:RotationViewModel.Help}"/>
         </StackPanel>
         <ComboBox x:Name="Views" Grid.Column="1" ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" Margin="12,0,10,0" VerticalAlignment="Top"
                   ToolTip.Tip="The depth chart, or the full table"/>

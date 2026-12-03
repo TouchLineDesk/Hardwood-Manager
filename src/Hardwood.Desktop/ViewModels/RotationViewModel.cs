@@ -66,6 +66,15 @@ public sealed partial class StarterSlot : ObservableObject
 
 public sealed partial class RotationViewModel : PageViewModel
 {
+    /// <summary>Run 307 (T4): the page's "?" (it was a paragraph under the title).</summary>
+    public static readonly string[] Help =
+    {
+        "Starters by position, then the minutes each player gets.",
+        "The game follows these targets and adjusts for fatigue and foul trouble.",
+        "\"Suggest rotation\" fills it from the best healthy players; with no rotation set, your assistant picks one before every game.",
+        "The minutes should add up to 240; the total under the table turns green when they do.",
+    };
+
     public override string Title => "Rotation";
     public ObservableCollection<RotationRow> Rows { get; } = new();
     public ObservableCollection<StarterSlot> Starters { get; } = new();

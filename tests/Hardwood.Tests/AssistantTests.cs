@@ -15,6 +15,12 @@ public class AssistantTests
         var progress = new GuideProgress();
         var advice = Assistant.Advise(s, "Home", GuideLevel.Auto, progress);
         Assert.Equal(GuideStage.Beginner, advice.Stage);
+        // Run 307 (T4): while Home's first-week strip shows, it owns Rotation, Tactics and Staff & Training.
+        Assert.True(FirstWeek.Shows(s, progress));
+        Assert.DoesNotContain(advice.Tasks, t => t.Key is "visit-Rotation" or "visit-Tactics" or "visit-Staff & Training" || t.Key.StartsWith("preseason-"));
+        Assert.Contains(advice.Tasks, t => t.Key == "visit-Roster");
+        FirstWeek.Marks(s, progress).Add(FirstWeek.Hidden);
+        advice = Assistant.Advise(s, "Home", GuideLevel.Auto, progress);
         Assert.Contains(advice.Tasks, t => t.Key == "visit-Rotation" && t.Page == "Rotation");
         Assert.False(string.IsNullOrWhiteSpace(advice.PageTip));
         foreach (var page in new[] { "Home", "Inbox", "Roster", "Rotation", "Tactics", "Squad", "Board", "Profile", "Staff & Training", "Schedule & Results",

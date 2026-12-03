@@ -47,9 +47,24 @@ public sealed record DutyLine(string Duty, string Who, bool Yours, string Tip);
 public sealed partial class StaffViewModel
 {
     /// <summary>Run 286 (S1): the page's tabs, FM21's Staff screen in basketball terms.</summary>
+    /// <summary>Run 307 (T4): the page's "?".</summary>
+    public static readonly string[] Help =
+    {
+        "Overview: each department's posts and how your staff compare with the league.",
+        "Your staff and Staff search: who you have, and who you could hire.",
+        "Responsibilities: what you hand to your staff (training, recruiting, the press, summer signings).",
+        "Training: the weekly practice calendar. Its load is the training intensity: heavier weeks risk more injuries and, in the NBA and college, grow players faster.",
+    };
     public string[] Tabs { get; } = { "Overview", "Your staff", "Staff search", "Responsibilities", "Training" };
     public const int OverviewTab = 0, StaffTab = 1, SearchTab = 2, DutiesTab = 3, TrainingTab = 4;
     [ObservableProperty] private int _tab;
+    /// <summary>Run 307 (T4): opening the Training tab counts as looking at the practice week for Home's first-week card.</summary>
+    partial void OnTabChanged(int value)
+    {
+        if (value != TrainingTab || !Session.Employed) return;
+        Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress);
+        AppSettings.Current.Save();
+    }
     [ObservableProperty] private List<DepartmentPanel> _departments = new();
     [ObservableProperty] private string _overviewNote = "";
     [ObservableProperty] private List<DutyLine> _duties = new();
