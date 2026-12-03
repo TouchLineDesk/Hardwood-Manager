@@ -1001,7 +1001,7 @@ public static class PossessionChoreographer
                     RunSet(setStart, firstPass - 0.2, from, target, e.Kind == PlayKind.Shot && assister < 0);
                     setDone = firstPass - 0.2;
                 }
-                else if (firstChance && !c.Pushed && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
+                else if (firstChance && !c.Pushed && !transition && firstBall != null && D > 0.5 && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
                 {
                     // Run 305 (note A): a walked-up trip that shoots before a set has time to run still shows what it was:
                     // early offence, off the system's own formation.
@@ -1455,8 +1455,11 @@ public static class PossessionChoreographer
                     else if (v == 2)
                     {
                         // Horns: both bigs at the elbows, one comes to the ball, the other pops away.
-                        Go(sc, w0, w0 + 0.25 * L, S(17, 25 - 6 * Low(h)));
-                        Drift(other, w0, w0 + 0.25 * L, S(17, 25 + 6 * Low(h)));
+                        // Review (run 305): each big keeps the elbow he walked up to (the bigs crossed the lane
+                        // when the screener's elbow was picked by the handler's side alone).
+                        double scY = Math.Abs(cur[sc].Y - 19) <= Math.Abs(cur[sc].Y - 31) ? 19 : 31;
+                        Go(sc, w0, w0 + 0.25 * L, S(17, scY));
+                        Drift(other, w0, w0 + 0.25 * L, S(17, 50 - scY));
                         c.Lines.Add(new(w0 + 0.05, $"{offName} set up in horns, a big at each elbow", false));
                         sT = 0.55;
                     }

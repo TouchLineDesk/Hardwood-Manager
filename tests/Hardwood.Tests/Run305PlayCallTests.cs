@@ -83,7 +83,7 @@ public class Run305PlayCallTests
         {
             var c = PossessionChoreographer.Build(Run305Inputs.HalfCourt(system, i));
             Assert.NotNull(c.SetAction);
-            Assert.Equal(PlayCalls.Name(c.SetAction!, c.Pushed && c.SetAction == "drive-kick"), c.Call);
+            Assert.Equal(PlayCalls.Name(c.SetAction!), c.Call);   // a half-court trip: no drag (DRAG is checked over whole games)
             var act = c.Actions.First(a => a.Tag == c.SetAction);
             // Up before the action (as the ball comes over), and still up as it runs.
             Assert.True(act.T - c.CallFrom >= PossessionChoreographer.CallLead - 0.01 || c.CallFrom <= 0.01, $"{c.Call}: up at {c.CallFrom:0.0}, action at {act.T:0.0}");
@@ -98,7 +98,7 @@ public class Run305PlayCallTests
     [Fact]
     public void A_horns_trip_walks_up_into_horns()
     {
-        int seen = 0;
+        int seen = 0, kept = 0;
         for (int i = 0; i < 30; i++)
         {
             var c = PossessionChoreographer.Build(Run305Inputs.HalfCourt(OffensiveSystem.PickAndRoll, i));
@@ -106,6 +106,10 @@ public class Run305PlayCallTests
             seen++;
             var act = c.Actions.First(a => a.Tag == c.SetAction);
             var f = c.Sample(act.T);
+            // Review (run 305): each big stays on his side of the lane while the screen is set (no crossing).
+            var screen = c.Actions.First(a => a.Tag == "screen");
+            var g = c.Sample(screen.T);
+            if (new[] { 3, 4 }.All(k => Math.Sign(f.Players[k].Y - 25) == Math.Sign(g.Players[k].Y - 25) || k == screen.Slot && Math.Abs(g.Players[k].Y - 25) < 6)) kept++;
             var elbows = new[] { new Spot(PossessionChoreographer.RimRight - 17, 19), new Spot(PossessionChoreographer.RimRight - 17, 31) };
             // The two bigs (slots 3 and 4) stand at the elbows, one each, as the action starts.
             foreach (var e in elbows)
@@ -113,6 +117,7 @@ public class Run305PlayCallTests
                     $"trip {i}: elbow {e}: bigs at {f.Players[3]} {f.Players[4]} (t {act.T:0.0})");
         }
         Assert.True(seen >= 5, $"{seen} horns trips");
+        Assert.True(kept == seen, $"{seen - kept} horns trips had a big cross the lane after the walk-up");
     }
 
     [Fact]
@@ -203,7 +208,9 @@ public class Run305PlayCallViewTests
                 court.InvalidateVisual();
                 using var frame = window.CaptureRenderedFrame();
                 Assert.Null(Hardwood.Desktop.Controls.MatchCourt.LastRenderError);
-                Assert.Equal(call, court.LastCallDrawn);
+                // On the floor when the court is big enough (7 px a foot: about a 660 px wide floor).
+                if (court.Bounds.Width >= 94 * Hardwood.Desktop.Controls.MatchCourt.MinCallScale + 60) Assert.Equal(call, court.LastCallDrawn);
+                else Assert.True(scale > 1, $"the court at {width}px is {court.Bounds.Width:0} wide");
                 // The offence's tag on the score bug says the call too (it reads when the court is small).
                 Assert.Equal($"PLAY: {call}", live.MatchFrame!.HomeOffense ? live.OffenceTagHome : live.OffenceTagAway);
                 shown++;

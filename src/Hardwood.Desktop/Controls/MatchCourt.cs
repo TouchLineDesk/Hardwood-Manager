@@ -698,10 +698,12 @@ public sealed class MatchCourt : Control
     private void DrawCall(DrawingContext ctx, ChoreoFrame f, double s, Func<double, double, Point> P)
     {
         if (string.IsNullOrEmpty(f.Call)) return;
+        // Review (run 305): on a small court the tag would cover half the floor; the score bug's tag carries the call there.
+        if (s < MinCallScale) return;
         LastCallDrawn = f.Call;
         var at = CallAt(f.HomeOffense);
         var c = P(at.X, at.Y);
-        double size = Math.Clamp(s * 1.25, 8, 22);
+        double size = Math.Min(s * 1.25, 22);
         var call = Text(f.Call, size, Colors.White, true, heavy: true);
         var label = Text("PLAY", Math.Max(8, size * 0.62), Color.Parse("#AAB3C2"), true);
         double stripe = Math.Max(3, size * 0.3), pad = Math.Max(4, size * 0.4);
@@ -713,6 +715,9 @@ public sealed class MatchCourt : Control
         ctx.DrawText(label, new Point(box.X + stripe + pad, c.Y - label.Height / 2));
         ctx.DrawText(call, new Point(box.X + stripe + pad + label.Width + pad * 0.8, c.Y - call.Height / 2));
     }
+
+    /// <summary>Below this many px a foot the call isn't drawn on the floor (the score bug says it).</summary>
+    public const double MinCallScale = 7;
 
     /// <summary>The last play call this court drew (for tests).</summary>
     public string LastCallDrawn { get; private set; } = "";
