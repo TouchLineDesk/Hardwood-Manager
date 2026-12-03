@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Model;
 
 namespace Hardwood.Desktop.ViewModels;
@@ -15,17 +16,29 @@ public sealed record PostLine(string Count, string Role, bool Short, string Tip)
     public Avalonia.Media.IBrush Brush => Short ? StandingRow.RelegationBrush : StaffCards.Neutral;
 }
 
-/// <summary>Run 286 (S1): one bar of a department's quality chart (you, the league's best, the league's average).</summary>
-public sealed record DeptBar(string Label, double Value, Avalonia.Media.IBrush Brush, string Tip)
+/// <summary>Run 301 (Danny's `danny-staff-replicate-fm-dec2`): one bar of a department's Team Comparison, FM style: your
+/// post's key rating, with the league's highest and lowest as ticks (-1 = no league to compare with).</summary>
+public sealed record DeptBar(string Label, double Value, double High, double Low, Avalonia.Media.IBrush Brush, string Tip)
 {
-    public string ValueText => $"{Value:0.0}";
+    public string ValueText => $"{Value:0}";
 }
 
-/// <summary>Run 286 (Danny's Dec 1 note `-staff-training`, slice S1): a department on the Staff Overview, FM21 style.</summary>
+/// <summary>Run 286 (S1), rebuilt in run 301 to FM's Staff Overview: a coloured header, a big headcount, a person icon per
+/// post, filled/allowed lines and the Team Comparison chart. Every sentence (what the department does, the owner's view of
+/// its size, where it ranks) lives in a tooltip, not on the panel.</summary>
 public sealed record DepartmentPanel(string Name, string About, string Headcount, string BossLine, bool BossHappy,
-    List<PersonDot> People, List<PostLine> Posts, List<DeptBar> Bars, string CompareNote)
+    List<PersonDot> People, List<PostLine> Posts, List<DeptBar> Bars, string CompareNote, string Rank)
 {
     public Avalonia.Media.IBrush BossBrush => BossHappy ? StandingRow.PlayoffBrush : StandingRow.RelegationBrush;
+    public string Header => Name.ToUpperInvariant();
+    public string HeadNumber => Headcount.Split(' ')[0];
+    public string Status => BossHappy ? "Full" : $"{Posts.Count(p => p.Short)} empty";
+    public bool HasRank => Rank.Length > 0;
+    public bool HasLeague => Bars.Any(b => b.High >= 0);
+    public Avalonia.Media.IBrush HeaderBrush { get; init; } = StaffCards.Neutral;
+    /// <summary>Review (run 301): the header's text colour, readable on the club's accent (gold or yellow clubs get dark ink).</summary>
+    public Avalonia.Media.IBrush HeaderInk { get; init; } = Avalonia.Media.Brushes.White;
+    public string ChartTip { get; init; } = "";
 }
 
 /// <summary>Run 286 (S1): who handles each duty, as FM's Responsibilities lists it.</summary>
@@ -89,6 +102,10 @@ public sealed partial class StaffViewModel
         IEnumerable<Team> league = s.InNabl ? s.ContextOf(team).Teams : new[] { team };
         string boss = team.Owner.Name.Length > 0 ? $"{team.Owner.Name} ({s.BossTitle})" : $"The {s.BossTitle}";
         var panels = new List<DepartmentPanel>();
+        string chartTip = s.InNabl
+            ? "Each bar is a post's key rating, out of 20. Yellow marks the league's highest, purple its lowest. An empty post reads 0."
+            : college ? "Each bar is a post's key rating, out of 20. An empty post reads 0. Other programs aren't rated staff by staff, so there's no league line."
+            : "Each bar is a post's key rating, out of 20. An empty post reads 0. Other clubs in this league aren't rated staff by staff, so there's no league line.";
         foreach (var d in Enum.GetValues<StaffDepartment>())
         {
             var r = StaffDepartments.Report(team, league, d);
@@ -114,22 +131,37 @@ public sealed partial class StaffViewModel
                 ? $"{boss} is happy with the department's size: every post is filled."
                 : $"{boss} pays for {r.Allowed} post{(r.Allowed == 1 ? "" : "s")} here and {empty} {(empty == 1 ? "is" : "are")} empty. An empty post works at a poor default.";
             int headcount = r.Filled + (d == StaffDepartment.Coaching ? 1 : 0);
-            var bars = new List<DeptBar> { new(team.Abbreviation, r.Quality, new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(team)),
-                $"{team.FullName}: average key rating {r.Quality:0.0} of 20 (an empty post counts 0)" + (d == StaffDepartment.Coaching ? ". It's your assistant's Coaching: you aren't rated here." : "")) };
-            string note;
+            var accent = ThemeService.AccentFor(team);
+            var brush = new Avalonia.Media.SolidColorBrush(accent);
+            var ink = new Avalonia.Media.SolidColorBrush(ThemeService.ReadableOn(accent, Avalonia.Media.Colors.White));
+            string leagueName = s.ContextOf(team).Name;
+            var bars = StaffDepartments.Compare(team, league, d).Select(c =>
+            {
+                string role = Staff.RoleName(c.Role, college);
+                string tip = $"{role}: {StaffCards.KeyName(c.Role)} {c.Mine} of 20" + (c.Mine == 0 ? " (empty post)" : "")
+                    + (c.High is { } hi ? $"\nLeague high {hi} ({c.HighClub}) · low {c.Low} ({c.LowClub})" : "");
+                return new DeptBar(c.Short, c.Mine, c.High ?? -1, c.Low ?? -1, BarFill, tip);
+            }).ToList();
+            string note, rank = "";
             if (r.LeagueBest is { } best && r.LeagueAverage is { } avg)
             {
-                bars.Add(new("Best", best, StandingRow.PlayoffBrush, $"The best {Name(d, college).ToLowerInvariant()} department in {s.ContextOf(team).Name}: {r.BestClub} ({best:0.0})"));
-                bars.Add(new("Average", avg, StaffCards.Neutral, $"The average across {r.Of} clubs ({avg:0.0})"));
-                note = r.Rank == 1 ? $"The best in the league ({r.Of} clubs)." : $"{Ordinal(r.Rank)} of {r.Of} clubs in the league.";
+                note = $"Quality {r.Quality:0.0} of 20 (the average of its posts' key ratings): {Ordinal(r.Rank)} of {r.Of} clubs in {leagueName}. Best {r.BestClub} ({best:0.0}), average {avg:0.0}.";
+                rank = $"{Ordinal(r.Rank)}/{r.Of}";
             }
             else note = college ? "Other programs aren't rated staff by staff, so there's no league chart." : "Other clubs in this league aren't rated staff by staff, so there's no league chart.";
-            panels.Add(new DepartmentPanel(Name(d, college), AboutOf(d, college), $"{headcount} staff", bossLine, empty == 0, people, posts, bars, note));
+            panels.Add(new DepartmentPanel(Name(d, college), AboutOf(d, college), $"{headcount} staff", bossLine, empty == 0, people, posts, bars, note, rank) { HeaderBrush = brush, HeaderInk = ink, ChartTip = chartTip });
         }
         Departments = panels;
-        OverviewNote = $"Each department's quality is the average of its posts' key ratings, out of 20. Your staff's salaries: {PlayerViewModel.Money(team.Staff.Sum(x => x.Salary))} a season ({PayrollNote}).";
+        OverviewNote = $"Each bar is a post's key rating, out of 20: yellow marks the league's highest, purple its lowest. Staff wages {PlayerViewModel.Money(team.Staff.Sum(x => x.Salary))} a season ({PayrollNote}).";
         Duties = DutiesFor();
     }
+
+    /// <summary>Review (run 301): one slate fill for every bar, so the yellow and purple ticks show on any club's colours.</summary>
+    public static readonly Avalonia.Media.IBrush BarFill = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E8BAA"));
+
+    /// <summary>Run 301: FM's footer buttons under the Overview ("Staff Search ›", "Responsibilities ›").</summary>
+    [RelayCommand] private void OpenSearch() => Tab = SearchTab;
+    [RelayCommand] private void OpenDuties() => Tab = DutiesTab;
 
     private static string Initials2(string name)
     {
