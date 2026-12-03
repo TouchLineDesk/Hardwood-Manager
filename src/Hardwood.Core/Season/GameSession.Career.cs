@@ -371,7 +371,8 @@ public sealed partial class GameSession
         var rest = openings.Where(x => x.v.Status == "open").Select(x => x.team!).ToList();
         if (offers.Count > 0)
             Post(offers.Count == 1 ? $"Job offer: {offers[0].FullName}" : $"{offers.Count} job offers",
-                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name}).")) + "\n\n"
+                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name})"
+                    + (MoveKind(t) == JobMove.StepUp ? "." : $": {MoveWords(MoveKind(t))}."))) + "\n\n" // H349 (review): an offer across says so
                 + "Your season has been noticed. Accept or decline on the Board page before the new season starts; if you accept, you leave "
                 + $"{HumanTeam.TheFullName} straight away." + (rest.Count > 0 ? $" {Count(rest.Count, "other job")} {(rest.Count == 1 ? "is" : "are")} open: apply there too." : ""), "Board");
         else if (rest.Count > 0)
@@ -381,11 +382,12 @@ public sealed partial class GameSession
             string across = InCollege ? "a move to the pros" : "a move to college";
             Post(ups == rest.Count ? (rest.Count == 1 ? "A bigger job is open" : $"{rest.Count} bigger jobs are open")
                     : rest.Count == 1 ? "A job is open" : $"{rest.Count} jobs are open",
-                string.Join("\n", rest.Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name})" + (MoveKind(t) == JobMove.StepUp ? "" : $": {across}")))
+                // Review (run 314): the jobs across are listed first, so the marked ones are never lost in "and N more".
+                string.Join("\n", rest.OrderBy(t => MoveKind(t) == JobMove.StepUp ? 1 : 0).Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name})" + (MoveKind(t) == JobMove.StepUp ? "" : $": {across}")))
                 + (rest.Count > 6 ? $"\n• and {rest.Count - 6} more" : "") + "\n\n"
                 + (ups == rest.Count ? $"These clubs changed coach this summer and would be a step up from {HumanTeam.TheFullName}."
                    : ups == 0 ? $"These {(InCollege ? "clubs" : "programs")} changed coach this summer: {across} for you."
-                   : $"These changed coach this summer: the ones marked are {across}, the rest a step up from {HumanTeam.TheFullName}.")
+                   : $"These changed coach this summer: {rest.Count - ups} (marked) {(rest.Count - ups == 1 ? "is" : "are")} {across}, the rest a step up from {HumanTeam.TheFullName}.")
                 + " Apply on the Board page without leaving your job; they answer during the summer.", "Board");
         }
     }

@@ -139,13 +139,15 @@ public static class StaffEffects
     /// stars and bars already count an empty post as 0 (runs 286 and 312).</summary>
     public const int EmptyPost = 0;
 
-    /// <summary>H358: a club the game doesn't staff (clubs abroad and computer-run college programs have no staff model) works
-    /// at the old standard: 7 for coaching, development, fitness and medical, 4 for scouting. Only a staffed club's empty
-    /// post works at <see cref="EmptyPost"/>.</summary>
+    /// <summary>H358: a club you don't coach works at the old standard for an empty post: 7 for coaching, development, fitness
+    /// and medical, 4 for scouting (clubs abroad and computer-run college programs have no staff at all, and a computer-run
+    /// club's vacancy is the market's, not a choice). Only the club you coach (the one whose posts you fill or empty) works an
+    /// empty post at <see cref="EmptyPost"/>, so the world plays exactly as before. Review (run 314): keyed on "staff of its
+    /// own" instead, a club abroad or a program you had left would have kept your vacancy at 0 for good.</summary>
     public const int Unstaffed = 7, UnstaffedScouting = 4;
 
-    /// <summary>H358: the club has a staff model (staff of its own, or you as its coach).</summary>
-    private static bool Staffed(Team t) => t.Staff.Count > 0 || t.Coach != null;
+    /// <summary>H358: the club you coach (its <see cref="Team.Coach"/> is you).</summary>
+    private static bool Staffed(Team t) => t.Coach != null;
 
     /// <summary>H358: what an empty post works at for this club.</summary>
     private static int Empty(Team t, int unstaffed = Unstaffed) => Staffed(t) ? EmptyPost : unstaffed;
