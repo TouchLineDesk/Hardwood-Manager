@@ -28,6 +28,11 @@ public sealed class VacancyRow
     public string Status { get; init; } = "";
     // ---- Staff F3 (run 311, `danny-staff-keep-going-dec3`): FM's Job Centre, one row of short pills per opening. ----
     public string League { get; init; } = "";
+    /// <summary>H349 (run 314): in work, what the opening is to you: "Step up", "To the pros" or "To college" (empty out of work).</summary>
+    public string Move { get; init; } = "";
+    public string MoveTip { get; init; } = "";
+    public Avalonia.Media.IBrush MoveBrush { get; init; } = Brushes.Gray;
+    public bool HasMove => Move.Length > 0;
     public string Record { get; init; } = "";
     public string Boss { get; init; } = "";
     public string BossTip { get; init; } = "";
@@ -362,10 +367,15 @@ public sealed partial class BoardViewModel : PageViewModel
                 "offered" => (v.Approach ? "They came to you! " : "Offer! ") + (summer ? "Answer before the season starts" : $"Answer by {v.DecideOn:MMM d}"),
                 _ => $"Open since {v.Opened:MMM d}",
             };
+            var move = s.MoveKind(t); // H349 (run 314)
             Vacancies.Add(new VacancyRow
             {
                 Team = t,
                 League = vctx.Name, Record = $"{vrec.Wins}-{vrec.Losses}",
+                Move = move switch { Hardwood.Core.Season.JobMove.StepUp => "Step up", Hardwood.Core.Season.JobMove.ToPros => "To the pros", Hardwood.Core.Season.JobMove.ToCollege => "To college", _ => "" },
+                MoveTip = move == Hardwood.Core.Season.JobMove.StepUp ? $"A bigger job than {s.HumanTeam.TheFullName}, on your own side"
+                    : move == Hardwood.Core.Season.JobMove.None ? "" : $"Not ranked against {s.HumanTeam.TheFullName}: college and the pros aren't one ladder. This is {Hardwood.Core.Season.GameSession.MoveWords(move)}.",
+                MoveBrush = move == Hardwood.Core.Season.JobMove.StepUp ? StandingRow.PlayoffBrush : StandingRow.PromotionBrush,
                 Boss = $"{(college ? "AD" : "Owner")}: {t.Owner.Style.ToLower()}",
                 BossTip = $"{(college ? "Athletic director" : "Owner")}: {t.Owner.Name} ({t.Owner.Style.ToLower()})",
                 Chance = chance >= 0.6 ? "Good chance" : chance >= 0.3 ? "Worth a try" : "Long shot",
@@ -392,9 +402,13 @@ public sealed partial class BoardViewModel : PageViewModel
         RefreshCarousel();
         RefreshPlan();
         ShowJobs = !s.Employed || HasVacancies || s.LosingSeasonJobsNote().Length > 0; // H281: the reason shows with no openings too
-        JobsTitle = s.Employed ? "Your career: bigger jobs" : "Out of work: open jobs";
+        // H349 (run 314): a step up only on your own side; jobs across (college ↔ pros) are called a move.
+        bool allUps = Vacancies.All(v => v.Move == "Step up");
+        JobsTitle = s.Employed ? (allUps ? "Your career: bigger jobs" : "Your career: open jobs") : "Out of work: open jobs";
         JobsNote = s.Employed
-            ? (HasVacancies ? $"These clubs changed coach and would be a step up from {s.HumanTeam.TheFullName}. Apply without leaving your job; if an offer comes and you accept it, you move at once and your history goes with you. Openings close when the new season starts."
+            ? (HasVacancies ? (allUps ? $"These clubs changed coach and would be a step up from {s.HumanTeam.TheFullName}."
+                  : $"These changed coach. \"Step up\" marks a bigger job on your own side; \"{(s.InCollege ? "To the pros" : "To college")}\" a move across, which isn't ranked against {s.HumanTeam.TheFullName}.")
+              + " Apply without leaving your job; if an offer comes and you accept it, you move at once and your history goes with you. Openings close when the new season starts."
               + (s.InCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.CollegeToProReputation
                   ? " Pro clubs hire college coaches with a record: titles and deep March runs build the reputation they look for." : "") + " " : "")
               + s.LosingSeasonJobsNote() // H281 (run 269): the panel shows with no openings too, for this line

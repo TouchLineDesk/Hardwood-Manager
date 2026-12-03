@@ -87,6 +87,9 @@ public sealed partial class GameSession
     /// </summary>
     private double InWorkStepFactor(Team t)
     {
+        // H349 (run 314): in work at a college program after a losing season, a pro club won't take you unless your name is
+        // big (Virginia Tech's coach, 12-18 with the AD at 39, was sold the Hawks and the Magic as bigger jobs).
+        if (LosingCollegeSeasonInWork) return IsCollegeProgram(t) ? 1 : 0;
         if (!LosingSeasonInWork || IsCollegeProgram(t)) return 1;
         int jump = LevelForJobs(HumanTeam) - LevelForJobs(t);
         if (jump <= 0) return 1;
@@ -96,9 +99,33 @@ public sealed partial class GameSession
     /// <summary>H281: in work at a pro club, and the last season judged there was a losing one.</summary>
     public bool LosingSeasonInWork => Employed && !InCollege && Job.LastSeasonWinning == false;
 
+    /// <summary>H349 (run 314): in work at a college program after a losing season, below the reputation pro clubs look for.</summary>
+    public bool LosingCollegeSeasonInWork =>
+        Employed && InCollege && Job.LastSeasonWinning == false && Coach.Reputation < CollegeToProReputation;
+
+    /// <summary>
+    /// H349 (run 314): what an opening is to a coach in work. College programs and pro clubs aren't one ladder: a club's
+    /// standing is read in its own world's terms, so a G League club looked "a step up" from Virginia Tech and Clemson from
+    /// Phoenix. A job on your own side is a step up (only those open to you); one on the other side is a move to the pros, or
+    /// to college, and is called that.
+    /// </summary>
+    public JobMove MoveKind(Team t) =>
+        !Employed ? JobMove.None : IsCollegeProgram(t) == InCollege ? JobMove.StepUp : InCollege ? JobMove.ToPros : JobMove.ToCollege;
+
+    /// <summary>H349: the move's words ("a step up", "a move to the pros", "a move to college"; empty out of work).</summary>
+    public static string MoveWords(JobMove m) => m switch
+    {
+        JobMove.StepUp => "a step up",
+        JobMove.ToPros => "a move to the pros",
+        JobMove.ToCollege => "a move to college",
+        _ => "",
+    };
+
     /// <summary>H281: the Board's line for a coach in work after a losing season (empty otherwise).
     /// In the NBA nothing is above you, so there is no line (the review of PR #339).</summary>
-    public string LosingSeasonJobsNote() => !LosingSeasonInWork || PyramidLevelOf(HumanTeam) == 1 ? ""
+    public string LosingSeasonJobsNote() =>
+        LosingCollegeSeasonInWork ? "After a losing season, pro clubs won't consider you: a winning season changes that." // H349
+        : !LosingSeasonInWork || PyramidLevelOf(HumanTeam) == 1 ? ""
         : "After a losing season, NBA clubs and clubs two or more levels above yours won't consider you, and a club one level up is a longer shot: a winning season changes that.";
 
     /// <summary>H124 (run 254): a recently sacked low-reputation coach's chance at a top club at his own level.</summary>
@@ -330,7 +357,8 @@ public sealed partial class GameSession
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
-            .OrderByDescending(x => JobPrestige(x.team!)).ToList();
+            // H349 (run 314): your own side's bigger jobs first, then the moves across (each side ranked in its own terms).
+            .OrderBy(x => MoveKind(x.team!) == JobMove.StepUp ? 0 : 1).ThenByDescending(x => JobPrestige(x.team!)).ToList();
         var offers = new List<Team>();
         foreach (var (v, t) in openings)
         {
@@ -343,13 +371,25 @@ public sealed partial class GameSession
         var rest = openings.Where(x => x.v.Status == "open").Select(x => x.team!).ToList();
         if (offers.Count > 0)
             Post(offers.Count == 1 ? $"Job offer: {offers[0].FullName}" : $"{offers.Count} job offers",
-                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name}).")) + "\n\n"
+                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name})"
+                    + (MoveKind(t) == JobMove.StepUp ? "." : $": {MoveWords(MoveKind(t))}."))) + "\n\n" // H349 (review): an offer across says so
                 + "Your season has been noticed. Accept or decline on the Board page before the new season starts; if you accept, you leave "
-                + $"{HumanTeam.TheFullName} straight away." + (rest.Count > 0 ? $" {Count(rest.Count, "other job")} that would be a step up {(rest.Count == 1 ? "is" : "are")} open: apply there too." : ""), "Board");
+                + $"{HumanTeam.TheFullName} straight away." + (rest.Count > 0 ? $" {Count(rest.Count, "other job")} {(rest.Count == 1 ? "is" : "are")} open: apply there too." : ""), "Board");
         else if (rest.Count > 0)
-            Post(rest.Count == 1 ? "A bigger job is open" : $"{rest.Count} bigger jobs are open",
-                string.Join("\n", rest.Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name})")) + (rest.Count > 6 ? $"\n• and {rest.Count - 6} more" : "") + "\n\n"
-                + $"These clubs changed coach this summer and would be a step up from {HumanTeam.TheFullName}. Apply on the Board page without leaving your job; they answer during the summer.", "Board");
+        {
+            // H349 (run 314): a step up only within your own side; a job across is called a move to the pros (or to college).
+            int ups = rest.Count(t => MoveKind(t) == JobMove.StepUp);
+            string across = InCollege ? "a move to the pros" : "a move to college";
+            Post(ups == rest.Count ? (rest.Count == 1 ? "A bigger job is open" : $"{rest.Count} bigger jobs are open")
+                    : rest.Count == 1 ? "A job is open" : $"{rest.Count} jobs are open",
+                // Review (run 314): the jobs across are listed first, so the marked ones are never lost in "and N more".
+                string.Join("\n", rest.OrderBy(t => MoveKind(t) == JobMove.StepUp ? 1 : 0).Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name})" + (MoveKind(t) == JobMove.StepUp ? "" : $": {across}")))
+                + (rest.Count > 6 ? $"\n• and {rest.Count - 6} more" : "") + "\n\n"
+                + (ups == rest.Count ? $"These clubs changed coach this summer and would be a step up from {HumanTeam.TheFullName}."
+                   : ups == 0 ? $"These {(InCollege ? "clubs" : "programs")} changed coach this summer: {across} for you."
+                   : $"These changed coach this summer: {rest.Count - ups} (marked) {(rest.Count - ups == 1 ? "is" : "are")} {across}, the rest a step up from {HumanTeam.TheFullName}.")
+                + " Apply on the Board page without leaving your job; they answer during the summer.", "Board");
+        }
     }
 
     /// <summary>
@@ -466,3 +506,6 @@ public sealed partial class GameSession
         PostWorld($"{club.Abbreviation} change coach", $"{Coach.Name} has left {club.TheFullName} for {team.TheFullName}; {successor} takes over.", college: IsCollegeProgram(club));
     }
 }
+
+/// <summary>H349 (run 314): what an opening is to a coach in work (<see cref="GameSession.MoveKind"/>).</summary>
+public enum JobMove { None, StepUp, ToPros, ToCollege }

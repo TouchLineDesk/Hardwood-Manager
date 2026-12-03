@@ -169,7 +169,7 @@ public sealed partial class StaffViewModel
             int empty = r.Allowed - r.Filled;
             string bossLine = empty == 0
                 ? $"{boss} is happy with the department's size: every post is filled."
-                : $"{boss} pays for {r.Allowed} post{(r.Allowed == 1 ? "" : "s")} here and {empty} {(empty == 1 ? "is" : "are")} empty. An empty post works at a poor default.";
+                : $"{boss} pays for {r.Allowed} post{(r.Allowed == 1 ? "" : "s")} here and {empty} {(empty == 1 ? "is" : "are")} empty. An empty post works at 0: worse than any coach.";
             int headcount = r.Filled + (d == StaffDepartment.Coaching ? 1 : 0);
             var accent = ThemeService.AccentFor(team);
             var brush = new Avalonia.Media.SolidColorBrush(accent);

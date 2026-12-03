@@ -133,14 +133,33 @@ public static class StaffEffects
     /// <summary>Run 288 (S3): the intensity's share of the injury risk (<see cref="InjuryRiskFactor"/>).</summary>
     public static double IntensityRisk(int intensity) => 0.85 + intensity / 330.0;
 
-    /// <summary>Training quality 1–20 fed into development (10 with no staff).</summary>
+    /// <summary>H358 (run 314): the rating an empty post works at: 0, below the worst coach (ratings run 1-20), so a weak coach
+    /// is never worse than nobody and firing him never improves the staff's work. It was 7, so any coach under 7 made his post
+    /// worse than leaving it empty (Appalachian State: training 4.3 with a Dev 3 coach, 7.1 without him). The Staff page's
+    /// stars and bars already count an empty post as 0 (runs 286 and 312).</summary>
+    public const int EmptyPost = 0;
+
+    /// <summary>H358: a club you don't coach works at the old standard for an empty post: 7 for coaching, development, fitness
+    /// and medical, 4 for scouting (clubs abroad and computer-run college programs have no staff at all, and a computer-run
+    /// club's vacancy is the market's, not a choice). Only the club you coach (the one whose posts you fill or empty) works an
+    /// empty post at <see cref="EmptyPost"/>, so the world plays exactly as before. Review (run 314): keyed on "staff of its
+    /// own" instead, a club abroad or a program you had left would have kept your vacancy at 0 for good.</summary>
+    public const int Unstaffed = 7, UnstaffedScouting = 4;
+
+    /// <summary>H358: the club you coach (its <see cref="Team.Coach"/> is you).</summary>
+    private static bool Staffed(Team t) => t.Coach != null;
+
+    /// <summary>H358: what an empty post works at for this club.</summary>
+    private static int Empty(Team t, int unstaffed = Unstaffed) => Staffed(t) ? EmptyPost : unstaffed;
+
+    /// <summary>Training quality fed into development (about 1-20; an empty post works at <see cref="EmptyPost"/>).</summary>
     /// <param name="without">Run 286 (Danny's `-staff-training` note): read the team as if this man's post were empty, so the
     /// Staff page can say what he changes from the same formula the game plays with.</param>
     public static double TrainingQuality(Team t, Staff? without = null)
     {
         var dev = Find(t, StaffRole.DevelopmentCoach, without);
         var asst = Find(t, StaffRole.AssistantCoach, without);
-        double q = ((dev?.Development ?? 7) * 0.7 + (asst?.Coaching ?? 7) * 0.3);
+        double q = ((dev?.Development ?? Empty(t)) * 0.7 + (asst?.Coaching ?? Empty(t)) * 0.3);
         return q + IntensityQuality(t.Training.Intensity)  // intensity shifts it ±2
                + (t.Coach?.TrainingBonus ?? 0)                  // your Development rating (decision #70)
                + 0.4 * t.Money.Facilities.Practice.Edge;        // the practice facility against the league's (item M, #281)
@@ -170,7 +189,7 @@ public static class StaffEffects
     public static double InjuryRiskFactor(Team t, Staff? without = null)
     {
         var sc = Find(t, StaffRole.StrengthCoach, without);
-        double fit = sc?.Fitness ?? 7;
+        double fit = sc?.Fitness ?? Empty(t); // H358: no strength coach is the worst case (×1.25)
         return (1.25 - fit / 20.0 * 0.5) * IntensityRisk(t.Training.Intensity)
                * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio, without)?.Is("Preventer") == true ? 0.96 : 1)
                * Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2); // sports science (item M, #281)
@@ -180,7 +199,7 @@ public static class StaffEffects
     public static double RecoveryFactor(Team t, Staff? without = null)
     {
         var ph = Find(t, StaffRole.Physio, without);
-        double med = ph?.Medical ?? 7;
+        double med = ph?.Medical ?? Empty(t); // H358: no physio is the worst case (×1.25)
         return (1.25 - med / 20.0 * 0.5) * (ph?.Is("Healer") == true ? 0.93 : 1) * (Find(t, StaffRole.StrengthCoach, without)?.Is("Builder") == true ? 0.97 : 1)
                * Math.Clamp(1 - 0.06 * t.Money.Facilities.Medical.Edge, 0.76, 1.24); // the medical centre (item M, #281)
     }
@@ -189,7 +208,7 @@ public static class StaffEffects
     public static double ScoutingKnowledge(Team t, Staff? without = null)
     {
         var sc = Find(t, StaffRole.Scout, without);
-        double judge = sc?.Scouting ?? 4;
+        double judge = sc?.Scouting ?? Empty(t, UnstaffedScouting); // H358: no scout sees 30%, below the worst scout
         double style = (sc?.Is("Analyst") == true ? 0.05 : 0) + (Find(t, StaffRole.AssistantCoach, without)?.Is("Film junkie") == true ? 0.03 : 0);
         return Math.Clamp(0.3 + judge / 20.0 * 0.65 + style + 0.03 * t.Money.Facilities.Analytics.Edge, 0.3, 0.97); // analytics (item M, #281)
     }
