@@ -56,6 +56,45 @@
         </Grid>
       </Border>
 
+      <!-- Run 307 (Danny's note D, slice T4): the first week. Three cards, each one press to open its page or one press to
+           hand it to the staff; sentences in the tooltips and the "?". -->
+      <Border x:Name="FirstWeekPanel" Classes="panel" IsVisible="{Binding ShowFirstWeek}" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource HwAccentBrush}">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+            <c:Icon Kind="Flag" Width="16" Height="16" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="FIRST WEEK" FontWeight="SemiBold" LetterSpacing="1" Margin="6,0,10,0" VerticalAlignment="Center"/>
+            <c:HelpButton Grid.Column="2" x:Name="FirstWeekHelp" Title="The first week" Lines="{x:Static vm:HomeViewModel.FirstWeekHelp}"/>
+            <TextBlock Grid.Column="3" Text="{Binding FirstWeekCount}" Classes="muted" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            <Button Grid.Column="4" Classes="nav" Padding="4" Command="{Binding HideFirstWeekCommand}" ToolTip.Tip="Hide the first week (it won't come back for this job)">
+              <c:Icon Kind="X" Width="13" Height="13"/>
+            </Button>
+          </Grid>
+          <ItemsControl x:Name="FirstWeekCards" ItemsSource="{Binding FirstWeekCards}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FirstWeekCard">
+                <Border Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,8,8" ToolTip.Tip="{Binding Tip}">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <c:Icon Kind="{Binding Icon}" Width="16" Height="16" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" Margin="6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <Border Grid.Column="2" Background="{Binding StateBrush}" CornerRadius="3" Padding="6,1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding State}" FontSize="10.5" FontWeight="Bold" Foreground="#0D1117"/>
+                      </Border>
+                    </Grid>
+                    <WrapPanel>
+                      <Button Content="Open ›" Command="{Binding Open}" Padding="8,2" FontSize="12" Margin="0,0,6,4" ToolTip.Tip="{Binding OpenTip}"/>
+                      <Button Content="{Binding HandOff}" Command="{Binding Hand}" IsVisible="{Binding CanHand}" Padding="8,2" FontSize="12" Margin="0,0,0,4" ToolTip.Tip="{Binding Tip}"/>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding FirstWeekStatus}" Classes="accent" FontSize="12" IsVisible="{Binding FirstWeekStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+
       <!-- Quick actions -->
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Command="{Binding GoCommand}" CommandParameter="Tactics" IsVisible="{Binding Coaching}"><StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Kind="ClipboardList" Width="15" Height="15" Foreground="#E6EAF0"/><TextBlock Text="Game plan"/></StackPanel></Button>

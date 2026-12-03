@@ -29,6 +29,8 @@ public sealed class GuideProgress
     /// <summary>On how many different days each strategy note has been shown; a note goes quiet after three (critic review #2).</summary>
     public Dictionary<string, int> NoteDays { get; set; } = new();
     public Dictionary<string, int> NoteLastDay { get; set; } = new();
+    /// <summary>Run 307 (T4): Home's first-week strip, per job (<see cref="FirstWeek.Key"/>): what you handed off, looked at or hid.</summary>
+    public Dictionary<string, HashSet<string>> FirstWeek { get; set; } = new();
 }
 
 /// <summary>
@@ -301,7 +303,10 @@ public static class Assistant
         if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
             yield return new($"scout-{next.Date}", 30, $"Next up: {(next.Home ? "vs" : "at")} {next.Opponent.FullName}",
                 "The Tactics page has the scouting report and your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
-        if (s.Phase == SessionPhase.Preseason)
+        // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
+        // doesn't repeat them.
+        bool firstWeek = FirstWeek.Owns(s, progress);
+        if (s.Phase == SessionPhase.Preseason && !firstWeek)
             yield return new($"preseason-{today.Year}", 20, "Get ready for opening night",
                 "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
 
@@ -310,7 +315,8 @@ public static class Assistant
         {
             int order = 50;
             foreach (var (pg, why) in FirstSteps)
-                if (!progress.PagesSeen.Contains(pg) && !(s.InCollege && pg is "Transactions" or "Offseason")) // hidden for a college coach (C2)
+                if (!progress.PagesSeen.Contains(pg) && !(s.InCollege && pg is "Transactions" or "Offseason") // hidden for a college coach (C2)
+                    && !(firstWeek && pg is "Rotation" or "Tactics" or "Staff & Training"))
                     yield return new($"visit-{pg}", order++, $"Look at {pg}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw : why, pg);
         }
     }

@@ -28,6 +28,24 @@ public sealed class HomeRow
     }));
 }
 
+/// <summary>Run 307 (T4): one card of Home's first-week strip.</summary>
+public sealed class FirstWeekCard
+{
+    public required Hardwood.Core.Guide.FirstWeekItem Item { get; init; }
+    public string Title => Item.Title;
+    public string Icon => Item.Icon;
+    public string State => Item.State;
+    public bool Done => Item.Done;
+    public string HandOff => Item.HandOff;
+    /// <summary>Run 307 review: no hand-off over something already set.</summary>
+    public bool CanHand => Hardwood.Core.Guide.FirstWeek.Offers(Item);
+    public string Tip => Item.Tip;
+    public string OpenTip => $"Open {Item.Page}";
+    public IBrush StateBrush => new SolidColorBrush(Color.Parse(Item.Done ? "#3FB950" : "#D29922"));
+    public required IRelayCommand Open { get; init; }
+    public required IRelayCommand Hand { get; init; }
+}
+
 public sealed class TableRow
 {
     public int Rank { get; init; }
@@ -151,6 +169,64 @@ public sealed partial class HomeViewModel : PageViewModel
         bool nextSeason = s.Phase == SessionPhase.Offseason && s.Today.Month < 7;
         if (nextSeason) schoolYear++;
         return (Hardwood.Core.College.CollegeWorld.SummerAfter(schoolYear), nextSeason);
+    }
+
+    // ---- Run 307 (Danny's note D, slice T4): the first week. Three cards (tactics, rotation, practice week), each one press
+    // to open its page or one press to hand it to the staff; the strip goes once all three are set, after a few games, or
+    // when you hide it. Sentences live in the tooltips and the "?" (danny-less-text-fm-layout-dec2).
+    public ObservableCollection<FirstWeekCard> FirstWeekCards { get; } = new();
+    [ObservableProperty] private bool _showFirstWeek;
+    [ObservableProperty] private string _firstWeekCount = "";
+    [ObservableProperty] private string _firstWeekStatus = "";
+    public static readonly string[] FirstWeekHelp =
+    {
+        "Three things set your team up before the first game: how you play, who plays, and how you practise.",
+        "Open takes you to the page. The second button hands it to your staff in one press.",
+        "Anything handed off can be changed later on its page. Nothing here is permanent.",
+        "The strip goes once all three are set, after your first few games, or when you hide it.",
+    };
+
+    private void RefreshFirstWeek(GameSession s)
+    {
+        var progress = AppSettings.Current.GuideProgress;
+        ShowFirstWeek = Hardwood.Core.Guide.FirstWeek.Shows(s, progress);
+        FirstWeekCards.Clear();
+        if (!ShowFirstWeek) return;
+        var marks = Hardwood.Core.Guide.FirstWeek.Peek(s, progress);   // a read: no settings entry from a refresh
+        var items = Hardwood.Core.Guide.FirstWeek.Items(s, marks);
+        FirstWeekCount = $"{items.Count(i => i.Done)} of {items.Count} set";
+        foreach (var it in items)
+            FirstWeekCards.Add(new FirstWeekCard
+            {
+                Item = it,
+                Open = new RelayCommand(() => OpenFirstWeek(it)),
+                Hand = new RelayCommand(() => HandFirstWeek(it)),
+            });
+    }
+
+    private void OpenFirstWeek(Hardwood.Core.Guide.FirstWeekItem it)
+    {
+        Shell.Navigate(it.Page);
+        if (it.Step == Hardwood.Core.Guide.FirstWeekStep.Practice && Shell.CurrentPage is StaffViewModel staff) staff.Tab = StaffViewModel.TrainingTab;
+    }
+
+    private void HandFirstWeek(Hardwood.Core.Guide.FirstWeekItem it)
+    {
+        var s = Session;
+        var marks = Hardwood.Core.Guide.FirstWeek.Marks(s, AppSettings.Current.GuideProgress);
+        FirstWeekStatus = Hardwood.Core.Guide.FirstWeek.HandOff(s, it.Step, marks);
+        AppSettings.Current.Save();
+        s.SaveNow();
+        RefreshFirstWeek(s);
+        Shell.Guide.Refresh();
+    }
+
+    [RelayCommand]
+    private void HideFirstWeek()
+    {
+        Hardwood.Core.Guide.FirstWeek.Marks(Session, AppSettings.Current.GuideProgress).Add(Hardwood.Core.Guide.FirstWeek.Hidden);
+        AppSettings.Current.Save();
+        RefreshFirstWeek(Session);
     }
 
     public override void Refresh()
@@ -370,6 +446,7 @@ public sealed partial class HomeViewModel : PageViewModel
         } : null;
         MoodLabels = HasMood ? s.MoodHistory.Select((x, idx) => idx % 4 == 0 ? x.Date.ToString("MMM d") : "").ToArray() : null;
         RefreshJobs(s);
+        RefreshFirstWeek(s);
     }
 
     /// <summary>C5 part 1: a college game's rivalry (with the series so far) and a ranked matchup, as one line.</summary>
