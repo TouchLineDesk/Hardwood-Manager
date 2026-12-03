@@ -867,7 +867,10 @@ public static class PossessionChoreographer
                 // of the rim, the others sprint to the back spots and then find their men as the break slows, instead of
                 // all five running to fixed spots while the ball comes up the floor unguarded.
                 for (int k = 0; k < 5; k++) Shade(defBase + k, t, mid, back[k]);
-                backs.Add((t + 0.2, mid, back));
+                // Review (run 304): after a make the half-court window already guards the push from the inbound (the
+                // defence picks up as it comes: the ball stopped on 77% of those frames), so only a break after a stop
+                // gets the get-back window.
+                if (input.How != PossessionStart.AfterMake) backs.Add((t + 0.2, mid, back));
                 Act(t, "lanes", -1); Act(t, "get-back", -1);
                 c.Pushed = true;
                 // K25 (run 174): the push line already says they're running; only a fast side's break gets a second line.

@@ -207,11 +207,14 @@ public class Run304DefenceSpotsTests
     {
         // Every break in a game: once the ball is over half court, the defender of the man with it stands between him and
         // the rim, within 8 ft, for most of the get-back.
-        int frames = 0, stopped = 0;
-        DefenceProbe.Each(5, c =>
+        // Review (run 304): a fast side's push after a make too (its half-court window used to swallow the get-back).
+        int frames = 0, stopped = 0, makeFrames = 0, makeStopped = 0;
+        foreach (var seed in new[] { 5, 9 })
+        DefenceProbe.Each(seed, c =>
         {
             var back = c.Actions.FirstOrDefault(a => a.Tag == "get-back");
             if (back == null) return;
+            bool afterMake = c.Input.How == PossessionStart.AfterMake;
             int offBase = c.HomeOffense ? 0 : 5, defBase = 5 - offBase;
             var rim = new Spot(c.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25);
             double end = c.Actions.Where(a => a.T > back.T && a.Slot >= 0 && a.Tag != "get-back" && a.Tag != "lanes").Select(a => a.T).DefaultIfEmpty(c.Length).Min();
@@ -223,11 +226,14 @@ public class Run304DefenceSpotsTests
                 int d = defBase + Array.IndexOf(g, f.Holder - offBase);
                 var me = f.Players[d]; var man = f.Players[f.Holder];
                 frames++;
-                if (me.DistanceTo(man) <= 8 && me.DistanceTo(rim) < man.DistanceTo(rim) + 1) stopped++;
+                bool ok = me.DistanceTo(man) <= 8 && me.DistanceTo(rim) < man.DistanceTo(rim) + 1;
+                if (ok) stopped++;
+                if (afterMake) { makeFrames++; if (ok) makeStopped++; }
             }
-        });
-        _out.WriteLine($"{stopped} of {frames} get-back frames with the ball stopped");
+        }, home: t => t.Pace = 112, away: t => t.Pace = 112);
+        _out.WriteLine($"{stopped} of {frames} get-back frames with the ball stopped; after a make {makeStopped} of {makeFrames}");
+        if (makeFrames > 50) Assert.True(makeStopped >= makeFrames * 0.6, $"after a make {makeStopped} of {makeFrames} (v0.290.0: 574 of 2,333)");
         Assert.True(frames > 100, $"only {frames} frames");
-        Assert.True(stopped >= frames * 0.6, $"{stopped} of {frames} (v0.290.0: 454 of 2,646)");
+        Assert.True(stopped >= frames * 0.6, $"{stopped} of {frames} (v0.290.0: 1,402 of 6,732)");
     }
 }

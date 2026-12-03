@@ -98,7 +98,7 @@ public static class Motion
             for (int i = 0; i < n; i++)
             {
                 var keys = tracks[i];
-                if (keys.Count == 0) continue;
+                if (keys.Count == 0) { priority[i] = 1; continue; }
                 // The key he's heading for: the first one still ahead of him.
                 while (ptr[i] < keys.Count - 1 && keys[ptr[i]].T <= t) ptr[i]++;
                 int k = ptr[i];
