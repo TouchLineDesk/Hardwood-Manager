@@ -23,12 +23,12 @@ public class Run275CardNumbersTests
     {
         // Run 302: one "CA / PA" badge (it was two). It fits left of the crest at every card size and never shrinks below
         // the readable size.
-        foreach (var (cw, small) in new[] { (130.0, true), (180.0, false), (236.0, false) })   // compact, Roster, Player page
+        foreach (var (cw, small) in new[] { (124.0, true), (170.0, false), (226.0, false) })   // inner widths: compact, Roster, Player page
             foreach (var (ca, pa) in new[] { ("99", "185"), ("185", "199"), ("118-126", "150"), ("75-93", "193") })
             {
                 var (width, size) = PlayerCard.BadgeLayout(ca, pa, cw, small);
                 double cs = small ? 26 : Math.Max(30, cw * 0.17);
-                Assert.True(7 + width <= cw - 7 - cs + 0.5 || size <= PlayerCard.MinBadgeSize(small) + 0.01, $"{ca} / {pa} at {cw}: {width:F1} px runs under the crest");
+                Assert.True(7 + width <= cw - 7 - cs + 0.5, $"{ca} / {pa} at {cw}: {width:F1} px runs under the crest");
                 Assert.True(size >= PlayerCard.MinBadgeSize(small) - 0.01, $"{ca} / {pa} at {cw}: {size:F1} pt is too small to read");
             }
     }
