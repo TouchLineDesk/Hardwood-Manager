@@ -187,21 +187,15 @@ public sealed class PlayerCard : Control
             GradientStops = { new GradientStop(A(Ink, 0), 0), new GradientStop(Ink, 1) },
         }, null, new Rect(x0, y0 + photoH - 18, w, 18));
 
-        // Danny's Dec 1 play-test note (run 275): the card says both numbers plainly. The CA badge (top left) carries his
-        // current ability and a "CA" label; the PA badge under it his potential, in the metal his potential would reach.
-        // Both numbers are exact (#119; a college player's PA since run 289).
+        // Run 302 (Danny's note `danny-playtest-dec3-v0287` E): CA and PA in one badge, "82 / 150", top left: CA in his
+        // current tier's colour, a slash, PA in the colour of the tier his potential reaches (AbilityBadge). Run 275 had two
+        // stacked badges. The numbers are the Roster table's (#119; a college player's PA exact since run 289).
         var (caR, paR) = Numbers(p, Knowledge);
-        double bw = small ? 34 : Math.Max(40, w * 0.2), bh = small ? 34 : bw * 1.12;
-        var badge = new Rect(x0 + 7, y0 + 7, bw, bh);
-        DrawNumberBadge(ctx, badge, caR.ToString(), "CA", frame, small, big: true);
-        double ph = small ? 26 : bw * 0.86;
-        var paFrame = Color.Parse(CollectorCard.FrameColor(paR.High));
-        DrawNumberBadge(ctx, new Rect(badge.X, badge.Bottom + (small ? 3 : 4), bw, ph), paR.ToString(), "PA", paFrame, small, big: false);
+        double cs = small ? 26 : Math.Max(30, w * 0.17);
+        var (bw, numSize) = BadgeLayout(caR.ToString(), paR.ToString(), w, small);
+        DrawAbilityBadge(ctx, new Rect(x0 + 7, y0 + 7, bw, BadgeHeight(numSize, small)), caR.ToString(), paR.ToString(), numSize, frame, small);
         if (Team != null)
-        {
-            double cs = small ? 26 : Math.Max(30, w * 0.17);
             PlayerCardDraw.Crest(ctx, Team, new Rect(x0 + w - cs - 7, y0 + 7, cs, cs));
-        }
 
         // Name and the line under it.
         double y = y0 + photoH + (small ? 2 : 4);
@@ -276,11 +270,6 @@ public sealed class PlayerCard : Control
         return pa.High <= ca.High ? "At his ceiling" : pa.Exact && ca.Exact ? $"Room to grow: +{pa.High - ca.High}" : "Still growing";
     }
 
-    /// <summary>A badge's width: <paramref name="width"/>, or wider when a scouting range ("75-93") would otherwise shrink
-    /// below a readable size (9 pt on a compact card, 12 pt otherwise).</summary>
-    public static double BadgeWidth(string value, double width, bool small)
-        => Math.Max(width, Text(value, Black, small ? 9 : 12, Brushes.White).Width + 8);
-
     /// <summary>The largest size (up to <paramref name="max"/>) at which <paramref name="s"/> fits in <paramref name="room"/>.</summary>
     public static double FitSize(string s, Typeface tf, double max, double room)
     {
@@ -288,14 +277,34 @@ public sealed class PlayerCard : Control
         return Math.Max(6, Math.Min(max, room / Math.Max(0.1, per)));
     }
 
-    /// <summary>A number badge: the value (fitted to the badge) over its label ("CA" / "PA") in the badge's metal.</summary>
-    private static void DrawNumberBadge(DrawingContext ctx, Rect r, string value, string label, Color metal, bool small, bool big)
+    /// <summary>Smallest readable size of the badge's numbers: 9 pt on a compact card, 12 pt otherwise.</summary>
+    public static double MinBadgeSize(bool small) => small ? 9 : 12;
+
+    /// <summary>
+    /// Run 302: the one CA / PA badge's width and number size on a card whose inner width is <paramref name="cardWidth"/>.
+    /// The numbers grow with the card (up to 13 pt compact, about 9% of the width otherwise) and shrink to fit the room left
+    /// of the crest, never below <see cref="MinBadgeSize"/>.
+    /// </summary>
+    public static (double Width, double Size) BadgeLayout(string ca, string pa, double cardWidth, bool small)
     {
-        r = r.WithWidth(BadgeWidth(value, r.Width, small));
+        double cs = small ? 26 : Math.Max(30, cardWidth * 0.17);
+        double room = cardWidth - 7 - cs - 7 - 6 - BadgePad(small) * 2;   // left inset, crest, its inset, a gap, the padding
+        string s = ca + AbilityBadge.Divider + pa;
+        double max = small ? 13 : Math.Max(15, cardWidth * 0.09);
+        double size = Math.Max(MinBadgeSize(small), FitSize(s, AbilityBadge.Number, max, room));
+        double tw = Text(s, AbilityBadge.Number, size, Brushes.White).Width;
+        double lw = Text("CA / PA", Bold, small ? 7.5 : 9, Brushes.White).Width;
+        return (Math.Ceiling(Math.Max(tw, lw) + BadgePad(small) * 2), size);
+    }
+    private static double BadgePad(bool small) => small ? 5 : 7;
+    private static double BadgeHeight(double size, bool small) => size * 1.25 + (small ? 9 : 12) + 4;
+
+    /// <summary>The CA / PA badge: the numbers (<see cref="AbilityBadge.Format"/>) over a small label, edged in the card's metal.</summary>
+    private static void DrawAbilityBadge(DrawingContext ctx, Rect r, string ca, string pa, double size, Color metal, bool small)
+    {
         ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(metal), small ? 1.2 : 1.6), new RoundedRect(r, 7));
-        var labT = Text(label, Bold, small ? 7.5 : 9, B(metal));
-        double vmax = big ? r.Width * 0.48 : r.Width * 0.4;
-        var valT = Text(value, Black, FitSize(value, Black, vmax, r.Width - 6), Brushes.White);
+        var valT = AbilityBadge.Format(ca, pa, size);
+        var labT = Text("CA / PA", Bold, small ? 7.5 : 9, B(metal));
         double stack = valT.Height + labT.Height - 4;
         double top = r.Y + (r.Height - stack) / 2 - 1;
         ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
