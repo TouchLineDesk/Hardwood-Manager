@@ -138,17 +138,18 @@ public sealed class PlayerCard : Control
         using (ctx.PushTransform(Matrix.CreateTranslation(-w / 2, 0) * Matrix.CreateScale(Math.Max(0.02, _squash), 1) * Matrix.CreateTranslation(w / 2, 0)))
         {
             int ability = Scouting.Ability(p, Knowledge).High;
-            var frame = Color.Parse(CollectorCard.FrameColor(ability));
+            // Danny, Dec 3 ("the player cards are confusing"): one tier system on the card. The frame, the background and the
+            // CA pill wear the 2K tier of his current ability (Pearl … Ruby); the hex badge is his potential (Diamond at 180+).
+            var tier = Hardwood.Core.Portraits.PortraitTiers.Body(ability);
+            var frame = TierAccent(tier);
             double r = Compact ? 10 : 14, pad = Compact ? 3 : 5;
 
-            // The metal frame: a diagonal sheen across the frame colour.
+            // The metal frame: a diagonal sheen across the tier's colour.
             var metal = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(frame, 0), new GradientStop(Color.Parse("#FFF4C9"), 0.45), new GradientStop(frame, 1) },
+                GradientStops = { new GradientStop(Color.Parse(tier.Base), 0), new GradientStop(Color.Parse(tier.Light), 0.45), new GradientStop(Color.Parse(tier.Base), 1) },
             };
-            if (ability >= 160) metal.GradientStops[1] = new GradientStop(Color.Parse("#F2FBFF"), 0.45);
-            else if (ability < 135) metal.GradientStops[1] = new GradientStop(Color.Parse("#F4F6F8"), 0.45);
             ctx.DrawRectangle(metal, null, new RoundedRect(new Rect(0, 0, w, h), r));
             var inner = new Rect(pad, pad, w - pad * 2, h - pad * 2);
             ctx.DrawRectangle(B(Ink), null, new RoundedRect(inner, r - 3));
@@ -165,15 +166,16 @@ public sealed class PlayerCard : Control
         double w = box.Width, x0 = box.X, y0 = box.Y;
         bool small = Compact;
         double photoH = box.Height * (small ? 0.60 : 0.58);
-        var club = Team != null ? TeamLogo.Parse(Team.PrimaryColor) : Color.Parse("#334155");
+        int caHigh = Scouting.Ability(p, Knowledge).High;
+        var tier = Hardwood.Core.Portraits.PortraitTiers.Body(caHigh);
         var photo = new Rect(x0, y0, w, photoH);
 
-        // The club's colours behind him: a radial glow fading to near-black.
+        // Behind him: his current-ability tier (the rendered portrait carries the same gem or metal), fading to near-black.
         var glow = new RadialGradientBrush
         {
             Center = new RelativePoint(0.5, 0.38, RelativeUnit.Relative), GradientOrigin = new RelativePoint(0.5, 0.38, RelativeUnit.Relative),
             RadiusX = new RelativeScalar(0.75, RelativeUnit.Relative), RadiusY = new RelativeScalar(0.75, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Lighten(club, 0.25), 0), new GradientStop(club, 0.45), new GradientStop(Darken(club, 0.75), 1) },
+            GradientStops = { new GradientStop(Color.Parse(tier.Light), 0), new GradientStop(Color.Parse(tier.Base), 0.45), new GradientStop(Color.Parse(tier.Dark), 1) },
         };
         ctx.DrawRectangle(glow, null, photo);
 
@@ -187,16 +189,26 @@ public sealed class PlayerCard : Control
             GradientStops = { new GradientStop(A(Ink, 0), 0), new GradientStop(Ink, 1) },
         }, null, new Rect(x0, y0 + photoH - 18, w, 18));
 
-        // Danny's Dec 1 play-test note (run 275): the card says both numbers plainly. The CA badge (top left) carries his
-        // current ability and a "CA" label; the PA badge under it his potential, in the metal his potential would reach.
-        // Both numbers are exact (#119; a college player's PA since run 289).
+        // Danny, Dec 3: one tier system. The hex badge (top left) is his potential in its tier, as the rendered portrait draws
+        // it; with no portrait the card draws the same badge itself. Beside it, one pill: his current ability and its tier
+        // ("CA 168 · RUBY"), the tier the frame and background wear. No second scale, nothing drawn over the badge.
         var (caR, paR) = Numbers(p, Knowledge);
-        double bw = small ? 34 : Math.Max(40, w * 0.2), bh = small ? 34 : bw * 1.12;
-        var badge = new Rect(x0 + 7, y0 + 7, bw, bh);
-        DrawNumberBadge(ctx, badge, caR.ToString(), "CA", frame, small, big: true);
-        double ph = small ? 26 : bw * 0.86;
-        var paFrame = Color.Parse(CollectorCard.FrameColor(paR.High));
-        DrawNumberBadge(ctx, new Rect(badge.X, badge.Bottom + (small ? 3 : 4), bw, ph), paR.ToString(), "PA", paFrame, small, big: false);
+        double ps0 = Math.Min(w * (small ? 0.86 : 0.86), photoH * 0.92);
+        double sq = ps0 / Portraits.HeadSquare.Width;
+        var hex = new Rect(x0 + (w - ps0) / 2 + (12 - Portraits.HeadSquare.X) * sq, y0 + photoH - ps0 + (12 - Portraits.HeadSquare.Y) * sq, 56 * sq, 64 * sq);
+        if (Portraits.Get(p.Id) == null)
+        {
+            hex = new Rect(x0 + 7, y0 + 7, small ? 30 : Math.Max(40, w * 0.2), (small ? 30 : Math.Max(40, w * 0.2)) * 64 / 56.0);
+            DrawPotentialHex(ctx, hex, paR, small);
+        }
+        string pill = small ? $"CA {caR}" : $"CA {caR} · {tier.Name.ToUpperInvariant()}";
+        var pillT = Text(pill, Bold, small ? 8 : 10.5, Brushes.White);
+        double pillW = pillT.Width + (small ? 10 : 14), phh = pillT.Height + (small ? 3 : 5);
+        var pillR = small || hex.Right + 6 + pillW > x0 + w - Math.Max(30, w * 0.17) - 10
+            ? new Rect(hex.X, hex.Bottom + 3, pillW, phh)
+            : new Rect(hex.Right + 6, hex.Y + 2, pillW, phh);
+        ctx.DrawRectangle(B(Color.Parse(tier.Base)), new Pen(B(Color.Parse(tier.Light)), 1.2), new RoundedRect(pillR, phh / 2));
+        ctx.DrawText(pillT, new Point(pillR.X + (pillW - pillT.Width) / 2, pillR.Y + (phh - pillT.Height) / 2));
         if (Team != null)
         {
             double cs = small ? 26 : Math.Max(30, w * 0.17);
@@ -300,6 +312,54 @@ public sealed class PlayerCard : Control
         double top = r.Y + (r.Height - stack) / 2 - 1;
         ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
         ctx.DrawText(labT, new Point(r.X + (r.Width - labT.Width) / 2, top + valT.Height - 4));
+    }
+
+    /// <summary>A tier's accent on the card's dark ink: its light shade (Bronze's is lifted so it reads).</summary>
+    public static Color TierAccent(Hardwood.Core.Portraits.PortraitTier t) => t.Name == "Bronze" ? Color.Parse("#D98A52") : Color.Parse(t.Light);
+
+    /// <summary>Danny, Dec 3: the potential hex, as the portrait renderer draws it (number, "POT", the tier; Diamond holographic).</summary>
+    private static void DrawPotentialHex(DrawingContext ctx, Rect box, Scouting.Range pa, bool small)
+    {
+        var t = Hardwood.Core.Portraits.PortraitTiers.Badge(pa.High);
+        bool dia = t == Hardwood.Core.Portraits.PortraitTiers.Diamond;
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            double cx = box.Center.X;
+            c.BeginFigure(new Point(cx, box.Y), true);
+            c.LineTo(new Point(box.Right, box.Y + box.Height * 0.25));
+            c.LineTo(new Point(box.Right, box.Y + box.Height * 0.75));
+            c.LineTo(new Point(cx, box.Bottom));
+            c.LineTo(new Point(box.X, box.Y + box.Height * 0.75));
+            c.LineTo(new Point(box.X, box.Y + box.Height * 0.25));
+            c.EndFigure(true);
+        }
+        IBrush fill = dia
+            ? new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#BFEFFF"), 0), new GradientStop(Color.Parse("#FFB8E8"), 0.3), new GradientStop(Color.Parse("#FFE89A"), 0.5),
+                                  new GradientStop(Color.Parse("#B8FFD6"), 0.7), new GradientStop(Color.Parse("#B8CCFF"), 1) },
+            }
+            : new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse(t.Base), 0), new GradientStop(Color.Parse(t.Dark), 1) },
+            };
+        ctx.DrawGeometry(fill, new Pen(B(Color.FromArgb(110, 255, 255, 255)), small ? 1.2 : 2), g);
+        var ink = B(Color.Parse(dia ? "#0A1E30" : t.Ink));
+        var num = Text(pa.ToString(), Black, FitSize(pa.ToString(), Black, box.Width * 0.46, box.Width - 6), ink);
+        var pot = Text("POT", Bold, small ? 6.5 : 8.5, ink);
+        double stack = num.Height + pot.Height - 4, top = box.Y + (box.Height - stack) / 2 - 1;
+        ctx.DrawText(num, new Point(box.Center.X - num.Width / 2, top));
+        ctx.DrawText(pot, new Point(box.Center.X - pot.Width / 2, top + num.Height - 4));
+        if (dia && !small)
+        {
+            var tag = Text("DIAMOND", Bold, 7.5, Brushes.White);
+            var tr = new Rect(box.Center.X - tag.Width / 2 - 4, box.Bottom - 2, tag.Width + 8, tag.Height + 1);
+            ctx.DrawRectangle(B(Color.Parse("#20364F")), null, new RoundedRect(tr, 3));
+            ctx.DrawText(tag, new Point(tr.X + 4, tr.Y));
+        }
     }
 
     private static string PosLine(Player p) => p.SecondaryPosition is { } s ? $"{p.PrimaryPosition}/{s}" : p.PrimaryPosition.ToString();
