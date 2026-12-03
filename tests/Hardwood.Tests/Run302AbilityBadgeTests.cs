@@ -47,6 +47,7 @@ public class Run302AbilityBadgeTests
     [Fact]
     public void A_range_is_coloured_by_its_high_end()
     {
+        Assert.False(AbilityBadge.ShowLabelProperty.GetDefaultValue(typeof(AbilityBadge)), "run 302b: no \"CA / PA\" label by default");
         Assert.Equal(82, AbilityBadge.HighOf("82"));
         Assert.Equal(93, AbilityBadge.HighOf("75-93"));
         Assert.Null(AbilityBadge.HighOf("-"));

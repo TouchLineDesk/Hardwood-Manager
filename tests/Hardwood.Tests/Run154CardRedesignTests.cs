@@ -127,16 +127,20 @@ public class Run154CardRedesignTests
     }
 
     [Fact]
-    public void The_diamond_badge_is_holographic_with_its_tag_and_the_draft_stamp_sits_top_right()
+    public void No_POT_badge_is_drawn_and_the_draft_stamp_sits_top_right()
     {
+        // Run 302b (Danny in chat, Dec 2 ~8:20 PM Eastern): "i still see the POT 'diamond' hexagon behind the 168 / 186 --- i
+        // dont want that". The portrait has no POT hex any more: two cards that differ only in potential (Ruby, Diamond) draw
+        // the same top-left corner, where the hex and its DIAMOND tag were.
         using var face = Face(new SKColor(150, 100, 75));
         using var ruby = CardRenderer.Render(Card(170, 175, draft: new DraftRecord(2024, 1, 2)), face, 512);
         using var dia = CardRenderer.Render(Card(170, 186, draft: new DraftRecord(2024, 1, 2)), face, 512);
-        var rubyBadge = Px(ruby, 20, 44); var diaBadge = Px(dia, 20, 44);
-        Assert.True(rubyBadge.Red > rubyBadge.Green + 60, $"ruby badge {rubyBadge}");
-        Assert.True(diaBadge.Green > 120 && diaBadge.Blue > 120, $"diamond badge {diaBadge}");
-        var tag = Px(dia, 18, 82);   // the DIAMOND tag under the hex
-        Assert.True(tag.Red > 170 && tag.Blue > 200, $"tag {tag}");
+        foreach (var (x, y) in new[] { (20, 44), (40, 30), (40, 60), (18, 82) })
+        {
+            var a = Px(ruby, x, y); var b = Px(dia, x, y);
+            Assert.True(Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue) < 12, $"({x},{y}): {a} vs {b}");
+        }
+        Assert.True(CardRenderer.Version >= 4, "the bump re-draws every cached portrait without the hex");
         var stamp = Px(dia, 150, 17);  // the stamp's dark glass, left of the angled corner
         Assert.True(stamp.Red < 90 && stamp.Green < 90, $"stamp {stamp}");
     }

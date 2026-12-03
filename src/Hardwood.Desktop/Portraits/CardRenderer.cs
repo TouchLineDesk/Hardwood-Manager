@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.Portraits;
 /// Draws the player card natively with SkiaSharp. Version 3 is the 2K-style redesign (#1036, option A;
 /// claude/card-redesign-mockup.md): a tall 2:3 card with angled corners, a tier body (metals drawn in code for Bronze,
 /// Silver and Gold; the Vecteezy gem facets for Amethyst and Ruby; the HOLOFOIL foil for Pearl), the face on a drawn
-/// neck, shoulders and tank top in the player's own skin tone, the hex POT badge (holographic for Diamond), the crest,
+/// neck, shoulders and tank top in the player's own skin tone, (no POT badge since run 302b: the game's cards carry CA / PA), the crest,
 /// the draft stamp and a name plate. Still no current-rating number.
 /// All measurements are the mock-up's 228x342 card (card_mockup_build.py), scaled to the output size.
 /// Thread-safe: each call uses its own surface, so cards can be rendered on a background thread.
@@ -16,7 +16,7 @@ namespace Hardwood.Desktop.Portraits;
 public static class CardRenderer
 {
     /// <summary>Bump when the card's look changes, so every portrait is redrawn once.</summary>
-    public const int Version = 3; // 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036)
+    public const int Version = 4; // 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036); 4: no POT hex (run 302b, Danny)
 
     /// <summary>The card in the mock-up's units: 228 wide, 342 tall (2:3).</summary>
     public const float UW = 228f, UH = 342f;
@@ -24,7 +24,7 @@ public static class CardRenderer
     /// <summary>The name plate's top edge (units); the art above it is what small avatars show.</summary>
     public const float PlateTop = UH - 64f;
 
-    /// <summary>The square of the card (units) that small avatars show: the face, the shoulders and the POT badge, no plate.</summary>
+    /// <summary>The square of the card (units) that small avatars show: the face, the shoulders, no plate.</summary>
     public static readonly SKRect HeadSquare = new(10, 8, 210, 208);
 
     /// <summary>The old square card's size, used to place the crest drawing (it was laid out on a 512 canvas).</summary>
@@ -160,7 +160,6 @@ public static class CardRenderer
         using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2, Color = edge.WithAlpha(A(.75f)) })
             c.DrawPath(frame, p);
 
-        Badge(c, card.PotentialAbility, bs, bc);
         if (card.Draft is { } d) DraftStamp(c, $"{d.Year} · R{d.Round} P{d.Pick}", Hex(PortraitTiers.Badge(card.PotentialAbility).Light), bc);
         if (card.Crest is { } crest)
         {
@@ -375,74 +374,8 @@ public static class CardRenderer
     private static double Distance(SKColor a, SKColor b) =>
         Math.Sqrt(Math.Pow(a.Red - b.Red, 2) + Math.Pow(a.Green - b.Green, 2) + Math.Pow(a.Blue - b.Blue, 2));
 
-    // ---- the POT badge, the draft stamp and the name plate ------------------------------------
-    /// <summary>The hex POT badge at the top left (56x64 at (12,12)), in the potential's tier; holographic with a DIAMOND tag at 180+.</summary>
-    private static void Badge(SKCanvas c, int pa, SKTypeface bs, SKTypeface bc)
-    {
-        var pt = PortraitTiers.Badge(pa);
-        bool dia = pa >= PortraitTiers.Diamond.Lo;
-        var box = new SKRect(12, 12, 68, 76);
-        using var hex = HexPath(box);
-        using (var shadow = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, A(.35f)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2) })
-        {
-            c.Save(); c.Translate(0, 1.5f); c.DrawPath(hex, shadow); c.Restore();
-        }
-        c.Save();
-        c.ClipPath(hex, SKClipOperation.Intersect, true);
-        if (dia && Texture("foil-diamond.jpg") is { } foil && foil.Width > 0)
-        {
-            float k = Math.Max(box.Width / foil.Width, box.Height / foil.Height);
-            float w = foil.Width * k, h = foil.Height * k;
-            using var p = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
-            c.DrawBitmap(foil, new SKRect(box.MidX - w / 2, box.MidY - h / 2, box.MidX + w / 2, box.MidY + h / 2), p);
-        }
-        else
-        {
-            using var p = new SKPaint { IsAntialias = true };
-            p.Shader = dia
-                ? Conic(new SKPoint(box.MidX, box.MidY), 200, Hex("#BFEFFF"), Hex("#FFB8E8"), Hex("#FFE89A"), Hex("#B8FFD6"), Hex("#B8CCFF"), Hex("#E2B8FF"), Hex("#BFEFFF"))
-                : Linear(box, 160, (0, Hex(pt.Base)), (1, Hex(pt.Dark)));
-            c.DrawRect(box, p);
-        }
-        // inset 0 0 0 2px rgba(255,255,255,.4)
-        using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 4, Color = White(.4f) })
-            c.DrawPath(hex, p);
-        c.Restore();
-
-        using var numFont = new SKFont(bs, 26) { Subpixel = true, Edging = SKFontEdging.Antialias };
-        using var potFont = new SKFont(bc, 11) { Subpixel = true, Edging = SKFontEdging.Antialias };
-        var (potAsc, potLh) = LineBox(potFont);
-        // line-height 1 for the number: its 26-unit line holds the glyphs' ascent and descent, centred.
-        var nm = numFont.Metrics;
-        float numLh = 26, numBase = 0 + (numLh - (nm.Descent - nm.Ascent)) / 2 - nm.Ascent;
-        float stack = numLh + 1 + potLh, top = box.Top + (box.Height - stack) / 2;
-        var ink = dia ? Hex("#0A1E30") : Hex(pt.Ink);
-        var num = pa.ToString();
-        using (var p = new SKPaint { IsAntialias = true, Color = dia ? White(.8f) : new SKColor(0, 0, 0, A(.25f)) })
-        {
-            c.DrawText(num, box.MidX - Measure(numFont, num) / 2, top + numBase + (dia ? 0 : 1), numFont, p);
-            p.Color = ink;
-            c.DrawText(num, box.MidX - Measure(numFont, num) / 2, top + numBase, numFont, p);
-            Spaced(c, "POT", box.MidX, top + numLh + 1 + potAsc, potFont, 1.5f, p);
-        }
-        if (dia) DiamondTag(c, box, bc);
-    }
-
-    private static void DiamondTag(SKCanvas c, SKRect badge, SKTypeface bc)
-    {
-        using var font = new SKFont(bc, 9) { Subpixel = true, Edging = SKFontEdging.Antialias };
-        var (asc, lh) = LineBox(font);
-        var box = new SKRect(badge.Left, badge.Bottom + 3, badge.Right, badge.Bottom + 3 + lh + 2);
-        using (var p = new SKPaint { IsAntialias = true })
-        {
-            p.Shader = Linear(box, 90, (0, Hex("#BFE9FF")), (1, Hex("#F4D9FF")));
-            c.DrawRoundRect(box, 3, 3, p);
-        }
-        using (var p = new SKPaint { IsAntialias = true, Color = Hex("#0A1E30") })
-            Spaced(c, "DIAMOND", box.MidX, box.Top + 1 + asc, font, 1.2f, p);
-    }
-
-    /// <summary>The draft stamp at the top right, clear of the angled corner: white on dark glass, edged in the badge's light colour.</summary>
+    // ---- the draft stamp and the name plate (run 302b: no POT hex; the game's cards show CA / PA in one badge) ----
+    /// <summary>The draft stamp at the top right, clear of the angled corner: white on dark glass, edged in the potential tier's light colour.</summary>
     private static void DraftStamp(SKCanvas c, string text, SKColor border, SKTypeface bc)
     {
         using var font = new SKFont(bc, 11) { Subpixel = true, Edging = SKFontEdging.Antialias };
@@ -632,7 +565,6 @@ public static class CardRenderer
     }
 
     // ---- helpers ------------------------------------------------------------------------------
-    private static SKPath HexPath(SKRect r) => Poly(r, (.5f, 0), (1, .25f), (1, .75f), (.5f, 1), (0, .75f), (0, .25f));
 
     private static SKPath Poly(SKRect r, params (float x, float y)[] pts)
     {
@@ -670,14 +602,6 @@ public static class CardRenderer
         var start = new SKPoint(box.MidX - dir.X * len / 2, box.MidY - dir.Y * len / 2);
         var end = new SKPoint(box.MidX + dir.X * len / 2, box.MidY + dir.Y * len / 2);
         return SKShader.CreateLinearGradient(start, end, stops.Select(s => s.color).ToArray(), stops.Select(s => s.pos).ToArray(), SKShaderTileMode.Clamp);
-    }
-
-    /// <summary>CSS conic-gradient(from deg at centre, evenly spaced colours). CSS 0deg is up; Skia's sweep starts at +x.</summary>
-    private static SKShader Conic(SKPoint centre, float fromDeg, params SKColor[] colors)
-    {
-        var pos = Enumerable.Range(0, colors.Length).Select(i => i / (float)(colors.Length - 1)).ToArray();
-        var m = SKMatrix.CreateRotationDegrees(fromDeg - 90, centre.X, centre.Y);
-        return SKShader.CreateSweepGradient(centre, colors, pos, m);
     }
 
     /// <summary>A line with line-height: normal, as Chromium lays it out: ascent and descent each rounded to whole pixels.

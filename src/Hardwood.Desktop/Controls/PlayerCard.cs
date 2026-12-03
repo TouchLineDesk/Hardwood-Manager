@@ -295,22 +295,18 @@ public sealed class PlayerCard : Control
         double max = small ? 13 : Math.Max(15, cardWidth * 0.09);
         double size = Math.Max(MinBadgeSize(small), FitSize(s, AbilityBadge.Number, max, room));
         double tw = Text(s, AbilityBadge.Number, size, Brushes.White).Width;
-        double lw = Text("CA / PA", Bold, small ? 7.5 : 9, Brushes.White).Width;
-        return (Math.Ceiling(Math.Max(tw, lw) + BadgePad(small) * 2), size);
+        return (Math.Ceiling(tw + BadgePad(small) * 2), size);
     }
     private static double BadgePad(bool small) => small ? 5 : 7;
-    private static double BadgeHeight(double size, bool small) => size * 1.25 + (small ? 9 : 12) + 4;
+    private static double BadgeHeight(double size, bool small) => size * 1.25 + (small ? 6 : 8);
 
-    /// <summary>The CA / PA badge: the numbers (<see cref="AbilityBadge.Format"/>) over a small label, edged in the card's metal.</summary>
+    /// <summary>The CA / PA badge: just the two numbers (<see cref="AbilityBadge.Format"/>), edged in the card's metal. Run 302b
+    /// (Danny in chat): no "CA / PA" label under them.</summary>
     private static void DrawAbilityBadge(DrawingContext ctx, Rect r, string ca, string pa, double size, Color metal, bool small)
     {
         ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(metal), small ? 1.2 : 1.6), new RoundedRect(r, 7));
         var valT = AbilityBadge.Format(ca, pa, size);
-        var labT = Text("CA / PA", Bold, small ? 7.5 : 9, B(metal));
-        double stack = valT.Height + labT.Height - 4;
-        double top = r.Y + (r.Height - stack) / 2 - 1;
-        ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
-        ctx.DrawText(labT, new Point(r.X + (r.Width - labT.Width) / 2, top + valT.Height - 4));
+        ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, r.Y + (r.Height - valT.Height) / 2));
     }
 
     private static string PosLine(Player p) => p.SecondaryPosition is { } s ? $"{p.PrimaryPosition}/{s}" : p.PrimaryPosition.ToString();
