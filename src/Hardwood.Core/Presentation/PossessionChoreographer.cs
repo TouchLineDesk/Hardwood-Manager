@@ -131,6 +131,9 @@ public sealed class Choreography
     /// <summary>Run 295 (A2): the missed threes drawn short of the rim (<see cref="PossessionChoreographer.IsAirball"/>):
     /// no rim or net sound, and the students let the shooter hear it.</summary>
     public HashSet<PlayEvent> Airballs { get; } = new(ReferenceEqualityComparer.Instance);
+    /// <summary>Run 303 (Danny's note B): when a miss nobody rebounded (the engine's team rebound) crossed the line: a
+    /// dead ball the referee whistles.</summary>
+    public List<double> OutOfBounds { get; } = new();
     /// <summary>What was drawn, in order (M2): the set's signature, the defence's answer, transition, dead balls.</summary>
     public List<ChoreoAction> Actions { get; } = new();
     /// <summary>The set actually run this possession (Balanced resolves to one of the others).</summary>
@@ -469,7 +472,9 @@ public static class PossessionChoreographer
     /// <summary>M3: how long each bench-change line stays up on the commentary bar before the next line.</summary>
     public const double NoteTime = 2.0;
     public const double ShotFlight = 1.0, ReboundTime = 0.8, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
-        PeriodEndTime = 1.6, Epilogue = 0.8;
+        PeriodEndTime = 1.6, Epilogue = 0.8,
+        /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
+        OutTime = 0.7;
     /// <summary>Run 292 (B3): how long the rebounder holds a defensive rebound before the outlet (he lands and turns).</summary>
     public const double OutletHold = 0.25;
 
@@ -879,6 +884,22 @@ public static class PossessionChoreographer
         bool inFreeThrows = false;
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
         Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
+        // Run 303 (Danny's note `danny-playtest-dec3-v0287`, B: "need whistles to be consistent. out of bounds …"): a miss
+        // that ends the trip with nobody's rebound (the engine's team rebound: the ball out of play, the other side's
+        // ball) goes over the nearest line, and the whistle goes as it crosses. The line (the baseline behind this basket
+        // or a sideline) is a presentation pick from the seed and the possession, never the engine's stream.
+        void OutOfPlay(double at, Spot from)
+        {
+            bool baseline = Mix(input.Seed ^ (ulong)(input.Index * 53 + 11)) % 3 == 0;
+            var to = baseline ? new Spot(bx > 47 ? 93.8 : 0.2, Math.Clamp(from.Y + (from.Y < 25 ? -6 : 6), 3, 47))
+                : new Spot(from.X + o * 8, from.Y < 25 ? 0.2 : 49.8);
+            c.Ball.Add(new BallSegment(at, at + OutTime, BallMode.Loose, -1, -1, from, to, 0.6));
+            // Review (run 303): the miss's call stays up for its hold before the bar says whose ball it is.
+            double said = Math.Max(at + OutTime, at + ResultHold);
+            c.Lines.Add(new(said, $"Out of bounds. {defName} ball", false));
+            c.OutOfBounds.Add(at + OutTime);
+            t = Math.Max(t, said);
+        }
         for (int i = 0; i < ev.Count; i++)
         {
             var e = ev[i];
@@ -1065,8 +1086,12 @@ public static class PossessionChoreographer
                             {
                                 if (airball) c.Lines.Add(new(t, $"AIRBALL! {N(e.Actor)}'s three falls short", true));
                                 else c.Lines.Add(new(t, buzzer ? $"{N(e.Actor)}'s {(three ? "three" : "shot")} at the buzzer... no good" : three ? Vary(input.Index / 3, $"{N(e.Actor)}'s three is off the mark", "No good", "Rims out") : Vary(input.Index / 3, $"{N(e.Actor)} misses", "It won't go", $"Off the iron, {N(e.Actor)} can't get it to fall"), buzzer));
+                                // Run 303 (B): nobody rebounds it: off the rim and out of bounds.
+                                if (i == ev.Count - 1 && !buzzer) OutOfPlay(t, dest);
                             }
                         }
+                        // Run 303 (B): a block that ends the trip went out of bounds.
+                        if (e.Blocked && i == ev.Count - 1) OutOfPlay(t, c.Ball[^1].Dest);
                         break;
                     }
                     case PlayKind.Turnover:
@@ -1245,6 +1270,8 @@ public static class PossessionChoreographer
                     {
                         inFreeThrows = false;
                         if (e.Made) { c.Next = PossessionStart.AfterMake; c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, new Spot(bx + o * 2, 25), 0.3)); }
+                        // Run 303 (B): a missed last free throw nobody rebounds goes out of bounds.
+                        else if (i == ev.Count - 1) OutOfPlay(t, rim);
                     }
                     break;
                 }

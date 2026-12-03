@@ -21,7 +21,8 @@ public enum Cue
     /// <summary>A foul called on the home side: the crowd boos the call (run 157). Until the Splice boos land in the intake,
     /// the crowd's own bed swells under the whistle (the mixer plays a <c>crowd-boo-*.ogg</c> as soon as one is embedded).</summary>
     Boo,
-    /// <summary>The referee's pea whistle: a foul or a dead-ball turnover (code-made).</summary>
+    /// <summary>The referee's pea whistle (code-made): every stoppage (run 303: a foul, a dead-ball turnover, out of
+    /// bounds, a timeout, a dead-ball substitution, a period's end; see <see cref="Reactions.Stoppages"/>).</summary>
     Whistle,
     /// <summary>The period buzzer (code-made).</summary>
     Buzzer,
@@ -115,6 +116,8 @@ public static class Reactions
     {
         var cues = new List<SoundCue>();
         var input = c.Input;
+        // Run 303 (Danny's note B): the referee's whistle at every stoppage, from one list.
+        cues.AddRange(Whistles(c));
         if (students) StudentSection(c, cues);
         int home = input.StartHomeScore, away = input.StartAwayScore;
         // A line change (two or more walking on from the scorer's table at once) gets a ripple of applause; a single
@@ -177,13 +180,11 @@ public static class Reactions
                     else cues.Add(new SoundCue(t, Cue.Groan, beaten ? 0.35 : 0.8));
                     break;
                 case PlayKind.Turnover:
-                    // A dead-ball turnover: the whistle, then the home crowd's groan if it was theirs.
-                    cues.Add(new SoundCue(t, Cue.Whistle, 1.0));
+                    // A dead-ball turnover: the whistle (Whistles), then the home crowd's groan if it was theirs.
                     if (e.Home) cues.Add(new SoundCue(t + 0.2, Cue.Groan, beaten ? 0.35 : 0.7));
                     break;
                 case PlayKind.Foul:
-                    // e.Home is the fouler's side. The whistle, then the crowd's answer to the call.
-                    cues.Add(new SoundCue(t, Cue.Whistle, 1.0));
+                    // e.Home is the fouler's side. The whistle (Whistles), then the crowd's answer to the call.
                     if (e.Home) cues.Add(new SoundCue(t + 0.15, Cue.Boo, beaten ? 0.6 : 1.0));
                     else if (!beaten) cues.Add(new SoundCue(t + 0.15, Cue.BigCheer, 0.8));   // Danny: "cheer loudly … the away team fouls"
                     break;
@@ -289,6 +290,53 @@ public static class Reactions
         return cues.OrderBy(q => q.T).ToList();
     }
 
+    /// <summary>Run 303 (Danny's note B): the kinds of stoppage the referee whistles.</summary>
+    public enum Stop { Foul, Turnover, OutOfBounds, Timeout, Substitution, PeriodEnd }
+
+    /// <summary>Run 303: a timeout's or a dead-ball change's whistle comes this long into the possession (as the line is said).</summary>
+    public const double StartWhistleAt = 0.05;
+    /// <summary>Run 303: at a period's end the referee's whistle follows the horn by this long (s).</summary>
+    public const double HornWhistleAfter = 0.45;
+    /// <summary>Run 303: two stoppages closer than this (s) share one whistle (a timeout and the subs made in it).</summary>
+    public const double WhistleMerge = 0.5;
+
+    /// <summary>
+    /// Run 303 (Danny's note `danny-playtest-dec3-v0287`, B: "need whistles to be consistent. out of bounds, fouls, time
+    /// outs, end of halfs/quarters"): every stoppage the engine records in this possession, at the time it shows on
+    /// screen: a foul (in play or on a free-throw trip), a dead-ball turnover (a violation, a ball thrown away), a miss
+    /// nobody rebounded going out of bounds (<see cref="Choreography.OutOfBounds"/>), a timeout (a coach's or the media
+    /// timeout), a substitution at a dead ball, and each period's end (the final horn too). A steal is a live ball: no
+    /// whistle. Pure.
+    /// </summary>
+    public static List<(double T, Stop Kind)> Stoppages(Choreography c)
+    {
+        var s = new List<(double T, Stop Kind)>();
+        var input = c.Input;
+        if (TimeoutAtStart(input)) s.Add((StartWhistleAt, Stop.Timeout));
+        // A change at a dead ball (not between periods, and not the engine's live-ball sub after a rebound or a steal).
+        if (input.How is PossessionStart.DeadBall or PossessionStart.AfterMake && c.Actions.Any(a => a.Tag == "sub"))
+            s.Add((StartWhistleAt, Stop.Substitution));
+        foreach (var (t, e) in c.Moments)
+            switch (e.Kind)
+            {
+                case PlayKind.Foul: s.Add((t, Stop.Foul)); break;
+                case PlayKind.Turnover: s.Add((t, Stop.Turnover)); break;
+                case PlayKind.PeriodEnd: s.Add((t + HornWhistleAfter, Stop.PeriodEnd)); break;
+            }
+        foreach (var t in c.OutOfBounds) s.Add((t, Stop.OutOfBounds));
+        return s.OrderBy(x => x.T).ToList();
+    }
+
+    /// <summary>Run 303 (B): one whistle per stoppage (<see cref="Stoppages"/>); stoppages within <see cref="WhistleMerge"/>
+    /// s of each other share one blast.</summary>
+    public static List<SoundCue> Whistles(Choreography c)
+    {
+        var cues = new List<SoundCue>();
+        foreach (var (t, _) in Stoppages(c))
+            if (cues.Count == 0 || t - cues[^1].T >= WhistleMerge) cues.Add(new SoundCue(t, Cue.Whistle, 1.0));
+        return cues;
+    }
+
     private static double Pan(double x) => Math.Clamp((x - 47) / 47.0, -1, 1) * 0.8;
 
     /// <summary>Run 295: the end a free throw at <paramref name="t"/> is shot at (its ball's rim), as a pan.</summary>
@@ -324,7 +372,7 @@ public static class Reactions
         double from = c.Actions.Where(a => a.Tag == c.SetAction).Select(a => a.T).DefaultIfEmpty(double.NaN).First();
         // Review (run 295): the stomp stops at a whistle too (a foul sends the visitors to the line: a dead ball).
         double until = Math.Min(c.DefenceUntil, c.Moments.Where(m => m.E.Kind is PlayKind.Foul or PlayKind.FreeThrow or PlayKind.PeriodEnd)
-            .Select(m => m.T).DefaultIfEmpty(double.MaxValue).Min());
+            .Select(m => m.T).Concat(c.OutOfBounds).DefaultIfEmpty(double.MaxValue).Min());   // run 303: an out-of-bounds whistle too
         if (double.IsNaN(from) || until - from < ChantMinWindow) return;
         int margin = input.StartHomeScore - input.StartAwayScore;
         int period = input.Events.FirstOrDefault()?.Period ?? 1;

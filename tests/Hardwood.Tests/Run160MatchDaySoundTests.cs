@@ -159,9 +159,11 @@ public class Run160MatchDaySoundTests
         finally { big.Attributes[Attr.Dunk] = old; }
 
         // A home three that rims out in a close game: "ohh". Down 10, or an away miss: nothing from the home crowd.
-        Assert.Equal(new[] { Cue.Oh }, Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, hf[2], null, ShotZone.AboveBreakThree, false, 10, 10) })).Select(q => q.Kind));
-        Assert.Empty(Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, false, af[2], null, ShotZone.AboveBreakThree, false, 10, 10) })));
-        Assert.Empty(Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, hf[2], null, ShotZone.AboveBreakThree, false, 10, 20) }, 7, 10, 20)));
+        // Run 303 (B): a lone miss with no rebound goes out of bounds, so the referee's whistle is there too (not the crowd).
+        static IEnumerable<Cue> Crowd(List<SoundCue> cues) => cues.Where(q => q.Kind != Cue.Whistle).Select(q => q.Kind);
+        Assert.Equal(new[] { Cue.Oh }, Crowd(Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, hf[2], null, ShotZone.AboveBreakThree, false, 10, 10) }))));
+        Assert.Empty(Crowd(Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, false, af[2], null, ShotZone.AboveBreakThree, false, 10, 10) }))));
+        Assert.Empty(Crowd(Reactions.Plan(Build(hf, af, new() { new(1, 505, PlayKind.Shot, true, hf[2], null, ShotZone.AboveBreakThree, false, 10, 20) }, 7, 10, 20))));
 
         // The band: the fight song before the tip (run 161; the mixer plays the drumline when there's no band) and the
         // drumline at a period's end, after the buzzer.
