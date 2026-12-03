@@ -19,7 +19,7 @@ public sealed class AbilityBadge : Control
     public static readonly StyledProperty<string?> CaProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Ca));
     public static readonly StyledProperty<string?> PaProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Pa));
     public static readonly StyledProperty<double> FontSizeProperty = AvaloniaProperty.Register<AbilityBadge, double>(nameof(FontSize), 22);
-    public static readonly StyledProperty<bool> ShowLabelProperty = AvaloniaProperty.Register<AbilityBadge, bool>(nameof(ShowLabel), true);
+    public static readonly StyledProperty<bool> ShowLabelProperty = AvaloniaProperty.Register<AbilityBadge, bool>(nameof(ShowLabel), false);   // Danny, Dec 3: "it doesnt need to say CA / PA"
 
     /// <summary>Current ability as shown ("82", or a scouting range "75-93").</summary>
     public string? Ca { get => GetValue(CaProperty); set => SetValue(CaProperty, value); }

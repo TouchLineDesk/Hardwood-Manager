@@ -24,16 +24,13 @@ public class CardTierMockTests
         if (string.IsNullOrEmpty(dir)) return;
         var league = new WorldGenerator(new Rng(2026)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         var team = league.Teams[0];
-        var ps = team.Roster.Take(4).ToList();
-        (ps[0].CurrentAbility, ps[0].PotentialAbility) = (168, 186);
-        (ps[1].CurrentAbility, ps[1].PotentialAbility) = (142, 158);
-        (ps[2].CurrentAbility, ps[2].PotentialAbility) = (121, 139);
-        (ps[3].CurrentAbility, ps[3].PotentialAbility) = (94, 104);
-
+        var cas = new[] { (181, 183), (174, 176), (168, 186), (161, 170), (153, 160), (145, 152), (137, 146), (129, 140), (117, 131), (102, 118), (88, 112) };
+        var ps = league.Teams.SelectMany(t => t.Roster).Take(cas.Length).ToList();
+        for (int i = 0; i < cas.Length; i++) (ps[i].CurrentAbility, ps[i].PotentialAbility) = cas[i];
         var save = Path.Combine(dir, "mock.hwsave");
         Directory.CreateDirectory(Portraits.FolderFor(save));
         // A stand-in face (the face pack lives on Danny's PC): the drawn avatar, rendered into a real 2K portrait for the first two.
-        foreach (var p in ps.Take(2))
+        foreach (var p in ps)
         {
             var facePng = Path.Combine(dir, $"face-{p.Id}.png");
             using (var bmp = new RenderTargetBitmap(new PixelSize(256, 256)))
@@ -52,16 +49,30 @@ public class CardTierMockTests
         Portraits.UseSave(save);
         try
         {
-            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 16, Margin = new Thickness(16) };
-            foreach (var p in ps) row.Children.Add(new PlayerCard { Player = p, Team = team, Width = 240, Height = 360 });
-            var small = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Margin = new Thickness(16, 0) };
-            foreach (var p in ps) small.Children.Add(new PlayerCard { Player = p, Team = team, Compact = true, Width = 130, Height = 195 });
-            var window = new Window { Content = new StackPanel { Children = { row, small } }, Width = 1056, Height = 620, Background = new SolidColorBrush(Color.Parse("#0D1117")) };
+            var wrap = new WrapPanel { Margin = new Thickness(12) };
+            foreach (var p in ps) wrap.Children.Add(new PlayerCard { Player = p, Team = team, Width = 200, Height = 300, Margin = new Thickness(6) });
+            var window = new Window { Content = wrap, Width = 1300, Height = 660, Background = new SolidColorBrush(Color.Parse("#0D1117")) };
             window.Show(); window.UpdateLayout(); window.CaptureRenderedFrame(); window.UpdateLayout();
             using var frame = window.CaptureRenderedFrame()!;
             frame.Save(Path.Combine(dir, "card-mock.png"));
             window.Close();
         }
         finally { Portraits.UseSave(null); }
+    }
+}
+
+public class CardTierProbe
+{
+    [Fact]
+    public void Probe()
+    {
+        var dir = Environment.GetEnvironmentVariable("HW_CARD_MOCK");
+        if (string.IsNullOrEmpty(dir)) return;
+        var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
+        var nba = league.Teams.SelectMany(t => t.Roster).Select(p => p.CurrentAbility).OrderByDescending(x => x).ToList();
+        var lines = new List<string> { $"NBA n={nba.Count}" };
+        foreach (var k in new[] { 1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420 }) if (k <= nba.Count) lines.Add($"#{k}: {nba[k - 1]}");
+        foreach (var t in league.Teams.SelectMany(t => t.Roster).OrderByDescending(p => p.CurrentAbility).Take(12)) lines.Add($"{t.Name} {t.CurrentAbility}/{t.PotentialAbility}");
+        File.WriteAllLines(Path.Combine(dir, "ca.txt"), lines);
     }
 }
