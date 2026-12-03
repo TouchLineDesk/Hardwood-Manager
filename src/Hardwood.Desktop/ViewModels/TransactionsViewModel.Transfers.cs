@@ -53,8 +53,8 @@ public sealed partial class MarketRow : ObservableObject
     public string InterestTip => WontCome ?? "He'd talk terms if the clubs agree a fee.";
     public bool HasClause => Player.Contract is { Buyout: > 0 };
     public string ClauseChip => HasClause ? $"Clause {Clause}" : "";
-    /// <summary>"PG · age 24 · PA 160": the line under his name on a card.</summary>
-    public string CardLine => $"{Pos} · age {Age} · PA {PA}";
+    /// <summary>"PG · age 24": the line under his name on a card (run 302: CA / PA live in the card's one badge).</summary>
+    public string CardLine => $"{Pos} · age {Age}";
     public string ContractLine => Player.Contract != null ? Contract : "";
     public string FeeLine => $"Likely fee {Ask}";
     public Team? Team => Club;

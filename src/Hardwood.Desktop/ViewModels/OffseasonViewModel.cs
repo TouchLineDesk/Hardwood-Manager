@@ -27,7 +27,7 @@ public sealed partial class ExpiringRow : ObservableObject
     // Run 67: the card.
     public Hardwood.Core.Model.Team? Team { get; init; }
     [ObservableProperty] private bool _picked;
-    public string CardLine => $"{Pos} · {Age} · PA {PA}";
+    public string CardLine => $"{Pos} · {Age}";   // run 302: CA / PA live in the card's one badge
     public string AskChip { get; init; } = "";
     public Avalonia.Media.IBrush FitBrush => Fits switch { "Fits on its own" or "Owner stretches" => StandingRow.PlayoffBrush, "Over budget" or "Won't stay" => StandingRow.RelegationBrush, _ => SummerCards.Neutral };
     public string FitTip { get; init; } = "";
@@ -45,7 +45,7 @@ public sealed partial class ProspectRow : ObservableObject
     public string CardLine => $"{Pos} · {Age} · {Height}";
     public string RankText => $"#{Rank}";
     public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, Knowledge);
-    public string PaTip => "Potential: how good he can become";
+    public string PaTip => "Current ability / potential as your scouts see him, each in the colour of its tier";
     public string Name => Player.Name;
     public string Pos => PosText.Of(Player);
     public int Age { get; init; }
@@ -742,7 +742,7 @@ public sealed partial class FreeAgentRow : ObservableObject
     // Run 67: the card (SummerCards.FreeAgent fills these).
     [ObservableProperty] private bool _picked;
     public string CardName => Player.Name;
-    public string CardLine => $"{Pos} · {Age} · PA {PA}";
+    public string CardLine => $"{Pos} · {Age}";   // run 302: CA / PA live in the card's one badge
     public string AskChip => SummerCards.AskChip(Ask);
     public string AskTip => $"His agent asks {SummerCards.Money(Ask.Wage)} a year for {Ask.Years} year{(Ask.Years == 1 ? "" : "s")} from your club";
     public string FitText { get; init; } = "";

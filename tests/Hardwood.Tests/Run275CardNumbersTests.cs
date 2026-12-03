@@ -21,16 +21,15 @@ public class Run275CardNumbersTests
     [Avalonia.Headless.XUnit.AvaloniaFact]   // text measuring needs the font manager
     public void Badge_values_fit_their_badge_at_every_card_size()
     {
-        var tf = new Typeface("Inter", FontStyle.Normal, FontWeight.Black);
-        foreach (double bw in new[] { 34.0, 40.0, 47.2 })            // compact, Roster (180 px), Player page (236 px)
-            foreach (var v in new[] { "99", "185", "118-126", "75-193" })
+        // Run 302: one "CA / PA" badge (it was two). It fits left of the crest at every card size and never shrinks below
+        // the readable size.
+        foreach (var (cw, small) in new[] { (124.0, true), (170.0, false), (226.0, false) })   // inner widths: compact, Roster, Player page
+            foreach (var (ca, pa) in new[] { ("99", "185"), ("185", "199"), ("118-126", "150"), ("75-93", "193") })
             {
-                double width = PlayerCard.BadgeWidth(v, bw, small: bw < 36);
-                double size = PlayerCard.FitSize(v, tf, width * 0.48, width - 6);
-                var t = new FormattedText(v, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, size, Brushes.White);
-                Assert.True(t.Width <= width - 6 + 0.5, $"{v} at {bw}: {t.Width:F1} px");
-                Assert.True(size >= (bw < 36 ? 9 : 12) - 0.6, $"{v} at {bw}: {size:F1} pt is too small to read");
-                if (v.Length <= 3) Assert.Equal(bw, width);   // a plain number keeps the card's badge
+                var (width, size) = PlayerCard.BadgeLayout(ca, pa, cw, small);
+                double cs = small ? 26 : Math.Max(30, cw * 0.17);
+                Assert.True(7 + width <= cw - 7 - cs + 0.5, $"{ca} / {pa} at {cw}: {width:F1} px runs under the crest");
+                Assert.True(size >= PlayerCard.MinBadgeSize(small) - 0.01, $"{ca} / {pa} at {cw}: {size:F1} pt is too small to read");
             }
     }
 

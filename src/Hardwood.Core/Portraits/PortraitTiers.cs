@@ -33,4 +33,29 @@ public static class PortraitTiers
     public static PortraitTier Body(int currentAbility) => For(currentAbility);
 
     public static PortraitTier Badge(int potentialAbility) => potentialAbility >= Diamond.Lo ? Diamond : For(potentialAbility);
+
+    /// <summary>
+    /// Run 302 (Danny's note `danny-playtest-dec3-v0287` E: "the ca number should be colored the current tier the player is
+    /// followed by a divider / and the pa number should be colored the tier the player could achieve"): the colour a CA or PA
+    /// number takes on the game's dark panels. Each is the tier's own hue, lifted where its card colour is too dark to read
+    /// (Bronze's base is #5C2C0E), and Pearl and Silver are kept apart (white against blue-grey). Every ink is at least 4.5:1
+    /// on the panel colour #161B22 (<c>Run302AbilityBadgeTests</c>).
+    /// </summary>
+    public static string NumberInk(PortraitTier t) => t.Name switch
+    {
+        "Pearl" => "#F4F6F8",
+        "Bronze" => "#D08850",
+        "Silver" => "#9DB0C6",
+        "Gold" => "#F2BC00",
+        "Amethyst" => "#BF94FA",
+        "Ruby" => "#FF6B5E",
+        "Diamond" => "#8FE6FF",
+        _ => "#E6EAF0",
+    };
+
+    /// <summary>The ink of a current-ability number: his body tier's (<see cref="Body"/>).</summary>
+    public static string CaInk(int currentAbility) => NumberInk(Body(currentAbility));
+
+    /// <summary>The ink of a potential number: the tier his potential reaches, Diamond at 180+ (<see cref="Badge"/>).</summary>
+    public static string PaInk(int potentialAbility) => NumberInk(Badge(potentialAbility));
 }

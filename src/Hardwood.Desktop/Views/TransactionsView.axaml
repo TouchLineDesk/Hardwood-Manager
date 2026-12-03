@@ -59,20 +59,16 @@
                             ToolTip.Tip="Pick him to see the deal and bid">
                       <Border BorderBrush="{Binding Team, Converter={x:Static c:Converters.TeamAccentBrush}}" BorderThickness="4,0,0,0" CornerRadius="3" Padding="8,6">
                         <StackPanel Spacing="5">
-                          <Grid ColumnDefinitions="56,*,Auto" RowDefinitions="Auto,Auto">
-                            <c:Avatar Grid.RowSpan="2" Player="{Binding Player}" Team="{Binding Team}" Width="52" Height="52" VerticalAlignment="Center"/>
+                          <!-- Run 302: the CA / PA badge sits beside the short "PG · age 28" line; the club's name has the full width below. -->
+                          <Grid ColumnDefinitions="56,*,Auto" RowDefinitions="Auto,Auto,Auto">
+                            <c:Avatar Grid.RowSpan="3" Player="{Binding Player}" Team="{Binding Team}" Width="52" Height="52" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Margin="8,0,0,0" ToolTip.Tip="{Binding Name}"/>
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="8,1,6,0" VerticalAlignment="Center" Spacing="1">
-                              <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                              <Grid ColumnDefinitions="Auto,*">
-                                <c:TeamLogo Team="{Binding Team}" Width="16" Height="16" ShowText="False" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <TextBlock Grid.Column="1" Text="{Binding ClubName}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ClubName}"/>
-                              </Grid>
-                            </StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability as your scouts see him">
-                              <TextBlock Text="{Binding CA}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Right"/>
-                              <TextBlock Text="CA" Classes="muted" FontSize="10" HorizontalAlignment="Right"/>
-                            </StackPanel>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="8,1,6,0" VerticalAlignment="Center" Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,1,0,0" ColumnDefinitions="Auto,*">
+                              <c:TeamLogo Team="{Binding Team}" Width="16" Height="16" ShowText="False" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                              <TextBlock Grid.Column="1" Text="{Binding ClubName}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ClubName}"/>
+                            </Grid>
+                            <c:AbilityBadge Grid.Row="1" Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                           </Grid>
                           <WrapPanel>
                             <Border Background="{Binding StanceBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasStance}" ToolTip.Tip="{Binding StanceTip}">
@@ -278,10 +274,7 @@
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
-                          <StackPanel Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="Current ability as your scouts see him">
-                            <TextBlock Text="{Binding CA}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Right"/>
-                            <TextBlock Text="CA" Classes="muted" FontSize="10" HorizontalAlignment="Right"/>
-                          </StackPanel>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
