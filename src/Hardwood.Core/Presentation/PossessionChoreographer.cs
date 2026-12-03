@@ -31,6 +31,10 @@ public sealed record ChoreoFrame(Spot[] Players, double[] Headings, bool[] Movin
     public IReadOnlyList<ExitingPlayer> Exits { get; init; } = Array.Empty<ExitingPlayer>();
     /// <summary>Run 291 (B2): a defender closing out or contesting a shot has a hand up (drawn by the match view).</summary>
     public bool[] HandsUp { get; init; } = new bool[10];
+    /// <summary>Run 305 (Danny's note `danny-playtest-dec3-v0287`, A: "do they run formation plays or is it just random
+    /// spacing and passing"): the half-court play the offence called ("HORNS", "HIGH PNR"), shown on the floor from
+    /// the walk-up until the play is over; empty when none is up.</summary>
+    public string Call { get; init; } = "";
 }
 
 /// <summary>A player leaving the floor at a dead ball, where he is now.</summary>
@@ -148,6 +152,11 @@ public sealed class Choreography
     /// <summary>Run 284 (V2): the half-court action actually drawn (a tag from <see cref="PossessionChoreographer.ActionsOf"/>), or
     /// null when the trip had no time for a set.</summary>
     public string? SetAction { get; set; }
+    /// <summary>Run 305 (note A): the play call for <see cref="SetAction"/> (<see cref="PlayCalls.Name"/>), and when it
+    /// is up on the floor: from the walk-up, before the action starts, until the action is done or the trip ends.</summary>
+    public string? Call { get; set; }
+    public double CallFrom { get; set; }
+    public double CallTo { get; set; }
     /// <summary>Players walking off at a substitution: from where they stood to the scorer's table over [0, ExitTime].</summary>
     public List<(Player Who, bool Home, Spot From)> Leaving { get; } = new();
     public double ExitTime { get; set; }
@@ -330,7 +339,8 @@ public sealed class Choreography
             double u = ExitTime <= 0 ? 1 : t / ExitTime;
             exits = Leaving.Select(l => new ExitingPlayer(l.Who, l.Home, Spot.Lerp(l.From, PossessionChoreographer.ScorersTable, Ease(u)))).ToList();
         }
-        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) { Exits = exits, HandsUp = hands };
+        string call = Call != null && t >= CallFrom && t < Math.Min(CallTo, until) ? Call : "";
+        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) { Exits = exits, HandsUp = hands, Call = call };
     }
 
     /// <summary>Run 291 (B2): the fastest a marker's heading turns (rad/s, about 720°/s: a full spin in half a second),
@@ -642,6 +652,10 @@ public static class PossessionChoreographer
                 for (int k = 1; k < 4; k++) { if (sp[k].DistanceTo(rim) < 23.5) sp[k] = Toward(rim, sp[k], 24); }
             else if (threes <= 30)
                 for (int k = 1; k < 5; k++) { if (sp[k].DistanceTo(rim) > 15) sp[k] = Toward(rim, sp[k], 14); }
+            // Run 305 (note A, "a formation set before the action"): a horns trip walks up into horns, a big at each
+            // elbow, so the formation is on the floor before the ball screen comes.
+            if (set == OffensiveSystem.PickAndRoll && PlayCalls.Name(ActionsOf(set)[c.Variant % 3]) == "HORNS")
+            { sp[3] = S(17, 19); sp[4] = S(17, 31); }
             return sp;
         }
         Spot DefSpot(int k, Spot ball) => DefSpotAt(k, ball, s => cur[s], guard, false);
@@ -986,6 +1000,14 @@ public static class PossessionChoreographer
                 {
                     RunSet(setStart, firstPass - 0.2, from, target, e.Kind == PlayKind.Shot && assister < 0);
                     setDone = firstPass - 0.2;
+                }
+                else if (firstChance && !c.Pushed && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
+                {
+                    // Run 305 (note A): a walked-up trip that shoots before a set has time to run still shows what it was:
+                    // early offence, off the system's own formation.
+                    c.Call = PlayCalls.Early;
+                    c.CallFrom = Math.Max(lead, setStart - CallLead);
+                    c.CallTo = firstPass + CallHold;
                 }
 
                 // Shot spot for the shooter, so he gets there as the ball does.
@@ -1395,7 +1417,15 @@ public static class PossessionChoreographer
             // Run 284 (V2, #1362; K50): the system's own actions, one per trip (Variant), so trips vary but read as the system.
             int v = c.Variant;
             var names = ActionsOf(set);
-            if (names.Count > 0) { c.SetAction = names[v % names.Count]; Act(w0, c.SetAction, from); }
+            if (names.Count > 0)
+            {
+                c.SetAction = names[v % names.Count]; Act(w0, c.SetAction, from);
+                // Run 305 (note A): the call goes up as the ball comes over (before the action starts) and stays until
+                // the action is done and the ball moves on to the shot.
+                c.Call = PlayCalls.Name(c.SetAction, set == OffensiveSystem.PaceAndSpace && v == 0 && transition);
+                c.CallFrom = Math.Max(lead, w0 - CallLead);
+                c.CallTo = w1 + CallHold;
+            }
             double Low(Spot p) => p.Y < 25 ? 1 : -1;   // +1 when he's on the low (y < 25) side
             // Run 284 (V2): the three-point lever decides where the spacers stand: inside the arc for a side that
             // attacks the paint, on it for a side that hunts threes.
@@ -1830,6 +1860,10 @@ public static class PossessionChoreographer
         },
         _ => null,
     };
+
+    /// <summary>Run 305 (note A): the play call goes up this long before the action starts (as the ball comes over), and
+    /// stays up this long after the action's window ends (the pass or drive it set up).</summary>
+    public const double CallLead = 1.5, CallHold = 1.0;
 
     /// <summary>Run 284 (V2, #1362; K50): each system's own half-court actions. A trip runs one of them, so trips vary but
     /// always look like the system the team plays.</summary>
