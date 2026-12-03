@@ -255,7 +255,7 @@
               </StackPanel>
             </Grid>
             <TextBlock x:Name="SearchEmpty" Text="{Binding EmptyNote}" Classes="muted" IsVisible="{Binding HasEmptyNote}"/>
-            <DataGrid x:Name="StaffMarketGrid" ItemsSource="{Binding Market}" SelectedItem="{Binding SelectedMarket}" Height="460" IsReadOnly="True" CanUserSortColumns="True"
+            <DataGrid x:Name="StaffMarketGrid" ItemsSource="{Binding Market}" SelectedItem="{Binding SelectedMarket}" Height="460" IsReadOnly="True" CanUserSortColumns="True" FrozenColumnCount="3"
                       IsVisible="{Binding !HasEmptyNote}" GridLinesVisibility="Horizontal">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Header="★" Width="40" SortMemberPath="Shortlisted">

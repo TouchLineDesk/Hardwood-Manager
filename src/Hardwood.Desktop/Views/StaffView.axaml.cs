@@ -6,7 +6,23 @@ namespace Hardwood.Desktop.Views;
 
 public partial class StaffView : UserControl
 {
-    public StaffView() => InitializeComponent();
+    public StaffView()
+    {
+        InitializeComponent();
+        // Review (run 310): where the table is narrow (1280 at 130% with the sidebar), Age and Style step aside so the
+        // ratings, "vs yours" and the ask stay in view without a sideways scroll.
+        StaffMarketGrid.SizeChanged += (_, e) => Narrow(e.NewSize.Width);
+    }
+
+    /// <summary>Run 310: the width below which Staff search drops its Age and Style columns.</summary>
+    public const double NarrowTable = 900;
+
+    private void Narrow(double width)
+    {
+        bool narrow = width < NarrowTable;
+        foreach (var c in StaffMarketGrid.Columns)
+            if (c.Header is "Age" or "Style") c.IsVisible = !narrow;
+    }
 
     /// <summary>Run 66: a card on Your staff picks him (for Extend or Release).</summary>
     private void OnOursClick(object? sender, RoutedEventArgs e)

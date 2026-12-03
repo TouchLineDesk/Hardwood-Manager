@@ -367,6 +367,8 @@ public sealed partial class StaffViewModel : PageViewModel
     private void FillMarket()
     {
         var keep = SelectedMarket?.Staff;
+        // Review (run 310): a rebuild that keeps the same man picked keeps his interview answer and Hire.
+        var (keptInterview, keptCanHire) = (Interview, CanHire);
         Market.Clear();
         var team = Session.HumanTeam;
         var free = Session.League.FreeStaff;
@@ -382,7 +384,7 @@ public sealed partial class StaffViewModel : PageViewModel
         if (keep != null && Market.FirstOrDefault(r => r.Staff == keep) is { } again)
         {
             again.Picked = true;
-            if (SelectedMarket != again) SelectedMarket = again;
+            if (SelectedMarket != again) { SelectedMarket = again; Interview = keptInterview; CanHire = keptCanHire; }
         }
         else if (SelectedMarket != null) SelectedMarket = null;
         RoleChips = RoleFilters.Select(f => new FilterChip
@@ -392,7 +394,7 @@ public sealed partial class StaffViewModel : PageViewModel
             Tip = f == "All roles" ? "Every candidate on the staff market" : $"Only {f.ToLowerInvariant()} candidates",
         }).ToList();
         EmptyNote = Market.Count > 0 ? ""
-            : ShortlistOnly ? (starred.Count == 0 ? "Shortlist empty · ☆ a candidate to add him" : "No one on your shortlist here · try All roles")
+            : ShortlistOnly ? (free.Count(x => starred.Contains(x.Id)) == 0 ? "Shortlist empty · ☆ a candidate to add him" : "No one on your shortlist here · try All roles")
             : RoleFilter == "All roles" ? "Nobody on the market · candidates appear as clubs change staff"
             : $"No {RoleFilter.ToLowerInvariant()} on the market · pick another role";
         FillSearchChips();

@@ -40,12 +40,12 @@ public class Run310StaffSearchTests
             Assert.Equal(new[] { two[0].Id, two[1].Id }, loaded.League.StaffShortlist);
             Assert.True(loaded.IsShortlisted(loaded.League.FreeStaff.First(x => x.Id == two[0].Id)));
 
-            // Hiring a starred man takes him off the shortlist (he's yours now); if he won't come, he stays.
-            var target = loaded.League.FreeStaff.First(x => x.Id == two[0].Id);
-            var answer = loaded.Interview(target);
-            loaded.HireOnTerms(target);
-            Assert.Equal(!answer.Willing, loaded.IsShortlisted(target));
-            Assert.Equal(answer.Willing, loaded.HumanTeam.Staff.Contains(target));
+            // Hiring a starred man takes him off the shortlist (he's yours now). Review: pick one who's known to say yes.
+            var target = loaded.League.FreeStaff.First(x => loaded.Interview(x).Willing);
+            if (!loaded.IsShortlisted(target)) loaded.ToggleShortlist(target);
+            Assert.Contains("has joined", loaded.HireOnTerms(target));
+            Assert.False(loaded.IsShortlisted(target));
+            Assert.Contains(target, loaded.HumanTeam.Staff);
         }
         finally { try { File.Delete(path); } catch { } }
     }
@@ -89,8 +89,12 @@ public class Run310StaffSearchTests
             Assert.Equal(st.Market.Count.ToString("N0"), st.SearchChips.Single(c => c.Label == "Found").Value);
             Assert.True(st.Market.Count > 0);
             Assert.True(grid.IsEffectivelyVisible);
-            // Every column fits the table at 1480 (no clipped "Asks").
-            if (width >= 1480) Assert.True(grid.Columns.Sum(c => c.ActualWidth) <= grid.Bounds.Width + 1, $"{grid.Columns.Sum(c => c.ActualWidth)} > {grid.Bounds.Width}");
+            // Every visible column fits the table (no "Asks" behind a sideways scroll); at 1280/130% Age and Style step aside.
+            Assert.Equal(grid.Bounds.Width < StaffView.NarrowTable, !grid.Columns.Single(c => c.Header as string == "Style").IsVisible);
+            double used = grid.Columns.Where(c => c.IsVisible).Sum(c => c.ActualWidth);
+            if (grid.Bounds.Width >= 780) Assert.True(used <= grid.Bounds.Width + 1, $"{used} > {grid.Bounds.Width}");
+            // Narrower still (1280/130% with the assistant open, ~450 px), the table scrolls sideways with ★, role and name frozen.
+            else Assert.Equal(3, grid.FrozenColumnCount);
 
             // One coloured cell per rating, the role's key one outlined, sortable by every rating column.
             var headers = grid.Columns.Select(c => c.Header as string).ToList();
@@ -117,6 +121,18 @@ public class Run310StaffSearchTests
             st.PickMarket(st.Market[1]); Settle();
             Assert.Equal($"{st.Market[1].Name} · {st.Market[1].Role} › Interview", st.Interview);
             Assert.DoesNotContain(". ", st.Interview);
+            // Review: an interview answer survives a rebuild that keeps the same man picked (a shortlist toggle elsewhere).
+            st.InterviewCandidate(); var answer = st.Interview; var canHire = st.CanHire;
+            var (picked, other) = (st.Market[1].Staff, st.Market[3].Staff);
+            st.ToggleShortlist(st.Market[1]); st.ToggleShortlist(st.Market[3]);
+            st.ShortlistOnly = true; Settle();
+            st.ToggleShortlist(st.Market.First(r => r.Staff == other)); Settle();   // the shortlist view rebuilds
+            Assert.Same(picked, st.SelectedMarket!.Staff);
+            Assert.Equal((answer, canHire), (st.Interview, st.CanHire));
+            st.ShortlistOnly = false; Settle();
+            st.ToggleShortlist(st.Market.First(r => r.Staff == picked)); Settle();
+            Assert.Equal((answer, canHire), (st.Interview, st.CanHire));
+            Assert.Equal("★ Shortlist 0", st.ShortlistLabel);
             // A star press shortlists him (1 press); "★ Shortlist" then shows only him (1 more press).
             var first = st.Market[0];
             var star = grid.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("star") && b.DataContext == first);
@@ -137,6 +153,14 @@ public class Run310StaffSearchTests
             Assert.StartsWith("Shortlist empty", st.EmptyNote);
             Assert.True(Named<TextBlock>("SearchEmpty").IsEffectivelyVisible);
             Assert.False(grid.IsEffectivelyVisible);
+            // Review: a starred man who has left the market doesn't count: the shortlist reads empty, not "try All roles".
+            st.ShortlistOnly = false; st.SetRole("All roles"); Settle();
+            var gone = st.Market[0].Staff; st.ToggleShortlist(st.Market[0]);
+            s.League.FreeStaff.Remove(gone);
+            st.ShortlistOnly = true; Settle();
+            Assert.Equal("★ Shortlist 0", st.ShortlistLabel);
+            Assert.StartsWith("Shortlist empty", st.EmptyNote);
+            s.League.FreeStaff.Add(gone); s.League.StaffShortlist.Remove(gone.Id);
             // "Find one ›" from a vacancy shows the whole market for that role again.
             st.FindFor(StaffRole.Physio); Settle();
             Assert.False(st.ShortlistOnly);
