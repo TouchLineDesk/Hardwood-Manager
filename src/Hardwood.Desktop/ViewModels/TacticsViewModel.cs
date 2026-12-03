@@ -177,7 +177,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string CrashText => Describe(CrashGlass, "Get back", "Balanced", "Crash the glass");
     public string AggressionText => Describe(Aggression, "Contain", "Balanced", "Gamble");
     public string StarText2 => Describe(StarUsage, "Share the ball", "Balanced", "Feed the stars");
-    partial void OnPaceChanged(double value) { OnPropertyChanged(nameof(PaceText)); OnPropertyChanged(nameof(PaceWord)); OnPropertyChanged(nameof(PaceNumber)); ApplySliders(); }
+    partial void OnPaceChanged(double value) { OnPropertyChanged(nameof(PaceText)); OnPropertyChanged(nameof(PaceWord)); OnPropertyChanged(nameof(PaceNumber)); OnPropertyChanged(nameof(PaceValue)); ApplySliders(); }
     partial void OnThreeEmphasisChanged(double value) { OnPropertyChanged(nameof(ThreeText)); OnPropertyChanged(nameof(ThreeNumber)); ApplySliders(); }
     partial void OnCrashGlassChanged(double value) { OnPropertyChanged(nameof(CrashText)); OnPropertyChanged(nameof(CrashNumber)); ApplySliders(); }
     partial void OnAggressionChanged(double value) { OnPropertyChanged(nameof(AggressionText)); OnPropertyChanged(nameof(AggressionNumber)); ApplySliders(); }
@@ -279,6 +279,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private Avalonia.Media.IBrush _theirAttackBrush = Avalonia.Media.Brushes.Gray;
     public string PaceWord => Pace < 95 ? "Slow" : Pace > 103 ? "Fast" : "Normal";
     public string PaceNumber => $"{Pace:0} poss.";
+    /// <summary>Run 306 review: the editors show each slider's number beside its word.</summary>
+    public string PaceValue => $"{Pace:0}";
     public string ThreeNumber => $"{ThreeEmphasis:0}";
     public string CrashNumber => $"{CrashGlass:0}";
     public string AggressionNumber => $"{Aggression:0}";
@@ -438,7 +440,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     private void UpdateFitSummary()
     {
         if (!_loading) RefreshOverhaul();
-        var rot = CoachAi.Rotation(Session.HumanTeam, Session.Today);
+        // Run 306 review: the rotation for the next game's date, as the pickers, the diagram and the board read it.
+        var rot = CoachAi.Rotation(Session.HumanTeam, Session.NextMyGame?.Date ?? Session.Today);
         double sf = Hardwood.Core.Model.Systems.Fit(Tac.System, rot), df = Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rot, College);
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
         FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()} {StarText(df * 5)}."
@@ -659,6 +662,16 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (SelectedPreset == null) return;
         Tac.Presets.RemoveAll(p => p.Name == SelectedPreset);
         if (Tac.LateGamePreset == SelectedPreset) Tac.LateGamePreset = null;
+        Session.SaveNow();
+        Refresh();
+    }
+
+    /// <summary>Run 306 review: the Offence editor's reset leaves Pressure (the Defence editor's slider) alone.</summary>
+    [RelayCommand]
+    public void ResetOffenceSliders()
+    {
+        var d = new Tactic();
+        Tac.Pace = d.Pace; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.StarUsage = d.StarUsage;
         Session.SaveNow();
         Refresh();
     }

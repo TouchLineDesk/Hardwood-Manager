@@ -188,27 +188,31 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
               <TextBlock Text="{Binding SystemMatchup}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
-              <Grid ColumnDefinitions="80,*,96" Margin="0,4,0,0" ToolTip.Tip="{Binding PaceTip}">
+              <Grid ColumnDefinitions="72,*,28,100" Margin="0,4,0,0" ToolTip.Tip="{Binding PaceTip}">
                 <TextBlock Text="Pace" FontSize="12" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="88" Maximum="110" Value="{Binding Pace}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding PaceWord}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <TextBlock Grid.Column="2" Text="{Binding PaceValue}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding PaceWord}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
               </Grid>
-              <Grid ColumnDefinitions="80,*,96" ToolTip.Tip="{Binding ThreeTip}">
+              <Grid ColumnDefinitions="72,*,28,100" ToolTip.Tip="{Binding ThreeTip}">
                 <TextBlock Text="3PT" FontSize="12" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding ThreeEmphasis}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding ThreeText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding ThreeNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding ThreeText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" MaxLines="2"/>
               </Grid>
-              <Grid ColumnDefinitions="80,*,96" ToolTip.Tip="{Binding GlassTip}">
+              <Grid ColumnDefinitions="72,*,28,100" ToolTip.Tip="{Binding GlassTip}">
                 <TextBlock Text="Glass" FontSize="12" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding CrashGlass}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding CrashText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding CrashNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding CrashText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" MaxLines="2"/>
               </Grid>
-              <Grid ColumnDefinitions="80,*,96" ToolTip.Tip="{Binding StarsTip}">
+              <Grid ColumnDefinitions="72,*,28,100" ToolTip.Tip="{Binding StarsTip}">
                 <TextBlock Text="Stars" FontSize="12" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding StarUsage}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding StarText2}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding StarNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding StarText2}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" MaxLines="2"/>
               </Grid>
-              <Button Content="Reset sliders" Command="{Binding ResetSlidersCommand}" HorizontalAlignment="Left"/>
+              <Button Content="Reset offence sliders" Command="{Binding ResetOffenceSlidersCommand}" HorizontalAlignment="Left"/>
             </StackPanel>
 
             <!-- Defence editor: the scheme, pressure, the stopper, the double-team and (college) the press. -->
@@ -222,12 +226,13 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
               <TextBlock Text="{Binding SchemeMatchup}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
-              <Grid ColumnDefinitions="80,*,96" Margin="0,4,0,0" ToolTip.Tip="{Binding PressureTip}">
+              <Grid ColumnDefinitions="72,*,28,100" Margin="0,4,0,0" ToolTip.Tip="{Binding PressureTip}">
                 <TextBlock Text="Pressure" FontSize="12" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding AggressionText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                <TextBlock Grid.Column="2" Text="{Binding AggressionNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding AggressionText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
               </Grid>
-              <TextBlock Text="Stopper on their best scorer" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0"/>
+              <TextBlock Text="Your stopper on their best scorer" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0"/>
               <ComboBox ItemsSource="{Binding Stoppers}" SelectedItem="{Binding SelectedStopper}" HorizontalAlignment="Stretch" ToolTip.Tip="Your players, best perimeter defenders first.">
                 <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:StopperOption"><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
               </ComboBox>

@@ -121,6 +121,12 @@ public class Run306TacticsOverviewTests
                 Assert.Equal(t.Stoppers[1].Player!.LastName, t.DefenceWords.First(x => x.Label == "Stopper").Value);
                 t.DoubleStar = true; Settle();
                 Assert.Contains(t.DefenceWords, x => x.Label == "Double" && x.Value == "On");
+                // The review: the Offence editor's reset leaves Pressure (the Defence editor's slider) alone.
+                t.ResetOffenceSlidersCommand.Execute(null); Settle();
+                Assert.Equal(90, tac.DefensiveAggression);
+                Assert.Equal(new Tactic().Pace, tac.Pace);
+                Assert.Equal("Gamble", t.DefenceWords[0].Value);
+                Assert.Equal($"{tac.Pace:0}", t.PaceValue);
 
                 // Game plan › Change, then Done brings the squad back.
                 Named("ChangePlan").Command!.Execute(null); Settle();
