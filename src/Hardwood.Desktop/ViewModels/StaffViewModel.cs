@@ -257,12 +257,12 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Run 313: the note is an amber pill ("Growth: league standard"); its sentence is the tooltip.</summary>
     public string TrainingNotePill => StaffTrainsHere ? "" : "Growth: league standard · intensity: injuries only";
     /// <summary>Run 313: the intensity panel shows the word ("Light", "Normal", "Hard"); what it does is the tooltip.</summary>
-    public string IntensityWord => $"{(int)Intensity} · {IntensityText.Split(':')[0]}";
+    public string IntensityWord => $"{(int)Intensity} · {Describe((int)Intensity).Split(':')[0]}";   // review: the word from the same value
     public string IntensityTip => $"{IntensityText}. {IntensityHelp}";
     partial void OnIntensityTextChanged(string value) { OnPropertyChanged(nameof(IntensityWord)); OnPropertyChanged(nameof(IntensityTip)); }
     /// <summary>Run 313: the Individual tab's explanation, one point per line behind its "?".</summary>
     public string[] FocusHelpLines => FocusHelp.Split(new[] { ". ", "; " }, StringSplitOptions.RemoveEmptyEntries)
-        .Select(x => x.TrimEnd('.') + ".").ToArray();
+        .Select(x => char.ToUpperInvariant(x[0]) + x[1..].TrimEnd('.') + ".").ToArray();   // review: each point starts a line
     /// <summary>Review (run 286): the Training tab's own words follow where training counts.</summary>
     public string IntensityHelp => StaffTrainsHere ? "Harder training grows players faster and wears them down; your strength coach decides how much it costs."
         : "Harder training wears players down; your strength coach decides how much it costs. In this league it doesn't change growth.";
@@ -311,7 +311,9 @@ public sealed partial class StaffViewModel : PageViewModel
         Session.SaveNow();
     }
 
-    private static string Describe(int i) => i < 30 ? "Light: fewer injuries, slower growth" : i > 70 ? "Hard: faster growth, more injuries" : "Normal";
+    // Review (run 313): outside the NBA and college intensity doesn't change growth, so its words don't say it does.
+    private string Describe(int i) => i < 30 ? (StaffTrainsHere ? "Light: fewer injuries, slower growth" : "Light: fewer injuries")
+        : i > 70 ? (StaffTrainsHere ? "Hard: faster growth, more injuries" : "Hard: more injuries") : "Normal";
 
     public override void Refresh()
     {

@@ -136,8 +136,8 @@ public sealed partial class StaffViewModel
             ? $"A loaded session: three in one day make a hard day, {PracticeWeek.HardDayCost:0.#} off each player's morale target (a week you set)."
             : info.Load <= 0 ? $"A whole day with no load wins back {PracticeWeek.DayOffBack:0} of what hard days cost."
             : "Light: it never makes a hard day.",
-            info.Load >= PracticeWeek.LoadedSession ? $"Loaded · 3 in a day: −{PracticeWeek.HardDayCost:0.#}"
-            : info.Load <= 0 ? $"Day off: +{PracticeWeek.DayOffBack:0}" : "Light · no cost"));
+            info.Load >= PracticeWeek.LoadedSession ? $"Loaded · 3 a day = −{PracticeWeek.HardDayCost:0.#} (your week)"
+            : info.Load <= 0 ? $"No load · a full day off +{PracticeWeek.DayOffBack:0}" : "Light · no cost"));
         CardLines = lines;
     }
     [ObservableProperty] private string _weekSummary = "";

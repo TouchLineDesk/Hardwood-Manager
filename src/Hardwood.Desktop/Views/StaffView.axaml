@@ -410,14 +410,15 @@
           <TabItem Header="Calendar">
           <StackPanel Spacing="10">
           <!-- Run 287 (Danny's `-staff-training`, S2): the weekly practice calendar, FM21's Training Calendar in basketball words. -->
-          <Border Classes="panel" Name="PracticeWeek" IsEnabled="{Binding TrainingManual}">
+          <!-- Review (run 313): delegated training locks the editing controls, not the panel, so the "?" and the tooltips still read. -->
+          <Border Classes="panel" Name="PracticeWeek">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBlock Text="Practice week" Classes="h2" Margin="0" VerticalAlignment="Center"/>
                   <c:HelpButton x:Name="WeekHelp" Title="Practice week" Lines="{Binding WeekHelpLines}"/>
                 </StackPanel>
-                <Button Grid.Column="2" Content="Use the ready week" Command="{Binding ResetWeekCommand}" IsVisible="{Binding WeekIsYours}"
+                <Button Grid.Column="2" Content="Use the ready week" Command="{Binding ResetWeekCommand}" IsVisible="{Binding WeekIsYours}" IsEnabled="{Binding TrainingManual}"
                         ToolTip.Tip="Go back to the ready week for this intensity (moving the slider does the same)"/>
               </Grid>
               <!-- Run 313 (Danny's `danny-staff-keep-going-dec3`): the week as pills (load, intensity, whose week, happiness, lean);
@@ -432,7 +433,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <ItemsControl Name="SessionPalette" ItemsSource="{Binding SessionChoices}">
+              <ItemsControl Name="SessionPalette" ItemsSource="{Binding SessionChoices}" IsEnabled="{Binding TrainingManual}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SessionChoice">
@@ -493,7 +494,7 @@
                     <TextBlock Text="Afternoon" Classes="muted" VerticalAlignment="Center"/>
                     <TextBlock Text="Evening" Classes="muted" VerticalAlignment="Center"/>
                   </UniformGrid>
-                  <ItemsControl Grid.Column="1" Name="WeekGrid" ItemsSource="{Binding WeekCells}">
+                  <ItemsControl Grid.Column="1" Name="WeekGrid" ItemsSource="{Binding WeekCells}" IsEnabled="{Binding TrainingManual}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:WeekCell">
@@ -518,13 +519,13 @@
               </StackPanel>
             </StackPanel>
           </Border>
-          <Border Classes="panel" IsEnabled="{Binding TrainingManual}">
+          <Border Classes="panel">
                   <StackPanel>
                     <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding IntensityTip}">
                       <TextBlock Text="Training intensity" FontWeight="SemiBold"/>
                       <TextBlock Grid.Column="1" Name="IntensityWord" Text="{Binding IntensityWord}" Classes="muted"/>
                     </Grid>
-                    <Slider Minimum="0" Maximum="100" Value="{Binding Intensity}" ToolTip.Tip="{Binding IntensityTip}"/>
+                    <Slider Name="IntensitySlider" Minimum="0" Maximum="100" Value="{Binding Intensity}" ToolTip.Tip="{Binding IntensityTip}" IsEnabled="{Binding TrainingManual}"/>
                   </StackPanel>
                 </Border>
 
