@@ -55,9 +55,16 @@ public sealed partial class RoleRow : ObservableObject
         : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad);
     /// <summary>Run 306 (T1): the sentences the old table showed as columns ("What he does", "Best fit") now live here.</summary>
     public string Tip => Selected == null ? Name : $"{Name}, {Selected.Name}: {Summary} Best fit: {Best}.";
+    /// <summary>Run 308 (T2): his surname, for the diagram and the bench chips.</summary>
+    public string Short => Player.LastName;
+    /// <summary>Run 308 (T2, FM's role chips): the chosen role as one or two words ("Floor gen", "3&amp;D").</summary>
+    public string RoleShort => Selected != null ? TacticsViewModel.RoleShort(Selected.Role) : "";
+    public Avalonia.Media.Color FitColor => Selected == null ? Controls.StatChip.Muted
+        : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad;
     partial void OnSelectedChanged(RoleChoice? value)
     {
         OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(FitStars)); OnPropertyChanged(nameof(FitBrush)); OnPropertyChanged(nameof(Tip));
+        OnPropertyChanged(nameof(RoleShort)); OnPropertyChanged(nameof(FitColor));
         Owner.RoleChanged(this);
     }
 }
@@ -186,6 +193,38 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     public ObservableCollection<RoleRow> RoleRows { get; } = new();
 
+    /// <summary>Run 308 (T2): FM's role chips. The five on the diagram (PG to C, as drawn), their labels, and the bench.</summary>
+    [ObservableProperty] private IReadOnlyList<RoleRow> _starterRows = Array.Empty<RoleRow>();
+    [ObservableProperty] private IReadOnlyList<Controls.DiagramChip> _diagramChips = Array.Empty<Controls.DiagramChip>();
+    public ObservableCollection<RoleRow> BenchRows { get; } = new();
+    public bool HasBench => BenchRows.Count > 0;
+    /// <summary>The bench shown beside the diagram: the next seven by minutes (then ability), as the squad table orders them.</summary>
+    public const int BenchShown = 7;
+
+    /// <summary>Run 308 (T2): a role as the chip says it.</summary>
+    public static string RoleShort(Role r) => r switch
+    {
+        Role.FloorGeneral => "Floor gen",
+        Role.ScoringGuard => "Scorer",
+        Role.Slasher => "Slasher",
+        Role.SpotUpShooter => "Spot-up",
+        Role.ThreeAndD => "3&D",
+        Role.PointForward => "Point fwd",
+        Role.StretchBig => "Stretch",
+        Role.PostScorer => "Post",
+        Role.RimRunner => "Rim runner",
+        Role.RimProtector => "Rim prot",
+        Role.GlueGuy => "Glue",
+        _ => r.ToString(),
+    };
+
+    /// <summary>Run 308 (T2): starter <paramref name="i"/>'s row (the diagram's dot i+1), or null.</summary>
+    public RoleRow? StarterRow(int i) => i >= 0 && i < StarterRows.Count ? StarterRows[i] : null;
+
+    /// <summary>Run 308 (T2): the diagram's labels follow each starter's role and fit.</summary>
+    private void RefreshChips() =>
+        DiagramChips = StarterRows.Select(r => new Controls.DiagramChip(r.Short, r.RoleShort, r.FitColor)).ToList();
+
     public ObservableCollection<StopperOption> Stoppers { get; } = new();
     [ObservableProperty] private StopperOption? _selectedStopper;
     [ObservableProperty] private bool _doubleStar;
@@ -305,7 +344,15 @@ public sealed partial class TacticsViewModel : PageViewModel
         var on = next?.Date ?? Session.Today;
         DiagramSystem = Tac.System; DiagramScheme = Tac.Scheme;
         DefenceNote = PlayBook.DefenceNote(Tac.Scheme);
-        PlayLabels = TacticSetups.StartingFive(team, on).Select(p => p.LastName).ToList();
+        var five = TacticSetups.StartingFive(team, on);
+        PlayLabels = five.Select(p => p.LastName).ToList();
+        // Run 308 (T2): the starters' rows, as drawn; the bench is the next seven of the squad table. Rebuilt only when
+        // the rows themselves change, so a chip's open role picker isn't torn down by the change it makes.
+        var starters = five.Select(p => RoleRows.FirstOrDefault(r => r.Player.Id == p.Id)).Where(r => r != null).Cast<RoleRow>().ToList();
+        if (!starters.SequenceEqual(StarterRows)) StarterRows = starters;
+        var bench = RoleRows.Where(r => !starters.Contains(r)).Take(BenchShown).ToList();
+        if (!bench.SequenceEqual(BenchRows)) { BenchRows.Clear(); foreach (var r in bench) BenchRows.Add(r); OnPropertyChanged(nameof(HasBench)); }
+        RefreshChips();
         var read = next == null ? null : MatchupRead.Of(team, next.Opponent, on, College);
         double currentEdge = read?.Edge(Tac.System, Tac.Scheme) ?? 0;
         Setups.Clear();
@@ -564,7 +611,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     public void RoleChanged(RoleRow row)
     {
-        if (_loading || row.Selected == null) return;
+        if (_loading || row.Selected == null || !Session.Employed) return;   // run 308 review: as the sliders (H52)
         if (row.Selected.Role == Roles.Best(row.Player)) Tac.Roles.Remove(row.Player.Id);
         else Tac.Roles[row.Player.Id] = row.Selected.Role;
         Changed();
