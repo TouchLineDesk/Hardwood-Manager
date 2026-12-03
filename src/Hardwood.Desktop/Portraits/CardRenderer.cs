@@ -409,7 +409,7 @@ public static class CardRenderer
     private static void Badge(SKCanvas c, int pa, SKTypeface bs, SKTypeface bc)
     {
         var pt = PortraitTiers.Badge(pa);
-        bool dia = pa >= PortraitTiers.Diamond.Lo;
+        bool dia = pt.Name == "Diamond";   // Danny, Dec 3: the higher 2K tiers wear their own colours, not Diamond's foil
         var box = new SKRect(12, 12, 68, 76);
         using var hex = HexPath(box);
         using (var shadow = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, A(.35f)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2) })

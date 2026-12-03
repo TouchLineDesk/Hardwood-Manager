@@ -26,7 +26,7 @@ public class Run302AbilityBadgeTests
     [Fact]
     public void Every_tier_ink_reads_on_the_panel_and_no_two_tiers_share_one()
     {
-        var tiers = PortraitTiers.Bands.Append(PortraitTiers.Diamond).ToList();
+        var tiers = PortraitTiers.Bands.ToList();   // Danny, Dec 3: NBA 2K's eleven tiers, one ladder
         var inks = tiers.Select(t => PortraitTiers.NumberInk(t)).ToList();
         Assert.Equal(inks.Count, inks.Distinct().Count());
         foreach (var t in tiers)
@@ -34,14 +34,17 @@ public class Run302AbilityBadgeTests
             double c = ThemeService.Contrast(Color.Parse(PortraitTiers.NumberInk(t)), Panel);
             Assert.True(c >= 4.5, $"{t.Name}: {c:F2}:1 on the panel");
         }
-        // Danny's example: 82 / 150 is a Pearl CA and an Amethyst PA; 185 reaches the Diamond badge.
+        // Danny's example: 82 / 150 is a Bronze CA and an Amethyst PA; 160 is Diamond, 185 Dark Matter.
         Assert.Equal(PortraitTiers.NumberInk(PortraitTiers.For(82)), PortraitTiers.CaInk(82));
-        Assert.Equal("Pearl", PortraitTiers.Body(82).Name);
+        Assert.Equal("Bronze", PortraitTiers.Body(82).Name);
         Assert.Equal(PortraitTiers.NumberInk(PortraitTiers.For(150)), PortraitTiers.PaInk(150));
         Assert.Equal("Amethyst", PortraitTiers.Badge(150).Name);
-        Assert.Equal(PortraitTiers.NumberInk(PortraitTiers.Diamond), PortraitTiers.PaInk(185));
-        // Pearl and Silver, the two pale tiers, stay apart.
-        Assert.True(Dist(Color.Parse(PortraitTiers.CaInk(80)), Color.Parse(PortraitTiers.CaInk(105))) > 60);
+        Assert.Equal(PortraitTiers.NumberInk(PortraitTiers.Diamond), PortraitTiers.PaInk(160));
+        Assert.Equal("Dark Matter", PortraitTiers.Badge(185).Name);
+        Assert.Equal(new[] { "Bronze", "Silver", "Gold", "Emerald", "Sapphire", "Ruby", "Amethyst", "Diamond", "Pink Diamond", "Galaxy Opal", "Dark Matter" },
+            PortraitTiers.Bands.Select(t => t.Name));
+        // The ladder covers 1-200 with no gap.
+        for (int i = 1; i < PortraitTiers.Bands.Count; i++) Assert.Equal(PortraitTiers.Bands[i - 1].Hi + 1, PortraitTiers.Bands[i].Lo);
     }
 
     [Fact]

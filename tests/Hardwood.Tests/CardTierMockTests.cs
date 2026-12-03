@@ -61,18 +61,3 @@ public class CardTierMockTests
     }
 }
 
-public class CardTierProbe
-{
-    [Fact]
-    public void Probe()
-    {
-        var dir = Environment.GetEnvironmentVariable("HW_CARD_MOCK");
-        if (string.IsNullOrEmpty(dir)) return;
-        var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-        var nba = league.Teams.SelectMany(t => t.Roster).Select(p => p.CurrentAbility).OrderByDescending(x => x).ToList();
-        var lines = new List<string> { $"NBA n={nba.Count}" };
-        foreach (var k in new[] { 1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420 }) if (k <= nba.Count) lines.Add($"#{k}: {nba[k - 1]}");
-        foreach (var t in league.Teams.SelectMany(t => t.Roster).OrderByDescending(p => p.CurrentAbility).Take(12)) lines.Add($"{t.Name} {t.CurrentAbility}/{t.PotentialAbility}");
-        File.WriteAllLines(Path.Combine(dir, "ca.txt"), lines);
-    }
-}

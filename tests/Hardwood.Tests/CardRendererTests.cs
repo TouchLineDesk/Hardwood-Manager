@@ -48,10 +48,10 @@ public class CardRendererTests
     public void Body_colour_follows_current_tier()
     {
         using var face = Face();
-        using var pearl = CardRenderer.Render(new PortraitCard(1, 50, 60, null, null, "x"), face);
-        using var ruby = CardRenderer.Render(new PortraitCard(1, 170, 175, null, null, "x"), face);
-        var a = Pixel(pearl, 26, 135); var b = Pixel(ruby, 26, 135);
-        Assert.True(a.Red > 150 && a.Green > 150, $"pearl {a}");
+        using var emerald = CardRenderer.Render(new PortraitCard(1, 128, 135, null, null, "x"), face);
+        using var ruby = CardRenderer.Render(new PortraitCard(1, 145, 150, null, null, "x"), face);
+        var a = Pixel(emerald, 26, 135); var b = Pixel(ruby, 26, 135);
+        Assert.True(a.Green > a.Red + 30, $"emerald {a}");
         Assert.True(b.Red > b.Green + 40, $"ruby {b}");
     }
 
@@ -111,9 +111,10 @@ public class CardRendererTests
     [Fact]
     public void Card_key_changes_only_when_the_image_would()
     {
-        var a = new PortraitCard(7, 101, 130, new CrestSpec("DET", "#111111", "#222222", 0), null, "African/African1.png");
-        Assert.Equal(a.Key(1), (a with { CurrentAbility = 112 }).Key(1));   // still Silver
-        Assert.NotEqual(a.Key(1), (a with { CurrentAbility = 115 }).Key(1)); // Gold
+        // Danny, Dec 3: NBA 2K's ladder (Silver 95-109, Gold 110-124).
+        var a = new PortraitCard(7, 96, 130, new CrestSpec("DET", "#111111", "#222222", 0), null, "African/African1.png");
+        Assert.Equal(a.Key(1), (a with { CurrentAbility = 109 }).Key(1));   // still Silver
+        Assert.NotEqual(a.Key(1), (a with { CurrentAbility = 110 }).Key(1)); // Gold
         Assert.NotEqual(a.Key(1), (a with { PotentialAbility = 131 }).Key(1)); // POT number shown
         Assert.NotEqual(a.Key(1), (a with { Crest = null }).Key(1));
         Assert.NotEqual(a.Key(1), (a with { Draft = new DraftRecord(2026, 1, 2) }).Key(1));
