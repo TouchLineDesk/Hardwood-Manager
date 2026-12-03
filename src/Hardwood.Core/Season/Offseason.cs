@@ -216,6 +216,7 @@ public sealed class Offseason
         // Contracts tick down; expiring players wait for a decision.
         foreach (var team in _league.Teams)
         {
+            bool extended = false;
             foreach (var p in team.Roster)
             {
                 if (p.Contract == null) continue;
@@ -224,9 +225,12 @@ public sealed class Offseason
                 {
                     Report.RookieExtensions.Add((p, team, p.Contract.Salary, extension));
                     p.Contract.Salary = extension;
+                    extended = true;
                 }
                 p.Contract.Years--;
             }
+            // H355 (run 315): the budget was set from the rookie wage just above; the owner covers the extended deal.
+            if (extended && fin0.OpenMarket) Budgets.CoverExtensions(team, 1, RealWorld.RealWorldData.IsReal(_league), PendingCommitments?.Invoke(team) ?? (0, 0));
             Expiring[team.Id] = team.Roster.Where(p => p.Contract == null || p.Contract.Years <= 0)
                 .OrderByDescending(p => ContractMarket.Value(p, Date)).ToList();
         }
