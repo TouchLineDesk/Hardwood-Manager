@@ -71,7 +71,8 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         "Starters by position, then the minutes each player gets.",
         "The game follows these targets and adjusts for fatigue and foul trouble.",
-        "\"Suggest rotation\" fills it from the best healthy players; with no rotation set, your assistant picks one before every game.",
+        "\"Suggest rotation\" fills it from the best healthy players.",
+        "Chose \"Keep automatic\" on Home? Your assistant picks before every game until you change something here.",
         "The minutes should add up to 240; the total under the table turns green when they do.",
     };
 
@@ -114,12 +115,28 @@ public sealed partial class RotationViewModel : PageViewModel
 
 
 
+    private bool _keepAuto, _display;
+    private DepthChart _chart = new();
+    /// <summary>The chart the page edits: on your first change it becomes the club's (run 307 review: until then a
+    /// "Keep automatic" club keeps no chart).</summary>
+    private DepthChart EditChart()
+    {
+        var team = Session.HumanTeam;
+        if (team.DepthChart == null && !_display) team.DepthChart = _chart;
+        return team.DepthChart ?? _chart;
+    }
+
     public override void Refresh()
     {
         _loading = true;
         var team = Session.HumanTeam;
         var chart = team.DepthChart ?? Suggest(team);
-        if (Session.Employed) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
+        // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
+        // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
+        _keepAuto = team.DepthChart == null && Session.Employed
+            && Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto);
+        _chart = chart;
+        if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
         Rows.Clear();
         foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall))
@@ -147,7 +164,8 @@ public sealed partial class RotationViewModel : PageViewModel
 
         _loading = false;
         Accent = ThemeService.AccentFor(team);
-        Recalc();
+        _display = true;
+        try { Recalc(); } finally { _display = false; }
         RebuildDepth();
     }
 
@@ -263,7 +281,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public bool StartersChanged()
     {
         if (_loading || !Session.Employed) return false;
-        var chart = Session.HumanTeam.DepthChart!;
+        var chart = EditChart();
         var ids = Starters.Select(s => s.Selected?.Id).ToList();
         if (ids.Any(id => id == null) || ids.Distinct().Count() < 5)
         {
@@ -283,7 +301,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public void Recalc()
     {
         if (_loading || !Session.Employed) return;
-        var chart = Session.HumanTeam.DepthChart!;
+        var chart = EditChart();
         chart.MinutesTargets = Rows.Where(r => r.Minutes > 0).ToDictionary(r => r.Player.Id, r => r.Minutes);
         // H143 (run 228): only fit players count. Two injured starters with 34 and 30 minutes read "240 of 240" in green,
         // though the engine plays neither; their minutes are named apart and the total says what will really happen.

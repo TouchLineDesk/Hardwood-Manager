@@ -178,7 +178,7 @@ public sealed partial class GuideViewModel : ObservableObject
         Notify();
         if (Settings.GuideProgress.PagesSeen.Add(page)) Settings.Save();
         // Run 307 (T4): a page opened in this job counts as looked at on Home's first-week cards.
-        if (_shell.Session is { } fs && page is "Tactics" or "Rotation") { Core.Guide.FirstWeek.Visited(fs, page, Settings.GuideProgress); Settings.Save(); }
+        if (_shell.Session is { } fs && page is "Tactics" or "Rotation" && FirstWeek.Visited(fs, page, Settings.GuideProgress)) Settings.Save();
         Refresh();
     }
 

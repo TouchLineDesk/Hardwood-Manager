@@ -31,6 +31,10 @@ public static class FirstWeek
     /// new first week; reloading the same save keeps its marks.</summary>
     public static string Key(GameSession s) => $"{s.Seed:x}|{s.Coach.Name}|{s.HumanTeam.Id}|{s.Job.HiredOn:yyyy-MM-dd}";
 
+    /// <summary>The job's marks without adding an entry (a read).</summary>
+    public static HashSet<string> Peek(GameSession s, GuideProgress progress) =>
+        progress.FirstWeek.TryGetValue(Key(s), out var have) ? have : new HashSet<string>();
+
     public static HashSet<string> Marks(GameSession s, GuideProgress progress)
     {
         var key = Key(s);
@@ -45,8 +49,7 @@ public static class FirstWeek
     public static bool Shows(GameSession s, GuideProgress progress)
     {
         if (!s.Employed) return false;
-        // A read: don't add an entry for a job just by asking.
-        var marks = progress.FirstWeek.TryGetValue(Key(s), out var have) ? have : new HashSet<string>();
+        var marks = Peek(s, progress);   // a read: don't add an entry for a job just by asking
         if (marks.Contains(Hidden)) return false;
         if (GamesCoached(s) >= GamesShown) return false;
         return Items(s, marks).Any(i => !i.Done);
@@ -57,15 +60,17 @@ public static class FirstWeek
     public static bool Owns(GameSession s, GuideProgress progress)
     {
         if (!s.Employed) return false;
-        var marks = progress.FirstWeek.TryGetValue(Key(s), out var have) ? have : new HashSet<string>();
-        return Shows(s, progress) || Items(s, marks).All(i => i.Done);
+        var marks = Peek(s, progress);
+        // Run 307 review: only during the first week; a job's later seasons get the panel's tasks back.
+        return Shows(s, progress) || (!marks.Contains(Hidden) && GamesCoached(s) < GamesShown && Items(s, marks).All(i => i.Done));
     }
 
     public static IReadOnlyList<FirstWeekItem> Items(GameSession s, HashSet<string> marks)
     {
         var team = s.HumanTeam;
-        string tactics = marks.Contains(TacticsAssistant) ? "Assistant's" : marks.Contains(TacticsSeen) ? "Reviewed" : "To do";
-        string rotation = team.DepthChart != null ? "Set by you" : marks.Contains(RotationAuto) ? "Automatic" : marks.Contains(RotationSeen) ? "Reviewed" : "To do";
+        // Run 307 review: tactics handed to the assistant on the Staff page (Tactic.Auto) are the staff's.
+        string tactics = team.Tactic.Auto ? "Staff's" : marks.Contains(TacticsAssistant) ? "Assistant's" : marks.Contains(TacticsSeen) ? "Reviewed" : "To do";
+        string rotation = team.DepthChart != null ? "Set" : marks.Contains(RotationAuto) ? "Automatic" : marks.Contains(RotationSeen) ? "Reviewed" : "To do";
         string practice = s.Delegated.Training ? "Staff's" : team.Training.Week != null ? "Your week" : marks.Contains(PracticeSeen) ? "Reviewed" : "To do";
         return new[]
         {
@@ -77,6 +82,10 @@ public static class FirstWeek
                 "The weekly practice calendar: how hard the team works and on what. \"Staff runs it\" hands it to your development coach, who sets the intensity and each young player's focus every Monday."),
         };
     }
+
+    /// <summary>Run 307 review: the hand-off is offered only while the step is to do or merely looked at; it never
+    /// replaces something already set (your rotation, your painted week, tactics already with the staff).</summary>
+    public static bool Offers(FirstWeekItem item) => item.State is "To do" or "Reviewed";
 
     public static int DoneCount(GameSession s, HashSet<string> marks) => Items(s, marks).Count(i => i.Done);
 
@@ -104,11 +113,12 @@ public static class FirstWeek
     }
 
     /// <summary>A page you opened in this job counts as reviewed for its card.</summary>
-    public static void Visited(GameSession s, string page, GuideProgress progress)
+    /// <returns>True when a mark was added (the caller saves the settings only then).</returns>
+    public static bool Visited(GameSession s, string page, GuideProgress progress)
     {
-        if (!s.Employed) return;
+        if (!s.Employed || !Shows(s, progress)) return false;   // only while the strip is up: no marks for later visits
         // The practice card counts the Training tab, not the Staff page's Overview (StaffViewModel passes "Training").
         string? mark = page switch { "Tactics" => TacticsSeen, "Rotation" => RotationSeen, "Training" => PracticeSeen, _ => null };
-        if (mark != null) Marks(s, progress).Add(mark);
+        return mark != null && Marks(s, progress).Add(mark);
     }
 }

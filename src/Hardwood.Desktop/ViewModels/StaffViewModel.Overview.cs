@@ -62,8 +62,7 @@ public sealed partial class StaffViewModel
     partial void OnTabChanged(int value)
     {
         if (value != TrainingTab || !Session.Employed) return;
-        Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress);
-        AppSettings.Current.Save();
+        if (Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress)) AppSettings.Current.Save();
     }
     [ObservableProperty] private List<DepartmentPanel> _departments = new();
     [ObservableProperty] private string _overviewNote = "";

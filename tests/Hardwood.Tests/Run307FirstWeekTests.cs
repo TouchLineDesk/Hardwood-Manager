@@ -157,7 +157,7 @@ public class Run307FirstWeekTests
             vm.Navigate("Staff & Training"); Settle();
             Assert.False(FirstWeek.Items(fresh, FirstWeek.Marks(fresh, AppSettings.Current.GuideProgress))[2].Done);
 
-            // Rotation: the "?" replaced the paragraph; a rotation you set reads "Set by you".
+            // Rotation: the "?" replaced the paragraph.
             home.FirstWeekCards[1].Open.Execute(null); Settle();
             Assert.IsType<RotationViewModel>(vm.CurrentPage);
             Assert.DoesNotContain(w.GetVisualDescendants().OfType<TextBlock>(), b => (b.Text ?? "").StartsWith("Starters by position, then minutes for everyone"));
@@ -170,6 +170,61 @@ public class Run307FirstWeekTests
             Assert.True(home.ShowFirstWeek);
             home.HideFirstWeekCommand.Execute(null); Settle();
             Assert.False(home.ShowFirstWeek);
+        }
+        finally
+        {
+            window?.Close();
+            AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
+        }
+    }
+
+    /// <summary>Run 307 review: "Keep automatic" survives a look at Rotation; no hand-off over something already set;
+    /// tactics delegated on the Staff page are the staff's.</summary>
+    [AvaloniaFact]
+    public void Hand_offs_hold_and_never_replace_what_is_already_set()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        MainWindow? window = null;
+        try
+        {
+            var vm = new MainViewModel();
+            window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
+            window.Show();
+            var w = window;
+            void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
+            var s = GameSession.NewGame(2026, 5, null);
+            vm.AttachSession(s);
+            vm.Navigate("Home"); Settle();
+            var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
+            var presets = s.HumanTeam.Tactic.Presets; var late = s.HumanTeam.Tactic.LateGamePreset;
+
+            home.FirstWeekCards[1].Hand.Execute(null); Settle();
+            Assert.Null(s.HumanTeam.DepthChart);
+            home.FirstWeekCards[1].Open.Execute(null); Settle();
+            var rot = Assert.IsType<RotationViewModel>(vm.CurrentPage);
+            Assert.Null(s.HumanTeam.DepthChart);                 // looking doesn't fix the assistant's suggestion
+            Assert.Equal(5, rot.Starters.Count(x => x.Selected != null));
+            rot.Rows[0].Minutes = rot.Rows[0].Minutes - 1; Settle();
+            Assert.NotNull(s.HumanTeam.DepthChart);              // your first change makes it yours
+            vm.Navigate("Home"); Settle();
+            home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
+            Assert.Equal("Set", home.FirstWeekCards[1].State);
+            Assert.False(home.FirstWeekCards[1].CanHand);        // no "Keep automatic" over your rotation
+
+            s.HumanTeam.Training.Set(3, Hardwood.Core.Model.PracticeSession.Film);
+            home.Refresh(); Settle();
+            Assert.Equal("Your week", home.FirstWeekCards[2].State);
+            Assert.False(home.FirstWeekCards[2].CanHand);       // no "Staff runs it" over your painted week
+            Assert.True(home.FirstWeekCards[0].CanHand);
+            s.HumanTeam.Tactic.Auto = true;                      // Staff page: tactics delegated
+            var items = FirstWeek.Items(s, FirstWeek.Peek(s, AppSettings.Current.GuideProgress));
+            Assert.Equal("Staff's", items[0].State);
+            Assert.False(FirstWeek.Offers(items[0]));
+            home.Refresh(); Settle();
+            Assert.False(home.ShowFirstWeek);                    // all three set: the strip goes
+            Assert.Same(presets, s.HumanTeam.Tactic.Presets); Assert.Equal(late, s.HumanTeam.Tactic.LateGamePreset);
         }
         finally
         {
@@ -194,7 +249,7 @@ public class Run307FirstWeekTests
             Assert.Equal(FirstWeek.Key(s), FirstWeek.Key(again));
             var items = FirstWeek.Items(again, FirstWeek.Marks(again, progress));
             Assert.Equal("Reviewed", items[0].State);
-            Assert.Equal("Set by you", items[1].State);
+            Assert.Equal("Set", items[1].State);
             Assert.Equal("To do", items[2].State);
 
             // Painting one practice slot makes it your week.
@@ -205,6 +260,9 @@ public class Run307FirstWeekTests
             for (int d = 0; d < 200 && FirstWeek.GamesCoached(again) < FirstWeek.GamesShown; d++) again.AdvanceDay();
             Assert.Equal(FirstWeek.GamesShown, FirstWeek.GamesCoached(again));
             Assert.False(FirstWeek.Shows(again, progress));
+            // All three set and the first week over: the assistant panel's own tasks come back.
+            again.Delegated.Training = true; FirstWeek.Marks(again, progress).Add(FirstWeek.TacticsAssistant);
+            Assert.False(FirstWeek.Owns(again, progress));
         }
         finally
         {

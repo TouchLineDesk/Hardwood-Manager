@@ -37,6 +37,8 @@ public sealed class FirstWeekCard
     public string State => Item.State;
     public bool Done => Item.Done;
     public string HandOff => Item.HandOff;
+    /// <summary>Run 307 review: no hand-off over something already set.</summary>
+    public bool CanHand => Hardwood.Core.Guide.FirstWeek.Offers(Item);
     public string Tip => Item.Tip;
     public string OpenTip => $"Open {Item.Page}";
     public IBrush StateBrush => new SolidColorBrush(Color.Parse(Item.Done ? "#3FB950" : "#D29922"));
@@ -190,7 +192,7 @@ public sealed partial class HomeViewModel : PageViewModel
         ShowFirstWeek = Hardwood.Core.Guide.FirstWeek.Shows(s, progress);
         FirstWeekCards.Clear();
         if (!ShowFirstWeek) return;
-        var marks = Hardwood.Core.Guide.FirstWeek.Marks(s, progress);
+        var marks = Hardwood.Core.Guide.FirstWeek.Peek(s, progress);   // a read: no settings entry from a refresh
         var items = Hardwood.Core.Guide.FirstWeek.Items(s, marks);
         FirstWeekCount = $"{items.Count(i => i.Done)} of {items.Count} set";
         foreach (var it in items)
