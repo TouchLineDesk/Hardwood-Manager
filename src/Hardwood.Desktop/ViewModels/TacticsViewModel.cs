@@ -32,6 +32,8 @@ public sealed class RoleChoice
     public required Role Role { get; init; }
     public required double Stars { get; init; }
     public string Label => $"{Roles.Info(Role).Name}  {TacticsViewModel.StarText(Stars)}";
+    /// <summary>Run 306: the role's name alone, for the squad table's closed picker (the stars sit beside it).</summary>
+    public string Name => Roles.Info(Role).Name;
     public override string ToString() => Label;
 }
 
@@ -47,7 +49,30 @@ public sealed partial class RoleRow : ObservableObject
     public string Best { get; init; } = "";
     [ObservableProperty] private RoleChoice? _selected;
     public string Summary => Selected != null ? Roles.Info(Selected.Role).Summary : "";
-    partial void OnSelectedChanged(RoleChoice? value) { OnPropertyChanged(nameof(Summary)); Owner.RoleChanged(this); }
+    /// <summary>Run 306 (T1): his fit in the chosen role, as stars, beside the picker.</summary>
+    public string FitStars => Selected != null ? TacticsViewModel.StarText(Selected.Stars) : "";
+    public Avalonia.Media.IBrush FitBrush => new Avalonia.Media.SolidColorBrush(Selected == null ? Controls.StatChip.Muted
+        : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad);
+    /// <summary>Run 306 (T1): the sentences the old table showed as columns ("What he does", "Best fit") now live here.</summary>
+    public string Tip => Selected == null ? Name : $"{Name}, {Selected.Name}: {Summary} Best fit: {Best}.";
+    partial void OnSelectedChanged(RoleChoice? value)
+    {
+        OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(FitStars)); OnPropertyChanged(nameof(FitBrush)); OnPropertyChanged(nameof(Tip));
+        Owner.RoleChanged(this);
+    }
+}
+
+/// <summary>Run 306 (T1, the FM-style rail): one instruction as a short label and a word or two, with its sentence as a tooltip.</summary>
+public sealed record TacticWord(string Label, string Value, string Tip, Avalonia.Media.IBrush ValueBrush);
+
+/// <summary>Run 306 (T1): one positive or negative under the diagram (FM's Recent Matches Analysis): one line, a coloured arrow.</summary>
+public sealed record TacticNote(bool Good, string Text, string Tip)
+{
+    /// <summary>A fit reason ("Ball handler: a real strength (best is X, 19.7)") as one short line, the detail in the tooltip.</summary>
+    public static TacticNote Of(bool good, string side, string reason) =>
+        new(good, $"{side} · {(reason.IndexOf(" (") is var i and > 0 ? reason[..i] : reason)}", $"{side}: {reason}.");
+    public string Icon => Good ? "TrendingUp" : "TrendingDown";
+    public Avalonia.Media.IBrush Brush => new Avalonia.Media.SolidColorBrush(Good ? Controls.StatChip.Good : Controls.StatChip.Bad);
 }
 
 public sealed class StopperOption
@@ -195,11 +220,12 @@ public sealed partial class TacticsViewModel : PageViewModel
     public IReadOnlyList<TacticsGuideSection> GuideLeft => Guide.Where((_, i) => i % 2 == 0).ToList();
     public IReadOnlyList<TacticsGuideSection> GuideRight => Guide.Where((_, i) => i % 2 == 1).ToList();
     partial void OnGuideChanged(IReadOnlyList<TacticsGuideSection> value) { OnPropertyChanged(nameof(GuideLeft)); OnPropertyChanged(nameof(GuideRight)); }
-    /// <summary>The guide starts open; one press folds it away for the rest of the session.</summary>
-    [ObservableProperty] private bool _guideOpen = true;
-    private static bool _guideFolded;
-    partial void OnGuideOpenChanged(bool value) { _guideFolded = !value; OnPropertyChanged(nameof(GuideButton)); }
-    public string GuideButton => GuideOpen ? "Hide the guide" : "How tactics work";
+    /// <summary>Run 306 (T1, Danny's "text everywhere"): the guide starts closed; "How it works" opens it, and it stays as
+    /// you left it for the rest of the session.</summary>
+    [ObservableProperty] private bool _guideOpen;
+    private static bool _guideShown;
+    partial void OnGuideOpenChanged(bool value) { _guideShown = value; OnPropertyChanged(nameof(GuideButton)); }
+    public string GuideButton => GuideOpen ? "Hide the guide" : "How it works";
     [RelayCommand] private void ToggleGuide() => GuideOpen = !GuideOpen;
     [ObservableProperty] private string _assistantPickLine = "";
     public bool HasAssistantPick => AssistantPickLine.Length > 0;
@@ -215,6 +241,18 @@ public sealed partial class TacticsViewModel : PageViewModel
         TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, Aggression, college: College),
         TacticsGuide.SliderLine(TacticsGuide.Slider.StarUsage, StarUsage),
     };
+
+    /// <summary>Run 306: each slider's line as its own property, for the editors' tooltips.</summary>
+    public string PaceTip => SliderLines[0];
+    public string ThreeTip => SliderLines[1];
+    public string GlassTip => SliderLines[2];
+    public string PressureTip => SliderLines[3];
+    public string StarsTip => SliderLines[4];
+    private void NotifySliderLines()
+    {
+        OnPropertyChanged(nameof(SliderLines));
+        foreach (var n in new[] { nameof(PaceTip), nameof(ThreeTip), nameof(GlassTip), nameof(PressureTip), nameof(StarsTip) }) OnPropertyChanged(n);
+    }
 
     private Tactic Tac => Session.HumanTeam.Tactic;
     private bool College => Session.InCollege;
@@ -344,7 +382,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         SelectedScheme = Schemes.FirstOrDefault(o => o.Scheme == t.Scheme) ?? Schemes[0];
 
         Guide = TacticsGuide.HowItWorks(College, team.Coach?[Hardwood.Core.Jobs.CoachAttr.Tactics]);
-        GuideOpen = !_guideFolded;
+        GuideOpen = _guideShown;
         AssistantPickLine = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), College); // the rotation AssistantSetup reads
         Pace = t.Pace; ThreeEmphasis = t.ThreePointEmphasis; CrashGlass = t.CrashGlass; Aggression = t.DefensiveAggression; StarUsage = t.StarUsage;
 
@@ -406,7 +444,119 @@ public sealed partial class TacticsViewModel : PageViewModel
         FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()} {StarText(df * 5)}."
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
-        OnPropertyChanged(nameof(SliderLines));
+        NotifySliderLines();
+        if (!_loading) RefreshRail(rot, sf, df);
+    }
+
+    // ---- Run 306 (T1): the FM-style Overview (`claude/tactics-overhaul-design.md`) ----
+
+    /// <summary>The rail's box headers, in the club's colour with an ink that reads on it (run 301's Staff panels).</summary>
+    public Avalonia.Media.IBrush HeaderBrush => new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(Session.HumanTeam));
+    public Avalonia.Media.IBrush HeaderInk => new Avalonia.Media.SolidColorBrush(ThemeService.ReadableOn(ThemeService.AccentFor(Session.HumanTeam), Avalonia.Media.Colors.White));
+    [ObservableProperty] private string _offenceName = "";
+    [ObservableProperty] private string _defenceName = "";
+    [ObservableProperty] private IReadOnlyList<TacticWord> _offenceWords = Array.Empty<TacticWord>();
+    [ObservableProperty] private IReadOnlyList<TacticWord> _defenceWords = Array.Empty<TacticWord>();
+    [ObservableProperty] private IReadOnlyList<TacticWord> _planWords = Array.Empty<TacticWord>();
+    [ObservableProperty] private IReadOnlyList<TacticNote> _notes = Array.Empty<TacticNote>();
+    public bool HasNotes => Notes.Count > 0;
+    partial void OnNotesChanged(IReadOnlyList<TacticNote> value) => OnPropertyChanged(nameof(HasNotes));
+    /// <summary>The header's three bars (FM's familiarity): how well the rotation suits the system, the scheme and its roles, 0–100.</summary>
+    [ObservableProperty] private double _offenceFit;
+    [ObservableProperty] private double _defenceFit;
+    [ObservableProperty] private double _rolesFit;
+    [ObservableProperty] private string _offenceFitText = "";
+    [ObservableProperty] private string _defenceFitText = "";
+    [ObservableProperty] private string _rolesFitText = "";
+
+    /// <summary>Which box's editor is open in place of the squad: "", "Offence", "Defence" or "Plan".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditingOffence), nameof(EditingDefence), nameof(EditingPlan), nameof(ShowSquad), nameof(EditorTitle))]
+    private string _editor = "";
+    public bool EditingOffence => Editor == "Offence";
+    public bool EditingDefence => Editor == "Defence";
+    public bool EditingPlan => Editor == "Plan";
+    public bool ShowSquad => Editor.Length == 0;
+    public string EditorTitle => Editor switch { "Offence" => "OFFENCE", "Defence" => "DEFENCE", "Plan" => "GAME PLAN", _ => "SQUAD" };
+    [RelayCommand] private void EditOffence() => Editor = Editor == "Offence" ? "" : "Offence";
+    [RelayCommand] private void EditDefence() => Editor = Editor == "Defence" ? "" : "Defence";
+    [RelayCommand] private void EditPlan() => Editor = Editor == "Plan" ? "" : "Plan";
+    [RelayCommand] private void CloseEditor() => Editor = "";
+
+    private static Avalonia.Media.IBrush TextBrush =>
+        Avalonia.Application.Current is { } app && Avalonia.Controls.ResourceNodeExtensions.TryFindResource(app, "HwTextBrush", out var b) && b is Avalonia.Media.IBrush br
+            ? br : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E6EAF0"));
+
+    private static string Pct(double fit) => $"{Math.Round(fit * 100):0}";
+
+    /// <summary>The rail's words, the header's bars and the notes, from the tactic in use.</summary>
+    private void RefreshRail(IReadOnlyCollection<Player> rot, double sf, double df)
+    {
+        var text = TextBrush;
+        var t = Tac;
+        OffenceName = Hardwood.Core.Model.Systems.Name(t.System);
+        DefenceName = Hardwood.Core.Model.Systems.Name(t.Scheme);
+        var lines = SliderLines;
+        OffenceWords = new[]
+        {
+            new TacticWord("Pace", PaceWord, lines[0], text),
+            new TacticWord("3PT", ThreeText, lines[1], text),
+            new TacticWord("Glass", CrashText, lines[2], text),
+            new TacticWord("Stars", StarText2, lines[4], text),
+        };
+        var dw = new List<TacticWord> { new("Pressure", AggressionText, lines[3], text) };
+        var stopper = t.StarStopperId is { } sid ? Session.HumanTeam.Roster.FirstOrDefault(p => p.Id == sid) : null;
+        dw.Add(new TacticWord("Stopper", stopper?.LastName ?? "None", stopper == null ? "Normal matchups: nobody is assigned to their best scorer." : $"{stopper.Name} guards their best scorer.", text));
+        if (t.DoubleStar) dw.Add(new TacticWord("Double", "On", "Their best scorer is double-teamed: he shoots less and worse; his teammates get open looks.", text));
+        if (College) dw.Add(new TacticWord("Press", t.FullCourtPress ? "On" : "Off", "Full-court press after every basket: more turnovers and a faster game, but a broken press gives up layups and tires your players. " + PressFitText, text));
+        DefenceWords = dw;
+
+        var pw = new List<TacticWord>();
+        var next = Session.NextMyGame;
+        if (next != null)
+        {
+            pw.Add(new TacticWord("Next", $"{next.Opponent.Abbreviation} ({(next.Neutral ? "N" : next.Home ? "H" : "A")}) · {next.Date:MMM d}", OpponentHeadline, text));
+            pw.Add(new TacticWord("Attack", OurAttackEdge, OurAttack, OurAttackBrush));
+            pw.Add(new TacticWord("Defend", TheirAttackEdge, TheirAttack, TheirAttackBrush));
+        }
+        else pw.Add(new TacticWord("Next", "No game", "No game on your schedule yet.", text));
+        pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : "You set the plan; the assistant only advises.", text));
+        pw.Add(new TacticWord("Late", t.LateGamePreset ?? "As is", "Late-game tactics (last 5 minutes, within 6 points): " + (t.LateGamePreset is { } lg ? $"the \"{lg}\" preset." : "keep the current tactics."), text));
+        PlanWords = pw;
+
+        // The header's bars: the system and scheme fits, and the share of minutes played in a role that suits the player.
+        double mins = 0, good = 0;
+        foreach (var r in RoleRows) if (r.Minutes > 0 && r.Selected != null) { mins += r.Minutes; good += r.Minutes * Math.Clamp(r.Selected.Stars / 5, 0, 1); }
+        // With no minutes set (an automatic depth chart), the rotation the sim plays counts equally.
+        if (mins <= 0)
+        {
+            var inRot = rot.Select(p => p.Id).ToHashSet();
+            foreach (var r in RoleRows) if (inRot.Contains(r.Player.Id) && r.Selected != null) { mins += 1; good += Math.Clamp(r.Selected.Stars / 5, 0, 1); }
+        }
+        double rf = mins > 0 ? good / mins : 0;
+        OffenceFit = sf * 100; DefenceFit = df * 100; RolesFit = rf * 100;
+        OffenceFitText = t.System == OffensiveSystem.Balanced ? "Base" : Pct(sf);
+        DefenceFitText = t.Scheme == DefensiveScheme.Man ? "Base" : Pct(df);
+        RolesFitText = mins > 0 ? Pct(rf) : "—";
+
+        // Positives and negatives: the fit ingredients, role misfits among players who play, the matchup edges.
+        var notes = new List<(double w, TacticNote n)>();
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.System, rot))
+            if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Offence", r.Text)));
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.Scheme, rot, College))
+            if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Defence", r.Text)));
+        var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
+        if (misfits.Count > 0) notes.Add((0.07, new TacticNote(false, $"Roles · poor fit: {string.Join(", ", misfits.Take(3))}{(misfits.Count > 3 ? $" +{misfits.Count - 3}" : "")}",
+            $"Under 2½ stars in their roles among players who get minutes: {string.Join(", ", misfits)}.")));
+        if (next != null && OurAttackEdge.Length > 0)
+        {
+            var read = MatchupRead.Of(Session.HumanTeam, next.Opponent, next.Date, College);
+            double a = read.Attack(t.System), d = read.Defence(t.Scheme);
+            if (Math.Abs(a) >= MatchupRead.Notable) notes.Add((Math.Abs(a), new TacticNote(a > 0, $"Matchup · attack: {OurAttackEdge}", OurAttack)));
+            if (Math.Abs(d) >= MatchupRead.Notable) notes.Add((Math.Abs(d), new TacticNote(d > 0, $"Matchup · defence: {TheirAttackEdge}", TheirAttack)));
+        }
+        Notes = notes.Where(x => x.n.Good).OrderByDescending(x => x.w).Take(3).Select(x => x.n)
+            .Concat(notes.Where(x => !x.n.Good).OrderByDescending(x => x.w).Take(3).Select(x => x.n)).ToList();
     }
 
     public void RoleChanged(RoleRow row)
@@ -419,7 +569,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     private void ApplySliders()
     {
-        if (!_loading) OnPropertyChanged(nameof(SliderLines));   // run 279: the lines follow the value even out of work
+        if (!_loading) NotifySliderLines();   // run 279: the lines follow the value even out of work
         if (_loading || !Session.Employed) return;   // H52 (run 84)
         var t = Tac;
         t.Pace = Pace; t.ThreePointEmphasis = (int)ThreeEmphasis; t.CrashGlass = (int)CrashGlass; t.DefensiveAggression = (int)Aggression; t.StarUsage = (int)StarUsage;
