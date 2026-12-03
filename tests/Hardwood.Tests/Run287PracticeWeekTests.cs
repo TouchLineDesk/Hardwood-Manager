@@ -191,8 +191,11 @@ public class Run287PracticeWeekTests
 
             // Handing training to the development coach locks the calendar.
             st.DelegateTraining = true; Settle();
-            var panel = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PracticeWeek");
-            Assert.False(panel.IsEffectivelyEnabled);
+            // Review (run 313): the editing controls lock; the "?" and the pills' tooltips still read.
+            foreach (var name in new[] { "SessionPalette", "WeekGrid", "IntensitySlider" })
+                Assert.False(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == name).IsEffectivelyEnabled, name);
+            Assert.True(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "WeekHelp").IsEffectivelyEnabled);
+            Assert.True(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "WeekPills").IsEffectivelyEnabled);
             st.DelegateTraining = false; Settle();
 
             if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir)
