@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Hardwood.Core.Engine;
@@ -13,8 +14,19 @@ namespace Hardwood.Desktop.Controls;
 /// looping play (dots move along their cuts, a bar marks a screen, the ball travels with its passes, a trail shows the
 /// next move) and the selected scheme's five defend it as X's. A picture of what the system asks of the players.
 /// </summary>
+/// <summary>Run 308 (T2): one starter's label on the diagram: his surname and his role as a short chip in his fit's colour.</summary>
+public sealed record DiagramChip(string Name, string Role, Color Ink);
+
 public sealed class PlayDiagram : Control
 {
+    /// <summary>Run 308 (T2, FM's role-duty chips): each starter's name and role. When set, it replaces <see cref="Labels"/>.</summary>
+    public static readonly StyledProperty<IReadOnlyList<DiagramChip>?> ChipsProperty = AvaloniaProperty.Register<PlayDiagram, IReadOnlyList<DiagramChip>?>(nameof(Chips));
+    public IReadOnlyList<DiagramChip>? Chips { get => GetValue(ChipsProperty); set => SetValue(ChipsProperty, value); }
+    /// <summary>Run 308 (T2): a starter's dot or label was pressed (0..4, PG to C): the page opens his role picker.</summary>
+    public event EventHandler<int>? PlayerPressed;
+    // Where each starter's dot and label were last drawn, for the press.
+    private readonly Rect[] _hit = new Rect[5];
+
     public static readonly StyledProperty<OffensiveSystem> SystemProperty = AvaloniaProperty.Register<PlayDiagram, OffensiveSystem>(nameof(System));
     public static readonly StyledProperty<DefensiveScheme> SchemeProperty = AvaloniaProperty.Register<PlayDiagram, DefensiveScheme>(nameof(Scheme));
     public static readonly StyledProperty<IReadOnlyList<string>?> LabelsProperty = AvaloniaProperty.Register<PlayDiagram, IReadOnlyList<string>?>(nameof(Labels));
@@ -30,7 +42,7 @@ public sealed class PlayDiagram : Control
     public double Phase { get => GetValue(PhaseProperty); set => SetValue(PhaseProperty, value); }
     public bool Animate { get => GetValue(AnimateProperty); set => SetValue(AnimateProperty, value); }
 
-    static PlayDiagram() => AffectsRender<PlayDiagram>(SystemProperty, SchemeProperty, LabelsProperty, AccentProperty, PhaseProperty);
+    static PlayDiagram() => AffectsRender<PlayDiagram>(SystemProperty, SchemeProperty, LabelsProperty, ChipsProperty, AccentProperty, PhaseProperty);
 
     /// <summary>Half court, 50 wide by 47 deep.</summary>
     public const double Aspect = 50.0 / 47.0;
@@ -62,6 +74,68 @@ public sealed class PlayDiagram : Control
     {
         base.OnPropertyChanged(change);
         if (change.Property == SystemProperty) _start = DateTime.UtcNow; // a new play starts from its first beat
+    }
+
+    /// <summary>Run 308 (T2): which starter (0..4) is drawn at <paramref name="p"/>, or -1. Labels count as the man.</summary>
+    public int HitPlayer(Point p)
+    {
+        for (int i = 0; i < 5; i++) if (_hit[i].Width > 0 && _hit[i].Contains(p)) return i;
+        return -1;
+    }
+
+    /// <summary>Run 308 (T2): the centre of starter <paramref name="i"/>'s dot as last drawn (for tests and the flyout).</summary>
+    public Point DotOf(int i) => _hit[i].Width > 0 ? _dot[i] : default;
+    private readonly Point[] _dot = new Point[5];
+    /// <summary>Run 308 (T2, H352): where starter <paramref name="i"/>'s name and role were last drawn (empty if none).</summary>
+    public Rect LabelOf(int i) => _label[i];
+    private readonly Rect[] _label = new Rect[5];
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        int i = HitPlayer(e.GetPosition(this));
+        if (i >= 0) { PlayerPressed?.Invoke(this, i); e.Handled = true; }
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        Cursor = PlayerPressed != null && HitPlayer(e.GetPosition(this)) >= 0 ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+    }
+
+    /// <summary>Run 308 (T2, H352): place each label where it overlaps no earlier label and no other dot: below the dot,
+    /// then above, right, left; if every side is taken, below, pushed down past what it hits.</summary>
+    public static Rect[] PlaceLabels(IReadOnlyList<Point> dots, double r, IReadOnlyList<Size> sizes, Rect bounds)
+    {
+        var placed = new Rect[dots.Count];
+        Rect Clamp(Rect q) => new(Math.Clamp(q.X, bounds.X + 2, Math.Max(bounds.X + 2, bounds.Right - q.Width - 2)),
+                                  Math.Clamp(q.Y, bounds.Y + 2, Math.Max(bounds.Y + 2, bounds.Bottom - q.Height - 2)), q.Width, q.Height);
+        bool Clear(Rect q, int i)
+        {
+            for (int j = 0; j < i; j++) if (placed[j].Intersects(q)) return false;
+            for (int j = 0; j < dots.Count; j++)
+                if (j != i && new Rect(dots[j].X - r, dots[j].Y - r, 2 * r, 2 * r).Intersects(q)) return false;
+            return true;
+        }
+        for (int i = 0; i < dots.Count; i++)
+        {
+            var c = dots[i]; var z = sizes[i];
+            var options = new[]
+            {
+                new Rect(c.X - z.Width / 2, c.Y + r + 1, z.Width, z.Height),
+                new Rect(c.X - z.Width / 2, c.Y - r - 1 - z.Height, z.Width, z.Height),
+                new Rect(c.X + r + 2, c.Y - z.Height / 2, z.Width, z.Height),
+                new Rect(c.X - r - 2 - z.Width, c.Y - z.Height / 2, z.Width, z.Height),
+            }.Select(Clamp).ToList();
+            var pick = options.FirstOrDefault(q => Clear(q, i));
+            if (pick.Width <= 0)
+            {
+                pick = options[0];
+                for (int guard = 0; guard < 10 && !Clear(pick, i); guard++) pick = Clamp(pick.Translate(new Vector(0, z.Height * 0.6)));
+            }
+            placed[i] = pick;
+        }
+        return placed;
     }
 
     protected override Size MeasureOverride(Size available)
@@ -175,20 +249,46 @@ public sealed class PlayDiagram : Control
             ctx.DrawLine(xPen, c + new Vector(-r, r), c + new Vector(r, -r));
         }
 
-        // Offence: numbered dots in the team's colour with the player's name.
-        var labels = Labels;
+        // Offence: numbered dots in the team's colour; under each, his name and (run 308, T2) his role as a chip.
+        var labels = Labels; var chips = Chips;
+        var dots = new Point[5]; double rr = 1.7 * k;
         for (int i = 0; i < 5; i++)
         {
-            var c = P(xs[i], ys[i]); double r = 1.7 * k;
-            ctx.DrawEllipse(accent, new Pen(Brushes.White, 1.5), c, r, r);
+            var c = P(xs[i], ys[i]); dots[i] = c;
+            ctx.DrawEllipse(accent, new Pen(Brushes.White, 1.5), c, rr, rr);
             var num = Text((i + 1).ToString(CultureInfo.InvariantCulture), 11, FontWeight.Bold, Brushes.White);
             ctx.DrawText(num, c - new Point(num.Width / 2, num.Height / 2));
-            if (labels != null && i < labels.Count && labels[i].Length > 0)
+        }
+        var names = new FormattedText?[5]; var roles = new FormattedText?[5]; var sizes = new Size[5];
+        for (int i = 0; i < 5; i++)
+        {
+            string nm = chips != null && i < chips.Count ? chips[i].Name : labels != null && i < labels.Count ? labels[i] : "";
+            if (nm.Length > 0) names[i] = Text(nm, 10.5, FontWeight.SemiBold, Brushes.White);
+            if (chips != null && i < chips.Count && chips[i].Role.Length > 0)
+                roles[i] = Text(chips[i].Role.ToUpperInvariant(), 9, FontWeight.Bold, new SolidColorBrush(chips[i].Ink));
+            double wdt = Math.Max(names[i]?.Width ?? 0, (roles[i]?.Width ?? 0) + 8) + 4;
+            double hgt = (names[i]?.Height ?? 0) + (roles[i] != null ? roles[i]!.Height + 2 : 0);
+            sizes[i] = new Size(wdt, hgt);
+        }
+        var spots = PlaceLabels(dots, rr, sizes, new Rect(ox, oy, w, h));
+        for (int i = 0; i < 5; i++)
+        {
+            var dotRect = new Rect(dots[i].X - rr, dots[i].Y - rr, 2 * rr, 2 * rr);
+            _dot[i] = dots[i];
+            _hit[i] = sizes[i].Height > 0 ? dotRect.Union(spots[i]) : dotRect;
+            _label[i] = sizes[i].Height > 0 ? spots[i] : default;
+            if (sizes[i].Height <= 0) continue;
+            var at = spots[i];
+            ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)), at, 3);
+            double y = at.Y;
+            if (names[i] is { } nmt) { ctx.DrawText(nmt, new Point(at.X + (at.Width - nmt.Width) / 2, y)); y += nmt.Height; }
+            if (roles[i] is { } rl)
             {
-                var name = Text(labels[i], 10.5, FontWeight.SemiBold, Brushes.White);
-                var at = new Point(Math.Clamp(c.X - name.Width / 2, ox + 2, ox + w - name.Width - 2), c.Y + r + 1);
-                ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), new Rect(at.X - 2, at.Y, name.Width + 4, name.Height), 3);
-                ctx.DrawText(name, at);
+                var chip = new Rect(at.X + (at.Width - rl.Width - 8) / 2, y + 1, rl.Width + 8, rl.Height);
+                var ink = chips![i].Ink;
+                ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(60, ink.R, ink.G, ink.B)), chip, 3);
+                ctx.DrawRectangle(new Pen(new SolidColorBrush(ink), 1), chip, 3);
+                ctx.DrawText(rl, new Point(chip.X + 4, chip.Y));
             }
         }
         var ball = P(bx, by) + new Vector(1.2 * k, -1.2 * k);

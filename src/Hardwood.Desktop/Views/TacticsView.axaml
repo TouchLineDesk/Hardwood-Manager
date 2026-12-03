@@ -125,8 +125,34 @@
         <!-- The diagram, with the positives and negatives under it. -->
         <Border Classes="panel" Margin="0,0,10,10" VerticalAlignment="Top">
           <StackPanel Spacing="8">
-            <c:PlayDiagram System="{Binding DiagramSystem}" Scheme="{Binding DiagramScheme}" Labels="{Binding PlayLabels}" Accent="{Binding Accent}"
-                           MaxHeight="400" HorizontalAlignment="Center"/>
+            <c:PlayDiagram x:Name="Diagram" System="{Binding DiagramSystem}" Scheme="{Binding DiagramScheme}" Labels="{Binding PlayLabels}"
+                           Chips="{Binding DiagramChips}" Accent="{Binding Accent}" PlayerPressed="OnDiagramPlayerPressed"
+                           MaxHeight="400" HorizontalAlignment="Center"
+                           ToolTip.Tip="Your starting five, with each man's role in his fit's colour. Click a player to change his role."/>
+            <!-- Run 308 (T2): the bench as role chips; a click opens the same role picker as the squad table. -->
+            <StackPanel x:Name="Bench" IsVisible="{Binding HasBench}" Spacing="3">
+              <TextBlock Text="BENCH" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
+              <ItemsControl ItemsSource="{Binding BenchRows}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RoleRow">
+                    <Button Name="BenchChip" Margin="0,0,4,4" Padding="7,2" ToolTip.Tip="{Binding Tip}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <TextBlock Text="{Binding Short}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding RoleShort}" Foreground="{Binding FitBrush}" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <Button.Flyout>
+                        <Flyout Placement="Bottom">
+                          <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MaxHeight="320" MinWidth="200">
+                            <ListBox.ItemTemplate><DataTemplate x:DataType="vm:RoleChoice"><TextBlock Text="{Binding Label}" FontSize="12"/></DataTemplate></ListBox.ItemTemplate>
+                          </ListBox>
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
             <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding HasNotes}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:TacticNote">
