@@ -216,96 +216,148 @@
           </StackPanel>
         </TabItem>
         <TabItem Header="Staff search">
-          <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="Auto,*">
-                  <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" ToolTip.Tip="Cards, or the full tables with every rating"/>
-                </Grid>
-          <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                      <TextBlock Text="Staff market" Classes="h2" VerticalAlignment="Bottom"/>
-                      <Button Grid.Column="1" Content="Interview" Command="{Binding InterviewCandidateCommand}" IsEnabled="{Binding SelectedMarket, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a candidate in the staff market first" ToolTip.ShowOnDisabled="True" Margin="0,0,8,0" VerticalAlignment="Bottom"/>
-                      <Button Grid.Column="2" Classes="primary" Content="Hire on his terms" Command="{Binding HireCommand}" IsEnabled="{Binding CanHire}" VerticalAlignment="Bottom"/>
-                    </Grid>
-                    <ItemsControl x:Name="RoleChips" ItemsSource="{Binding RoleChips}" Margin="0,4,0,0">
-                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FilterChip">
-                          <Button Classes="filter" Classes.on="{Binding Selected}" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}" Tag="{Binding Name}" Click="OnRoleClick">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                              <TextBlock Text="{Binding Record}" Classes="filterRecord"/>
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding Interview}" TextWrapping="Wrap" Margin="0,4" IsVisible="{Binding Interview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                    <StackPanel IsVisible="{Binding ShowCards}">
-                      <TextBlock Text="{Binding MarketCardsNote}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                      <ItemsControl x:Name="StaffMarketCards" ItemsSource="{Binding MarketCards}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:StaffRow">
-                            <Button Classes="marketCard staffCard" Classes.picked="{Binding Picked}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                    Click="OnMarketClick" ToolTip.Tip="Pick him, then Interview">
-                                <Border BorderBrush="{Binding RoleBrush}" BorderThickness="4,0,0,0" CornerRadius="3" Padding="9,7">
-                                  <StackPanel Spacing="5">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                      <StackPanel Spacing="2">
-                                        <Border Background="{Binding RoleBrush}" CornerRadius="4" Padding="7,1" HorizontalAlignment="Left">
-                                          <TextBlock Text="{Binding Role}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                                        </Border>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                                        <TextBlock Text="{Binding AgeLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StyleText}"/>
-                                        <TextBlock Text="{Binding Past}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTip}"/>
-                                      </StackPanel>
-                                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="His role's key rating, out of 20">
-                                        <TextBlock Text="{Binding Key}" FontSize="26" FontWeight="Bold" Foreground="{Binding KeyBrush}" HorizontalAlignment="Right"/>
-                                        <TextBlock Text="{Binding KeyLabel}" Classes="muted" FontSize="10" HorizontalAlignment="Right"/>
-                                      </StackPanel>
-                                    </Grid>
-                                    <ItemsControl ItemsSource="{Binding Bars}">
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:StaffBar">
-                                          <Grid ColumnDefinitions="34,*,24" Height="15" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="{Binding Weight}" VerticalAlignment="Center"/>
-                                            <c:RatingBar Grid.Column="1" Value="{Binding Value}" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="11" FontWeight="{Binding Weight}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                          </Grid>
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <WrapPanel>
-                                      <Border Background="{Binding CompareBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasCompare}" ToolTip.Tip="{Binding CompareTip}">
-                                        <TextBlock Text="{Binding Compare}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                                      </Border>
-                                      <Border Background="{Binding ContractBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" ToolTip.Tip="{Binding ContractTip}">
-                                        <TextBlock Text="{Binding ContractChip}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                                      </Border>
-                                    </WrapPanel>
-                                  </StackPanel>
-                                </Border>
-                            </Button>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+          <!-- Staff F2 (run 310, Danny's `danny-staff-keep-going-dec3`; FM's Staff Search, `claude/fm-reference-dec2.md` §3): a strip,
+               the role chips and the shortlist, then one table with a coloured cell per rating. Explanations live in tooltips. -->
+          <StackPanel Spacing="8">
+            <ItemsControl x:Name="SearchStrip" ItemsSource="{Binding SearchChips}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="c:Chip">
+                  <Border Classes="panel" Padding="10,4" Margin="0,0,8,4" ToolTip.Tip="{Binding Sub}" Background="#161B22">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Value}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <DataGrid x:Name="StaffMarketGrid" ItemsSource="{Binding Market}" SelectedItem="{Binding SelectedMarket}" Height="240" IsVisible="{Binding ShowTable}">
-                      <DataGrid.Columns>
-                        <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="190"/>
-                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="170"/>
-                        <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="64"/>
-                        <DataGridTextColumn Header="Key" Binding="{Binding Key}" Width="64"/>
-                        <DataGridTextColumn Header="Coa" Binding="{Binding Coaching}" Width="58"/>
-                        <DataGridTextColumn Header="Dev" Binding="{Binding Development}" Width="58"/>
-                        <DataGridTextColumn Header="Fit" Binding="{Binding Fitness}" Width="58"/>
-                        <DataGridTextColumn Header="Med" Binding="{Binding Medical}" Width="58"/>
-                        <DataGridTextColumn Header="Sco" Binding="{Binding Scouting}" Width="58"/>
-                        <DataGridTextColumn Header="Style" Binding="{Binding Style}" Width="110"/>
-                        <DataGridTextColumn Header="Salary" Binding="{Binding Salary}" Width="*" MinWidth="90"/>
-                      </DataGrid.Columns>
-                    </DataGrid>
-                  </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl x:Name="RoleChips" ItemsSource="{Binding RoleChips}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterChip">
+                  <Button Classes="filter" Classes.on="{Binding Selected}" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}" Tag="{Binding Name}" Click="OnRoleClick">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Record}" Classes="filterRecord"/>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Interview}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ToggleButton x:Name="ShortlistToggle" Classes="filter" Classes.on="{Binding ShortlistOnly}" IsChecked="{Binding ShortlistOnly}" Content="{Binding ShortlistLabel}"
+                              ToolTip.Tip="Show only the candidates you starred (☆ in the table)"/>
+                <Button Content="Interview" Command="{Binding InterviewCandidateCommand}" IsEnabled="{Binding SelectedMarket, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a row first: will he come, and on what terms?" ToolTip.ShowOnDisabled="True"/>
+                <Button Classes="primary" Content="Hire on his terms" Command="{Binding HireCommand}" IsEnabled="{Binding CanHire}" ToolTip.Tip="Interview him first" ToolTip.ShowOnDisabled="True"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock x:Name="SearchEmpty" Text="{Binding EmptyNote}" Classes="muted" IsVisible="{Binding HasEmptyNote}"/>
+            <DataGrid x:Name="StaffMarketGrid" ItemsSource="{Binding Market}" SelectedItem="{Binding SelectedMarket}" Height="460" IsReadOnly="True" CanUserSortColumns="True" FrozenColumnCount="3"
+                      IsVisible="{Binding !HasEmptyNote}" GridLinesVisibility="Horizontal">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="★" Width="40" SortMemberPath="Shortlisted">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Button Classes="star" Content="{Binding Star}" Click="OnStarClick" ToolTip.Tip="{Binding StarTip}" Padding="6,0" Background="Transparent" BorderThickness="0"
+                              Foreground="#E3B341" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Role" Width="112" SortMemberPath="Role">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding RoleBrush}" CornerRadius="4" Padding="7,1" Margin="4,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Role}">
+                        <TextBlock Text="{Binding RoleShort}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Name" Width="*" MinWidth="200" SortMemberPath="Name">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <DockPanel Margin="4,0" VerticalAlignment="Center">
+                        <Border DockPanel.Dock="Right" Background="#2A3440" CornerRadius="4" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTagTip}">
+                          <TextBlock Text="{Binding PastTag}" FontSize="10.5" Foreground="White"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                      </DockPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="44"/>
+                <DataGridTemplateColumn Header="Coa" Width="46" SortMemberPath="Coaching">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding CoaCell.Brush}" BorderBrush="White" BorderThickness="{Binding CoaCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding CoaCell.Tip}">
+                        <TextBlock Text="{Binding CoaCell.Value}" Foreground="White" FontWeight="{Binding CoaCell.Weight}" HorizontalAlignment="Center"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Dev" Width="46" SortMemberPath="Development">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding DevCell.Brush}" BorderBrush="White" BorderThickness="{Binding DevCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding DevCell.Tip}">
+                        <TextBlock Text="{Binding DevCell.Value}" Foreground="White" FontWeight="{Binding DevCell.Weight}" HorizontalAlignment="Center"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Fit" Width="46" SortMemberPath="Fitness">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding FitCell.Brush}" BorderBrush="White" BorderThickness="{Binding FitCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding FitCell.Tip}">
+                        <TextBlock Text="{Binding FitCell.Value}" Foreground="White" FontWeight="{Binding FitCell.Weight}" HorizontalAlignment="Center"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Med" Width="46" SortMemberPath="Medical">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding MedCell.Brush}" BorderBrush="White" BorderThickness="{Binding MedCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding MedCell.Tip}">
+                        <TextBlock Text="{Binding MedCell.Value}" Foreground="White" FontWeight="{Binding MedCell.Weight}" HorizontalAlignment="Center"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Sco" Width="46" SortMemberPath="Scouting">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding ScoCell.Brush}" BorderBrush="White" BorderThickness="{Binding ScoCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding ScoCell.Tip}">
+                        <TextBlock Text="{Binding ScoCell.Value}" Foreground="White" FontWeight="{Binding ScoCell.Weight}" HorizontalAlignment="Center"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Style" Width="110" SortMemberPath="Style">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <TextBlock Text="{Binding Style}" Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StyleText}"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="vs yours" Width="116" SortMemberPath="CompareValue">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <Border Background="{Binding CompareBrush}" CornerRadius="4" Padding="7,1" Margin="4,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding CompareTip}">
+                        <TextBlock Text="{Binding Compare}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                      </Border>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Asks" Width="72" SortMemberPath="PayValue">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:StaffRow">
+                      <TextBlock Text="{Binding Salary}" Margin="4,0" VerticalAlignment="Center" ToolTip.Tip="His salary a season if you hire him"/>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
           </StackPanel>
         </TabItem>
         <TabItem Header="Responsibilities">

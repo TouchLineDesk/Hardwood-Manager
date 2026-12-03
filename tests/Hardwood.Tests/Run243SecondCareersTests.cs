@@ -226,14 +226,16 @@ public class Run243SecondCareerCardTests
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<Hardwood.Desktop.ViewModels.StaffViewModel>(vm.CurrentPage);
             st.Tab = Hardwood.Desktop.ViewModels.StaffViewModel.SearchTab; Settle();   // run 286: the market is its own tab
-            var row = Assert.Single(st.MarketCards, r => r.Staff == best);
+            var row = Assert.Single(st.Market, r => r.Staff == best);
             Assert.Equal("Former player · played for you", row.Past);
             Assert.Contains("mostly with the Boston Celtics", row.PastTip);
-            Assert.All(st.MarketCards.Where(r => r != row), r => Assert.False(r.HasPast));
+            Assert.All(st.Market.Where(r => r != row), r => Assert.False(r.HasPast));
+            // Run 310 (Staff F2): the search is one table; a former player wears an "Ex-player" tag with his past as its tooltip.
+            Assert.Equal("Ex-player", row.PastTag);
+            Assert.Contains("mostly with the Boston Celtics", row.PastTagTip);
             var text = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>()
-                .Single(t => t.Text == row.Past && t.DataContext == row);
+                .Single(t => t.Text == row.PastTag && t.DataContext == row);
             Assert.True(text.IsEffectivelyVisible);
-            Assert.True(text.Bounds.Width > 100);
             if (Environment.GetEnvironmentVariable("HW_SHOTS") is { Length: > 0 } dir)
             {
                 window.Height = 1500; Settle(); window.CaptureRenderedFrame(); Settle(); // a headless frame can lag one behind
