@@ -108,6 +108,28 @@ public sealed partial class StaffViewModel
         }
     }
 
+    /// <summary>Staff F3 (run 311): <see cref="ImpactOf"/> as one short chip: the number with him, then with the post empty.</summary>
+    public string ImpactChipOf(Staff st)
+    {
+        var t = Session.HumanTeam;
+        switch (st.Role)
+        {
+            case StaffRole.AssistantCoach:
+            case StaffRole.DevelopmentCoach:
+                if (!StaffTrainsHere) return "Growth: league standard";
+                return $"Training {StaffEffects.TrainingQuality(t):0.0} · empty {StaffEffects.TrainingQuality(t, st):0.0}";
+            case StaffRole.StrengthCoach:
+                return $"Injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, st):0.00}";
+            case StaffRole.Physio:
+                return $"Time out ×{StaffEffects.RecoveryFactor(t):0.00} · empty ×{StaffEffects.RecoveryFactor(t, st):0.00}";
+            default:
+                return $"Sees {StaffEffects.ScoutingKnowledge(t) * 100:F0}% · empty {StaffEffects.ScoutingKnowledge(t, st) * 100:F0}%";
+        }
+    }
+
+    /// <summary>Run 311: the card's chip and its tooltip sentence move together (the intensity slider, a new week).</summary>
+    private void SetImpact(StaffRow r) { r.Impact = ImpactOf(r.Staff); r.ImpactChip = ImpactChipOf(r.Staff); }
+
     private void FillOverview()
     {
         var s = Session; var team = s.HumanTeam; bool college = s.CollegeWords;

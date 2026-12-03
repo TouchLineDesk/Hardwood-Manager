@@ -225,24 +225,56 @@
           </StackPanel>
         </Border>
 
-        <!-- Jobs: out of work, or bigger jobs and offers while in work (run 61, #651) -->
-        <Border Classes="panel" IsVisible="{Binding ShowJobs}">
+        <!-- Jobs: out of work, or bigger jobs and offers while in work (run 61, #651). Staff F3 (run 311, `danny-staff-keep-going-dec3`):
+             FM's Job Centre: a count line and short pills; every explanation is the "?" or a pill's tooltip. -->
+        <Border x:Name="JobCentre" Classes="panel" IsVisible="{Binding ShowJobs}">
           <StackPanel Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Newspaper" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="{Binding JobsTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/></StackPanel>
-            <TextBlock Text="{Binding JobsNote}" Classes="muted" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding Status}" Classes="accent"/>
-            <ItemsControl ItemsSource="{Binding Vacancies}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <c:Icon Kind="Newspaper" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{Binding JobsTitle}" Classes="h2" Margin="0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <c:HelpButton x:Name="JobsHelpButton" Grid.Column="2" Title="{Binding JobsTitle}" Lines="{Binding JobsHelp}" VerticalAlignment="Center"/>
+            </Grid>
+            <WrapPanel>
+              <TextBlock x:Name="JobsSummary" Text="{Binding JobsSummary}" Classes="muted" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,4"/>
+              <ItemsControl ItemsSource="{Binding JobFlags}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:JobFlag">
+                    <Border Background="#B7832A" CornerRadius="4" Padding="7,1" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}">
+                      <TextBlock Text="{Binding Text}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </WrapPanel>
+            <TextBlock Text="{Binding Status}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <ItemsControl x:Name="JobRows" ItemsSource="{Binding Vacancies}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:VacancyRow">
-                  <Border Background="{StaticResource HwPanelAltBrush}" CornerRadius="8" Padding="10" Margin="0,4">
+                  <Border Background="{StaticResource HwPanelAltBrush}" CornerRadius="8" Padding="10,8" Margin="0,3" ToolTip.Tip="{Binding Status}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <c:TeamLogo Team="{Binding Team}" Width="44" Height="44" Margin="0,0,10,0"/>
-                      <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Status}" FontSize="11.5"/>
+                      <c:TeamLogo Team="{Binding Team}" Width="36" Height="36" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                      <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"/>
+                        <WrapPanel>
+                          <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="League">
+                            <TextBlock Text="{Binding League}" FontSize="11"/>
+                          </Border>
+                          <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="Their record this season">
+                            <TextBlock Text="{Binding Record}" FontSize="11" FontWeight="SemiBold"/>
+                          </Border>
+                          <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="{Binding BossTip}">
+                            <TextBlock Text="{Binding Boss}" FontSize="11"/>
+                          </Border>
+                          <Border Background="{Binding ChanceBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="{Binding ChanceTip}">
+                            <TextBlock Text="{Binding Chance}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                          </Border>
+                          <Border Background="{Binding StateBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="{Binding Status}">
+                            <TextBlock Text="{Binding State}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                          </Border>
+                        </WrapPanel>
                       </StackPanel>
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
                         <Button Content="Apply" Command="{Binding Apply}" IsVisible="{Binding CanApply}"/>
                         <Button Classes="primary" Content="Accept" Command="{Binding Accept}" IsVisible="{Binding HasOffer}"/>
                         <Button Content="Decline" Command="{Binding Decline}" IsVisible="{Binding HasOffer}"/>

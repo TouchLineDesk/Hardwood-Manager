@@ -59,8 +59,12 @@ public sealed partial class StaffRow : ObservableObject
     public bool HasPast => Past.Length > 0;
     /// <summary>Run 286 (S1, Danny: "what does the staff member do?"): his job in plain words, and what his ratings change.</summary>
     public string Job { get; init; } = "";
-    [ObservableProperty] private string _impact = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(JobTip))] private string _impact = "";
     public bool HasJob => Job.Length > 0;
+    /// <summary>Staff F3 (run 311, `danny-staff-keep-going-dec3`): what his rating changes as one short chip ("Injury risk ×0.92 ·
+    /// empty ×1.06"); his job and the sentence behind the number are its tooltip.</summary>
+    [ObservableProperty] private string _impactChip = "";
+    public string JobTip => Job.Length == 0 ? Impact : $"{Job}\n\n{Impact}";
     /// <summary>The five ratings as bars, the role's own first and in bold.</summary>
     public List<StaffBar> Bars => StaffCards.Bars(Staff);
     // ---- Staff F2 (run 310): the Staff search table's coloured cells and the shortlist star. ----
@@ -241,6 +245,8 @@ public sealed partial class StaffViewModel : PageViewModel
     partial void OnDelegateStaffHiringChanged(bool value) { if (_loading) return; Session.Delegated.StaffHiring = value; Session.SaveNow(); FillDelegationNote(); }
     // Staff part 2: extending your staff, and you as a coach.
     [ObservableProperty] private string _renewal = "";
+    [ObservableProperty] private string _renewalTip = "";
+    [ObservableProperty] private string _coachLine = "";
     [ObservableProperty] private bool _canExtend;
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _coachChips = new();
     [ObservableProperty] private string _coachNote = "";
@@ -290,7 +296,7 @@ public sealed partial class StaffViewModel : PageViewModel
         Session.HumanTeam.Training.SetIntensity((int)value);   // run 287 (S2): the calendar goes back to the ready week
         IntensityText = Describe((int)value);
         UpdateEffects();
-        foreach (var r in Ours) r.Impact = ImpactOf(r.Staff);   // review: the cards' numbers move with the slider
+        foreach (var r in Ours) SetImpact(r);   // review: the cards' numbers move with the slider
         FillWeek();
         Session.SaveNow();
     }
@@ -306,7 +312,7 @@ public sealed partial class StaffViewModel : PageViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             var st = team.Staff.FirstOrDefault(x => x.Role == role);
-            if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords, Job = JobOf(role, s.CollegeWords, StaffTrainsHere), Impact = ImpactOf(st) }));
+            if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords, Job = JobOf(role, s.CollegeWords, StaffTrainsHere), Impact = ImpactOf(st), ImpactChip = ImpactChipOf(st) }));
             else Vacant.Add(new VacantRole(role, VacancyText(role), Session.CollegeWords));
         }
         if (keepOurs != null && Ours.FirstOrDefault(r => r.Staff == keepOurs) is { } again) { again.Picked = true; SelectedOurs = again; }
@@ -342,12 +348,13 @@ public sealed partial class StaffViewModel : PageViewModel
         DelegateSignings = s.Delegated.Signings; DelegateStaffHiring = s.Delegated.StaffHiring;
         var c = s.Coach;
         CoachChips = Enum.GetValues<Hardwood.Core.Jobs.CoachAttr>()
-            .Select(a => new Hardwood.Desktop.Controls.Chip(Hardwood.Core.Jobs.Coach.Label(a), c[a].ToString(), Hardwood.Core.Jobs.Coach.Describe(a), c[a] >= 14 ? "good" : c[a] <= 7 ? "warn" : "")).ToList();
+            // Run 311: what each rating does is the chip's tooltip, not a line under it.
+            .Select(a => new Hardwood.Desktop.Controls.Chip(Hardwood.Core.Jobs.Coach.Label(a), c[a].ToString(), "", c[a] >= 14 ? "good" : c[a] <= 7 ? "warn" : "", Hardwood.Core.Jobs.Coach.Describe(a))).ToList();
         CoachNote = $"This season so far: {c.SeasonAnswers} press and locker-room moments answered yourself, {c.SeasonTalks} one-on-one talks. "
                     + "A season's work grows your ratings: fronting the press builds Motivation, talks build Man management, a winning season Tactics, planning your own training for young players Development (up to two points a season).";
-        var ending = s.StaffExpiring;
-        if (Renewal.Length == 0 && ending.Count > 0)
-            Renewal = $"{string.Join(", ", ending.Select(x => x.Name))}: contract{(ending.Count == 1 ? "" : "s")} end this summer. Select one on the Your staff tab and press Extend, or he leaves when the season ends.";
+        // Staff F3 (run 311): the season's count is one short line; how it grows your ratings is its tooltip.
+        CoachLine = $"This season: {c.SeasonAnswers} answered yourself · {c.SeasonTalks} talks";
+        // Run 311: an expiring deal is told by its amber "Final year" chip (its tooltip says pick him and Extend), not a sentence.
         FillDelegationNote();
         Intensity = team.Training.Intensity;
         IntensityText = Describe(team.Training.Intensity);
@@ -360,7 +367,7 @@ public sealed partial class StaffViewModel : PageViewModel
 
     /// <summary>W4 (run 243): the card's line for a former player.</summary>
     private StaffRow WithPast(StaffRow r) => Session.FormerPlayerOf(r.Staff) is { } sc
-        ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, Compare = r.Compare, CompareBrush = r.CompareBrush, CompareTip = r.CompareTip, Job = r.Job, Impact = r.Impact,
+        ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, Compare = r.Compare, CompareBrush = r.CompareBrush, CompareTip = r.CompareTip, Job = r.Job, Impact = r.Impact, ImpactChip = r.ImpactChip,
                          Past = Hardwood.Core.People.SecondCareers.CardLine(sc), PastTip = $"He played: {sc.Career}" + (sc.IsYours ? $" ({sc.Yours})." : ".") }
         : r;
 
@@ -537,8 +544,15 @@ public sealed partial class StaffViewModel : PageViewModel
         var a = Session.StaffRenewal(value.Staff);
         CanExtend = a.Willing;
         if (_loading) return;   // Refresh re-picking the same man keeps the page's line as it was
-        Renewal = a.Text; CanExtend = a.Willing;
+        (Renewal, RenewalTip) = RenewalLine(value.Staff, a);
+        CanExtend = a.Willing;
     }
+
+    /// <summary>Staff F3 (run 311): the picked man's renewal as one short line; his answer in full is its tooltip.</summary>
+    public static (string Line, string Tip) RenewalLine(Staff st, Hardwood.Core.Season.StaffAnswer a) =>
+        (a.Willing ? $"{st.Name} · {a.Years} more yr{(a.Years == 1 ? "" : "s")} at ${a.Wage / 1e6:F2}M › Extend"
+            : st.ContractYears > 1 ? $"{st.Name} · {st.ContractYears} yrs left"
+            : $"{st.Name} · won't extend", a.Text);
 
     /// <summary>Extend the selected staff member on the terms he asked for (staff part 2).</summary>
     [RelayCommand]

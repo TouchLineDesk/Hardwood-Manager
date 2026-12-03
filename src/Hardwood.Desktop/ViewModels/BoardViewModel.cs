@@ -16,12 +16,26 @@ public sealed class DemandRow
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
 
+/// <summary>Staff F3 (run 311): one short pill on the Job Centre for what holds your job hunt back; the sentence is its tooltip.</summary>
+public sealed record JobFlag(string Text, string Tip);
+
 public sealed class VacancyRow
 {
     public required Team Team { get; init; }
     public string Name => Team.FullName;
+    /// <summary>The row's full line (league · boss · record · chance): the tooltip on the row since Staff F3 (run 311).</summary>
     public string Detail { get; init; } = "";
     public string Status { get; init; } = "";
+    // ---- Staff F3 (run 311, `danny-staff-keep-going-dec3`): FM's Job Centre, one row of short pills per opening. ----
+    public string League { get; init; } = "";
+    public string Record { get; init; } = "";
+    public string Boss { get; init; } = "";
+    public string BossTip { get; init; } = "";
+    public string Chance { get; init; } = "";
+    public Avalonia.Media.IBrush ChanceBrush { get; init; } = Brushes.Gray;
+    public string ChanceTip { get; init; } = "";
+    public string State { get; init; } = "";
+    public Avalonia.Media.IBrush StateBrush { get; init; } = Brushes.Gray;
     public bool CanApply { get; init; }
     public bool HasOffer { get; init; }
     public required IRelayCommand Apply { get; init; }
@@ -187,6 +201,10 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private string _jobsNote = "";
     /// <summary>The jobs panel shows when you're out of work, or when there's an opening or offer for you.</summary>
     [ObservableProperty] private bool _showJobs;
+    // Staff F3 (run 311): the Job Centre's help text, count line and pills.
+    [ObservableProperty] private string[] _jobsHelp = Array.Empty<string>();
+    [ObservableProperty] private string _jobsSummary = "";
+    [ObservableProperty] private List<JobFlag> _jobFlags = new();
     /// <summary>Resign asks once before it acts.</summary>
     [ObservableProperty] private bool _confirmingResign;
     [ObservableProperty] private string _resignNote = "";
@@ -337,19 +355,35 @@ public sealed partial class BoardViewModel : PageViewModel
             var vrec = s.League.Teams.Contains(t) ? s.Standings[t] : s.World.LeagueOf(t) is { } lc ? s.TableOf(lc)[t]
                 : s.IsCollegeProgram(t) ? s.CollegeRecord(t) : new Hardwood.Core.Season.TeamRecord { Team = t };
             int id = v.TeamId;
+            bool college = s.IsCollegeProgram(t);
+            string status = s.WaitingStatus(v) ?? v.Status switch // H124 (run 254): the wait after a sacking
+            {
+                "applied" => summer ? "Applied · they answer at the next step of the summer" : $"Applied · decision by {v.DecideOn:MMM d}",
+                "offered" => (v.Approach ? "They came to you! " : "Offer! ") + (summer ? "Answer before the season starts" : $"Answer by {v.DecideOn:MMM d}"),
+                _ => $"Open since {v.Opened:MMM d}",
+            };
             Vacancies.Add(new VacancyRow
             {
                 Team = t,
+                League = vctx.Name, Record = $"{vrec.Wins}-{vrec.Losses}",
+                Boss = $"{(college ? "AD" : "Owner")}: {t.Owner.Style.ToLower()}",
+                BossTip = $"{(college ? "Athletic director" : "Owner")}: {t.Owner.Name} ({t.Owner.Style.ToLower()})",
+                Chance = chance >= 0.6 ? "Good chance" : chance >= 0.3 ? "Worth a try" : "Long shot",
+                ChanceBrush = chance >= 0.6 ? StandingRow.PlayoffBrush : chance >= 0.3 ? StandingRow.PlayInBrush : StandingRow.RelegationBrush,
+                ChanceTip = "How likely they are to hire you, from your reputation against the job",
+                State = v.Status switch
+                {
+                    // Review (run 311): an offer lapses on its date, so the date stays on the pill.
+                    "offered" => (v.Approach ? "They came to you" : "Offer") + (summer ? " · by preseason" : $" · {v.DecideOn:MMM d}"),
+                    "applied" => s.WaitsOutSummer || summer ? "Applied" : $"Applied · {v.DecideOn:MMM d}",
+                    _ => $"Open · {v.Opened:MMM d}",
+                },
+                StateBrush = v.Status switch { "offered" => StandingRow.PlayoffBrush, "applied" => StandingRow.PromotionBrush, _ => StaffCards.Neutral },
                 // H183 (run 176): a college opening's boss is its athletic director, not an owner.
                 Detail = $"{vctx.Name} · {(s.IsCollegeProgram(t) ? "AD" : "owner")}: {t.Owner.Name} ({t.Owner.Style.ToLower()}) · {vrec.Wins}-{vrec.Losses} · " + (chance >= 0.6 ? "good chance" : chance >= 0.3 ? "worth a try" : "long shot"),
-                Status = s.WaitingStatus(v) ?? v.Status switch // H124 (run 254): the wait after a sacking
-                {
-                    "applied" => summer ? "Applied · they answer at the next step of the summer" : $"Applied · decision by {v.DecideOn:MMM d}",
-                    "offered" => (v.Approach ? "They came to you! " : "Offer! ") + (summer ? "Answer before the season starts" : $"Answer by {v.DecideOn:MMM d}"),
-                    _ => $"Open since {v.Opened:MMM d}",
-                },
+                Status = status,
                 CanApply = v.Status == "open", HasOffer = v.Status == "offered",
-                Apply = new RelayCommand(() => { Status = Session.Apply(id) ?? "Application sent."; Refresh(); Shell.AfterTick(); }),
+                Apply = new RelayCommand(() => { Status = Session.Apply(id) ?? ""; Refresh(); Shell.AfterTick(); }),   // run 311: the row's pill says "Applied"
                 Accept = new RelayCommand(() => { Status = Session.AcceptOffer(id) ?? "You have a new job."; ThemeService.Apply(Session.HumanTeam); Shell.AfterTick(); Refresh(); }),
                 Decline = new RelayCommand(() => { Session.DeclineOffer(id); Status = "Offer declined."; Refresh(); }),
             });
@@ -373,6 +407,24 @@ public sealed partial class BoardViewModel : PageViewModel
               + (s.RecentlySackedFromCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.SackedCollegeCoachProReputation
                   ? " Pro clubs rarely hire a college coach straight after a sacking: a college program is the likelier way back." : "")
               + (s.SackingNote() is { Length: > 0 } wait ? " " + wait : ""); // H124 (run 254)
+        // Staff F3 (run 311, `danny-staff-keep-going-dec3`): FM's Job Centre. The note above is the "?" button's text; on the
+        // panel stand one line of counts and short pills for what holds you back (each pill's sentence is its tooltip).
+        JobsHelp = new[] { JobsNote };
+        // Review (run 311): counted from the openings' own states, so "open" is only the ones you can still apply to.
+        int open = Vacancies.Count(v => v.CanApply), offers = Vacancies.Count(v => v.HasOffer), applied = Vacancies.Count - open - offers;
+        JobsSummary = HasVacancies ? $"{open} open · {applied} applied · {offers} offer{(offers == 1 ? "" : "s")}" : "No openings";
+        var flags = new List<JobFlag>();
+        if (s.ClubsWaiting)
+            flags.Add(new JobFlag(s.WaitsOutSummer ? "Clubs wait: summer" : $"Clubs wait: {s.Job.ClubsWaitUntil:MMM d}", s.SackingNote()));
+        else if (s.SackingNote() is { Length: > 0 } top)
+            flags.Add(new JobFlag($"Top clubs: rep {Hardwood.Core.Season.GameSession.SackedProReputation:0}+", top));
+        if (s.LosingSeasonJobsNote() is { Length: > 0 } losing)
+            flags.Add(new JobFlag("Losing season: no NBA", losing));
+        if (s.Employed && HasVacancies && s.InCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.CollegeToProReputation)
+            flags.Add(new JobFlag($"Pro clubs: rep {Hardwood.Core.Season.GameSession.CollegeToProReputation:0}+", "Pro clubs hire college coaches with a record: titles and deep March runs build the reputation they look for."));
+        if (!s.Employed && s.RecentlySackedFromCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.SackedCollegeCoachProReputation)
+            flags.Add(new JobFlag("Pros: long shot", "Pro clubs rarely hire a college coach straight after a sacking: a college program is the likelier way back."));
+        JobFlags = flags;
         ResignNote = !s.Employed ? "" : ConfirmingResign
             ? $"Resign as head coach of {s.HumanTeam.TheFullName}? You'll be out of work (reputation −2) and can apply for open jobs."
             : "Bigger clubs and programs come for coaches who beat expectations. You can also resign and look for work.";
