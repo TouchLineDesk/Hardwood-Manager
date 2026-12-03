@@ -257,6 +257,10 @@
                       <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"/>
                         <WrapPanel>
+                          <!-- H349 (run 314): in work, a step up on your own side or a move across (college ↔ pros). -->
+                          <Border Background="{Binding MoveBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="{Binding MoveTip}" IsVisible="{Binding HasMove}">
+                            <TextBlock Text="{Binding Move}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                          </Border>
                           <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="League">
                             <TextBlock Text="{Binding League}" FontSize="11"/>
                           </Border>
