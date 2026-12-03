@@ -209,10 +209,13 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
             g *= (float)vary;
             // At most 8 sounds at once; the oldest court sound gives way first (review: a run of dribbles mustn't cut the
             // eruption or the band), else the oldest.
+            // Run 303 (Danny's note B: "need whistles to be consistent"): the referee's whistle and the horn are never the
+            // voice that gives way, so a busy moment can't swallow a stoppage's whistle.
             var playing = _voices.Where(v => v.FadeLeft < 0).ToList();
-            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Footwork) ?? playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
+            if (playing.Count >= MaxVoices) Steal(playing).Cut();
             _voices.Add(new Voice(clip, g, pan, rate, crowd ? FadeIn : 0)
             {
+                Official = cue is Cue.Whistle or Cue.Buzzer,
                 Band = cue is Cue.FightSong or Cue.FightHit,
                 Court = IsCourt(cue),
                 // Review (run 293): with the dribble running all trip, a bounce or squeak gives way before the net or the rim.
@@ -236,7 +239,7 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         {
             foreach (var v in _voices.Where(v => v.Band)) v.Cut();
             var playing = _voices.Where(v => v.FadeLeft < 0).ToList();
-            if (playing.Count >= MaxVoices) (playing.FirstOrDefault(v => v.Footwork) ?? playing.FirstOrDefault(v => v.Court) ?? playing.FirstOrDefault(v => !v.Band) ?? playing[0]).Cut();
+            if (playing.Count >= MaxVoices) Steal(playing).Cut();
             _voices.Add(new Voice(clip, (float)(gain * PrivateLevel), 0, 1, PrivateFadeIn) { Band = true, Private = true, Hold = holdSeconds });
         }
     }
@@ -318,6 +321,18 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
     public static double VaryGain(int k) => 0.88 + 0.03 * ((k * 2 + 4) % 5);
     private int _variant;
     private readonly List<(double Age, double Depth)> _lifts = new();
+
+    /// <summary>The voice that gives way when all <see cref="MaxVoices"/> are taken: a dribble or squeak, else another court
+    /// sound, else the oldest that isn't the band; never the referee's whistle or the horn while anything else plays (run 303).</summary>
+    private static Voice Steal(List<Voice> playing)
+    {
+        var open = playing.Where(v => !v.Official).ToList();
+        if (open.Count == 0) return playing[0];
+        return open.FirstOrDefault(v => v.Footwork) ?? open.FirstOrDefault(v => v.Court) ?? open.FirstOrDefault(v => !v.Band) ?? open[0];
+    }
+
+    /// <summary>Run 303: the referee's whistles and horns playing now (tests).</summary>
+    public int OfficialVoices { get { lock (_gate) return _voices.Count(v => v.Official && v.FadeLeft < 0); } }
 
     /// <summary>At most this many one-shots at once (6 in M6; the court's sounds need a little more room).</summary>
     public const int MaxVoices = 8;
@@ -465,6 +480,8 @@ public sealed class CrowdMixer : ISampleProvider, IDisposable
         public readonly float Left, Right;
         /// <summary>A court sound (stolen first when the voices run out).</summary>
         public bool Court { get; init; }
+        /// <summary>Run 303: the referee's whistle or the horn (never the one to give way).</summary>
+        public bool Official { get; init; }
         /// <summary>A dribble or a squeak (run 293): the first voice to give way when all are taken.</summary>
         public bool Footwork { get; init; }
         /// <summary>The fight song or its hit (one at a time).</summary>

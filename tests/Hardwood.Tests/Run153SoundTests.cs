@@ -262,12 +262,13 @@ public class Run153SoundTests
             var bandRun = new BandRun();   // run 161: the band's hit after a home run
             // Run 295 (review): a pro game has no student section: the page plans none of its sounds.
             Assert.False(page.HasBand);
-            int studentCues = 0;
+            int studentCues = 0, whistlesPlanned = 0;
             page.ScriptPlannedForTest = (_, cues) => studentCues += cues.Count(q => CrowdMixer.IsStudents(q.Kind));
             var lateBeds = new List<double>(); var earlyBeds = new List<double>();
             void Check(Choreography c)
             {
                 var cues = Reactions.Plan(c);
+                whistlesPlanned += cues.Count(q => q.Kind == Cue.Whistle);
                 // Run 160: the court and the band play from the same clock.
                 planned += cues.Count + Reactions.Court(c, page.HasBand).Count + (page.HasBand ? Reactions.Band(c, bandRun).Count : 0); // K44 (run 216): no band at a pro game
                 foreach (var q in cues)
@@ -290,7 +291,9 @@ public class Run153SoundTests
                             Assert.Contains(at, e => (e.Kind is PlayKind.Shot or PlayKind.FreeThrow && e.Made && !e.Home) || (e.Blocked && e.Home) || (c.Airballs.Contains(e) && e.Home) || (e.Kind == PlayKind.Steal && !e.Home) || (e.Kind == PlayKind.Turnover && e.Home));
                             break;
                         case Cue.Boo: Assert.Contains(at, e => e.Kind == PlayKind.Foul && e.Home); break;
-                        case Cue.Whistle: Assert.Contains(at, e => e.Kind is PlayKind.Foul or PlayKind.Turnover); break;
+                        // Run 303 (B): a whistle stands for a stoppage (a foul, a dead-ball turnover, out of bounds, a timeout,
+                        // a dead-ball sub, a period's end).
+                        case Cue.Whistle: Assert.Contains(Reactions.Stoppages(c), s => Math.Abs(s.T - q.T) < 1e-9); break;
                         case Cue.Buzzer: Assert.Contains(at, e => e.Kind == PlayKind.PeriodEnd); break;
                         case Cue.Applause: Assert.True(c.Actions.Any(a => a.Tag == "sub") || c.Moments.Any(m => m.E.Kind == PlayKind.PeriodEnd)); break;
                         case Cue.FanWhistle: Assert.Contains(c.Moments, m => m.E.Kind == PlayKind.FreeThrow && !m.E.Home); break;
@@ -321,7 +324,9 @@ public class Run153SoundTests
             Assert.Equal(0, studentCues);
             // Every period end has a buzzer; every foul and dead-ball turnover a whistle; a cheer for each home basket at least.
             Assert.Equal(plays.Count(p => p.Kind == PlayKind.PeriodEnd), played.GetValueOrDefault(Cue.Buzzer));
-            Assert.Equal(plays.Count(p => p.Kind is PlayKind.Foul or PlayKind.Turnover), played.GetValueOrDefault(Cue.Whistle));
+            // Run 303 (B): and every out-of-bounds, timeout, dead-ball sub and period's end too (one blast for a timeout and its subs).
+            Assert.True(played.GetValueOrDefault(Cue.Whistle) >= plays.Count(p => p.Kind is PlayKind.Foul or PlayKind.Turnover or PlayKind.PeriodEnd));
+            Assert.Equal(whistlesPlanned, played.GetValueOrDefault(Cue.Whistle));
             // Run 157: down 15 or more, an ordinary home basket gets no cheer (only the big plays do).
             int homeBaskets = 0, hs = 0, aws = 0;
             foreach (var p in plays) { if (p.Kind == PlayKind.Shot && p.Made && p.Home && aws - hs < Reactions.BlowoutDeficit) homeBaskets++; hs = p.HomeScore; aws = p.AwayScore; }
