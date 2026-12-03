@@ -430,6 +430,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public void SetRole(string role)
     {
         if (!RoleFilters.Contains(role)) return;
+        ShortlistOnly = false;   // run 310 (finder): a role chip shows that role's market, never an empty shortlist view
         RoleFilter = role;
     }
 

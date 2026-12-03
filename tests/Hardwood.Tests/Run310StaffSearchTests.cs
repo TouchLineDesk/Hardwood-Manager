@@ -161,6 +161,10 @@ public class Run310StaffSearchTests
             Assert.Equal("★ Shortlist 0", st.ShortlistLabel);
             Assert.StartsWith("Shortlist empty", st.EmptyNote);
             s.League.FreeStaff.Add(gone); s.League.StaffShortlist.Remove(gone.Id);
+            // A role chip shows that role's market, never an empty shortlist view (the bug finder's chips "changed nothing").
+            st.ShortlistOnly = true; st.SetRole(st.RoleFilters[1]); Settle();
+            Assert.False(st.ShortlistOnly);
+            Assert.NotEmpty(st.Market);
             // "Find one ›" from a vacancy shows the whole market for that role again.
             st.FindFor(StaffRole.Physio); Settle();
             Assert.False(st.ShortlistOnly);
