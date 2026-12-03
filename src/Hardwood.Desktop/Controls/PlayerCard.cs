@@ -191,7 +191,7 @@ public sealed class PlayerCard : Control
 
         // Danny, Dec 3: one tier system. The hex badge (top left) is his potential in its tier, as the rendered portrait draws
         // it; with no portrait the card draws the same badge itself. Beside it, one pill: his current ability and its tier
-        // ("CA 168 · RUBY"), the tier the frame and background wear. No second scale, nothing drawn over the badge.
+        // ("CA 168", in the tier's colours), the tier the frame and background wear. No second scale, nothing drawn over the badge.
         var (caR, paR) = Numbers(p, Knowledge);
         double ps0 = Math.Min(w * (small ? 0.86 : 0.86), photoH * 0.92);
         double sq = ps0 / Portraits.HeadSquare.Width;
@@ -201,11 +201,11 @@ public sealed class PlayerCard : Control
             hex = new Rect(x0 + 7, y0 + 7, small ? 30 : Math.Max(40, w * 0.2), (small ? 30 : Math.Max(40, w * 0.2)) * 64 / 56.0);
             DrawPotentialHex(ctx, hex, paR, small);
         }
-        string pill = small ? $"CA {caR}" : $"CA {caR} · {tier.Name.ToUpperInvariant()}";
+        string pill = $"CA {caR}";   // Danny, Dec 3: no tier name on the pill; the colour says it
         var pillT = Text(pill, Bold, small ? 8 : 10.5, Brushes.White);
         double pillW = pillT.Width + (small ? 10 : 14), phh = pillT.Height + (small ? 3 : 5);
         var pillR = small || hex.Right + 6 + pillW > x0 + w - Math.Max(30, w * 0.17) - 10
-            ? new Rect(hex.X, hex.Bottom + 3, pillW, phh)
+            ? new Rect(hex.X, hex.Bottom + (Hardwood.Core.Portraits.PortraitTiers.Badge(paR.High) == Hardwood.Core.Portraits.PortraitTiers.Diamond ? 9 : 4) * (small ? 1 : 1.4), pillW, phh)
             : new Rect(hex.Right + 6, hex.Y + 2, pillW, phh);
         ctx.DrawRectangle(B(Color.Parse(tier.Base)), new Pen(B(Color.Parse(tier.Light)), 1.2), new RoundedRect(pillR, phh / 2));
         ctx.DrawText(pillT, new Point(pillR.X + (pillW - pillT.Width) / 2, pillR.Y + (phh - pillT.Height) / 2));
