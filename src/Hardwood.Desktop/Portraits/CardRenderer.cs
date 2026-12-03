@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.Portraits;
 /// <summary>
 /// Draws the player card natively with SkiaSharp. Version 3 is the 2K-style redesign (#1036, option A;
 /// claude/card-redesign-mockup.md): a tall 2:3 card with angled corners, a tier body (metals drawn in code for Bronze,
-/// Silver and Gold; the Vecteezy gem facets for Amethyst and Ruby; the HOLOFOIL foil for Pearl), the face on a drawn
+/// Silver and Gold; the gem facets and HOLOFOIL foils for NBA 2K's higher tiers, Emerald to Dark Matter), the face on a drawn
 /// neck, shoulders and tank top in the player's own skin tone, the hex POT badge (holographic for Diamond), the crest,
 /// the draft stamp and a name plate. Still no current-rating number.
 /// All measurements are the mock-up's 228x342 card (card_mockup_build.py), scaled to the output size.
@@ -16,7 +16,7 @@ namespace Hardwood.Desktop.Portraits;
 public static class CardRenderer
 {
     /// <summary>Bump when the card's look changes, so every portrait is redrawn once.</summary>
-    public const int Version = 3; // 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036)
+    public const int Version = 5; // 5: NBA 2K's eleven tiers (Danny, Dec 3); // 4: a badge-free art copy for the collector card (Danny, Dec 3); 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036)
 
     /// <summary>The card in the mock-up's units: 228 wide, 342 tall (2:3).</summary>
     public const float UW = 228f, UH = 342f;
@@ -70,10 +70,23 @@ public static class CardRenderer
     }
 
     /// <summary>Render a card and write it as a PNG (atomically: a temp file, then a rename).</summary>
-    public static void RenderToFile(PortraitCard card, string faceFullPath, string outFile, int width = 256)
+    public static void RenderToFile(PortraitCard card, string faceFullPath, string outFile, int width = 256, bool potBadge = true)
     {
         using var face = SKBitmap.Decode(faceFullPath) ?? throw new InvalidDataException($"Can't read face {faceFullPath}");
-        using var img = Render(card, face, width);
+        Write(card, face, outFile, width, potBadge);
+    }
+
+    /// <summary>Danny, Dec 3: the portrait and its badge-free art copy from one decoded face (review: decode once).</summary>
+    public static void RenderPairToFiles(PortraitCard card, string faceFullPath, string outFile, string artFile, int width = 256)
+    {
+        using var face = SKBitmap.Decode(faceFullPath) ?? throw new InvalidDataException($"Can't read face {faceFullPath}");
+        Write(card, face, artFile, width, potBadge: false);
+        Write(card, face, outFile, width, potBadge: true);   // the main file last: its presence marks the pair done
+    }
+
+    private static void Write(PortraitCard card, SKBitmap face, string outFile, int width, bool potBadge)
+    {
+        using var img = Render(card, face, width, potBadge);
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
         Directory.CreateDirectory(Path.GetDirectoryName(outFile)!);
         var tmp = outFile + ".tmp";
@@ -82,14 +95,14 @@ public static class CardRenderer
     }
 
     /// <summary>Render a card <paramref name="width"/> wide and 1.5x as tall (drawn at twice the size, then scaled down).</summary>
-    public static SKImage Render(PortraitCard card, SKBitmap face, int width = 256)
+    public static SKImage Render(PortraitCard card, SKBitmap face, int width = 256, bool potBadge = true)
     {
         int height = (int)Math.Round(width * UH / UW);
         int bw = width * 2, bh = height * 2;
         using var full = SKSurface.Create(new SKImageInfo(bw, bh, SKColorType.Rgba8888, SKAlphaType.Premul));
         full.Canvas.Clear(SKColors.Transparent);
         full.Canvas.Scale(bw / UW, bh / UH);
-        Draw(full.Canvas, card, face);
+        Draw(full.Canvas, card, face, potBadge);
         using var big = full.Snapshot();
         using var bmp = SKBitmap.FromImage(big);
         using var small = bmp.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul), SKFilterQuality.High);
@@ -98,23 +111,51 @@ public static class CardRenderer
 
     // ---- the tier bodies ---------------------------------------------------------------------
     /// <summary>How a body tier is drawn: a metal (three colours) or a texture, a tint at the foot, the frame's edge and the ink.</summary>
-    internal sealed record Material(string? Texture, string Dark, string Base, string Light, string Edge, string Ink, SKColor Tint);
+    internal sealed record Material(string? Texture, string Dark, string Base, string Light, string Edge, string Ink, SKColor Tint, float Hue = 0, float Bright = 1, SKColor? Mul = null);
 
     internal static Material MaterialFor(string tier) => tier switch
     {
-        "Pearl" => new("foil-pearl.jpg", "#8C96A3", "#D9DFE6", "#FFFFFF", "#FFFFFF", "#1B2430", new SKColor(140, 150, 163, 64)),
         "Bronze" => new(null, "#3A1A07", "#8A4B22", "#E0A57A", "#E0A57A", "#FFF1E6", new SKColor(60, 25, 5, 64)),
         "Silver" => new(null, "#2C3746", "#8C9DB1", "#F4F8FC", "#F4F8FC", "#0F1724", new SKColor(20, 30, 45, 46)),
         "Gold" => new(null, "#7A5200", "#E0AE12", "#FFF3A6", "#FFF3A6", "#2A1C00", new SKColor(90, 60, 0, 26)),
+        "Emerald" => new("gem-sapphire.jpg", "#053D2E", "#0E8F62", "#7DF0C2", "#9FF5D4", "#FFFFFF", new SKColor(5, 70, 45, 110), Hue: -75),
+        "Sapphire" => new("gem-sapphire.jpg", "#0B1F5C", "#1F4FC2", "#8FB4FF", "#B5CCFF", "#FFFFFF", new SKColor(10, 25, 90, 110)),
+        "Ruby" => new("gem-ruby.jpg", "#420606", "#A5161A", "#FF7A6B", "#FFB3A8", "#FFFFFF", new SKColor(120, 8, 20, 140)),
         "Amethyst" => new("gem-amethyst.jpg", "#2A0F52", "#6D34B3", "#C9A2FF", "#D9B8FF", "#FFFFFF", new SKColor(55, 15, 110, 107)),
-        _ => new("gem-ruby.jpg", "#420606", "#A5161A", "#FF7A6B", "#FFB3A8", "#FFFFFF", new SKColor(120, 8, 20, 140)),
+        "Diamond" => new("foil-diamond.jpg", "#20364F", "#A9DDF2", "#FFFFFF", "#FFFFFF", "#0A1E30", new SKColor(30, 60, 90, 70)),
+        "Pink Diamond" => new("foil-diamond.jpg", "#5A0F3A", "#E0559F", "#FFC2E2", "#FFD6EC", "#FFFFFF", new SKColor(110, 15, 70, 110), Mul: new SKColor(255, 140, 200)),
+        "Galaxy Opal" => new("foil-opal.jpg", "#10123A", "#3E3A9E", "#8FF0E0", "#B8FFF2", "#FFFFFF", new SKColor(20, 15, 70, 130), Bright: 0.8f),
+        _ => new("foil-prism.jpg", "#07060D", "#2A1F45", "#E9DDFF", "#E9DDFF", "#FFFFFF", new SKColor(5, 3, 15, 220), Bright: 0.2f, Mul: new SKColor(170, 120, 255)),
     };
+
+    /// <summary>A texture's colour filter: a hue turn (degrees), a brightness and a multiply tint (Emerald from the sapphire
+    /// facets, Pink Diamond from the diamond foil, Dark Matter from the prism foil darkened).</summary>
+    private static SKColorFilter? FilterFor(Material m)
+    {
+        if (m.Hue == 0 && m.Bright == 1 && m.Mul == null) return null;
+        double a = m.Hue * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a);
+        float[] h =
+        {
+            (float)(.213 + c * .787 - s * .213), (float)(.715 - c * .715 - s * .715), (float)(.072 - c * .072 + s * .928),
+            (float)(.213 - c * .213 + s * .143), (float)(.715 + c * .285 + s * .140), (float)(.072 - c * .072 - s * .283),
+            (float)(.213 - c * .213 - s * .787), (float)(.715 - c * .715 + s * .715), (float)(.072 + c * .928 + s * .072),
+        };
+        var mul = m.Mul ?? SKColors.White;
+        float mr = mul.Red / 255f * m.Bright, mg = mul.Green / 255f * m.Bright, mb = mul.Blue / 255f * m.Bright;
+        return SKColorFilter.CreateColorMatrix(new[]
+        {
+            h[0] * mr, h[1] * mr, h[2] * mr, 0, 0,
+            h[3] * mg, h[4] * mg, h[5] * mg, 0, 0,
+            h[6] * mb, h[7] * mb, h[8] * mb, 0, 0,
+            0, 0, 0, 1, 0,
+        });
+    }
 
     /// <summary>The card's outline: angled corners at the top right and bottom left (14% across, 9% down).</summary>
     private static SKPath Outline(SKRect r) => Poly(r, (0, 0), (.86f, 0), (1, .09f), (1, 1), (.14f, 1), (0, .91f));
 
     // ------------------------------------------------------------------------------------------
-    private static void Draw(SKCanvas c, PortraitCard card, SKBitmap face)
+    private static void Draw(SKCanvas c, PortraitCard card, SKBitmap face, bool potBadge = true)
     {
         var (bs, bc) = Fonts.Value;
         var ct = PortraitTiers.Body(card.CurrentAbility);
@@ -160,7 +201,7 @@ public static class CardRenderer
         using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2, Color = edge.WithAlpha(A(.75f)) })
             c.DrawPath(frame, p);
 
-        Badge(c, card.PotentialAbility, bs, bc);
+        if (potBadge) Badge(c, card.PotentialAbility, bs, bc);   // the collector card's copy has none: its CA / PA badge says it
         if (card.Draft is { } d) DraftStamp(c, $"{d.Year} · R{d.Round} P{d.Pick}", Hex(PortraitTiers.Badge(card.PotentialAbility).Light), bc);
         if (card.Crest is { } crest)
         {
@@ -183,7 +224,8 @@ public static class CardRenderer
             // background: url(...) center/cover
             float k = Math.Max(r.Width / tex.Width, r.Height / tex.Height);
             float w = tex.Width * k, h = tex.Height * k;
-            using var p = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
+            using var filter = FilterFor(m);
+            using var p = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High, ColorFilter = filter };
             c.DrawBitmap(tex, new SKRect(r.MidX - w / 2, r.MidY - h / 2, r.MidX + w / 2, r.MidY + h / 2), p);
             return;
         }
@@ -380,7 +422,7 @@ public static class CardRenderer
     private static void Badge(SKCanvas c, int pa, SKTypeface bs, SKTypeface bc)
     {
         var pt = PortraitTiers.Badge(pa);
-        bool dia = pa >= PortraitTiers.Diamond.Lo;
+        bool dia = pt.Name == "Diamond";   // Danny, Dec 3: the higher 2K tiers wear their own colours, not Diamond's foil
         var box = new SKRect(12, 12, 68, 76);
         using var hex = HexPath(box);
         using (var shadow = new SKPaint { IsAntialias = true, Color = new SKColor(0, 0, 0, A(.35f)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 2) })

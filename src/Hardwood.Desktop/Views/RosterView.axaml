@@ -53,7 +53,7 @@
             </DataTemplate>
           </DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Tier" Width="104" SortMemberPath="Player.CurrentAbility">
+        <DataGridTemplateColumn Header="Tier" Width="128" SortMemberPath="Player.CurrentAbility">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate x:DataType="vm:PlayerRow">
               <Border Background="{Binding TierBrush}" CornerRadius="9" Padding="8,1" Margin="6,0" HorizontalAlignment="Left" VerticalAlignment="Center">

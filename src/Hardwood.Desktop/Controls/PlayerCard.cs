@@ -138,19 +138,18 @@ public sealed class PlayerCard : Control
         using (ctx.PushTransform(Matrix.CreateTranslation(-w / 2, 0) * Matrix.CreateScale(Math.Max(0.02, _squash), 1) * Matrix.CreateTranslation(w / 2, 0)))
         {
             int ability = Scouting.Ability(p, Knowledge).High;
-            var frame = Color.Parse(CollectorCard.FrameColor(ability));
+            // Danny, Dec 3 ("the player cards are confusing"): one tier system on the card. The frame, the background and the
+            // CA number wear NBA 2K's tier for his current ability (Bronze … Dark Matter); the PA number the tier his potential reaches.
+            var tier = Hardwood.Core.Portraits.PortraitTiers.Body(ability);
+            var frame = TierAccent(tier);
             double r = Compact ? 10 : 14, pad = Compact ? 3 : 5;
 
-            // The metal frame: a diagonal sheen across the frame colour.
+            // The metal frame: a diagonal sheen across the tier's colour.
             var metal = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(frame, 0), new GradientStop(Color.Parse("#FFF4C9"), 0.45), new GradientStop(frame, 1) },
+                GradientStops = { new GradientStop(Color.Parse(tier.Base), 0), new GradientStop(Color.Parse(tier.Light), 0.45), new GradientStop(Color.Parse(tier.Base), 1) },
             };
-            // Run 302: the sheen per portrait tier (warm on Gold and Bronze, cool white otherwise).
-            var tierName = Hardwood.Core.Portraits.PortraitTiers.Body(ability).Name;
-            if (tierName == "Bronze") metal.GradientStops[1] = new GradientStop(Color.Parse("#FFE2C8"), 0.45);
-            else if (tierName != "Gold") metal.GradientStops[1] = new GradientStop(Color.Parse("#F4F6F8"), 0.45);
             ctx.DrawRectangle(metal, null, new RoundedRect(new Rect(0, 0, w, h), r));
             var inner = new Rect(pad, pad, w - pad * 2, h - pad * 2);
             ctx.DrawRectangle(B(Ink), null, new RoundedRect(inner, r - 3));
@@ -167,15 +166,16 @@ public sealed class PlayerCard : Control
         double w = box.Width, x0 = box.X, y0 = box.Y;
         bool small = Compact;
         double photoH = box.Height * (small ? 0.60 : 0.58);
-        var club = Team != null ? TeamLogo.Parse(Team.PrimaryColor) : Color.Parse("#334155");
+        int caHigh = Scouting.Ability(p, Knowledge).High;
+        var tier = Hardwood.Core.Portraits.PortraitTiers.Body(caHigh);
         var photo = new Rect(x0, y0, w, photoH);
 
-        // The club's colours behind him: a radial glow fading to near-black.
+        // Behind him: his current-ability tier (the rendered portrait carries the same gem or metal), fading to near-black.
         var glow = new RadialGradientBrush
         {
             Center = new RelativePoint(0.5, 0.38, RelativeUnit.Relative), GradientOrigin = new RelativePoint(0.5, 0.38, RelativeUnit.Relative),
             RadiusX = new RelativeScalar(0.75, RelativeUnit.Relative), RadiusY = new RelativeScalar(0.75, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Lighten(club, 0.25), 0), new GradientStop(club, 0.45), new GradientStop(Darken(club, 0.75), 1) },
+            GradientStops = { new GradientStop(Color.Parse(tier.Name == "Dark Matter" ? tier.Base : tier.Light), 0), new GradientStop(Color.Parse(tier.Name == "Dark Matter" ? tier.Dark : tier.Base), 0.45), new GradientStop(Color.Parse(tier.Dark), 1) },
         };
         ctx.DrawRectangle(glow, null, photo);
 
@@ -189,6 +189,8 @@ public sealed class PlayerCard : Control
             GradientStops = { new GradientStop(A(Ink, 0), 0), new GradientStop(Ink, 1) },
         }, null, new Rect(x0, y0 + photoH - 18, w, 18));
 
+        // Danny, Dec 3 (merged with run 302's note E): one "CA / PA" badge, each number in its tier's colour; the card's frame
+        // and background wear the current-ability tier; the big card's art has no POT hexagon (it would say PA twice).
         // Run 302 (Danny's note `danny-playtest-dec3-v0287` E): CA and PA in one badge, "82 / 150", top left: CA in his
         // current tier's colour, a slash, PA in the colour of the tier his potential reaches (AbilityBadge). Run 275 had two
         // stacked badges. The numbers are the Roster table's (#119; a college player's PA exact since run 289).
@@ -295,23 +297,21 @@ public sealed class PlayerCard : Control
         double max = small ? 13 : Math.Max(15, cardWidth * 0.09);
         double size = Math.Max(MinBadgeSize(small), FitSize(s, AbilityBadge.Number, max, room));
         double tw = Text(s, AbilityBadge.Number, size, Brushes.White).Width;
-        double lw = Text("CA / PA", Bold, small ? 7.5 : 9, Brushes.White).Width;
-        return (Math.Ceiling(Math.Max(tw, lw) + BadgePad(small) * 2), size);
+        return (Math.Ceiling(tw + BadgePad(small) * 2), size);
     }
     private static double BadgePad(bool small) => small ? 5 : 7;
-    private static double BadgeHeight(double size, bool small) => size * 1.25 + (small ? 9 : 12) + 4;
+    private static double BadgeHeight(double size, bool small) => size * 1.25 + 6;   // Danny, Dec 3: no "CA / PA" label
 
     /// <summary>The CA / PA badge: the numbers (<see cref="AbilityBadge.Format"/>) over a small label, edged in the card's metal.</summary>
     private static void DrawAbilityBadge(DrawingContext ctx, Rect r, string ca, string pa, double size, Color metal, bool small)
     {
         ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(metal), small ? 1.2 : 1.6), new RoundedRect(r, 7));
         var valT = AbilityBadge.Format(ca, pa, size);
-        var labT = Text("CA / PA", Bold, small ? 7.5 : 9, B(metal));
-        double stack = valT.Height + labT.Height - 4;
-        double top = r.Y + (r.Height - stack) / 2 - 1;
-        ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
-        ctx.DrawText(labT, new Point(r.X + (r.Width - labT.Width) / 2, top + valT.Height - 4));
+        ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, r.Y + (r.Height - valT.Height) / 2));
     }
+
+    /// <summary>A tier's accent on the card's dark ink: its light shade (Bronze's is lifted so it reads).</summary>
+    public static Color TierAccent(Hardwood.Core.Portraits.PortraitTier t) => t.Name == "Bronze" ? Color.Parse("#D98A52") : Color.Parse(t.Light);
 
     private static string PosLine(Player p) => p.SecondaryPosition is { } s ? $"{p.PrimaryPosition}/{s}" : p.PrimaryPosition.ToString();
     private static string AgeText(Player p) => Today?.Invoke() is { } d ? $"{(ClassYear?.Invoke(p) is { } cy ? $" · {cy}" : "")} · age {p.Age(d)}" : "";
@@ -436,7 +436,7 @@ internal static class PlayerCardDraw
 {
     internal static void Avatar(DrawingContext ctx, Player p, Team? team, Rect rect)
     {
-        var avatar = new Avatar { Player = p, Team = team, Width = rect.Width, Height = rect.Height };
+        var avatar = new Avatar { Player = p, Team = team, Width = rect.Width, Height = rect.Height, ArtOnly = true };
         avatar.Measure(rect.Size); avatar.Arrange(new Rect(rect.Size));
         using (ctx.PushTransform(Matrix.CreateTranslation(rect.X, rect.Y)))
             avatar.Render(ctx);

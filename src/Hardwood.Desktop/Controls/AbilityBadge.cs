@@ -10,7 +10,7 @@ namespace Hardwood.Desktop.Controls;
 /// panels. the ca number should be colored the current tier the player is followed by a divider / and the pa number should be
 /// colored the tier the player could achieve at highest potential so something could look like this 82 / 150."
 /// One line, "82 / 150": CA in its body tier's colour (<see cref="PortraitTiers.CaInk"/>), a muted slash, PA in the colour of
-/// the tier it reaches (<see cref="PortraitTiers.PaInk"/>), with a small "CA / PA" label under it. A scouting range ("75-93")
+/// the tier it reaches (<see cref="PortraitTiers.PaInk"/>); since Dec 3 no label (Danny: "it doesnt need to say CA / PA"). A scouting range ("75-93")
 /// is coloured by its high end, as the card's frame is. The summer and market cards use this control; the collector card
 /// draws the same text with <see cref="Format"/>.
 /// </summary>
@@ -19,7 +19,7 @@ public sealed class AbilityBadge : Control
     public static readonly StyledProperty<string?> CaProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Ca));
     public static readonly StyledProperty<string?> PaProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Pa));
     public static readonly StyledProperty<double> FontSizeProperty = AvaloniaProperty.Register<AbilityBadge, double>(nameof(FontSize), 22);
-    public static readonly StyledProperty<bool> ShowLabelProperty = AvaloniaProperty.Register<AbilityBadge, bool>(nameof(ShowLabel), true);
+    public static readonly StyledProperty<bool> ShowLabelProperty = AvaloniaProperty.Register<AbilityBadge, bool>(nameof(ShowLabel), false);   // Danny, Dec 3: "it doesnt need to say CA / PA"
 
     /// <summary>Current ability as shown ("82", or a scouting range "75-93").</summary>
     public string? Ca { get => GetValue(CaProperty); set => SetValue(CaProperty, value); }

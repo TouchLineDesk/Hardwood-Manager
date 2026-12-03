@@ -70,9 +70,14 @@ public class Run154CardRedesignTests
     {
         using var face = Face(new SKColor(150, 100, 75));
         SKColor At(int ca) { using var img = CardRenderer.Render(Card(ca, 120, last: null), face); return Px(img, 24, 120); }
-        var pearl = At(60); var bronze = At(90); var silver = At(105); var gold = At(125); var amethyst = At(140); var ruby = At(170);
-        _out.WriteLine($"pearl {pearl} bronze {bronze} silver {silver} gold {gold} amethyst {amethyst} ruby {ruby}");
-        Assert.True(pearl.Red > 150 && pearl.Green > 150 && pearl.Blue > 150, $"pearl {pearl}");
+        // Danny, Dec 3: NBA 2K's ladder on CA.
+        var bronze = At(90); var silver = At(100); var gold = At(115); var amethyst = At(153); var ruby = At(145);
+        var emerald = At(128); var sapphire = At(137); var pink = At(168); var dark = At(185);
+        _out.WriteLine($"bronze {bronze} silver {silver} gold {gold} emerald {emerald} sapphire {sapphire} ruby {ruby} amethyst {amethyst} pink {pink} dark {dark}");
+        Assert.True(emerald.Green > emerald.Red + 30, $"emerald {emerald}");
+        Assert.True(sapphire.Blue > sapphire.Red + 40, $"sapphire {sapphire}");
+        Assert.True(pink.Red > pink.Green + 40 && pink.Blue > pink.Green, $"pink {pink}");
+        Assert.True(dark.Red + dark.Green + dark.Blue < 330, $"dark matter {dark}");
         Assert.True(bronze.Red > bronze.Blue + 30, $"bronze {bronze}");
         Assert.True(Math.Abs(silver.Red - silver.Blue) < 50, $"silver {silver}");
         Assert.True(gold.Red > gold.Blue + 60 && gold.Green > gold.Blue + 30, $"gold {gold}");
@@ -130,8 +135,8 @@ public class Run154CardRedesignTests
     public void The_diamond_badge_is_holographic_with_its_tag_and_the_draft_stamp_sits_top_right()
     {
         using var face = Face(new SKColor(150, 100, 75));
-        using var ruby = CardRenderer.Render(Card(170, 175, draft: new DraftRecord(2024, 1, 2)), face, 512);
-        using var dia = CardRenderer.Render(Card(170, 186, draft: new DraftRecord(2024, 1, 2)), face, 512);
+        using var ruby = CardRenderer.Render(Card(140, 145, draft: new DraftRecord(2024, 1, 2)), face, 512);
+        using var dia = CardRenderer.Render(Card(140, 160, draft: new DraftRecord(2024, 1, 2)), face, 512);
         var rubyBadge = Px(ruby, 20, 44); var diaBadge = Px(dia, 20, 44);
         Assert.True(rubyBadge.Red > rubyBadge.Green + 60, $"ruby badge {rubyBadge}");
         Assert.True(diaBadge.Green > 120 && diaBadge.Blue > 120, $"diamond badge {diaBadge}");

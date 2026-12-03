@@ -113,7 +113,7 @@ public sealed class PortraitService
         var statePath = Path.Combine(folder, StateFile);
         var state = LoadState(statePath);
         var todo = cards.Where(c => !state.TryGetValue(c.PlayerId.ToString(), out var k) || k != c.Key(CardRenderer.Version)
-                                    || !File.Exists(Path.Combine(folder, c.PlayerId + ".png"))).ToList();
+                                    || !File.Exists(Path.Combine(folder, c.PlayerId + ".png")) || !File.Exists(Path.Combine(folder, Hardwood.Desktop.Controls.Portraits.ArtFile(c.PlayerId)))).ToList();
         if (todo.Count == 0) return (0, 0);
 
         int done = 0, failed = 0;
@@ -126,7 +126,8 @@ public sealed class PortraitService
                 if (!File.Exists(face)) { failed++; }
                 else
                 {
-                    CardRenderer.RenderToFile(card, face, Path.Combine(folder, card.PlayerId + ".png"));
+                    CardRenderer.RenderPairToFiles(card, face, Path.Combine(folder, card.PlayerId + ".png"),
+                        Path.Combine(folder, Hardwood.Desktop.Controls.Portraits.ArtFile(card.PlayerId)));
                     state[card.PlayerId.ToString()] = card.Key(CardRenderer.Version);
                     batch.Add(card.PlayerId);
                 }

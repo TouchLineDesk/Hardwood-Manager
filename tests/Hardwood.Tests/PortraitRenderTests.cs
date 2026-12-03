@@ -37,6 +37,7 @@ public class PortraitRenderTests
                 using (var ctx = bmp.CreateDrawingContext())
                     ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#FF00FF")), null, new Rect(0, 0, 256, 256));
                 bmp.Save(file);
+                bmp.Save(Path.Combine(Portraits.FolderFor(save), Portraits.ArtFile(withPortrait.Id)));   // Dec 3: the card shows the badge-free copy
             }
             Portraits.UseSave(save);
             Assert.NotNull(Portraits.Get(withPortrait.Id));
