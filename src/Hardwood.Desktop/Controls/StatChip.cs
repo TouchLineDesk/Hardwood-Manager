@@ -10,7 +10,8 @@ namespace Hardwood.Desktop.Controls;
 /// One broadcast-style stat: a small caps label, a big number and an optional one-line note. Tone colours the number
 /// and the left edge: "good" (green), "bad" (red), "warn" (amber), "info" (blue), "team" (the chip's Accent) or "" (plain).
 /// </summary>
-public sealed record Chip(string Label, string Value, string Sub = "", string Tone = "");
+/// <remarks>Staff F3 (run 311): <paramref name="Tip"/>, when given, is the chip's tooltip, for an explanation that stays off the page.</remarks>
+public sealed record Chip(string Label, string Value, string Sub = "", string Tone = "", string Tip = "");
 
 /// <summary>Roadmap 1: a stat chip (label, big number, note) used across Player, Team and Board pages instead of a run-on sentence.</summary>
 public sealed class StatChip : Border
@@ -38,6 +39,7 @@ public sealed class StatChip : Border
         _sub.Text = chip.Sub;
         _sub.IsVisible = chip.Sub.Length > 0;
         Child = new StackPanel { Spacing = 0, Children = { _label, _value, _sub } };
+        if (chip.Tip.Length > 0) ToolTip.SetTip(this, chip.Tip);
     }
 
     public static Color ToneColor(string tone, Color accent) => tone switch

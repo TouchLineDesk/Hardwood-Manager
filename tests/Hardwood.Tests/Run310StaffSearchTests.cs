@@ -110,9 +110,9 @@ public class Run310StaffSearchTests
             }
 
             // No sentence on the tab at first sight: every explanation is a tooltip.
-            var tab = window.GetVisualDescendants().OfType<TabItem>().Single(t => t.Header as string == "Staff search");
-            var visible = tab.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text!).ToList();
-            Assert.DoesNotContain(visible, t => t.Contains(". ") || t.TrimEnd().EndsWith('.'));
+            // Run 311: a TabItem doesn't hold its page (the TabControl's content host does), so the check reads the tab control.
+            var tab = window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "StaffTabs");
+            Assert.Empty(Run311StaffF3Tests.Sentences(tab));
             // Nothing on the tab is cut.
             foreach (var t in tab.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && t.TextTrimming != Avalonia.Media.TextTrimming.None))
                 Assert.True(t.DesiredSize.Width <= t.Bounds.Width + 1 || t.TextLayout.TextLines.All(l => !l.HasCollapsed), $"cut: {t.Text}");

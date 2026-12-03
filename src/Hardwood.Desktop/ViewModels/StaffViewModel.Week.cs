@@ -171,7 +171,7 @@ public sealed partial class StaffViewModel
         _loading = false;
         IntensityText = Describe(team.Training.Intensity);
         UpdateEffects();
-        foreach (var r in Ours) r.Impact = ImpactOf(r.Staff);
+        foreach (var r in Ours) SetImpact(r);
         FillWeek();
         Session.SaveNow();
     }

@@ -139,8 +139,10 @@ public class Run286StaffOverviewTests
             st.Intensity = t.Training.Intensity >= 50 ? 10 : 90; Settle();
             Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him", dev.Impact);
             Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
-            var jobText = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == dev.Job && x.DataContext == dev);
-            Assert.True(jobText.IsEffectivelyVisible);
+            // Run 311 (Staff F3): his job and the sentence are the tooltip of one chip with the numbers.
+            var jobChip = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == dev.ImpactChip && x.DataContext == dev);
+            Assert.True(jobChip.IsEffectivelyVisible);
+            Assert.Contains(dev.Job, dev.JobTip);
 
             // Responsibilities follow the switches.
             st.Tab = StaffViewModel.DutiesTab; Settle();

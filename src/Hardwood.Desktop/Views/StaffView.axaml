@@ -122,7 +122,7 @@
                       <Button Grid.Column="1" Classes="primary" Content="Extend" Command="{Binding ExtendCommand}" IsEnabled="{Binding CanExtend}" Margin="0,0,8,0" VerticalAlignment="Bottom"/>
                       <Button Grid.Column="2" Content="Release selected" Command="{Binding FireCommand}" IsEnabled="{Binding SelectedOurs, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick someone on your staff first" ToolTip.ShowOnDisabled="True" VerticalAlignment="Bottom"/>
                     </Grid>
-                    <TextBlock Text="{Binding Renewal}" TextWrapping="Wrap" Margin="0,4" IsVisible="{Binding Renewal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock x:Name="RenewalLine" Text="{Binding Renewal}" TextWrapping="Wrap" Margin="0,4" ToolTip.Tip="{Binding RenewalTip}" IsVisible="{Binding Renewal, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <StackPanel IsVisible="{Binding ShowCards}" Margin="0,4,0,0">
                       <ItemsControl x:Name="OurCards" ItemsSource="{Binding Ours}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -139,7 +139,6 @@
                                         </Border>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
                                         <TextBlock Text="{Binding AgeLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StyleText}"/>
-                                        <TextBlock Text="{Binding Past}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTip}"/>
                                       </StackPanel>
                                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="His role's key rating, out of 20">
                                         <TextBlock Text="{Binding Key}" FontSize="26" FontWeight="Bold" Foreground="{Binding KeyBrush}" HorizontalAlignment="Right"/>
@@ -157,11 +156,15 @@
                                         </DataTemplate>
                                       </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <StackPanel Spacing="2" IsVisible="{Binding HasJob}">
-                                      <TextBlock Text="{Binding Job}" FontSize="11" TextWrapping="Wrap"/>
-                                      <TextBlock Text="{Binding Impact}" Classes="muted" FontSize="11" TextWrapping="Wrap" ToolTip.Tip="Read from the same formulas the game plays with"/>
-                                    </StackPanel>
+                                    <!-- Staff F3 (run 311, `danny-staff-keep-going-dec3`): what he changes as one chip (with him · post empty);
+                                         his job and the sentence behind the numbers are its tooltip. -->
                                     <WrapPanel>
+                                      <Border Classes="impactChip" Background="{x:Static vm:StaffCards.Neutral}" BorderBrush="{Binding RoleBrush}" BorderThickness="1" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasJob}" ToolTip.Tip="{Binding JobTip}">
+                                        <TextBlock Text="{Binding ImpactChip}" Foreground="White" FontWeight="SemiBold" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+                                      </Border>
+                                      <Border Background="{x:Static vm:StaffCards.Neutral}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTagTip}">
+                                        <TextBlock Text="{Binding PastTag}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                      </Border>
                                       <Border Background="{Binding CompareBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasCompare}" ToolTip.Tip="{Binding CompareTip}">
                                         <TextBlock Text="{Binding Compare}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                       </Border>
@@ -179,13 +182,12 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:VacantRole">
-                            <Border Classes="panel" BorderBrush="{Binding RoleBrush}" BorderThickness="4,1,1,1" Margin="0,0,10,10" Padding="9,7">
+                            <Border Classes="panel" BorderBrush="{Binding RoleBrush}" BorderThickness="4,1,1,1" Margin="0,0,10,10" Padding="9,7" ToolTip.Tip="{Binding Text}">
                               <StackPanel Spacing="4">
                                 <Border Background="{Binding RoleBrush}" CornerRadius="4" Padding="7,1" HorizontalAlignment="Left">
                                   <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                 </Border>
                                 <TextBlock Text="Vacant" FontWeight="SemiBold" FontSize="14" Foreground="#F85149"/>
-                                <TextBlock Text="{Binding Text}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                                 <Button Content="Find one ›" Click="OnFindClick" HorizontalAlignment="Left" ToolTip.Tip="Show the staff market for this role"/>
                               </StackPanel>
                             </Border>
@@ -210,7 +212,7 @@
                   <StackPanel Spacing="6">
                     <TextBlock Text="{Binding Session.Coach.Name, StringFormat='You: {0}'}" FontWeight="SemiBold"/>
                     <c:StatStrip ItemsSource="{Binding CoachChips}" Accent="{Binding Accent}"/>
-                    <TextBlock Text="{Binding CoachNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="CoachLine" Text="{Binding CoachLine}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" ToolTip.Tip="{Binding CoachNote}"/>
                   </StackPanel>
                 </Border>
           </StackPanel>
