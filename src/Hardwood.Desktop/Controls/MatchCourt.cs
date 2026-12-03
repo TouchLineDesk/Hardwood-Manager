@@ -425,6 +425,7 @@ public sealed class MatchCourt : Control
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(col), Math.Max(2, s * 0.3)), P(b.At.X, b.At.Y), (0.8 + f.BurstAge * 4) * s, (0.8 + f.BurstAge * 4) * s);
         }
         double r = Math.Max(7, s * 1.05);
+        DrawCall(ctx, f, s, P);
         var shadow = Shadow;
         var homeFill = new SolidColorBrush(HomeKit); var homeEdge = new Pen(new SolidColorBrush(HomeTrim), Math.Max(2, r * 0.22));
         var awayFill = new SolidColorBrush(AwayKit); var awayEdge = new Pen(new SolidColorBrush(AwayTrim), Math.Max(2, r * 0.22));
@@ -687,6 +688,39 @@ public sealed class MatchCourt : Control
         g.EndFigure(false);
         return geo;
     }
+
+    /// <summary>Run 305 (Danny's note A): where the play call sits: in the attacking half, between midcourt and the arc,
+    /// by the far sideline (away from the benches and the scorer's table), in feet.</summary>
+    public static Point CallAt(bool homeOffense) => new(homeOffense ? 56 : 38, 4.5);
+
+    /// <summary>The play call the offence ran this trip (<see cref="ChoreoFrame.Call"/>): a dark tag with the offence's
+    /// colour down its left edge, a small "PLAY" and the call, drawn under the players.</summary>
+    private void DrawCall(DrawingContext ctx, ChoreoFrame f, double s, Func<double, double, Point> P)
+    {
+        if (string.IsNullOrEmpty(f.Call)) return;
+        // Review (run 305): on a small court the tag would cover half the floor; the score bug's tag carries the call there.
+        if (s < MinCallScale) return;
+        LastCallDrawn = f.Call;
+        var at = CallAt(f.HomeOffense);
+        var c = P(at.X, at.Y);
+        double size = Math.Min(s * 1.25, 22);
+        var call = Text(f.Call, size, Colors.White, true, heavy: true);
+        var label = Text("PLAY", Math.Max(8, size * 0.62), Color.Parse("#AAB3C2"), true);
+        double stripe = Math.Max(3, size * 0.3), pad = Math.Max(4, size * 0.4);
+        double w = stripe + pad + label.Width + pad * 0.8 + call.Width + pad, h = call.Height + pad * 0.6;
+        var box = new Rect(c.X - w / 2, c.Y - h / 2, w, h);
+        ctx.DrawRectangle(TagBack, null, box, 4, 4);
+        var team = f.HomeOffense ? HomeKit : Lift(AwayTrim);
+        ctx.DrawRectangle(new SolidColorBrush(Luma(team) < 0.12 ? Lift(team) : team), null, new Rect(box.X, box.Y, stripe, h), 4, 4);
+        ctx.DrawText(label, new Point(box.X + stripe + pad, c.Y - label.Height / 2));
+        ctx.DrawText(call, new Point(box.X + stripe + pad + label.Width + pad * 0.8, c.Y - call.Height / 2));
+    }
+
+    /// <summary>Below this many px a foot the call isn't drawn on the floor (the score bug says it).</summary>
+    public const double MinCallScale = 7;
+
+    /// <summary>The last play call this court drew (for tests).</summary>
+    public string LastCallDrawn { get; private set; } = "";
 
     private FormattedText Text(string s, double size, Color c, bool bold, string? family = null, bool heavy = false)
     {
