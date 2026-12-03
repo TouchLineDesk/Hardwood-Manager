@@ -124,11 +124,13 @@ public class Run69HalftimeReadTests
             Assert.True(page.CanApplyRead);
             Assert.False(page.ReadApplied);
             Assert.Equal("Assistant's halftime read", page.ReadTitle);
-            Assert.Contains(Systems.Name(page.Them.Tactic.System).ToLower(), page.ReadLine);
-            Assert.Contains(Systems.Name(cs).ToLower(), page.ReadLine);
-            Assert.Contains(Systems.Name(cd).ToLower(), page.ReadLine);
+            Assert.Contains(Systems.Name(page.Them.Tactic.System), page.ReadLine);
+            // Run 309 (T5): the counter as the rail's two box lines.
+            Assert.Contains(page.ReadWords, x => x.Label == "OFFENCE" && x.Value.EndsWith("→ " + Systems.Name(cs)));
+            Assert.Contains(page.ReadWords, x => x.Label == "DEFENCE" && x.Value.EndsWith("→ " + Systems.Name(cd)));
             Assert.Contains("Second half only", page.ReadNote);
             Assert.DoesNotContain(page.BreakChips, c => c.Value == "Switch?");   // the card replaces the chip at halftime
+            if (page.DeskUp) page.ToCardCommand.Execute(null);   // run 309: the shot shows the card's box lines
             Snap("run69-halftime-read.png");
 
             page.ApplyRead();
@@ -138,7 +140,7 @@ public class Run69HalftimeReadTests
             Assert.Equal(cs, page.OffenseChoice!.System);
             Assert.Equal(cd, page.DefenseChoice!.Scheme);
             Assert.Contains("applied", page.ReadTitle);
-            Assert.Contains(Systems.Name(own.System).ToLower(), page.ReadNote);   // says what comes back after the game
+            Assert.Contains(Systems.Name(own.System), page.ReadNote);   // says what comes back after the game
             Snap("run69-halftime-read-applied.png");
 
             page.UndoRead();

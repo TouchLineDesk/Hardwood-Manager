@@ -266,17 +266,17 @@ public class Run150ShoutTests
             vm.CurrentPage = page; Settle();
             Assert.Equal(10, page.ShoutRows.Count);
             // Click every shout's button on the page (the opposites take each other off), then put on a few to keep.
-            var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.FindAncestorOfType<ItemsControl>()?.Name == "ShoutButtons").ToList();
+            var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.FindAncestorOfType<ItemsControl>()?.Name is "OffenceShouts" or "DefenceShouts").ToList();   // run 309: two groups
             Assert.Equal(10, buttons.Count);
             foreach (var b in buttons) { b.Command!.Execute(b.CommandParameter); Settle(); }
             Assert.Contains(page.ShoutRows, r => r.IsOn);
             foreach (var r in page.ShoutRows.Where(r => r.IsOn).ToList()) page.ToggleShout(r.Key);
             Assert.Equal(plan, TacticSnapshot.Of(home.Tactic));
             page.ToggleShout(((int)Shout.HuntThrees).ToString());
-            Assert.Contains("three-point emphasis 50 → 70", page.Status);
+            Assert.Contains("3PT Balanced → Let it fly (50 → 70)", page.Status);   // run 309: the rail's words
             page.ToggleShout(((int)Shout.Pressure).ToString());
             page.ToggleShout(((int)Shout.DoubleStar).ToString());
-            Assert.Equal("Hunt threes · Pressure the ball · Double their star", page.ActiveShoutsLine);
+            Assert.Equal("3PT Let it fly · Pressure Gamble · Double On", page.ActiveShoutsLine);
             // A sub waiting for the dead ball.
             var bench = page.Lineup[0].Options.First(p => !game.HomeOnCourt.Contains(p) && !game.AwayOnCourt.Contains(p));
             page.Lineup[4].Selected = bench;

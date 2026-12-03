@@ -31,14 +31,14 @@ public static class Shouts
     {
         new ShoutInfo(Shout.PushPace, "Push the pace", $"Pace +{PaceStep:0} (possessions per 48). More fast breaks, more possessions.", "push the pace", Shout.SlowDown),
         new ShoutInfo(Shout.SlowDown, "Slow it down", $"Pace −{PaceStep:0}. Walk it up and use the clock.", "slow it down and work the clock", Shout.PushPace),
-        new ShoutInfo(Shout.AttackPaint, "Attack the paint", $"Three-point emphasis −{ThreeStep}. Drives and post touches; the shooters come in closer.", "attack the paint", Shout.HuntThrees),
-        new ShoutInfo(Shout.HuntThrees, "Hunt threes", $"Three-point emphasis +{ThreeStep}. Four out, the shooters spread to the arc.", "spread the floor and hunt threes", Shout.AttackPaint),
-        new ShoutInfo(Shout.CrashGlass, "Crash the glass", $"Offensive glass +{GlassStep}. More bodies to the rim on a miss, fewer back on defence.", "send everyone to the offensive glass", Shout.GetBack),
-        new ShoutInfo(Shout.GetBack, "Get back", $"Offensive glass −{GlassStep}. Sprint back after a shot instead of crashing.", "get back on defence after every shot", Shout.CrashGlass),
-        new ShoutInfo(Shout.Pressure, "Pressure the ball", $"Defensive aggression +{AggressionStep}. Tighter on the ball, gambling for steals (more fouls too).", "turn up the pressure on the ball", Shout.PackPaint),
-        new ShoutInfo(Shout.PackPaint, "Pack the paint", $"Defensive aggression −{AggressionStep}. Sag off and protect the rim; fewer fouls, more open jumpers.", "sag off and pack the paint", Shout.Pressure),
-        new ShoutInfo(Shout.FeedStar, "Feed the star", $"Star usage +{StarStep}. Run more of the offence through your best scorers.", "run everything through their star", null),
-        new ShoutInfo(Shout.DoubleStar, "Double their star", "Double their best scorer: he shoots less and worse, his teammates get open looks.", "send a double at the other team's best scorer", null),
+        new ShoutInfo(Shout.AttackPaint, "Attack the paint", $"3PT −{ThreeStep} (three-point emphasis). Drives and post touches; the shooters come in closer.", "attack the paint", Shout.HuntThrees),
+        new ShoutInfo(Shout.HuntThrees, "Hunt threes", $"3PT +{ThreeStep} (three-point emphasis). Four out, the shooters spread to the arc.", "spread the floor and hunt threes", Shout.AttackPaint),
+        new ShoutInfo(Shout.CrashGlass, "Crash the glass", $"Glass +{GlassStep} (offensive glass). More bodies to the rim on a miss, fewer back on defence.", "send everyone to the offensive glass", Shout.GetBack),
+        new ShoutInfo(Shout.GetBack, "Get back", $"Glass −{GlassStep} (offensive glass). Sprint back after a shot instead of crashing.", "get back on defence after every shot", Shout.CrashGlass),
+        new ShoutInfo(Shout.Pressure, "Pressure the ball", $"Pressure +{AggressionStep} (defensive aggression). Tighter on the ball: more turnovers forced.", "turn up the pressure on the ball", Shout.PackPaint),
+        new ShoutInfo(Shout.PackPaint, "Pack the paint", $"Pressure −{AggressionStep} (defensive aggression). Sit back: fewer turnovers forced.", "sag off and pack the paint", Shout.Pressure),
+        new ShoutInfo(Shout.FeedStar, "Feed the star", $"Stars +{StarStep} (star usage). Run more of the offence through your best scorers.", "run everything through their star", null),
+        new ShoutInfo(Shout.DoubleStar, "Double their star", "Double On. Their best scorer is doubled: he shoots less and worse, his teammates get open looks.", "send a double at the other team's best scorer", null),
     };
 
     public static ShoutInfo Info(Shout s) => All[(int)s];

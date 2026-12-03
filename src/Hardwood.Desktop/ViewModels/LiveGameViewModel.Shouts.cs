@@ -35,7 +35,17 @@ public sealed partial class LiveGameViewModel
     [ObservableProperty] private bool _shoutsOpen = true;
     public string ShoutsHeader => _shouts.Count == 0 ? "Shouts" : $"Shouts · {_shouts.Count} on";
     /// <summary>The active shouts, as chips under the bar.</summary>
-    public string ActiveShoutsLine => string.Join(" · ", _shouts.Select(a => Shouts.Info(a.Shout).Label));
+    /// <summary>Run 309 (T5): the rail's words for what the shouts have set ("3PT Let it fly · Pressure Gamble · Double On").</summary>
+    public string ActiveShoutsLine
+    {
+        get
+        {
+            var now = TacticSnapshot.Of(Us.Tactic);
+            return string.Join(" · ", _shouts.Select(a => RailWords.Now(a.Shout, now)).Distinct());
+        }
+    }
+    /// <summary>The chip's tooltip: which shouts are on, by name.</summary>
+    public string ActiveShoutsTip => _shouts.Count == 0 ? "" : "Shouts on: " + string.Join(", ", _shouts.Select(a => Shouts.Info(a.Shout).Label)) + ". For this game only.";
     public bool HasActiveShouts => _shouts.Count > 0;
     public IReadOnlyList<ActiveShout> ActiveShouts => _shouts;
     /// <summary>The subs waiting for the next dead ball ("Smith, Jones in at the next dead ball"), or "".</summary>
@@ -60,24 +70,19 @@ public sealed partial class LiveGameViewModel
         if (on && moved) _newShouts.Add(s); else _newShouts.Remove(s);
         if (info.Opposite is { } opp) _newShouts.Remove(opp);
         foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
-        Status = on ? $"Shout: {info.Label} ({LeverWords(before, TacticSnapshot.Of(t))}). It counts from the next possession."
-                    : $"{info.Label} cancelled ({LeverWords(before, TacticSnapshot.Of(t))}).";
+        Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t))}. It counts from the next possession."
+                    : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t))}.";
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
-        OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(HasActiveShouts));
+        OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
+        NotifyRail();
         // The drawer's sliders read the same levers.
         foreach (var n in new[] { nameof(Pace), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar) }) OnPropertyChanged(n);
     }
 
-    /// <summary>What a shout moved, in the drawer's words ("pace 99 → 105").</summary>
+    /// <summary>What a shout moved, in the Tactics rail's words (run 309, T5): "Pace Normal → Fast (99 → 105)".</summary>
     public static string LeverWords(TacticSnapshot a, TacticSnapshot b)
     {
-        var w = new List<string>();
-        if (a.Pace != b.Pace) w.Add($"pace {a.Pace:0} → {b.Pace:0}");
-        if (a.Threes != b.Threes) w.Add($"three-point emphasis {a.Threes} → {b.Threes}");
-        if (a.Glass != b.Glass) w.Add($"offensive glass {a.Glass} → {b.Glass}");
-        if (a.Aggression != b.Aggression) w.Add($"defensive aggression {a.Aggression} → {b.Aggression}");
-        if (a.Star != b.Star) w.Add($"star usage {a.Star} → {b.Star}");
-        if (a.Double != b.Double) w.Add(b.Double ? "doubling their best scorer" : "no double");
+        var w = RailWords.Changes(a, b);
         return w.Count == 0 ? "already at the limit" : string.Join(", ", w);
     }
 
@@ -124,6 +129,7 @@ public sealed partial class LiveGameViewModel
         Shouts.ClearAll(Us.Tactic, _shouts);
         _newShouts.Clear();
         foreach (var row in ShoutRows) row.IsOn = false;
-        OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(HasActiveShouts));
+        OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
+        NotifyRail();
     }
 }
