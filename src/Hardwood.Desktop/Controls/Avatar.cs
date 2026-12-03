@@ -14,6 +14,8 @@ public sealed class Avatar : Control
 
     public Player? Player { get => GetValue(PlayerProperty); set => SetValue(PlayerProperty, value); }
     public Team? Team { get => GetValue(TeamProperty); set => SetValue(TeamProperty, value); }
+    /// <summary>Danny, Dec 3: draw the badge-free art (the collector card, whose own badge shows CA / PA).</summary>
+    public bool ArtOnly { get; set; }
 
     static Avatar()
     {
@@ -87,7 +89,7 @@ public sealed class Avatar : Control
         int id = p.Id;
 
         // A rendered portrait (player card) wins over the procedural face.
-        if (Portraits.Get(id) is { } portrait)
+        if ((ArtOnly ? Portraits.GetArt(id) : Portraits.Get(id)) is { } portrait)
         {
             var (src, dst, whole) = PortraitRects(portrait.Size, Bounds.Size);
             if (whole) ctx.DrawImage(portrait, src, dst); // the card's own angled outline, transparent corners

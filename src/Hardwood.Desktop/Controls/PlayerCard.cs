@@ -189,31 +189,17 @@ public sealed class PlayerCard : Control
             GradientStops = { new GradientStop(A(Ink, 0), 0), new GradientStop(Ink, 1) },
         }, null, new Rect(x0, y0 + photoH - 18, w, 18));
 
-        // Danny, Dec 3: one tier system. The hex badge (top left) is his potential in its tier, as the rendered portrait draws
-        // it; with no portrait the card draws the same badge itself. Beside it, one pill: his current ability and its tier
-        // ("CA 168", in the tier's colours), the tier the frame and background wear. No second scale, nothing drawn over the badge.
+        // Danny, Dec 3 (merged with run 302's note E): one "CA / PA" badge, each number in its tier's colour; the card's frame
+        // and background wear the current-ability tier; the big card's art has no POT hexagon (it would say PA twice).
+        // Run 302 (Danny's note `danny-playtest-dec3-v0287` E): CA and PA in one badge, "82 / 150", top left: CA in his
+        // current tier's colour, a slash, PA in the colour of the tier his potential reaches (AbilityBadge). Run 275 had two
+        // stacked badges. The numbers are the Roster table's (#119; a college player's PA exact since run 289).
         var (caR, paR) = Numbers(p, Knowledge);
-        double ps0 = Math.Min(w * (small ? 0.86 : 0.86), photoH * 0.92);
-        double sq = ps0 / Portraits.HeadSquare.Width;
-        var hex = new Rect(x0 + (w - ps0) / 2 + (12 - Portraits.HeadSquare.X) * sq, y0 + photoH - ps0 + (12 - Portraits.HeadSquare.Y) * sq, 56 * sq, 64 * sq);
-        if (Portraits.Get(p.Id) == null)
-        {
-            hex = new Rect(x0 + 7, y0 + 7, small ? 30 : Math.Max(40, w * 0.2), (small ? 30 : Math.Max(40, w * 0.2)) * 64 / 56.0);
-            DrawPotentialHex(ctx, hex, paR, small);
-        }
-        string pill = $"CA {caR}";   // Danny, Dec 3: no tier name on the pill; the colour says it
-        var pillT = Text(pill, Bold, small ? 8 : 10.5, Brushes.White);
-        double pillW = pillT.Width + (small ? 10 : 14), phh = pillT.Height + (small ? 3 : 5);
-        var pillR = small || hex.Right + 6 + pillW > x0 + w - Math.Max(30, w * 0.17) - 10
-            ? new Rect(hex.X, hex.Bottom + (Hardwood.Core.Portraits.PortraitTiers.Badge(paR.High) == Hardwood.Core.Portraits.PortraitTiers.Diamond ? 9 : 4) * (small ? 1 : 1.4), pillW, phh)
-            : new Rect(hex.Right + 6, hex.Y + 2, pillW, phh);
-        ctx.DrawRectangle(B(Color.Parse(tier.Base)), new Pen(B(Color.Parse(tier.Light)), 1.2), new RoundedRect(pillR, phh / 2));
-        ctx.DrawText(pillT, new Point(pillR.X + (pillW - pillT.Width) / 2, pillR.Y + (phh - pillT.Height) / 2));
+        double cs = small ? 26 : Math.Max(30, w * 0.17);
+        var (bw, numSize) = BadgeLayout(caR.ToString(), paR.ToString(), w, small);
+        DrawAbilityBadge(ctx, new Rect(x0 + 7, y0 + 7, bw, BadgeHeight(numSize, small)), caR.ToString(), paR.ToString(), numSize, frame, small);
         if (Team != null)
-        {
-            double cs = small ? 26 : Math.Max(30, w * 0.17);
             PlayerCardDraw.Crest(ctx, Team, new Rect(x0 + w - cs - 7, y0 + 7, cs, cs));
-        }
 
         // Name and the line under it.
         double y = y0 + photoH + (small ? 2 : 4);
@@ -288,11 +274,6 @@ public sealed class PlayerCard : Control
         return pa.High <= ca.High ? "At his ceiling" : pa.Exact && ca.Exact ? $"Room to grow: +{pa.High - ca.High}" : "Still growing";
     }
 
-    /// <summary>A badge's width: <paramref name="width"/>, or wider when a scouting range ("75-93") would otherwise shrink
-    /// below a readable size (9 pt on a compact card, 12 pt otherwise).</summary>
-    public static double BadgeWidth(string value, double width, bool small)
-        => Math.Max(width, Text(value, Black, small ? 9 : 12, Brushes.White).Width + 8);
-
     /// <summary>The largest size (up to <paramref name="max"/>) at which <paramref name="s"/> fits in <paramref name="room"/>.</summary>
     public static double FitSize(string s, Typeface tf, double max, double room)
     {
@@ -300,14 +281,34 @@ public sealed class PlayerCard : Control
         return Math.Max(6, Math.Min(max, room / Math.Max(0.1, per)));
     }
 
-    /// <summary>A number badge: the value (fitted to the badge) over its label ("CA" / "PA") in the badge's metal.</summary>
-    private static void DrawNumberBadge(DrawingContext ctx, Rect r, string value, string label, Color metal, bool small, bool big)
+    /// <summary>Smallest readable size of the badge's numbers: 9 pt on a compact card, 12 pt otherwise.</summary>
+    public static double MinBadgeSize(bool small) => small ? 9 : 12;
+
+    /// <summary>
+    /// Run 302: the one CA / PA badge's width and number size on a card whose inner width is <paramref name="cardWidth"/>.
+    /// The numbers grow with the card (up to 13 pt compact, about 9% of the width otherwise) and shrink to fit the room left
+    /// of the crest, never below <see cref="MinBadgeSize"/>.
+    /// </summary>
+    public static (double Width, double Size) BadgeLayout(string ca, string pa, double cardWidth, bool small)
     {
-        r = r.WithWidth(BadgeWidth(value, r.Width, small));
+        double cs = small ? 26 : Math.Max(30, cardWidth * 0.17);
+        double room = cardWidth - 7 - cs - 7 - 6 - BadgePad(small) * 2;   // left inset, crest, its inset, a gap, the padding
+        string s = ca + AbilityBadge.Divider + pa;
+        double max = small ? 13 : Math.Max(15, cardWidth * 0.09);
+        double size = Math.Max(MinBadgeSize(small), FitSize(s, AbilityBadge.Number, max, room));
+        double tw = Text(s, AbilityBadge.Number, size, Brushes.White).Width;
+        double lw = Text("CA / PA", Bold, small ? 7.5 : 9, Brushes.White).Width;
+        return (Math.Ceiling(Math.Max(tw, lw) + BadgePad(small) * 2), size);
+    }
+    private static double BadgePad(bool small) => small ? 5 : 7;
+    private static double BadgeHeight(double size, bool small) => size * 1.25 + (small ? 9 : 12) + 4;
+
+    /// <summary>The CA / PA badge: the numbers (<see cref="AbilityBadge.Format"/>) over a small label, edged in the card's metal.</summary>
+    private static void DrawAbilityBadge(DrawingContext ctx, Rect r, string ca, string pa, double size, Color metal, bool small)
+    {
         ctx.DrawRectangle(B(A(Ink, 235)), new Pen(B(metal), small ? 1.2 : 1.6), new RoundedRect(r, 7));
-        var labT = Text(label, Bold, small ? 7.5 : 9, B(metal));
-        double vmax = big ? r.Width * 0.48 : r.Width * 0.4;
-        var valT = Text(value, Black, FitSize(value, Black, vmax, r.Width - 6), Brushes.White);
+        var valT = AbilityBadge.Format(ca, pa, size);
+        var labT = Text("CA / PA", Bold, small ? 7.5 : 9, B(metal));
         double stack = valT.Height + labT.Height - 4;
         double top = r.Y + (r.Height - stack) / 2 - 1;
         ctx.DrawText(valT, new Point(r.X + (r.Width - valT.Width) / 2, top));
@@ -316,51 +317,6 @@ public sealed class PlayerCard : Control
 
     /// <summary>A tier's accent on the card's dark ink: its light shade (Bronze's is lifted so it reads).</summary>
     public static Color TierAccent(Hardwood.Core.Portraits.PortraitTier t) => t.Name == "Bronze" ? Color.Parse("#D98A52") : Color.Parse(t.Light);
-
-    /// <summary>Danny, Dec 3: the potential hex, as the portrait renderer draws it (number, "POT", the tier; Diamond holographic).</summary>
-    private static void DrawPotentialHex(DrawingContext ctx, Rect box, Scouting.Range pa, bool small)
-    {
-        var t = Hardwood.Core.Portraits.PortraitTiers.Badge(pa.High);
-        bool dia = t == Hardwood.Core.Portraits.PortraitTiers.Diamond;
-        var g = new StreamGeometry();
-        using (var c = g.Open())
-        {
-            double cx = box.Center.X;
-            c.BeginFigure(new Point(cx, box.Y), true);
-            c.LineTo(new Point(box.Right, box.Y + box.Height * 0.25));
-            c.LineTo(new Point(box.Right, box.Y + box.Height * 0.75));
-            c.LineTo(new Point(cx, box.Bottom));
-            c.LineTo(new Point(box.X, box.Y + box.Height * 0.75));
-            c.LineTo(new Point(box.X, box.Y + box.Height * 0.25));
-            c.EndFigure(true);
-        }
-        IBrush fill = dia
-            ? new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#BFEFFF"), 0), new GradientStop(Color.Parse("#FFB8E8"), 0.3), new GradientStop(Color.Parse("#FFE89A"), 0.5),
-                                  new GradientStop(Color.Parse("#B8FFD6"), 0.7), new GradientStop(Color.Parse("#B8CCFF"), 1) },
-            }
-            : new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse(t.Base), 0), new GradientStop(Color.Parse(t.Dark), 1) },
-            };
-        ctx.DrawGeometry(fill, new Pen(B(Color.FromArgb(110, 255, 255, 255)), small ? 1.2 : 2), g);
-        var ink = B(Color.Parse(dia ? "#0A1E30" : t.Ink));
-        var num = Text(pa.ToString(), Black, FitSize(pa.ToString(), Black, box.Width * 0.46, box.Width - 6), ink);
-        var pot = Text("POT", Bold, small ? 6.5 : 8.5, ink);
-        double stack = num.Height + pot.Height - 4, top = box.Y + (box.Height - stack) / 2 - 1;
-        ctx.DrawText(num, new Point(box.Center.X - num.Width / 2, top));
-        ctx.DrawText(pot, new Point(box.Center.X - pot.Width / 2, top + num.Height - 4));
-        if (dia && !small)
-        {
-            var tag = Text("DIAMOND", Bold, 7.5, Brushes.White);
-            var tr = new Rect(box.Center.X - tag.Width / 2 - 4, box.Bottom - 2, tag.Width + 8, tag.Height + 1);
-            ctx.DrawRectangle(B(Color.Parse("#20364F")), null, new RoundedRect(tr, 3));
-            ctx.DrawText(tag, new Point(tr.X + 4, tr.Y));
-        }
-    }
 
     private static string PosLine(Player p) => p.SecondaryPosition is { } s ? $"{p.PrimaryPosition}/{s}" : p.PrimaryPosition.ToString();
     private static string AgeText(Player p) => Today?.Invoke() is { } d ? $"{(ClassYear?.Invoke(p) is { } cy ? $" · {cy}" : "")} · age {p.Age(d)}" : "";
@@ -485,7 +441,7 @@ internal static class PlayerCardDraw
 {
     internal static void Avatar(DrawingContext ctx, Player p, Team? team, Rect rect)
     {
-        var avatar = new Avatar { Player = p, Team = team, Width = rect.Width, Height = rect.Height };
+        var avatar = new Avatar { Player = p, Team = team, Width = rect.Width, Height = rect.Height, ArtOnly = true };
         avatar.Measure(rect.Size); avatar.Arrange(new Rect(rect.Size));
         using (ctx.PushTransform(Matrix.CreateTranslation(rect.X, rect.Y)))
             avatar.Render(ctx);

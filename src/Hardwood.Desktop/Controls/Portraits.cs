@@ -40,6 +40,8 @@ public static class Portraits
     {
         foreach (var bmp in Cache.Values) bmp?.Dispose();
         Cache.Clear();
+        foreach (var bmp in ArtCache.Values) bmp?.Dispose();
+        ArtCache.Clear();
     }
 
     /// <summary>Drop these players' cached images (their files were just redrawn) and tell the UI to redraw.</summary>
@@ -58,8 +60,29 @@ public static class Portraits
         {
             any = true;
             if (Cache.Remove(id, out var bmp)) bmp?.Dispose();
+            if (ArtCache.Remove(id, out var art)) art?.Dispose();
         }
         if (any) Changed?.Invoke();
+    }
+
+    /// <summary>Danny, Dec 3: the badge-free copy the collector card shows (its own CA / PA badge says the potential).</summary>
+    public static string ArtFile(int playerId) => playerId + ".art.png";
+    private static readonly Dictionary<int, Bitmap?> ArtCache = new();
+
+    /// <summary>The badge-free art, falling back to the full portrait (an older render) and then to none.</summary>
+    public static Bitmap? GetArt(int playerId)
+    {
+        if (Folder == null) return null;
+        if (ArtCache.TryGetValue(playerId, out var cached)) return cached ?? Get(playerId);
+        Bitmap? bmp = null;
+        try
+        {
+            var file = Path.Combine(Folder, ArtFile(playerId));
+            if (File.Exists(file)) { using var fs = File.OpenRead(file); bmp = new Bitmap(fs); }
+        }
+        catch (Exception) { bmp = null; }
+        ArtCache[playerId] = bmp;
+        return bmp ?? Get(playerId);
     }
 
     public static Bitmap? Get(int playerId)

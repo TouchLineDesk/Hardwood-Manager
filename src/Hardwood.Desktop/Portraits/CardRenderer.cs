@@ -16,7 +16,7 @@ namespace Hardwood.Desktop.Portraits;
 public static class CardRenderer
 {
     /// <summary>Bump when the card's look changes, so every portrait is redrawn once.</summary>
-    public const int Version = 3; // 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036)
+    public const int Version = 4; // 4: a badge-free art copy for the collector card (Danny, Dec 3); 2: jerseys and real photos (#350-351); 3: the 2:3 2K-style card (#1036)
 
     /// <summary>The card in the mock-up's units: 228 wide, 342 tall (2:3).</summary>
     public const float UW = 228f, UH = 342f;
@@ -70,10 +70,10 @@ public static class CardRenderer
     }
 
     /// <summary>Render a card and write it as a PNG (atomically: a temp file, then a rename).</summary>
-    public static void RenderToFile(PortraitCard card, string faceFullPath, string outFile, int width = 256)
+    public static void RenderToFile(PortraitCard card, string faceFullPath, string outFile, int width = 256, bool potBadge = true)
     {
         using var face = SKBitmap.Decode(faceFullPath) ?? throw new InvalidDataException($"Can't read face {faceFullPath}");
-        using var img = Render(card, face, width);
+        using var img = Render(card, face, width, potBadge);
         using var data = img.Encode(SKEncodedImageFormat.Png, 100);
         Directory.CreateDirectory(Path.GetDirectoryName(outFile)!);
         var tmp = outFile + ".tmp";
@@ -82,14 +82,14 @@ public static class CardRenderer
     }
 
     /// <summary>Render a card <paramref name="width"/> wide and 1.5x as tall (drawn at twice the size, then scaled down).</summary>
-    public static SKImage Render(PortraitCard card, SKBitmap face, int width = 256)
+    public static SKImage Render(PortraitCard card, SKBitmap face, int width = 256, bool potBadge = true)
     {
         int height = (int)Math.Round(width * UH / UW);
         int bw = width * 2, bh = height * 2;
         using var full = SKSurface.Create(new SKImageInfo(bw, bh, SKColorType.Rgba8888, SKAlphaType.Premul));
         full.Canvas.Clear(SKColors.Transparent);
         full.Canvas.Scale(bw / UW, bh / UH);
-        Draw(full.Canvas, card, face);
+        Draw(full.Canvas, card, face, potBadge);
         using var big = full.Snapshot();
         using var bmp = SKBitmap.FromImage(big);
         using var small = bmp.Resize(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul), SKFilterQuality.High);
@@ -114,7 +114,7 @@ public static class CardRenderer
     private static SKPath Outline(SKRect r) => Poly(r, (0, 0), (.86f, 0), (1, .09f), (1, 1), (.14f, 1), (0, .91f));
 
     // ------------------------------------------------------------------------------------------
-    private static void Draw(SKCanvas c, PortraitCard card, SKBitmap face)
+    private static void Draw(SKCanvas c, PortraitCard card, SKBitmap face, bool potBadge = true)
     {
         var (bs, bc) = Fonts.Value;
         var ct = PortraitTiers.Body(card.CurrentAbility);
@@ -160,7 +160,7 @@ public static class CardRenderer
         using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2, Color = edge.WithAlpha(A(.75f)) })
             c.DrawPath(frame, p);
 
-        Badge(c, card.PotentialAbility, bs, bc);
+        if (potBadge) Badge(c, card.PotentialAbility, bs, bc);   // the collector card's copy has none: its CA / PA badge says it
         if (card.Draft is { } d) DraftStamp(c, $"{d.Year} · R{d.Round} P{d.Pick}", Hex(PortraitTiers.Badge(card.PotentialAbility).Light), bc);
         if (card.Crest is { } crest)
         {

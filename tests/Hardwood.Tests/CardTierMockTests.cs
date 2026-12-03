@@ -47,6 +47,7 @@ public class CardTierMockTests
                 new CrestSpec(team.Abbreviation, team.PrimaryColor, team.SecondaryColor, team.LogoStyle, null), null, facePng,
                 JerseySpec.Of(team, p.Id), null, p.FirstName, p.LastName, p.PrimaryPosition.ToString());
             Hardwood.Desktop.Portraits.CardRenderer.RenderToFile(card, facePng, Path.Combine(Portraits.FolderFor(save), p.Id + ".png"));
+            Hardwood.Desktop.Portraits.CardRenderer.RenderToFile(card, facePng, Path.Combine(Portraits.FolderFor(save), Portraits.ArtFile(p.Id)), potBadge: false);
         }
         Portraits.UseSave(save);
         try
