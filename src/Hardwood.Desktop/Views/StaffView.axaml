@@ -12,6 +12,12 @@
       <Setter Property="Padding" Value="10,0"/>
     </Style>
     <!-- Run 287 (S2): the picked session on the palette wears a white outline. -->
+    <!-- Run 312 (F4): the Training sub-tabs a size below the page's tabs. -->
+    <Style Selector="TabControl#TrainingTabs > TabItem">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Padding" Value="8,0"/>
+    </Style>
     <Style Selector="ItemsControl#SessionPalette Border.pick">
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
@@ -25,7 +31,9 @@
         <TextBlock Text="Staff &amp; Training" Classes="h1" Margin="0" VerticalAlignment="Center"/>
         <c:HelpButton x:Name="StaffHelp" Title="Staff &amp; Training" Lines="{x:Static vm:StaffViewModel.Help}"/>
       </StackPanel>
-      <c:StatStrip ItemsSource="{Binding Chips}" Accent="{Binding Accent}"/>
+      <!-- H331 (run 312): the tiles summarise the staff, so they show on Overview and Your staff only; on Staff search,
+           Responsibilities and Training they pushed the tab's own controls below the fold at 1280/130%. -->
+      <c:StatStrip x:Name="StaffTiles" ItemsSource="{Binding Chips}" Accent="{Binding Accent}" IsVisible="{Binding ShowTiles}"/>
       <TextBlock Text="{Binding Status}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
       <!-- Run 286 (Danny's Dec 1 note `-staff-training`, slice S1): FM21's Staff screen in basketball terms. Overview first
@@ -392,6 +400,11 @@
         <TabItem Header="Training">
           <StackPanel Spacing="10">
           <TextBlock Text="{Binding TrainingNote}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding HasTrainingNote}"/>
+          <!-- Staff F4 (run 312, Danny's `danny-staff-keep-going-dec3`): FM's Training sub-tabs. Calendar keeps the practice week
+               and the intensity; Coaches is FM's Training · Coaches (units, stars, "Led by", workload); Individual is the focus table. -->
+          <TabControl x:Name="TrainingTabs" SelectedIndex="{Binding TrainingSub}">
+          <TabItem Header="Calendar">
+          <StackPanel Spacing="10">
           <!-- Run 287 (Danny's `-staff-training`, S2): the weekly practice calendar, FM21's Training Calendar in basketball words. -->
           <Border Classes="panel" Name="PracticeWeek" IsEnabled="{Binding TrainingManual}">
             <StackPanel Spacing="8">
@@ -497,6 +510,84 @@
                   </StackPanel>
                 </Border>
 
+          </StackPanel>
+          </TabItem>
+          <TabItem Header="Coaches">
+            <StackPanel Spacing="10" x:Name="CoachesView">
+              <!-- A strip: each coach's workload this week (FM's coaching-team icons), the units' count, the "?". -->
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding UnitsSummary}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+                <c:HelpButton x:Name="CoachesHelp" Title="Coaches" Lines="{x:Static vm:StaffViewModel.CoachesHelp}"/>
+              </StackPanel>
+                <ItemsControl x:Name="WorkloadStrip" ItemsSource="{Binding Workloads}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WorkloadChip">
+                      <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,4" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <Panel Width="28" Height="28">
+                          <Ellipse Fill="{Binding Person.Brush}"/>
+                          <TextBlock Text="{Binding Person.Initials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Panel>
+                        <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"/>
+                        <Border Background="{Binding Brush}" CornerRadius="8" Padding="7,1" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Word}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                        </Border>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              <ItemsControl x:Name="UnitCards" ItemsSource="{Binding UnitCards}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="260" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:UnitCard">
+                    <Border Classes="panel" Margin="0,0,10,10" Padding="0" ToolTip.Tip="{Binding Tip}">
+                      <StackPanel Spacing="6">
+                        <Border Background="{Binding HeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
+                          <TextBlock Text="{Binding Header}" Foreground="White" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                        <StackPanel Spacing="6" Margin="12,0,12,10">
+                          <Grid ColumnDefinitions="Auto,*" Background="Transparent" ToolTip.Tip="{Binding StarsTip}">
+                            <StackPanel Orientation="Horizontal">
+                              <TextBlock Text="{Binding StarsOn}" Foreground="#E8B830" FontSize="16"/>
+                              <TextBlock Text="{Binding StarsHalf}" Foreground="#E8B830" Opacity="0.5" FontSize="16"/>
+                              <TextBlock Text="{Binding StarsOff}" Foreground="#3A4552" FontSize="16"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Sessions}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Coaches}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:PersonDot">
+                                <Panel Width="30" Height="30" Margin="0,0,6,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                                  <Ellipse Fill="{Binding Brush}" IsVisible="{Binding Filled}"/>
+                                  <Ellipse Stroke="{Binding Brush}" StrokeThickness="2" StrokeDashArray="3,2" IsVisible="{Binding Vacant}"/>
+                                  <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Panel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding LedBy}" FontSize="12.5" TextTrimming="CharacterEllipsis" Background="Transparent" ToolTip.Tip="{Binding LedByTip}"
+                                     Classes.bad="{Binding NoCoach}"/>
+                          <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding WorkloadTip}">
+                            <TextBlock Text="COACH WORKLOAD" FontSize="10.5" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Background="{Binding WorkloadBrush}" CornerRadius="8" Padding="8,1">
+                              <TextBlock Text="{Binding Workload}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                          </Grid>
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CoachesSearch" Content="Staff search ›" Command="{Binding OpenSearchCommand}"/>
+                <Button x:Name="CoachesCalendar" Content="Calendar ›" Command="{Binding OpenCalendarCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="Individual">
+          <StackPanel Spacing="10">
                 <TextBlock Text="Individual focus" Classes="h2"/>
                 <TextBlock Text="{Binding FocusHelp}" Classes="muted" TextWrapping="Wrap"/>
                 <c:StatStrip ItemsSource="{Binding DevelopmentChips}" Accent="{Binding Accent}"/>
@@ -517,6 +608,9 @@
                     </DataGridTemplateColumn>
                   </DataGrid.Columns>
                 </DataGrid>
+          </StackPanel>
+          </TabItem>
+          </TabControl>
           </StackPanel>
         </TabItem>
       </TabControl>

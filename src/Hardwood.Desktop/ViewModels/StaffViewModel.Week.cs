@@ -253,5 +253,6 @@ public sealed partial class StaffViewModel
             : tilt is { } t ? $"Your week leans toward {AreaName(t)}: players left on Balanced work on {AreaName(t)} this summer (a focus you set below still wins)."
             : "A balanced week: players left on Balanced spread their work (at least 40% of the load on one area tilts them).";
         OnPropertyChanged(nameof(WeekHelp)); OnPropertyChanged(nameof(FocusHelp));
+        FillCoaches();   // Staff F4 (run 312): the units' workloads follow the week
     }
 }

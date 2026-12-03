@@ -453,10 +453,11 @@ public sealed partial class StaffViewModel : PageViewModel
     public static (string Text, Avalonia.Media.IBrush Brush, string Tip) CompareWith(Staff? yours, Staff him, bool college = false)
     {
         string key = StaffCards.KeyName(him.Role).ToLowerInvariant();
-        if (yours == null) return ("Fills a vacancy", StandingRow.PlayoffBrush, $"You have no {Staff.RoleWords(him.Role, college)}: an empty role hurts");
+        // H360 (run 312): the chip is the number alone ("+12 on Georgiou" was cut in its column at 1480); whose he beats is its tooltip.
+        if (yours == null) return ("Vacancy", StandingRow.PlayoffBrush, $"Fills a vacancy: you have no {Staff.RoleWords(him.Role, college)}, and an empty role hurts");
         int d = him.KeyAttribute - yours.KeyAttribute;
-        if (d == 0) return ($"Level with {yours.LastName}", StaffCards.Neutral, $"Same {key} as {yours.Name} ({yours.KeyAttribute})");
-        return ($"{d:+0;-0} on {yours.LastName}", d > 0 ? StandingRow.PlayoffBrush : StandingRow.RelegationBrush,
+        if (d == 0) return ("Level", StaffCards.Neutral, $"Same {key} as {yours.Name} ({yours.KeyAttribute})");
+        return ($"{d:+0;-0}", d > 0 ? StandingRow.PlayoffBrush : StandingRow.RelegationBrush,
                 $"{key} {him.KeyAttribute} against {yours.Name}'s {yours.KeyAttribute}");
     }
 
