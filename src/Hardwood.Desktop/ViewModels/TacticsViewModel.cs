@@ -553,12 +553,9 @@ public sealed partial class TacticsViewModel : PageViewModel
             new TacticWord("Glass", CrashText, lines[2], text),
             new TacticWord("Stars", StarText2, lines[4], text),
         };
-        var dw = new List<TacticWord> { new("Pressure", AggressionText, lines[3], text) };
-        var stopper = t.StarStopperId is { } sid ? Session.HumanTeam.Roster.FirstOrDefault(p => p.Id == sid) : null;
-        dw.Add(new TacticWord("Stopper", stopper?.LastName ?? "None", stopper == null ? "Normal matchups: nobody is assigned to their best scorer." : $"{stopper.Name} guards their best scorer.", text));
-        if (t.DoubleStar) dw.Add(new TacticWord("Double", "On", "Their best scorer is double-teamed: he shoots less and worse; his teammates get open looks.", text));
-        if (College) dw.Add(new TacticWord("Press", t.FullCourtPress ? "On" : "Off", "Full-court press after every basket: more turnovers and a faster game, but a broken press gives up layups and tires your players. " + PressFitText, text));
-        DefenceWords = dw;
+        // Run 309 review: the DEFENCE words come from the same place as the live game's.
+        DefenceWords = Hardwood.Core.Presentation.RailWords.Defence(t, Session.HumanTeam.Roster, College, PressFitText)
+            .Select(x => new TacticWord(x.Label, x.Value, x.Tip, text)).ToList();
 
         var pw = new List<TacticWord>();
         var next = Session.NextMyGame;

@@ -128,6 +128,8 @@ public class Run309LiveRailTests
                 page.EditLiveOffenceCommand.Execute(null); Settle();
                 Assert.True(w.GetVisualDescendants().OfType<StackPanel>().Single(x => x.Name == "LiveOffenceEditor").IsEffectivelyVisible);
                 page.ThreeEmphasis = 90; Settle();
+                page.Pace = 90; Settle();
+                Assert.Equal("Pace Slow · Double On", page.ActiveShoutsLine);   // run 309 review: the chip follows a slider
                 Assert.Contains(page.LiveOffenceWords, x => x.Label == "3PT" && x.Value == "Let it fly");
                 page.EditLiveDefenceCommand.Execute(null); Settle();
                 Assert.False(page.LiveOffenceOpen);

@@ -49,7 +49,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>Every lever, the system, the scheme or a shout moved: the boxes read again.</summary>
     private void NotifyRail()
     {
-        foreach (var n in new[] { nameof(LiveOffenceName), nameof(LiveDefenceName), nameof(LiveOffenceWords), nameof(LiveDefenceWords) })
+        // Run 309 review: the chip reads the levers as they are now, and the halftime read names your current plan.
+        foreach (var n in new[] { nameof(LiveOffenceName), nameof(LiveDefenceName), nameof(LiveOffenceWords), nameof(LiveDefenceWords), nameof(ActiveShoutsLine) })
             OnPropertyChanged(n);
+        if (ReadSuggestion != null || ReadApplied) UpdateRead();
     }
 }

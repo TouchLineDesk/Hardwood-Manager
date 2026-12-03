@@ -145,6 +145,11 @@ public class Run69HalftimeReadTests
 
             page.UndoRead();
             Assert.Equal(own, (t.System, t.Scheme));
+            // Run 309 review: picking the counter's system yourself takes its OFFENCE line off the read.
+            page.OffenseChoice = page.SystemChoices.First(o => o.System == cs);
+            Assert.DoesNotContain(page.ReadWords, x => x.Label == "OFFENCE");
+            page.OffenseChoice = page.SystemChoices.First(o => o.System == own.System);
+            Assert.Contains(page.ReadWords, x => x.Label == "OFFENCE" && x.Value == $"{Systems.Name(own.System)} → {Systems.Name(cs)}");
             Assert.True(page.CanApplyRead);
 
             // Code review: applied, then Main menu or closing the window saves mid-game: your own plan is what's saved.
