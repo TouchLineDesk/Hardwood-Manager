@@ -894,9 +894,11 @@ public static class PossessionChoreographer
             var to = baseline ? new Spot(bx > 47 ? 93.8 : 0.2, Math.Clamp(from.Y + (from.Y < 25 ? -6 : 6), 3, 47))
                 : new Spot(from.X + o * 8, from.Y < 25 ? 0.2 : 49.8);
             c.Ball.Add(new BallSegment(at, at + OutTime, BallMode.Loose, -1, -1, from, to, 0.6));
-            c.Lines.Add(new(at + OutTime, $"Out of bounds. {defName} ball", false));
+            // Review (run 303): the miss's call stays up for its hold before the bar says whose ball it is.
+            double said = Math.Max(at + OutTime, at + ResultHold);
+            c.Lines.Add(new(said, $"Out of bounds. {defName} ball", false));
             c.OutOfBounds.Add(at + OutTime);
-            t = Math.Max(t, at + OutTime);
+            t = Math.Max(t, said);
         }
         for (int i = 0; i < ev.Count; i++)
         {

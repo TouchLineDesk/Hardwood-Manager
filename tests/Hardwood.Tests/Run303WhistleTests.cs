@@ -135,7 +135,9 @@ public sealed class Run303WhistleTests
         var last = c.Ball[^1];
         Assert.Equal(BallMode.Loose, last.Mode);
         Assert.True(last.Dest.X <= 0.5 || last.Dest.X >= 93.5 || last.Dest.Y <= 0.5 || last.Dest.Y >= 49.5, $"{last.Dest}");
-        Assert.Contains(c.Lines, x => x.Text == "Out of bounds. Away ball" && Math.Abs(x.T - t) < 1e-9);
+        // The miss's call stays up for its hold first (review).
+        var line = Assert.Single(c.Lines, x => x.Text == "Out of bounds. Away ball");
+        Assert.True(line.T >= t - 1e-9 && line.T - c.Lines.Where(x => x.T < line.T).Max(x => x.T) >= PossessionChoreographer.ResultHold - 1e-9, $"{line.T}");
         Assert.Contains(Reactions.Plan(c), q => q.Kind == Cue.Whistle && Math.Abs(q.T - t) < 1e-9);
         Assert.Equal(PossessionStart.DeadBall, c.Next);
         Assert.True(c.Length >= t);
