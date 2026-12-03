@@ -576,6 +576,8 @@ public static class PossessionChoreographer
         // (a closeout, a contest, the help at the rim) whom it leaves alone; `guardLog`: who guards whom over time.
         var soft = new HashSet<(int Slot, double T)>();
         var windows = new List<(double A, double B, bool Full)>();
+        // Run 304 (note A): the transition's get-back, guarded (see `GetBack`).
+        var backs = new List<(double A, double B, Spot[] Back)>();
         var locks = new List<(int Slot, double From, double To)>();
         void Shade(int slot, double t0, double t1, Spot to)
         {
@@ -690,6 +692,22 @@ public static class PossessionChoreographer
             // In the half court nobody guards far beyond the arc, except the man on the ball.
             if (!fullCourt) { double lim = onBall ? 34 : 28; if (s.DistanceTo(rim) > lim) s = Toward(rim, s, lim); }
             return s.Clamp();
+        }
+        // Run 304 (Danny's note A): the get-back in transition. The man whose man has the ball stops it: in front of him,
+        // between him and the rim, `StopBall` off (as close as halfway once he is near). The others run to their back
+        // spot first and, over the last half of the break, step across to where the defence's own tactic puts them, so
+        // the half court starts with everyone already on his man (or in his zone).
+        Spot GetBack(int k, Spot ball, Func<int, Spot> at, int[] g, Spot back, double u)
+        {
+            var man = at(offBase + g[k]);
+            if (man.DistanceTo(ball) < 3.5)
+                return Toward(man, rim, Math.Min(StopBall, man.DistanceTo(rim) * 0.5)).Clamp();
+            double w = Math.Clamp((u - 0.5) / 0.5, 0, 1);
+            if (w <= 0) return back;
+            // His tactic's spot, but never further from the rim than the ball (nobody guards a man behind the play).
+            var to = DefSpotAt(k, ball, at, g, false);
+            if (to.DistanceTo(rim) > ball.DistanceTo(rim)) to = Toward(rim, to, ball.DistanceTo(rim));
+            return Spot.Lerp(back, to, w).Clamp();
         }
         // Run 285 (V3): a zone moves as one: it slides towards the ball's side and sinks when the ball goes below the
         // free-throw line, and the man whose area the ball is in steps up to it.
@@ -845,7 +863,14 @@ public static class PossessionChoreographer
                     else Drift(offBase + k, t, mid, lanes[k]);
                 }
                 var back = new[] { S(16, 25), S(10, 12), S(10, 38), S(6, 19), S(4, 27) };
-                for (int k = 0; k < 5; k++) Drift(defBase + k, t, mid, back[k]);
+                // Run 304 (Danny's note A): the get-back is guarded too (`GetBack`): the man on the ball stops it in front
+                // of the rim, the others sprint to the back spots and then find their men as the break slows, instead of
+                // all five running to fixed spots while the ball comes up the floor unguarded.
+                for (int k = 0; k < 5; k++) Shade(defBase + k, t, mid, back[k]);
+                // Review (run 304): after a make the half-court window already guards the push from the inbound (the
+                // defence picks up as it comes: the ball stopped on 77% of those frames), so only a break after a stop
+                // gets the get-back window.
+                if (input.How != PossessionStart.AfterMake) backs.Add((t + 0.2, mid, back));
                 Act(t, "lanes", -1); Act(t, "get-back", -1);
                 c.Pushed = true;
                 // K25 (run 174): the push line already says they're running; only a fast side's break gets a second line.
@@ -1724,7 +1749,7 @@ public static class PossessionChoreographer
                 c.ChopKeys.RemoveWhere(h => h.Slot == slot);
                 var follow = new HashSet<(double T, Spot P)>();
                 var keys = tr.ToList();
-                foreach (var (a, b, full) in windows)
+                foreach (var (a, b, full, back) in windows.Select(w => (w.A, w.B, w.Full, (Spot[]?)null)).Concat(backs.Select(w => (w.A, w.B, false, (Spot[]?)w.Back))))
                 {
                     if (b - a < 0.4) continue;
                     keys.RemoveAll(kk => kk.T > a && kk.T <= b + 0.01 && soft.Contains((slot, kk.T)) && !hardKeys.Contains(kk));
@@ -1740,7 +1765,8 @@ public static class PossessionChoreographer
                     {
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
-                        raw.Add((at, DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
+                        raw.Add((at, back != null ? GetBack(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), back[k], (at - a) / Math.Max(0.1, b - a))
+                            : DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
                     }
                     for (int r = 0; r < raw.Count; r++)
                     {
@@ -1776,6 +1802,8 @@ public static class PossessionChoreographer
     /// <summary>Run 291 (B2): how often the guarding pass redraws a defender's target (s), and the half-width of the
     /// blend over its neighbours (s).</summary>
     public const double GuardStep = 0.1, GuardBlend = 0.3;
+    /// <summary>Run 304 (note A): how far in front of the ball the man stopping it on a break stands (ft).</summary>
+    public const double StopBall = 4.5;
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>
     public const int ChopBelow = 65;
 

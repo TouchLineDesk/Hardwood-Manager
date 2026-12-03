@@ -37,6 +37,9 @@ public static class Motion
     public const double FollowGap = 0.15;
     /// <summary>Run 291 (B2): how hard he closes the distance he trails a moving target by (1/s).</summary>
     public const double FollowGain = 5;
+    /// <summary>Run 304 (note A): the braking a guarding defender closes on his moving target with (ft/s², inside the
+    /// <see cref="Accel"/> he can change speed by, so he can always stop on it).</summary>
+    public const double FollowBrake = 12;
     /// <summary>Run 291 (B2): a closeout's chop: how fast he may still be going at a distance <paramref name="d"/> (ft) from
     /// his spot: about 14 ft/s as he enters the last 6 ft, falling to 5 on it; a braking curve before that.</summary>
     public static double ChopSpeed(double d) => d <= ChopDistance ? 5 + 1.5 * d : Math.Sqrt(14 * 14 + 2 * Brake * (d - ChopDistance));
@@ -83,6 +86,10 @@ public static class Motion
                 vx[i] = sx * k; vy[i] = sy * k;
             }
         }
+        // Run 304: right of way when two markers meet: a man running for a key the play needs (the shooter to his spot)
+        // first, then anyone else, and last a defender following his guarding target (he slides round a man, he doesn't
+        // wall him off).
+        var priority = new int[n];
         for (int s = 0; s < samples; s++)
         {
             double t = s * Step;
@@ -91,7 +98,7 @@ public static class Motion
             for (int i = 0; i < n; i++)
             {
                 var keys = tracks[i];
-                if (keys.Count == 0) continue;
+                if (keys.Count == 0) { priority[i] = 1; continue; }
                 // The key he's heading for: the first one still ahead of him.
                 while (ptr[i] < keys.Count - 1 && keys[ptr[i]].T <= t) ptr[i]++;
                 int k = ptr[i];
@@ -121,6 +128,7 @@ public static class Motion
                 // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
                 bool follows = follow != null && follow.Contains((i, k)) && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
                 if (follows) through = true;
+                priority[i] = isHard ? 2 : follows ? 0 : 1;
                 // Run 291 (B2): a closeout's last 6 ft are a chop: he brakes into it and comes in on short steps.
                 if (chop != null && chop.Contains((i, k))) want = Math.Min(want, ChopSpeed(d));
                 // Run 290 (B1): off the ball he brakes on a curve he can hold (it assumed 28 ft/s² while the turn rate allowed
@@ -132,9 +140,14 @@ public static class Motion
                 if (follows)
                 {
                     // He runs with the target (its own speed, from this key to the next) and closes what he trails by.
+                    // Run 304 (Danny's note A, "defensive players make random movements and play way out position"): the
+                    // closing speed is held to what he can still stop from (FollowBrake), so he settles on the target
+                    // instead of overshooting it by up to 15 ft and circling back (the old pull, 5/s capped only by a
+                    // 22 ft/s run against 16 ft/s² of braking, orbited a still target for seconds).
                     double span = Math.Max(1e-3, keys[k + 1].T - keys[k].T);
-                    wx = (keys[k + 1].P.X - target.X) / span + dx * FollowGain;
-                    wy = (keys[k + 1].P.Y - target.Y) / span + dy * FollowGain;
+                    double close = d > 1e-6 ? Math.Min(d * FollowGain, Math.Sqrt(2 * FollowBrake * d)) / d : 0;
+                    wx = (keys[k + 1].P.X - target.X) / span + dx * close;
+                    wy = (keys[k + 1].P.Y - target.Y) / span + dy * close;
                     double wl = Math.Sqrt(wx * wx + wy * wy);
                     if (wl > cap) { wx *= cap / wl; wy *= cap / wl; }
                 }
@@ -157,8 +170,11 @@ public static class Motion
                     if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
                     double push = Math.Min((Gap - Math.Max(d, 1e-6)) * 0.5, Run * Step * 0.5);
                     double ux = dx / Math.Max(d, 1e-6), uy = dy / Math.Max(d, 1e-6);
-                    pos[i] = Floor(new Spot(pos[i].X - ux * push, pos[i].Y - uy * push));
-                    pos[j] = Floor(new Spot(pos[j].X + ux * push, pos[j].Y + uy * push));
+                    // Run 304 (note A): with defenders now standing on their men, a man running for his spot was held off it
+                    // by the man guarding him (a stall of a second): the one with less right of way gives way.
+                    double pi = priority[i] == priority[j] ? push : priority[i] > priority[j] ? 0.5 * push : 1.5 * push, pj = 2 * push - pi;
+                    pos[i] = Floor(new Spot(pos[i].X - ux * pi, pos[i].Y - uy * pi));
+                    pos[j] = Floor(new Spot(pos[j].X + ux * pj, pos[j].Y + uy * pj));
                 }
         }
         // How much of each sample is pinned to a key the play needs (0–1): the spacing correction below leaves those alone.
