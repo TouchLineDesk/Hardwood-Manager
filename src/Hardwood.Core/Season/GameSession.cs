@@ -1228,6 +1228,7 @@ public sealed partial class GameSession
         SyncAcademics(); // CS7 part 2c review: only the program you coach keeps academics
         Job.Confidence = 70;
         Job.WarningLevel = 0;
+        Job.WarnedSeason = 0; // H305 (run 319): a final warning belongs to the job it was given at
         // H80 (run 105): a coach hired after the club's last game is hired for the coming season, not the one just finished
         // ("Expectations for 2027-28" on May 4 2028). His first season, for the board's patience, is that one too.
         int forSeason = ClubSeasonOver(team) ? League.Season + 1 : League.Season;

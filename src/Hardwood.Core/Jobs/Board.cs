@@ -130,6 +130,12 @@ public sealed class JobState
     /// in older saves.
     /// </summary>
     public DateOnly? ClubsWaitUntil { get; set; }
+    /// <summary>
+    /// H305 (run 319): the season whose review ended in "Consider this a final warning" at this job (0 = none). The next
+    /// season's review keeps the promise: another failed season ends the job (<see cref="Board.WarningKept"/>). Reset on a
+    /// new job; older saves load without it (0), so a warning given before this build is not held against the coach.
+    /// </summary>
+    public int WarnedSeason { get; set; }
 }
 
 public sealed record ConfidencePoint(DateOnly Date, double Confidence);
@@ -715,6 +721,9 @@ public static class Board
             bool met = Meeting(d, ctx, team, stats, today, wins, games);
             drivers.Add(new BoardDriver("Owner's demand", $"{Describe(d)}: {(met ? "being done" : "not being done")}", met ? 0 : -5));
         }
+        // H305 (run 319): last season's final warning stands, and the Board page says so (no points: the review decides).
+        if (WarnedLastSeason(job, e.Season))
+            drivers.Add(new BoardDriver("Final warning", "Warned last season: miss the goal and the win target again and you're out", 0));
         double level = Math.Clamp(BaseLevel + drivers.Sum(x => x.Points), 0, 100);
         // H70 (run 117): a team on or ahead of its target with every demand met keeps the board's goodwill. The weekly drift
         // pulled the Suns from 88 to about 70 while they went 53-29 against a target of 49.
@@ -1099,7 +1108,13 @@ public static class Board
         bool downAgain = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && job.Confidence < DownAgainSackLine && downAgainEarned;
         bool downOnRecord = relegated && rebuildYear && !ctx.IsCollege && !firstSeason && !downAgainEarned && job.Confidence < DownAgainSackLine; // review: a board with faith gives no warning
         if (downOnRecord) job.Confidence = Math.Max(job.Confidence, 20);
-        bool sacked = downAgain || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
+        // H305 (run 319): a final warning is a promise. The Aces were warned after a 21-61 first season, kept after 24-38
+        // against 31 in the G League, and kept again after going down a second time, because each review only read the
+        // owner's patience. The season after a warning, failing again (short of the goal and the win target on a losing
+        // record, or relegated on one) ends the job, whatever the patience or a rebuild year's shield.
+        bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced,
+            failedAgain: relegated ? downAgainEarned : diff < 0 && !j.BeatTarget && !winning);
+        bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
         bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
@@ -1153,10 +1168,18 @@ public static class Board
             }
         }
         string verdict = relegated ? TellsTheDrop(Verdict()) : Verdict();
+        // H302 (run 319): a coach kept at a low confidence after a failed season is told where he stands (Eleanor Kessler's
+        // relegation review at 27 said nothing about the coach's future, while the first-season twin at 20 read "final warning").
+        bool failed = relegated ? downAgainEarned : diff < 0 && !j.BeatTarget && !winning;
+        if (!sacked && !firstSeason && !graced && failed && job.Confidence < FutureLine && !SaysTheFuture(verdict))
+            verdict = WithFuture(verdict, job.Confidence <= FinalWarningLine);
+        // H305: the warning given here is the one the next review keeps.
+        if (!sacked && verdict.Contains("final warning", StringComparison.Ordinal)) job.WarnedSeason = season;
         lines.Add(verdict);
         return (sacked ? "You have been sacked" : "Season review", string.Join("\n", lines), sacked);
 
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
+            : sacked && warningKept ? $"{owner} gave you a final warning last season, and {(relegated ? "the club has gone down" : TargetPhrase(wins, losses, e.TargetWins))}. {owner} has decided to make a change. You have been sacked."
             : sacked ? $"{owner} has decided to make a change. You have been sacked."
             // H212 (run 212): a college coach can't be sacked after his first or second season (#1129), so the AD doesn't
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
@@ -1224,6 +1247,42 @@ public static class Board
             : !relegated && madePost && winsVsTarget >= -CloseWins && job.Confidence >= 50
                 ? $"{owner} hoped for more, but the team {(ctx.IsCollege ? "made the tournament" : reachedPost ? "made the playoffs" : "finished in the top half")} close to the {e.TargetWins}-win target and still has the {(ctx.IsCollege ? "AD's" : "board's")} backing. Board confidence: {job.Confidence:0}/100."
             : $"{owner} expected more. Board confidence: {job.Confidence:0}/100.";
+    }
+
+    /// <summary>H302 (run 319): at or below this confidence a coach kept after a failed season gets a final warning (the
+    /// first-season rule's 25).</summary>
+    public const double FinalWarningLine = 25;
+
+    /// <summary>H305 (run 319): whether last season's review at this job gave a final warning.</summary>
+    public static bool WarnedLastSeason(JobState job, int season) => job.WarnedSeason != 0 && job.WarnedSeason == season - 1;
+
+    /// <summary>
+    /// H305 (run 319): the review after a final warning keeps it. A season that failed again ends the job; a new coach's
+    /// first season and a college coach's protected years (<see cref="CollegeGraced"/>) never do.
+    /// </summary>
+    public static bool WarningKept(JobState job, int season, bool firstSeason, bool graced, bool failedAgain) =>
+        failedAgain && !firstSeason && !graced && WarnedLastSeason(job, season);
+
+    /// <summary>H302: whether a verdict already says what the coach's future is.</summary>
+    public static bool SaysTheFuture(string verdict) =>
+        verdict.Contains("final warning", StringComparison.Ordinal) || verdict.Contains("won't happen twice", StringComparison.Ordinal)
+        || verdict.Contains("next season", StringComparison.Ordinal) || verdict.Contains("third season", StringComparison.Ordinal)
+        || verdict.Contains("sacked", StringComparison.Ordinal);
+
+    /// <summary>H302: below this confidence a kept coach after a failed season is told his future (a final warning at
+    /// <see cref="FinalWarningLine"/> or under; above it, that next season has to be better).</summary>
+    public const double FutureLine = 40;
+
+    /// <summary>H302: "… Consider this a final warning." (or "… Next season has to be better.") before the confidence line.</summary>
+    public static string WithFuture(string verdict, bool finalWarning)
+    {
+        string warn = finalWarning ? " Consider this a final warning." : " Next season has to be better.";
+        foreach (var mark in new[] { " Board confidence:", " AD confidence:" })
+        {
+            int at = verdict.IndexOf(mark, StringComparison.Ordinal);
+            if (at >= 0) return verdict[..at] + warn + verdict[at..];
+        }
+        return verdict + warn;
     }
 
     /// <summary>H243 (run 240): every relegation says the club is going down. A .500 season (the Aces, 31-31, last in the
