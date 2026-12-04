@@ -134,6 +134,10 @@ public class Run318ShortItemsTests
             var offer = talk.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Make offer");
             Assert.True(offer.TranslatePoint(new Avalonia.Point(0, offer.Bounds.Height), window)!.Value.Y <= 800);
             Snap("run318-summer-talks-1280-130.png");
+            // Review: the summer's top bar ("Continue to free agency") stays on one row at 1280/130% too.
+            vm.AfterTick(); Settle();
+            _out.WriteLine($"summer top bar: \"{vm.ContinueShort}\", {window.TopBarWidths}");
+            Assert.False(window.TopBarStacked, $"summer top bar {window.TopBarWidths}");
 
             // Back to 1480: the full talks again.
             window.Width = 1480; window.Height = 900; window.ApplyScale(1.0); Settle();

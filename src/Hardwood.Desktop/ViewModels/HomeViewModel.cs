@@ -295,7 +295,7 @@ public sealed partial class HomeViewModel : PageViewModel
         {
             // H20 (run 72): out of the postseason, the card says why there's no game.
             Opponent = null; NextGame = $"{char.ToUpper(over[0])}{over[1..]}"; Scouting = "";
-            NextDetail = "The rest of the playoffs go on without you. Continue or Sim week moves on to the summer.";
+            NextDetail = "The rest of the playoffs go on without you. Continue or Sim week (Week at big text sizes) moves on to the summer.";
         }
         else if (MainViewModel.CollegeSpring(s))
         {

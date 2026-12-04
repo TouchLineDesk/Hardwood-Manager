@@ -92,7 +92,6 @@ public sealed partial class GameSession
     {
         var lines = new List<string>();
         if (InCollege || MyLevel < 1 || !Hardwood.Core.RealWorld.RealWorldData.IsReal(League)) return lines;
-        string top = Hardwood.Core.Names.Brand.Top;
         var expansion = Hardwood.Core.RealWorld.RealWorldData.Expansion
             .Select(x => League.Teams.FirstOrDefault(t => t.Abbreviation == x.Abbr)).OfType<Team>().ToList();
         if (expansion.Count > 0)
