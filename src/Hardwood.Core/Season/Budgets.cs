@@ -180,24 +180,9 @@ public static class Budgets
             else if (m.Balance > m.Revenue * 0.5) share += 0.02;    // flush: a little more to spend
             m.WageBudget = Round(m.Income * share);
             if (endedSeason >= 0 && m.Balance >= 0)
-            {
                 // Contract.Years counts the seasons left including the one just ended (it's decremented after the books close),
                 // so a deal that runs into next season has more than one left.
-                var signed = t.Roster.Where(p => p.Contract is { Years: > 1 }).ToList();
-                long committed = signed.Sum(p => p.Contract!.Salary);
-                // Committed seniors are signings the owner already approved (the offer was checked against the budget),
-                // so they count as signed: without them a commitment signed on top of the floor and the club opened the
-                // season over budget (run 18: SAS and POR, 29 weeks each).
-                var (owed, owedCount) = pending?.Invoke(t) ?? (0, 0);
-                committed += owed;
-                int filled = signed.Count + owedCount;
-                // In the real NBA, plus minimum deals to fill the roster to its legal size (run 17, #221): real payrolls
-                // sit at this floor, so a floor of only what's signed left a club over budget the moment it made up its
-                // numbers, and the owner then marked "keep wages within the budget" as failed. (Fictional leagues open
-                // inside their budgets and keep the old floor: the balance audit moved when they got it too.)
-                if (fillRoster) committed += Math.Max(0, MinRoster - filled) * (long)(MinWage * Math.Min(1, salaryScale));
-                m.WageBudget = Math.Max(m.WageBudget, (long)Math.Ceiling(committed / 100_000.0) * 100_000);
-            }
+                m.WageBudget = Math.Max(m.WageBudget, CommittedFloor(t, salaryScale, fillRoster, pending?.Invoke(t) ?? (0, 0), p => p.Contract is { Years: > 1 }));
             // Deep debt: a transfer embargo until the balance recovers (critic review, Nov 10).
             m.Embargo = m.Balance < -m.Revenue * 0.5;
             m.TransferBudget = m.Embargo ? 0 : Round(Math.Max(0, m.Revenue * 0.04 * (0.5 + t.Owner.Ambition / 20.0) + Math.Max(0, m.Balance) * 0.15));
@@ -205,6 +190,35 @@ public static class Budgets
         }
         Franchise.SetEdges(clubs);
     }
+
+    /// <summary>
+    /// The least a solvent owner sets next season's wage budget to (critic review #3, run 17, run 19): the contracts that run into
+    /// next season (<paramref name="runsOn"/> picks them), the committed college seniors' agreed wages (<paramref name="owed"/>),
+    /// and in the real NBA the minimum deals that make the roster up to its legal size, rounded up to $0.1M.
+    /// Committed seniors are signings the owner already approved (the offer was checked against the budget), so they count as
+    /// signed: without them a commitment signed on top of the floor and the club opened the season over budget (run 18: SAS and
+    /// POR, 29 weeks each). In the real NBA, plus minimum deals to fill the roster to its legal size (run 17, #221): real payrolls
+    /// sit at this floor, so a floor of only what's signed left a club over budget the moment it made up its numbers.
+    /// (Fictional leagues open inside their budgets and keep the old floor: the balance audit moved when they got it too.)
+    /// </summary>
+    public static long CommittedFloor(Team t, double salaryScale, bool fillRoster, (long wages, int count) owed, Func<Player, bool> runsOn)
+    {
+        var signed = t.Roster.Where(runsOn).ToList();
+        long committed = signed.Sum(p => p.Contract!.Salary) + owed.wages;
+        int filled = signed.Count + owed.count;
+        if (fillRoster) committed += Math.Max(0, MinRoster - filled) * (long)(MinWage * Math.Min(1, salaryScale));
+        return (long)Math.Ceiling(committed / 100_000.0) * 100_000;
+    }
+
+    /// <summary>
+    /// H355 (run 315): a real rookie-scale deal's extension starts as the rookie year ends, after <see cref="Summer"/> has set
+    /// the budget from the rookie wage, so the Spurs' budget ($158.7M) sat $19.5M under the deals they had signed all summer
+    /// (Wembanyama's $13.8M became $41.25M) until opening night's top-up. Once the extensions are in, a solvent owner raises the
+    /// budget to cover the deals that run into next season (Years already ticked down), as the summer floor does. Never lowers it;
+    /// returns how much it went up.
+    /// </summary>
+    public static long CoverExtensions(Team t, double salaryScale, bool fillRoster, (long wages, int count) owed) =>
+        OwnerFunds(t, CommittedFloor(t, salaryScale, fillRoster, owed, p => p.Contract is { Years: > 0 }));
 
     /// <summary>
     /// A club that changed league (promotion or relegation): revenue and budgets for its new league straight away.
