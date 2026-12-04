@@ -51,6 +51,9 @@ public sealed partial class RoleRow : ObservableObject
     public string Summary => Selected != null ? Roles.Info(Selected.Role).Summary : "";
     /// <summary>Run 306 (T1): his fit in the chosen role, as stars, beside the picker.</summary>
     public string FitStars => Selected != null ? TacticsViewModel.StarText(Selected.Stars) : "";
+    /// <summary>Run 322 (H368): the filled half of <see cref="FitStars"/>, drawn in the fit colour; the hollow half is dimmed.</summary>
+    public string FitStarsOn => TacticsViewModel.StarsOn(FitStars);
+    public string FitStarsOff => TacticsViewModel.StarsOff(FitStars);
     public Avalonia.Media.IBrush FitBrush => new Avalonia.Media.SolidColorBrush(Selected == null ? Controls.StatChip.Muted
         : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad);
     /// <summary>Run 306 (T1): the sentences the old table showed as columns ("What he does", "Best fit") now live here.</summary>
@@ -63,7 +66,7 @@ public sealed partial class RoleRow : ObservableObject
         : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad;
     partial void OnSelectedChanged(RoleChoice? value)
     {
-        OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(FitStars)); OnPropertyChanged(nameof(FitBrush)); OnPropertyChanged(nameof(Tip));
+        OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(FitStars)); OnPropertyChanged(nameof(FitStarsOn)); OnPropertyChanged(nameof(FitStarsOff)); OnPropertyChanged(nameof(FitBrush)); OnPropertyChanged(nameof(Tip));
         OnPropertyChanged(nameof(RoleShort)); OnPropertyChanged(nameof(FitColor));
         Owner.RoleChanged(this);
     }
@@ -98,6 +101,31 @@ public sealed class SetupCard
     public string Pitch => Setup.Pitch;
     public string Plan => $"{Systems.Name(Setup.System)} · {Systems.Name(Setup.Scheme)}";
     public string FitStars => TacticsViewModel.StarText(Setup.Score * 5);
+    /// <summary>
+    /// Run 322 (H368): the hollow stars (☆) read as filled ones at card size, so Clemson's ★★☆☆☆ "Ride Greer" looked like
+    /// five stars beside a ★★★½☆ assistant's pick. The filled stars are drawn in the card's colour, the hollow ones dimmed,
+    /// and the card's points (<see cref="TacticSetup.Value"/> × 100, the number the GAME PLAN box compares) sit beside them.
+    /// </summary>
+    public string StarsOn => TacticsViewModel.StarsOn(FitStars);
+    public string StarsOff => TacticsViewModel.StarsOff(FitStars);
+    public long Points => (long)Math.Round(Setup.Value * 100);
+    public string PointsText => Points.ToString();
+    /// <summary>The assistant's pick (the highest-rated card), for the tooltip's comparison; null on the pick itself.</summary>
+    public TacticSetup? Pick { get; init; }
+    public string Tip => Pitch + "\n" + RatingLine(Setup, Pick);
+    /// <summary>The card's rating in words: its points, and why the assistant's pick is ahead of it when it is.</summary>
+    public static string RatingLine(TacticSetup s, TacticSetup? pick)
+    {
+        long pts = (long)Math.Round(s.Value * 100);
+        string line = $"Rates {pts}: roster fit plus the matchup.";
+        if (s.Recommended || pick == null) return line + " The best of these cards: the assistant's pick.";
+        long pp = (long)Math.Round(pick.Value * 100);
+        return line + (pp > pts ? $" The assistant's pick, \"{pick.Title}\", rates {pp}." : $" Level with the assistant's pick, \"{pick.Title}\".")
+            + (s.Edge >= MatchupRead.PlanNotable && pp > pts
+                ? (Fit(s) < Fit(pick) ? " It wins the matchup, but your players suit it less." : " It wins the matchup; the pick wins it by more.")
+                : "");
+        static double Fit(TacticSetup x) => (x.SystemFit + x.SchemeFit) / 2;
+    }
     public bool Recommended => Setup.Recommended;
     public bool Active { get; init; }
     /// <summary>The matchup edge of the tactic in use, so a card only says it plays into their hands when it's worse (K2).</summary>
@@ -150,6 +178,11 @@ public sealed partial class TacticsViewModel : PageViewModel
         int full = (int)stars; bool half = stars - full >= 0.5;
         return new string('★', full) + (half ? "½" : "") + new string('☆', 5 - full - (half ? 1 : 0));
     }
+
+    /// <summary>Run 322 (H368): the filled part of a <see cref="StarText"/> (★ and ½), drawn in colour.</summary>
+    public static string StarsOn(string stars) { int i = stars.IndexOf('☆'); return i < 0 ? stars : stars[..i]; }
+    /// <summary>Run 322 (H368): the hollow part (☆), drawn dimmed so it can't be read as filled.</summary>
+    public static string StarsOff(string stars) { int i = stars.IndexOf('☆'); return i < 0 ? "" : stars[i..]; }
 
     private bool _loading;
 
@@ -377,7 +410,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         Setups.Clear();
         var suggested = TacticSetups.Suggest(team, next?.Opponent, on, College);
         foreach (var s in suggested)
-            Setups.Add(new SetupCard { Setup = s, Owner = this, Active = s.Matches(Tac), CurrentEdge = currentEdge });
+            Setups.Add(new SetupCard { Setup = s, Owner = this, Active = s.Matches(Tac), CurrentEdge = currentEdge,
+                Pick = s.Recommended ? null : suggested.FirstOrDefault(x => x.Recommended) });
         // Run 317 (H350): with the assistant setting the plan before tip-off (Auto or AssistantPlans), the Attack and Defend
         // lines read his plan, the one that will be played, not the one saved here.
         bool assistantSets = Tac.Auto || Tac.AssistantPlans;

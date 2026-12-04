@@ -205,7 +205,9 @@
                         <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:RoleChoice"><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
                         <ComboBox.SelectionBoxItemTemplate><DataTemplate x:DataType="vm:RoleChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.SelectionBoxItemTemplate>
                       </ComboBox>
-                      <TextBlock Grid.Column="4" Text="{Binding FitStars}" Foreground="{Binding FitBrush}" FontSize="10.5" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                      <TextBlock Grid.Column="4" Name="RoleFitStars" FontSize="10.5" VerticalAlignment="Center" Margin="6,0,0,0">
+                        <Run Text="{Binding FitStarsOn}" Foreground="{Binding FitBrush}"/><Run Text="{Binding FitStarsOff}" Foreground="{StaticResource HwMutedBrush}"/>
+                      </TextBlock>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -340,7 +342,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:SetupCard">
             <Button Classes="card" Command="{Binding ApplyCommand}" Width="232" Margin="0,0,8,8" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                    ToolTip.Tip="{Binding Pitch}">
+                    ToolTip.Tip="{Binding Tip}">
               <Border Padding="10,6" BorderThickness="3,0,0,0" BorderBrush="{Binding ScoreBrush}" Background="{StaticResource HwPanelBrush}" CornerRadius="6">
                 <StackPanel Spacing="2">
                   <Grid ColumnDefinitions="*,Auto">
@@ -350,9 +352,12 @@
                     </Border>
                   </Grid>
                   <TextBlock Text="{Binding Plan}" FontSize="11" Foreground="{StaticResource HwAccentBrush}" TextWrapping="Wrap" MaxLines="2"/>
-                  <Grid ColumnDefinitions="Auto,*">
-                    <TextBlock Text="{Binding FitStars}" FontSize="11" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding EdgeText}" IsVisible="{Binding HasEdge}" Foreground="{Binding EdgeBrush}" FontSize="10.5" FontWeight="SemiBold"
+                  <Grid ColumnDefinitions="Auto,Auto,*">
+                    <TextBlock Name="SetupStars" FontSize="11" VerticalAlignment="Center">
+                      <Run Text="{Binding StarsOn}" Foreground="{Binding ScoreBrush}"/><Run Text="{Binding StarsOff}" Foreground="{StaticResource HwMutedBrush}"/>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Name="SetupPoints" Text="{Binding PointsText}" FontSize="11" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding EdgeText}" IsVisible="{Binding HasEdge}" Foreground="{Binding EdgeBrush}" FontSize="10.5" FontWeight="SemiBold"
                                Margin="8,0,0,0" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center"/>
                   </Grid>
                 </StackPanel>
