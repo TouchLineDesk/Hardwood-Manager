@@ -236,6 +236,12 @@ public sealed partial class GameSession
 {
     private Team? _nationalSide;
     private string _nationalSideKey = "", _nationalSideQuick = "";
+    /// <summary>Review (run 323): the side as built, while no setup is saved; a commit with nothing changed keeps none.</summary>
+    private string? _nationalSideFresh;
+
+    private static string SideKey(Team side) =>
+        Persistence.SaveFile.ToJson(side.Tactic) + "|" + (side.DepthChart == null ? "" : Persistence.SaveFile.ToJson(side.DepthChart))
+        + "|" + string.Join(",", side.CaptainIds.OrderBy(i => i));
 
     /// <summary>
     /// N1 (run 323): the national team you manage, as a team the Squad, Tactics and Rotation pages can show and edit, while you
@@ -257,7 +263,11 @@ public sealed partial class GameSession
             string key = code + "|" + string.Join(",", nation.Squad.Select(x => x.Player.Id));
             if (_nationalSide != null && _nationalSideKey == key) return _nationalSide;
             CommitNationalSide();
-            var setup = job.Setup ??= new NationalSetup();
+            // Review (run 323): until you change something, nothing is saved and every game is the engine's own (as before
+            // N1). The page shows your assistant's set-up, as a new club's does (Auto off), so the first change you make to
+            // the system, a role or the rotation is the plan that's played.
+            bool fresh = job.Setup == null;
+            var setup = job.Setup ?? new NationalSetup();
             var side = new Team
             {
                 Id = NationalSideId, City = nation.Name, Name = "", Abbreviation = code, Division = "FIBA",
@@ -267,6 +277,8 @@ public sealed partial class GameSession
             side.Tactic = setup.Tactic; // the saved object itself: the pages edit it in place
             side.DepthChart = setup.Depth;
             foreach (var c in setup.Captains) side.CaptainIds.Add(c);
+            if (fresh) CoachAi.AssistantSetup(side);
+            _nationalSideFresh = fresh ? SideKey(side) : null;
             _nationalSide = side; _nationalSideKey = key;
             return side;
         }
@@ -288,6 +300,8 @@ public sealed partial class GameSession
         if (_nationalSide is not { } side) return;
         var job = NationalJobState;
         if (job.Code == null || side.Abbreviation != job.Code) { _nationalSide = null; _nationalSideKey = ""; return; }
+        if (job.Setup == null && _nationalSideFresh == SideKey(side)) return; // only looked at: nothing to keep
+        _nationalSideFresh = null;
         var setup = job.Setup ??= new NationalSetup();
         setup.Tactic = side.Tactic;
         setup.Depth = side.DepthChart;

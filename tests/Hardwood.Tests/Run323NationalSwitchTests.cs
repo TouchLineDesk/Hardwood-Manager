@@ -24,16 +24,19 @@ public class Run323NationalSwitchTests
         AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false });
         var problems = new List<string>();
         MainWindow? window = null;
+        string savePath = Path.Combine(Path.GetTempPath(), $"hw-run323-ui-{Guid.NewGuid():N}.hwsave");
         try
         {
             var vm = new MainViewModel();
             window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
             window.Show();
             var start = (StartViewModel)vm.CurrentPage!;
+            start.SavePath = savePath;
             start.SeedText = "31";
             start.PlayLeague = StartViewModel.CollegeChoice;
             start.SelectedTeam = start.Teams[1];
             start.NewGame();
+            Assert.True(vm.Session != null, $"the career started: {start.Status}");
             var s = vm.Session!;
             var nationSwitch = window.FindControl<Avalonia.Controls.StackPanel>("NationSwitch")!;
             vm.AfterTick(); Settle(window);
@@ -59,11 +62,19 @@ public class Run323NationalSwitchTests
             Assert.Same(s.NationalSide, vm.ActiveTeam);
             Assert.Equal(s.NationalJobState.Code, tactics.TeamPill);
             Assert.False(tactics.IsCollege); // a college coach's nation plays FIBA, not college, schemes
-            // The page's assistant set-up writes to the national team, not the club.
-            s.NationalSide!.Tactic.System = Hardwood.Core.Model.OffensiveSystem.Isolation;
+            // Review (run 323): looking at both pages, for a day or two, keeps nothing: the games stay the engine's own.
+            vm.Navigate("Rotation"); vm.AfterTick(); vm.Navigate("Tactics"); vm.AfterTick();
+            Assert.Null(s.NationalSetupNow);
+            tactics = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
+            // The page's assistant set-up works on the national team, not the club; asking again changes nothing, so
+            // nothing is kept; a change of your own is kept.
             tactics.AssistantSetup();
+            Assert.Null(s.NationalSetupNow);
+            var clubPick = s.HumanTeam.Tactic.System == Hardwood.Core.Model.OffensiveSystem.Isolation ? Hardwood.Core.Model.OffensiveSystem.Motion : Hardwood.Core.Model.OffensiveSystem.Isolation;
+            s.NationalSide!.Tactic.System = clubPick;
             Assert.Equal(clubSystem, s.HumanTeam.Tactic.System);
             Assert.Same(s.NationalSetupNow!.Tactic, s.NationalSide!.Tactic);
+            Assert.Equal(clubPick, s.NationalSetupNow!.Tactic.System);
 
             vm.Navigate("Rotation");
             var rotation = Assert.IsType<RotationViewModel>(vm.CurrentPage);
@@ -111,6 +122,7 @@ public class Run323NationalSwitchTests
             window?.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             if (File.Exists(AppSettings.FilePath)) File.Delete(AppSettings.FilePath);
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(savePath) + "*")) File.Delete(f);
             AppSettings.FilePath = oldPath; AppSettings.Use(oldSettings);
             if (report != null) File.AppendAllLines(report, problems);
         }

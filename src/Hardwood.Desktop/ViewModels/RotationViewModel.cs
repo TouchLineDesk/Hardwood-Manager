@@ -137,8 +137,9 @@ public sealed partial class RotationViewModel : PageViewModel
         var chart = team.DepthChart ?? Suggest(team);
         // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
         // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
-        _keepAuto = team.DepthChart == null && Session.Employed && ReferenceEquals(team, Session.HumanTeam)
-            && Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto);
+        // N1 review (run 323): the national team likewise: until you change something, the engine picks its five on the day.
+        _keepAuto = team.DepthChart == null && Session.Employed && (!ReferenceEquals(team, Session.HumanTeam)
+            || Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto));
         _chart = chart;
         if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 

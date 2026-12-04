@@ -28,7 +28,6 @@ public class Run323NationalSideTests
     /// twelve starting, minutes for all twelve, the weakest as captain.</summary>
     private static (OffensiveSystem System, List<int> Starters) MakeItYours(Team side)
     {
-        side.Tactic.Auto = false;
         side.Tactic.System = side.Tactic.System == OffensiveSystem.Balanced ? OffensiveSystem.PaceAndSpace : OffensiveSystem.Balanced;
         side.Tactic.Scheme = DefensiveScheme.Zone23;
         var weakest = side.Roster.OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).Take(5).Select(p => p.Id).ToList();
@@ -48,12 +47,18 @@ public class Run323NationalSideTests
         Assert.Equal(job.Code, side.Abbreviation);
         Assert.Equal(NationalTeams.SquadSize, side.Roster.Count);
         Assert.Equal(s.MyNation!.Squad.Select(x => x.Player.Id).OrderBy(i => i), side.Roster.Select(p => p.Id).OrderBy(i => i));
-        Assert.Same(job.Setup!.Tactic, side.Tactic);
+        Assert.False(side.Tactic.Auto); // the assistant's set-up, as a new club's: what the page shows is what's played
         Assert.DoesNotContain(s.League.Teams, t => ReferenceEquals(t, side));
         Assert.Same(side, s.NationalSide); // kept, not rebuilt on every read
+        // Review (run 323): only looked at, nothing is kept, and the games stay the engine's own.
+        Assert.Null(s.NationalSetupNow);
+        Assert.Null(job.Setup);
+        Assert.All(NationalTeams.For(s, s.Today), t => Assert.Null(t.Setup));
 
         var (system, starters) = MakeItYours(side);
         var saved = s.NationalSetupNow!;
+        Assert.Same(saved.Tactic, side.Tactic);
+        Assert.False(saved.Tactic.Auto);
         Assert.Equal(system, saved.Tactic.System);
         Assert.Equal(starters, saved.Depth!.Starters);
         Assert.Equal(new[] { starters[0] }, saved.Captains);
