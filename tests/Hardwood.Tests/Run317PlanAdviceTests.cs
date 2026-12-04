@@ -99,7 +99,7 @@ public class Run317PlanAdviceTests
                 var s = GameSession.NewGame(seed, id, null);
                 vm.AttachSession(s);
                 w.Width = 1480; w.Height = 900; Settle();
-                vm.Navigate("Tactics"); Settle();
+                vm.Navigate("Tactics"); ((TacticsViewModel)vm.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab; Settle();   // TX1: run 306's page is the Roles & plans tab
                 var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
                 var tac = s.HumanTeam.Tactic;
                 careers++;
