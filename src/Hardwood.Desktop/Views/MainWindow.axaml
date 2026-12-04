@@ -44,7 +44,7 @@
             </StackPanel>
           </StackPanel>
           <StackPanel x:Name="TopRight" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <CheckBox ToolTip.Tip="Watch your own games live" IsChecked="{Binding LiveGames}" IsVisible="{Binding InSeason}" VerticalAlignment="Center" Margin="0,0,6,0">
+            <CheckBox ToolTip.Tip="Watch your own games live" IsChecked="{Binding LiveGames}" IsVisible="{Binding ShowWatch}" VerticalAlignment="Center" Margin="0,0,6,0">
               <Panel>
                 <TextBlock x:Name="WatchLong" Text="Watch games"/>
                 <TextBlock x:Name="WatchShort" Text="Watch" IsVisible="False"/>

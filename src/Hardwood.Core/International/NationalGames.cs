@@ -36,6 +36,9 @@ public sealed class CoachedPlay
     public Team? NextAway { get; private set; }
     /// <summary>The tournament's name, as the replay built it ("FIBA Basketball World Cup 2027", "EuroBasket 2029", …).</summary>
     public string Title { get; set; } = "";
+    /// <summary>N3b (run 327): the tournament as far as the replay got when it stopped at your next game (its draw, its groups and
+    /// every game played before; games later in the same day's order are missing). Null unless the replay stopped.</summary>
+    public WorldCupRecord? SoFar { get; private set; }
 
     public bool Involves(string home, string away) => home == Code || away == Code;
 
@@ -43,11 +46,12 @@ public sealed class CoachedPlay
         Games.FirstOrDefault(c => c.Key == Key && c.Group == round && c.Home == home && c.Away == away);
 
     /// <summary>Called by a tournament's game step for one of your games with no result: stops the replay when asked to.</summary>
-    internal void Reached(string round, string home, string away, DateOnly day, Team homeSide, Team awaySide)
+    internal void Reached(string round, string home, string away, DateOnly day, Team homeSide, Team awaySide, WorldCupRecord soFar)
     {
         if (!StopAtNext) return;
         Next = new NationalFixture(Key, round, home, away, day);
         NextHome = homeSide; NextAway = awaySide;
+        SoFar = soFar;
         throw new Stop();
     }
 

@@ -49,6 +49,7 @@ public class Run326SummerTournamentUiTests
             job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
             vm.AfterTick(); Settle(window);
             Assert.Equal("Close the summer", vm.ContinueText);
+            vm.LiveGames = false; // N3b (run 327): with Watch games on, a game day opens live (Run327TournamentLiveUiTests)
 
             for (int press = 0; press < 3; press++)
             {

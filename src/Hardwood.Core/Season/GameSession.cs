@@ -531,6 +531,8 @@ public sealed partial class GameSession
     /// <summary>Record the finished live game and close the day.</summary>
     public List<GameResult> FinishLiveDay(GameSimulator.LiveGame? live, List<GameResult> played)
     {
+        // N3b (run 327): a summer tournament game played live is the summer's step, not a season day.
+        if (live != null && FinishTournamentGame(live)) return played;
         if (live != null)
         {
             if (!live.Complete) live.Finish();

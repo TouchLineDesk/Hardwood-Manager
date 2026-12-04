@@ -95,7 +95,7 @@ public static class Tournament
                         rec.Games.Add(cg);
                         return cg;
                     }
-                    mine.Reached(round, home, away, day, teams[home], teams[away]);
+                    mine.Reached(round, home, away, day, teams[home], teams[away], rec);
                 }
                 var r = engine.Simulate(teams[home], teams[away], rules, seed);
                 hp = r.Home.Points; ap = r.Away.Points;

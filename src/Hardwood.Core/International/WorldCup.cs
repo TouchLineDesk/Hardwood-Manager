@@ -233,7 +233,7 @@ public static class WorldCup
                     rec.Games.Add(cg);
                     return cg;
                 }
-                mine.Reached(round, home, away, day, teams[home], teams[away]);
+                mine.Reached(round, home, away, day, teams[home], teams[away], rec);
             }
             var r = sim.Simulate(teams[home], teams[away], rules, seed);
             foreach (var (box, code) in new[] { (r.Home, home), (r.Away, away) })
