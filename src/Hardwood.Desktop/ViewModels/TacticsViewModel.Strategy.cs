@@ -1,0 +1,202 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>TX1: one step of a lever, drawn as a segment; pressing it sets the lever to this step.</summary>
+public sealed class LeverSegment
+{
+    public required LeverRow Row { get; init; }
+    public required int Step { get; init; }
+    /// <summary>Filled from Normal out to the lever's step, in the step's colour; the rest dimmed.</summary>
+    public Avalonia.Media.IBrush Brush => new Avalonia.Media.SolidColorBrush(Lit ? LeverRow.ColorOf(Row.Step) : Avalonia.Media.Color.FromArgb(0x38, 0x9A, 0xA4, 0xB2));
+    private bool Lit => Step == 0 ? Row.Step == 0 : Row.Step != 0 && Math.Sign(Step) == Math.Sign(Row.Step) && Math.Abs(Step) <= Math.Abs(Row.Step);
+    public string Tip => LeverSteps.Word(Step);
+    public IRelayCommand PickCommand => new RelayCommand(() => Row.Pick(Step));
+}
+
+/// <summary>TX1: one lever row (Location influence, Possession influence, Pick &amp; roll usage): name, five segments, arrow and word.</summary>
+public sealed partial class LeverRow : ObservableObject
+{
+    public required string Name { get; init; }
+    public required string Tip { get; init; }
+    /// <summary>Applies a new step to the tactic; returns false when the step can't be set (out of work, locked).</summary>
+    public required Func<int, bool> Apply { get; init; }
+    /// <summary>False until the lever's engine slice lands (location TX2, possession and pick &amp; roll TX3).</summary>
+    public bool Enabled { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Word), nameof(Arrow), nameof(WordBrush), nameof(Segments))]
+    private int _step;
+    public string Word => LeverSteps.Word(Step);
+    public string Arrow => LeverSteps.Arrow(Step);
+    public Avalonia.Media.IBrush WordBrush => new Avalonia.Media.SolidColorBrush(ColorOf(Step));
+    public IReadOnlyList<LeverSegment> Segments => Enumerable.Range(LeverSteps.Min, LeverSteps.Max - LeverSteps.Min + 1)
+        .Select(s => new LeverSegment { Row = this, Step = s }).ToList();
+
+    public void Pick(int step) { if (Enabled && Apply(step)) Step = LeverSteps.Clamp(step); }
+
+    /// <summary>Cuts are amber to red, boosts green, Normal the muted grey; the arrows and the word carry it too (H344).</summary>
+    public static Avalonia.Media.Color ColorOf(int step) => step switch
+    {
+        <= -2 => Controls.StatChip.Bad, -1 => Controls.StatChip.Warn, 0 => Controls.StatChip.Muted, _ => Controls.StatChip.Good,
+    };
+}
+
+/// <summary>TX1: one Defensive strategy read-out (Pressure, Help defence, Switching, Paint protection, 3-point risk). A meter
+/// isn't good or bad (high paint protection gives up threes), so it's drawn in the club's accent, stronger as it rises,
+/// and the word says the level.</summary>
+public sealed record DefenceMeter(string Name, double Value, string Word, string Tip, Avalonia.Media.Color Accent)
+{
+    public Avalonia.Media.IBrush Brush => new Avalonia.Media.SolidColorBrush(Value < 35 ? Controls.StatChip.Muted
+        : Avalonia.Media.Color.FromArgb((byte)(Value >= 80 ? 255 : Value >= 60 ? 210 : 160), Accent.R, Accent.G, Accent.B));
+}
+
+/// <summary>TX1: an assignment as a pickable item.</summary>
+public sealed record AssignmentChoice(DefAssignment Value)
+{
+    public string Label => DefenceProfile.AssignmentName(Value);
+    public override string ToString() => Label;
+}
+
+/// <summary>TX1: one Defensive matchup row: your starter, his assignment and the man across from him.</summary>
+public sealed partial class AssignmentRow : ObservableObject
+{
+    public required Player Player { get; init; }
+    public required TacticsViewModel Owner { get; init; }
+    public string Pos { get; init; } = "";
+    public string Defender => Player.Name;
+    public string Opponent { get; init; } = "—";
+    public static IReadOnlyList<AssignmentChoice> Choices { get; } = Enum.GetValues<DefAssignment>().Select(a => new AssignmentChoice(a)).ToList();
+    public IReadOnlyList<AssignmentChoice> Options => Choices;
+    /// <summary>The picker shows once assignments play (TX4); until then the row reads the assignment as a word.</summary>
+    public bool CanAssign => Owner.CanAssign;
+    [ObservableProperty] private AssignmentChoice? _selected;
+    partial void OnSelectedChanged(AssignmentChoice? value) { if (value != null) Owner.AssignmentChanged(this); }
+    public string Tip => Selected is { Value: DefAssignment.HeadCoach } or null ? $"{Player.Name}: not set, the head coach decides." : $"{Player.Name}: {Selected.Label.ToLower()}.";
+}
+
+public sealed partial class TacticsViewModel
+{
+    // ---- TX1 (run 329, `claude/team-overview-tactics-design.md`): the redone page's Strategy tab ----
+
+    /// <summary>TX1: the page's two tabs. Strategy is the new layout; "Roles &amp; plans" keeps run 306's rail, diagram,
+    /// squad, editors and suggested setups (#TX-c). The page first opens on Strategy; the tab then stays as you left it for the session.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStrategy), nameof(ShowRoles))]
+    private int _selectedTab;
+    public const int StrategyTab = 0, RolesTab = 1;
+    public bool ShowStrategy => SelectedTab == StrategyTab;
+    public bool ShowRoles => SelectedTab == RolesTab;
+    [RelayCommand] private void ShowStrategyTab() => SelectedTab = StrategyTab;
+    [RelayCommand] private void ShowRolesTab() => SelectedTab = RolesTab;
+
+    /// <summary>The engine slices that make each group of levers play (TX2: location; TX3: possession and pick &amp; roll;
+    /// TX4: assignments). Until then the controls show their saved value and are locked; nothing on screen promises a build.</summary>
+    public const bool LocationLive = false, PossessionLive = false, AssignmentsLive = false;
+
+    /// <summary>The top strip's switch: the assistant sets the system, scheme and star matchup before every game
+    /// (<see cref="Tactic.AssistantPlans"/>; a computer coach's <see cref="Tactic.Auto"/> reads the same).</summary>
+    public bool AssistantDecides => Tac.Auto || Tac.AssistantPlans;
+    /// <summary>The switch's own value; it writes <see cref="Tactic.AssistantPlans"/> through the existing property.</summary>
+    public bool LetAssistantDecide { get => AssistantPlans; set { if (value != AssistantPlans && Session.Employed) AssistantPlans = value; OnPropertyChanged(); NotifyStrategy(); } }
+    public bool Employed => Session.Employed;
+    public bool CanPickPlan => !AssistantDecides && Session.Employed;
+    public string AssistantStripTip => "On: before every game your assistant sets the system, scheme and star matchup from his scouting report; the system and scheme below show his plan. Your pace, roles and sliders stay yours.";
+    /// <summary>With the assistant deciding: the plan he'll play next ("Next game: Motion · 2-3 zone").</summary>
+    public string AssistantPlanLine => AssistantDecides && NextGame != null
+        ? $"Next game: {Hardwood.Core.Model.Systems.Name(PlannedSystem)} · {Hardwood.Core.Model.Systems.Name(PlannedScheme)}" : "";
+    public bool HasAssistantPlanLine => AssistantPlanLine.Length > 0;
+
+    /// <summary>The system's one-line breakdown and the scheme's profile (the full sentence in the tooltip).</summary>
+    public string SystemBreakdown => FirstSentence(SystemDescription);
+    public string SchemeProfile => FirstSentence(SchemeDescription);
+    private static string FirstSentence(string s) { int i = s.IndexOf(". ", StringComparison.Ordinal); return i > 0 ? s[..(i + 1)] : s; }
+
+    public IReadOnlyList<LeverRow> LocationRows { get; private set; } = Array.Empty<LeverRow>();
+    public IReadOnlyList<LeverRow> PossessionRows { get; private set; } = Array.Empty<LeverRow>();
+    public LeverRow? PickAndRollRow { get; private set; }
+    public IReadOnlyList<DefenceMeter> Meters { get; private set; } = Array.Empty<DefenceMeter>();
+    public IReadOnlyList<AssignmentRow> AssignmentRows { get; private set; } = Array.Empty<AssignmentRow>();
+    public bool HasAssignmentRows => AssignmentRows.Count > 0;
+    public bool CanAssign => AssignmentsLive && Session.Employed;
+    public string PossessionNote => "These shift your players' tendencies within their ratings and roles; they don't force a player into shots he can't take.";
+
+    private bool SetIfEmployed(Action set)
+    {
+        if (!Session.Employed) return false;   // H52: out of work the page shows, it doesn't change
+        set(); Session.SaveNow(); return true;
+    }
+
+    /// <summary>TX1: the Strategy tab's levers, meters and matchups, from the tactic in use.</summary>
+    private void RefreshStrategy()
+    {
+        var t = Tac;
+        bool employed = Session.Employed;
+        LocationRows = Enum.GetValues<LocationLever>().Select(l => new LeverRow
+        {
+            Name = TacticLevers.Name(l), Tip = TacticLevers.Tip(l), Step = t.Lever(l), Enabled = LocationLive && employed,
+            Apply = s => SetIfEmployed(() => Tac.SetLever(l, s)),
+        }).ToList();
+        PossessionRows = Enum.GetValues<PossessionLever>().Select(p => new LeverRow
+        {
+            Name = TacticLevers.Name(p), Tip = TacticLevers.Tip(p), Step = t.Lever(p), Enabled = PossessionLive && employed,
+            Apply = s => SetIfEmployed(() => Tac.SetLever(p, s)),
+        }).ToList();
+        PickAndRollRow = new LeverRow
+        {
+            Name = "Pick & roll usage", Tip = "How often your half-court possessions start with a ball screen.", Step = t.PickAndRollStep,
+            Enabled = PossessionLive && employed, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
+        };
+        RefreshMeters();
+
+        // Defensive matchups: your five starters as the diagram draws them, and the man across from each.
+        var next = NextGame;
+        var on = next?.Date ?? Session.Today;
+        var five = TacticSetups.StartingFive(Me, on);
+        var board = next != null ? TacticSetups.Board(Me, next.Opponent, on).ToList() : new List<PositionMatchup>();
+        var rows = new List<AssignmentRow>();
+        for (int i = 0; i < five.Count; i++)
+        {
+            var p = five[i];
+            var m = board.FirstOrDefault(b => b.Ours?.Id == p.Id);
+            var row = new AssignmentRow { Player = p, Owner = this, Pos = m?.Position.ToString() ?? p.PrimaryPosition.ToString(), Opponent = m?.Theirs?.Name ?? "—" };
+            _loadingAssignments = true;
+            row.Selected = AssignmentRow.Choices.First(c => c.Value == t.AssignmentOf(p.Id));
+            _loadingAssignments = false;
+            rows.Add(row);
+        }
+        AssignmentRows = rows;
+        NotifyStrategy();
+    }
+
+    private bool _loadingAssignments;
+
+    private void RefreshMeters()
+    {
+        var t = Tac;
+        // With the assistant deciding, the meters read the scheme he'll play.
+        var scheme = AssistantDecides && NextGame != null ? PlannedScheme : t.Scheme;
+        Meters = DefenceProfile.All.Select(m =>
+        {
+            double v = DefenceProfile.Read(m, scheme, t.DefensiveAggression, College && t.FullCourtPress);
+            return new DefenceMeter(DefenceProfile.Name(m), v, DefenceProfile.Word(v), DefenceProfile.Tip(m), Accent);
+        }).ToList();
+        OnPropertyChanged(nameof(Meters));
+    }
+
+    public void AssignmentChanged(AssignmentRow row)
+    {
+        if (_loadingAssignments || _loading || row.Selected == null || !CanAssign) return;
+        SetIfEmployed(() => Tac.SetAssignment(row.Player.Id, row.Selected.Value));
+    }
+
+    private void NotifyStrategy()
+    {
+        foreach (var n in new[] { nameof(LocationRows), nameof(PossessionRows), nameof(PickAndRollRow), nameof(Meters), nameof(AssignmentRows), nameof(HasAssignmentRows),
+                     nameof(AssistantDecides), nameof(LetAssistantDecide), nameof(CanPickPlan), nameof(AssistantPlanLine), nameof(HasAssistantPlanLine),
+                     nameof(SystemBreakdown), nameof(SchemeProfile), nameof(CanAssign), nameof(Employed) })
+            OnPropertyChanged(n);
+    }
+}

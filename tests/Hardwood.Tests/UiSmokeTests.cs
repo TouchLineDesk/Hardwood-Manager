@@ -56,7 +56,7 @@ public class UiSmokeTests
             Assert.Equal(38, session.HumanTeam.DepthChart!.MinutesTargets[rot.Rows[0].Player.Id]);
 
             // Tactics page: system, scheme, a slider, a role, the stopper, a preset and the late-game switch.
-            vm.Navigate("Tactics");
+            vm.Navigate("Tactics"); ((TacticsViewModel)vm.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab;   // TX1: run 306's page is the Roles & plans tab
             var tac = (TacticsViewModel)vm.CurrentPage!;
             window.UpdateLayout();
             tac.ThreeEmphasis = 80;

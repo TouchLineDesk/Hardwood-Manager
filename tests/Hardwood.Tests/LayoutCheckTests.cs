@@ -536,6 +536,7 @@ public class LayoutCheckTests
                 ("Squad", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Cards"; }),
                 ("Squad table", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Full table"; }), ("Rotation", v => { v.Navigate("Rotation"); ((RotationViewModel)v.CurrentPage!).View = "Cards"; }),
                 ("Rotation table", v => { v.Navigate("Rotation"); ((RotationViewModel)v.CurrentPage!).View = "Full table"; }), ("Tactics", v => v.Navigate("Tactics")),
+                ("Tactics roles", v => { v.Navigate("Tactics"); ((TacticsViewModel)v.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab; }),
                 ("Box score", v =>
                 {
                     v.Navigate("Schedule & Results");

@@ -65,7 +65,7 @@ public class Run71BugHuntTests
             Assert.Contains(window.GetVisualDescendantsOf<Avalonia.Controls.ComboBox>(), b => b.Name == "LeagueBox" && b.IsEffectivelyVisible);
 
             // H14: the stopper box is labelled as your player.
-            vm.Navigate("Tactics"); Settle();
+            vm.Navigate("Tactics"); ((TacticsViewModel)vm.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab; Settle();   // TX1: run 306's page is the Roles & plans tab
             Assert.Contains(window.GetVisualDescendantsOf<Avalonia.Controls.TextBlock>(), t => t.Text == "Your stopper on their best scorer");
             Assert.DoesNotContain(window.GetVisualDescendantsOf<Avalonia.Controls.TextBlock>(), t => t.Text == "Their best scorer");
             Snap("run71-tactics.png");

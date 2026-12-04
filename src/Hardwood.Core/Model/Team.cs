@@ -130,6 +130,33 @@ public sealed class Tactic
     public int DefensiveAggression { get; set; } = 50;
     /// <summary>0 = spread touches, 100 = run everything through the stars.</summary>
     public int StarUsage { get; set; } = 50;
+
+    /// <summary>TX1 (run 329): the tactics redo's location, possession and pick &amp; roll levers. Null = every lever
+    /// Normal (#TX-a), and then nothing is written, so an untouched team's saved tactic is what it was.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TacticLevers? Levers { get; set; }
+    /// <summary>TX1 (run 329; TX4 plays it): each defender's assignment, by player id. Missing = the head coach decides;
+    /// null when none is set (not written).</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, DefAssignment>? Assignments { get; set; }
+
+    /// <summary>TX1: one lever's step (0 when none is set).</summary>
+    public int Lever(LocationLever l) => Levers?.Get(l) ?? 0;
+    public int Lever(PossessionLever p) => Levers?.Get(p) ?? 0;
+    public int PickAndRollStep => Levers?.PickAndRoll ?? 0;
+
+    /// <summary>TX1: set a lever; back to null when every lever is Normal again.</summary>
+    public void SetLever(LocationLever l, int step) { var v = Levers ?? new TacticLevers(); v.Set(l, step); Levers = v.IsNormal ? null : v; }
+    public void SetLever(PossessionLever p, int step) { var v = Levers ?? new TacticLevers(); v.Set(p, step); Levers = v.IsNormal ? null : v; }
+    public void SetPickAndRoll(int step) { var v = Levers ?? new TacticLevers(); v.PickAndRoll = LeverSteps.Clamp(step); Levers = v.IsNormal ? null : v; }
+
+    /// <summary>TX1: a defender's assignment (<see cref="DefAssignment.HeadCoach"/> when none is set).</summary>
+    public DefAssignment AssignmentOf(int playerId) => Assignments != null && Assignments.TryGetValue(playerId, out var a) ? a : DefAssignment.HeadCoach;
+    public void SetAssignment(int playerId, DefAssignment a)
+    {
+        if (a == DefAssignment.HeadCoach) { Assignments?.Remove(playerId); if (Assignments is { Count: 0 }) Assignments = null; return; }
+        (Assignments ??= new())[playerId] = a;
+    }
 }
 
 public sealed class League

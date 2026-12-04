@@ -449,7 +449,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         }
         else BoardTitle = "Matchup board: no game scheduled";
         Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read, Session.Employed);
-        OnPropertyChanged(nameof(AdviceBrush));
+        OnPropertyChanged(nameof(AdviceBrush));        RefreshStrategy();   // TX1 (run 329)
     }
 
     /// <summary>

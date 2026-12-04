@@ -39,4 +39,10 @@ public partial class TacticsView : UserControl
         RoleFlyout = flyout;
         flyout.ShowAt(d, true);
     }
+
+    /// <summary>TX1 (run 329): pressing a lever's segment sets the lever to that step (only once its engine slice is live).</summary>
+    public void OnSegmentPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (sender is Border { DataContext: LeverSegment s }) s.Row.Pick(s.Step);
+    }
 }

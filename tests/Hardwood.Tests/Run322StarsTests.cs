@@ -81,7 +81,7 @@ public class Run322StarsTests
                 var s = GameSession.NewGame(seed, id, null);
                 vm.AttachSession(s);
                 Settle();
-                vm.Navigate("Tactics"); Settle();
+                vm.Navigate("Tactics"); ((TacticsViewModel)vm.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab; Settle();   // TX1: run 306's page is the Roles & plans tab
                 var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
                 var pick = t.Setups.Single(c => c.Recommended);
                 _out.WriteLine($"{school}: " + string.Join(" | ", t.Setups.Select(c => $"{c.Title} {c.StarsOn}{c.StarsOff} {c.PointsText}{(c.Recommended ? " PICK" : "")}{(c.HasEdge ? " " + c.EdgeText : "")}")));
