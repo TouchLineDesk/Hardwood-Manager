@@ -24,15 +24,15 @@
       <TextBlock Text="Tactics" Classes="h1" Margin="0,0,18,0" VerticalAlignment="Center"/>
       <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,4,0,0">
         <StackPanel x:Name="FitBars" Orientation="Horizontal" Spacing="18" Margin="0,2,12,2">
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation suits the offensive system (50 = an average rotation; Balanced is the baseline).">
+          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation's talent suits the offensive system, against an average rotation (50 = average; Balanced is the baseline). It doesn't look at the opponent: GAME PLAN does.">
             <Grid ColumnDefinitions="*,Auto"><TextBlock Text="OFFENCE FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding OffenceFitText}" FontSize="11" FontWeight="Bold"/></Grid>
             <ProgressBar Value="{Binding OffenceFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
           </StackPanel>
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation suits the defensive scheme (50 = an average rotation; man-to-man is the baseline).">
+          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation's talent suits the defensive scheme, against an average rotation (50 = average; man-to-man is the baseline). It doesn't look at the opponent: GAME PLAN does.">
             <Grid ColumnDefinitions="*,Auto"><TextBlock Text="DEFENCE FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding DefenceFitText}" FontSize="11" FontWeight="Bold"/></Grid>
             <ProgressBar Value="{Binding DefenceFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
           </StackPanel>
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well the players who get minutes suit their roles, weighted by minutes (100 = every one a five-star fit).">
+          <StackPanel Spacing="2" Width="118" ToolTip.Tip="{Binding RolesTip}">
             <Grid ColumnDefinitions="*,Auto"><TextBlock Text="ROLES FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding RolesFitText}" FontSize="11" FontWeight="Bold"/></Grid>
             <ProgressBar Value="{Binding RolesFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
           </StackPanel>
@@ -113,6 +113,15 @@
               <TextBlock Text="GAME PLAN" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
             </Border>
             <StackPanel Spacing="4" Margin="12,8,12,10">
+              <!-- Run 317 (H350): one instruction first, the numbers behind it in the tooltip. -->
+              <Border x:Name="PlanAdvice" IsVisible="{Binding HasAdvice}" BorderBrush="{Binding AdviceBrush}" BorderThickness="3,0,0,0" Padding="7,1,0,1" Margin="0,0,0,2"
+                      Background="Transparent" ToolTip.Tip="{Binding AdviceTip}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding AdviceText}" Foreground="{Binding AdviceBrush}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center"/>
+                  <Button x:Name="UsePick" Grid.Column="1" Classes="link" Content="› Use it" Command="{Binding UsePickCommand}" IsVisible="{Binding CanUsePick}"
+                          ToolTip.Tip="{Binding AdviceTip}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
               <ItemsControl ItemsSource="{Binding PlanWords}" ItemTemplate="{StaticResource WordRow}"/>
               <Button x:Name="ChangePlan" Classes="link" Content="› Change" Command="{Binding EditPlanCommand}" HorizontalAlignment="Left" Margin="0,2,0,0"/>
             </StackPanel>

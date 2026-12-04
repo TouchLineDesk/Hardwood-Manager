@@ -133,3 +133,52 @@ public static class TacticSetups
         return list.Select(x => x == best ? x with { Recommended = true } : x).ToList();
     }
 }
+
+/// <summary>
+/// Run 317 (H350): the GAME PLAN box's one instruction. Day one used to show green fit bars beside a red "Big disadvantage"
+/// and an assistant's pick that wasn't in use, with nothing saying which to trust. The advice compares the plan in use with
+/// the assistant's pick on the one model the cards use (<see cref="TacticSetup.Value"/>) and says one thing.
+/// </summary>
+public enum PlanAdviceKind { None, TipOff, InUse, UsePick, Holds }
+
+public sealed record PlanAdvice(PlanAdviceKind Kind, string Text, string Tip, TacticSetup? Pick)
+{
+    /// <summary>The pick must rate at least one whole card point (Value × 100, rounded) above the plan in use.</summary>
+    public const double Margin = 0.01;
+
+    private static string Weak(TacticSetup pick, MatchupRead? read) =>
+        read == null ? "" : read.Attack(pick.System) <= -MatchupRead.Notable ? "Attack" : read.Defence(pick.Scheme) <= -MatchupRead.Notable ? "Defend" : "";
+
+    public static readonly PlanAdvice Nothing = new(PlanAdviceKind.None, "", "", null);
+
+    /// <param name="setups">The cards (<see cref="TacticSetups.Suggest"/>), the assistant's pick among them.</param>
+    /// <param name="current">The plan in use rated on the same model.</param>
+    /// <param name="assistantSets">The assistant sets the system and scheme before tip-off (Auto or AssistantPlans).</param>
+    /// <param name="opp">The next opponent's short name, for the tooltip.</param>
+    /// <param name="read">The matchup read, to name a side of the pick that is still a disadvantage (optional).</param>
+    public static PlanAdvice For(IReadOnlyList<TacticSetup> setups, Tactic t, double current, bool assistantSets, string? opp, MatchupRead? read = null, bool employed = true)
+    {
+        if (opp == null || !employed) return Nothing;   // run 317 review: out of work there is nothing to press
+        var pick = setups.FirstOrDefault(x => x.Recommended);
+        if (assistantSets)
+            return new(PlanAdviceKind.TipOff, "Assistant sets it",
+                $"Before tip-off your assistant sets the system and scheme to counter {opp}: the Attack and Defend lines read his plan, not the one saved here.", pick);
+        if (pick == null) return Nothing;
+        // Run 317 review: compared and shown in whole card points, unclamped, so a switch is never offered between two
+        // plans the tooltip calls equal (a strong roster rates above 100 on the cards' clamped bars).
+        long Points(double v) => (long)Math.Round(v * 100);
+        long gap = Points(pick.Value) - Points(current);
+        string plan = $"{Systems.Name(pick.System)} · {Systems.Name(pick.Scheme)}";
+        if (pick.Matches(t))   // run 317 review: the card's IN USE rule, so the box and the badge agree
+            return new(PlanAdviceKind.InUse, "Assistant's pick ✓",
+                $"You are running the assistant's pick for {opp} ({plan})."
+                + (pick.Edge <= -MatchupRead.PlanNotable ? " The matchup is poor, but your roster's fit outweighs it: keep it."
+                   : Weak(pick, read) is { Length: > 0 } side ? $" {side} is still a disadvantage; the rest of the plan and your roster's fit outweigh it: keep it." : ""), pick);
+        if (gap >= 1)
+            return new(PlanAdviceKind.UsePick, "Use the assistant's pick",
+                $"\"{pick.Title}\" ({plan}) rates {gap} point{(gap == 1 ? "" : "s")} better than your plan against {opp} (roster fit plus the matchup, as on the cards). Press › Use it to switch.", pick);
+        return new(PlanAdviceKind.Holds, "Your plan holds up",
+            gap == 0 ? $"Your plan rates level with the assistant's pick \"{pick.Title}\" against {opp} (roster fit plus the matchup). No need to change."
+                     : $"Your plan rates {-gap} point{(gap == -1 ? "" : "s")} better than the assistant's pick \"{pick.Title}\" against {opp} (roster fit plus the matchup). No need to change.", pick);
+    }
+}
