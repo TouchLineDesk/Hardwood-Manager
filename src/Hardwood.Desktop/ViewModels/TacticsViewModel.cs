@@ -626,8 +626,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         RolesTip = "How well the players who get minutes suit their roles, weighted by minutes (100 = every one a five-star fit; a weaker player is a weaker fit in any role)."
             + (all > 0 ? $" {Math.Round(inBest / all * 100):0}% of the minutes are in each player's best role." : "");
         OffenceFit = sf * 100; DefenceFit = df * 100; RolesFit = rf * 100;
-        OffenceFitText = t.System == OffensiveSystem.Balanced ? "Base" : Pct(sf);
-        DefenceFitText = t.Scheme == DefensiveScheme.Man ? "Base" : Pct(df);
+        OffenceFitText = Pct(sf);   // H371 (run 320): a number, as the bar shows; the tooltip says Balanced is the baseline
+        DefenceFitText = Pct(df);
         RolesFitText = mins > 0 ? Pct(rf) : "—";
 
         // Positives and negatives: the fit ingredients, role misfits among players who play, the matchup edges.

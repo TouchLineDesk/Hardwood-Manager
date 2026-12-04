@@ -79,10 +79,53 @@ public sealed partial class GameSession
         }
         string text = $"You are the new head coach and general manager of {HumanTeam.TheFullName} ({HumanLeagueName}).{goal}\n\n"
             + (NextMyGame is { } next ? FirstGameSentence("", next) : "Set your rotation and tactics, then press Continue."); // review: no college summer line
-        if (Hardwood.Core.RealWorld.RealWorldData.Seasons.LastOrDefault() is { } last)
+        // H366 (run 320): below the NBA the coach's own league leads, and only the NBA's rosters are called real. H296: abroad,
+        // the NBA champions aren't his world's news; his league's clubs are real and its players made up.
+        if (MyLevel >= 2 && MyLeagueFormatShort() is { } format)
+            text += $"\n\n{format} See \"About this world\".";
+        else if (MyLevel == 0 && Hardwood.Core.RealWorld.RealWorldData.IsReal(League))
+            text += $"\n\nThe {HumanLeagueName}'s clubs are real; their players are made up. See \"About this world\".";
+        else if (Hardwood.Core.RealWorld.RealWorldData.Seasons.LastOrDefault() is { } last)
             text += $"\n\nThe reigning NBA champions are the {last.Champion} ({last.Label}). The rosters, contracts and history are real"
                 + (NbaDifferencesShort() is { } diff ? $"; the league isn't quite: {diff}. See \"About this world\"." : ": see \"About this world\".");
         return text;
+    }
+
+    /// <summary>H366 (run 320; panel: Sam): how a lower tier of the USA pyramid works, one short line each: its size and layout,
+    /// who goes up, who goes down, and what's made up. Empty in the NBA, abroad and in college.</summary>
+    public List<string> MyLeagueFormat()
+    {
+        var lines = new List<string>();
+        if (InCollege || MyLevel < 2 || HumanLeague is not { } c) return lines;
+        string top = Hardwood.Core.Names.Brand.Top;
+        bool national = UsaPyramid.IsNational(c.Key);
+        lines.Add($"Tier {MyLevel} of 5: {c.Clubs.Count} clubs" + (national ? ", two conferences of four divisions of four." : "."));
+        if (national)
+        {
+            string NameAt(int level) => level == 1 ? $"the {top}"
+                : World.Competitions.FirstOrDefault(x => UsaPyramid.IsNational(x.Key) && UsaPyramid.Level(x.Key) == level)?.Profile.Name is { } n ? $"the {n}" : $"tier {level}";
+            if (MyLevel == 2 && UsaPyramid.PlaysPromotion(World, League))
+                lines.Add($"Up: each division winner plays a best-of-three promotion playoff against the {top} club last in its division; the winner plays in the {top} next season.");
+            else lines.Add($"Up: each division winner goes up to {NameAt(MyLevel - 1)}.");
+            lines.Add(MyLevel < 5 ? $"Down: the last club in each division drops to {NameAt(MyLevel + 1)}." : "Down: nobody; this is the bottom tier.");
+        }
+        lines.Add(Hardwood.Core.RealWorld.RealWorldData.IsReal(League)
+            ? $"Its clubs and players are made up; the {top} above it is the real one."
+            : "Its clubs and players are made up.");
+        return lines;
+    }
+
+    /// <summary>The Welcome's sentence for <see cref="MyLeagueFormat"/>: "The ABA is tier 3 of 5: division winners go up, the last
+    /// in each division goes down. Its clubs and players are made up; the NBA above it is the real one.", or null.</summary>
+    public string? MyLeagueFormatShort()
+    {
+        var lines = MyLeagueFormat();
+        if (lines.Count == 0 || HumanLeague is not { } c) return null;
+        bool national = UsaPyramid.IsNational(c.Key);
+        string moves = !national ? "" : MyLevel == 2 && UsaPyramid.PlaysPromotion(World, League)
+            ? ": division winners play the promotion playoff, the last in each division goes down"
+            : MyLevel < 5 ? ": division winners go up, the last in each division goes down" : ": division winners go up; it's the bottom tier";
+        return $"The {c.Profile.Name} is tier {MyLevel} of 5{moves}. {lines[^1]}";
     }
 
     /// <summary>H268/H270 (run 318): how this game's NBA differs from the real one, one short line each, read from the world
@@ -126,15 +169,19 @@ public sealed partial class GameSession
         var text = "";
         if (Hardwood.Core.RealWorld.RealWorldData.Seasons.LastOrDefault() is { } last)
             text = $"The reigning NBA champions are the {last.Champion} ({last.Label}; Finals MVP {last.FinalsMvp}). The league's whole history, records and every franchise's titles are on the History page."
-                + $"\n\nThe rosters are the real ones: every player who had played in 2026-27 by Nov 11, 2026, rated from his numbers this season and last (checked {Hardwood.Core.RealWorld.RealPlayers.Checked}). Contracts, birthdays, heights and head coaches are real too (checked {Hardwood.Core.RealWorld.RealPlayers.RostersChecked}): this season's salary for each season left on his deal. Players on real rosters who hadn't played yet this season are rated from last season (everyone starts healthy). Careers before this season are real for the league's leading veterans (checked {Hardwood.Core.RealWorld.RealCareers.Checked}), so the records book and the NBA's records to beat start from the real past."
+                + $"\n\nThe {Hardwood.Core.Names.Brand.Top}'s rosters are the real ones: every player who had played in 2026-27 by Nov 11, 2026, rated from his numbers this season and last (checked {Hardwood.Core.RealWorld.RealPlayers.Checked}). Contracts, birthdays, heights and head coaches are real too (checked {Hardwood.Core.RealWorld.RealPlayers.RostersChecked}): this season's salary for each season left on his deal. Players on real rosters who hadn't played yet this season are rated from last season (everyone starts healthy). Careers before this season are real for the league's leading veterans (checked {Hardwood.Core.RealWorld.RealCareers.Checked}), so the records book and the NBA's records to beat start from the real past."
                 + (World.College?.IsReal == true ? $" College basketball has every Division I program in its 2026-27 conference, with its real name, colours and tournament history (checked {Hardwood.Core.RealWorld.RealColleges.Checked}); the college players and coaches are made up." : "")
                 + "\n\nThe clubs abroad carry their real names, cities and arenas; their players are made up.";
         else text = "The league, its clubs and its players are made up. The History page keeps the league's records as you play.";
         // H268/H270 (run 318): an NBA fan meets 32 clubs, divisions of four, relegation and no trades; say so on day one.
         // It goes first: it's what changes how the season is played.
         if (NbaDifferences() is { Count: > 0 } diff)
-            text = $"How this {Hardwood.Core.Names.Brand.Top} differs from the real one:\n" + string.Join("\n", diff.Select(l => "• " + l))
-                + "\nThe Standings page's key marks the playoff, third-place and relegation places.\n\n" + text;
+            text = $"How {(MyLevel >= 2 ? "the" : "this")} {Hardwood.Core.Names.Brand.Top}{(MyLevel >= 2 ? " above you" : "")} differs from the real one:\n" + string.Join("\n", diff.Select(l => "• " + l))
+                + (MyLevel >= 2 ? "" : "\nThe Standings page's key marks the playoff, third-place and relegation places.") + "\n\n" + text;
+        // H366 (run 320): a lower-tier coach reads his own league first.
+        if (MyLeagueFormat() is { Count: > 0 } own && HumanLeague is { } mine)
+            text = $"How the {mine.Profile.Name} works:\n" + string.Join("\n", own.Select(l => "• " + l))
+                + "\nThe Standings page's key marks the promotion and relegation places.\n\n" + text;
         if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Scout, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
     }
