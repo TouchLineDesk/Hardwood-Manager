@@ -199,6 +199,8 @@ public static class WorldCup
         var field = Field(ranked, ev.Where, Qualifying.ZoneOrder(s.World.International, Qualifying.WorldCupTarget(year), points));
         if (field.Count < Teams) return null; // review (run 209): the bracket needs the full 32; a smaller world has no World Cup
         var rng = new Rng(s.Seed ^ 0xF1BA_0C0B_2027_0001UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
+        // Review (run 326): a replay looking for your next game in a World Cup your nation isn't in plays nothing.
+        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
         return Play(field, ev, rng, sim ?? new GameSimulator(), mine);
     }
 
@@ -206,6 +208,7 @@ public static class WorldCup
     public static WorldCupRecord Play(List<NationalTeam> field, FibaEvent ev, Rng rng, GameSimulator sim, CoachedPlay? mine = null)
     {
         var rec = new WorldCupRecord { Year = ev.Start.Year, Host = ev.Where, Dates = ev.Dates };
+        if (field.All(t => t.Nation.Code != mine?.Code)) mine = null; // not in it: the tournament as it was
         if (mine != null) mine.Title = rec.Short;
         var teams = new Dictionary<string, Team>();
         int id = -900_000;

@@ -29,10 +29,12 @@ public sealed partial class GameSession
     public bool InSummerTournament => NationalJobState.SummerHeldOn != null;
 
     private (string Quick, CoachedPlay? Play)? _tourCache;
-    private string? _tournamentTitle;
 
-    /// <summary>The name of the summer tournament holding the summer ("World Cup 2027"), or null.</summary>
-    public string? SummerTournamentTitle => InSummerTournament ? MyTournamentNext?.Title ?? _tournamentTitle : null;
+    /// <summary>The name of the summer tournament holding the summer ("World Cup 2027"), or null. Saved: reads no replay.</summary>
+    public string? SummerTournamentTitle => InSummerTournament ? NationalJobState.SummerTitle : null;
+
+    /// <summary>Your nation's next game day while the tournament holds the summer (null once you're out). Saved: reads no replay.</summary>
+    public DateOnly? SummerNextGameDay => InSummerTournament ? NationalJobState.SummerNextDay : null;
 
     /// <summary>
     /// N3a: your nation's next game in this summer's tournament (the fixture and both sides as they'll play), or null: no national
@@ -89,12 +91,13 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         if (MyTournamentNext is not { Next: { } f } p || job.Code is not { } code) return false;
-        _tournamentTitle = p.Title;
+        job.SummerTitle = p.Title;
         string Opp(NationalFixture x, CoachedPlay q) => (x.Home == code ? q.NextAway : q.NextHome)?.FullName ?? (x.Home == code ? x.Away : x.Home);
         string Where(NationalFixture x) => x.Group.StartsWith("Group ", StringComparison.Ordinal) ? x.Group : x.Group.ToLowerInvariant();
         if (job.SummerHeldOn == null)
         {
             job.SummerHeldOn = Today;
+            job.SummerNextDay = f.Day;
             Post($"{job.Name} at the {p.Title}",
                 $"First game: {Opp(f, p)}, {f.Day:ddd, MMM d} ({Where(f)}). Your assistant coaches each game with your national Tactics, Rotation "
                 + "and captains: set them before you press Continue. Continue plays one game day at a time.", "World");
@@ -111,7 +114,9 @@ public sealed partial class GameSession
         bool won = g.Won(code);
         var box = f.Home == code ? r.Home : r.Away;
         var top = box.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenBy(l => l.Player.Id).FirstOrDefault();
-        string next = MyTournamentNext is { Next: { } n } q
+        var after = MyTournamentNext;
+        job.SummerNextDay = after?.Next?.Day;
+        string next = after is { Next: { } n } q
             ? $"Next: {Opp(n, q)}, {n.Day:ddd, MMM d} ({Where(n)})."
             : "That was your last game: the medals and the federation's verdict come when the summer ends (Continue).";
         Post($"{job.Name} {(won ? "beat" : "lost to")} {Opp(f, p)} {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}",

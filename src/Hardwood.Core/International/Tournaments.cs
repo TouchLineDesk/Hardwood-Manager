@@ -293,6 +293,8 @@ public static class Olympics
         var onDay = FibaRanking.Apply(NationalTeams.For(s, ev.Start), points)
             .Where(t => t.Rank > 0).ToDictionary(t => t.Nation.Code);
         field = field.Select(t => onDay.GetValueOrDefault(t.Nation.Code) ?? t).OrderBy(t => t.Rank).ToList();
+        // Review (run 326): a replay looking for your next game at Olympics your nation isn't in plays nothing.
+        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
         var rng = new Rng(s.Seed ^ 0xF1BA_0A7C_0000_0012UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
         var rec = Tournament.Play($"Olympic basketball tournament {year}", "Olympics", field, ev, new TournamentFormat(4, 8), rng, sim, mine)!;
         return new Result(qualifiers, rec);

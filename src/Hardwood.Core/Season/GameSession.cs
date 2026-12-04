@@ -1673,6 +1673,7 @@ public sealed partial class GameSession
                 PostSummerSignings();
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);
+                if (NationalJobState.Code != null) { NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore; }
                 if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
                 FinishSummer();
                 break;
@@ -1684,15 +1685,18 @@ public sealed partial class GameSession
         SaveNow();
     }
 
-    /// <summary>N3a (run 326): the club's level and league before the summer's end (for the promotion message after a held summer;
-    /// not saved: a summer reloaded mid-tournament reads them as they are).</summary>
+    /// <summary>N3a (run 326): the club's level and league before the summer's end (for the promotion message). After a held
+    /// summer they come from the save (<see cref="NationalCoaching.SummerLevelBefore"/>): the clubs have already moved.</summary>
     private (int Level, string League)? _summerLeagueBefore;
 
     /// <summary>The summer's end: the new season starts (after any summer tournament your nation played day by day).</summary>
     private void FinishSummer()
     {
-        var (levelBefore, leagueBefore) = _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
+        var job = NationalJobState;
+        var (levelBefore, leagueBefore) = job is { SummerLevelBefore: { } lv, SummerLeagueBefore: { } lg } ? (lv, lg)
+            : _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
         _summerLeagueBefore = null;
+        job.SummerLevelBefore = null; job.SummerLeagueBefore = null; job.SummerTitle = null; job.SummerNextDay = null;
         StartNewSeason();
         if (!Employed) CarrySummerSearch();
         // Promotion and relegation happen at the end of the summer (decision #79).

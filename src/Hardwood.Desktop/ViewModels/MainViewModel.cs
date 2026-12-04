@@ -482,7 +482,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 // N3a (run 326): with a national job in a tournament summer, the next step may be your nation's tournament.
                 OffseasonPhase.FreeAgency when s.NationalJobState.Code != null && TournamentSummer((s.NationalJobState.SummerHeldOn ?? s.Today).Year) => "Close the summer",
                 OffseasonPhase.FreeAgency => "Start new season",
-                OffseasonPhase.Complete when s.MyTournamentNext?.Next is { } f => $"Play {f.Day:MMM d}",
+                OffseasonPhase.Complete when s.SummerNextGameDay is { } day => $"Play {day:MMM d}",
                 OffseasonPhase.Complete => "Start new season",
                 _ => "Continue",
             } ?? "Continue"

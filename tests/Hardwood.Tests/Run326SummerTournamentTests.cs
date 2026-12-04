@@ -104,6 +104,7 @@ public class Run326SummerTournamentTests
             while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 1200) s.AdvanceOffseason();
             Assert.Equal(OffseasonPhase.FreeAgency, s.Offseason.Phase);
             var summer = s.Today;
+            string leagueBefore = s.HumanLeagueName;
 
             // Coach a nation in the 2027 field (the job's first offer may not be in it).
             var field = WorldCup.Play(s, 2027)!;
@@ -119,6 +120,10 @@ public class Run326SummerTournamentTests
             var open = s.Inbox[0];
             _out.WriteLine($"{open.Date}: {open.Title}\n  {open.Body}");
             Assert.Equal($"{nation.Name} at the World Cup 2027", open.Title);
+            // Review (run 326): the summer's "before" is saved (the clubs have moved by now), and so is what the top bar reads.
+            Assert.Equal(leagueBefore, job.SummerLeagueBefore);
+            Assert.Equal("World Cup 2027", s.SummerTournamentTitle);
+            Assert.NotNull(s.SummerNextGameDay);
 
             var days = new List<DateOnly>();
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -145,6 +150,9 @@ public class Run326SummerTournamentTests
                     File.Copy(path, copy);
                     back = GameSession.Load(copy);
                     Assert.True(back.InSummerTournament);
+                    Assert.Equal(leagueBefore, back.NationalJobState.SummerLeagueBefore);
+                    Assert.Equal(s.SummerTournamentTitle, back.SummerTournamentTitle);
+                    Assert.Equal(s.SummerNextGameDay, back.SummerNextGameDay);
                     Assert.Equal(s.Today, back.Today);
                     Assert.Equal(job.Games.Select(g => g with { Lines = null }), back.NationalJobState.Games.Select(g => g with { Lines = null }));
                     Assert.Equal(job.Games.SelectMany(g => g.Lines!), back.NationalJobState.Games.SelectMany(g => g.Lines!));
@@ -157,6 +165,8 @@ public class Run326SummerTournamentTests
 
             // The jump: the season starts from the summer's own day, the tournament whole with your results in it.
             Assert.False(s.InSummerTournament);
+            Assert.Null(job.SummerLeagueBefore);
+            Assert.Null(job.SummerTitle);
             Assert.DoesNotContain(s.NationalJobState.Games, g => g.Key == "WC2027");
             Assert.Equal(s.CareerYearStart(), s.Today);
             var cup = Assert.Single(s.World.International.WorldCups);
