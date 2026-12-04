@@ -61,23 +61,36 @@ public class Run319FinalWarningTests
     }
 
     [Fact]
-    public void H305_a_warned_coach_who_meets_the_target_stays_and_the_warning_lapses()
+    public void H305_a_warned_coach_on_target_stays_and_the_warning_lapses()
     {
         var (_, gl, team) = World(patience: 19);
+        // The review of PR #392: 34-28 reached the 31-win target but missed the playoffs. Short of the goal, not failed.
         var job = new JobState { Current = new Expectations { Season = 2027, Goal = SeasonGoal.Playoffs, TargetWins = 31 }, Confidence = 30, HiredSeason = 2025, WarnedSeason = 2026 };
-        var (_, body, sacked) = Board.SeasonReview(job, new Coach(), gl, team, SeasonGoal.Playoffs, 33, 29, None, new DateOnly(2028, 5, 7), 2027);
+        var (_, body, sacked) = Board.SeasonReview(job, new Coach(), gl, team, SeasonGoal.Develop, 34, 28, None, new DateOnly(2028, 5, 7), 2027);
         _out.WriteLine(body);
         Assert.False(sacked, body);
+        Assert.DoesNotContain("final warning", body);
+        Assert.DoesNotContain("Next season has to be better", body);
         Assert.Equal(2026, job.WarnedSeason);
 
         // A bad season two years after the warning is judged by the owner's patience again, not the old warning.
         job.Current = new Expectations { Season = 2028, Goal = SeasonGoal.Playoffs, TargetWins = 31 };
-        job.Confidence = 45;
+        job.Confidence = 60;
         var (_, body3, sacked3) = Board.SeasonReview(job, new Coach(), gl, team, SeasonGoal.Develop, 27, 35, None, new DateOnly(2029, 5, 7), 2028);
         _out.WriteLine(body3);
+        Assert.False(sacked3, body3);
         Assert.DoesNotContain("final warning last season", body3);
-        Assert.False(Board.WarningKept(job, 2028, false, false, true), "the warning was for 2027's review");
-        _ = sacked3;
+    }
+
+    [Fact]
+    public void H305_a_warned_coach_relegated_again_on_a_losing_record_goes()
+    {
+        var (_, gl, team) = World(patience: 19);
+        var job = new JobState { Current = new Expectations { Season = 2028, Goal = SeasonGoal.Playoffs, TargetWins = 31 }, Confidence = 60, HiredSeason = 2026, WarnedSeason = 2027, RebuildUsed = true };
+        var (_, body, sacked) = Board.SeasonReview(job, new Coach(), gl, team, SeasonGoal.Develop, 28, 34, None, new DateOnly(2029, 5, 7), 2028, relegated: true);
+        _out.WriteLine(body);
+        Assert.True(sacked, body);
+        Assert.Contains("gave you a final warning last season, and the club has gone down", body);
     }
 
     [Fact]

@@ -1112,8 +1112,10 @@ public static class Board
         // against 31 in the G League, and kept again after going down a second time, because each review only read the
         // owner's patience. The season after a warning, failing again (short of the goal and the win target on a losing
         // record, or relegated on one) ends the job, whatever the patience or a rebuild year's shield.
-        bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced,
-            failedAgain: relegated ? downAgainEarned : diff < 0 && !j.BeatTarget && !winning);
+        // The review of PR #392: failed means short of the goal, short of the win target and a losing record (a 34-28 season
+        // that reached its 31-win target was "failed" under BeatTarget's 5-win margin and the 0.58 winning share).
+        bool failed = relegated ? downAgainEarned : diff < 0 && winsVsTarget < 0 && wins < losses;
+        bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced, failedAgain: failed);
         bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
         bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
@@ -1170,7 +1172,6 @@ public static class Board
         string verdict = relegated ? TellsTheDrop(Verdict()) : Verdict();
         // H302 (run 319): a coach kept at a low confidence after a failed season is told where he stands (Eleanor Kessler's
         // relegation review at 27 said nothing about the coach's future, while the first-season twin at 20 read "final warning").
-        bool failed = relegated ? downAgainEarned : diff < 0 && !j.BeatTarget && !winning;
         if (!sacked && !firstSeason && !graced && failed && job.Confidence < FutureLine && !SaysTheFuture(verdict))
             verdict = WithFuture(verdict, job.Confidence <= FinalWarningLine);
         // H305: the warning given here is the one the next review keeps.
