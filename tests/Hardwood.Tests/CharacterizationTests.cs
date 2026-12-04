@@ -225,7 +225,9 @@ public class CharacterizationTests
         // Run 252 (H254): pairings split home and away (was B4CE642EA546E2D3, run 245).
         // Run 266 (H151): re-pinned (was 134BD393ADAFF939). Each league abroad and below the NBA is given money its players cost, so
         // the day-one banks abroad (a share of revenue) are smaller. With the banks taken out the first month is line for line the same.
-        Pin("career seed 2026, 30 days, no saves", "F598FA36DAA6B610", Session(s));
+        // Run 324 (H374): re-pinned (was F598FA36DAA6B610). Only the inbox line moved: the weekly title's record says
+        // "in the league", not "overall". With "overall" put back, the old pin holds exactly.
+        Pin("career seed 2026, 30 days, no saves", "CAC2569D71A67221", Session(s));
     }
 
     [Fact]

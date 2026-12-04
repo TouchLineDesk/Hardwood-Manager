@@ -150,6 +150,15 @@ public sealed partial class GameSession
     /// CS2 (run 126): the record the board's win target is judged on. In college that's the regular season only (no conference
     /// tournament, no March Madness: those are judged by how far the program went); elsewhere it's <see cref="MyRecord"/>.
     /// </summary>
+    /// <summary>
+    /// H318 (run 324): a club outside the NBA and college whose own league still has regular-season games to play. The session's
+    /// phase follows the NBA's calendar, so abroad it can read "postseason" with league games left (Real Madrid, Apr 13 2027:
+    /// "Finished 22-7 … missed by 3" with five to play).
+    /// </summary>
+    public bool MyLeagueGamesLeft => Employed && !InNabl && !InCollege && HumanLeague is { } c
+        && c.Season.Fixtures.Any(f => !f.Played && f.Stage == Hardwood.Core.World.CompetitionSeason.RegularSeason
+                                      && (f.HomeId == HumanTeam.Id || f.AwayId == HumanTeam.Id));
+
     public TeamRecord MyBoardRecord => InCollege ? CollegeRegularRecord(HumanTeam) : MyRecord;
 
     /// <summary>CS2: a program's regular-season record (<see cref="College.CollegeWorld.IsRegularSeason"/>).</summary>

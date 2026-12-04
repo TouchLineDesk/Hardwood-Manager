@@ -378,6 +378,12 @@ public sealed partial class GameSession
     /// <summary>A results message's title starts with one of these ("This week: 3-1 …", "Last two weeks: 5-2 …").</summary>
     public static bool IsResultsTitle(string title) => title.StartsWith("This week") || title.StartsWith("Last two weeks");
 
+    /// <summary>
+    /// H374 (run 324): what the weekly title's record counts. College's record is every game; elsewhere it's the league table,
+    /// while the week lists every competition's games (Real Madrid's "3-0 (22-7 overall)" when all games were 51-15).
+    /// </summary>
+    public string WeekRecordWhere => InCollege ? "overall" : InNabl ? "in the league" : $"in the {HumanLeagueName}";
+
     private void MaybePostResults(bool now = false)
     {
         // H109 (run 117): out of work there is no "this week" of yours (the fired career's inbox got the Pelicans' 0-3 and 0-4).
@@ -402,7 +408,7 @@ public sealed partial class GameSession
             WorldDigest.Clear();
             LastDigest = Today;
         }
-        Post($"{(twoWeeks ? "Last two weeks" : "This week")}: {w}-{l} ({MyRecord.Wins}-{MyRecord.Losses} overall)", body, "Game");
+        Post($"{(twoWeeks ? "Last two weeks" : "This week")}: {w}-{l} ({MyRecord.Wins}-{MyRecord.Losses} {WeekRecordWhere})", body, "Game");
         WeekResults.Clear();
         WeekKnocks.Clear();
         WeekRecruiting.Clear();
@@ -1265,6 +1271,8 @@ public sealed partial class GameSession
         if (InCollege) Post($"Welcome to {team.TheFullName}", CollegeHiredBody(), "Board"); // K26 (run 179)
         else
         Post($"Welcome to {team.TheFullName}", $"{team.Owner.Name} has hired you as head coach ({HumanLeagueName}). Check your rotation and tactics before the next game."
+            // H380 (run 324): a hire into a lower tier is told its format, as a new career's Welcome is (H366).
+            + (MyLevel >= 2 && MyLeagueFormatShort() is { } format ? $" {format} See \"About this world\"." : "")
             + (funded > 0 ? $" The contracts you inherit come to ${MyCommittedWages / 1e6:F1}M, so the owner has raised the wage budget by ${funded / 1e6:F1}M to cover them." : ""), "Board");
     }
 
