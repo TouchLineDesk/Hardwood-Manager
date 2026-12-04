@@ -92,6 +92,8 @@ public sealed partial class PlayerViewModel : PageViewModel
     public void TalkToHim()
     {
         var player = Player;
+        // N1b review (run 325): talks are the club's; from a profile opened on the nation's pages, go back to the club first.
+        if (Shell.NationActive) Shell.SetNationActive(false);
         Shell.Navigate("Squad");
         if (Shell.CurrentPage is SquadViewModel squad)
             squad.Selected = squad.Players.FirstOrDefault(r => r.Player == player) ?? squad.Selected;

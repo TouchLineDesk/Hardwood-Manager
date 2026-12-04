@@ -73,7 +73,7 @@ public sealed partial class RotationViewModel : PageViewModel
         "The game follows these targets and adjusts for fatigue and foul trouble.",
         "\"Suggest rotation\" fills it from the best healthy players.",
         "Chose \"Keep automatic\" on Home? Your assistant picks before every game until you change something here.",
-        "The minutes should add up to 240; the total under the table turns green when they do.",
+        "The minutes should add up to 240 (200 for your national team: FIBA games are 40 minutes); the total under the table turns green when they do.",
     };
 
     public override string Title => "Rotation";
@@ -81,6 +81,14 @@ public sealed partial class RotationViewModel : PageViewModel
     public bool ForNation => !ReferenceEquals(Shell.ActiveTeam, Session.HumanTeam);
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
+    /// <summary>N1b (run 325): a FIBA game is 40 minutes, so the national team's minutes are shown out of 200. The chart keeps the
+    /// engine's 48-minute scale (it scales the targets by the rules' length), so a change is stored back at 240.</summary>
+    public double MinuteScale => ForNation ? FibaTotal / 240.0 : 1;
+    /// <summary>N1b: the minutes the five spots share in a game on this page: 200 for the national team, 240 for a club.</summary>
+    public double GameTotal => ForNation ? FibaTotal : 240;
+    public const double FibaTotal = 200;
+    /// <summary>N1b: the chart's own minutes as loaded, so a row nobody touched is stored back exactly (viewing never rounds a saved plan).</summary>
+    private Dictionary<int, double> _loadedMinutes = new();
     public ObservableCollection<RotationRow> Rows { get; } = new();
     public ObservableCollection<StarterSlot> Starters { get; } = new();
     [ObservableProperty] private string _totalText = "";
@@ -143,6 +151,7 @@ public sealed partial class RotationViewModel : PageViewModel
         _chart = chart;
         if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
+        _loadedMinutes = new Dictionary<int, double>(chart.MinutesTargets);
         Rows.Clear();
         foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall))
         {
@@ -152,7 +161,7 @@ public sealed partial class RotationViewModel : PageViewModel
                 Player = p, Owner = this, Healthy = healthy, Team = team,
                 Health = p.OutShort(Session.Today),
                 IsStarter = chart.Starters.Contains(p.Id),
-                Minutes = chart.MinutesTargets.GetValueOrDefault(p.Id),
+                Minutes = Shown(chart.MinutesTargets.GetValueOrDefault(p.Id)),
             });
         }
 
@@ -307,30 +316,30 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         if (_loading || !Session.Employed) return;
         var chart = EditChart();
-        chart.MinutesTargets = Rows.Where(r => r.Minutes > 0).ToDictionary(r => r.Player.Id, r => r.Minutes);
+        chart.MinutesTargets = Rows.Where(r => r.Minutes > 0).ToDictionary(r => r.Player.Id, Stored);
         // H143 (run 228): only fit players count. Two injured starters with 34 and 30 minutes read "240 of 240" in green,
         // though the engine plays neither; their minutes are named apart and the total says what will really happen.
         var fit = Rows.Where(r => r.Healthy).ToList();
         double total = fit.Sum(r => r.Minutes);
         double hurt = Rows.Where(r => !r.Healthy).Sum(r => r.Minutes);
-        TotalOk = Math.Abs(total - 240) <= 3;
+        TotalOk = Math.Abs(total - GameTotal) <= 3;
         double starters = fit.Where(r => r.IsStarter).Sum(r => r.Minutes);
         ShareText = total > 0 ? $"Starters {starters:0} min ({starters / total * 100:0}%) · bench {total - starters:0} min · {fit.Count(r => r.Minutes > 0)} players in the rotation" : "";
-        TotalText = TotalLine(total, hurt);
+        TotalText = TotalLine(total, hurt, GameTotal);
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();
-        var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < 20).Select(r => r.Player.LastName).ToList();
+        var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
         if (hurtStarters.Count > 0) Status = $"Injured starters: {string.Join(", ", hurtStarters)}. Pick fit players to start, or the engine starts someone else.";
-        else if (starterNoMinutes.Count > 0) Status = $"Starters with under 20 minutes: {string.Join(", ", starterNoMinutes)}";
+        else if (starterNoMinutes.Count > 0) Status = $"Starters with under {Math.Round(20 * MinuteScale):0} minutes: {string.Join(", ", starterNoMinutes)}";
         else if (fit.Count(r => r.Minutes > 0) < 8) Status = "Give at least eight fit players minutes.";
         else Status = "";
         Session.SaveNow();
     }
 
     /// <summary>"238 of 240 minutes", the fit players' total; the minutes set for injured players are named apart.</summary>
-    public static string TotalLine(double fitTotal, double injuredMinutes)
+    public static string TotalLine(double fitTotal, double injuredMinutes, double gameTotal = 240)
     {
-        bool ok = Math.Abs(fitTotal - 240) <= 3;
-        return $"{fitTotal:0} of 240 minutes" + (ok ? "" : fitTotal > 240 ? " (over; the engine scales everyone down)" : " (under; the engine scales everyone up)")
+        bool ok = Math.Abs(fitTotal - gameTotal) <= 3;
+        return $"{fitTotal:0} of {gameTotal:0} minutes" + (ok ? "" : fitTotal > gameTotal ? " (over; the engine scales everyone down)" : " (under; the engine scales everyone up)")
             + (injuredMinutes > 0 ? $" · {injuredMinutes:0} more set for injured players, who won't play" : "");
     }
 
@@ -348,6 +357,15 @@ public sealed partial class RotationViewModel : PageViewModel
             Status = same ? "Already the assistant's rotation: the same starters and minutes. Nothing changed."
                 : "The assistant's rotation is in: his starters and minutes.";
     }
+
+    /// <summary>N1b: a stored (48-minute scale) target as this page shows it: whole minutes of a FIBA game for the nation.</summary>
+    private double Shown(double stored) => ForNation ? Math.Round(stored * MinuteScale) : stored;
+
+    /// <summary>N1b: a row's minutes back on the chart's scale; a row still showing what was loaded keeps its exact value.</summary>
+    private double Stored(RotationRow r) =>
+        !ForNation ? r.Minutes
+        : _loadedMinutes.TryGetValue(r.Player.Id, out var v) && Shown(v) == r.Minutes ? v
+        : r.Minutes / MinuteScale;
 
     private static string ChartKey(DepthChart? c) => c == null ? "" :
         string.Join(",", c.Starters) + "|" + string.Join(",", c.MinutesTargets.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{Math.Round(kv.Value)}"));

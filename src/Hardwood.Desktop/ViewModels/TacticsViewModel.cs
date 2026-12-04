@@ -333,8 +333,9 @@ public sealed partial class TacticsViewModel : PageViewModel
     public bool ForNation => !ReferenceEquals(Me, Session.HumanTeam);
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Me.Abbreviation : "";
-    /// <summary>N1: the club's next game; none for the national team yet (its games come in N3, so the matchup parts stay empty).</summary>
-    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? null : Session.NextMyGame;
+    /// <summary>N1: the club's next game, or (N1b, run 325) the nation's next qualifier, so the matchup parts read it too.
+    /// Summer tournament games come with N3.</summary>
+    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? Session.MyNationalNextGame : Session.NextMyGame;
 
     // The overhaul (Danny, #475, D60 A): the play diagram, suggested setups, gauges and the matchup board.
     public ObservableCollection<SetupCard> Setups { get; } = new();
@@ -519,7 +520,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             var best = Roles.Best(p);
             var row = new RoleRow
             {
-                Player = p, Owner = this, Choices = choices, Minutes = chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0,
+                Player = p, Owner = this, Choices = choices, Minutes = (chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0) * (ForNation ? RotationViewModel.FibaTotal / 240 : 1), // N1b: a FIBA game's minutes
                 Best = $"{Roles.Info(best).Name} {StarText(Roles.Stars(p, best))}",
             };
             row.Selected = choices.First(c => c.Role == current);
@@ -552,7 +553,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             OpponentHeadline = $"Next: {next.Versus(opp.FullName)}, {next.Date:MMM d}" + (next.Competition != Session.League.Name ? $" ({next.Competition})" : "");
             ScoutingReport = CoachAi.ScoutingReport(team, opp, next.Date, College);
         }
-        else { OpponentHeadline = "No game scheduled"; ScoutingReport = ""; }
+        else { OpponentHeadline = ForNation ? "No qualifier to play: the next window's games aren't drawn yet" : "No game scheduled"; ScoutingReport = ""; }
 
         _loading = false;
         UpdateFitSummary();

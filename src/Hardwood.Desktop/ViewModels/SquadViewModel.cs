@@ -61,6 +61,27 @@ public sealed class FactorRow
     public double BarWidth { get; init; }
 }
 
+/// <summary>N1b (run 325): one of your national team's twelve on the Squad page: who, where he plays his club basketball, and
+/// whether he captains the side.</summary>
+public sealed class NationalSquadRow
+{
+    public required Player Player { get; init; }
+    public required string Club { get; init; }
+    public required int Age { get; init; }
+    public bool Captain { get; init; }
+    public bool Starter { get; init; }
+    public string? Blocked { get; init; }
+    public IRelayCommand? Toggle { get; init; }
+    public string Name => Player.Name;
+    public string ShortName => Player.FirstName.Length > 0 ? $"{Player.FirstName[0]}. {Player.LastName}" : Player.LastName;
+    public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
+    public string Ovr => Player.Overall.ToString("0.0");
+    public string Role => Starter ? "Starter" : "Bench";
+    public bool CanToggle => Blocked == null;
+    public string CaptainLabel => Captain ? "C" : "+C";
+    public string CaptainTip => Blocked ?? (Captain ? $"Captain: press to take it from {Player.LastName}" : $"Make {Player.LastName} a captain (leadership {Player.Attributes[Attr.Leadership]}/20)");
+}
+
 /// <summary>
 /// Squad dynamics (decision #64): team chemistry and what drives it, every player's mood and why, and one-on-one
 /// talks: praise, criticism, promises of minutes, roles, and handling trade requests.
@@ -69,6 +90,49 @@ public sealed partial class SquadViewModel : PageViewModel
 {
     public override string Title => "Squad";
     public SquadViewModel(MainViewModel shell) : base(shell) { }
+
+    // N1b (run 325): with the top bar's switch on the nation, the page shows your national team's twelve instead of the club's
+    // dressing room: where each plays, his role in your rotation, and the captaincy. Moods and talks stay with the club.
+    /// <summary>N1b: the page is showing your national team.</summary>
+    public bool ForNation => !ReferenceEquals(Shell.ActiveTeam, Session.HumanTeam);
+    public bool ForClub => !ForNation;
+    public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
+    public ObservableCollection<NationalSquadRow> NationRows { get; } = new();
+    [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _nationChips = new();
+    [ObservableProperty] private string _nationReply = "";
+
+    private void RefreshNation()
+    {
+        var side = Shell.ActiveTeam;
+        var picks = Session.MyNation?.Squad.ToDictionary(x => x.Player.Id) ?? new();
+        var chart = side.DepthChart ?? RotationViewModel.Suggest(side); // review: the same suggestion the Rotation page shows
+        NationRows.Clear();
+        foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
+        {
+            var pick = picks.GetValueOrDefault(p.Id);
+            var who = p;
+            var why = Session.NationalCaptaincyBlocked(p);
+            NationRows.Add(new NationalSquadRow
+            {
+                Player = p,
+                Club = pick?.Club?.FullName ?? "Free agent",
+                Age = p.Age(Session.Today),
+                Captain = side.CaptainIds.Contains(p.Id),
+                Starter = chart.Starters.Contains(p.Id),
+                Blocked = why,
+                Toggle = new RelayCommand(() => { NationReply = Session.ToggleNationalCaptain(who); Refresh(); }, () => why == null),
+            });
+        }
+        int captains = NationRows.Count(r => r.Captain);
+        var next = Session.MyNationalNextGame;
+        NationChips = new List<Hardwood.Desktop.Controls.Chip>
+        {
+            new("Players", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "the federation's twelve", side.Roster.Count >= 12 ? "good" : "warn"),
+            new("Avg OVR", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.Overall).ToString("0.0"), "the twelve", ""),
+            new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : ""),
+            new("Next", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info"),
+        };
+    }
 
     [ObservableProperty] private string _chemistryHeadline = "";
     public const double FactorBarMax = 90;
@@ -131,6 +195,8 @@ public sealed partial class SquadViewModel : PageViewModel
 
     public override void Refresh()
     {
+        OnPropertyChanged(nameof(ForNation)); OnPropertyChanged(nameof(ForClub)); OnPropertyChanged(nameof(TeamPill));
+        if (ForNation) { RefreshNation(); return; }
         var team = Session.HumanTeam;
         string label = team.Chemistry >= 75 ? "excellent" : team.Chemistry >= 62 ? "good" : team.Chemistry >= 48 ? "average" : "poor";
         ChemistryHeadline = $"Team chemistry: {label} ({team.Chemistry:0}/100)";
