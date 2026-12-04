@@ -813,10 +813,10 @@ public static class Board
             return ("You have been sacked", $"{team.Owner.Name} has run out of patience. With the team {wins}-{losses} against a target of {e.TargetWins} wins, you have been relieved of your duties.", true);
         int level = job.Confidence < 20 ? 2 : job.Confidence < 35 ? 1 : 0;
         // H375 (run 324): no "unhappy with how the season is going (5-0)": a team at .500 or better on pace for its target
-        // isn't warned however low confidence starts (a final warning's season opens at 21). The level isn't raised, so a
-        // later slide still warns.
+        // isn't told the owner is unhappy (a final warning's season opens at 21). The level isn't raised, so a later slide
+        // still warns; below 20 ("under threat") the warning stands, since the sacking line can be reached (review).
         bool onTrack = wins >= losses && (e.TargetWins - projected) * 82 / full <= CloseWins;
-        if (level > job.WarningLevel && !onTrack)
+        if (level > job.WarningLevel && !(onTrack && level == 1))
         {
             job.WarningLevel = level;
             return level == 2

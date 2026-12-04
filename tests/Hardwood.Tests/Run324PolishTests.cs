@@ -41,7 +41,9 @@ public class Run324PolishTests
         for (int i = 0; i < 40 && !abroad.Inbox.Any(m => m.Title.StartsWith("This week:")); i++) abroad.AdvanceDay();
         var title = abroad.Inbox.FirstOrDefault(m => m.Title.StartsWith("This week:"))?.Title;
         _out.WriteLine(title ?? "(no weekly results yet)");
-        if (title != null) { Assert.Contains($" in the {abroad.HumanLeagueName})", title); Assert.DoesNotContain("overall", title); }
+        Assert.NotNull(title);
+        Assert.Contains($" in the {abroad.HumanLeagueName})", title);
+        Assert.DoesNotContain("overall", title);
     }
 
     [Fact]
@@ -76,6 +78,12 @@ public class Run324PolishTests
         Assert.Null(title);
         Assert.False(sacked);
         Assert.Equal(0, job.WarningLevel);
+
+        // Below 20 the "under threat" warning stands even on track: the sacking line can be reached (review).
+        var low = new JobState { Current = Board.SetExpectations(league, team, 2027), HiredOn = new DateOnly(2025, 10, 1), HiredSeason = 2025, Confidence = 5 };
+        var (t3, _, _) = Board.Weekly(low, league, team, 5, 0, stats, day);
+        _out.WriteLine($"5-0 at {low.Confidence:0}: {t3}");
+        Assert.Equal("Your job is under threat", t3);
 
         // A later slide still warns.
         var slid = new JobState { Current = Board.SetExpectations(league, team, 2027), HiredOn = new DateOnly(2025, 10, 1), HiredSeason = 2025, Confidence = 21 };
