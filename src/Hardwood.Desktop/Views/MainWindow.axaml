@@ -30,6 +30,14 @@
               <!-- K33 (run 186): a long stage ("ACC · March Madness · Round of 64") trims instead of pushing the bar onto two rows. -->
               <TextBlock Text="{Binding PhaseText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PhaseText}"/>
             </StackPanel>
+            <!-- N1 (run 323): club or country, only while you hold a national job: the nation's flag, lit while Tactics and
+                 Rotation show the national team; press it to flip (its tooltip says which). The pages show the code beside
+                 their title. A flag alone keeps a national coach's bar on one row at 1280 px, 100% and 130%. -->
+            <StackPanel x:Name="NationSwitch" Orientation="Horizontal" VerticalAlignment="Center" Margin="-8,0,-8,0" IsVisible="{Binding HasNation}">
+              <Button x:Name="NationButton" Classes="filter" Classes.on="{Binding NationActive}" Command="{Binding ToggleNationCommand}" Padding="6,4" VerticalAlignment="Center" ToolTip.Tip="{Binding NationTip}">
+                <c:FlagMark Nation="{Binding NationCode}" Width="22" Height="15" VerticalAlignment="Center"/>
+              </Button>
+            </StackPanel>
             <StackPanel>
               <TextBlock Text="{Binding RecordText}" FontWeight="SemiBold" FontSize="14"/>
               <TextBlock Text="{Binding NextGameText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NextGameText}"/>

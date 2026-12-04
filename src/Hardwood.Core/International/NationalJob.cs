@@ -32,6 +32,9 @@ public sealed class NationalCoaching
     public double ReputationEarned { get; set; }
     /// <summary>I6b: the federation's verdicts, newest last ("2027 World Cup: out in the quarter-finals, seeded 6th · satisfied").</summary>
     public List<string> Verdicts { get; set; } = new();
+    /// <summary>N1 (run 323): your national team's own tactic, rotation and captains, used in every game it plays. Null until you
+    /// first open it (older saves too): the federation's default, as before.</summary>
+    public NationalSetup? Setup { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 

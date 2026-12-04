@@ -31,6 +31,20 @@ public sealed class NationalTeam
     public string Name => Nation.Name;
     /// <summary>I6a (run 214): the twelve is the human coach's, not the federation's.</summary>
     public bool CoachPicked { get; init; }
+    /// <summary>N1 (run 323): your saved tactic and rotation when this is the nation you coach; null for every other nation.</summary>
+    public NationalSetup? Setup { get; set; }
+
+    /// <summary>N1: the side that takes the floor for one game: the twelve, the code on the scoreboard, and your setup when
+    /// this is your nation. Every national game builds its sides here.</summary>
+    public Team Side(int id, string? primary = null, string? secondary = null)
+    {
+        var t = new Team { Id = id, City = Name, Name = "", Abbreviation = Nation.Code, Division = "FIBA" };
+        if (primary != null) t.PrimaryColor = primary;
+        if (secondary != null) t.SecondaryColor = secondary;
+        foreach (var x in Squad) t.Roster.Add(x.Player);
+        NationalSetup.Dress(t, Setup);
+        return t;
+    }
 }
 
 /// <summary>
@@ -140,7 +154,17 @@ public static class NationalTeams
         if (s.World.College?.Programs is { } programs)
             foreach (var t in programs) foreach (var p in t.Roster) if (seen.Add(p.Id)) entries.Add((p, t, true));
         foreach (var p in s.League.FreeAgents) if (seen.Add(p.Id)) entries.Add((p, null, false));
-        return Build(entries, s.Today, s.World.International.Coaching?.Overrides);
+        return Mark(s, Build(entries, s.Today, s.World.International.Coaching?.Overrides));
+    }
+
+    /// <summary>N1 (run 323): give the nation you coach your saved setup (read through the session, so edits on the national
+    /// side's pages count).</summary>
+    private static IReadOnlyList<NationalTeam> Mark(GameSession s, IReadOnlyList<NationalTeam> teams)
+    {
+        if (s.World.International.Coaching is not { Code: { } code }) return teams;
+        var setup = s.NationalSetupNow;
+        foreach (var t in teams) if (t.Nation.Code == code) t.Setup = setup;
+        return teams;
     }
 
     /// <summary>The teams as they stand on <paramref name="day"/> (players available that day), with your own twelve where you
@@ -150,7 +174,7 @@ public static class NationalTeams
     public static IReadOnlyList<NationalTeam> For(GameSession s, DateOnly day, bool window = false)
     {
         var picks = s.World.International.Coaching?.Overrides;
-        var full = Build(WorldCup.Entries(s, day), day, picks);
+        var full = Mark(s, Build(WorldCup.Entries(s, day), day, picks));
         if (!window) return full;
         // Review (run 216): a nation with fewer than twelve released players isn't dropped from the window (its games would
         // otherwise be played at full NBA strength): its NBA players are released to make up the twelve, best first.
@@ -158,7 +182,7 @@ public static class NationalTeams
         var list = new List<NationalTeam>();
         foreach (var t in full)
         {
-            if (released.TryGetValue(t.Nation.Code, out var r)) { r.Rank = t.Rank; r.ZoneRank = t.ZoneRank; list.Add(r); continue; }
+            if (released.TryGetValue(t.Nation.Code, out var r)) { r.Setup = t.Setup; r.Rank = t.Rank; r.ZoneRank = t.ZoneRank; list.Add(r); continue; }
             var free = t.Pool.Where(x => !HeldForWindows(s, x.Club)).ToList();
             var held = t.Pool.Where(x => HeldForWindows(s, x.Club)).Take(Math.Max(0, SquadSize - free.Count) + MinGuards + MinBigs).ToList();
             var order = free.Concat(held).ToList();
@@ -166,7 +190,7 @@ public static class NationalTeams
             var squad = chosen ? Chosen(order, picks![t.Nation.Code]) : PickTwelve(order);
             list.Add(new NationalTeam { Nation = t.Nation, Pool = order, Squad = squad, Strength = StrengthOf(squad), CoachPicked = chosen, Rank = t.Rank, ZoneRank = t.ZoneRank });
         }
-        return list;
+        return Mark(s, list);
     }
 
     /// <summary>K42 (run 216): a player's club keeps him for the qualifying windows (an NBA club).</summary>

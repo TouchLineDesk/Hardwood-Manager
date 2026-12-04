@@ -210,9 +210,7 @@ public static class WorldCup
         foreach (var n in field)
         {
             rec.Teams.Add(new CupTeam(n.Nation.Code, n.Name, NationalTeams.ZoneName(n.Nation.Zone), n.Strength, n.Rank, n.Squad.Select(x => x.Player.Id).ToList()));
-            var t = new Team { Id = id--, City = n.Name, Name = "", Abbreviation = n.Nation.Code, Division = "FIBA" };
-            foreach (var x in n.Squad) t.Roster.Add(x.Player);
-            teams[n.Nation.Code] = t;
+            teams[n.Nation.Code] = n.Side(id--); // N1 (run 323): your nation plays with your setup
         }
         var rules = Rules.FibaNational; // H219 (run 212): national-team scoring
         var lines = new Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)>();
