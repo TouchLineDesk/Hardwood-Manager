@@ -133,7 +133,10 @@ public sealed partial class LiveGameViewModel
         BarAwayScore = _live.AwayScore; BarHomeScore = _live.HomeScore;
         BarClock = BugClock; BarPeriod = BugPeriod;
         var cupNight = CollegeGameNow ? null : Session.CupGroupNight(HomeTeam, AwayTeam, Session.Today);
-        Commentary = $"Welcome to {HomeTeam.City}: {Nick(AwayTeam)} at {Nick(HomeTeam)}." +
+        // N3b (run 327): a summer tournament game is at a neutral site: the tournament, not the home side's country.
+        Commentary = (Session.LiveTournamentTitle is { } tour && Session.LiveNational is { } tf
+                ? $"Welcome to the {tour}: {Nick(AwayTeam)} v {Nick(HomeTeam)}, {tf.Group}."
+                : $"Welcome to {HomeTeam.City}: {Nick(AwayTeam)} at {Nick(HomeTeam)}.") +
             (cupNight != null ? $" {Hardwood.Core.Season.NbaCup.Name} night: {cupNight.Group.Name}, {Hardwood.Core.Season.GameSession.CupNightWords(cupNight)}." : "") +
             " Press Play for the tip.";
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
@@ -154,6 +157,10 @@ public sealed partial class LiveGameViewModel
     public static Hardwood.Core.College.ArenaDress DressFor(Hardwood.Core.Season.GameSession s, Team home, Team away, Hardwood.Core.College.CollegeGame? game)
     {
         // I6b (run 215): your nation's qualifier: the FIBA event floor, both nations' fans.
+        // N3b (run 327): a summer tournament game: the tournament's name on the floor (a neutral site).
+        if (s.LiveNational is { } tn && s.LiveTournamentTitle is { } tt)
+            return Hardwood.Core.College.ArenaDress.ForPro(home, away, "FIBA", cup: tt)
+                with { Sideline = $"{tt.ToUpperInvariant()} · {tn.Group.ToUpperInvariant()}" };
         if (s.LiveNational is { } nat)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, "FIBA", cup: "FIBA Qualifiers")
                 with { Sideline = $"{home.City.ToUpperInvariant()} · {nat.Group.ToUpperInvariant()}" };

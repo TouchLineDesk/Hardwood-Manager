@@ -102,6 +102,35 @@ public sealed class FibaEventRow
     public bool Major => Event.Kind is FibaEventKind.WorldCup or FibaEventKind.Olympics;
 }
 
+/// <summary>N3b (run 327): one row of your group's table in the summer tournament card.</summary>
+public sealed class SummerTableRow
+{
+    public int Pos { get; init; }
+    public string Code { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Record { get; init; } = "";
+    public string Diff { get; init; } = "";
+    public bool Mine { get; init; }
+    public Avalonia.Media.FontWeight Weight => Mine ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
+}
+
+/// <summary>N3b (run 327): one of your nation's games in the summer tournament card ("W 85-77" with the opponent's flag).</summary>
+public sealed class SummerResultRow
+{
+    public string Code { get; init; } = "";
+    public string Opponent { get; init; } = "";
+    public string Score { get; init; } = "";
+    public string Day { get; init; } = "";
+    public string Round { get; init; } = "";
+    public bool Won { get; init; }
+    public bool Live { get; init; }
+    public string Letter => Won ? "W" : "L";
+    private static readonly Avalonia.Media.IBrush WinBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2E9E5B")),
+        LossBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C8463D"));
+    public Avalonia.Media.IBrush LetterBrush => Won ? WinBrush : LossBrush;
+    public string Tip => $"{Day} · {Round} · {(Won ? "won" : "lost")} {Score} v {Opponent}" + (Live ? " · you coached it live" : " · your assistant coached it");
+}
+
 /// <summary>
 /// International plan I1 (run 207): national teams picked from the whole world and ranked, the selected nation's twelve, and the
 /// FIBA calendar. Read-only: <see cref="NationalTeams.Build(GameSession)"/> draws nothing and writes nothing.
@@ -123,6 +152,15 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private string? _jobCode;
     [ObservableProperty] private string _squadNote = "";
     [ObservableProperty] private string _yours = "";
+
+    // N3b (run 327): your nation's summer tournament while it holds the summer.
+    [ObservableProperty] private bool _hasSummer;
+    [ObservableProperty] private string _summerTitle = "";
+    [ObservableProperty] private string _summerGroup = "";
+    [ObservableProperty] private string _summerNext = "";
+    [ObservableProperty] private string? _summerNextCode;
+    public ObservableCollection<SummerTableRow> SummerTable { get; } = new();
+    public ObservableCollection<SummerResultRow> SummerResults { get; } = new();
 
     // I2 (run 209): the latest World Cup played, read from the saved history.
     [ObservableProperty] private bool _hasCup;
@@ -184,6 +222,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             : $"In a national twelve: " + string.Join(", ", picked.Select(z => $"{z.x.Player.Name} ({z.t.Nation.Code})")) + ".";
 
         FillJob();
+        FillSummer();
 
         Calendar.Clear();
         foreach (var e in FibaCalendar.From(s.Today, 3)) Calendar.Add(new FibaEventRow { Event = e });
@@ -198,6 +237,34 @@ public sealed partial class InternationalViewModel : PageViewModel
                    ?? Nations.FirstOrDefault(n => n.Name == keep)
                    ?? Nations.FirstOrDefault(n => n.Code == s.NationalJobState.Code)
                    ?? Nations.FirstOrDefault(n => n.Mine) ?? Nations.FirstOrDefault();
+    }
+
+    /// <summary>N3b (run 327): your group's table, your results and the next game, while your nation's tournament holds the summer.</summary>
+    private void FillSummer()
+    {
+        var s = Session;
+        SummerTable.Clear(); SummerResults.Clear();
+        var card = s.MySummerTournament;
+        HasSummer = card != null;
+        if (card == null) { SummerTitle = SummerGroup = SummerNext = ""; SummerNextCode = null; return; }
+        string code = s.NationalJobState.Code ?? "";
+        string NameOf(string c) => _teams.FirstOrDefault(t => t.Nation.Code == c)?.Name ?? c;
+        SummerTitle = $"{card.Title} · {s.NationalJobState.Name}";
+        SummerGroup = card.Group;
+        int i = 0;
+        foreach (var r in card.Table)
+            SummerTable.Add(new SummerTableRow { Pos = ++i, Code = r.Code, Name = r.Name, Record = $"{r.Won}-{r.Lost}", Diff = r.Diff > 0 ? $"+{r.Diff}" : r.Diff.ToString(), Mine = r.Mine });
+        foreach (var g in card.Results)
+        {
+            string opp = g.Home == code ? g.Away : g.Home;
+            int us = g.Home == code ? g.HomePts : g.AwayPts, them = g.Home == code ? g.AwayPts : g.HomePts;
+            SummerResults.Add(new SummerResultRow
+            {
+                Code = opp, Opponent = NameOf(opp), Score = $"{us}-{them}", Day = g.Day.ToString("MMM d"), Round = g.Group, Won = g.Won(code), Live = g.Live,
+            });
+        }
+        SummerNextCode = card.Next is { } n ? (n.Home == code ? n.Away : n.Home) : null;
+        SummerNext = card.Next is { } f ? $"Next: {card.NextOpponent} · {f.Day:ddd, MMM d} · {f.Group}" : "No game left: the medals come at the summer's end";
     }
 
     /// <summary>I6a (run 214): the job panel: the nation you coach (and the Resign and Reset buttons), the open offers, or who

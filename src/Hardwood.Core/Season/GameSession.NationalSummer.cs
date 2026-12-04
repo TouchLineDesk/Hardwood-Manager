@@ -1,3 +1,4 @@
+using Hardwood.Core.Engine;
 using Hardwood.Core.International;
 using Hardwood.Core.Model;
 
@@ -90,26 +91,42 @@ public sealed partial class GameSession
     private bool TournamentStep()
     {
         var job = NationalJobState;
-        if (MyTournamentNext is not { Next: { } f } p || job.Code is not { } code) return false;
+        if (MyTournamentNext is not { Next: { } f } p || job.Code is null) return false;
         job.SummerTitle = p.Title;
-        string Opp(NationalFixture x, CoachedPlay q) => (x.Home == code ? q.NextAway : q.NextHome)?.FullName ?? (x.Home == code ? x.Away : x.Home);
-        string Where(NationalFixture x) => x.Group.StartsWith("Group ", StringComparison.Ordinal) ? x.Group : x.Group.ToLowerInvariant();
         if (job.SummerHeldOn == null)
         {
             job.SummerHeldOn = Today;
             job.SummerNextDay = f.Day;
             Post($"{job.Name} at the {p.Title}",
-                $"First game: {Opp(f, p)}, {f.Day:ddd, MMM d} ({Where(f)}). Your assistant coaches each game with your national Tactics, Rotation "
-                + "and captains: set them before you press Continue. Continue plays one game day at a time.", "World");
+                $"First game: {TournamentOpponent(f, p)}, {f.Day:ddd, MMM d} ({TournamentWhere(f)}). Continue plays one game day at a time: with "
+                + "Watch games on you coach it live; off, your assistant does, with your national Tactics, Rotation and captains.", "World");
             return true;
         }
         if (f.Day > Today) Today = f.Day;
         var r = _sim.Simulate(p.NextHome!, p.NextAway!, Rules.FibaNational, NationalGames.GameSeed(Seed, f), keepLog: true);
+        RecordTournamentGame(p, f, r, live: false);
+        return true;
+    }
+
+    private string TournamentOpponent(NationalFixture x, CoachedPlay q)
+    {
+        string code = NationalJobState.Code ?? "";
+        return (x.Home == code ? q.NextAway : q.NextHome)?.FullName ?? (x.Home == code ? x.Away : x.Home);
+    }
+
+    private static string TournamentWhere(NationalFixture x) =>
+        x.Group.StartsWith("Group ", StringComparison.Ordinal) ? x.Group : x.Group.ToLowerInvariant();
+
+    /// <summary>N3a/N3b: keep one of your tournament games (its score and both sides' lines) and tell the coach.</summary>
+    private void RecordTournamentGame(CoachedPlay p, NationalFixture f, GameResult r, bool live)
+    {
+        var job = NationalJobState;
+        string code = job.Code!;
         var lines = new[] { (r.Home, f.Home), (r.Away, f.Away) }
             .SelectMany(x => x.Item1.Lines.Where(l => l.Seconds > 0)
                 .Select(l => new CoachedLine(l.Player.Id, l.Player.Name, x.Item2, l.Points, l.Rebounds, l.Assists, l.Minutes)))
             .ToList();
-        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, Live: false) { Lines = lines };
+        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live) { Lines = lines };
         job.Games.Add(g);
         bool won = g.Won(code);
         var box = f.Home == code ? r.Home : r.Away;
@@ -117,11 +134,87 @@ public sealed partial class GameSession
         var after = MyTournamentNext;
         job.SummerNextDay = after?.Next?.Day;
         string next = after is { Next: { } n } q
-            ? $"Next: {Opp(n, q)}, {n.Day:ddd, MMM d} ({Where(n)})."
+            ? $"Next: {TournamentOpponent(n, q)}, {n.Day:ddd, MMM d} ({TournamentWhere(n)})."
             : "That was your last game: the medals and the federation's verdict come when the summer ends (Continue).";
-        Post($"{job.Name} {(won ? "beat" : "lost to")} {Opp(f, p)} {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}",
-            $"{p.Title} · {Where(f)}. " + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "") + next, "World");
+        Post($"{job.Name} {(won ? "beat" : "lost to")} {TournamentOpponent(f, p)} {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}",
+            $"{p.Title} · {TournamentWhere(f)}. " + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "") + next, "World");
+    }
+
+    private CoachedPlay? _liveTournament;
+
+    /// <summary>N3b (run 327): the tournament of the national game being played live ("World Cup 2027"), or null.</summary>
+    public string? LiveTournamentTitle => _liveTournament?.Title;
+
+    /// <summary>
+    /// N3b (run 327): your nation's next tournament game as a live game (watch and coach it on the 2D court), once the summer
+    /// holds for it (after the opener). The calendar moves to its day; the game draws the same seed the assistant's would
+    /// (<see cref="NationalGames.GameSeed"/>), so nothing else in the world moves. Finish it with <see cref="FinishLiveDay"/>.
+    /// Null when there's no game to play (the next Continue then goes on with the summer).
+    /// </summary>
+    public GameSimulator.LiveGame? BeginTournamentGame()
+    {
+        _liveTournament = null; _liveNational = null;
+        if (NationalJobState.SummerHeldOn == null || Offseason is not { Phase: OffseasonPhase.Complete }) return null;
+        if (MyTournamentNext is not { Next: { } f, NextHome: { } home, NextAway: { } away } p) return null;
+        if (f.Day > Today) Today = f.Day;
+        _liveTournament = p; _liveNational = f;
+        return _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f));
+    }
+
+    /// <summary>N3b: the live tournament game is over: keep it as one of your coached games and save.</summary>
+    private bool FinishTournamentGame(GameSimulator.LiveGame live)
+    {
+        if (_liveTournament is not { } p || _liveNational is not { } f) return false;
+        _liveTournament = null; _liveNational = null;
+        if (!live.Complete) live.Finish();
+        RecordTournamentGame(p, f, live.Result, live: true);
+        SaveNow();
         return true;
+    }
+
+    /// <summary>N3b (run 327): one row of your group's table while the tournament holds the summer.</summary>
+    public sealed record TournamentRow(string Code, string Name, int Won, int Lost, int Diff, bool Mine);
+
+    /// <summary>N3b (run 327): the International page's card for your nation's summer tournament: your group's table so far,
+    /// your results and the next game.</summary>
+    public sealed record TournamentCard(string Title, string Group, IReadOnlyList<TournamentRow> Table,
+        IReadOnlyList<CoachedGame> Results, NationalFixture? Next, string NextOpponent);
+
+    /// <summary>N3b: your nation's tournament as it stands, while the tournament holds the summer (null otherwise). Reads only.</summary>
+    public TournamentCard? MySummerTournament
+    {
+        get
+        {
+            var job = NationalJobState;
+            if (!InSummerTournament || job.Code is not { } code) return null;
+            var p = MyTournamentNext;
+            int year = (job.SummerHeldOn ?? Today).Year;
+            var results = job.Games.Where(g => IsTournamentKey(g.Key) && g.Day.Year == year).OrderBy(g => g.Day).ToList();
+            var table = new List<TournamentRow>();
+            string group = "";
+            if (p?.SoFar is { } rec && rec.Groups.FirstOrDefault(gr => gr.Contains(code)) is { } mine)
+            {
+                int gi = rec.Groups.IndexOf(mine);
+                group = WorldCup.GroupName(gi);
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                // Only games of days before your next game: the same day's later games aren't played yet.
+                bool Before(CupGame g) => DateOnly.TryParseExact($"{g.Day} {year}", "MMM d yyyy", inv, System.Globalization.DateTimeStyles.None, out var d)
+                    && d < p.Next!.Day;
+                var games = rec.Games.Where(g => g.Round == group && Before(g)).ToList();
+                var names = rec.Teams.ToDictionary(t => t.Code, t => t.Name);
+                // Review (run 327): the tournament's own order (its tiebreaks), so the card agrees with who goes through.
+                var order = WorldCup.Table(rec, mine, g => g.Round == group && Before(g));
+                table = order.Select(c =>
+                {
+                    var own = games.Where(g => g.Home == c || g.Away == c).ToList();
+                    int w = own.Count(g => g.Winner == c);
+                    int diff = own.Sum(g => g.Home == c ? g.HomePts - g.AwayPts : g.AwayPts - g.HomePts);
+                    return new TournamentRow(c, names.GetValueOrDefault(c, c), w, own.Count - w, diff, c == code);
+                }).ToList();
+            }
+            string title = job.SummerTitle ?? p?.Title ?? "";
+            return new TournamentCard(title, group, table, results, p?.Next, p?.Next is { } n ? TournamentOpponent(n, p) : "");
+        }
     }
 
     /// <summary>N3a: your coached games of this summer's tournaments, for the summer's jump (null without a national job).</summary>

@@ -66,6 +66,8 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _inSeason;
     /// <summary>Watch the human team's games live instead of simming them instantly.</summary>
     [ObservableProperty] private bool _liveGames = true;
+    /// <summary>N3b (run 327): the Watch games box shows in the season and while your nation's summer tournament holds the summer.</summary>
+    [ObservableProperty] private bool _showWatch;
     [ObservableProperty] private bool _inLiveGame;
     /// <summary>Progress of the automatic portrait drawing (empty when up to date).</summary>
     [ObservableProperty] private string _portraitStatus = "";
@@ -269,6 +271,16 @@ public sealed partial class MainViewModel : ViewModelBase
                 Navigate("Offseason");
                 if (Page("Offseason") is OffseasonViewModel off) off.Status = hold;
             }
+            else if (Session.Phase == SessionPhase.Offseason && LiveGames && Session.SummerNextGameDay != null
+                     && Session.BeginTournamentGame() is { } tour) // review (run 327): on the UI thread, as the summer's steps (one replay at a time)
+            {
+                // N3b (run 327): your nation's tournament game, live on the 2D court (Watch games off: the assistant's, below).
+                InLiveGame = true;
+                RefreshHeader(); // the calendar has moved to the game's day
+                CurrentPage = new LiveGameViewModel(this, tour, new List<Core.Engine.GameResult>());
+                foreach (var n in Nav) n.IsActive = false;
+                return;
+            }
             else if (Session.Phase == SessionPhase.Offseason)
             {
                 Session.AdvanceOffseason();
@@ -426,7 +438,9 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null) return;
         var s = Session;
         InSeason = s.Phase != SessionPhase.Offseason;
-        if (s.Phase == SessionPhase.Offseason) InLiveGame = false;
+        // N3b (run 327): Watch games also decides how your nation's summer tournament games are played.
+        ShowWatch = InSeason || (s.InSummerTournament && s.SummerNextGameDay != null);
+        if (s.Phase == SessionPhase.Offseason && s.LiveNational == null) InLiveGame = false;
         DateText = s.Today.ToString("ddd, MMM d yyyy");
         DateShort = s.Today.ToString("MMM d yyyy");
         (SavedText, SavedTip) = SaveLine(s);
