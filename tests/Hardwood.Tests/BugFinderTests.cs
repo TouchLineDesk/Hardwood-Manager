@@ -23,7 +23,8 @@ namespace Hardwood.Tests;
 /// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, abroad, abroad-aba);
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
-/// "live game" adds the live court and its box score tab, mid-game and at the final); HW_BUGFINDER_SCALE (1.3) plays at
+/// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
+/// with a national job's flag on, which every sweep now also visits); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]

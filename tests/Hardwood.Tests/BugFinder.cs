@@ -113,6 +113,7 @@ internal sealed class BugFinder
             }
         }
         foreach (var nav in _vm.Nav) _pressed.Add($"{Career}|{nav.Name}|{_vm.Session?.Phase}");
+        SweepNation(when, press);
         // Linked pages: a player, another club and a box score, each with a way back.
         Linked(when);
         _vm.Navigate("Home");
@@ -195,11 +196,42 @@ internal sealed class BugFinder
             Add("dead end", page, $"Back on the {page.ToLower()} went to {active}, not {from}");
     }
 
+    /// <summary>Hunt 59: with a national job (N1, runs 323 and 325) the flag switches Squad, Tactics and Rotation to the national
+    /// team. Sweep those three with the nation on, labelled "nation …" (HW_BUGFINDER_TOUR=nation shoots them); the national
+    /// rotation is put back after Rotation's presses, as the club's is.</summary>
+    private void SweepNation(string when, bool press)
+    {
+        if (_vm.Session is not { } s || !_vm.HasNation) return;
+        string label = "nation " + when;
+        foreach (var name in MainViewModel.FollowSwitch.OrderBy(n => n))
+        {
+            if (!_vm.HasNation) break;
+            var side = s.NationalSide;
+            var keep = name == "Rotation" && side != null ? CopyOf(side.DepthChart) : null;
+            string key = $"{Career}|nation {name}|{s.Phase}";
+            _holdNation = true;
+            try { SweepPage(name, label, press && !_pressed.Contains(key)); }
+            finally { _holdNation = false; }
+            _pressed.Add(key);
+            if (keep != null && s.NationalSide is { } after && ReferenceEquals(after, side)) after.DepthChart = keep;
+        }
+        _vm.SetNationActive(false);
+        Settle();
+    }
+
+    // While the nation is swept, every Navigate first puts the switch back on (a press of the flag on the page turns it off).
+    private bool _holdNation;
+    private void Go(string name)
+    {
+        if (_holdNation && !_vm.NationActive && _vm.HasNation) { _vm.SetNationActive(true); Settle(); }
+        _vm.Navigate(name);
+    }
+
     public void SweepPage(string name, string when, bool press = true)
     {
         Try(name, () =>
         {
-            _vm.Navigate(name);
+            Go(name);
             Settle();
             Pages++;
             Scan(name, when);
@@ -207,7 +239,7 @@ internal sealed class BugFinder
             if (tabs == null || tabs.ItemCount <= 1) { Tour(name, when); if (press) PressAll(name, null, when); return; }
             for (int i = 0; i < tabs.ItemCount; i++)
             {
-                _vm.Navigate(name); Settle();
+                Go(name); Settle();
                 tabs = Tabs_();
                 if (tabs == null || i >= tabs.ItemCount) break;
                 if (tabs.ContainerFromIndex(i) is TabItem { IsVisible: false }) continue;
@@ -296,7 +328,7 @@ internal sealed class BugFinder
         foreach (var label in labels.Take(30))
         {
             if (_vm.Session == null) return;
-            _vm.Navigate(page); Settle();
+            Go(page); Settle();
             if (tab is int t && Tabs_() is { } tc && t < tc.ItemCount) { tc.SelectedIndex = t; Settle(); }
             var b = ContentButtons().FirstOrDefault(x => Label(x) == label);
             if (b == null) continue;
