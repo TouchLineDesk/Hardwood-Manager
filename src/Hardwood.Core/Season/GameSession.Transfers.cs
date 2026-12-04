@@ -160,6 +160,36 @@ public sealed partial class GameSession
         FindTeam(p.TeamId ?? 0) is { } seller && seller != HumanTeam
             ? TransferMarket.WontJoin(p, ScaleOf(seller), MySalaryScale, Today) ?? AimsHigher(p) : null;
 
+    /// <summary>
+    /// H367 (run 321): his wage against your wage room, before you spend a fee on him. <c>Ask</c> is his opening ask of your
+    /// club (<see cref="PeekDemand"/>, no talks opened), <c>Least</c> the lowest the talks can bring him to
+    /// (<see cref="ContractTalks.LowestAccepted"/>) and <c>Room</c> what the owner allows (<see cref="MyWageRoom"/>, as
+    /// <see cref="Offer"/> checks it). <c>Fits</c> when his ask fits; <c>CanFit</c> when at least his lowest terms do (or a
+    /// minimum deal fills a short roster, which the owner funds over the budget).
+    /// </summary>
+    public WageCheck WageFit(Player p)
+    {
+        var demand = PeekDemand(p);
+        long ask = demand.Wage, least = ContractTalks.LowestAccepted(demand), room = MyWageRoom;
+        bool fillsRoster = MyRosterShort > 0;
+        bool Fit(long w) => w <= room || (fillsRoster && w <= MyMinimumOffer);
+        return new WageCheck(ask, least, room, Fit(ask), Fit(least));
+    }
+
+    /// <summary>H367 (run 321): why a fee would be wasted on wages, or null: even his lowest terms are over your wage room.
+    /// Before, Portland's G League club agreed four fees in January, then the owner refused every offer at the player's ask.</summary>
+    public string? WagesWontFit(Player p)
+    {
+        if (!Employed || InCollege) return null;
+        var w = WageFit(p);
+        if (w.CanFit) return null;
+        return $"The owner won't fund his wages: {p.Name} asks {M2(w.Ask)} a year (at least {M2(w.Least)} after talks), "
+            + $"and your wage room is {M2(Math.Max(0, w.Room))}. Free up wages first (sell or release someone).";
+    }
+
+    /// <summary>Money as the talks panel types it: "$1.25M".</summary>
+    internal static string M2(long v) => $"${v / 1e6:F2}M";
+
     /// <summary>Bid for a player under contract. On acceptance, talk to him about personal terms.</summary>
     public BidReply Bid(Player p, long fee)
     {
@@ -172,6 +202,7 @@ public sealed partial class GameSession
         if (fee > HumanTeam.Money.TransferBudget)
             return new(BidAnswer.Rejected, 0, $"The owner won't fund it: your transfer budget is ${HumanTeam.Money.TransferBudget / 1e6:F2}M.");
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
+        if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance);
         RecordBid(p, seller, fee, reply);
         if (reply.Answer == BidAnswer.Accepted)

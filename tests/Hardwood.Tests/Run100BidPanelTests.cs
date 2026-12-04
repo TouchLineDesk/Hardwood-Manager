@@ -104,7 +104,10 @@ public class Run100BidPanelTests
             // January: the window opens while he's picked (on the cards, which keep the pick across refreshes); the text,
             // the tip and Bid all follow (code review, PR #162).
             tx.MarketView = "Cards"; Settle();
-            var yes = tx.Market.First(r => r.WontCome == null && !r.Agreed);
+            // H367 (run 321): one whose wage fits too, or Bid stays off with the owner's reason (Boston's budget is its
+            // payroll in the season, so the owner gives room here).
+            s.HumanTeam.Money.WageBudget += 50_000_000;
+            var yes = tx.Market.First(r => r.WontCome == null && !r.Agreed && s.WageFit(r.Player).Fits);
             tx.PickMarket(yes); Settle();
             Assert.StartsWith(s.WindowText, tx.DealText);
             while (s.Today.Month != 1) s.AdvanceDay();

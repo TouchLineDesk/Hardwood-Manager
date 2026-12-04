@@ -87,5 +87,16 @@ public static class ContractTalks
             $"{why} {p.Name} wants ${ask / 1e6:F2}M a year for {demand.Years} year{(demand.Years == 1 ? "" : "s")}.");
     }
 
+    /// <summary>
+    /// H367 (run 321): the least <see cref="Respond"/> will ever accept against this opening ask: he comes down 4% a round
+    /// for up to 3 rounds and takes 98% of that, rounded up to the $10K an offer is typed in. A club that can't pay this can't
+    /// sign him, however the talks go.
+    /// </summary>
+    public static long LowestAccepted(ContractDemand demand)
+    {
+        double least = Round(demand.Wage * (1 - 0.04 * 3)) * 0.98;
+        return (long)Math.Ceiling(least / 10_000) * 10_000;
+    }
+
     private static long Round(double v) => (long)Math.Round(v / 10_000) * 10_000;
 }
