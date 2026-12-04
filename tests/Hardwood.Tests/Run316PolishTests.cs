@@ -129,7 +129,11 @@ public class Run316PolishTests(Xunit.Abstractions.ITestOutputHelper output)
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
             st.Tab = StaffViewModel.TrainingTab; Settle();
-            if (st.TrainingManual) { st.PickSessionCommand.Execute(st.SessionChoices.First()); Settle(); }
+            // The review: with delegated training there is no card, so the test would pass either way. Train it yourself.
+            st.DelegateTraining = false; Settle();
+            Assert.True(st.TrainingManual);
+            st.PickSessionCommand.Execute(st.SessionChoices.First()); Settle();
+            Assert.True(st.HasCard);
             var grid = window.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "WeekGrid");
             var palette = window.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "SessionPalette");
             var top = grid.TranslatePoint(new Point(0, 0), window)!.Value.Y;

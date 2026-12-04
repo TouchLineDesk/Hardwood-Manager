@@ -596,7 +596,7 @@ public sealed partial class GameSession
                     .OrderByDescending(p => p.CurrentAbility).FirstOrDefault() is { } back)
             {
                 var inj = back.InjuryHistory[^1];
-                lines.Add(new(big, $"{back.Name} is back after missing {Math.Round((inj.ReturnDate.DayNumber - inj.Occurred.DayNumber) / 7.0)} weeks with a {inj.Name.ToLower()}. {Pick(rng, "Watch his minutes; they'll ease him in.", "Conditioning is the question, not talent.")}"));
+                lines.Add(new(big, $"{back.Name} is back after missing {Math.Round((inj.ReturnDate.DayNumber - inj.Occurred.DayNumber) / 7.0)} weeks with {Hardwood.Core.Presentation.Articles.With(inj.Name.ToLower())}. {Pick(rng, "Watch his minutes; they'll ease him in.", "Conditioning is the question, not talent.")}"));
                 break;
             }
         foreach (var t in new[] { them, us })

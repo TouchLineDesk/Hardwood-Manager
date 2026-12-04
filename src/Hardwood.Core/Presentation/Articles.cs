@@ -2,7 +2,8 @@ namespace Hardwood.Core.Presentation;
 
 /// <summary>
 /// H345 (run 316): "a" or "an" before a word or a number as it is spoken ("an 8-0 run", "an 11-year deal",
-/// "an 18-2 season", "an assistant coach"). One helper so every line that puts an article before a number reads the same.
+/// "an 18-2 season", "an assistant coach", "an ankle sprain"). For numbers and plain words only: a word is judged by its
+/// first letter, so initialisms ("an MVP") and words like "one-year" or "European" are not handled; callers don't pass them.
 /// </summary>
 public static class Articles
 {
