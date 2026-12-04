@@ -62,6 +62,8 @@ public class Run70TeamCardTests
             var other = s.League.Teams.First(t => t != s.HumanTeam && t.Roster.Count > 0);
             vm.ShowTeam(other); Settle();
             var page = Assert.IsType<TeamViewModel>(vm.CurrentPage);
+            Assert.Equal(0, page.SelectedTab);   // O1 (run 328): the Overview comes first; the roster is one tab along
+            page.SelectedTab = 1; Settle();
             Assert.Equal("Cards", page.RosterView);
             Assert.True(page.ShowRosterCards);
             Assert.Equal(other.Roster.Count, page.Players.Count);
@@ -89,6 +91,7 @@ public class Run70TeamCardTests
             Assert.Same(second.Player, playerPage.Player);
             vm.GoBack(); Settle();
             page = Assert.IsType<TeamViewModel>(vm.CurrentPage);
+            page.SelectedTab = 1; Settle();
 
             // The full table is one click away, with its column views.
             page.RosterView = "Full table"; Settle();
