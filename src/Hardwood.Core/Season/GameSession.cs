@@ -1621,7 +1621,8 @@ public sealed partial class GameSession
         if (Offseason == null) return;
         Offseason.HumanTeamId ??= ControlledTeamId; // a restored summer (a save made mid-draft) didn't carry it
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
-        if (Employed) CareerMarketStep(); else SummerJobMarket();
+        // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
+        if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }
         switch (Offseason.Phase)
         {
             case OffseasonPhase.ReSigning:
@@ -1671,22 +1672,40 @@ public sealed partial class GameSession
                 Offseason.Complete();
                 PostSummerSignings();
                 CloseSummerOpenings();
-                StartNewSeason();
-                if (!Employed) CarrySummerSearch();
-                // Promotion and relegation happen at the end of the summer (decision #79).
-                if (Employed && HumanLeagueName != leagueBefore)
-                {
-                    bool up = MyLevel > 0 && MyLevel < levelBefore;
-                    // A relegated club's first season down is a rebuild: no mid-season sacking (critic review #5).
-                    // K7 (run 115): once per job; a second relegation is no free season.
-                    if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
-                    Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
-                        up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
-                           : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.", "Board");
-                }
+                _summerLeagueBefore = (levelBefore, leagueBefore);
+                if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
+                FinishSummer();
+                break;
+            case OffseasonPhase.Complete:
+                if (TournamentStep()) break; // N3a: your nation's next game day
+                FinishSummer();
                 break;
         }
         SaveNow();
+    }
+
+    /// <summary>N3a (run 326): the club's level and league before the summer's end (for the promotion message after a held summer;
+    /// not saved: a summer reloaded mid-tournament reads them as they are).</summary>
+    private (int Level, string League)? _summerLeagueBefore;
+
+    /// <summary>The summer's end: the new season starts (after any summer tournament your nation played day by day).</summary>
+    private void FinishSummer()
+    {
+        var (levelBefore, leagueBefore) = _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
+        _summerLeagueBefore = null;
+        StartNewSeason();
+        if (!Employed) CarrySummerSearch();
+        // Promotion and relegation happen at the end of the summer (decision #79).
+        if (Employed && HumanLeagueName != leagueBefore)
+        {
+            bool up = MyLevel > 0 && MyLevel < levelBefore;
+            // A relegated club's first season down is a rebuild: no mid-season sacking (critic review #5).
+            // K7 (run 115): once per job; a second relegation is no free season.
+            if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
+            Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
+                up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
+                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.", "Board");
+        }
     }
 
     /// <summary>Buy an overseas player out of his contract and sign him; also brings over a stashed pick. Null = done, else why not.</summary>
@@ -1863,7 +1882,9 @@ public sealed partial class GameSession
             }
             Job.WarningLevel = 0;
         }
-        var summerDay = Today;
+        // N3a (run 326): after a summer tournament walked day by day, the jump starts from the summer's own day.
+        var summerDay = NationalJobState.SummerHeldOn ?? Today;
+        NationalJobState.SummerHeldOn = null;
         Today = CareerYearStart();
         RoadOverSummer(summerDay, Today); // run 197: the June camp and the July evaluation period
         PlayInternationalOverSummer(summerDay, Today); // run 209 (I2): the World Cup, on its own stream
@@ -2024,7 +2045,10 @@ public sealed partial class GameSession
         Schedule = schedule;
         Results.Clear(); foreach (var kv in results) Results[kv.Key] = kv.Value;
         Standings = new Standings(League);
-        foreach (var r in results.OrderBy(kv => kv.Key).Select(kv => kv.Value)) Standings.Record(r);
+        // N3a (run 326): a summer saved while your nation's tournament holds it (free agency closed) has last season's results
+        // with clubs that have since gone down; the table counts the clubs still in the league.
+        foreach (var r in results.OrderBy(kv => kv.Key).Select(kv => kv.Value))
+            if (Standings.Has(r.Home.Team) && Standings.Has(r.Away.Team)) Standings.Record(r);
         Stats = stats;
         Inbox.Clear(); Inbox.AddRange(inbox);
         _nextMessageId = nextMessageId;

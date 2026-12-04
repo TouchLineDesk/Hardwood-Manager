@@ -35,8 +35,11 @@ public sealed class NationalCoaching
     /// <summary>N1 (run 323): your national team's own tactic, rotation and captains, used in every game it plays. Null until you
     /// first open it (older saves too): the federation's default, as before.</summary>
     public NationalSetup? Setup { get; set; }
+    /// <summary>N3a (run 326): the summer's own day while the calendar walks your nation's summer tournament (null otherwise; older
+    /// saves too). The summer jump starts from it, as it would have without the tournament.</summary>
+    public DateOnly? SummerHeldOn { get; set; }
 
-    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

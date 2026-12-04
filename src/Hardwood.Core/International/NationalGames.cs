@@ -11,6 +11,62 @@ public sealed record NationalFixture(string Key, string Group, string Home, stri
 public sealed record CoachedGame(string Key, string Group, string Home, string Away, int HomePts, int AwayPts, DateOnly Day, bool Live)
 {
     public bool Won(string code) => code == Home ? HomePts > AwayPts : AwayPts > HomePts;
+    /// <summary>N3a (run 326): a summer tournament game's box lines (both sides), so the tournament's leaders, injuries and moods
+    /// count it when the tournament is played whole at the summer's jump. Null for window games (optional in the save).</summary>
+    public List<CoachedLine>? Lines { get; init; }
+}
+
+/// <summary>N3a (run 326): one player's line in a coached tournament game.</summary>
+public sealed record CoachedLine(int PlayerId, string Name, string Code, int Pts, int Reb, int Ast, double Minutes);
+
+/// <summary>
+/// N3a (run 326): your nation's part in a summer tournament played by replay. A tournament is always played from its own
+/// stream; each of its games still draws its seed, so a game whose result is taken from <see cref="Games"/> (one you coached on
+/// its day) leaves every other game exactly as it was. With <see cref="StopAtNext"/> the replay stops at your nation's first game
+/// with no result yet and hands it back (<see cref="Next"/>, with both sides as the replay built them).
+/// </summary>
+public sealed class CoachedPlay
+{
+    public required string Code { get; init; }
+    public required string Key { get; init; }
+    public IReadOnlyList<CoachedGame> Games { get; init; } = Array.Empty<CoachedGame>();
+    public bool StopAtNext { get; init; }
+    public NationalFixture? Next { get; private set; }
+    public Team? NextHome { get; private set; }
+    public Team? NextAway { get; private set; }
+    /// <summary>The tournament's name, as the replay built it ("FIBA Basketball World Cup 2027", "EuroBasket 2029", …).</summary>
+    public string Title { get; set; } = "";
+
+    public bool Involves(string home, string away) => home == Code || away == Code;
+
+    public CoachedGame? Played(string round, string home, string away) =>
+        Games.FirstOrDefault(c => c.Key == Key && c.Group == round && c.Home == home && c.Away == away);
+
+    /// <summary>Called by a tournament's game step for one of your games with no result: stops the replay when asked to.</summary>
+    internal void Reached(string round, string home, string away, DateOnly day, Team homeSide, Team awaySide)
+    {
+        if (!StopAtNext) return;
+        Next = new NationalFixture(Key, round, home, away, day);
+        NextHome = homeSide; NextAway = awaySide;
+        throw new Stop();
+    }
+
+    /// <summary>Thrown out of a tournament's nested rounds once your next game is found.</summary>
+    public sealed class Stop : Exception { }
+
+    /// <summary>Your coached game's result in place of the engine's, with its lines added to the tournament's tallies.</summary>
+    internal static void Count(CoachedGame c, DateOnly day, IReadOnlyDictionary<string, Team> sides,
+        Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)> lines, List<Callups.Appearance> apps)
+    {
+        if (c.Lines == null) return;
+        var people = sides.Values.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
+        foreach (var l in c.Lines)
+        {
+            if (people.TryGetValue(l.PlayerId, out var p)) apps.Add(new Callups.Appearance(p, l.Code, day, l.Minutes));
+            var was = lines.TryGetValue(l.PlayerId, out var w) ? w : (Code: l.Code, Name: l.Name, G: 0, Pts: 0, Reb: 0, Ast: 0);
+            lines[l.PlayerId] = (l.Code, l.Name, was.G + 1, was.Pts + l.Pts, was.Reb + l.Reb, was.Ast + l.Ast);
+        }
+    }
 }
 
 /// <summary>

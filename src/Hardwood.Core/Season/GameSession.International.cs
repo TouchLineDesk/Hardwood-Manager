@@ -23,12 +23,13 @@ public sealed partial class GameSession
             // Review (run 209): a jump that lands mid-tournament (a league that opens before Sep 15) still plays it, whole.
             if (ev.Start >= newYear || ev.End < summer.AddMonths(-6)) continue;
             if (World.International.WorldCups.Any(w => w.Year == y)) continue;
-            if (WorldCup.Play(this, y, _sim) is not { } rec) continue;
+            if (WorldCup.Play(this, y, _sim, CoachedFor("", y)) is not { } rec) continue;
             Settle(rec);
             World.International.WorldCups.Add(rec);
             RankWorldCup(rec);
             Post($"World Cup {y}: {rec.NameOf(rec.Gold)} win gold", WorldCupStory(rec), "World");
         }
+        NationalJobState.Games.RemoveAll(g => IsTournamentKey(g.Key)); // N3a: they're in the records now
         RefreshInternationalMoods();
         if (_settled.Count > 0) ReviewTournaments(_settled); // I6b (run 215): the federation's verdict on your nation's summer
         if (_settled.Count > 0) PostCallups(_settled);
@@ -156,7 +157,7 @@ public sealed partial class GameSession
         if (oqt.Start >= newYear || ev.End < summer.AddMonths(-6)) return;
         var h = World.International;
         if (h.Olympics.Any(o => o.Year == y)) return;
-        if (Olympics.Play(this, y, _sim) is not { } result) return;
+        if (Olympics.Play(this, y, _sim, CoachedFor("Olympics", y)) is not { } result) return;
         Settle(result.Olympics);
         h.OlympicQualifiers.AddRange(result.Qualifiers);
         h.Olympics.Add(result.Olympics);
@@ -184,7 +185,7 @@ public sealed partial class GameSession
         var h = World.International;
         if (h.Continentals.Any(c => c.Year == y)) return;
         var before = CurrentRanks();
-        var played = Continentals.Play(this, y, _sim, rec => RankTournament(rec, Continentals.ContinentalK, keepLast: true));
+        var played = Continentals.Play(this, y, _sim, rec => RankTournament(rec, Continentals.ContinentalK, keepLast: true), CoachedFor("Continental", y));
         if (played.Count == 0) return;
         foreach (var rec in played) Settle(rec);
         h.Continentals.AddRange(played);

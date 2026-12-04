@@ -245,6 +245,9 @@ public sealed partial class MainViewModel : ViewModelBase
         Open(new BoxScoreViewModel(this, result));
     }
 
+    private static bool TournamentSummer(int y) =>
+        Core.International.FibaCalendar.IsWorldCupYear(y) || Core.International.FibaCalendar.IsOlympicYear(y) || Core.International.FibaCalendar.IsContinentalYear(y);
+
     [RelayCommand]
     public async Task Continue()
     {
@@ -269,7 +272,8 @@ public sealed partial class MainViewModel : ViewModelBase
             else if (Session.Phase == SessionPhase.Offseason)
             {
                 Session.AdvanceOffseason();
-                Navigate(Session.Phase == SessionPhase.Offseason ? "Offseason" : "Inbox");
+                // N3a (run 326): a summer tournament's step is a game result (or the opener): it's in the Inbox.
+                Navigate(Session.Phase == SessionPhase.Offseason && !Session.InSummerTournament ? "Offseason" : "Inbox");
             }
             else if (LiveGames && Session.HumanPlaysToday)
             {
@@ -447,7 +451,9 @@ public sealed partial class MainViewModel : ViewModelBase
         var outText = SeasonOverText(s);
         SeasonOver = outText != null;
         InCollegeSpring = CollegeSpring(s);
-        PhaseText = s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
+        // N3a (run 326): your nation's summer tournament holds the summer (college and pro alike).
+        PhaseText = s.Phase == SessionPhase.Offseason && s.InSummerTournament ? $"{s.SummerTournamentTitle ?? "Summer"} · {s.NationalJobState.Code}"
+            : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
             ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageText))}"
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
             ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
@@ -473,7 +479,11 @@ public sealed partial class MainViewModel : ViewModelBase
                 OffseasonPhase.ReSigning => s.League.Finance.OpenMarket && s.Offseason?.CollegeDraftOn != true ? "Continue to free agency"
                     : s.InCollege ? "Continue to draft night" : "Continue to the draft",   // B3 (run 142): your seniors' draft night
                 OffseasonPhase.Draft => "Continue to free agency",
+                // N3a (run 326): with a national job in a tournament summer, the next step may be your nation's tournament.
+                OffseasonPhase.FreeAgency when s.NationalJobState.Code != null && TournamentSummer((s.NationalJobState.SummerHeldOn ?? s.Today).Year) => "Close the summer",
                 OffseasonPhase.FreeAgency => "Start new season",
+                OffseasonPhase.Complete when s.MyTournamentNext?.Next is { } f => $"Play {f.Day:MMM d}",
+                OffseasonPhase.Complete => "Start new season",
                 _ => "Continue",
             } ?? "Continue"
             : InCollegeSpring ? SkipToSummerText
