@@ -1,5 +1,6 @@
 using Hardwood.Core.College;
 using Hardwood.Core.Model;
+using Hardwood.Core.World;
 
 namespace Hardwood.Core.Season;
 
@@ -79,8 +80,44 @@ public sealed partial class GameSession
         string text = $"You are the new head coach and general manager of {HumanTeam.TheFullName} ({HumanLeagueName}).{goal}\n\n"
             + (NextMyGame is { } next ? FirstGameSentence("", next) : "Set your rotation and tactics, then press Continue."); // review: no college summer line
         if (Hardwood.Core.RealWorld.RealWorldData.Seasons.LastOrDefault() is { } last)
-            text += $"\n\nThe reigning NBA champions are the {last.Champion} ({last.Label}). The rosters, contracts and history are real: see \"About this world\".";
+            text += $"\n\nThe reigning NBA champions are the {last.Champion} ({last.Label}). The rosters, contracts and history are real"
+                + (NbaDifferencesShort() is { } diff ? $"; the league isn't quite: {diff}. See \"About this world\"." : ": see \"About this world\".");
         return text;
+    }
+
+    /// <summary>H268/H270 (run 318): how this game's NBA differs from the real one, one short line each, read from the world
+    /// itself (the clubs, the division format, the promotion playoff, the open market). Empty outside the real-world USA
+    /// pyramid (abroad, college, a made-up league), where the NBA isn't the player's world.</summary>
+    public List<string> NbaDifferences()
+    {
+        var lines = new List<string>();
+        if (InCollege || MyLevel < 1 || !Hardwood.Core.RealWorld.RealWorldData.IsReal(League)) return lines;
+        var expansion = Hardwood.Core.RealWorld.RealWorldData.Expansion
+            .Select(x => League.Teams.FirstOrDefault(t => t.Abbreviation == x.Abbr)).OfType<Team>().ToList();
+        if (expansion.Count > 0)
+            lines.Add($"{League.Teams.Count} clubs: the real ones plus {(expansion.Count == 1 ? "a new franchise" : "two new franchises")}, {string.Join(" and ", expansion.Select(t => t.TheFullName))}.");
+        if (Postseason.UsesDivisions(League))
+            lines.Add("Eight divisions of four. The top two in each make the playoffs (no play-in); each division's third plays the third-place tournament for a prize and an extra pick.");
+        string tier2 = World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2)?.Profile.Name ?? "the tier below";
+        if (UsaPyramid.PlaysPromotion(World, League))
+            lines.Add($"Relegation: the last club in each division plays a best-of-three against the {tier2}'s division winner, and the loser plays next season in the {tier2}.");
+        else if (Postseason.UsesDivisions(League))
+            lines.Add($"Relegation: the last club in each division drops to the {tier2}, and its division winner comes up.");
+        if (League.Finance.OpenMarket)
+            lines.Add($"No trades: players move between clubs for a transfer fee (Transactions › Transfer market) while the window is open, in the summer and in January. Free agents can be signed in season too.");
+        return lines;
+    }
+
+    /// <summary>The Welcome's few words for <see cref="NbaDifferences"/>: "32 clubs, relegation and no trades", or null.</summary>
+    public string? NbaDifferencesShort()
+    {
+        var lines = NbaDifferences();
+        if (lines.Count == 0) return null;
+        var bits = new List<string>();
+        if (lines.Any(l => l.Contains("new franchise"))) bits.Add($"{League.Teams.Count} clubs");
+        if (lines.Any(l => l.StartsWith("Relegation"))) bits.Add("relegation");
+        if (lines.Any(l => l.StartsWith("No trades"))) bits.Add("no trades");
+        return bits.Count switch { 0 => null, 1 => bits[0], _ => string.Join(", ", bits.Take(bits.Count - 1)) + " and " + bits[^1] };
     }
 
     /// <summary>K45 (run 224): the data-provenance paragraphs the pro Welcome used to carry.</summary>
@@ -93,6 +130,11 @@ public sealed partial class GameSession
                 + (World.College?.IsReal == true ? $" College basketball has every Division I program in its 2026-27 conference, with its real name, colours and tournament history (checked {Hardwood.Core.RealWorld.RealColleges.Checked}); the college players and coaches are made up." : "")
                 + "\n\nThe clubs abroad carry their real names, cities and arenas; their players are made up.";
         else text = "The league, its clubs and its players are made up. The History page keeps the league's records as you play.";
+        // H268/H270 (run 318): an NBA fan meets 32 clubs, divisions of four, relegation and no trades; say so on day one.
+        // It goes first: it's what changes how the season is played.
+        if (NbaDifferences() is { Count: > 0 } diff)
+            text = $"How this {Hardwood.Core.Names.Brand.Top} differs from the real one:\n" + string.Join("\n", diff.Select(l => "• " + l))
+                + "\nThe Standings page's key marks the playoff, third-place and relegation places.\n\n" + text;
         if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Scout, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
     }

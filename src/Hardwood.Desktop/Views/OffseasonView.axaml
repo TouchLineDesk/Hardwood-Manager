@@ -325,7 +325,8 @@
           <v:DraftNightView x:Name="DraftNight" Margin="0,6,0,0"/>
         </TabItem>
       </TabControl>
-      <ScrollViewer Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowTalkPanel}">
+      <!-- H290 (run 318): a narrow panel (1280 px at 130%) gets the compact talks: no card, Years under the wage. -->
+      <ScrollViewer x:Name="TalkPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowTalkPanel}">
         <ContentControl Content="{Binding Talk}"/>
       </ScrollViewer>
       <!-- H126 (run 261): on the buyouts tab, the picked player's buyout in place of the last contract talk. -->

@@ -18,6 +18,19 @@ public partial class OffseasonView : UserControl
             if (SummerRosterGrid.ItemsSource is System.Collections.Specialized.INotifyCollectionChanged l) l.CollectionChanged += (_, _) => ShowContractColumns(SummerRosterGrid);
             ShowContractColumns(SummerRosterGrid);
         };
+        // H290 (run 318): at 1280 px and 130% the summer's talks panel is about 300 wide. Its one-row terms (wage, Years and a
+        // 112-wide Years box) left the wage box a sliver, with its buttons over the labels, and the 246-high card pushed the
+        // terms below the fold. Narrower than TalksCompactBelow, the panel uses the compact talks (run 260's, #1316).
+        TalkPanel.SizeChanged += (_, e) => FitTalks(e.NewSize.Width);
+        DataContextChanged += (_, _) => FitTalks(TalkPanel.Bounds.Width);
+    }
+
+    /// <summary>H290 (run 318): below this width (DIPs) the summer's talks panel goes compact.</summary>
+    public const double TalksCompactBelow = 400;
+
+    private void FitTalks(double width)
+    {
+        if (DataContext is OffseasonViewModel vm && width > 0) vm.Talk.Compact = width < TalksCompactBelow;
     }
 
     /// <summary>Salary and Yrs show only when some player on the list has a contract (public for the tests).</summary>

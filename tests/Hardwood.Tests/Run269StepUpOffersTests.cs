@@ -99,7 +99,8 @@ public class Run269StepUpOffersTests
         Assert.DoesNotContain(s.LiveVacancies, v => v.TeamId == nba.Id);
         Assert.Equal("Pat Example", nba.CoachName);
         Assert.Contains(s.LiveVacancies, v => v.TeamId == four.Id); // one level up stays, a longer shot
-        Assert.DoesNotContain(s.Inbox, m => m.Body.Contains(nba.FullName) && m.Category == "Board");
+        // Run 318: "About this world" names the two expansion franchises (H268), which may be this NBA club.
+        Assert.DoesNotContain(s.Inbox, m => m.Body.Contains(nba.FullName) && m.Category == "Board" && m.Title != "About this world");
     }
 
     [Fact]

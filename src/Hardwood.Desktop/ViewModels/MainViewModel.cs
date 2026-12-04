@@ -44,6 +44,15 @@ public sealed partial class MainViewModel : ViewModelBase
         Hardwood.Desktop.Audio.StudioSpeech.StopAll();
     }
     [ObservableProperty] private string _dateText = "";
+    /// <summary>H332/H278 (run 318): the top bar's short forms at big text: the date without its weekday, the board's mood
+    /// word alone and Continue without "(1 day)". The long forms stay in the tooltips.</summary>
+    [ObservableProperty] private string _dateShort = "";
+    [ObservableProperty] private string _jobShort = "";
+    /// <summary>Run 318's review: the mood button's tooltip names whose confidence it is (the AD's in college), since at big
+    /// text the button shows the mood word alone.</summary>
+    [ObservableProperty] private string _jobTip = "Board confidence: open the Board page";
+    [ObservableProperty] private string _continueShort = "Continue";
+    partial void OnContinueTextChanged(string value) => ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
     /// <summary>When the career was last saved (D74 B, #635): the game saves every 7 days, at phase changes and on quit.</summary>
     [ObservableProperty] private string _savedText = "";
     [ObservableProperty] private string _savedTip = "";
@@ -368,6 +377,7 @@ public sealed partial class MainViewModel : ViewModelBase
         InSeason = s.Phase != SessionPhase.Offseason;
         if (s.Phase == SessionPhase.Offseason) InLiveGame = false;
         DateText = s.Today.ToString("ddd, MMM d yyyy");
+        DateShort = s.Today.ToString("MMM d yyyy");
         (SavedText, SavedTip) = SaveLine(s);
         Employed = s.Employed;
         // Bug hunt H15 (run 71): out of work, the top bar shows no club, record or next game.
@@ -375,6 +385,8 @@ public sealed partial class MainViewModel : ViewModelBase
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";
         var (jobLabel, jobColour) = s.Employed ? Hardwood.Core.Jobs.Board.Mood(s.Job.Confidence, BoardViewModel.WinningForMood(s)) : ("Looking for work", "#8B96A5");
         JobText = s.Employed ? $"{(s.InCollege ? "AD" : "Board")}: {jobLabel}" : jobLabel;
+        JobShort = jobLabel;
+        JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD confidence: {jobLabel}. Open the Board page" : $"Board confidence: {jobLabel}. Open the Board page";
         JobBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(jobColour));
         var rec = s.MyRecord;
         RecordText = !s.Employed ? "" : rec.Games > 0 ? $"{rec.Wins}-{rec.Losses}" : "0-0";

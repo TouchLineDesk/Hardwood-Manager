@@ -74,8 +74,15 @@ public partial class MainWindow : Window
         WatchLong.IsVisible = !big; WatchShort.IsVisible = big;
         AssistantLabel.IsVisible = !big;
         TopLeft.Spacing = big ? 12 : 18;
-        TopRight.Spacing = big ? 6 : 8;
-        ContinueButton.MinWidth = big ? 110 : 150;
+        TopRight.Spacing = big ? 4 : 6;   // run 318: 6 at 100% (Cedevita at 1280 px was 4 px over)
+        ContinueButton.MinWidth = big ? 96 : 150;
+        // H332/H278 (run 318): at 1280 px and 130% the bar still wrapped onto two rows on every career (left about 310 +
+        // right about 718 of 957). The short forms below take about 170 off the right half; the long ones are tooltips.
+        JobLong.IsVisible = !big; JobShortText.IsVisible = big;
+        DateLong.IsVisible = !big; DateShortText.IsVisible = big;
+        ContinueLong.IsVisible = !big; ContinueShortText.IsVisible = big;
+        SimWeekButton.Content = big ? "Week" : "Sim week";
+        NextGameButton.Content = big ? "Next" : "Next game";
         // H97 (run 116): a text size changed during a live game folds or opens the assistant then. (Hooked here, not in the
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);
