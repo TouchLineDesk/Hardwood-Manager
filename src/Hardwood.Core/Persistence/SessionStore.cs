@@ -217,7 +217,10 @@ public static class SessionStore
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                var g = new ScheduledGame(r.GetInt32(0), DateOnly.Parse(r.GetString(1)), league.TeamById(r.GetInt32(2)), league.TeamById(r.GetInt32(3)));
+                // N3a (run 326): a summer saved after free agency closed (your nation's tournament holds it) has last season's
+                // schedule with clubs that have since gone down to the world's leagues: find them there.
+                var g = new ScheduledGame(r.GetInt32(0), DateOnly.Parse(r.GetString(1)),
+                    session.FindTeam(r.GetInt32(2)) ?? league.TeamById(r.GetInt32(2)), session.FindTeam(r.GetInt32(3)) ?? league.TeamById(r.GetInt32(3)));
                 schedule.Add(g);
                 if (r.IsDBNull(4)) continue;
                 var home = new TeamBox { Team = g.Home };

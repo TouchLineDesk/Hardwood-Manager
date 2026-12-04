@@ -189,7 +189,8 @@ public static class WorldCup
 
     /// <summary>Play the World Cup of <paramref name="year"/> with the session's world as it stands. Pure towards the session: its
     /// streams, players and clubs are untouched (the engine only reads them; no injuries are rolled).</summary>
-    public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null)
+    /// <param name="mine">N3a (run 326): your nation's coached games (and, to find your next game, a replay that stops there).</param>
+    public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null, CoachedPlay? mine = null)
     {
         if (EventIn(year) is not { } ev) return null;
         var built = NationalTeams.For(s, ev.Start);
@@ -198,13 +199,17 @@ public static class WorldCup
         var field = Field(ranked, ev.Where, Qualifying.ZoneOrder(s.World.International, Qualifying.WorldCupTarget(year), points));
         if (field.Count < Teams) return null; // review (run 209): the bracket needs the full 32; a smaller world has no World Cup
         var rng = new Rng(s.Seed ^ 0xF1BA_0C0B_2027_0001UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
-        return Play(field, ev, rng, sim ?? new GameSimulator());
+        // Review (run 326): a replay looking for your next game in a World Cup your nation isn't in plays nothing.
+        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
+        return Play(field, ev, rng, sim ?? new GameSimulator(), mine);
     }
 
     /// <summary>Play a field (best first) through the whole tournament.</summary>
-    public static WorldCupRecord Play(List<NationalTeam> field, FibaEvent ev, Rng rng, GameSimulator sim)
+    public static WorldCupRecord Play(List<NationalTeam> field, FibaEvent ev, Rng rng, GameSimulator sim, CoachedPlay? mine = null)
     {
         var rec = new WorldCupRecord { Year = ev.Start.Year, Host = ev.Where, Dates = ev.Dates };
+        if (field.All(t => t.Nation.Code != mine?.Code)) mine = null; // not in it: the tournament as it was
+        if (mine != null) mine.Title = rec.Short;
         var teams = new Dictionary<string, Team>();
         int id = -900_000;
         foreach (var n in field)
@@ -218,7 +223,19 @@ public static class WorldCup
 
         CupGame Game(string round, string home, string away, DateOnly day)
         {
-            var r = sim.Simulate(teams[home], teams[away], rules, rng.NextULong());
+            ulong seed = rng.NextULong(); // drawn for every game, so a coached result moves no other game (N3a)
+            if (mine != null && mine.Involves(home, away))
+            {
+                if (mine.Played(round, home, away) is { } c)
+                {
+                    CoachedPlay.Count(c, day, teams, lines, apps);
+                    var cg = new CupGame(round, home, away, c.HomePts, c.AwayPts, day.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture));
+                    rec.Games.Add(cg);
+                    return cg;
+                }
+                mine.Reached(round, home, away, day, teams[home], teams[away]);
+            }
+            var r = sim.Simulate(teams[home], teams[away], rules, seed);
             foreach (var (box, code) in new[] { (r.Home, home), (r.Away, away) })
                 foreach (var l in box.Lines.Where(l => l.Seconds > 0))
                 {

@@ -54,12 +54,15 @@ public static class Tournament
     /// <summary>Play a field (best first, ranked) as <paramref name="format"/> says, from <paramref name="ev"/>'s first day to its
     /// last. Null when the field is under four teams.</summary>
     public static WorldCupRecord? Play(string name, string kind, IReadOnlyList<NationalTeam> field, FibaEvent ev, TournamentFormat format,
-        Rng rng, GameSimulator? sim)
+        Rng rng, GameSimulator? sim, CoachedPlay? mine = null)
     {
         if (field.Count < 4) return null;
         int ko = Math.Min(format.Knockout, field.Count);
         ko = ko >= 16 ? 16 : ko >= 8 ? 8 : 4;
         var rec = new WorldCupRecord { Year = ev.Start.Year, Host = ev.Where, Dates = ev.Dates, Name = name, Kind = kind };
+        // N3a (run 326): only a tournament played in the full engine has games you coach.
+        if (format.Quick || field.All(t => t.Nation.Code != mine?.Code)) mine = null;
+        if (mine != null) mine.Title = rec.Short;
         var byCode = field.ToDictionary(t => t.Nation.Code);
         var teams = new Dictionary<string, Team>();
         int id = -910_000;
@@ -82,7 +85,19 @@ public static class Tournament
                 (hp, ap) = Qualifying.QuickResult(byCode[home].Strength, byCode[away].Strength, rng, homeEdge: 0);
             else
             {
-                var r = engine.Simulate(teams[home], teams[away], rules, rng.NextULong());
+                ulong seed = rng.NextULong(); // drawn for every game, so a coached result moves no other game (N3a)
+                if (mine != null && mine.Involves(home, away))
+                {
+                    if (mine.Played(round, home, away) is { } c)
+                    {
+                        CoachedPlay.Count(c, day, teams, lines, apps);
+                        var cg = new CupGame(round, home, away, c.HomePts, c.AwayPts, day.ToString("MMM d", inv));
+                        rec.Games.Add(cg);
+                        return cg;
+                    }
+                    mine.Reached(round, home, away, day, teams[home], teams[away]);
+                }
+                var r = engine.Simulate(teams[home], teams[away], rules, seed);
                 hp = r.Home.Points; ap = r.Away.Points;
                 foreach (var (box, code) in new[] { (r.Home, home), (r.Away, away) })
                     foreach (var l in box.Lines.Where(l => l.Seconds > 0))
@@ -248,7 +263,7 @@ public static class Olympics
 
     /// <summary>Play the Olympic year with the session's world as it stands (players fit on the qualifiers' first day). Null when
     /// there's no Olympics that year or the world has under twelve ranked teams.</summary>
-    public static Result? Play(GameSession s, int year, GameSimulator? sim = null)
+    public static Result? Play(GameSession s, int year, GameSimulator? sim = null, CoachedPlay? mine = null)
     {
         if (EventIn(year) is not { } ev || QualifyingIn(year) is not { } oqt) return null;
         var h = s.World.International;
@@ -278,8 +293,10 @@ public static class Olympics
         var onDay = FibaRanking.Apply(NationalTeams.For(s, ev.Start), points)
             .Where(t => t.Rank > 0).ToDictionary(t => t.Nation.Code);
         field = field.Select(t => onDay.GetValueOrDefault(t.Nation.Code) ?? t).OrderBy(t => t.Rank).ToList();
+        // Review (run 326): a replay looking for your next game at Olympics your nation isn't in plays nothing.
+        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
         var rng = new Rng(s.Seed ^ 0xF1BA_0A7C_0000_0012UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
-        var rec = Tournament.Play($"Olympic basketball tournament {year}", "Olympics", field, ev, new TournamentFormat(4, 8), rng, sim)!;
+        var rec = Tournament.Play($"Olympic basketball tournament {year}", "Olympics", field, ev, new TournamentFormat(4, 8), rng, sim, mine)!;
         return new Result(qualifiers, rec);
     }
 
@@ -348,7 +365,8 @@ public static class Continentals
 
     /// <summary>Play the four championships of <paramref name="year"/> in calendar order (each moves the ranking the next one seeds
     /// from). Returns them, or an empty list in a year without them.</summary>
-    public static List<WorldCupRecord> Play(GameSession s, int year, GameSimulator? sim = null, Action<WorldCupRecord>? played = null)
+    public static List<WorldCupRecord> Play(GameSession s, int year, GameSimulator? sim = null, Action<WorldCupRecord>? played = null,
+        CoachedPlay? mine = null)
     {
         var list = new List<WorldCupRecord>();
         if (!FibaCalendar.IsContinentalYear(year)) return list;
@@ -364,7 +382,7 @@ public static class Continentals
             var field = ranked.OrderBy(t => order.IndexOf(t.Nation.Code) is var i && i >= 0 ? i : int.MaxValue).ThenBy(t => t.Rank)
                 .Take(spec.Size).OrderBy(t => t.Rank).ToList();
             var rng = new Rng(s.Seed ^ 0xF1BA_C0A7_0000_0021UL ^ ((ulong)(uint)(year * 10 + (int)spec.Zone) * 0x9E3779B97F4A7C15UL));
-            var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim);
+            var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine);
             if (rec == null) continue;
             rec.Zone = NationalTeams.ZoneName(spec.Zone);
             list.Add(rec);
