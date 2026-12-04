@@ -57,6 +57,7 @@ public static class Assistant
         int day = s.Today.DayNumber;
         var tasks = Tasks(s, stage, progress).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
+        if (page == "Transactions" && stage == GuideStage.Beginner && !s.InCollege && !TradesOpen(s)) tip = NoTradesPageTip;   // H369
         var notes = new List<string>();
         foreach (var n in StrategyNotes(s, stage))
         {
@@ -317,7 +318,8 @@ public static class Assistant
             foreach (var (pg, why) in FirstSteps)
                 if (!progress.PagesSeen.Contains(pg) && !(s.InCollege && pg is "Transactions" or "Offseason") // hidden for a college coach (C2)
                     && !(firstWeek && pg is "Rotation" or "Tactics" or "Staff & Training"))
-                    yield return new($"visit-{pg}", order++, $"Look at {pg}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw : why, pg);
+                    yield return new($"visit-{pg}", order++, $"Look at {pg}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw
+                        : pg == "Transactions" && !TradesOpen(s) ? NoTradesFirstStep : why, pg);
         }
     }
 
@@ -343,6 +345,12 @@ public static class Assistant
         ("Transactions", "Signing free agents, transfer bids and trades."),
         ("Schedule & Results", "The fixture list and every result, with box scores."),
     };
+
+    /// <summary>H369 (run 320): trades exist only in a top league that isn't an open market (as <c>TransactionsViewModel.TradesOpen</c>);
+    /// everywhere else the assistant doesn't send the coach looking for them.</summary>
+    public static bool TradesOpen(GameSession s) => !s.League.Finance.OpenMarket && s.InNabl;
+    private const string NoTradesFirstStep = "Signing free agents and transfer bids (no trades: players move for a fee while the window is open).";
+    private const string NoTradesPageTip = "Sign free agents, bid for players at other clubs and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.";
 
     private static int RosterMin(GameSession s) => s.InCollege ? 0 : s.MyRosterMin;
 
