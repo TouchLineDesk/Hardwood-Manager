@@ -133,3 +133,48 @@ public static class TacticSetups
         return list.Select(x => x == best ? x with { Recommended = true } : x).ToList();
     }
 }
+
+/// <summary>
+/// Run 317 (H350): the GAME PLAN box's one instruction. Day one used to show green fit bars beside a red "Big disadvantage"
+/// and an assistant's pick that wasn't in use, with nothing saying which to trust. The advice compares the plan in use with
+/// the assistant's pick on the one model the cards use (<see cref="TacticSetup.Value"/>) and says one thing.
+/// </summary>
+public enum PlanAdviceKind { None, TipOff, InUse, UsePick, Holds }
+
+public sealed record PlanAdvice(PlanAdviceKind Kind, string Text, string Tip, TacticSetup? Pick)
+{
+    /// <summary>Below this the pick isn't worth a switch: one card point (the cards' bars are Value × 100).</summary>
+    public const double Margin = 0.01;
+
+    private static string Weak(TacticSetup pick, MatchupRead? read) =>
+        read == null ? "" : read.Attack(pick.System) <= -MatchupRead.Notable ? "Attack" : read.Defence(pick.Scheme) <= -MatchupRead.Notable ? "Defend" : "";
+
+    public static readonly PlanAdvice Nothing = new(PlanAdviceKind.None, "", "", null);
+
+    /// <param name="setups">The cards (<see cref="TacticSetups.Suggest"/>), the assistant's pick among them.</param>
+    /// <param name="current">The plan in use rated on the same model.</param>
+    /// <param name="assistantSets">The assistant sets the system and scheme before tip-off (Auto or AssistantPlans).</param>
+    /// <param name="opp">The next opponent's short name, for the tooltip.</param>
+    /// <param name="read">The matchup read, to name a side of the pick that is still a disadvantage (optional).</param>
+    public static PlanAdvice For(IReadOnlyList<TacticSetup> setups, Tactic t, double current, bool assistantSets, string? opp, MatchupRead? read = null)
+    {
+        if (opp == null) return Nothing;
+        var pick = setups.FirstOrDefault(x => x.Recommended);
+        if (assistantSets)
+            return new(PlanAdviceKind.TipOff, "Assistant sets it",
+                $"Before tip-off your assistant sets the system and scheme to counter {opp}: the Attack and Defend lines read his plan, not the one saved here.", pick);
+        if (pick == null) return Nothing;
+        string Rate(double v) => $"{Math.Round(Math.Clamp(v, 0, 1) * 100):0}";
+        string plan = $"{Systems.Name(pick.System)} · {Systems.Name(pick.Scheme)}";
+        if (pick.Matches(t) || (pick.System == t.System && pick.Scheme == t.Scheme))
+            return new(PlanAdviceKind.InUse, "Assistant's pick ✓",
+                $"You are running the assistant's pick for {opp} ({plan})."
+                + (pick.Edge <= -MatchupRead.PlanNotable ? " The matchup is poor, but your roster's fit outweighs it: keep it."
+                   : Weak(pick, read) is { Length: > 0 } side ? $" {side} is still a disadvantage; the rest of the plan and your roster's fit outweigh it: keep it." : ""), pick);
+        if (pick.Value > current + Margin)
+            return new(PlanAdviceKind.UsePick, "Use the assistant's pick",
+                $"\"{pick.Title}\" ({plan}) rates {Rate(pick.Value)} against {opp}; your plan rates {Rate(current)} (roster fit plus the matchup). Press › Use it to switch.", pick);
+        return new(PlanAdviceKind.Holds, "Your plan holds up",
+            $"Your plan rates {Rate(current)} against {opp}, the assistant's pick \"{pick.Title}\" {Rate(pick.Value)} (roster fit plus the matchup). No need to change.", pick);
+    }
+}

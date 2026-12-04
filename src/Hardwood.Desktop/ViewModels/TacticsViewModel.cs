@@ -313,6 +313,25 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private string _boardNote = "";
     public bool HasBoardNote => BoardNote.Length > 0;
     partial void OnBoardNoteChanged(string value) => OnPropertyChanged(nameof(HasBoardNote));
+    /// <summary>Run 317 (H350): the system and scheme the next game will be played with (the assistant's when he sets it).</summary>
+    public OffensiveSystem PlannedSystem { get; private set; }
+    public DefensiveScheme PlannedScheme { get; private set; }
+    /// <summary>Run 317 (H350): the GAME PLAN box's one instruction (<see cref="PlanAdvice"/>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AdviceText), nameof(AdviceTip), nameof(HasAdvice), nameof(CanUsePick), nameof(AdviceBrush))]
+    private PlanAdvice _advice = PlanAdvice.Nothing;
+    public string AdviceText => Advice.Text;
+    public string AdviceTip => Advice.Tip;
+    public bool HasAdvice => Advice.Kind != PlanAdviceKind.None;
+    public bool CanUsePick => Advice.Kind == PlanAdviceKind.UsePick && Session.Employed;
+    public Avalonia.Media.IBrush AdviceBrush => new Avalonia.Media.SolidColorBrush(Advice.Kind switch
+    {
+        PlanAdviceKind.InUse => Controls.StatChip.Good,
+        PlanAdviceKind.UsePick => OurAttackEdge.Contains("isadvantage") || TheirAttackEdge.Contains("isadvantage") ? Controls.StatChip.Bad : Controls.StatChip.Warn,
+        _ => Controls.StatChip.Muted,
+    });
+    [RelayCommand] private void UsePick() { if (Advice.Pick is { } p && CanUsePick) ApplySetup(p); }
+    [ObservableProperty] private string _rolesTip = "";
     [ObservableProperty] private Avalonia.Media.IBrush _ourAttackBrush = Avalonia.Media.Brushes.Gray;
     [ObservableProperty] private Avalonia.Media.IBrush _theirAttackBrush = Avalonia.Media.Brushes.Gray;
     public string PaceWord => Hardwood.Core.Presentation.RailWords.Pace(Pace);
@@ -355,8 +374,16 @@ public sealed partial class TacticsViewModel : PageViewModel
         var read = next == null ? null : MatchupRead.Of(team, next.Opponent, on, College);
         double currentEdge = read?.Edge(Tac.System, Tac.Scheme) ?? 0;
         Setups.Clear();
-        foreach (var s in TacticSetups.Suggest(team, next?.Opponent, on, College))
+        var suggested = TacticSetups.Suggest(team, next?.Opponent, on, College);
+        foreach (var s in suggested)
             Setups.Add(new SetupCard { Setup = s, Owner = this, Active = s.Matches(Tac), CurrentEdge = currentEdge });
+        // Run 317 (H350): with the assistant setting the plan before tip-off (Auto or AssistantPlans), the Attack and Defend
+        // lines read his plan, the one that will be played, not the one saved here.
+        bool assistantSets = Tac.Auto || Tac.AssistantPlans;
+        (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
+        var rotNow = CoachAi.Rotation(team, on);
+        double currentValue = MatchupRead.Value(Hardwood.Core.Model.Systems.Fit(Tac.System, rotNow), Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rotNow, College),
+            currentEdge, Tac.System, Tac.Scheme);
         Board.Clear();
         HasOpponent = next != null;
         BoardNote = "";
@@ -365,15 +392,18 @@ public sealed partial class TacticsViewModel : PageViewModel
             var opp = next.Opponent;
             var (ts, td) = (read.TheirSystem, read.TheirScheme);
             BoardTitle = $"Matchup board: {team.Name} vs {opp.Name}";
-            double ours = read.Attack(Tac.System), theirs = read.Defence(Tac.Scheme);
-            BoardNote = BoardNoteFor(read, CoachAi.Rotation(team, on), Tac.System, Tac.Scheme, College);
-            OurAttack = $"Your {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} vs their {Hardwood.Core.Model.Systems.Name(td).ToLower()}";
-            TheirAttack = $"Their {Hardwood.Core.Model.Systems.Name(ts).ToLower()} vs your {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()}";
+            double ours = read.Attack(PlannedSystem), theirs = read.Defence(PlannedScheme);
+            BoardNote = BoardNoteFor(read, rotNow, PlannedSystem, PlannedScheme, College);
+            string whose = assistantSets ? "The assistant's" : "Your";
+            OurAttack = $"{whose} {Hardwood.Core.Model.Systems.Name(PlannedSystem).ToLower()} vs their {Hardwood.Core.Model.Systems.Name(td).ToLower()}";
+            TheirAttack = $"Their {Hardwood.Core.Model.Systems.Name(ts).ToLower()} vs {whose.ToLower()} {Hardwood.Core.Model.Systems.Name(PlannedScheme).ToLower()}";
             OurAttackEdge = EdgeWords(ours); OurAttackBrush = EdgeBrushOf(ours);
             TheirAttackEdge = EdgeWords(theirs); TheirAttackBrush = EdgeBrushOf(theirs);
             foreach (var m in TacticSetups.Board(team, opp, on)) Board.Add(new MatchupRow { M = m });
         }
         else BoardTitle = "Matchup board: no game scheduled";
+        Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read);
+        OnPropertyChanged(nameof(AdviceBrush));
     }
 
     /// <summary>
@@ -580,6 +610,18 @@ public sealed partial class TacticsViewModel : PageViewModel
             foreach (var r in RoleRows) if (inRot.Contains(r.Player.Id) && r.Selected != null) { mins += 1; good += Math.Clamp(r.Selected.Stars / 5, 0, 1); }
         }
         double rf = mins > 0 ? good / mins : 0;
+        // Run 317 (H348): the bar rates the players' talent in their roles; say how much of it is the choice you made.
+        double inBest = 0, all = 0;
+        bool byMinutes = RoleRows.Any(r => r.Minutes > 0 && r.Selected != null);
+        var rotIds = rot.Select(p => p.Id).ToHashSet();
+        foreach (var r in RoleRows)
+        {
+            double w = r.Selected == null ? 0 : byMinutes ? r.Minutes : rotIds.Contains(r.Player.Id) ? 1 : 0;
+            if (w <= 0) continue;
+            all += w; if (r.Selected!.Role == Roles.Best(r.Player)) inBest += w;
+        }
+        RolesTip = "How well the players who get minutes suit their roles, weighted by minutes (100 = every one a five-star fit; a weaker player is a weaker fit in any role)."
+            + (all > 0 ? $" {Math.Round(inBest / all * 100):0}% of the minutes are in each player's best role." : "");
         OffenceFit = sf * 100; DefenceFit = df * 100; RolesFit = rf * 100;
         OffenceFitText = t.System == OffensiveSystem.Balanced ? "Base" : Pct(sf);
         DefenceFitText = t.Scheme == DefensiveScheme.Man ? "Base" : Pct(df);
@@ -597,7 +639,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (next != null && OurAttackEdge.Length > 0)
         {
             var read = MatchupRead.Of(Session.HumanTeam, next.Opponent, next.Date, College);
-            double a = read.Attack(t.System), d = read.Defence(t.Scheme);
+            double a = read.Attack(PlannedSystem), d = read.Defence(PlannedScheme);
             if (Math.Abs(a) >= MatchupRead.Notable) notes.Add((Math.Abs(a), new TacticNote(a > 0, $"Matchup · attack: {OurAttackEdge}", OurAttack)));
             if (Math.Abs(d) >= MatchupRead.Notable) notes.Add((Math.Abs(d), new TacticNote(d > 0, $"Matchup · defence: {TheirAttackEdge}", TheirAttack)));
         }
