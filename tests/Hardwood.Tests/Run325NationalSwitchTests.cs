@@ -119,6 +119,17 @@ public class Run325NationalSwitchTests
             Assert.True(vm.NationActive);
             vm.GoBack();
             Assert.True(Assert.IsType<SquadViewModel>(vm.CurrentPage).ForNation);
+            // Review: "Talk to him" on a profile opened from the nation's page goes to the club's dressing room.
+            var clubMan = s.HumanTeam.Roster[0];
+            vm.ShowPlayer(clubMan);
+            Assert.True(vm.NationActive);
+            ((PlayerViewModel)vm.CurrentPage!).TalkToHim();
+            Assert.False(vm.NationActive);
+            var talk = Assert.IsType<SquadViewModel>(vm.CurrentPage);
+            Assert.False(talk.ForNation);
+            Assert.Same(clubMan, talk.Selected?.Player);
+            vm.Navigate("Squad"); vm.ToggleNationCommand.Execute(null);
+            Assert.True(Assert.IsType<SquadViewModel>(vm.CurrentPage).ForNation);
             // The club's own Squad is the dressing room again.
             vm.ToggleNationCommand.Execute(null);
             var club = Assert.IsType<SquadViewModel>(vm.CurrentPage);

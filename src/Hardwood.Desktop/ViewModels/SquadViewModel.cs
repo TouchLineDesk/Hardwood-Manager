@@ -105,7 +105,7 @@ public sealed partial class SquadViewModel : PageViewModel
     {
         var side = Shell.ActiveTeam;
         var picks = Session.MyNation?.Squad.ToDictionary(x => x.Player.Id) ?? new();
-        var chart = side.DepthChart ?? RotationViewModel.Suggest(side, Session.Today);
+        var chart = side.DepthChart ?? RotationViewModel.Suggest(side); // review: the same suggestion the Rotation page shows
         NationRows.Clear();
         foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
         {
