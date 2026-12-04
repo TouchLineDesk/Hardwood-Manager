@@ -87,7 +87,7 @@ public sealed record TimeoutCall(int Period, double Clock, bool Home, TimeoutRea
     /// <summary>The words after the team's name: "stopping a 9-0 run", "to set up the last play", "called from the bench".</summary>
     public string Why => Reason switch
     {
-        TimeoutReason.StopRun => $"to stop a {Run}-0 run",
+        TimeoutReason.StopRun => $"to stop {Presentation.Articles.With(Run)}-0 run",
         TimeoutReason.LastPlay => "to set up the last play",
         TimeoutReason.LatePlay => "to set up a play",
         TimeoutReason.Breather => "to give his five a breather",

@@ -64,7 +64,8 @@ public class CharacterizationTests
     {
         var r = OneGame(keepLog: true);
         Assert.NotEmpty(r.PlayLog);
-        Pin("play-by-play, seed 12345", "6E157BF757A41AF1", r.PlayLog);
+        // Run 316 (H345): re-pinned for the wording only ("to stop an 8-0 run"); undoing the article gives the old pin 6E157BF757A41AF1.
+        Pin("play-by-play, seed 12345", "D571A4DD216C317C", r.PlayLog);
         // The game flow (the chart's points) is part of what the live screen shows.
         Pin("game flow, seed 12345", "53DDDAC34F1DA8D7", r.Flow.Select(f => $"{f.Elapsed:F1} {f.Period} {f.Home}-{f.Away} {f.Scorer?.Id}").ToList());
     }

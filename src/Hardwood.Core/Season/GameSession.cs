@@ -257,7 +257,7 @@ public sealed partial class GameSession
         st.ContractYears = Math.Max(1, st.ContractYears);
         st.Salary = StaffPayFor(st);
         HumanTeam.Staff.Add(st);
-        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} on a {st.ContractYears}-year deal at ${st.Salary / 1e6:F2}M." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
+        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} on {Hardwood.Core.Presentation.Articles.With(st.ContractYears)}-year deal at ${st.Salary / 1e6:F2}M." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
         SaveNow();
         return true;
     }
@@ -1594,7 +1594,7 @@ public sealed partial class GameSession
     public static string HallOfFameLine(Player h, CareerTotals c)
     {
         static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
-        var line = $"Hall of Fame: {h.Name}, inducted after a {c.Seasons}-season career: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}";
+        var line = $"Hall of Fame: {h.Name}, inducted after {Hardwood.Core.Presentation.Articles.With(c.Seasons)}-season career: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}";
         if (!RealWorld.RealCareers.Players.ContainsKey(h.Name))
             return line + $", {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
         if (c.FinalsMvps > 0) line += $", {N(c.FinalsMvps, "Finals MVP", "Finals MVPs")}";

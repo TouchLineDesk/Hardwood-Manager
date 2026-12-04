@@ -645,12 +645,18 @@ public static class Board
     public static bool Meeting(Demand d, League league, Team team, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int wins, int games) =>
         Meeting(d, LeagueContext.Nabl(league), team, stats, today, wins, games);
 
-    public static bool Meeting(Demand d, LeagueContext ctx, Team team, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int wins, int games) => d switch
+    /// <remarks>
+    /// H287 (run 316): during the season "make the playoffs" is read from the pace (a winning record); once the season is
+    /// decided (<paramref name="achieved"/>, set at the review) it is read from the result. Granada went 17-17, missed the
+    /// playoffs and read "Make the playoffs, whatever it takes: done".
+    /// </remarks>
+    public static bool Meeting(Demand d, LeagueContext ctx, Team team, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int wins, int games,
+        SeasonGoal? achieved = null) => d switch
     {
         Demand.StayUnderTax => ctx.Finance is { OpenMarket: false } f ? ContractMarket.Payroll(team) <= f.TaxLine
                                : !team.Money.Ready || ContractMarket.Payroll(team) <= team.Money.WageBudget * 1.01, // a rounding overage isn't defiance
         Demand.PlayYoungsters => team.Roster.Where(p => p.Age(today) <= 23).Sum(p => stats.TryGetValue(p.Id, out var s) && s.TeamId == team.Id ? s.Mpg : 0) >= 25,
-        _ => games == 0 || wins / (double)games >= 0.5,
+        _ => achieved is { } got ? got >= SeasonGoal.Playoffs : games == 0 || wins / (double)games >= 0.5,
     };
 
     /// <summary>
@@ -1010,7 +1016,7 @@ public static class Board
         var lines = new List<string>();
         foreach (var d in e.Demands)
         {
-            bool met = Meeting(d, ctx, team, stats, today, wins, wins + losses);
+            bool met = Meeting(d, ctx, team, stats, today, wins, wins + losses, achieved);
             delta += met ? 4 : -8 * impatience;
             lines.Add($"{Describe(d)}: {(met ? "done" : "not done")}.");
         }

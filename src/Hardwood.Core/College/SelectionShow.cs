@@ -152,6 +152,6 @@ public static class SelectionShow
             return $"{b.School} was one of the last four in, and gets No. {a.Seed} {a.School} in {site}.";
         if (close)
             return $"Watch {a.Seed}-{b.Seed}: {a.School} against {b.School}. Upset alert in {site}.";
-        return $"It will be {a.School} taking on {b.School} in a {a.Seed}-{b.Seed} first-round game in {site}.";
+        return $"It will be {a.School} taking on {b.School} in {Presentation.Articles.With(a.Seed)}-{b.Seed} first-round game in {site}.";
     }
 }

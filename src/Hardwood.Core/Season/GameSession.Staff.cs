@@ -128,7 +128,7 @@ public sealed partial class GameSession
         var reasons = new List<(Jobs.CoachAttr attr, int weight, string why)>();
         if (Coach.SeasonAnswers >= 5) reasons.Add((Jobs.CoachAttr.Motivation, Coach.SeasonAnswers, $"you fronted {Coach.SeasonAnswers} press conferences and locker-room moments yourself"));
         if (Coach.SeasonTalks >= 6) reasons.Add((Jobs.CoachAttr.ManManagement, Coach.SeasonTalks, $"you held {Coach.SeasonTalks} one-on-one talks"));
-        if (rec.Games >= 20 && rec.WinPct >= 0.6) reasons.Add((Jobs.CoachAttr.Tactics, (int)(rec.WinPct * 20), $"a {rec.Wins}-{rec.Losses} season"));
+        if (rec.Games >= 20 && rec.WinPct >= 0.6) reasons.Add((Jobs.CoachAttr.Tactics, (int)(rec.WinPct * 20), $"{Presentation.Articles.With(rec.Wins)}-{rec.Losses} season"));
         if (!Delegated.Training && young >= 3) reasons.Add((Jobs.CoachAttr.Development, young * 2, $"you planned training yourself for {young} young players"));
         var grown = new List<string>();
         foreach (var (attr, _, why) in reasons.OrderByDescending(r => r.weight))

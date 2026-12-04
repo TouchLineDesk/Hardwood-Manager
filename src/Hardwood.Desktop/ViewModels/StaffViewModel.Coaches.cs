@@ -80,7 +80,7 @@ public sealed partial class StaffViewModel
             string ledBy = c.Lead is { } l ? $"Led by {Who(l)} ({Title(l)})" : "No coach";
             string ledTip = c.Lead is { } l2
                 ? (l2.IsYou && c.Coaches.Any(x => x.Vacant) ? $"You run it: your {Staff.RoleWords(c.Coaches.First(x => x.Vacant).Role!.Value, college)} post is empty." : $"{(l2.IsYou ? "You" : l2.Name)} runs this unit.")
-                : $"Hire a {Staff.RoleWords(c.Coaches[0].Role!.Value, college)} on Staff search.";
+                : $"Hire {Hardwood.Core.Presentation.Articles.With(Staff.RoleWords(c.Coaches[0].Role!.Value, college))} on Staff search.";
             string wTip = c.Lead == null ? "Nobody runs this work."
                 : $"{(c.Lead.IsYou ? "Your" : c.Lead.Name + "'s")} load this week: {c.LeadLoad:0.#} across every unit {(c.Lead.IsYou ? "you run" : "he runs")}{(c.Unit == TrainingUnits.Unit.Medical ? ", one per injured player" : "")} (Light under {TrainingUnits.AverageLoad:0}, Heavy from {TrainingUnits.HeavyLoad:0}). It changes nothing in the game.";
             list.Add(new UnitCard(c.Name, fill, new string('★', full), half ? "★" : "", new string('★', 5 - full - (half ? 1 : 0)), starsTip,

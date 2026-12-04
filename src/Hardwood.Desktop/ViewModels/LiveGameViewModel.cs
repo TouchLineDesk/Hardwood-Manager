@@ -680,7 +680,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (++_tickerTicks >= TickerEvery) { _tickerTicks = 0; _tickerIndex++; }
         Ticker = facts.Count == 0 ? "Tip-off: the ticker fills in as the game goes." : facts[_tickerIndex % facts.Count];
         var run = GameFlow.CurrentRun(r);
-        RunAlert = run == null ? null : $"{run.Team} on a {run.Score} run";
+        RunAlert = run == null ? null : $"{run.Team} on {Hardwood.Core.Presentation.Articles.With(run.Score)} run";
         // Call each run out in the play by play once, the first time it qualifies.
         if (run != null)
         {

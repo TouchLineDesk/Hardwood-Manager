@@ -212,7 +212,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         team.Roster.Add(p);
         s.League.FreeAgents.Remove(p);
         team.DepthChart = null;
-        s.Post($"Signed {p.Name}", $"{p.Name} ({p.PrimaryPosition}, age {p.Age(s.Today)}) joins on a {p.Contract.Years}-year deal at {Hardwood.Core.Season.Budgets.Money(p.Contract.Salary)} per season.", "Transactions");
+        s.Post($"Signed {p.Name}", $"{p.Name} ({p.PrimaryPosition}, age {p.Age(s.Today)}) joins on {Hardwood.Core.Presentation.Articles.With(p.Contract.Years)}-year deal at {Hardwood.Core.Season.Budgets.Money(p.Contract.Salary)} per season.", "Transactions");
         s.SaveNow();
         FaStatus = $"Signed {p.Name}.";
         Shell.AfterTick();
