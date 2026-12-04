@@ -131,7 +131,7 @@ public class Run280FlagsPageTests
             // A team page's roster table: the Nat column leads with the flag.
             vm.ShowTeam(s.HumanTeam); Settle();
             var tp = Assert.IsType<TeamViewModel>(vm.CurrentPage);
-            tp.RosterView = "Full table"; Settle();
+            tp.SelectedTab = 1; tp.RosterView = "Full table"; Settle();
             Assert.True(tp.ShowRosterTable);
             var grid = w.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "TeamRosterGrid");
             var nats = s.HumanTeam.Roster.Select(p => p.Nationality).ToHashSet();

@@ -75,7 +75,27 @@ public class LayoutCheckTests
         yield return ("Team page table", v =>
         {
             v.ShowTeam(v.Session!.League.Teams.OrderByDescending(t => t.FullName.Length).First(t => t != v.Session.HumanTeam));
+            ((TeamViewModel)v.CurrentPage!).SelectedTab = 1;
             ((TeamViewModel)v.CurrentPage!).RosterView = "Full table";
+        });
+        // O1 (run 328): the Overview opens first; the roster cards one tab along; the Overview of a club abroad and of a
+        // lower-tier US club (the longest names, for the widest text).
+        yield return ("Team roster cards", v =>
+        {
+            v.ShowTeam(v.Session!.League.Teams.First(t => t != v.Session.HumanTeam));
+            ((TeamViewModel)v.CurrentPage!).SelectedTab = 1;
+        });
+        yield return ("Team overview abroad", v =>
+        {
+            var w = v.Session!.World;
+            v.ShowTeam(w.Competitions.Where(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && !Hardwood.Core.World.UsaPyramid.IsPyramid(c.Key))
+                .SelectMany(c => c.Clubs).OrderByDescending(t => t.FullName.Length).First());
+        });
+        yield return ("Team overview lower tier", v =>
+        {
+            var w = v.Session!.World;
+            v.ShowTeam(w.Competitions.Where(c => Hardwood.Core.World.UsaPyramid.IsPyramid(c.Key))
+                .SelectMany(c => c.Clubs).OrderByDescending(t => t.FullName.Length).First());
         });
         // Run 72 (review #13 rank 9): Schedule & Results opens on scoreboard tiles; its table is checked here.
         yield return ("Schedule table", v =>
@@ -582,6 +602,8 @@ public class LayoutCheckTests
                 ("Staff yours", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.StaffTab; }),
                 ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; }),
                 ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; }),
+                // O1 (run 328): a program's Overview (the AD, the conference, NCAA tournaments, the floor).
+                ("Team overview", v => v.ShowTeam(v.Session!.HumanTeam)),
                 ("Player", v => v.ShowPlayer(v.Session!.HumanTeam.Roster.Where(p => v.Session.ClassYearOf(p) is { Final: false })
                     .OrderByDescending(p => p.Name.Length).First())),
                 // CP3 (run 132): the alumni tracker. A new career has no graduates yet, so a few NBA players stand in as

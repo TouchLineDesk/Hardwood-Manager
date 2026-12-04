@@ -47,6 +47,18 @@ public sealed class TeamGameRow
     public IRelayCommand? Open { get; init; }
 }
 
+/// <summary>O1 (run 328): a jersey drawn in code (home, away, two alternates).</summary>
+public sealed record JerseyRow(string Label, Avalonia.Media.Color Body, Avalonia.Media.Color Trim, string Word, string Number);
+/// <summary>O1: a label and its value on the Overview's cards.</summary>
+public sealed record OverviewLine(string Label, string Value);
+/// <summary>O1: an owner's or AD's trait as a 1–20 bar.</summary>
+public sealed record OverviewBar(string Label, int Value, string Word, string Tip);
+/// <summary>O1: one award in the dropdown ("MVP (2)") and its winners.</summary>
+public sealed record OverviewAwardRow(string Name, int Count, IReadOnlyList<OverviewLine> Winners)
+{
+    public override string ToString() => $"{Name} ({Count})";
+}
+
 /// <summary>Slice 8 (run 199): a retired jersey in a program's rafters.</summary>
 public sealed record RaftersRow(string Number, string Name, string Years, string Why);
 /// <summary>A program Hall of Fame member.</summary>
@@ -100,6 +112,46 @@ public sealed partial class TeamViewModel : PageViewModel
     [ObservableProperty] private string _rosterNote = "";
     public bool IsYours => Team == Session.HumanTeam;
 
+    // ---- O1 (run 328): the Overview tab (view only), first on the page; Roster is tab 1.
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeaderChips))] private int _selectedTab;
+    /// <summary>The Overview has its own strip (streak, ranks, payroll) and cards for the coach, owner and arena, so the
+    /// header's chips show on the other tabs only (they took half the page at 1280/130%).</summary>
+    public bool ShowHeaderChips => SelectedTab != 0;
+    [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _overviewChips = new();
+    [ObservableProperty] private List<OverviewLine> _overviewInfo = new();
+    [ObservableProperty] private string _bossTitle = "Owner";
+    [ObservableProperty] private string _bossName = "";
+    [ObservableProperty] private string _bossStyle = "";
+    [ObservableProperty] private List<OverviewBar> _bossBars = new();
+    [ObservableProperty] private List<OverviewLine> _overviewNumbers = new();
+    [ObservableProperty] private List<OverviewAwardRow> _overviewAwards = new();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AwardWinners), nameof(HasAwardWinners), nameof(NoAwardWinners))] private OverviewAwardRow? _selectedAward;
+    public IReadOnlyList<OverviewLine> AwardWinners => SelectedAward?.Winners ?? Array.Empty<OverviewLine>();
+    public bool HasAwardWinners => AwardWinners.Count > 0;
+    public bool NoAwardWinners => !HasAwardWinners;
+    public bool HasAwards => OverviewAwards.Count > 0;
+    partial void OnOverviewAwardsChanged(List<OverviewAwardRow> value) => OnPropertyChanged(nameof(HasAwards));
+    [ObservableProperty] private List<string> _titleSeasons = new();
+    [ObservableProperty] private string _titlesEmpty = "";
+    [ObservableProperty] private List<OverviewLine> _retiredNumbers = new();
+    [ObservableProperty] private string _retiredEmpty = "";
+    public List<JerseyRow> CodeJerseys { get; private set; } = new();
+    public Avalonia.Media.IBrush PrimaryBrush => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Team.PrimaryColor));
+    public Avalonia.Media.IBrush SecondaryBrush => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Team.SecondaryColor));
+    public string PrimaryHex => Team.PrimaryColor.ToUpperInvariant();
+    public string SecondaryHex => Team.SecondaryColor.ToUpperInvariant();
+    /// <summary>O1: the club's floor, as the 2D match view draws it for a home game.</summary>
+    public Hardwood.Core.College.ArenaDress CourtDress
+    {
+        get
+        {
+            var s = Session;
+            if (s.IsCollegeProgram(Team)) return Hardwood.Core.College.ArenaDress.For(Team, null, null, s.World.College);
+            string league = s.League.Teams.Contains(Team) ? Hardwood.Core.Names.Brand.TopShort : s.World.LeagueOf(Team)?.Profile.Short ?? "";
+            return Hardwood.Core.College.ArenaDress.ForPro(Team, Team, league);
+        }
+    }
+
     public TeamViewModel(MainViewModel shell, Team team) : base(shell) => Team = team;
 
     [RelayCommand] private void Back() => Shell.GoBack();
@@ -151,6 +203,7 @@ public sealed partial class TeamViewModel : PageViewModel
             Banners = past.Line(cw.FirstListedYear);
         }
         BuildLegacy(program ? s.World.College : null, t);
+        BuildOverview(s, t);
         if (t.Money.Ready)
         {
             long payroll = t.Roster.Sum(p => p.Contract?.Salary ?? 0);
@@ -205,6 +258,51 @@ public sealed partial class TeamViewModel : PageViewModel
                 Open = box == null ? null : new RelayCommand(() => Shell.ShowBoxScore(box)),
             });
         }
+    }
+
+    /// <summary>O1 (run 328): the Overview tab from <see cref="TeamOverview"/>: what the world records, nothing invented (#O-c).</summary>
+    private void BuildOverview(GameSession s, Team t)
+    {
+        var o = TeamOverview.Build(s, t);
+        var chips = new List<Hardwood.Desktop.Controls.Chip>
+        {
+            new("Record", o.Record.Length > 0 ? o.Record : "0-0", o.Streak.Length > 0 ? $"streak {o.Streak}" : "no games yet",
+                o.Streak.StartsWith('W') ? "good" : o.Streak.StartsWith('L') ? "bad" : "team", Record),
+        };
+        foreach (var r in o.Ranks)
+            chips.Add(new(r.Label, r.Value, r.RankText.Length > 0 ? r.RankText : "no games yet", r.Tone,
+                r.Higher ? "Rank in the league: 1st is the most" : "Rank in the league: 1st is the fewest"));
+        OverviewChips = chips;
+        var info = o.Info.Select(x => new OverviewLine(x.Label, x.Value)).ToList();
+        info.Insert(0, new OverviewLine("Head coach", t.Coach?.Name ?? (t.CoachName.Length > 0 ? t.CoachName : "-")));
+        if (t.Money.Ready && !o.College) info.Add(new OverviewLine("Revenue", $"{PlayerViewModel.Money(t.Money.Revenue)} a season"));
+        OverviewInfo = info;
+        BossTitle = o.BossTitle == "Owner" ? "Owner" : "Athletic director";
+        BossName = o.BossName.Length > 0 ? o.BossName : "-";
+        BossStyle = o.BossStyle;
+        BossBars = o.Traits.Select(x => new OverviewBar(x.Label, x.Value, x.Word, x.Tip)).ToList();
+        OverviewNumbers = o.Numbers.Select(x => new OverviewLine(x.Label, x.Value)).ToList();
+        var keep = SelectedAward?.Name;
+        OverviewAwards = o.Awards.Select(a => new OverviewAwardRow(a.Name, a.Count, a.Winners.Select(w => new OverviewLine(w.Season, w.Winner)).ToList())).ToList();
+        SelectedAward = OverviewAwards.FirstOrDefault(a => a.Name == keep) ?? OverviewAwards.FirstOrDefault();
+        TitleSeasons = o.TitleSeasons;
+        TitlesEmpty = o.TitleSeasons.Count == 0 ? "No titles yet" : "";
+        RetiredNumbers = o.Retired.Select(x => new OverviewLine(x.Number.Length > 0 ? $"#{x.Number}" : "", x.Name)).ToList();
+        RetiredEmpty = o.Retired.Count == 0 ? (o.College ? "No retired jerseys yet" : "0 retired numbers") : "";
+        var primary = Avalonia.Media.Color.Parse(t.PrimaryColor);
+        var secondary = Avalonia.Media.Color.Parse(t.SecondaryColor);
+        var white = Avalonia.Media.Color.Parse("#F4F1EA");
+        var dark = Avalonia.Media.Color.Parse("#16191F");
+        string word = t.Name.Length > 0 && t.Name.Length <= 9 ? t.Name : t.Abbreviation;
+        CodeJerseys = new List<JerseyRow>
+        {
+            new("Home", white, primary, word, "1"),
+            new("Away", primary, secondary, word, "1"),
+            new("Alt", secondary, primary, t.City.Length <= 9 ? t.City : t.Abbreviation, "1"),
+            new("Dark", dark, primary, t.Abbreviation, "1"),
+        };
+        OnPropertyChanged(nameof(CodeJerseys));
+        OnPropertyChanged(nameof(CourtDress));
     }
 
     private const string CompetitionSeasonStage = Hardwood.Core.World.CompetitionSeason.RegularSeason;
