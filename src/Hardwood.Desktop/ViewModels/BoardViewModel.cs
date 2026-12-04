@@ -273,6 +273,7 @@ public sealed partial class BoardViewModel : PageViewModel
             var e = job.Current;
             Goal = e == null ? "" : $"{(e.Survive ? (e.SurviveNote is { } note ? $"Stay up: {note}" : "Stay up (newly promoted)") : Board.Describe(e.Goal, ctx))} · around {e.TargetWins} wins";
             bool over = s.Phase is Hardwood.Core.Season.SessionPhase.Postseason or Hardwood.Core.Season.SessionPhase.Offseason;
+            if (s.MyLeagueGamesLeft) over = false;   // H318 (run 324): abroad, the NBA's calendar isn't your league's
             bool hiredAfter = HiredAfterSeason(s) && (over || rec.Games >= ctx.SeasonGames);
             Pace = hiredAfter
                 ? $"Last season, before you came: {rec.Wins}-{rec.Losses}"

@@ -287,7 +287,7 @@ public sealed partial class GameSession
                         + $" {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}")) + $"; now No. {t.Rank}.");
             }
         }
-        lines.Add("The groups and the ranking are on the International page. Players aren't called up from clubs yet (a later build).");
+        lines.Add("The groups and the ranking are on the International page. Club players stay with their clubs through the window.");
         return string.Join("\n\n", lines);
     }
 
