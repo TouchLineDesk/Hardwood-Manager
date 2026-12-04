@@ -189,6 +189,10 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (InLiveGame) return; // finish the game first
         if (IsClosed(name)) name = "Board";
+        // N1b (run 325): the nation stays on only for the pages that follow the switch. Going anywhere else is going back to the
+        // club, so the flag goes dark there and pressing it always shows something (run 324's finder: on Inbox or Schedule a lit
+        // flag pressed "back to the club" changed nothing it could see).
+        if (NationActive && !FollowSwitch.Contains(name)) DropNation();
         Controls.Portraits.Reload(); // pick up portraits rebuilt on disk
         RequestPortraits();
         var page = Page(name);
@@ -363,7 +367,7 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _nationTip = "";
 
     /// <summary>N1: the pages that follow the switch.</summary>
-    public static readonly IReadOnlySet<string> FollowSwitch = new HashSet<string> { "Tactics", "Rotation" };
+    public static readonly IReadOnlySet<string> FollowSwitch = new HashSet<string> { "Squad", "Tactics", "Rotation" };
 
     /// <summary>N1: the team the switch shows: your national team when the nation is on, otherwise your club.</summary>
     public Team ActiveTeam => NationActive && Session?.NationalSide is { } side ? side : Session!.HumanTeam;
@@ -386,6 +390,15 @@ public sealed partial class MainViewModel : ViewModelBase
         // its Tactics, so the press always shows what it did.
         else if (on && !InLiveGame) Navigate("Tactics");
         RefreshHeader();
+    }
+
+    /// <summary>N1b: back to the club without a page change (the page being opened is the club's).</summary>
+    private void DropNation()
+    {
+        Session?.SaveNow(); // the national side keeps its edits
+        NationActive = false;
+        foreach (var n in FollowSwitch) _pages.Remove(n);
+        if (Session != null) RefreshHeader();
     }
 
     [ObservableProperty] private string _jobText = "";
@@ -419,8 +432,8 @@ public sealed partial class MainViewModel : ViewModelBase
         NationCode = s.NationalJobState.Code ?? "";
         ClubCode = s.Employed ? s.HumanTeam.Abbreviation : "";
         NationTip = !HasNation ? "" : NationActive
-            ? $"{s.NationalJobState.Name}: Tactics and Rotation show your national team. Press to go back to {s.HumanTeam.Abbreviation}"
-            : $"{s.NationalJobState.Name}: press to show your national team's own tactic and rotation on Tactics and Rotation";
+            ? $"{s.NationalJobState.Name}: Squad, Tactics and Rotation show your national team. Press (or open any other page) to go back to {s.HumanTeam.Abbreviation}"
+            : $"{s.NationalJobState.Name}: press to manage your national team (its squad, tactic and rotation)";
         // Bug hunt H15 (run 71): out of work, the top bar shows no club, record or next game.
         HeaderTeam = s.Employed ? s.HumanTeam : null;
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";

@@ -308,3 +308,77 @@ public sealed partial class GameSession
         setup.Captains = side.CaptainIds.OrderBy(i => i).ToList();
     }
 }
+
+public sealed partial class GameSession
+{
+    private (DateOnly Day, string Code, int Played, MyGame? Game)? _natNextCache;
+
+    /// <summary>
+    /// N1b (run 325): your nation's next qualifier still to be played (this window or the next one), as the Tactics page reads a
+    /// club's next game: the opponent is that nation's twelve as they'd stand on the window's first day. Null with no national
+    /// job, between cycles, or when your nation isn't ranked. Reads only (the window's group draw is kept only when it is
+    /// played) and is worked out once a day. Summer tournaments come with N3.
+    /// </summary>
+    public MyGame? MyNationalNextGame
+    {
+        get
+        {
+            var job = NationalJobState;
+            if (job.Code is not { } code) return null;
+            if (_natNextCache is { } c && c.Day == Today && c.Code == code && c.Played == job.Games.Count) return c.Game;
+            MyGame? game = null;
+            var h = World.International;
+            foreach (var w in FibaCalendar.From(Today, 2).Where(e => e.Kind == FibaEventKind.Window && e.End > Today).OrderBy(e => e.Start).Take(2))
+            {
+                if (h.Windows.Any(x => x.Key == Qualifying.KeyOf(w))) continue; // already played
+                var teams = NationalTeams.For(this, w.Start < Today ? Today : w.Start);
+                var ranked = FibaRanking.Apply(teams, FibaRanking.Current(h, teams));
+                if (ranked.All(t => t.Nation.Code != code || t.Rank <= 0)) break;
+                var f = Qualifying.FixturesOf(Qualifying.CycleFor(h, w, ranked, keep: false), w)
+                    .Where(x => (x.Home == code || x.Away == code) && x.Day >= Today
+                                && !job.Games.Any(g => g.Key == x.Key && g.Home == x.Home && g.Away == x.Away))
+                    .OrderBy(x => x.Day).FirstOrDefault();
+                if (f == null) continue;
+                string oppCode = f.Home == code ? f.Away : f.Home;
+                if (ranked.FirstOrDefault(t => t.Nation.Code == oppCode) is not { } opp) break;
+                game = new MyGame(f.Day, NationalGames.TeamOf(opp, NationalOpponentId, home: f.Home == oppCode), f.Home == code,
+                    $"{Qualifying.TargetOf(w)} qualifiers", f.Group, null, null, null);
+                break;
+            }
+            _natNextCache = (Today, code, job.Games.Count, game);
+            return game;
+        }
+    }
+
+    /// <summary>N1b: the id of the opponent side built for the Tactics page's read (never in a league or a game).</summary>
+    public const int NationalOpponentId = -920_001;
+}
+
+public sealed partial class GameSession
+{
+    /// <summary>N1b (run 325): one of your national team's captains (up to <see cref="College.Captaincy.Count"/>).</summary>
+    public bool IsNationalCaptain(Player p) => NationalSide is { } side && side.CaptainIds.Contains(p.Id);
+
+    /// <summary>N1b: why a player can't be named (or un-named) your nation's captain now, or null when he can.</summary>
+    public string? NationalCaptaincyBlocked(Player p)
+    {
+        if (NationalSide is not { } side) return "You don't coach a national team.";
+        if (!side.Roster.Contains(p)) return "Only the twelve can captain the side.";
+        if (!side.CaptainIds.Contains(p.Id) && side.CaptainIds.Count(id => side.Roster.Any(x => x.Id == id)) >= College.Captaincy.Count)
+            return $"You have {College.Captaincy.Count} captains: take the captaincy from one of them first.";
+        return null;
+    }
+
+    /// <summary>N1b: name a national captain, or take it back. The captains are kept with your saved national setup (and go on
+    /// every side it dresses). Returns the line shown on the Squad page.</summary>
+    public string ToggleNationalCaptain(Player p)
+    {
+        if (NationalCaptaincyBlocked(p) is { } why) return why;
+        var side = NationalSide!;
+        string last = p.Name.Split(' ').Last();
+        bool had = side.CaptainIds.Remove(p.Id);
+        if (!had) side.CaptainIds.Add(p.Id);
+        SaveNow();
+        return had ? $"{last} is no longer a captain of {side.City}." : $"{last} will captain {side.City}.";
+    }
+}

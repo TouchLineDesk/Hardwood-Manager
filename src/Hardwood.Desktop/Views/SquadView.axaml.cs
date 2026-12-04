@@ -23,6 +23,12 @@ public partial class SquadView : UserControl
         };
     }
 
+    /// <summary>N1b (run 325): a national player's name opens his profile.</summary>
+    private void OnNationPlayer(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SquadViewModel vm && (sender as Control)?.DataContext is NationalSquadRow row) vm.Shell.ShowPlayer(row.Player);
+    }
+
     /// <summary>Run 74: a player's card picks him for the side panel (his reasons and the talk buttons).</summary>
     private void OnCardClick(object? sender, RoutedEventArgs e)
     {

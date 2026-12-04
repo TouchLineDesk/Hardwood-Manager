@@ -9,7 +9,7 @@ public sealed class Team
     public required string City { get; set; }
     public required string Name { get; set; }
     /// <summary>Run 217 (K5): a real club abroad reads as it's written ("FC Barcelona", "Zalgiris Kaunas"), not "Barcelona Barça".</summary>
-    public string FullName => World.RealClubs.FullOf(City, Name) ?? $"{City} {Name}";
+    public string FullName => World.RealClubs.FullOf(City, Name) ?? (Name.Length == 0 ? City : $"{City} {Name}"); // N1b (run 325): a national side has no nickname
     /// <summary>
     /// H80 (run 105): the name in a sentence. "the Boston Celtics", but "Providence City" and "Charlotte FC": club-style names
     /// (the pyramid's United, City, BC, Athletic, Basketball Club, FC) take no article.

@@ -5,7 +5,55 @@
              x:Class="Hardwood.Desktop.Views.SquadView"
              x:DataType="vm:SquadViewModel">
   <!-- Run 74: side by side when there is room; on narrow windows the side panel drops under the cards and the page scrolls (Reflow). -->
-  <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+  <Panel>
+  <!-- N1b (run 325): your national team's twelve, when the top bar's switch is on the nation: where each plays, his role, the captaincy. -->
+  <ScrollViewer x:Name="NationScroll" IsVisible="{Binding ForNation}" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBlock Text="Squad" Classes="h1" Margin="0" VerticalAlignment="Center"/>
+        <Border x:Name="NationPill" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" ToolTip.Tip="Your national team. The flag in the top bar goes back to your club">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+      <c:StatStrip x:Name="NationChips" ItemsSource="{Binding NationChips}" Accent="{Binding Accent}"/>
+      <Border Classes="panel">
+        <StackPanel Spacing="2">
+          <Grid ColumnDefinitions="3*,60,36,44,3*,64,48" Margin="0,0,0,4">
+            <TextBlock Text="Player" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="1" Text="Pos" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="2" Text="Age" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="3" Text="OVR" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="4" Text="Club" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="5" Text="Role" Classes="muted" FontSize="12" ToolTip.Tip="From your national rotation (Rotation page)"/>
+            <TextBlock Grid.Column="6" Text="Capt." Classes="muted" FontSize="12" ToolTip.Tip="Up to two captains"/>
+          </Grid>
+          <ItemsControl x:Name="NationList" ItemsSource="{Binding NationRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NationalSquadRow">
+                <Grid ColumnDefinitions="3*,60,36,44,3*,64,48" Margin="0,2">
+                  <Button Classes="link" Padding="0" Margin="0,0,6,0" VerticalAlignment="Center" Click="OnNationPlayer" ToolTip.Tip="{Binding Name}">
+                    <TextBlock Text="{Binding ShortName}" TextWrapping="Wrap" MaxLines="2"/>
+                  </Button>
+                  <TextBlock Grid.Column="1" Text="{Binding Pos}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Age}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Ovr}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="4" Text="{Binding Club}" Classes="muted" TextWrapping="Wrap" MaxLines="2" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Club}"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Role}" Classes.good="{Binding Starter}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="6" Classes="filter" Classes.on="{Binding Captain}" Content="{Binding CaptainLabel}" Command="{Binding Toggle}"
+                          Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding CaptainTip}" ToolTip.ShowOnDisabled="True"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <TextBlock Text="{Binding NationReply}" TextWrapping="Wrap" IsVisible="{Binding NationReply, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+  </ScrollViewer>
+  <ScrollViewer x:Name="PageScroll" IsVisible="{Binding ForClub}" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
   <Grid x:Name="Page" ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
     <DockPanel x:Name="Main">
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
@@ -180,4 +228,5 @@
     </StackPanel>
   </Grid>
   </ScrollViewer>
+  </Panel>
 </UserControl>
