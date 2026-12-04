@@ -217,16 +217,8 @@ public static class Budgets
     /// budget to cover the deals that run into next season (Years already ticked down), as the summer floor does. Never lowers it;
     /// returns how much it went up.
     /// </summary>
-    public static long CoverExtensions(Team t, double salaryScale, bool fillRoster, (long wages, int count) owed)
-    {
-        var m = t.Money;
-        if (!m.Ready || m.Balance < 0) return 0;
-        long floor = CommittedFloor(t, salaryScale, fillRoster, owed, p => p.Contract is { Years: > 0 });
-        if (floor <= m.WageBudget) return 0;
-        long was = m.WageBudget;
-        m.WageBudget = floor;
-        return floor - was;
-    }
+    public static long CoverExtensions(Team t, double salaryScale, bool fillRoster, (long wages, int count) owed) =>
+        OwnerFunds(t, CommittedFloor(t, salaryScale, fillRoster, owed, p => p.Contract is { Years: > 0 }));
 
     /// <summary>
     /// A club that changed league (promotion or relegation): revenue and budgets for its new league straight away.
