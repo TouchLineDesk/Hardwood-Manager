@@ -50,7 +50,7 @@ public class Run320PolishTests
         Assert.Contains("How the NBA above you differs from the real one:", about);
         Assert.Contains("The NBA's rosters are the real ones", about);
         Assert.DoesNotContain("How this NBA differs", about);
-        if (level == 5) Assert.Contains("Down: nobody; this is the bottom tier.", about);
+        if (level == 5) { Assert.Contains("Down: nobody; this is the bottom tier.", about); Assert.DoesNotContain("relegation places", about); }
         else Assert.Contains("Down: the last club in each division drops to", about);
         if (level == 2) Assert.Contains("promotion playoff", about);
 
@@ -77,7 +77,7 @@ public class Run320PolishTests
         _out.WriteLine(aw);
         Assert.DoesNotContain("NBA champions", aw);
         Assert.DoesNotContain("rosters, contracts and history are real", aw);
-        Assert.Contains("clubs are real; their players are made up", aw);
+        Assert.Contains("'s players are made up", aw);
 
         var college = Career(2026, (l, w) => w.College!.Programs.First().Id);
         Assert.Empty(college.MyLeagueFormat());

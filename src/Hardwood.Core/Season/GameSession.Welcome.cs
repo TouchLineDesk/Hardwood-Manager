@@ -84,7 +84,7 @@ public sealed partial class GameSession
         if (MyLevel >= 2 && MyLeagueFormatShort() is { } format)
             text += $"\n\n{format} See \"About this world\".";
         else if (MyLevel == 0 && Hardwood.Core.RealWorld.RealWorldData.IsReal(League))
-            text += $"\n\nThe {HumanLeagueName}'s clubs are real; their players are made up. See \"About this world\".";
+            text += $"\n\nThe {HumanLeagueName}'s players are made up. See \"About this world\".";   // review: not every club abroad is real (the BAL's Kinshasa Leopards)
         else if (Hardwood.Core.RealWorld.RealWorldData.Seasons.LastOrDefault() is { } last)
             text += $"\n\nThe reigning NBA champions are the {last.Champion} ({last.Label}). The rosters, contracts and history are real"
                 + (NbaDifferencesShort() is { } diff ? $"; the league isn't quite: {diff}. See \"About this world\"." : ": see \"About this world\".");
@@ -181,7 +181,7 @@ public sealed partial class GameSession
         // H366 (run 320): a lower-tier coach reads his own league first.
         if (MyLeagueFormat() is { Count: > 0 } own && HumanLeague is { } mine)
             text = $"How the {mine.Profile.Name} works:\n" + string.Join("\n", own.Select(l => "• " + l))
-                + "\nThe Standings page's key marks the promotion and relegation places.\n\n" + text;
+                + (MyLevel < 5 ? "\nThe Standings page's key marks the promotion and relegation places." : "\nThe Standings page's key marks the promotion places.") + "\n\n" + text;
         if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Scout, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
     }
