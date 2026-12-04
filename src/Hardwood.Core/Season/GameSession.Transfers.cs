@@ -170,10 +170,9 @@ public sealed partial class GameSession
     public WageCheck WageFit(Player p)
     {
         var demand = PeekDemand(p);
-        long ask = demand.Wage, least = ContractTalks.LowestAccepted(demand), room = MyWageRoom;
-        bool fillsRoster = MyRosterShort > 0;
-        bool Fit(long w) => w <= room || (fillsRoster && w <= MyMinimumOffer);
-        return new WageCheck(ask, least, room, Fit(ask), Fit(least));
+        long ask = demand.Wage, least = ContractTalks.LowestAccepted(demand);
+        bool fillsRoster = MyRosterShort > 0 && least <= MyMinimumOffer;
+        return new WageCheck(ask, least, MyWageRoom, OwnerAllows(p, ask), OwnerAllows(p, least), fillsRoster);
     }
 
     /// <summary>H367 (run 321): why a fee would be wasted on wages, or null: even his lowest terms are over your wage room.

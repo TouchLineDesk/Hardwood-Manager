@@ -94,6 +94,9 @@ public class Run321WageFitTests
             Assert.False(s.AgreedFees.ContainsKey(no.Id));
             Assert.Equal(rows, s.MyBids.Count);
 
+            // And Offer itself (the rule both read, OwnerAllows) refuses his lowest terms: the bid would have been a dead end.
+            Assert.False(s.OwnerAllows(no, s.WageFit(no).Least));
+
             // A player who fits can be bought end to end: fee, then terms at his lowest.
             Player? bought = null;
             foreach (var p in fits.Take(20))

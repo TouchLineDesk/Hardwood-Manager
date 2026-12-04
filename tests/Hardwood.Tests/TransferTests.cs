@@ -237,7 +237,8 @@ public class TransferTests
             var likely = s.LikelyFee(p);
             var r = s.Bid(p, likely.High);
             if (why != null) { closed++; Assert.Equal(BidAnswer.Rejected, r.Answer); Assert.Equal(why, r.Text); }
-            // H367 (run 321): a player whose lowest terms can't fit the wage room is refused before a fee is agreed.
+            // H367 (run 321): a player whose lowest terms can't fit the wage room is refused before a fee is agreed (with the
+            // $400M budget above this branch shouldn't run; Run321WageFitTests covers it).
             else if (s.WagesWontFit(p) is { } wages) { closed++; Assert.Equal(BidAnswer.Rejected, r.Answer); Assert.Equal(wages, r.Text); }
             else { open++; Assert.Equal(BidAnswer.Accepted, r.Answer); s.AgreedFees.Remove(p.Id); }
         }

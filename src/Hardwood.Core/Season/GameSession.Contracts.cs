@@ -371,6 +371,16 @@ public sealed partial class GameSession
     }
 
     /// <summary>
+    /// The owner's wage rule for one offer (run 321's review: one function for <see cref="Offer"/> and
+    /// <see cref="WageFit"/>): committed wages, the summer's reserved seniors and the minimum deals the roster still needs,
+    /// plus this wage, within the summer budget (stretched for your own star, <see cref="MyStretchFor"/>); or a minimum deal
+    /// that fills a short roster, which the owner funds over the budget.
+    /// </summary>
+    public bool OwnerAllows(Player p, long wage) =>
+        (wage <= MyMinimumOffer && MyRosterShort > 0)
+        || MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p);
+
+    /// <summary>
     /// Make an offer. The player accepts (and signs at once), counters, or ends the talks.
     /// The owner won't let you go over the wage budget; that doesn't cost you a round.
     /// </summary>
@@ -388,7 +398,7 @@ public sealed partial class GameSession
         bool fillsRoster = wage <= MyMinimumOffer && MyRosterShort > 0;
         long reserved = MyReservedWages;
         long fill = fillsRoster ? 0 : MyRosterFillReserve;
-        if (MyCommittedWages + reserved + fill + wage > budget && !fillsRoster)
+        if (!OwnerAllows(p, wage))
             return new TalkReply(false, false, demand,
                 $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + reserved + fill + wage) / 1e6:F1}M against a ${budget / 1e6:F1}M budget"
                 + (stretch > 0 ? (InNabl ? $" (the most the club's finances can carry to keep {p.Name})" : $" (stretched by {Budgets.Money(stretch)} to keep {p.Name})") : "")

@@ -203,7 +203,7 @@ public sealed partial class TransactionsViewModel
         if (s.Employed && !s.InCollege)
         {
             var w = s.WageFit(p);
-            DealChips.Add(new Chip("His wage", $"${w.Ask / 1e6:F2}M", $"your room ${Math.Max(0, w.Room) / 1e6:F2}M", w.Fits ? "good" : w.CanFit ? "warn" : "bad",
+            DealChips.Add(new Chip("His wage", $"${w.Ask / 1e6:F2}M", w.FillsRoster ? "a minimum deal fills your roster" : $"your room ${Math.Max(0, w.Room) / 1e6:F2}M", w.Fits ? "good" : w.CanFit ? "warn" : "bad",
                 $"His opening ask of your club; the lowest the talks can bring him to is ${w.Least / 1e6:F2}M. Your wage room is what the owner allows after the wages already committed."));
         }
         DealText = DealTextFor(row);
