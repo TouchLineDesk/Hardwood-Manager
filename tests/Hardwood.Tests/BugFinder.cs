@@ -207,13 +207,15 @@ internal sealed class BugFinder
         {
             if (!_vm.HasNation) break;
             var side = s.NationalSide;
-            var keep = name == "Rotation" && side != null ? CopyOf(side.DepthChart) : null;
+            // A fresh national side has no depth chart: put back exactly what was there, null included.
+            bool rotation = name == "Rotation" && side != null;
+            var keep = rotation ? CopyOf(side!.DepthChart) : null;
             string key = $"{Career}|nation {name}|{s.Phase}";
             _holdNation = true;
             try { SweepPage(name, label, press && !_pressed.Contains(key)); }
             finally { _holdNation = false; }
             _pressed.Add(key);
-            if (keep != null && s.NationalSide is { } after && ReferenceEquals(after, side)) after.DepthChart = keep;
+            if (rotation && s.NationalSide is { } after && ReferenceEquals(after, side)) after.DepthChart = keep;
         }
         _vm.SetNationActive(false);
         Settle();
