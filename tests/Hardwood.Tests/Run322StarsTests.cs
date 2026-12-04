@@ -27,6 +27,20 @@ public class Run322StarsTests
     public Run322StarsTests(ITestOutputHelper o) => _out = o;
 
     [Fact]
+    public void A_card_that_wins_the_matchup_but_rates_lower_says_which_side_it_loses()
+    {
+        TacticSetup Card(string key, double fit, double edge, bool pick) => new(key, key, "", Hardwood.Core.Model.OffensiveSystem.Motion,
+            Hardwood.Core.Model.DefensiveScheme.Zone23, 99, 50, 50, 50, 50, fit, fit, edge, pick);
+        var pick = Card("plan", 0.60, 0.12, true);
+        Assert.Contains("your players suit it less", SetupCard.RatingLine(Card("a", 0.50, 0.06, false), pick));
+        // Review (run 322): a better-fitting card that rates lower because the pick's matchup is bigger must not say "suit it less".
+        var better = SetupCard.RatingLine(Card("b", 0.70, 0.06, false), pick);
+        Assert.DoesNotContain("suit it less", better);
+        Assert.Contains("the pick wins it by more", better);
+        Assert.Contains("The best of these cards", SetupCard.RatingLine(pick, null));
+    }
+
+    [Fact]
     public void Stars_split_into_filled_and_hollow()
     {
         foreach (var v in new[] { 0.0, 0.4, 1.93, 2.5, 3.31, 4.75, 5.0, 6.0 })
@@ -75,17 +89,24 @@ public class Run322StarsTests
                 {
                     Assert.True(c.Points <= pick.Points, $"{school}: {c.Title} {c.Points} above the pick's {pick.Points}");
                     Assert.True(Filled(c.StarsOn) <= Filled(pick.StarsOn), $"{school}: {c.Title} {c.StarsOn} above the pick's {pick.StarsOn}");
-                    if (!c.Recommended) Assert.Contains($"rates {pick.Points}", c.Tip.Replace("Level with", $"rates {pick.Points}"));
-                    else Assert.Contains("assistant's pick", c.Tip);
+                    if (c.Recommended) Assert.Contains("assistant's pick", c.Tip);
+                    else if (c.Points == pick.Points) Assert.Contains("Level with the assistant's pick", c.Tip);
+                    else Assert.Contains($"rates {pick.Points}.", c.Tip);
                     Assert.Contains($"Rates {c.Points}", c.Tip);
                 }
                 // A card that wins the matchup but rates below the pick says why in its tooltip.
                 foreach (var c in t.Setups.Where(c => !c.Recommended && c.Setup.Edge >= MatchupRead.PlanNotable && c.Points < pick.Points))
-                    Assert.Contains("your players suit it less", c.Tip);
+                    Assert.Contains("It wins the matchup", c.Tip);
 
                 // On screen: every card's and role row's hollow stars are drawn in the muted colour, the filled ones not.
-                var blocks = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name is "SetupStars" or "RoleFitStars").ToList();
-                Assert.True(blocks.Count >= t.Setups.Count, $"{school}: {blocks.Count} star blocks");
+                var cardBlocks = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name == "SetupStars").ToList();
+                Assert.Equal(t.Setups.Select(c => c.StarsOn + "|" + c.StarsOff),
+                    cardBlocks.Select(b => string.Join("|", b.Inlines!.OfType<Run>().Select(r => r.Text))));
+                var roleBlocks = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name == "RoleFitStars").ToList();
+                Assert.Equal(t.RoleRows.Count, roleBlocks.Count);
+                Assert.Equal(t.RoleRows.Select(r => r.FitStarsOn + "|" + r.FitStarsOff),
+                    roleBlocks.Select(b => string.Join("|", b.Inlines!.OfType<Run>().Select(r => r.Text))));
+                var blocks = cardBlocks.Concat(roleBlocks).ToList();
                 foreach (var b in blocks)
                 {
                     var runs = b.Inlines!.OfType<Run>().ToList();

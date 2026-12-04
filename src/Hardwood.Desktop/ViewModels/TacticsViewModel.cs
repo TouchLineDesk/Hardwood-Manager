@@ -121,7 +121,10 @@ public sealed class SetupCard
         if (s.Recommended || pick == null) return line + " The best of these cards: the assistant's pick.";
         long pp = (long)Math.Round(pick.Value * 100);
         return line + (pp > pts ? $" The assistant's pick, \"{pick.Title}\", rates {pp}." : $" Level with the assistant's pick, \"{pick.Title}\".")
-            + (s.Edge >= MatchupRead.PlanNotable && pp > pts ? " It wins the matchup, but your players suit it less." : "");
+            + (s.Edge >= MatchupRead.PlanNotable && pp > pts
+                ? (Fit(s) < Fit(pick) ? " It wins the matchup, but your players suit it less." : " It wins the matchup; the pick wins it by more.")
+                : "");
+        static double Fit(TacticSetup x) => (x.SystemFit + x.SchemeFit) / 2;
     }
     public bool Recommended => Setup.Recommended;
     public bool Active { get; init; }
