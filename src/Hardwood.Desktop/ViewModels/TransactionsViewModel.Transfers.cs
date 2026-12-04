@@ -199,6 +199,13 @@ public sealed partial class TransactionsViewModel
         DealChips.Add(new Chip("Will he come?", row.WontCome == null ? "Yes" : "No", row.WontCome == null ? "he'll talk terms" : row.Interest.ToLowerInvariant(), row.WontCome == null ? "good" : "bad"));
         if (p.Contract is { Buyout: > 0 } c) DealChips.Add(new Chip("Release clause", $"${c.Buyout / 1e6:F2}M", "can't be refused", "info"));
         DealChips.Add(new Chip("Your budget", $"${budget / 1e6:F2}M", "transfer budget", budget >= likely.High ? "good" : budget >= likely.Low ? "warn" : "bad"));
+        // H367 (run 321): his wage against your wage room, before the bid (the fee is only half the deal).
+        if (s.Employed && !s.InCollege)
+        {
+            var w = s.WageFit(p);
+            DealChips.Add(new Chip("His wage", $"${w.Ask / 1e6:F2}M", w.FillsRoster ? "a minimum deal fills your roster" : $"your room ${Math.Max(0, w.Room) / 1e6:F2}M", w.Fits ? "good" : w.CanFit ? "warn" : "bad",
+                $"His opening ask of your club; the lowest the talks can bring him to is ${w.Least / 1e6:F2}M. Your wage room is what the owner allows after the wages already committed."));
+        }
         DealText = DealTextFor(row);
         Talk.Show(null);
     }
@@ -210,9 +217,11 @@ public sealed partial class TransactionsViewModel
         var s = Session;
         var p = row.Player;
         if (s.AgreedFees.TryGetValue(p.Id, out var fee))
-            return $"Fee agreed with {row.ClubName}: ${fee / 1e6:F2}M. Agree personal terms with {p.Name} below.";
+            return $"Fee agreed with {row.ClubName}: ${fee / 1e6:F2}M. "
+                + (s.WagesWontFit(p) is { } over ? over : $"Agree personal terms with {p.Name} below.");
         return (s.WindowOpen ? "" : $"{s.WindowText} You can scout {p.Name} now and bid once it opens. ")
             + (row.WontCome is { } why ? why + " A bid would be wasted."
+            : s.WagesWontFit(p) is { } wages ? wages + " A bid would be wasted."
             : $"{row.ClubName}: {row.StanceInfo?.Why} Your scouts expect them to want {row.Likely.Text}; a bid at the top of that range should be accepted."
               + (p.Contract is { Buyout: > 0 } cl ? $" His release clause (${cl.Buyout / 1e6:F2}M) can't be refused." : ""));
     }
@@ -222,10 +231,12 @@ public sealed partial class TransactionsViewModel
     {
         var s = Session;
         BidTitle = BidTitleFor(row);
-        CanBid = row != null && s.WindowOpen && !s.AgreedFees.ContainsKey(row.Player.Id);
+        string? wages = row == null ? null : s.WagesWontFit(row.Player);
+        CanBid = row != null && s.WindowOpen && !s.AgreedFees.ContainsKey(row.Player.Id) && wages == null;
         BidTip = row == null ? "Pick a player in the market first"
             : !s.WindowOpen ? s.WindowText
             : s.AgreedFees.ContainsKey(row.Player.Id) ? $"The fee is agreed: talk terms with {row.Player.Name}"
+            : wages != null ? wages
             : $"Bid for {row.Player.Name}";
     }
 

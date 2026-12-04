@@ -224,7 +224,11 @@ public class TransferTests
     [Fact]
     public void Will_he_come_is_known_before_the_bid()
     {
-        var s = SummerSession();
+        // Run 321 (H367): the strongest club, which isn't going down: a club going down has no wage room, so every bid would
+        // now be refused for wages before "will he come" is reached.
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(4, 2026);
+        var s = SummerSession(club: probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id);
+        s.HumanTeam.Money.WageBudget = 400_000_000;
         s.HumanTeam.Money.TransferBudget = 500_000_000;
         int open = 0, closed = 0;
         foreach (var (p, _) in s.Market().Where(x => x.player.Contract is { Years: >= 1 }).OrderByDescending(x => x.player.CurrentAbility).Take(40).ToList())
@@ -233,6 +237,9 @@ public class TransferTests
             var likely = s.LikelyFee(p);
             var r = s.Bid(p, likely.High);
             if (why != null) { closed++; Assert.Equal(BidAnswer.Rejected, r.Answer); Assert.Equal(why, r.Text); }
+            // H367 (run 321): a player whose lowest terms can't fit the wage room is refused before a fee is agreed (with the
+            // $400M budget above this branch shouldn't run; Run321WageFitTests covers it).
+            else if (s.WagesWontFit(p) is { } wages) { closed++; Assert.Equal(BidAnswer.Rejected, r.Answer); Assert.Equal(wages, r.Text); }
             else { open++; Assert.Equal(BidAnswer.Accepted, r.Answer); s.AgreedFees.Remove(p.Id); }
         }
         Assert.True(open > 0, "some players should be open to a move");

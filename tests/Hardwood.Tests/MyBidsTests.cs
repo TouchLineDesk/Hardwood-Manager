@@ -9,9 +9,9 @@ namespace Hardwood.Tests;
 /// </summary>
 public class MyBidsTests
 {
-    private static GameSession SummerSession(string? path = null)
+    private static GameSession SummerSession(string? path = null, int club = 3)
     {
-        var s = GameSession.NewGame(4, 3, path);
+        var s = GameSession.NewGame(4, club, path);
         int guard = 0;
         while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
         foreach (var p in s.MyExpiring.ToList()) s.ReleaseExpiring(p);
@@ -105,9 +105,11 @@ public class MyBidsTests
     [Fact]
     public void Settled_bids_drop_off_a_week_after_the_answer_and_live_ones_stay()
     {
-        // Danny, D54 C.
-        var s = SummerSession();
-        var targets = s.Market().Where(x => !s.League.Teams.Contains(x.club) && x.player.Contract is { Years: >= 1 } && s.WontCome(x.player) == null && s.AskingPrice(x.player) <= 20_000_000)
+        // Danny, D54 C. Run 321 (H367): the strongest club, which isn't going down and so has wage room for the agreed fee's
+        // player (a bid for a player whose wages can't fit is now refused before any fee).
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(4, 2026);
+        var s = SummerSession(club: probe.Teams.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).First().Id);
+        var targets = s.Market().Where(x => !s.League.Teams.Contains(x.club) && x.player.Contract is { Years: >= 1 } && s.WontCome(x.player) == null && s.WagesWontFit(x.player) == null && s.AskingPrice(x.player) <= 20_000_000)
             .OrderByDescending(x => x.player.CurrentAbility).Take(2).ToList();
         Assert.Equal(2, targets.Count);
         var (lowball, _) = targets[0]; var (agreed, _) = targets[1];

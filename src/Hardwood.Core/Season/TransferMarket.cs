@@ -7,6 +7,9 @@ public enum BidAnswer { Accepted, Countered, Rejected }
 
 public sealed record BidReply(BidAnswer Answer, long Fee, string Text);
 
+/// <summary>H367 (run 321): a transfer target's wage against your wage room (<see cref="GameSession.WageFit"/>).</summary>
+public sealed record WageCheck(long Ask, long Least, long Room, bool Fits, bool CanFit, bool FillsRoster = false);
+
 /// <summary>How the selling club feels about letting a player go (roadmap 2b).</summary>
 public enum TransferStance { WontSell, WouldListen, WantsHimGone }
 
