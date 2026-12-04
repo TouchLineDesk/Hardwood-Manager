@@ -110,7 +110,16 @@ public class Run328TeamOverviewTests
         Assert.Contains(o.Numbers, x => x == ("NCAA tournaments", past.Appearances.ToString()));
         Assert.Contains(o.Numbers, x => x == ("Final Fours", past.FinalFours.ToString()));
         Assert.Equal(5, o.Awards.Count);
-        Assert.Equal(TeamOverview.Build(s, s.HumanTeam).Record, o.Record);   // a page read changes nothing
+        // A page read changes nothing: the world's books and the club's money are as before.
+        var cw = s.World.College!;
+        var before = (cw.Awards.Count, cw.History.Count, s.League.History.Count, s.HumanTeam.Money.Balance, s.HumanTeam.Money.FanBase, s.Today, s.HumanTeam.Owner.Patience);
+        TeamOverview.Build(s, s.HumanTeam);
+        foreach (var t in cw.Programs.Take(20)) TeamOverview.Build(s, t);
+        Assert.Equal(before, (cw.Awards.Count, cw.History.Count, s.League.History.Count, s.HumanTeam.Money.Balance, s.HumanTeam.Money.FanBase, s.Today, s.HumanTeam.Owner.Patience));
+        // Title years are tournament years: Duke's 2015 title is the 2014-15 season (review: it read 2015-16).
+        var duke = cw.Programs.First(t => t.City == "Duke");
+        Assert.Contains("2014-15 · National champions", TeamOverview.Build(s, duke).TitleSeasons);
+        Assert.DoesNotContain("2015-16 · National champions", TeamOverview.Build(s, duke).TitleSeasons);
     }
 
     [Theory]

@@ -45,6 +45,8 @@ public sealed class TeamOverview
     public List<string> TitleSeasons { get; init; } = new();
     public List<(string Number, string Name)> Retired { get; init; } = new();
 
+    private const string CompetitionSeasonRegular = World.CompetitionSeason.RegularSeason;   // "Regular season", the NABL's stage too
+
     public static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     /// <summary>Fan support in words from the fan base (0–100).</summary>
@@ -61,9 +63,10 @@ public sealed class TeamOverview
         // ---- the header: record, streak and ranks within the club's own league.
         string record = mine == null ? "" : $"{mine.W}-{mine.L}";
         string streak = "";
+        var games = home?.Games() ?? new List<BookGame>();
         if (home != null)
         {
-            var played = home.Games().Where(g => g.Played && g.Involves(t)).OrderBy(g => g.Date).ToList();
+            var played = games.Where(g => g.Played && g.Involves(t)).OrderBy(g => g.Date).ToList();
             if (played.Count > 0)
             {
                 bool Won(BookGame g) => g.Home == t ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts;
@@ -82,7 +85,9 @@ public sealed class TeamOverview
             var gp = teams.ToDictionary(x => x, _ => 0);
             var forPts = teams.ToDictionary(x => x, _ => 0.0);
             var agPts = teams.ToDictionary(x => x, _ => 0.0);
-            foreach (var g in home.Games().Where(g => g.Played))
+            // The pros' per-game numbers are the regular season's (the NABL's player stats are; a playoff run would otherwise
+            // lower a club's APG and RPG). College stats count every game, so college does too (review, run 328).
+            foreach (var g in games.Where(g => g.Played && (program || g.Stage == CompetitionSeasonRegular)))
             {
                 if (gp.ContainsKey(g.Home)) { gp[g.Home]++; forPts[g.Home] += g.HomePts!.Value; agPts[g.Home] += g.AwayPts!.Value; }
                 if (gp.ContainsKey(g.Away)) { gp[g.Away]++; forPts[g.Away] += g.AwayPts!.Value; agPts[g.Away] += g.HomePts!.Value; }
@@ -90,8 +95,9 @@ public sealed class TeamOverview
             double Per(Team x, double total) => gp.TryGetValue(x, out var g) && g > 0 ? total / g : double.NaN;
             var pf = teams.ToDictionary(x => x, x => Per(x, forPts[x]));
             var pa = teams.ToDictionary(x => x, x => Per(x, agPts[x]));
-            var ast = teams.ToDictionary(x => x, x => Per(x, stats.Where(st => st.TeamId == x.Id).Sum(st => st.Ast)));
-            var reb = teams.ToDictionary(x => x, x => Per(x, stats.Where(st => st.TeamId == x.Id).Sum(st => st.Reb)));
+            var byTeam = stats.GroupBy(st => st.TeamId).ToDictionary(g => g.Key, g => (Ast: g.Sum(x => x.Ast), Reb: g.Sum(x => x.Reb)));
+            var ast = teams.ToDictionary(x => x, x => Per(x, byTeam.TryGetValue(x.Id, out var v) ? v.Ast : 0));
+            var reb = teams.ToDictionary(x => x, x => Per(x, byTeam.TryGetValue(x.Id, out var v) ? v.Reb : 0));
             ranks.Add(Rank("PPG", pf, t, true, v => v.ToString("0.0")));
             ranks.Add(Rank("Opp PPG", pa, t, false, v => v.ToString("0.0")));
             ranks.Add(Rank("APG", ast, t, true, v => v.ToString("0.0")));
@@ -156,7 +162,8 @@ public sealed class TeamOverview
             numbers.Add((cw.IsReal ? "NCAA tournaments" : "Tournaments", past.Appearances.ToString()));
             numbers.Add(("Final Fours", past.FinalFours.ToString()));
             numbers.Add(("Championships", past.Titles.ToString()));
-            foreach (var y in past.TitleYears) titles.Add((y, $"{Season(y)} · National champions"));
+            // Title years are tournament years (2015 = the 2014-15 season), as RealTournament.Season reads them (review, run 328).
+            foreach (var y in past.TitleYears) titles.Add((y, $"{Season(y - 1)} · National champions"));
 
             var poy = new List<(string, string)>(); var dpoy = new List<(string, string)>(); var fr = new List<(string, string)>();
             var aa = new List<(string, string)>(); var coy = new List<(string, string)>();
