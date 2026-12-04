@@ -120,7 +120,7 @@
               </StackPanel>
               <TextBlock x:Name="AssistantPlanText" Grid.Column="1" Text="{Binding AssistantPlanLine}" IsVisible="{Binding HasAssistantPlanLine}" FontSize="12" FontWeight="SemiBold"
                          Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="14,0" TextTrimming="CharacterEllipsis"/>
-              <CheckBox x:Name="AssistantToggle" Grid.Column="2" Content="Let the assistant decide" IsChecked="{Binding LetAssistantDecide}" IsEnabled="{Binding Employed}"
+              <CheckBox x:Name="AssistantToggle" Grid.Column="2" Content="Let the assistant decide" IsChecked="{Binding LetAssistantDecide}" IsEnabled="{Binding CanToggleAssistant}"
                         ToolTip.Tip="{Binding AssistantStripTip}" ToolTip.ShowOnDisabled="True" VerticalAlignment="Center"/>
             </Grid>
           </Border>
@@ -135,7 +135,13 @@
                   <TextBlock Text="OFFENSIVE STRATEGY" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
                 </Border>
                 <StackPanel Spacing="6" Margin="12,8,12,12">
-                  <ComboBox x:Name="SystemPicker" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" IsEnabled="{Binding CanPickPlan}" HorizontalAlignment="Stretch"
+                  <Border x:Name="SystemPlan" IsVisible="{Binding AssistantDecides}" Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" ToolTip.Tip="{Binding AssistantStripTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock x:Name="SystemPlanName" Text="{Binding ShownSystemName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <TextBlock Text="ASSISTANT" Classes="muted" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                  <ComboBox x:Name="SystemPicker" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" IsEnabled="{Binding CanPickPlan}" IsVisible="{Binding !AssistantDecides}" HorizontalAlignment="Stretch"
                             ToolTip.Tip="{Binding SystemDescription}" ToolTip.ShowOnDisabled="True">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:SystemOption">
@@ -144,7 +150,7 @@
                     </ComboBox.ItemTemplate>
                     <ComboBox.SelectionBoxItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.SelectionBoxItemTemplate>
                   </ComboBox>
-                  <TextBlock x:Name="SystemBreakdownText" Text="{Binding SystemBreakdown}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding SystemDescription}"/>
+                  <TextBlock x:Name="SystemBreakdownText" Text="{Binding SystemBreakdown}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding ShownSystemDescription}"/>
                   <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
                     <Border Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,4,0" ToolTip.Tip="{Binding PaceTip}">
                       <StackPanel Spacing="2">
@@ -200,7 +206,13 @@
                   <TextBlock Text="DEFENSIVE STRATEGY" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
                 </Border>
                 <StackPanel Spacing="6" Margin="12,8,12,12">
-                  <ComboBox x:Name="SchemePicker" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" IsEnabled="{Binding CanPickPlan}" HorizontalAlignment="Stretch"
+                  <Border x:Name="SchemePlan" IsVisible="{Binding AssistantDecides}" Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" ToolTip.Tip="{Binding AssistantStripTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock x:Name="SchemePlanName" Text="{Binding ShownSchemeName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <TextBlock Text="ASSISTANT" Classes="muted" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                  <ComboBox x:Name="SchemePicker" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" IsEnabled="{Binding CanPickPlan}" IsVisible="{Binding !AssistantDecides}" HorizontalAlignment="Stretch"
                             ToolTip.Tip="{Binding SchemeDescription}" ToolTip.ShowOnDisabled="True">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:SystemOption">
@@ -209,7 +221,7 @@
                     </ComboBox.ItemTemplate>
                     <ComboBox.SelectionBoxItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.SelectionBoxItemTemplate>
                   </ComboBox>
-                  <TextBlock x:Name="SchemeProfileText" Text="{Binding SchemeProfile}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding SchemeDescription}"/>
+                  <TextBlock x:Name="SchemeProfileText" Text="{Binding SchemeProfile}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding ShownSchemeDescription}"/>
                   <Grid ColumnDefinitions="132,*,28,104" Margin="0,2,0,0" ToolTip.Tip="{Binding PressureTip}">
                     <TextBlock Text="Pressure slider" FontSize="12" VerticalAlignment="Center"/>
                     <Slider x:Name="StrategyPressure" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" IsEnabled="{Binding Employed}" VerticalAlignment="Center"/>

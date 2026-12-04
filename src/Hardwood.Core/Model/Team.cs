@@ -143,7 +143,8 @@ public sealed class Tactic
     /// <summary>TX1: one lever's step (0 when none is set).</summary>
     public int Lever(LocationLever l) => Levers?.Get(l) ?? 0;
     public int Lever(PossessionLever p) => Levers?.Get(p) ?? 0;
-    public int PickAndRollStep => Levers?.PickAndRoll ?? 0;
+    [global::System.Text.Json.Serialization.JsonIgnore]
+    public int PickAndRollStep => Levers?.PickAndRoll ?? 0;   // review: a get-only property is still written without this
 
     /// <summary>TX1: set a lever; back to null when every lever is Normal again.</summary>
     public void SetLever(LocationLever l, int step) { var v = Levers ?? new TacticLevers(); v.Set(l, step); Levers = v.IsNormal ? null : v; }

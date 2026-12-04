@@ -30,6 +30,11 @@ public class Run329TacticsStrategyTests
         string before = System.Text.Json.JsonSerializer.Serialize(t);
         Assert.DoesNotContain("Levers", before);
         Assert.DoesNotContain("Assignments", before);
+        // Review (PR #404): a get-only property is written too; an untouched tactic writes exactly the keys it always had.
+        Assert.DoesNotContain("PickAndRoll", SaveJson(t));
+        Assert.Equal(new[] { "Auto", "System", "Scheme", "Roles", "StarStopperId", "DoubleStar", "FullCourtPress", "Presets", "LateGamePreset", "RecentSystems",
+                "HalftimeAdjust", "AssistantPlans", "RecentSchemes", "Pace", "ThreePointEmphasis", "CrashGlass", "DefensiveAggression", "StarUsage" }.OrderBy(k => k),
+            System.Text.Json.JsonDocument.Parse(SaveJson(t)).RootElement.EnumerateObject().Select(p => p.Name).OrderBy(k => k));
 
         t.SetLever(LocationLever.Corner3, 2);
         t.SetLever(PossessionLever.PostUp, -2);
@@ -62,6 +67,9 @@ public class Run329TacticsStrategyTests
         Assert.Equal(0, old.Lever(PossessionLever.BallMovement));
         Assert.Equal(DefAssignment.HeadCoach, old.AssignmentOf(1));
     }
+
+    /// <summary>The tactic as the save writes it (`SaveFile.ToJson`'s options: fields included).</summary>
+    private static string SaveJson(Tactic t) => System.Text.Json.JsonSerializer.Serialize(t, new System.Text.Json.JsonSerializerOptions { IncludeFields = true });
 
     [Fact]
     public void Defence_meters_follow_the_schemes_engine_numbers()
@@ -193,15 +201,36 @@ public class Run329TacticsStrategyUiTests
                     t.Meters.First(m => m.Name == "Paint protection").Word);
                 Assert.True(t.CanPickPlan);
 
-                // Head coach control: with the assistant deciding, the pickers lock and his plan shows.
+                // Head coach control: with the assistant deciding, the pickers give way to his plan, and the profile line and
+                // the meters read the scheme he'll play (review, PR #404: they read the saved one).
                 t.LetAssistantDecide = true; Settle();
                 Assert.True(tac.AssistantPlans);
                 Assert.False(t.CanPickPlan);
-                Assert.False(((ComboBox)Part("SystemPicker")!).IsEnabled);
-                if (s.NextMyGame != null) Assert.StartsWith("Next game: ", t.AssistantPlanLine);
+                Assert.Null(Part("SystemPicker"));
+                Assert.NotNull(Part("SystemPlan"));
+                if (s.NextMyGame != null)
+                {
+                    Assert.StartsWith("Next game: ", t.AssistantPlanLine);
+                    Assert.Equal(t.PlannedScheme, t.ShownScheme);
+                    Assert.Equal(Hardwood.Core.Model.Systems.Name(t.PlannedScheme), ((TextBlock)Part("SchemePlanName")!).Text);
+                    Assert.Equal(Hardwood.Core.Model.Systems.Name(t.PlannedSystem), ((TextBlock)Part("SystemPlanName")!).Text);
+                    Assert.Equal(DefenceProfile.Word(DefenceProfile.Read(DefenceProfile.Meter.Paint, t.PlannedScheme, tac.DefensiveAggression, college && tac.FullCourtPress)),
+                        t.Meters.First(m => m.Name == "Paint protection").Word);
+                }
                 t.LetAssistantDecide = false; Settle();
                 Assert.False(tac.AssistantPlans);
                 Assert.True(((ComboBox)Part("SystemPicker")!).IsEnabled);
+                Assert.Null(Part("SystemPlan"));
+
+                // Tactics delegated on Staff & Training (Auto): the switch shows on and can't be pressed off from here.
+                tac.Auto = true; t.Refresh(); Settle();
+                Assert.True(t.LetAssistantDecide);
+                Assert.False(t.CanToggleAssistant);
+                Assert.False(((CheckBox)Part("AssistantToggle")!).IsEnabled);
+                t.LetAssistantDecide = false;
+                Assert.True(tac.Auto); Assert.False(tac.AssistantPlans);
+                tac.Auto = false; t.Refresh(); Settle();
+                Assert.True(t.CanToggleAssistant);
 
                 // Less text (danny-less-text-fm-layout-dec2): at most the system's and scheme's one-liners read as sentences.
                 var sentences = Run306TacticsOverviewTests.Sentences(w);

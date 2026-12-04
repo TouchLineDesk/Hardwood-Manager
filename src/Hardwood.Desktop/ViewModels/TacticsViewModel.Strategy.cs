@@ -99,19 +99,32 @@ public sealed partial class TacticsViewModel
     /// <summary>The top strip's switch: the assistant sets the system, scheme and star matchup before every game
     /// (<see cref="Tactic.AssistantPlans"/>; a computer coach's <see cref="Tactic.Auto"/> reads the same).</summary>
     public bool AssistantDecides => Tac.Auto || Tac.AssistantPlans;
-    /// <summary>The switch's own value; it writes <see cref="Tactic.AssistantPlans"/> through the existing property.</summary>
-    public bool LetAssistantDecide { get => AssistantPlans; set { if (value != AssistantPlans && Session.Employed) AssistantPlans = value; OnPropertyChanged(); NotifyStrategy(); } }
+    /// <summary>The switch: on when the assistant decides (review: a delegated <see cref="Tactic.Auto"/> shows on, too); it
+    /// writes <see cref="Tactic.AssistantPlans"/> through the existing property.</summary>
+    public bool LetAssistantDecide { get => AssistantDecides; set { if (value != AssistantPlans && Session.Employed && !Tac.Auto) AssistantPlans = value; OnPropertyChanged(); NotifyStrategy(); } }
+    /// <summary>The switch can be pressed: in work, and tactics not handed to the staff (Auto is turned off on Staff &amp; Training).</summary>
+    public bool CanToggleAssistant => Session.Employed && !Tac.Auto;
     public bool Employed => Session.Employed;
     public bool CanPickPlan => !AssistantDecides && Session.Employed;
-    public string AssistantStripTip => "On: before every game your assistant sets the system, scheme and star matchup from his scouting report; the system and scheme below show his plan. Your pace, roles and sliders stay yours.";
+    public string AssistantStripTip => Tac.Auto
+        ? "Your staff run the tactics (delegated on Staff & Training): the assistant sets the system, scheme and star matchup before every game."
+        : "On: before every game your assistant sets the system, scheme and star matchup from his scouting report; the system and scheme below show his plan. Your pace, roles and sliders stay yours.";
+    /// <summary>Review: with the assistant deciding, the boxes show the system and scheme he'll play next, not the saved ones.</summary>
+    private bool ShowsHisPlan => AssistantDecides && NextGame != null;
+    public OffensiveSystem ShownSystem => ShowsHisPlan ? PlannedSystem : Tac.System;
+    public DefensiveScheme ShownScheme => ShowsHisPlan ? PlannedScheme : Tac.Scheme;
+    public string ShownSystemName => Hardwood.Core.Model.Systems.Name(ShownSystem);
+    public string ShownSchemeName => Hardwood.Core.Model.Systems.Name(ShownScheme);
     /// <summary>With the assistant deciding: the plan he'll play next ("Next game: Motion · 2-3 zone").</summary>
-    public string AssistantPlanLine => AssistantDecides && NextGame != null
-        ? $"Next game: {Hardwood.Core.Model.Systems.Name(PlannedSystem)} · {Hardwood.Core.Model.Systems.Name(PlannedScheme)}" : "";
+    public string AssistantPlanLine => ShowsHisPlan
+        ? $"Next game: {ShownSystemName} · {ShownSchemeName}" : "";
     public bool HasAssistantPlanLine => AssistantPlanLine.Length > 0;
 
-    /// <summary>The system's one-line breakdown and the scheme's profile (the full sentence in the tooltip).</summary>
-    public string SystemBreakdown => FirstSentence(SystemDescription);
-    public string SchemeProfile => FirstSentence(SchemeDescription);
+    /// <summary>The system's one-line breakdown and the scheme's profile (the full sentence in the tooltip), for the ones shown.</summary>
+    public string SystemBreakdown => FirstSentence(ShownSystemDescription);
+    public string SchemeProfile => FirstSentence(ShownSchemeDescription);
+    public string ShownSystemDescription => Hardwood.Core.Model.Systems.Describe(ShownSystem);
+    public string ShownSchemeDescription => Hardwood.Core.Model.Systems.Describe(ShownScheme);
     private static string FirstSentence(string s) { int i = s.IndexOf(". ", StringComparison.Ordinal); return i > 0 ? s[..(i + 1)] : s; }
 
     public IReadOnlyList<LeverRow> LocationRows { get; private set; } = Array.Empty<LeverRow>();
@@ -177,7 +190,7 @@ public sealed partial class TacticsViewModel
     {
         var t = Tac;
         // With the assistant deciding, the meters read the scheme he'll play.
-        var scheme = AssistantDecides && NextGame != null ? PlannedScheme : t.Scheme;
+        var scheme = ShownScheme;
         Meters = DefenceProfile.All.Select(m =>
         {
             double v = DefenceProfile.Read(m, scheme, t.DefensiveAggression, College && t.FullCourtPress);
@@ -196,7 +209,8 @@ public sealed partial class TacticsViewModel
     {
         foreach (var n in new[] { nameof(LocationRows), nameof(PossessionRows), nameof(PickAndRollRow), nameof(Meters), nameof(AssignmentRows), nameof(HasAssignmentRows),
                      nameof(AssistantDecides), nameof(LetAssistantDecide), nameof(CanPickPlan), nameof(AssistantPlanLine), nameof(HasAssistantPlanLine),
-                     nameof(SystemBreakdown), nameof(SchemeProfile), nameof(CanAssign), nameof(Employed) })
+                     nameof(SystemBreakdown), nameof(SchemeProfile), nameof(CanAssign), nameof(Employed), nameof(CanToggleAssistant), nameof(AssistantStripTip),
+                     nameof(ShownSystemName), nameof(ShownSchemeName), nameof(ShownSystemDescription), nameof(ShownSchemeDescription) })
             OnPropertyChanged(n);
     }
 }
