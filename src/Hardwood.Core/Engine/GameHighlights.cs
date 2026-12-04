@@ -127,7 +127,7 @@ public static class GameHighlights
         foreach (var (l, box) in Lines(r).Where(x => !x.Line.FouledOut && x.Line.Fouls >= 4).OrderByDescending(x => x.Line.Fouls).Take(2))
             facts.Add($"Foul trouble: {l.Player.Name} ({box.Team.Abbreviation}) has {l.Fouls} fouls");
         if (GameFlow.LeadChanges(r) is var lc and > 0) facts.Add($"Lead changes: {lc}");
-        if (GameFlow.CurrentRun(r) is { } run) facts.Add($"{run.Team} on a {run.Score} run");
+        if (GameFlow.CurrentRun(r) is { } run) facts.Add($"{run.Team} on {Presentation.Articles.With(run.Score)} run");
         return facts;
     }
 }

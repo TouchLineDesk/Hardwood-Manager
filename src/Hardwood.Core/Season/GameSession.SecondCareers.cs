@@ -54,7 +54,7 @@ public sealed partial class GameSession
         if (job == "staff" && sc.StaffId is { } sid && StaffAnywhere(sid) is { } st)
             return st.TeamId is { } tid && FindTeam(tid) is { } t
                 ? $"After playing: {Staff.RoleWords(st.Role, IsCollegeClub(tid))} with {(Employed && t == HumanTeam ? "you" : t.TheFullName)} (from {sc.JobYear})."
-                : $"After playing: on the staff market as a {Staff.RoleWords(st.Role, CollegeWords)}.";
+                : $"After playing: on the staff market as {Hardwood.Core.Presentation.Articles.With(Staff.RoleWords(st.Role, CollegeWords))}.";
         if ((job == "head coach" || job == "staff" && sc.StaffId is { } g && StaffAnywhere(g) == null) && BenchOf(sc.Name) is { } bench)
             return $"After playing: head coach of {bench.TheFullName} (from {sc.JobYear}).";
         return null;

@@ -249,10 +249,12 @@ public sealed partial class HomeViewModel : PageViewModel
         {
             // College: the overall record, then the conference race once conference play has begun.
             var cr = s.MyStandings[team];
-            Subline = $"{rec.Wins}-{rec.Losses} · " + (cr.Games > 0 ? $"{Ordinal(seed)} in the {s.MyConference!.Short} ({cr.Wins}-{cr.Losses})" : "conference play starts in January")
-                + $" · {(rec.PointDiff >= 0 ? "+" : "")}{rec.PointDiff:0.0} per game";
+            // H347 (run 316): the differential sits with the record it belongs to (all games), and the conference place carries
+            // the conference's own (the table's row): Kentucky read "39-2 · 1st in the SEC (17-2) · +17.0 per game" over
+            // the SEC table's "+15.3".
+            Subline = $"{rec.Wins}-{rec.Losses} ({Diff(rec.PointDiff)} a game) · " + (cr.Games > 0 ? $"{Ordinal(seed)} in the {s.MyConference!.Short} ({cr.Wins}-{cr.Losses}, {Diff(cr.PointDiff)})" : "conference play starts in January");
         }
-        else Subline = rec.Games > 0 ? $"{rec.Wins}-{rec.Losses} · {Ordinal(seed)} in the {s.MyTableName} · {(rec.PointDiff >= 0 ? "+" : "")}{rec.PointDiff:0.0} per game"
+        else Subline = rec.Games > 0 ? $"{rec.Wins}-{rec.Losses} · {Ordinal(seed)} in the {s.MyTableName} · {Diff(rec.PointDiff)} per game"
             : $"{s.HumanLeagueName} · season {s.League.Season}-{(s.League.Season + 1) % 100:00}";
 
         var next = s.NextMyGame;
@@ -514,6 +516,9 @@ public sealed partial class HomeViewModel : PageViewModel
             : live.Count == 0 ? "None yet. Keep pressing Continue: clubs that sack their coach post the job, and college programs post theirs at the end of the season."
             : "Keep pressing Continue while you wait: the computer runs every team.";
     }
+
+    /// <summary>A per-game point differential with its sign ("+17.0", "-3.5").</summary>
+    public static string Diff(double perGame) => $"{(perGame >= 0 ? "+" : "")}{perGame:0.0}";
 
     private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 

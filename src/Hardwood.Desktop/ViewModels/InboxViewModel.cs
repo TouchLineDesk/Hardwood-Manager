@@ -238,7 +238,8 @@ public sealed partial class InboxViewModel : PageViewModel
         var hurt = s.HumanTeam.Roster.Where(p => p.IsHurt(s.Today)).ToList();
         // H15b (run 81): out of work, the summary isn't your old club's.
         if (!s.Employed) { Summary = "You are out of work · open jobs are on the Board page"; return; }
-        Summary = $"{s.HumanTeam.FullName} · {rec.Wins}-{rec.Losses}" + (rec.Games > 0 ? $" · {Ordinal(rank)} in the {s.MyTableName}" : "")
+        // H325 (run 316): the header's title already names the club; the line starts with the record.
+        Summary = $"{rec.Wins}-{rec.Losses}" + (rec.Games > 0 ? $" · {Ordinal(rank)} in the {s.MyTableName}" : "")
                   // College programs pay no wages (#307): the line read "wages $0.0M of a $0.0M budget".
                   + (s.InCollege || !s.Employed ? "" : $" · {s.MyBudgetLine}")
                   + (hurt.Count > 0 ? $" · Injured: {string.Join(", ", hurt.Select(p => $"{p.LastName} ({p.Injury!.DaysOut(s.Today)}d)"))}" : "");

@@ -118,7 +118,7 @@ public class UiSmokeTests
                 live.Step();
                 liveVm.Refresh();
                 var run = Hardwood.Core.Engine.GameFlow.CurrentRun(live.Result);
-                Assert.Equal(run == null ? null : $"{run.Team} on a {run.Score} run", liveVm.RunAlert);
+                Assert.Equal(run == null ? null : $"{run.Team} on {Hardwood.Core.Presentation.Articles.With(run.Score)} run", liveVm.RunAlert);   // H345 (run 316)
                 Assert.Equal(live.AwayScore.ToString(), liveVm.Splits[1].Total);
                 Assert.Equal(live.HomeScore.ToString(), liveVm.Splits[2].Total);
                 Assert.Equal(live.AwayScore, liveVm.Splits[1].Cells.Where(c => c != "–").Sum(int.Parse));

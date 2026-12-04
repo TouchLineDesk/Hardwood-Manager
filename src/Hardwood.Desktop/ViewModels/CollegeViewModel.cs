@@ -791,7 +791,7 @@ public sealed partial class CollegeViewModel : PageViewModel
             int m = ours - theirs;
             string ot = g.Overtimes switch { 0 => "", 1 => " (OT)", var n => $" ({n}OT)" };
             string tag = g.Round == 6 ? "NATIONAL CHAMPIONS"
-                : Seed(champ) - Seed(opp) >= 4 ? $"UPSET · a {Seed(champ)} over a {Seed(opp)}"
+                : Seed(champ) - Seed(opp) >= 4 ? $"UPSET · {Hardwood.Core.Presentation.Articles.With(Seed(champ))} over {Hardwood.Core.Presentation.Articles.With(Seed(opp))}"
                 : m <= 3 ? $"SURVIVED · by {m}"
                 : g.Overtimes > 0 ? "IN OVERTIME"
                 : m >= 20 ? $"ROUT · by {m}" : "";
