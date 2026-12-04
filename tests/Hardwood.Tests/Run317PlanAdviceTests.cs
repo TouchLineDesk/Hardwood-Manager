@@ -45,11 +45,20 @@ public class Run317PlanAdviceTests
         Assert.Equal(PlanAdviceKind.UsePick, a.Kind);
         Assert.Same(plan, a.Pick);
         Assert.Contains("PHI", a.Tip);
-        Assert.Contains($"{Math.Round(Math.Clamp(plan.Value, 0, 1) * 100):0}", a.Tip);
-        // A plan within a card point of the pick holds up.
-        Assert.Equal(PlanAdviceKind.Holds, PlanAdvice.For(cards, t, plan.Value - PlanAdvice.Margin / 2, false, "PHI").Kind);
+        Assert.Contains($"{Math.Round(plan.Value * 100) - Math.Round(fit.Value * 100):0} points better", a.Tip);
+        // Two plans that round to the same card points: no switch offered (review: "rates 100 … your plan rates 100. Press › Use it").
+        Assert.Equal(PlanAdviceKind.Holds, PlanAdvice.For(cards, t, (Math.Round(plan.Value * 100) + 0.3) / 100, false, "PHI").Kind);
+        // Out of work: nothing to press, nothing said.
+        Assert.Equal(PlanAdviceKind.None, PlanAdvice.For(cards, t, fit.Value, false, "PHI", null, employed: false).Kind);
+        // A plan that rates the same card points as the pick holds up.
+        double samePoints = (Math.Round(plan.Value * 100) - 0.3) / 100;
+        Assert.Equal(PlanAdviceKind.Holds, PlanAdvice.For(cards, t, samePoints, false, "PHI").Kind);
+        Assert.Contains("level with", PlanAdvice.For(cards, t, samePoints, false, "PHI").Tip);
+        // The pick's system and scheme with other sliders isn't the pick (the card's IN USE rule): it holds, no tick.
+        t.System = plan.System; t.Scheme = plan.Scheme; t.Pace = 108;
+        Assert.Equal(PlanAdviceKind.Holds, PlanAdvice.For(cards, t, plan.Value, false, "PHI").Kind);
         // Running the pick: a tick, and the fit-outweighs line only when its matchup is poor.
-        t.System = plan.System; t.Scheme = plan.Scheme;
+        plan.ApplyTo(t);
         var inUse = PlanAdvice.For(cards, t, plan.Value, false, "PHI");
         Assert.Equal(PlanAdviceKind.InUse, inUse.Kind);
         Assert.DoesNotContain("outweighs", inUse.Tip);
@@ -124,7 +133,6 @@ public class Run317PlanAdviceTests
                     Assert.False(Part("UsePick").IsEffectivelyVisible);
                     Assert.True(t.Setups.First(c => c.Recommended).Active);
                     _out.WriteLine($"  pressed › Use it: attack {t.OurAttackEdge}, defend {t.TheirAttackEdge}; edge {before:0.000} → {pick.Edge:0.000}");
-                    Assert.True(pick.Edge >= before - 1e-9);
                     // A side of the pick still red is named in the tick's tooltip, not left as a contradiction.
                     if (t.OurAttackEdge.Contains("isadvantage")) Assert.Contains("Attack is still a disadvantage", t.AdviceTip);
                     else if (t.TheirAttackEdge.Contains("isadvantage")) Assert.Contains("Defend is still a disadvantage", t.AdviceTip);

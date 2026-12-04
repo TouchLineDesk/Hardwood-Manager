@@ -315,6 +315,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     partial void OnBoardNoteChanged(string value) => OnPropertyChanged(nameof(HasBoardNote));
     /// <summary>Run 317 (H350): the system and scheme the next game will be played with (the assistant's when he sets it).</summary>
     public OffensiveSystem PlannedSystem { get; private set; }
+    private double _plannedAttack, _plannedDefence;
     public DefensiveScheme PlannedScheme { get; private set; }
     /// <summary>Run 317 (H350): the GAME PLAN box's one instruction (<see cref="PlanAdvice"/>).</summary>
     [ObservableProperty]
@@ -327,7 +328,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public Avalonia.Media.IBrush AdviceBrush => new Avalonia.Media.SolidColorBrush(Advice.Kind switch
     {
         PlanAdviceKind.InUse => Controls.StatChip.Good,
-        PlanAdviceKind.UsePick => OurAttackEdge.Contains("isadvantage") || TheirAttackEdge.Contains("isadvantage") ? Controls.StatChip.Bad : Controls.StatChip.Warn,
+        PlanAdviceKind.UsePick => _plannedAttack <= -MatchupRead.Notable || _plannedDefence <= -MatchupRead.Notable ? Controls.StatChip.Bad : Controls.StatChip.Warn,
         _ => Controls.StatChip.Muted,
     });
     [RelayCommand] private void UsePick() { if (Advice.Pick is { } p && CanUsePick) ApplySetup(p); }
@@ -380,6 +381,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         // Run 317 (H350): with the assistant setting the plan before tip-off (Auto or AssistantPlans), the Attack and Defend
         // lines read his plan, the one that will be played, not the one saved here.
         bool assistantSets = Tac.Auto || Tac.AssistantPlans;
+        _plannedAttack = _plannedDefence = 0;
         (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         var rotNow = CoachAi.Rotation(team, on);
         double currentValue = MatchupRead.Value(Hardwood.Core.Model.Systems.Fit(Tac.System, rotNow), Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rotNow, College),
@@ -393,6 +395,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             var (ts, td) = (read.TheirSystem, read.TheirScheme);
             BoardTitle = $"Matchup board: {team.Name} vs {opp.Name}";
             double ours = read.Attack(PlannedSystem), theirs = read.Defence(PlannedScheme);
+            (_plannedAttack, _plannedDefence) = (ours, theirs);
             BoardNote = BoardNoteFor(read, rotNow, PlannedSystem, PlannedScheme, College);
             string whose = assistantSets ? "The assistant's" : "Your";
             OurAttack = $"{whose} {Hardwood.Core.Model.Systems.Name(PlannedSystem).ToLower()} vs their {Hardwood.Core.Model.Systems.Name(td).ToLower()}";
@@ -402,7 +405,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             foreach (var m in TacticSetups.Board(team, opp, on)) Board.Add(new MatchupRow { M = m });
         }
         else BoardTitle = "Matchup board: no game scheduled";
-        Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read);
+        Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read, Session.Employed);
         OnPropertyChanged(nameof(AdviceBrush));
     }
 
