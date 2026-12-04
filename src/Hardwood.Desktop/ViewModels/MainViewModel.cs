@@ -382,6 +382,9 @@ public sealed partial class MainViewModel : ViewModelBase
         NationActive = on;
         foreach (var name in FollowSwitch) _pages.Remove(name);
         if (CurrentPage is PageViewModel cp && FollowSwitch.Contains(cp.Title) && !InLiveGame) Navigate(cp.Title);
+        // The finder (run 323): on any other page the flag lit and nothing else moved; turning the nation on now opens
+        // its Tactics, so the press always shows what it did.
+        else if (on && !InLiveGame) Navigate("Tactics");
         RefreshHeader();
     }
 

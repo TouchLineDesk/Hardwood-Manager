@@ -54,8 +54,9 @@ public class Run323NationalSwitchTests
             Assert.Equal(s.HumanTeam.Abbreviation, vm.ClubCode);
 
             var clubSystem = s.HumanTeam.Tactic.System;
-            vm.Navigate("Tactics");
-            vm.ShowNationCommand.Execute(null);
+            vm.Navigate("Home");
+            vm.ToggleNationCommand.Execute(null); // from a page that doesn't follow the switch: its Tactics opens
+            Assert.True(vm.NationActive);
             Assert.True(vm.NationActive);
             var tactics = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
             Assert.True(tactics.ForNation);
