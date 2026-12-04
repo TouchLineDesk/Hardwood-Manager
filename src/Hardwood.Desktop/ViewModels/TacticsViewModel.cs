@@ -265,7 +265,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>Run 194: the full-court press (college only), and how well the rotation suits it.</summary>
     [ObservableProperty] private bool _fullCourtPress;
     partial void OnFullCourtPressChanged(bool value) { if (!_loading) { Tac.FullCourtPress = value; Changed(); } }
-    public bool IsCollege => Session.InCollege;
+    public bool IsCollege => Session.InCollege && !ForNation;
     [ObservableProperty] private string _pressFitText = "";
     [ObservableProperty] private bool _halftimeAdjust;
     partial void OnHalftimeAdjustChanged(bool value) { if (!_loading) { Tac.HalftimeAdjust = value; Changed(); } }
@@ -325,8 +325,16 @@ public sealed partial class TacticsViewModel : PageViewModel
         foreach (var n in new[] { nameof(PaceTip), nameof(ThreeTip), nameof(GlassTip), nameof(PressureTip), nameof(StarsTip) }) OnPropertyChanged(n);
     }
 
-    private Tactic Tac => Session.HumanTeam.Tactic;
-    private bool College => Session.InCollege;
+    private Tactic Tac => Me.Tactic;
+    private bool College => Session.InCollege && !ForNation;
+    /// <summary>N1 (run 323): the team this page shows: your club, or your national team when the top bar's switch is on it.</summary>
+    private Team Me => Shell.ActiveTeam;
+    /// <summary>N1: the page is showing your national team.</summary>
+    public bool ForNation => !ReferenceEquals(Me, Session.HumanTeam);
+    /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
+    public string TeamPill => ForNation ? Me.Abbreviation : "";
+    /// <summary>N1: the club's next game; none for the national team yet (its games come in N3, so the matchup parts stay empty).</summary>
+    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? null : Session.NextMyGame;
 
     // The overhaul (Danny, #475, D60 A): the play diagram, suggested setups, gauges and the matchup board.
     public ObservableCollection<SetupCard> Setups { get; } = new();
@@ -335,7 +343,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private OffensiveSystem _diagramSystem;
     [ObservableProperty] private DefensiveScheme _diagramScheme;
     [ObservableProperty] private string _defenceNote = "";
-    public Avalonia.Media.Color Accent => Bright(Avalonia.Media.Color.Parse(Session.HumanTeam.PrimaryColor));
+    public Avalonia.Media.Color Accent => Bright(Avalonia.Media.Color.Parse(Me.PrimaryColor));
     [ObservableProperty] private bool _hasOpponent;
     [ObservableProperty] private string _boardTitle = "";
     [ObservableProperty] private string _ourAttack = "";
@@ -391,8 +399,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>The diagram, the cards and the board follow the current tactic.</summary>
     private void RefreshOverhaul()
     {
-        var team = Session.HumanTeam;
-        var next = Session.NextMyGame;
+        var team = Me;
+        var next = NextGame;
         var on = next?.Date ?? Session.Today;
         DiagramSystem = Tac.System; DiagramScheme = Tac.Scheme;
         DefenceNote = PlayBook.DefenceNote(Tac.Scheme);
@@ -470,14 +478,14 @@ public sealed partial class TacticsViewModel : PageViewModel
     public override void Refresh()
     {
         _loading = true;
-        var team = Session.HumanTeam;
+        var team = Me;
         var t = team.Tactic;
         // K2 review: the option list reads the same rotation as the cards and the board (the next game's date).
-        var rot = CoachAi.Rotation(team, Session.NextMyGame?.Date ?? Session.Today);
+        var rot = CoachAi.Rotation(team, NextGame?.Date ?? Session.Today);
 
         // What the next opponent will probably run, to show each option's matchup.
-        var nextOpp = Session.NextMyGame?.Opponent;
-        var optRead = nextOpp == null ? null : MatchupRead.Of(team, nextOpp, Session.NextMyGame?.Date ?? Session.Today, College);
+        var nextOpp = NextGame?.Opponent;
+        var optRead = nextOpp == null ? null : MatchupRead.Of(team, nextOpp, NextGame?.Date ?? Session.Today, College);
         DefensiveScheme? theirScheme = optRead?.TheirScheme;
         OffensiveSystem? theirSystem = optRead?.TheirSystem;
         var bestSystem = CoachAi.BestSystem(rot, theirScheme);
@@ -537,7 +545,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         foreach (var pr in t.Presets) LateGameOptions.Add(pr.Name);
         LateGame = t.LateGamePreset is { } lg && t.Presets.Any(p => p.Name == lg) ? lg : NoPreset;
 
-        var next = Session.NextMyGame;
+        var next = NextGame;
         if (next != null)
         {
             var opp = next.Opponent;
@@ -554,7 +562,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     {
         if (!_loading) RefreshOverhaul();
         // Run 306 review: the rotation for the next game's date, as the pickers, the diagram and the board read it.
-        var rot = CoachAi.Rotation(Session.HumanTeam, Session.NextMyGame?.Date ?? Session.Today);
+        var rot = CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today);
         double sf = Hardwood.Core.Model.Systems.Fit(Tac.System, rot), df = Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rot, College);
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
         FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()} {StarText(df * 5)}."
@@ -567,8 +575,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     // ---- Run 306 (T1): the FM-style Overview (`claude/tactics-overhaul-design.md`) ----
 
     /// <summary>The rail's box headers, in the club's colour with an ink that reads on it (run 301's Staff panels).</summary>
-    public Avalonia.Media.IBrush HeaderBrush => new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(Session.HumanTeam));
-    public Avalonia.Media.IBrush HeaderInk => new Avalonia.Media.SolidColorBrush(ThemeService.ReadableOn(ThemeService.AccentFor(Session.HumanTeam), Avalonia.Media.Colors.White));
+    public Avalonia.Media.IBrush HeaderBrush => new Avalonia.Media.SolidColorBrush(ThemeService.AccentFor(Me));
+    public Avalonia.Media.IBrush HeaderInk => new Avalonia.Media.SolidColorBrush(ThemeService.ReadableOn(ThemeService.AccentFor(Me), Avalonia.Media.Colors.White));
     [ObservableProperty] private string _offenceName = "";
     [ObservableProperty] private string _defenceName = "";
     [ObservableProperty] private IReadOnlyList<TacticWord> _offenceWords = Array.Empty<TacticWord>();
@@ -621,11 +629,11 @@ public sealed partial class TacticsViewModel : PageViewModel
             new TacticWord("Stars", StarText2, lines[4], text),
         };
         // Run 309 review: the DEFENCE words come from the same place as the live game's.
-        DefenceWords = Hardwood.Core.Presentation.RailWords.Defence(t, Session.HumanTeam.Roster, College, PressFitText)
+        DefenceWords = Hardwood.Core.Presentation.RailWords.Defence(t, Me.Roster, College, PressFitText)
             .Select(x => new TacticWord(x.Label, x.Value, x.Tip, text)).ToList();
 
         var pw = new List<TacticWord>();
-        var next = Session.NextMyGame;
+        var next = NextGame;
         if (next != null)
         {
             pw.Add(new TacticWord("Next", $"{next.Opponent.Abbreviation} ({(next.Neutral ? "N" : next.Home ? "H" : "A")}) · {next.Date:MMM d}", OpponentHeadline, text));
@@ -675,7 +683,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             $"Under 2½ stars in their roles among players who get minutes: {string.Join(", ", misfits)}.")));
         if (next != null && OurAttackEdge.Length > 0)
         {
-            var read = MatchupRead.Of(Session.HumanTeam, next.Opponent, next.Date, College);
+            var read = MatchupRead.Of(Me, next.Opponent, next.Date, College);
             double a = read.Attack(PlannedSystem), d = read.Defence(PlannedScheme);
             if (Math.Abs(a) >= MatchupRead.Notable) notes.Add((Math.Abs(a), new TacticNote(a > 0, $"Matchup · attack: {OurAttackEdge}", OurAttack)));
             if (Math.Abs(d) >= MatchupRead.Notable) notes.Add((Math.Abs(d), new TacticNote(d > 0, $"Matchup · defence: {TheirAttackEdge}", TheirAttack)));
@@ -712,7 +720,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     {
         var t = Tac;
         string key = $"{t.System}|{t.Scheme}|{t.StarStopperId}|{t.DoubleStar}|{t.FullCourtPress}|{t.Auto}";
-        if (roles) key += "|" + string.Join(",", Session.HumanTeam.Roster.OrderBy(p => p.Id).Select(p => $"{p.Id}:{t.RoleOf(p)}"));
+        if (roles) key += "|" + string.Join(",", Me.Roster.OrderBy(p => p.Id).Select(p => $"{p.Id}:{t.RoleOf(p)}"));
         return key;
     }
 
@@ -721,7 +729,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     {
         var presets = Tac.Presets; var late = Tac.LateGamePreset;
         string before = PlanKey(true);
-        CoachAi.AssistantSetup(Session.HumanTeam, College);
+        CoachAi.AssistantSetup(Me, College);
         Tac.Presets = presets; Tac.LateGamePreset = late;
         bool same = PlanKey(true) == before;
         Session.SaveNow();
@@ -734,10 +742,10 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void UseSuggestion()
     {
-        var next = Session.NextMyGame;
+        var next = NextGame;
         // H2 (the run 62 finder, start of the playoffs): with no game scheduled yet, say so instead of nothing.
         if (next == null) { Status = "No game on your schedule yet, so there's no opponent to plan for. Try again once your next game is set."; return; }
-        var team = Session.HumanTeam;
+        var team = Me;
         var opp = next.Opponent;
         var rot = CoachAi.Rotation(team, next.Date);
         var (theirSystem, theirScheme) = CoachAi.TheirPlan(opp, team, next.Date, College);

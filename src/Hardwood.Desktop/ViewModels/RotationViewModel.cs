@@ -77,6 +77,10 @@ public sealed partial class RotationViewModel : PageViewModel
     };
 
     public override string Title => "Rotation";
+    /// <summary>N1 (run 323): the page is showing your national team (the top bar's switch).</summary>
+    public bool ForNation => !ReferenceEquals(Shell.ActiveTeam, Session.HumanTeam);
+    /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
+    public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
     public ObservableCollection<RotationRow> Rows { get; } = new();
     public ObservableCollection<StarterSlot> Starters { get; } = new();
     [ObservableProperty] private string _totalText = "";
@@ -121,7 +125,7 @@ public sealed partial class RotationViewModel : PageViewModel
     /// "Keep automatic" club keeps no chart).</summary>
     private DepthChart EditChart()
     {
-        var team = Session.HumanTeam;
+        var team = Shell.ActiveTeam;
         if (team.DepthChart == null && !_display) team.DepthChart = _chart;
         return team.DepthChart ?? _chart;
     }
@@ -129,11 +133,11 @@ public sealed partial class RotationViewModel : PageViewModel
     public override void Refresh()
     {
         _loading = true;
-        var team = Session.HumanTeam;
+        var team = Shell.ActiveTeam;
         var chart = team.DepthChart ?? Suggest(team);
         // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
         // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
-        _keepAuto = team.DepthChart == null && Session.Employed
+        _keepAuto = team.DepthChart == null && Session.Employed && ReferenceEquals(team, Session.HumanTeam)
             && Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto);
         _chart = chart;
         if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
@@ -333,7 +337,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public void AutoRotation()
     {
         if (!Session.Employed) return;   // H52 (run 84)
-        var team = Session.HumanTeam;
+        var team = Shell.ActiveTeam;
         string before = ChartKey(team.DepthChart);
         team.DepthChart = Suggest(team, Session.Today);
         bool same = ChartKey(team.DepthChart) == before;

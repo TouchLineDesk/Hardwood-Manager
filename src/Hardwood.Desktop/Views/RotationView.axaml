@@ -11,6 +11,12 @@
         <StackPanel Orientation="Horizontal" Spacing="10">
           <TextBlock Text="Rotation" Classes="h1" Margin="0" VerticalAlignment="Center"/>
           <c:HelpButton x:Name="RotationHelp" Title="Rotation" Lines="{x:Static vm:RotationViewModel.Help}"/>
+          <Border x:Name="NationPill" IsVisible="{Binding ForNation}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
         <ComboBox x:Name="Views" Grid.Column="1" ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" Margin="12,0,10,0" VerticalAlignment="Top"
                   ToolTip.Tip="The depth chart, or the full table"/>

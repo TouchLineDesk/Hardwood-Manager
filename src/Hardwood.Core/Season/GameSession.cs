@@ -1944,6 +1944,7 @@ public sealed partial class GameSession
             World.News.Clear(); World.CollegeTitles.Clear();
         }
         HealDuplicatePlayers();
+        CommitNationalSide(); // N1 (run 323): the national side's edits into the save
         LastSaved = Today; LastSavedAt = DateTime.Now; _lastSavedPhase = Phase;
         // A college program you coach keeps its staff in the save like a club abroad (C2).
         var clubs = World.Clubs.Concat(World.College?.Programs.Where(t => t.Staff.Count > 0) ?? Enumerable.Empty<Team>());

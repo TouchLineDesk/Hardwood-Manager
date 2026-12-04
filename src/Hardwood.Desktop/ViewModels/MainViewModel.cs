@@ -354,6 +354,37 @@ public sealed partial class MainViewModel : ViewModelBase
         Guide.OnTick();
     }
 
+    // N1 (run 323): the club/nation switch. Shown only while you hold a national job (#N-a); with the nation on, the
+    // Tactics and Rotation pages show and edit your national team (Session.NationalSide), every other page stays on the club.
+    [ObservableProperty] private bool _hasNation;
+    [ObservableProperty] private bool _nationActive;
+    [ObservableProperty] private string _nationCode = "";
+    [ObservableProperty] private string _clubCode = "";
+    [ObservableProperty] private string _nationTip = "";
+
+    /// <summary>N1: the pages that follow the switch.</summary>
+    public static readonly IReadOnlySet<string> FollowSwitch = new HashSet<string> { "Tactics", "Rotation" };
+
+    /// <summary>N1: the team the switch shows: your national team when the nation is on, otherwise your club.</summary>
+    public Team ActiveTeam => NationActive && Session?.NationalSide is { } side ? side : Session!.HumanTeam;
+
+    [RelayCommand] private void ShowClub() => SetNationActive(false);
+    [RelayCommand] private void ShowNation() => SetNationActive(true);
+    /// <summary>N1: the flag button flips between the two (at big text it is the whole switch).</summary>
+    [RelayCommand] private void ToggleNation() => SetNationActive(!NationActive);
+
+    /// <summary>N1: flip the switch; the pages that follow it are built again for the team now shown.</summary>
+    public void SetNationActive(bool on)
+    {
+        on = on && HasNation;
+        if (on == NationActive) return;
+        Session?.SaveNow(); // the side being left keeps its edits
+        NationActive = on;
+        foreach (var name in FollowSwitch) _pages.Remove(name);
+        if (CurrentPage is PageViewModel cp && FollowSwitch.Contains(cp.Title) && !InLiveGame) Navigate(cp.Title);
+        RefreshHeader();
+    }
+
     [ObservableProperty] private string _jobText = "";
     /// <summary>Your club for the top bar's logo: follows a new job (review #14: it kept the old club's logo).</summary>
     [ObservableProperty] private Team? _headerTeam;
@@ -380,6 +411,13 @@ public sealed partial class MainViewModel : ViewModelBase
         DateShort = s.Today.ToString("MMM d yyyy");
         (SavedText, SavedTip) = SaveLine(s);
         Employed = s.Employed;
+        HasNation = s.Employed && s.NationalJobState.Code != null;
+        if (!HasNation && NationActive) { NationActive = false; foreach (var name in FollowSwitch) _pages.Remove(name); }
+        NationCode = s.NationalJobState.Code ?? "";
+        ClubCode = s.Employed ? s.HumanTeam.Abbreviation : "";
+        NationTip = !HasNation ? "" : NationActive
+            ? $"{s.NationalJobState.Name}: Tactics and Rotation show your national team. Press to go back to {s.HumanTeam.Abbreviation}"
+            : $"{s.NationalJobState.Name}: press to show your national team's own tactic and rotation on Tactics and Rotation";
         // Bug hunt H15 (run 71): out of work, the top bar shows no club, record or next game.
         HeaderTeam = s.Employed ? s.HumanTeam : null;
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";

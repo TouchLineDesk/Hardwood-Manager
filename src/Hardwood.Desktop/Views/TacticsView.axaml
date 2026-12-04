@@ -21,7 +21,15 @@
   <Grid RowDefinitions="Auto,Auto,Auto,Auto">
     <!-- Header: the title, the three bars and the two buttons. -->
     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
       <TextBlock Text="Tactics" Classes="h1" Margin="0,0,18,0" VerticalAlignment="Center"/>
+      <Border x:Name="NationPill" IsVisible="{Binding ForNation}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Border>
+      </StackPanel>
       <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,4,0,0">
         <StackPanel x:Name="FitBars" Orientation="Horizontal" Spacing="18" Margin="0,2,12,2">
           <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation's talent suits the offensive system, against an average rotation (50 = average; Balanced is the baseline). It doesn't look at the opponent: GAME PLAN does.">

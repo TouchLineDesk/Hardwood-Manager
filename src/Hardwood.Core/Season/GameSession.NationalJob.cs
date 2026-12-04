@@ -46,6 +46,7 @@ public sealed partial class GameSession
         job.Name = team.Name;
         job.Since = Today;
         job.Picks = team.Squad.Select(x => x.Player.Id).ToList();
+        job.Setup = null; // N1 (run 323): a new nation starts from the federation's defaults
         job.Offers.Clear();
         Post($"You're the head coach of {team.Name}",
             $"{team.Name} (No. {team.Rank} in the world) are yours, alongside your club job. The federation's twelve are your picks for now: "
@@ -63,7 +64,7 @@ public sealed partial class GameSession
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
         Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
-        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear();
+        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; _nationalSide = null;
         return true;
     }
 
@@ -226,7 +227,70 @@ public sealed partial class GameSession
             Post($"{job.Name} have sacked you after {rec.Short}",
                 $"{job.Name} went in seeded {Ordinal(seed)} of {rec.Teams.Count} and went {placing}. The federation has seen enough and has ended your time as head coach. "
                 + $"{repLine} (now {Coach.Reputation:0}/100). Your club job isn't affected; other nations may call next October.", "World");
-            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear();
+            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; _nationalSide = null;
         }
+    }
+}
+
+public sealed partial class GameSession
+{
+    private Team? _nationalSide;
+    private string _nationalSideKey = "", _nationalSideQuick = "";
+
+    /// <summary>
+    /// N1 (run 323): the national team you manage, as a team the Squad, Tactics and Rotation pages can show and edit, while you
+    /// hold a national job (null otherwise). Its roster is your twelve (your picks, or the federation's); its tactic, depth chart
+    /// and captains are your saved <see cref="NationalSetup"/>, so a change made on those pages is the one your nation plays with
+    /// (<see cref="NationalSetupNow"/>). It is never in a league: nothing in the club world sees it.
+    /// </summary>
+    public Team? NationalSide
+    {
+        get
+        {
+            var job = NationalJobState;
+            if (job.Code == null) { _nationalSide = null; _nationalSideKey = ""; return null; }
+            // Building every nation is a world-wide pass: once a day, or when your picks change.
+            string quick = $"{job.Code}|{Today.DayNumber}|{string.Join(",", job.Picks)}";
+            if (_nationalSide != null && _nationalSideQuick == quick) return _nationalSide;
+            if (job.Code is not { } code || MyNation is not { } nation) { CommitNationalSide(); _nationalSide = null; _nationalSideKey = ""; return null; }
+            _nationalSideQuick = quick;
+            string key = code + "|" + string.Join(",", nation.Squad.Select(x => x.Player.Id));
+            if (_nationalSide != null && _nationalSideKey == key) return _nationalSide;
+            CommitNationalSide();
+            var setup = job.Setup ??= new NationalSetup();
+            var side = new Team
+            {
+                Id = NationalSideId, City = nation.Name, Name = "", Abbreviation = code, Division = "FIBA",
+                PrimaryColor = "#1D3FA3", SecondaryColor = "#FFFFFF",
+            };
+            foreach (var x in nation.Squad) side.Roster.Add(x.Player);
+            side.Tactic = setup.Tactic; // the saved object itself: the pages edit it in place
+            side.DepthChart = setup.Depth;
+            foreach (var c in setup.Captains) side.CaptainIds.Add(c);
+            _nationalSide = side; _nationalSideKey = key;
+            return side;
+        }
+    }
+
+    /// <summary>N1: the national side's id (below every club's and every one-game national side's).</summary>
+    public const int NationalSideId = -920_000;
+
+    /// <summary>N1: your saved national setup, with any change made on the national side's pages taken in first (a page may
+    /// replace the tactic or depth chart object rather than edit it). Null when you have no national job or never opened it.</summary>
+    public NationalSetup? NationalSetupNow
+    {
+        get { CommitNationalSide(); return NationalJobState.Code == null ? null : NationalJobState.Setup; }
+    }
+
+    /// <summary>N1: copy the national side's tactic, depth chart and captains into the saved setup.</summary>
+    private void CommitNationalSide()
+    {
+        if (_nationalSide is not { } side) return;
+        var job = NationalJobState;
+        if (job.Code == null || side.Abbreviation != job.Code) { _nationalSide = null; _nationalSideKey = ""; return; }
+        var setup = job.Setup ??= new NationalSetup();
+        setup.Tactic = side.Tactic;
+        setup.Depth = side.DepthChart;
+        setup.Captains = side.CaptainIds.OrderBy(i => i).ToList();
     }
 }
