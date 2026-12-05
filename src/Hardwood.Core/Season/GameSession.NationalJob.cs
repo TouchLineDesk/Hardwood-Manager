@@ -47,6 +47,7 @@ public sealed partial class GameSession
         job.Since = Today;
         job.Picks = team.Squad.Select(x => x.Player.Id).ToList();
         job.Setup = null; // N1 (run 323): a new nation starts from the federation's defaults
+        job.CoachNation.Clear(); // N4 (run 335)
         job.Offers.Clear();
         Post($"You're the head coach of {team.Name}",
             $"{team.Name} (No. {team.Rank} in the world) are yours, alongside your club job. The federation's twelve are your picks for now: "
@@ -64,7 +65,7 @@ public sealed partial class GameSession
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
         Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
-        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; EndCallUp(); _nationalSide = null;
+        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CoachNation.Clear(); EndCallUp(); _nationalSide = null;
         return true;
     }
 
@@ -102,6 +103,8 @@ public sealed partial class GameSession
     public static readonly Rules WindowRules = Rules.FibaNational with { NeutralSite = false };
 
     private NationalFixture? _liveNational;
+    /// <summary>N4 (run 335): today you coach the nation live and your assistant took the club's game.</summary>
+    private bool _clubByAssistant;
     /// <summary>I6b: the national game being played live today, or null.</summary>
     public NationalFixture? LiveNational => _liveNational;
 
@@ -144,7 +147,7 @@ public sealed partial class GameSession
     /// takes the national game in the full engine and you're told the score. Returns the live game, or null.</summary>
     private GameSimulator.LiveGame? BeginNationalGame(bool live)
     {
-        _liveNational = null;
+        _liveNational = null; _clubByAssistant = false;
         if (MyNationalGameToday is not { } f || WindowToday() is not { } w) return null;
         var h = World.International;
         var teams = NationalTeams.For(this, w.Start);
@@ -156,9 +159,11 @@ public sealed partial class GameSession
         var ht = NationalGames.TeamOf(home, -910_001, home: true);
         var at = NationalGames.TeamOf(away, -910_002, home: false);
         ulong seed = NationalGames.GameSeed(Seed, f);
-        if (live && !ClubGameToday)
+        // N4 (run 335): on a club game day too, if you chose to coach the nation (your assistant takes the club's game).
+        if (live && (!ClubGameToday || CoachesNation(f)))
         {
             _liveNational = f;
+            _clubByAssistant = ClubGameToday;
             if (PlanNote(f.Home == NationalJobState.Code ? ht : at) is { Length: > 0 } note) // H383: say so before tip-off
                 Post($"{NationalJobState.Name}: today's twelve", note.TrimEnd(), "World");
             return _sim.StartLive(ht, at, WindowRules, seed);
@@ -206,7 +211,9 @@ public sealed partial class GameSession
                 : $"The {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) was played without you watching: your assistant ran the bench. ")
             + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "")
             + planNote
-            + "With Watch games on, you coach your nation's game yourself on a day your club doesn't play.", "World");
+            + (ClubGameToday && CoachesNation(f) ? "You'd picked the nation for today: with Watch games on, you coach it yourself."
+                : ClubGameToday ? "To coach a clash yourself, pick the nation for that game on the International page (Watch games on)."
+                : "With Watch games on, you coach your nation's game yourself."), "World");
     }
 
     /// <summary>I6b: after a window is played, your results move your reputation (wins above what the ranking expected).</summary>
@@ -217,6 +224,7 @@ public sealed partial class GameSession
         var mine = rec.Games.Where(g => g.Home == code || g.Away == code)
             .Select(g => new CoachedGame(rec.Key, g.Round, g.Home, g.Away, g.HomePts, g.AwayPts, Today, false)).ToList();
         job.Games.RemoveAll(g => g.Key == rec.Key);
+        job.CoachNation.RemoveAll(id => id.StartsWith(rec.Key + "|", StringComparison.Ordinal)); // N4: the window's choices are spent
         if (mine.Count == 0) return;
         double rep = NationalGames.WindowReputation(mine, code, pointsBefore);
         Coach.Reputation = Math.Clamp(Coach.Reputation + rep, 0, 100);
@@ -253,7 +261,7 @@ public sealed partial class GameSession
             Post($"{job.Name} have sacked you after {rec.Short}",
                 $"{job.Name} went in seeded {Ordinal(seed)} of {rec.Teams.Count} and went {placing}. The federation has seen enough and has ended your time as head coach. "
                 + $"{repLine} (now {Coach.Reputation:0}/100). Your club job isn't affected; other nations may call next October.", "World");
-            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; EndCallUp(); _nationalSide = null;
+            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CoachNation.Clear(); EndCallUp(); _nationalSide = null;
         }
     }
 }

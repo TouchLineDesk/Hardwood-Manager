@@ -55,6 +55,15 @@ public sealed class NationalCoaching
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<CallUpLine>? CallUpLinesSaved { get => CallUpLines.Count == 0 ? null : CallUpLines; set => CallUpLines = value ?? new(); }
 
+    /// <summary>N4 (run 335): your nation's window games on a day your club or program also plays that you chose to coach
+    /// yourself (<see cref="Season.GameSession.ClashId"/>); your assistant takes the club's game. Any other clash is the club's (as
+    /// before N4). Pruned once the window is played.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public List<string> CoachNation { get; set; } = new();
+    /// <summary>N4: <see cref="CoachNation"/> as saved (left out when empty, so a save without a choice is as before).</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("CoachNation")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? CoachNationSaved { get => CoachNation.Count == 0 ? null : CoachNation; set => CoachNation = value ?? new(); }
+
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>

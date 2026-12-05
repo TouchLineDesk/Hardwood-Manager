@@ -32,6 +32,10 @@ public sealed partial class GameSession
             .OrderBy(e => e.Start).FirstOrDefault();
         if (w != null && job.CallUp == null && _noCallUp != code + Qualifying.KeyOf(w) && NationPlaysWindow(code, w))
         {
+            // N4 (run 335): the window's group draw holds from the call-up, so the games the call-up, the International page and
+            // the clash choices name are the games played (the draw reads the ranking; before, it was kept on the first game day).
+            var drawTeams = NationalTeams.For(this, w.Start);
+            Qualifying.CycleFor(h, w, FibaRanking.Apply(drawTeams, FibaRanking.Current(h, drawTeams)), keep: true);
             var pool = NationalTeams.For(this, Today, window: true).FirstOrDefault(t => t.Nation.Code == code)?.Pool;
             if (pool != null) OpenCallUp(Qualifying.KeyOf(w), CallUps.WindowName(w), summer: false, w.Start.AddDays(-1), w.End, pool);
         }
@@ -75,7 +79,7 @@ public sealed partial class GameSession
         string when = c.Deadline == Today ? "today" : $"by {c.Deadline:MMM d}";
         Post($"{job.Name}: {prov.Count} called up for {name}",
             $"The federation has named your provisional squad. Twelve go: choose them on the International page {when}.\n\n"
-            + string.Join("\n", prov.Select(Row).Where(r => r != "")), "World");
+            + string.Join("\n", prov.Select(Row).Where(r => r != "")) + (summer ? "" : ClashLines()), "World");
         RefreshInternationalMoods();
         _nationalSideQuick = "";
         if (Today >= c.Deadline && !summer) FixCallUp(bestFirst);
@@ -116,7 +120,7 @@ public sealed partial class GameSession
         if (withdrawn.Count > 0)
             body.Add("\nWithdrawn: " + string.Join("; ", withdrawn.Select(x => $"{x.Name} ({x.Why})" + (x.ReplacedBy != null ? $", {x.ReplacedName} takes his place" : ""))) + ".");
         if (c.Cut.Count > 0) body.Add($"\nCut: {string.Join(", ", c.Cut.Select(Name))}.");
-        Post($"{job.Name}'s twelve for {c.Event}", string.Join("\n", body), "World");
+        Post($"{job.Name}'s twelve for {c.Event}", string.Join("\n", body) + (c.Summer ? "" : ClashLines()), "World");
         RefreshInternationalMoods();
         _nationalSideQuick = "";
     }

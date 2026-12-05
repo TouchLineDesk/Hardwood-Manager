@@ -142,6 +142,28 @@ public sealed class SummerResultRow
     public string Tip => $"{Day} · {Round} · {(Won ? "won" : "lost")} {Score} v {Opponent}" + (Live ? " · you coached it live" : " · your assistant coached it");
 }
 
+/// <summary>N4 (run 335): one of your nation's games in its next window, with your club's game that day and who you coach.</summary>
+public sealed class WindowGameRow
+{
+    public string Day { get; init; } = "";
+    public string Code { get; init; } = "";
+    /// <summary>"v Nigeria" / "at Nigeria".</summary>
+    public string Opponent { get; init; } = "";
+    /// <summary>"Spurs v BOS", or "" when the club is idle.</summary>
+    public string Club { get; init; } = "";
+    public bool Clash { get; init; }
+    public bool NoClash => !Clash;
+    public bool NationPicked { get; init; }
+    public bool ClubPicked => Clash && !NationPicked;
+    public string NationName { get; init; } = "";
+    public string ClubName { get; init; } = "";
+    public string Tip => Clash
+        ? $"Same day as your club. You coach {(NationPicked ? NationName : ClubName)}; your assistant coaches {(NationPicked ? ClubName : NationName)}."
+        : "Your club is idle: you coach this one (Watch games on).";
+    public RelayCommand? PickNation { get; init; }
+    public RelayCommand? PickClub { get; init; }
+}
+
 /// <summary>
 /// International plan I1 (run 207): national teams picked from the whole world and ranked, the selected nation's twelve, and the
 /// FIBA calendar. Read-only: <see cref="NationalTeams.Build(GameSession)"/> draws nothing and writes nothing.
@@ -206,6 +228,9 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private string _poolNote = "";
     public ObservableCollection<NationalOfferRow> Offers { get; } = new();
     public ObservableCollection<NationPoolRow> Pool { get; } = new();
+    /// <summary>N4 (run 335): your nation's games in its next window, clash days first-class.</summary>
+    public ObservableCollection<WindowGameRow> WindowGames { get; } = new();
+    [ObservableProperty] private string _windowTitle = "";
     /// <summary>How many of the pool the picker lists (the best by ability, plus every pick).</summary>
     public const int PoolShown = 30;
 
@@ -285,6 +310,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         var s = Session;
         var job = s.NationalJobState;
         Offers.Clear();
+        FillWindowGames();
         CoachingNation = job.Code != null;
         JobCode = job.Code;
         if (job.Code != null)
@@ -297,8 +323,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             string earned = job.ReputationEarned == 0 ? "" : $" · national results have {(job.ReputationEarned > 0 ? "added" : "cost")} {Math.Abs(job.ReputationEarned):0.0} reputation";
             string verdict = job.Verdicts.Count > 0 ? $"\nLast verdict: {job.Verdicts[^1]}." : "";
             JobNote = $"Since {job.Since:MMM d, yyyy} · {rank}, alongside your club job{next}{earned}. "
-                      + "Your twelve (pick them in the nation's panel below) play the windows' qualifiers, which you coach live on days your club is idle "
-                      + "(your assistant takes them on club days), and the summer tournaments, played in the full engine. A tournament far below the seeding can cost you the job."
+                      + "Your twelve play the windows' qualifiers and the summer tournaments. A tournament far below the seeding can cost you the job."
                       + verdict;
             return;
         }
@@ -327,6 +352,33 @@ public sealed partial class InternationalViewModel : PageViewModel
             ? "A national team is coached alongside your club job: you pick its twelve for the windows and the summer tournaments."
             : $"No federation is waiting on you. Federations call once a year, from Oct 15, by reputation: at {s.Coach.Reputation:0}/100, "
               + $"nations ranked about {Ordinal(best)} and below would call. Win, and bigger nations will." + sacked;
+    }
+
+    /// <summary>N4 (run 335): the next window's games for your nation, each with your club's game that day; on a clash day the
+    /// Club / Nation buttons choose who you coach (your assistant takes the other).</summary>
+    private void FillWindowGames()
+    {
+        var s = Session;
+        WindowGames.Clear();
+        var games = s.MyNationalWindowGames;
+        if (s.NationalJobState.Code == null || games.Count == 0) { WindowTitle = ""; return; }
+        string nation = s.NationalJobState.Name;
+        string club = s.Employed ? s.HumanTeam.City : "Club";
+        int clashes = games.Count(g => g.Clash);
+        WindowTitle = $"{games[0].Fixture.Group} · next window" + (clashes > 0 ? $" · {clashes} same day as {club}" : "");
+        foreach (var g in games)
+        {
+            var f = g.Fixture;
+            WindowGames.Add(new WindowGameRow
+            {
+                Day = f.Day.ToString("ddd MMM d"), Code = g.Home ? f.Away : f.Home,
+                Opponent = $"{(g.Home ? "v" : "at")} {g.Opponent}",
+                Club = g.Club is { } c ? $"{club} {(c.Home ? "v" : "at")} {c.Opponent.Abbreviation}" : "",
+                Clash = g.Clash, NationPicked = g.CoachNation, NationName = nation, ClubName = club,
+                PickNation = g.Clash ? new RelayCommand(() => { JobStatus = s.ChooseClash(f, nation: true); Refresh(); }) : null,
+                PickClub = g.Clash ? new RelayCommand(() => { JobStatus = s.ChooseClash(f, nation: false); Refresh(); }) : null,
+            });
+        }
     }
 
     [RelayCommand]
