@@ -40,21 +40,9 @@ public sealed record PositionMatchup(Position Position, Player? Ours, Player? Th
 
 public static class TacticSetups
 {
-    /// <summary>The five a coach starts: the depth chart's starters when set, otherwise the best player at each position.</summary>
-    public static List<Player> StartingFive(Team team, DateOnly? on)
-    {
-        var healthy = team.Roster.Where(p => on == null || p.IsAvailable(on.Value)).ToList();
-        var chart = team.DepthChart?.Starters.Select(id => healthy.FirstOrDefault(p => p.Id == id)).Where(p => p != null).Cast<Player>().ToList();
-        if (chart is { Count: 5 }) return chart;
-        var five = new List<Player>();
-        foreach (var pos in Enum.GetValues<Position>())
-        {
-            var best = healthy.Where(p => !five.Contains(p)).OrderByDescending(p => p.PrimaryPosition == pos ? 1 : p.SecondaryPosition == pos ? 0.5 : 0)
-                .ThenByDescending(p => p.CurrentAbility).FirstOrDefault();
-            if (best != null) five.Add(best);
-        }
-        return five;
-    }
+    /// <summary>The five a coach starts, PG to C: the same five the engine starts (<see cref="Lineups"/>, H397): the depth
+    /// chart's fit starters with a hurt one replaced, or the engine's pick when there is no chart.</summary>
+    public static List<Player> StartingFive(Team team, DateOnly? on) => Lineups.StartingFive(team, on);
 
     /// <summary>Our starting five against theirs, PG to C.</summary>
     public static List<PositionMatchup> Board(Team us, Team them, DateOnly? on)

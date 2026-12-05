@@ -299,6 +299,11 @@ public sealed partial class BoardViewModel : PageViewModel
                 : PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e?.TargetWins, over || (s.InCollege && RegularSeasonOver(s)));
             // CS2 (run 126): the target covers the regular season; say so in college.
             if (s.InCollege && rec.Games > 0 && !hiredAfter) Pace = "Regular season " + LowerFirst(Pace);
+            // K70 (run 336): once the season is reviewed, the line is the review's verdict (a champion short of its win
+            // target read "missed by 4").
+            bool reviewed = !hiredAfter && e?.Achieved != null;
+            if (reviewed && Board.GoalMet(e, ctx) is { } met)
+                Pace = $"Finished {rec.Wins}-{rec.Losses} · goal {(met ? "met" : "missed")}" + (met || e!.TargetWins <= rec.Wins ? "" : $" · {e.TargetWins - rec.Wins} short of {e.TargetWins} wins");
             Demands.Clear();
             if (e != null)
                 foreach (var d in e.Demands)
@@ -342,9 +347,12 @@ public sealed partial class BoardViewModel : PageViewModel
                 : "Revenue comes from the league, the arena, the fans and results. The owner sets the wage budget from it each summer: ambitious owners spend more, careful ones keep a margin.";
             if (s.InCollege) FinanceChips = ProgramChips(s);
             // H180 (run 172): the record of a season you were hired after isn't yours, so nothing is judged on it.
-            var outlook = HiredAfterSeason(s) ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today);
+            // K70 (run 336): the weekly drift runs in the regular season only, so after the review there's no pace to show.
+            var outlook = HiredAfterSeason(s) || reviewed ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today);
             ConfidenceDrivers = outlook == null ? new() : DriverChips(outlook);
-            ConfidenceHeading = outlook == null
+            ConfidenceHeading = reviewed
+                ? "Season reviewed · weekly judging resumes with next season's games."
+                : outlook == null
                 ? $"The {(s.InCollege ? "athletic director" : "board")} starts judging the season after five games."
                 : $"Heading toward {outlook.Level:0} (now {job.Confidence:0}): each week it closes {outlook.Rate * 100:0}% of the gap. "
                   + (o.Impatient ? $"An impatient {s.BossTitle}: it moves fast." : o.IsPatient ? $"A patient {s.BossTitle}: it moves slowly." : "");

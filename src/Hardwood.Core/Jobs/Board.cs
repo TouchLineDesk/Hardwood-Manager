@@ -691,6 +691,12 @@ public static class Board
     /// earns it too unless the record fell this far short of the target.</summary>
     public const double CreditWins = 5;
 
+    /// <summary>K70 (run 336): whether a reviewed season met its goal, by the review's own rule (what was achieved against
+    /// the goal; college by its March steps). Null before the review, and for a "stay up" season (judged on the drop).</summary>
+    public static bool? GoalMet(Expectations? e, LeagueContext ctx) =>
+        e?.Achieved is not { } got || e.Survive ? null
+        : ctx.IsCollege ? CollegeStep(got) >= CollegeStep(e.Goal) : (int)got >= (int)e.Goal;
+
     /// <summary>
     /// What the board is weighing each week (the assistant explains "why", roadmap 4): the level confidence drifts toward,
     /// how fast it gets there, and each thing pushing it up or down. <see cref="Weekly(JobState, LeagueContext, Team, int, int, IReadOnlyDictionary{int, PlayerSeasonStats}, DateOnly, int)"/>

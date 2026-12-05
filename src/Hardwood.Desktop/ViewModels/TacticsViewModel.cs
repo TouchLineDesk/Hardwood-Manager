@@ -58,8 +58,9 @@ public sealed partial class RoleRow : ObservableObject
         : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad);
     /// <summary>Run 306 (T1): the sentences the old table showed as columns ("What he does", "Best fit") now live here.</summary>
     public string Tip => Selected == null ? Name : $"{Name}, {Selected.Name}: {Summary} Best fit: {Best}.";
-    /// <summary>Run 308 (T2): his surname, for the diagram and the bench chips.</summary>
-    public string Short => Player.LastName;
+    /// <summary>Run 308 (T2): his surname, for the diagram and the bench chips; H386 (run 336): with his initial when a
+    /// team-mate shares it.</summary>
+    public string Short { get; init; } = "";
     /// <summary>Run 308 (T2, FM's role chips): the chosen role as one or two words ("Floor gen", "3&amp;D").</summary>
     public string RoleShort => Selected != null ? TacticsViewModel.RoleShort(Selected.Role) : "";
     public Avalonia.Media.Color FitColor => Selected == null ? Controls.StatChip.Muted
@@ -406,7 +407,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         DiagramSystem = Tac.System; DiagramScheme = Tac.Scheme;
         DefenceNote = PlayBook.DefenceNote(Tac.Scheme);
         var five = TacticSetups.StartingFive(team, on);
-        PlayLabels = five.Select(p => p.LastName).ToList();
+        PlayLabels = five.Select(p => Lineups.Label(p, team.Roster)).ToList();   // H386
         // Run 308 (T2): the starters' rows, as drawn; the bench is the next seven of the squad table. Rebuilt only when
         // the rows themselves change, so a chip's open role picker isn't torn down by the change it makes.
         var starters = five.Select(p => RoleRows.FirstOrDefault(r => r.Player.Id == p.Id)).Where(r => r != null).Cast<RoleRow>().ToList();
@@ -522,6 +523,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             {
                 Player = p, Owner = this, Choices = choices, Minutes = (chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0) * (ForNation ? RotationViewModel.FibaTotal / 240 : 1), // N1b: a FIBA game's minutes
                 Best = $"{Roles.Info(best).Name} {StarText(Roles.Stars(p, best))}",
+                Short = Lineups.Label(p, team.Roster),
             };
             row.Selected = choices.First(c => c.Role == current);
             RoleRows.Add(row);

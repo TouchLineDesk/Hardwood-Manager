@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Model;
+using Hardwood.Core.Engine;
 
 namespace Hardwood.Desktop.ViewModels;
 
@@ -142,7 +143,7 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         _loading = true;
         var team = Shell.ActiveTeam;
-        var chart = team.DepthChart ?? Suggest(team);
+        var chart = team.DepthChart ?? Suggest(team, Session.Today);   // H397: the five fit to play today
         // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
         // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
         // N1 review (run 323): the national team likewise: until you change something, the engine picks its five on the day.
@@ -263,23 +264,11 @@ public sealed partial class RotationViewModel : PageViewModel
     public static DepthChart Suggest(Team team, DateOnly? on = null)
     {
         var chart = new DepthChart();
-        var pool = team.Roster.Where(p => on == null || p.IsAvailable(on.Value)).OrderByDescending(p => p.Overall).ToList();
-        if (pool.Count < 8) pool = team.Roster.OrderByDescending(p => p.Overall).ToList();
-        var starters = new List<Player>();
-        foreach (var pos in Enum.GetValues<Position>())
-        {
-            var best = pool.FirstOrDefault(p => !starters.Contains(p) && (p.PrimaryPosition == pos || p.SecondaryPosition == pos));
-            if (best != null) starters.Add(best);
-        }
-        foreach (var p in pool) { if (starters.Count >= 5) break; if (!starters.Contains(p)) starters.Add(p); }
-        // Order starters by position.
-        var ordered = new List<Player>();
-        foreach (var pos in Enum.GetValues<Position>())
-        {
-            var pick = starters.FirstOrDefault(p => !ordered.Contains(p) && p.PrimaryPosition == pos) ?? starters.FirstOrDefault(p => !ordered.Contains(p) && p.SecondaryPosition == pos);
-            if (pick != null) ordered.Add(pick);
-        }
-        foreach (var p in starters) if (!ordered.Contains(p)) ordered.Add(p);
+        // H397/H398 (run 336): the engine's own pick of the five (so a rotation left automatic shows the five that start),
+        // drawn PG to C by the best fit (a guard never lands at centre while a centre starts).
+        var pool = Lineups.Dressed(team, on);
+        var starters = Lineups.Starters(null, pool);
+        var ordered = Lineups.BySlot(starters);
         chart.Starters = ordered.Select(p => p.Id).ToList();
 
         double[] starterMins = { 36, 34, 32, 30, 28 };
