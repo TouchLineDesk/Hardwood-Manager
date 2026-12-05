@@ -94,7 +94,7 @@ public sealed partial class TacticsViewModel
 
     /// <summary>The engine slices that make each group of levers play (TX2: location; TX3: possession and pick &amp; roll;
     /// TX4: assignments). Until then the controls show their saved value and are locked; nothing on screen promises a build.</summary>
-    public const bool LocationLive = false, PossessionLive = false, AssignmentsLive = false;
+    public const bool LocationLive = true, PossessionLive = false, AssignmentsLive = false;   // TX2 (run 330): location plays
 
     /// <summary>The top strip's switch: the assistant sets the system, scheme and star matchup before every game
     /// (<see cref="Tactic.AssistantPlans"/>; a computer coach's <see cref="Tactic.Auto"/> reads the same).</summary>

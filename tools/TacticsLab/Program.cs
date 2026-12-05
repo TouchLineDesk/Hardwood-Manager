@@ -16,6 +16,42 @@ if (args.Length > 0 && args[0] == "centers")
     foreach (var (k, l) in defRaw) { var (m, s4) = Ms(l); Console.WriteLine($"D {k,-14} centre {m:F2} spread {s4:F2}"); }
     return;
 }
+if (args.Length > 0 && args[0] == "location")
+{
+    // TX2 (run 330): the Location influence A/B. For each dial and step, 200 games of a mid club against its neighbour
+    // (alternating home), the same seeds as Normal: its shot mix by zone, points per 100 possessions, eFG% and win %.
+    int n = args.Length > 1 ? int.Parse(args[1]) : 200;
+    var labSim = new GameSimulator();
+    var lg0 = Hardwood.Core.RealWorld.RealWorldData.NewWorld(11).League;
+    var ranked = lg0.Teams.OrderBy(t => QuickSim.Strength(t)).ToList();
+    var A = ranked[15]; var B = ranked[14];
+    (double[] mix, double ortg, double efg, double win, double tpa) Run(TacticLevers? lv)
+    {
+        A.Tactic = new Tactic { Levers = lv }; B.Tactic = new Tactic();
+        var za = new double[5]; double pts = 0, poss = 0, fgm = 0, fga = 0, tpm = 0, tpa = 0; int w = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var r = i % 2 == 0 ? labSim.Simulate(A, B, lg0.Rules, (ulong)(9000 + i)) : labSim.Simulate(B, A, lg0.Rules, (ulong)(9000 + i));
+            var mine = r.Home.Team == A ? r.Home : r.Away; var them = r.Home.Team == A ? r.Away : r.Home;
+            foreach (var l in mine.Lines) for (int z = 0; z < 5; z++) za[z] += l.ZoneAttempts[z];
+            pts += mine.Points; poss += mine.Possessions; fgm += mine.FGM; fga += mine.FGA; tpm += mine.ThreePM; tpa += mine.ThreePA;
+            if (mine.Points > them.Points) w++;
+        }
+        double tot = za.Sum();
+        return (za.Select(x => x * 100 / tot).ToArray(), pts * 100 / poss, (fgm + 0.5 * tpm) * 100 / fga, w * 100.0 / n, tpa / n);
+    }
+    void Print(string k, (double[] mix, double ortg, double efg, double win, double tpa) r) =>
+        Console.WriteLine($"{k,-22} rim {r.mix[0],5:F1} smid {r.mix[1],5:F1} lmid {r.mix[2],5:F1} c3 {r.mix[3],5:F1} ab3 {r.mix[4],5:F1} | 3PA {r.tpa,5:F1} ORtg {r.ortg,6:F1} eFG {r.efg,5:F1} win {r.win,5:F1}");
+    Console.WriteLine($"{A.Name} v {B.Name}, {n} games each");
+    Print("Normal (null)", Run(null));
+    foreach (var lever in Enum.GetValues<LocationLever>())
+        foreach (var step in new[] { -2, -1, 1, 2 })
+        {
+            var lv = new TacticLevers(); lv.Set(lever, step);
+            Print($"{lever} {step:+0;-0}", Run(lv));
+        }
+    return;
+}
 var sim = new GameSimulator();
 var results = new Dictionary<string, List<double>>();
 int nGames = int.Parse(args.Length > 0 ? args[0] : "160");

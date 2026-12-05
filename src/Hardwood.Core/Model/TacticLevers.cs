@@ -17,6 +17,9 @@ public static class LeverSteps
 
     /// <summary>The step as arrows (H344: shape as well as colour): ↓↓, ↓, –, ↑, ↑↑.</summary>
     public static string Arrow(int step) => Clamp(step) switch { -2 => "↓↓", -1 => "↓", 1 => "↑", 2 => "↑↑", _ => "–" };
+
+    /// <summary>TX2 (run 330): a step's weight multiplier: ×0.6, ×0.8, ×1, ×1.2, ×1.4. Normal is exactly 1.</summary>
+    public static double Multiplier(int step) => Clamp(step) switch { -2 => 0.6, -1 => 0.8, 1 => 1.2, 2 => 1.4, _ => 1.0 };
 }
 
 /// <summary>TX1: the four shot locations the Location influence dials weigh.</summary>
@@ -89,6 +92,29 @@ public sealed class TacticLevers
                             && PostUp == 0 && DriveAndPass == 0 && DriveAndShoot == 0 && BallMovement == 0 && PickAndRoll == 0;
 
     public TacticLevers Copy() => (TacticLevers)MemberwiseClone();
+
+    /// <summary>TX2 (run 330): which shot zones each Location dial weighs. Post = shots at the rim; Midrange = both two-point
+    /// jumper zones; the corner and above-the-break threes are their own zones.</summary>
+    public static LocationLever LocationOf(ShotZone z) => z switch
+    {
+        ShotZone.Rim => LocationLever.Post, ShotZone.ShortMid or ShotZone.LongMid => LocationLever.Midrange,
+        ShotZone.CornerThree => LocationLever.Corner3, _ => LocationLever.AboveBreak3,
+    };
+
+    /// <summary>
+    /// TX2 (run 330): weigh a shooter's five zone weights by the four Location dials, then rescale so the total weight is
+    /// unchanged (the dials move shots between zones, not the number of shots). With every dial at Normal (or no levers)
+    /// the weights aren't touched at all, so the engine draws exactly what it drew before (#TX-a).
+    /// </summary>
+    public static void ApplyLocation(TacticLevers? levers, double[] w)
+    {
+        if (levers == null || (levers.Post == 0 && levers.Midrange == 0 && levers.Corner3 == 0 && levers.AboveBreak3 == 0)) return;
+        double before = 0, after = 0;
+        for (int i = 0; i < w.Length; i++) before += w[i];
+        for (int i = 0; i < w.Length; i++) { w[i] *= LeverSteps.Multiplier(levers.Get(LocationOf((ShotZone)i))); after += w[i]; }
+        if (after <= 0) return;
+        for (int i = 0; i < w.Length; i++) w[i] *= before / after;
+    }
 
     public static string Name(LocationLever l) => l switch
     {
