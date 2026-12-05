@@ -1232,4 +1232,54 @@ public static class UsaPyramid
         if (gone.Count > 0)
             yield return ($"{t.FullName}: relegation release clauses", $"{string.Join(", ", gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and left on a free. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books.");
     }
+
+    // ------------------------------------------------------------------------------------------
+    // Run 339 (H405, danny-world-rules-dec5 #7): the day a club's fate in its division is settled.
+
+    public enum Fate { Open, Up, Down, Stays }
+
+    /// <summary>
+    /// Run 339 (H405): where a national-tier club stands in its division counting only the regular-season games played on or before
+    /// <paramref name="asOf"/>: <see cref="Fate.Up"/> once nobody can catch it for first, <see cref="Fate.Down"/> once it can't
+    /// climb off last (tiers 2-4; nobody goes down from tier 5), <see cref="Fate.Stays"/> once first is out of reach and last is
+    /// behind it, <see cref="Fate.Open"/> otherwise. Ranks are by win share, as <see cref="CompetitionSeason.Table"/>; a share that
+    /// could still be equalled is open, so a tie is settled only when every division game is played (then the table's point
+    /// difference decides). Tier 2's winner still has the promotion playoff when the top league drops clubs (run 102).
+    /// </summary>
+    public static Fate DivisionFate(WorldCompetition c, Team t, DateOnly asOf)
+    {
+        if (!IsNational(c.Key)) return Fate.Open;
+        var div = Divisions(c.Key, c.Clubs).FirstOrDefault(d => d.Teams.Contains(t)).Teams;
+        if (div == null || div.Count < 2) return Fate.Open;
+        var ids = div.Select(x => x.Id).ToHashSet();
+        var rec = ids.ToDictionary(id => id, _ => (W: 0, L: 0, Left: 0));
+        foreach (var f in c.Season.Fixtures)
+        {
+            if (f.Stage != CompetitionSeason.RegularSeason) continue;
+            bool done = f.Played && f.Date <= asOf;
+            foreach (var (id, won) in new[] { (f.HomeId, f.HomePts > f.AwayPts), (f.AwayId, f.AwayPts > f.HomePts) })
+            {
+                if (!rec.TryGetValue(id, out var r)) continue;
+                rec[id] = done ? (r.W + (won ? 1 : 0), r.L + (won ? 0 : 1), r.Left) : (r.W, r.L, r.Left + 1);
+            }
+        }
+        if (rec.Values.All(r => r.W + r.L == 0)) return Fate.Open;
+        bool relegates = c.Key != Tier5;
+        if (rec.Values.All(r => r.Left == 0))
+        {
+            // Every division game is played: the table (with its point difference) has the final word.
+            var order = c.Season.Table().Select(r => r.TeamId).Where(ids.Contains).ToList();
+            if (order.Count == 0) return Fate.Open;
+            return order[0] == t.Id ? Fate.Up : relegates && order[^1] == t.Id ? Fate.Down : Fate.Stays;
+        }
+        static double Min((int W, int L, int Left) r) => r.W + r.L + r.Left == 0 ? 0 : (double)r.W / (r.W + r.L + r.Left);
+        static double Max((int W, int L, int Left) r) => r.W + r.L + r.Left == 0 ? 1 : (double)(r.W + r.Left) / (r.W + r.L + r.Left);
+        var me = rec[t.Id];
+        var others = rec.Where(kv => kv.Key != t.Id).Select(kv => kv.Value).ToList();
+        if (others.All(o => Min(me) > Max(o))) return Fate.Up;
+        if (relegates && others.All(o => Max(me) < Min(o))) return Fate.Down;
+        bool outOfFirst = others.Any(o => Min(o) > Max(me));
+        bool offLast = !relegates || others.Any(o => Max(o) < Min(me));
+        return outOfFirst && offLast ? Fate.Stays : Fate.Open;
+    }
 }
