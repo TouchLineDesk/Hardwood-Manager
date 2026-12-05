@@ -210,9 +210,18 @@ public class BugFinderTests
     private static void Click(Avalonia.Controls.Button b) =>
         typeof(Avalonia.Controls.Button).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(b, null);
 
+    /// <summary>Run 343: a question holds Continue until it's answered (Danny's Inbox rule), so answer as a player would.</summary>
+    public static void AnswerQuestions(MainViewModel vm)
+    {
+        if (vm.Session is not { } s) return;
+        foreach (var d in InboxRules.Questions(s)) s.Answer(d.Id, d.SafeOption);
+        vm.RefreshHeader();
+    }
+
     private static void LiveGame(MainViewModel vm, MainWindow window, BugFinder bf, Action<string> L)
     {
         vm.LiveGames = true;
+        AnswerQuestions(vm);
         vm.ContinueCommand.Execute(null);
         Pump(vm);
         bf.Settle();
@@ -331,6 +340,7 @@ public class BugFinderTests
             int inbox = s.Inbox.Count;
             var off = vm.Page("Offseason") as OffseasonViewModel;
             string status = off?.Status ?? "";
+            AnswerQuestions(vm);
             vm.ContinueCommand.Execute(null);
             Pump(vm);
             bf.Settle();

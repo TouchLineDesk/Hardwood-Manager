@@ -459,6 +459,7 @@ public sealed partial class HomeViewModel : PageViewModel
         MoodLabels = HasMood ? s.MoodHistory.Select((x, idx) => idx % 4 == 0 ? x.Date.ToString("MMM d") : "").ToArray() : null;
         RefreshJobs(s);
         RefreshFirstWeek(s);
+        RefreshRedo(s);   // run 343: the page as drawn (Danny's Home mock-up)
     }
 
     /// <summary>C5 part 1: a college game's rivalry (with the series so far) and a ranked matchup, as one line.</summary>

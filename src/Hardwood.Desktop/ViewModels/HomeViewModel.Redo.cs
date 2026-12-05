@@ -1,0 +1,552 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+using Hardwood.Core.Season;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Run 343: one block of Home's "Last 5 games" tile.</summary>
+public sealed record FormBlock(string R, IBrush Bg, IBrush Fg, string Tip);
+
+/// <summary>Run 343: one of Home's five tiles (RECORD, LAST 5 GAMES, BOARD APPROVAL RATING, TEAM CHEMISTRY, INJURIES).</summary>
+public sealed record HomeTile(string Key, string Value, IBrush ValueBrush, string Sub, IBrush SubBrush, string Tip, IBrush Border, IReadOnlyList<FormBlock>? Blocks = null)
+{
+    public bool ShowValue => Blocks == null;
+    public bool ShowBlocks => Blocks != null;
+    public IReadOnlyList<FormBlock> BlockList => Blocks ?? Array.Empty<FormBlock>();
+}
+
+/// <summary>Run 343: one row of Home's "Needs you" list (Danny's Home mock-up): a tag, what it is, one button.</summary>
+public sealed class NeedItem
+{
+    public required string Tag { get; init; }
+    public required IBrush TagBg { get; init; }
+    public required IBrush TagFg { get; init; }
+    public required string Title { get; init; }
+    public string Sub { get; init; } = "";
+    public required string Button { get; init; }
+    public required IBrush ButtonBg { get; init; }
+    public required IBrush ButtonFg { get; init; }
+    public required IBrush Border { get; init; }
+    public required IBrush TitleFg { get; init; }
+    public bool Done { get; init; }
+    public bool Blocks { get; init; }
+    public string Tip { get; init; } = "";
+    public IRelayCommand? Command { get; init; }
+}
+
+/// <summary>Run 343: a bar pair in the next-game panel (us vs them).</summary>
+public sealed record CompareRow(string Key, string UsValue, string ThemValue, double UsWidth, double ThemWidth, IBrush UsBrush, string Tip)
+{
+    public string UsAbbr { get; init; } = "";
+    public string ThemAbbr { get; init; } = "";
+}
+
+/// <summary>Run 343: a headline in "Latest Headline News": click to read it in place, with a button to its page.</summary>
+public sealed partial class NewsItem : ObservableObject
+{
+    public required string Tag { get; init; }
+    public required IBrush TagBg { get; init; }
+    public required IBrush TagFg { get; init; }
+    public required string Text { get; init; }
+    public required string Date { get; init; }
+    public required string Body { get; init; }
+    public required string LinkText { get; init; }
+    public bool HasLink => LinkText.Length > 0;
+    public required IRelayCommand Toggle { get; init; }
+    public required IRelayCommand OpenLink { get; init; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Caret))] private bool _isOpen;
+    public string Caret => IsOpen ? "▴" : "▾";
+    public FontWeight Weight { get; init; } = FontWeight.SemiBold;
+}
+
+/// <summary>Run 343: an FM-style standings row on Home: place, zone (P / 3P / R, UP / DOWN), crest, record and averages.</summary>
+public sealed class HomeStandRow
+{
+    public int Pos { get; init; }
+    public string Inf { get; init; } = "";
+    public required IBrush Edge { get; init; }
+    public required IBrush Tint { get; init; }
+    public required Team Team { get; init; }
+    public required string Name { get; init; }
+    public int W { get; init; }
+    public int L { get; init; }
+    public string Pct { get; init; } = "";
+    public string GB { get; init; } = "";
+    public string PF { get; init; } = "";
+    public string PA { get; init; } = "";
+    public string Diff { get; init; } = "";
+    public required IBrush DiffBrush { get; init; }
+    public FontWeight Weight { get; init; } = FontWeight.SemiBold;
+    public required IBrush NameBrush { get; init; }
+    public string ZoneTip { get; init; } = "";
+}
+
+/// <summary>Run 343: one of the standings toggle's two buttons.</summary>
+public sealed record StandMode(string Key, string Label, IBrush Bg, IBrush Fg, IRelayCommand Pick);
+
+/// <summary>Run 343: a legend entry under Home's standings.</summary>
+public sealed record LegendItem(string Code, IBrush Brush, string Text);
+
+public sealed partial class HomeViewModel
+{
+    // ---- palette (the mock-up's; red/green always paired with a letter or a word, H344)
+    private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
+    public static readonly IBrush Red = B("#EF4444"), Amber = B("#F59E0B"), Blue = B("#60A5FA"), Green = B("#22C55E");
+    public static readonly IBrush SoftRed = B("#F3A0A0"), SoftGreen = B("#7FDCA0"), SoftAmber = B("#F0C56A"), Ink = B("#E8EBF0"), Muted2 = B("#9AA3B2");
+    private static readonly IBrush DarkInk = B("#06210F"), White = B("#FFFFFF"), PanelLine = B("#262C38"), ChipBg = B("#222834"), Gold = B("#C9A24A"), GoldInk = B("#14110A");
+    private static readonly IBrush RedBorder = B("#7A3030"), AmberBorder = B("#5A4520"), InfoBorder = B("#2C3340");
+    private static readonly IBrush InfoTagBg = B("#2B3A55"), InfoTagFg = B("#CFE0FF"), DoneTagBg = B("#1E3A2A"), AmberInk = B("#1F1400");
+    private static readonly IBrush TintGreen = B("#16281D"), TintBlue = B("#16213A"), TintRed = B("#2C1717"), TintMine = B("#26303F"), NoTint = B("#1B2029"), MineName = B("#E2C172");
+
+    public const string Greeting = "Good morning, coach";
+    [ObservableProperty] private string _homeHeadline = "";
+    [ObservableProperty] private IBrush _homeHeadlineBrush = Brushes.Gray;
+    public ObservableCollection<HomeTile> Tiles { get; } = new();
+    public ObservableCollection<FormBlock> Last5 { get; } = new();
+    [ObservableProperty] private string _last5Sub = "";
+    [ObservableProperty] private IBrush _last5SubBrush = Brushes.Gray;
+    [ObservableProperty] private string _last5Tip = "";
+    public ObservableCollection<NeedItem> Needs { get; } = new();
+    [ObservableProperty] private string _needsOpenText = "";
+    [ObservableProperty] private bool _showNext;
+    [ObservableProperty] private string _nextTitle = "";
+    [ObservableProperty] private string _winChanceText = "";
+    [ObservableProperty] private IBrush _winChanceBrush = Brushes.Gray;
+    [ObservableProperty] private string _usAbbr = "";
+    [ObservableProperty] private string _themAbbr = "";
+    public ObservableCollection<CompareRow> Compare { get; } = new();
+    [ObservableProperty] private string _likelyText = "";
+    [ObservableProperty] private string _nextTip = "";
+    public ObservableCollection<NewsItem> Headlines { get; } = new();
+    public ObservableCollection<HomeStandRow> Stand { get; } = new();
+    public ObservableCollection<StandMode> StandModes { get; } = new();
+    public ObservableCollection<LegendItem> Legend { get; } = new();
+    [ObservableProperty] private string _standCaption = "";
+    [ObservableProperty] private string _standMode = "div";
+    partial void OnStandModeChanged(string value) { if (Session is { } s && s.Employed) BuildStandings(s); }
+
+    /// <summary>The tasks shown today, so one handled since shows as "Done ✓" until the day changes (as drawn).</summary>
+    private readonly Dictionary<string, (string title, string tag)> _shownToday = new();
+    private DateOnly _shownOn;
+
+    private void RefreshRedo(GameSession s)
+    {
+        Tiles.Clear(); Last5.Clear(); Needs.Clear(); Compare.Clear(); Headlines.Clear(); Stand.Clear(); StandModes.Clear(); Legend.Clear();
+        BuildNews(s);
+        if (!s.Employed)
+        {
+            HomeHeadline = Subline; HomeHeadlineBrush = Muted2; ShowNext = false; StandCaption = "";
+            return;
+        }
+        BuildNeeds(s);
+        BuildTiles(s);
+        BuildNext(s);
+        BuildStandings(s);
+    }
+
+    // ---------------------------------------------------------------- the five tiles
+
+    private void BuildTiles(GameSession s)
+    {
+        var team = s.HumanTeam; var rec = s.MyRecord;
+        // RECORD: the record, and where it puts you in the zone's colour.
+        var (place, zone) = MyZone(s);
+        string where = rec.Games == 0 ? (s.InCollege ? "Season opens soon" : "Season hasn't started")
+            : s.InCollege ? CollegePlace(s) : $"{Ordinal(place.rank)} in {place.where}" + (zone.word.Length > 0 ? $" · {zone.word}" : "");
+        Tiles.Add(new HomeTile("RECORD", $"{rec.Wins}-{rec.Losses}", Ink, where, zone.brush ?? Muted2, Subline, PanelLine));
+
+        // LAST 5 GAMES: green W / red L blocks, oldest first.
+        var played = s.MyGames().Where(g => g.Played).ToList();
+        var last = played.TakeLast(5).ToList();
+        foreach (var g in last)
+            Last5.Add(new FormBlock(g.Won ? "W" : "L", g.Won ? Green : Red, g.Won ? DarkInk : White,
+                $"{g.Date:MMM d} · {(g.Home ? "vs" : "at")} {g.Opponent.Abbreviation} · {g.Us}-{g.Them}"));
+        int lw = last.Count(g => g.Won), ll = last.Count - lw;
+        int streak = 0; bool? kind = null;
+        for (int i = played.Count - 1; i >= 0; i--) { if (kind == null) kind = played[i].Won; if (played[i].Won != kind) break; streak++; }
+        Last5Sub = last.Count == 0 ? "No games yet" : $"{lw}-{ll}" + (streak >= 2 ? $" · {(kind == true ? "won" : "lost")} the last {streak}" : "");
+        Last5SubBrush = last.Count == 0 ? Muted2 : lw > ll ? SoftGreen : lw < ll ? SoftRed : Ink;
+        Last5Tip = "Your last five games in every competition, oldest on the left";
+        Tiles.Add(new HomeTile("LAST 5 GAMES", "", Ink, Last5Sub, Last5SubBrush, Last5Tip, PanelLine, Last5.ToList()));
+
+        // BOARD APPROVAL RATING (Danny's name for the board's confidence).
+        double conf = s.Job.Confidence;
+        var (mood, colour) = Hardwood.Core.Jobs.Board.Mood(conf, rec.Games > 0 ? rec.Wins >= rec.Losses : true);
+        var e = s.Job.Current;
+        string pace = e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
+            : e != null && !s.InCollege ? $" · target {e.TargetWins} wins" : "";
+        Tiles.Add(new HomeTile("BOARD APPROVAL RATING", $"{conf:0}", B(colour), mood + pace, B(colour),
+            s.InCollege ? "Your athletic director's confidence in you, out of 100. The Board page has the goal." : "The owner's confidence in you, out of 100. The Board page has the goal and the verdicts.", PanelLine));
+
+        // TEAM CHEMISTRY.
+        int unhappy = team.Roster.Count(p => p.Morale < 45 && !s.CollegeCareerOver(p));
+        string chemWord = team.Chemistry >= 75 ? "Excellent" : team.Chemistry >= 62 ? "Good" : team.Chemistry >= 48 ? "Average" : "Poor";
+        var chemBrush = team.Chemistry >= 62 ? SoftGreen : team.Chemistry >= 48 ? SoftAmber : SoftRed;
+        Tiles.Add(new HomeTile("TEAM CHEMISTRY", $"{team.Chemistry:0}", chemBrush,
+            chemWord + (unhappy == 0 ? " · everyone content" : $" · {unhappy} unhappy"), unhappy == 0 ? chemBrush : SoftAmber,
+            string.Join("\n", Pulse.Select(p => p.Detail.Length > 0 ? $"{p.Title}: {p.Detail}" : p.Title)), PanelLine));
+
+        // INJURIES: how many, whether starters, and when they're back.
+        var hurt = team.Roster.Where(p => p.IsHurt(s.Today)).OrderBy(p => p.Injury!.ReturnDate).ToList();
+        var starters = team.DepthChart?.Starters.ToHashSet() ?? new HashSet<int>();
+        int hurtStarters = hurt.Count(p => starters.Contains(p.Id));
+        string injSub = hurt.Count == 0 ? "Everyone fit"
+            : (hurtStarters == hurt.Count && hurt.Count > 1 ? "both starters · " : hurtStarters > 0 ? $"{hurtStarters} starter{(hurtStarters == 1 ? "" : "s")} · " : "")
+              + "back " + string.Join(" and ", hurt.Take(2).Select(p => p.Injury!.ReturnDate.ToString("MMM d"))) + (hurt.Count > 2 ? " …" : "");
+        if (hurt.Count == 2 && hurtStarters is > 0 and < 2) injSub = injSub.Replace("both starters · ", "");
+        bool injBlock = Needs.Any(n => n.Tag == "URGENT");
+        Tiles.Add(new HomeTile("INJURIES", $"{hurt.Count}", hurt.Count == 0 ? SoftGreen : SoftRed, injSub, hurt.Count == 0 ? SoftGreen : SoftRed,
+            string.Join("\n", Injuries.Select(p => p.Detail.Length > 0 ? $"{p.Title}: {p.Detail}" : p.Title)), injBlock ? RedBorder : PanelLine));
+    }
+
+    private static string CollegePlace(GameSession s)
+    {
+        var cr = s.MyStandings[s.HumanTeam];
+        return cr.Games > 0 ? $"{Ordinal(s.MyRank)} in the {s.MyConference!.Short} ({cr.Wins}-{cr.Losses})" : "Conference play starts in January";
+    }
+
+    /// <summary>Your place and its zone, as the standings table colours it.</summary>
+    private ((int rank, string where) place, (string word, IBrush? brush) zone) MyZone(GameSession s)
+    {
+        var rows = Rows(s, "div");
+        var mine = rows.FirstOrDefault(r => r.team == s.HumanTeam);
+        if (mine.team == null) return ((s.MyRank, $"the {s.MyTableName}"), ("", null));
+        var (inf, brush, word, _) = ZoneLook(mine.zone, s);
+        return ((mine.pos, mine.group.Length > 0 ? $"the {mine.group}" : $"the {s.MyTableName}"), (word, brush));
+    }
+
+    // ---------------------------------------------------------------- Needs you
+
+    private void BuildNeeds(GameSession s)
+    {
+        if (_shownOn != s.Today) { _shownToday.Clear(); _shownOn = s.Today; }
+        var now = new List<NeedItem>();
+        var seen = new HashSet<string>();
+        // 1. Questions (Danny's Inbox rule): they block the game until answered.
+        foreach (var q in InboxRules.Questions(s))
+        {
+            bool today = InboxRules.DueToday(s, q);
+            string key = $"q-{q.Id}";
+            seen.Add(key);
+            _shownToday[key] = (q.Title, today ? "URGENT" : "SOON");
+            now.Add(Need(today ? "URGENT" : "SOON", q.Title, today ? "Answer today: the game waits for you" : "Answer before the game moves on", "Answer",
+                new RelayCommand(() => Shell.OpenQuestion(q.MessageId)), blocks: true,
+                tip: "A question waits for your answer: Continue, Sim week and Next game stay locked until you answer it in the Inbox."));
+        }
+        // 2. The assistant's list (minus its first-steps tour and the questions, which are above).
+        var progress = AppSettings.Current.GuideProgress;
+        var all = Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress)
+            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
+        foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
+        foreach (var t in all.Take(5))
+        {
+            string tag = t.Key.StartsWith("scout-") ? "GAME" : t.Priority <= 10 ? "URGENT" : t.Priority < 30 ? "SOON" : "INFO";
+            seen.Add(t.Key);
+            _shownToday[t.Key] = (t.Title, tag);
+            var page = t.Page;
+            now.Add(Need(tag, t.Title, FirstSentence(t.Detail), ButtonFor(page, t.Key),
+                new RelayCommand(() => { if (page != null) Shell.Navigate(page); }), blocks: false, tip: t.Detail));
+        }
+        // 3. Handled since this morning: a green Done until the day changes.
+        foreach (var (key, (title, _)) in _shownToday.Where(kv => !seen.Contains(kv.Key)).ToList())
+            now.Add(new NeedItem
+            {
+                Tag = "DONE", TagBg = DoneTagBg, TagFg = SoftGreen, Title = title, Button = "Done ✓", ButtonBg = B("#1D222C"), ButtonFg = SoftGreen,
+                Border = InfoBorder, TitleFg = Muted2, Done = true, Tip = "Handled today",
+            });
+        foreach (var n in now) Needs.Add(n);
+        int open = now.Count(n => !n.Done);
+        int questions = now.Count(n => n.Blocks);
+        NeedsOpenText = open == 0 ? "all done" : $"{open} open";
+        bool urgent = now.Any(n => n.Blocks && n.Tag == "URGENT");
+        HomeHeadline = questions > 0 ? $"Answer {questions} question{(questions == 1 ? "" : "s")} before the game moves on."
+            : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
+            : open > 0 ? "Ready to play on. A couple of things when you have time." : "All clear. Ready to play on.";
+        HomeHeadlineBrush = questions > 0 ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
+        if (questions == 0 && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
+        if (Needs.Count == 0)
+            Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = "Press Continue when you're ready.",
+                Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on" });
+    }
+
+    private static string FirstWord(string title) => title.Length > 48 ? title[..48].TrimEnd() + "…" : title;
+
+    private NeedItem Need(string tag, string title, string sub, string button, IRelayCommand cmd, bool blocks, string tip)
+    {
+        var (tagBg, tagFg, border, btnBg, btnFg) = tag switch
+        {
+            "URGENT" => (Red, White, RedBorder, Gold, GoldInk),
+            "SOON" => (Amber, AmberInk, AmberBorder, ChipBg, Ink),
+            _ => (InfoTagBg, InfoTagFg, InfoBorder, ChipBg, Ink),
+        };
+        return new NeedItem { Tag = tag, TagBg = tagBg, TagFg = tagFg, Title = title, Sub = sub, Button = button, ButtonBg = btnBg, ButtonFg = btnFg,
+            Border = border, TitleFg = Ink, Blocks = blocks, Tip = tip, Command = cmd };
+    }
+
+    private static string FirstSentence(string text)
+    {
+        int i = text.IndexOf(". ", StringComparison.Ordinal);
+        return i > 0 && i < 140 ? text[..(i + 1)] : text.Length > 140 ? text[..137] + "…" : text;
+    }
+
+    /// <summary>The button's verb from the page it opens (the mock-up's "Fix rotation", "Review plan", "Talk to him").</summary>
+    public static string ButtonFor(string? page, string key) => page switch
+    {
+        "Rotation" => key.StartsWith("hurt") || key.StartsWith("inelig") ? "Fix rotation" : "Rotation",
+        "Tactics" => "Review plan",
+        "Squad" => "Talk to him",
+        "Inbox" => "Read",
+        "Transactions" => "Transactions",
+        "Board" => "Board",
+        "Staff & Training" => "Staff",
+        "College" => "Recruiting",
+        "Offseason" => "Summer",
+        "Roster" => "Roster",
+        null => "OK",
+        _ => page,
+    };
+
+    // ---------------------------------------------------------------- the next game
+
+    private void BuildNext(GameSession s)
+    {
+        var next = s.NextMyGame;
+        ShowNext = next != null;
+        if (next == null) { NextTitle = ""; return; }
+        var team = s.HumanTeam; var opp = next.Opponent;
+        NextTitle = $"Next: {(next.Neutral ? "v" : next.Home ? "vs" : "at")} {Hardwood.Core.College.CollegeWorld.WithRank(next.OpponentRank, opp.FullName)} · {next.Date:ddd MMM d}"
+                    + (next.Neutral ? " · neutral" : next.Home ? " · home" : " · away");
+        // Win chance: the studio desk's line (K43), from both sides' strength on the day.
+        double us = Hardwood.Core.World.QuickSim.Strength(team, next.Date), them = Hardwood.Core.World.QuickSim.Strength(opp, next.Date);
+        var (margin, sd) = StudioShow.Line(s.InCollege, next.Home ? us - them : them - us);
+        if (next.Neutral) margin -= s.InCollege ? 2.5 : StudioShow.ProHomeEdge;
+        double homeChance = StudioShow.Chance(margin, sd);
+        double mine = next.Home ? homeChance : 1 - homeChance;
+        WinChanceText = $"Win chance {mine * 100:0}%";
+        WinChanceBrush = mine >= 0.55 ? SoftGreen : mine <= 0.45 ? SoftRed : SoftAmber;
+        UsAbbr = team.Abbreviation; ThemAbbr = opp.Abbreviation;
+        var ur = s.MyRecord; var or = s.RecordOf(opp);
+        double uo = ur.Games > 0 ? (double)ur.PointsFor / ur.Games : 0, to = or.Games > 0 ? (double)or.PointsFor / or.Games : 0;
+        double ud = ur.Games > 0 ? (double)ur.PointsAgainst / ur.Games : 0, td = or.Games > 0 ? (double)or.PointsAgainst / or.Games : 0;
+        double scale(double v, double lo, double hi) => Math.Clamp((v - lo) / Math.Max(1, hi - lo), 0.06, 1);
+        double lo = Math.Min(Math.Min(uo, to), Math.Min(ud, td)) - 12, hi = Math.Max(Math.Max(uo, to), Math.Max(ud, td)) + 4;
+        if (ur.Games > 0 && or.Games > 0)
+        {
+            Compare.Add(new CompareRow("OFFENCE (pts a game)", $"{uo:0.0}", $"{to:0.0}", scale(uo, lo, hi), scale(to, lo, hi), uo >= to ? Green : Ink, "Points scored per game this season") { UsAbbr = team.Abbreviation, ThemAbbr = opp.Abbreviation });
+            // Defence: fewer allowed is better, so the bar is longer the fewer you allow.
+            Compare.Add(new CompareRow("DEFENCE (allowed a game)", $"{ud:0.0}", $"{td:0.0}", scale(hi + lo - ud, lo, hi), scale(hi + lo - td, lo, hi), ud <= td ? Green : Ink, "Points allowed per game: a longer bar is a better defence") { UsAbbr = team.Abbreviation, ThemAbbr = opp.Abbreviation });
+        }
+        var uf = RecentForm(s, team, 5); var tf = RecentForm(s, opp, 5);
+        if (uf.Count > 0 || tf.Count > 0)
+            Compare.Add(new CompareRow("FORM (last 5)", uf.Count == 0 ? "-" : $"{uf.Count(x => x)}-{uf.Count(x => !x)}", tf.Count == 0 ? "-" : $"{tf.Count(x => x)}-{tf.Count(x => !x)}",
+                uf.Count == 0 ? 0.06 : Math.Max(0.06, uf.Count(x => x) / 5.0), tf.Count == 0 ? 0.06 : Math.Max(0.06, tf.Count(x => x) / 5.0),
+                uf.Count(x => x) >= tf.Count(x => x) ? Green : Ink, "Wins in each side's last five games") { UsAbbr = team.Abbreviation, ThemAbbr = opp.Abbreviation });
+        var (sys, scheme) = CoachAi.TheirPlan(opp, team, next.Date, s.InCollege);
+        var star = CoachAi.ScoutingReport(team, opp, next.Date, s.InCollege);
+        string watch = TheirScorer(s, opp, next.Date) is { } p ? $" Watch: {p}." : "";
+        LikelyText = $"They'll likely run {Systems.Name(sys)} on offence and {Systems.Name(scheme).ToLowerInvariant()} on defence.{watch}";
+        NextTip = string.Join("\n", new[] { NextDetail, CourtLine, StyleLine, star }.Where(x => !string.IsNullOrEmpty(x)));
+    }
+
+    private static string? TheirScorer(GameSession s, Team opp, DateOnly on)
+    {
+        var rot = CoachAi.Rotation(opp, on);
+        return rot.OrderByDescending(p => p.CurrentAbility).FirstOrDefault()?.Name;
+    }
+
+    /// <summary>A club's last <paramref name="n"/> results (true = won), oldest first, from whichever book holds its games.</summary>
+    public static List<bool> RecentForm(GameSession s, Team t, int n)
+    {
+        if (t == s.HumanTeam) return s.MyGames().Where(g => g.Played).TakeLast(n).Select(g => g.Won).ToList();
+        if (s.InCollege && s.World.College is { } cw)
+            return cw.Season.Games.Where(g => g.HomePts != null && (g.HomeId == t.Id || g.AwayId == t.Id)).OrderBy(g => g.Date).TakeLast(n)
+                .Select(g => (g.HomeId == t.Id) == (g.HomePts > g.AwayPts)).ToList();
+        if (s.InNabl)
+            return s.Schedule.Where(g => (g.Home == t || g.Away == t) && s.Results.ContainsKey(g.Index)).OrderBy(g => g.Index).TakeLast(n)
+                .Select(g => s.Results[g.Index].Winner.Team == t).ToList();
+        if (s.HumanLeague is { } hl && LeagueBook.Get(s, hl.Key) is { } book)
+            return book.Games().Where(g => g.Played && g.Involves(t)).OrderBy(g => g.Date).TakeLast(n).Select(g => (g.Home == t) == (g.HomePts > g.AwayPts)).ToList();
+        return new();
+    }
+
+    // ---------------------------------------------------------------- Latest Headline News
+
+    private void BuildNews(GameSession s)
+    {
+        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(6))
+        {
+            NewsItem? item = null;
+            var (tag, bg, fg) = InboxRules.Tag(m);
+            var (link, page) = InboxRules.Link(m);
+            item = new NewsItem
+            {
+                Tag = tag, TagBg = bg, TagFg = fg, Text = m.Title, Date = m.Date.ToString("MMM d"), Body = m.Body,
+                LinkText = link, Weight = m.Read ? FontWeight.Normal : FontWeight.SemiBold,
+                Toggle = new RelayCommand(() =>
+                {
+                    bool open = !item!.IsOpen;
+                    foreach (var h in Headlines) h.IsOpen = false;
+                    item.IsOpen = open;
+                    if (open && !m.Read) { m.Read = true; Shell.RefreshHeader(); }
+                }),
+                OpenLink = new RelayCommand(() => { if (page != null) Shell.Navigate(page); }),
+            };
+            Headlines.Add(item);
+        }
+    }
+
+    // ---------------------------------------------------------------- Standings
+
+    private record struct Row(int pos, Team team, string name, int w, int l, double pf, double pa, int games, string zone, string group);
+
+    private void BuildStandings(GameSession s)
+    {
+        Stand.Clear(); StandModes.Clear(); Legend.Clear();
+        var rows = Rows(s, StandMode);
+        var lead = rows.FirstOrDefault();
+        foreach (var r in rows)
+        {
+            var (inf, edge, word, tint) = ZoneLook(r.zone, s);
+            bool me = r.team == s.HumanTeam;
+            double gb = ((lead.w - r.w) + (r.l - lead.l)) / 2.0;
+            double diff = r.games > 0 ? (r.pf - r.pa) / r.games : 0;
+            Stand.Add(new HomeStandRow
+            {
+                Pos = r.pos, Inf = inf, Edge = edge ?? Brushes.Transparent, Tint = me ? TintMine : tint, Team = r.team, Name = r.name,
+                W = r.w, L = r.l, Pct = r.games == 0 ? ".000" : ((double)r.w / r.games).ToString(".000"), GB = gb <= 0 ? "—" : gb.ToString("0.#"),
+                PF = r.games == 0 ? "-" : (r.pf / r.games).ToString("0.0"), PA = r.games == 0 ? "-" : (r.pa / r.games).ToString("0.0"),
+                Diff = r.games == 0 ? "-" : diff.ToString("+0.0;-0.0;0.0"), DiffBrush = diff > 0 ? SoftGreen : diff < 0 ? SoftRed : Ink,
+                Weight = me ? FontWeight.ExtraBold : FontWeight.SemiBold, NameBrush = me ? MineName : Ink, ZoneTip = word,
+            });
+        }
+        var (divLabel, otherLabel) = ModeLabels(s);
+        foreach (var (key, label) in new[] { ("div", divLabel), ("other", otherLabel) }.Where(x => x.Item2.Length > 0))
+        {
+            bool on = StandMode == key;
+            StandModes.Add(new StandMode(key, label, on ? Gold : B("#1D222C"), on ? GoldInk : B("#C8CDD6"), new RelayCommand(() => StandMode = key)));
+        }
+        StandCaption = StandMode == "div" ? divLabel : otherLabel + (s.InNabl ? " (colours follow each club's division place)" : "");
+        foreach (var l in LegendFor(s, rows)) Legend.Add(l);
+    }
+
+    /// <summary>The toggle's two labels: your division / your conference (NBA); conference / Top 25 (college); the
+    /// division / the whole league (the pyramid); the league only elsewhere.</summary>
+    private static (string div, string other) ModeLabels(GameSession s)
+    {
+        if (s.InCollege) return (s.MyConference?.Short ?? "Conference", "Top 25");
+        if (s.InNabl) return ($"{s.HumanTeam.Division} division", s.HumanTeam.Conference.ToString());
+        if (s.HumanLeague is { } hl && Hardwood.Core.World.UsaPyramid.IsPyramid(hl.Key) && LeagueBook.Get(s, hl.Key) is { } book
+            && book.Table().FirstOrDefault(r => r.Team == s.HumanTeam)?.Group is { Length: > 0 } g)
+            return ($"{g.Split(" · ")[^1]} division", hl.Profile.Name);
+        return (s.HumanLeagueName, "");
+    }
+
+    private List<Row> Rows(GameSession s, string mode)
+    {
+        var list = new List<Row>();
+        var me = s.HumanTeam;
+        if (s.InCollege && s.World.College is { } cw)
+        {
+            if (mode == "other")
+            {
+                int k = 0;
+                foreach (var t in cw.Top25()) { var r = s.CollegeRecord(t); list.Add(new Row(++k, t, t.City, r.Wins, r.Losses, r.PointsFor, r.PointsAgainst, r.Games, "", "")); }
+                return list;
+            }
+            var conf = s.MyStandings.All();
+            if (conf.Count > 0 && conf.All(r => r.Games == 0))
+                conf = conf.Select(r => s.CollegeRecord(r.Team)).OrderByDescending(r => r.WinPct).ThenByDescending(r => r.Wins).ThenByDescending(r => r.PointDiff).ToList();
+            int i = 0;
+            foreach (var r in conf) list.Add(new Row(++i, r.Team, r.Team.City, r.Wins, r.Losses, r.PointsFor, r.PointsAgainst, r.Games, "", s.MyConference?.Short ?? ""));
+            return list;
+        }
+        if (s.InNabl)
+        {
+            var confTable = s.Standings.Conference(me.Conference);
+            bool divisions = Postseason.UsesDivisions(s.League);
+            bool relegation = s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2);
+            var byDiv = confTable.GroupBy(r => r.Team.Division).ToDictionary(g => g.Key, g => g.ToList());
+            string Zone(TeamRecord r)
+            {
+                var d = byDiv[r.Team.Division];
+                int place = d.IndexOf(r) + 1;
+                if (relegation && place == d.Count && r.Games > 0) return "Relegation";
+                return divisions ? LeagueBook.DivisionZone(place) : confTable.IndexOf(r) < 6 ? "Playoffs" : "";
+            }
+            var shown = mode == "div" ? byDiv[me.Division] : confTable;
+            int k = 0;
+            foreach (var r in shown) list.Add(new Row(++k, r.Team, r.Team.FullName, r.Wins, r.Losses, r.PointsFor, r.PointsAgainst, r.Games, Zone(r), $"{me.Division} division"));
+            return list;
+        }
+        if (s.HumanLeague is { } hl)
+        {
+            var book = LeagueBook.Get(s, hl.Key);
+            var recs = s.MyStandings.All().ToDictionary(r => r.Team);
+            if (book != null && Hardwood.Core.World.UsaPyramid.IsPyramid(hl.Key))
+            {
+                var table = book.Table();
+                string? myGroup = table.FirstOrDefault(r => r.Team == me)?.Group;
+                bool divisional = hl.Profile.DivisionPlayoffs && hl.Clubs.Count == Hardwood.Core.World.UsaPyramid.ProSize;
+                var shown = mode == "div" && myGroup != null ? table.Where(r => r.Group == myGroup).ToList() : table.OrderByDescending(r => r.Pct).ThenByDescending(r => r.Diff).ToList();
+                int k = 0;
+                foreach (var r in shown)
+                {
+                    recs.TryGetValue(r.Team, out var tr);
+                    list.Add(new Row(++k, r.Team, r.Team.FullName, r.W, r.L, tr?.PointsFor ?? 0, tr?.PointsAgainst ?? 0, tr != null ? tr.Games : r.G,
+                        divisional || r.Zone != "Promotion" ? r.Zone : "Playoffs", myGroup?.Split(" · ")[^1] is { } g ? $"{g} division" : hl.Profile.Name));
+                }
+                return list;
+            }
+            int playoff = hl.Profile.Playoffs.Length > 0 ? hl.Profile.Playoffs[0].Teams : 0;
+            int j = 0;
+            foreach (var r in s.MyStandings.All())
+            {
+                j++;
+                list.Add(new Row(j, r.Team, r.Team.FullName, r.Wins, r.Losses, r.PointsFor, r.PointsAgainst, r.Games, j <= playoff ? "Playoffs" : "", hl.Profile.Name));
+            }
+        }
+        return list;
+    }
+
+    /// <summary>A zone's letters, colour, words and row tint (P / 3P / R in the NBA; UP / DOWN below it).</summary>
+    private static (string inf, IBrush? edge, string word, IBrush tint) ZoneLook(string zone, GameSession s)
+    {
+        bool stayUpPlayoff = s.InNabl && Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
+        return zone switch
+        {
+            "Promotion" => ("UP", Green, "division winner: promoted", TintGreen),
+            "Playoffs" or LeagueBook.QuarterZone => ("P", Green, "playoffs", TintGreen),
+            "Third place" or "Play-in" or LeagueBook.EighthZone => ("3P", Blue, s.InNabl || zone == "Third place" ? "third-place tournament" : "play-in", TintBlue),
+            "Relegation" when s.InNabl => (stayUpPlayoff ? "R" : "DOWN", Red, stayUpPlayoff ? "promotion playoff to stay up" : "relegated", TintRed),
+            "Relegation" => ("DOWN", Red, "relegated", TintRed),
+            _ => ("", null, "", NoTint),
+        };
+    }
+
+    private static IEnumerable<LegendItem> LegendFor(GameSession s, List<Row> rows)
+    {
+        if (s.InNabl)
+        {
+            bool stayUp = Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
+            yield return new("P", Green, "Playoffs: 1st and 2nd in a division");
+            if (Postseason.UsesDivisions(s.League)) yield return new("3P", Blue, "Third-place tournament: 3rd");
+            if (s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2))
+                yield return new(stayUp ? "R" : "DOWN", Red, stayUp ? "Promotion playoff to stay up: 4th" : "Relegated: 4th");
+            yield break;
+        }
+        var zones = rows.Select(r => r.zone).Where(z => z.Length > 0).Distinct().ToList();
+        foreach (var z in new[] { "Promotion", "Playoffs", "Third place", "Relegation" }.Where(zones.Contains))
+        {
+            var (inf, edge, word, _) = ZoneLook(z, s);
+            yield return new(inf, edge!, char.ToUpper(word[0]) + word[1..]);
+        }
+    }
+
+    [RelayCommand] private void FullStandings() => Shell.Navigate("Standings");
+    [RelayCommand] private void AllNews() => Shell.Navigate("Inbox");
+    [RelayCommand] private void GamePlan() => Shell.Navigate("Tactics");
+}

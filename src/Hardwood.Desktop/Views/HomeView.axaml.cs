@@ -5,26 +5,23 @@ namespace Hardwood.Desktop.Views;
 
 public partial class HomeView : UserControl
 {
-    /// <summary>Below this width the three panels can't show full team names side by side.</summary>
-    public const double ThreeAcrossWidth = 760;
-    private bool? _threeAcross;
+    /// <summary>Run 343: below this width NEEDS YOU and the headlines stack (1280 px at 130% with the assistant open).</summary>
+    public const double TwoColumnWidth = 820;
+    private bool? _twoColumns;
 
     public HomeView()
     {
         InitializeComponent();
-        Controls.Reflow.Watch(Hero, HeroLeft, HeroRight);
         Panels.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ArrangePanels(Panels.Bounds.Width); };
     }
 
     private void ArrangePanels(double width)
     {
-        bool across = width >= ThreeAcrossWidth;
-        if (_threeAcross == across) return;
-        _threeAcross = across;
-        Panels.ColumnDefinitions = across ? new ColumnDefinitions("3*,2*,2*") : new ColumnDefinitions("*,*");
-        Grid.SetColumnSpan(TablePanel, across ? 1 : 2);
-        TablePanel.Margin = across ? new Thickness(0, 0, 10, 0) : new Thickness(0, 0, 0, 10);
-        Grid.SetRow(PulsePanel, across ? 0 : 1); Grid.SetColumn(PulsePanel, across ? 1 : 0);
-        Grid.SetRow(LatestPanel, across ? 0 : 1); Grid.SetColumn(LatestPanel, across ? 2 : 1);
+        bool two = width >= TwoColumnWidth;
+        if (_twoColumns == two) return;
+        _twoColumns = two;
+        Panels.ColumnDefinitions = two ? new ColumnDefinitions("3*,2*") : new ColumnDefinitions("*");
+        LeftColumn.Margin = two ? new Thickness(0, 0, 14, 0) : new Thickness(0, 0, 0, 14);
+        Grid.SetRow(LatestPanel, two ? 0 : 1); Grid.SetColumn(LatestPanel, two ? 1 : 0);
     }
 }

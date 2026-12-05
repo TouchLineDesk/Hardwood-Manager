@@ -35,7 +35,7 @@ public class Run59FixTests
             var home = (HomeViewModel)vm.CurrentPage!;
             Assert.Equal("Fills in after your first game.", home.FormNote);
             Assert.Equal("Fills in after your first game.", home.ComparisonNote);
-            Assert.True(Shows("Fills in after your first game."));
+            Assert.True(Shows("No games yet"));   // run 343: the charts gave way to the tiles; LAST 5 GAMES says it
 
             // H6: with nothing unread, Mark all read is greyed out and says so.
             vm.Navigate("Inbox"); Settle();
@@ -46,11 +46,11 @@ public class Run59FixTests
             Assert.Equal("Nothing unread", Avalonia.Controls.ToolTip.GetTip(mark) as string);
 
             // #11: an empty filter and an empty inbox each get a line instead of a blank list.
-            inbox.Filter = "Unread"; Settle();
+            inbox.Filter = "Needs reply"; Settle();   // run 343: the chips as drawn
             Assert.Empty(inbox.Items);
-            Assert.Contains("No messages in \"Unread\"", inbox.EmptyText);
-            Assert.True(Shows("No messages in \"Unread\""));
-            inbox.Filter = "All messages";
+            Assert.Contains("No messages in \"Needs reply\"", inbox.EmptyText);
+            Assert.True(Shows("No messages in \"Needs reply\""));
+            inbox.Filter = "All";
             s.DeleteWhere(_ => true);
             s.Inbox.RemoveAll(_ => true);
             inbox.Refresh(); Settle();

@@ -133,8 +133,10 @@ public class Run92MadnessHomeTests
             vm.AfterTick();
             vm.Navigate("Home");
             Settle(window);
-            var hero = window.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "HeroLeft");
-            Assert.Same(other, hero.GetVisualDescendants().OfType<TeamLogo>().First().Team);
+            // Run 343: Home has no hero crest any more (as drawn); the new club's own row leads its standings.
+            var newHome = (HomeViewModel)vm.CurrentPage!;
+            Assert.Same(other, newHome.HeroTeam);
+            Assert.Contains(newHome.Stand, r => r.Team == other && r.NameBrush != null && r.Weight == Avalonia.Media.FontWeight.ExtraBold);
         }
         finally
         {
