@@ -38,7 +38,11 @@
     </ScrollViewer>
     <DataGrid x:Name="RosterGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" DoubleTapped="OnRowDoubleTapped" IsVisible="{Binding TableView}">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
+        <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="vm:PlayerRow"><c:PlayerLink Player="{Binding Player}" Margin="8,0,0,0"/></DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76"/>
         <DataGridTextColumn Header="Yr" Binding="{Binding ClassYear}" SortMemberPath="ClassOrder" Width="56" IsVisible="False"/>
         <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="66"/>

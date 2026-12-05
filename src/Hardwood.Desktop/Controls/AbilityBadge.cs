@@ -74,6 +74,35 @@ public sealed class AbilityBadge : Control
 
     private double LabelSize => Math.Max(9, FontSize * 0.42);
 
+    /// <summary>Run 342 (`danny-ability-numbers-not-stars-dec5`): "tooltips name the tiers": "Now: Gold (118) · could reach:
+    /// Diamond (160)". No legend line anywhere; this is the only key.</summary>
+    public static string TierTip(string? ca, string? pa)
+    {
+        var parts = new List<string>();
+        if (HighOf(ca) is { } c) parts.Add($"Now: {PortraitTiers.Body(c).Name} ({ca})");
+        if (HighOf(pa) is { } p) parts.Add($"could reach: {PortraitTiers.Badge(p).Name} ({pa})");
+        return string.Join(" · ", parts) + (parts.Count > 0 ? " · ability out of 200" : "");
+    }
+
+    /// <summary>The page's own words for the badge's tooltip ("Current ability / potential as your scouts see them"); the
+    /// tier line goes under them (review, run 342: the badge owns its tooltip, so a page's text never hides the tiers).</summary>
+    public static readonly StyledProperty<string?> NoteProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Note));
+    public string? Note { get => GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+
+    /// <summary>The tooltip: the page's note, then the tiers.</summary>
+    public static string? TipFor(string? note, string? ca, string? pa)
+    {
+        var tiers = TierTip(ca, pa);
+        if (string.IsNullOrEmpty(note)) return tiers.Length == 0 ? null : tiers;
+        return tiers.Length == 0 ? note : note + "\n" + tiers;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == CaProperty || change.Property == PaProperty || change.Property == NoteProperty)
+            ToolTip.SetTip(this, TipFor(Note, Ca, Pa));
+    }
     protected override Size MeasureOverride(Size availableSize)
     {
         if (string.IsNullOrEmpty(Ca) && string.IsNullOrEmpty(Pa)) return default;

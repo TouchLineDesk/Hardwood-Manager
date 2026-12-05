@@ -33,7 +33,11 @@
     <DataGrid x:Name="LeadersGrid" ItemsSource="{Binding Rows}">
       <DataGrid.Columns>
         <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="66"/>
-        <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="200"/>
+        <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="200">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="vm:LeaderRow"><c:PlayerLink Player="{Binding Player}" Margin="8,0,0,0"/></DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
         <DataGridTextColumn Header="Team" Binding="{Binding Team}" Width="64"/>
         <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76"/>
         <DataGridTextColumn Header="GP" Binding="{Binding GP}" Width="66"/>

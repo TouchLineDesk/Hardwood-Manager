@@ -68,7 +68,7 @@
                               <c:TeamLogo Team="{Binding Team}" Width="16" Height="16" ShowText="False" VerticalAlignment="Center" Margin="0,0,5,0"/>
                               <TextBlock Grid.Column="1" Text="{Binding ClubName}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ClubName}"/>
                             </Grid>
-                            <c:AbilityBadge Grid.Row="1" Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                            <c:AbilityBadge Grid.Row="1" Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                           </Grid>
                           <WrapPanel>
                             <Border Background="{Binding StanceBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasStance}" ToolTip.Tip="{Binding StanceTip}">
@@ -104,7 +104,11 @@
             <DataGrid.Columns>
               <!-- The deal columns sit before Club (critic review #6): at 1480 px Club stance ran off the table's edge. -->
               <!-- Real names (R2) need 188 px: "Shai Gilgeous-Alexander"; the number columns gave up 4 px each. -->
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="188"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="196">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MarketRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="40"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="40"/>
               <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="40"/>
@@ -274,7 +278,7 @@
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -323,7 +327,11 @@
                           Presets="Quick look=Pos,Age,OVR,Status|Ratings=Pos,Age,OVR,CA,PA,Sho,Ply,Def,Phy"/>
           <DataGrid x:Name="FreeAgentGrid" ItemsSource="{Binding FreeAgents}" SelectedItem="{Binding SelectedFreeAgent}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="192"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="192">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:PlayerRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="SizeToCells" MinWidth="50"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="46"/>
               <!-- H9 (run 67): a scouts' range ("15.8-16.4") was cut at 52 px; the columns size to their cells now. -->

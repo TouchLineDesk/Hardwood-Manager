@@ -353,7 +353,11 @@
           </StackPanel>
           <DataGrid ItemsSource="{Binding Prospects}" SelectedItem="{Binding SelectedProspect}" IsVisible="{Binding HasProspects}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:ProspectListRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="66"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="66"/>
               <DataGridTextColumn Header="Program or high school" Binding="{Binding Program}" Width="330"/>
@@ -376,7 +380,11 @@
                 <CheckBox DockPanel.Dock="Top" Content="Only my list and commitments" IsChecked="{Binding ListedOnly}" Margin="0,0,0,4"/>
                 <DataGrid x:Name="RecruitGrid" ItemsSource="{Binding Recruits}" SelectedItem="{Binding SelectedRecruit}" RowHeight="NaN" Height="500">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="Senior" Binding="{Binding Name}" Width="170"/>
+                    <DataGridTemplateColumn Header="Senior" SortMemberPath="Name" Width="170">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:RecruitRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="56"/>
                     <DataGridTemplateColumn Header="Program" Width="*" MinWidth="160">
                       <DataGridTemplateColumn.CellTemplate>
@@ -550,7 +558,11 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-                  <DataGridTextColumn Header="Prospect" Binding="{Binding Name}" Width="176"/>
+                  <DataGridTemplateColumn Header="Prospect" SortMemberPath="Name" Width="176">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:TrailRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
                   <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="48"/>
                   <DataGridTextColumn Header="State" Binding="{Binding State}" Width="56"/>
                   <DataGridTemplateColumn Header="Interest" Width="100">
@@ -769,7 +781,11 @@
                       </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                   </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="160"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="160">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:HighSchoolRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="48"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="50"/>
               <DataGridTextColumn Header="Committed to" Binding="{Binding Committed}" Width="230"/>
@@ -820,7 +836,11 @@
           </StackPanel>
           <DataGrid x:Name="AlumniGrid" ItemsSource="{Binding Alumni}" SelectedItem="{Binding SelectedAlumnus}" IsVisible="{Binding HasAlumni}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Graduate" Binding="{Binding Name}" Width="214"/>
+              <DataGridTemplateColumn Header="Graduate" SortMemberPath="Name" Width="214">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AlumnusRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="52"/>
               <DataGridTextColumn Header="Class of" Binding="{Binding Class}" Width="80"/>
               <DataGridTextColumn Header="Plays for" Binding="{Binding Club}" Width="*" MinWidth="214"/>

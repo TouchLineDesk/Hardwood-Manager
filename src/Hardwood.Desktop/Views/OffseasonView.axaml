@@ -43,7 +43,7 @@
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding LastSeason}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="Last season, per game"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential: each number in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential: each number in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -74,7 +74,11 @@
           </ScrollViewer>
           <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowExpiringTable}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:ExpiringRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="60"/>
               <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="64"/>
@@ -121,7 +125,7 @@
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -156,7 +160,11 @@
           </DockPanel>
           <DataGrid x:Name="SummerFreeAgentGrid" ItemsSource="{Binding FreeAgents}" SelectedItem="{Binding SelectedFreeAgent}" IsVisible="{Binding ShowTable}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="190"/>
+              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="190">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:FreeAgentRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="56"/>
               <DataGridTextColumn Header="Asks" Binding="{Binding Asks}" Width="112"/>
@@ -225,7 +233,7 @@
         </TabItem>
         <TabItem Header="Your roster">
           <Grid RowDefinitions="Auto,Auto,*">
-            <Button Content="Release selected" IsVisible="{Binding CanReleaseFromRoster}" Command="{Binding WaivePlayerCommand}" IsEnabled="{Binding SelectedRosterPlayer, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first" ToolTip.ShowOnDisabled="True" Margin="0,0,0,6"/>
+            <Button Content="Release selected" IsVisible="{Binding CanReleaseFromRoster}" Command="{Binding WaivePlayerCommand}" IsEnabled="{Binding SelectedRosterPlayer, Converter={x:Static ObjectConverters.IsNotNull}}" c:Greyed.Reason="Pick a player in the list first" Margin="0,0,0,6"/>
             <!-- H24: Release asks before it cuts anyone. -->
             <Border x:Name="ReleaseConfirm" Grid.Row="1" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding ConfirmingRelease}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
               <Grid ColumnDefinitions="Auto,*,Auto">
@@ -239,7 +247,11 @@
             </Border>
             <DataGrid x:Name="SummerRosterGrid" Grid.Row="2" ItemsSource="{Binding Roster}" SelectedItem="{Binding SelectedRosterPlayer}">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170"/>
+                <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:PlayerRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64"/>
                 <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="60"/>
                 <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="72"/>
@@ -252,7 +264,7 @@
         <TabItem Header="Draft" IsVisible="{Binding ShowDraft}">
           <Grid RowDefinitions="Auto,Auto,2*,Auto,*">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="primary" Content="{Binding DraftButton}" Command="{Binding DraftCommand}" IsEnabled="{Binding OnTheClock}" IsVisible="{Binding ShowTalk}" ToolTip.Tip="Your turn comes in the lottery's order" ToolTip.ShowOnDisabled="True"/>
+              <Button Classes="primary" Content="{Binding DraftButton}" Command="{Binding DraftCommand}" IsEnabled="{Binding OnTheClock}" IsVisible="{Binding ShowTalk}" c:Greyed.Reason="Your turn comes in the lottery's order"/>
               <TextBlock Text="College draft" Classes="h2" Margin="0" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Margin="0,4,0,6" Spacing="2">
@@ -276,7 +288,7 @@
                               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
                               <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                            <c:AbilityBadge Grid.Column="3" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="{Binding PaTip}"/>
+                            <c:AbilityBadge Grid.Column="3" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
                           </Grid>
                           <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -300,7 +312,11 @@
             <DataGrid x:Name="DraftGrid" Grid.Row="2" ItemsSource="{Binding DraftPool}" SelectedItem="{Binding SelectedProspect}" IsVisible="{Binding ShowTable}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="48"/>
-                <DataGridTextColumn Header="Graduate" Binding="{Binding Name}" Width="200"/>
+                <DataGridTemplateColumn Header="Graduate" SortMemberPath="Name" Width="200">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:ProspectRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
                 <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="56"/>
                 <DataGridTextColumn Header="Height" Binding="{Binding Height}" Width="76"/>
@@ -389,7 +405,7 @@
                   <TextBlock x:Name="ProspectName" Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding BoardLine}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                 </StackPanel>
-                <c:AbilityBadge Grid.Column="2" Grid.ColumnSpan="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="{Binding PaTip}"/>
+                <c:AbilityBadge Grid.Column="2" Grid.ColumnSpan="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
               </Grid>
               <ItemsControl ItemsSource="{Binding Bars}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

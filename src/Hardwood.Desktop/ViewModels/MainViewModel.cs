@@ -42,6 +42,8 @@ public sealed partial class MainViewModel : ViewModelBase
         if (oldValue is StudioShowViewModel show && !ReferenceEquals(oldValue, newValue)) show.Reel.Leave();
         if (oldValue is LiveGameViewModel live && !ReferenceEquals(oldValue, newValue)) live.HalftimeReel?.Leave();
         Hardwood.Desktop.Audio.StudioSpeech.StopAll();
+        // Run 342: the profile card belongs to the page it was opened on.
+        if (!ReferenceEquals(oldValue, newValue)) PlayerCard = null;
     }
     [ObservableProperty] private string _dateText = "";
     /// <summary>H332/H278 (run 318): the top bar's short forms at big text: the date without its weekday, the board's mood
@@ -229,6 +231,26 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     public void ShowPlayer(Player player) => Open(new PlayerViewModel(this, player));
+
+    /// <summary>Run 342 (queue item 1, `danny-player-names-open-profile-dec5`): the profile card open over the page, or null.
+    /// Every player name (<see cref="Controls.PlayerLink"/>) opens it; "Open his full profile" goes on to the Player page.</summary>
+    [ObservableProperty] private PlayerCardViewModel? _playerCard;
+    public bool HasPlayerCard => PlayerCard != null;
+    partial void OnPlayerCardChanged(PlayerCardViewModel? value) => OnPropertyChanged(nameof(HasPlayerCard));
+
+    /// <summary>Open a player's profile card over the current page (your place on the page is kept).</summary>
+    public void ShowPlayerCard(Player player)
+    {
+        if (Session == null) return;
+        PlayerCard = new PlayerCardViewModel(this, player);
+        PlayerCardOpenedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>When the card last opened: the second press of a double-click on a name lands on the dimmed page, and must
+    /// not close the card it just opened (review, run 342).</summary>
+    public DateTime PlayerCardOpenedAt { get; private set; }
+
+    public void ClosePlayerCard() => PlayerCard = null;
 
     /// <summary>The pre-game show for your next game, opened from Home ahead of the day (#446).</summary>
     public void ShowStudio()
