@@ -321,7 +321,7 @@ public sealed partial class InboxViewModel : PageViewModel
         CanDeleteRead = read > 0;
         _deleteShownArmed = false;
         int shown = Items.Count(i => Session.CanDelete(i.Message));
-        DeleteShownLabel = Filter == "All messages" ? $"Delete all ({shown})" : $"Delete these ({shown})";
+        DeleteShownLabel = Filter == "All" ? $"Delete all ({shown})" : $"Delete these ({shown})";
         CanDeleteShown = shown > 0;
         int unread = Session.Inbox.Count(m => !m.Read);
         CanMarkAllRead = unread > 0;

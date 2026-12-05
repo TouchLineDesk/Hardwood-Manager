@@ -139,6 +139,12 @@ public class Run343HomeInboxTests
             var picked = inbox.Items.First(i => i.Message.Id == q.MessageId);
             Assert.StartsWith("✓ ", picked.Choices[0].Label);
             Assert.True(picked.CanDelete);
+            // Review (run 343): a question whose message is gone (trimmed, an old club's) can't be answered on screen, so it never holds the game.
+            var orphan = new PendingDecision { Id = s.Media.NextId++, Kind = "press", TeamId = s.HumanTeam.Id, Created = s.Today, Expires = s.Today.AddDays(6),
+                Title = "Orphan", MessageId = 0, Options = new() { new() { Label = "A", Hint = "Spirit up" } } };
+            s.Media.Decisions.Add(orphan);
+            Assert.Equal(0, InboxRules.Waiting(s));
+            orphan.Chosen = 0;
             Assert.False(vm.HoldForQuestions());   // Continue now plays the day (its day runs on a background task)
             Assert.Equal(0, InboxRules.Waiting(s));
             vm.Navigate("Home"); Settle(window);

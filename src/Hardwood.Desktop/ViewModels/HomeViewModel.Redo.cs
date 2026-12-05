@@ -233,15 +233,16 @@ public sealed partial class HomeViewModel
             string key = $"q-{q.Id}";
             seen.Add(key);
             _shownToday[key] = (q.Title, today ? "URGENT" : "SOON");
-            now.Add(Need(today ? "URGENT" : "SOON", q.Title, today ? "Answer today: the game waits for you" : $"Answer before the game moves on · by {q.Expires:MMM d}", "Answer",
+            now.Add(Need(today ? "URGENT" : "SOON", q.Title, today ? "Answer today: the game waits for you" : "Answer before the game moves on", "Answer",
                 new RelayCommand(() => Shell.OpenQuestion(q.MessageId)), blocks: true,
                 tip: "A question waits for your answer: Continue, Sim week and Next game stay locked until you answer it in the Inbox."));
         }
         // 2. The assistant's list (minus its first-steps tour and the questions, which are above).
         var progress = AppSettings.Current.GuideProgress;
-        foreach (var t in Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress)
-                     .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !progress.Dismissed.Contains(t.Key))
-                     .OrderBy(t => t.Priority).Take(5))
+        var all = Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress)
+            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
+        foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
+        foreach (var t in all.Take(5))
         {
             string tag = t.Key.StartsWith("scout-") ? "GAME" : t.Priority <= 10 ? "URGENT" : t.Priority < 30 ? "SOON" : "INFO";
             seen.Add(t.Key);

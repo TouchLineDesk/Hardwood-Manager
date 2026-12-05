@@ -145,10 +145,15 @@ public class Run107BugSweepTests
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Home college spring | {p}");
             Snap(window, "run107-college-spring-skip");
 
-            // One press: the days play through to the offseason.
-            var task = vm.ContinueCommand.ExecuteAsync(null);
-            for (int i = 0; i < 100_000 && !task.IsCompleted; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
-            Assert.True(task.IsCompleted);
+            // One press: the days play through to the offseason. Run 343: a question that opens on the way stops the run
+            // (Danny's rule), so answer it, as a player would, and press again.
+            for (int press = 0; press < 12 && s.Phase != SessionPhase.Offseason; press++)
+            {
+                BugFinderTests.AnswerQuestions(vm);
+                var task = vm.ContinueCommand.ExecuteAsync(null);
+                for (int i = 0; i < 100_000 && !task.IsCompleted; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+                Assert.True(task.IsCompleted);
+            }
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             Assert.False(vm.InCollegeSpring);
             Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
