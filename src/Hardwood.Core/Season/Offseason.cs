@@ -99,7 +99,6 @@ public sealed class Offseason
     public int? HumanRosterMin { get; set; }
     /// <summary>K46 (run 229): your general manager fills empty staff posts at the end of the summer (Delegation.StaffHiring).</summary>
     public bool DelegateStaff { get; set; }
-    /// <summary>What Complete() signed and hired for your club (for the session's one inbox message). Not saved.</summary>
     /// <summary>
     /// Run 338 (H404; danny-world-rules-dec5 #7 "no relegation clause on deals signed after relegation is decided"): the top
     /// league's clubs going down at the end of this summer, as the world decides it (<see cref="World.WorldMarket.Attach"/>).
@@ -112,6 +111,7 @@ public sealed class Offseason
     /// one and the club isn't already going down.</summary>
     public bool ReleaseClause(Team team, Player p) => ContractMarket.AsksForReleaseClause(p) && !IsGoingDown(team);
 
+    /// <summary>What Complete() signed and hired for your club (for the session's one inbox message). Not saved.</summary>
     public List<(Player player, Team team, long salary, int years)> HumanSummerSignings { get; private set; } = new();
     public List<Staff> HumanSummerHires { get; private set; } = new();
     /// <summary>Wages and count of college seniors committed to a club, who sign after the budgets are set (#256).</summary>
@@ -737,9 +737,16 @@ public sealed class Offseason
                 : (clubs.OrderByDescending(Spare).ThenBy(t => t.Id).First(), floor);
             if (offers.Count == 0) _rng.NextDouble();   // one draw per signing either way
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
-            if (team.Roster.Count >= fin.RosterMax && BenchToWaive(team, p) is { } cut) Waive(team, cut);
+            // Review (run 338): the owner raises the budget before the deal (SignFreeAgent's open-market route needs the wage
+            // room), and the bench player goes only once the deal is certain. Lauri Markkanen (CA 137, seed 31) had stayed
+            // unsigned when the offer above the club's room was refused.
+            if (team.Roster.Count >= fin.RosterMax)
+            {
+                if (BenchToWaive(team, p) is not { } cut) continue;
+                Waive(team, cut);
+            }
+            ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);
             if (!SignFreeAgent(team, p, p.Age(Date) >= 28 ? 2 : 3, wage)) continue;
-            ContractRules.OwnerCovers(team, ContractMarket.Payroll(team), Season + 1);
             Report.Settled.Add((p, team, wage));
         }
     }
