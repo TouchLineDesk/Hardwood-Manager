@@ -127,7 +127,7 @@ public class Run330LocationLeversUiTests
             vm.Navigate("Tactics"); Settle();
             var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
             Assert.All(t.LocationRows, r => Assert.True(r.Enabled));
-            Assert.All(t.PossessionRows, r => Assert.False(r.Enabled));
+            Assert.All(t.PossessionRows, r => Assert.True(r.Enabled));   // TX3 (run 331)
 
             var corner = t.LocationRows.Single(r => r.Name == "Corner 3");
             corner.Segments[4].PickCommand.Execute(null); Settle();

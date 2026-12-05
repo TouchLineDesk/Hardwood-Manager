@@ -12,6 +12,10 @@
     <EmbeddedResource Include="../../tools/Assets/fightsongs/*.song" LogicalName="Hardwood.FightSongs.%(Filename).song" />
   </ItemGroup>
   <ItemGroup>
+    <!-- TX3 (run 331): the tests pin that the engine's halftime and late-game copies keep the levers. -->
+    <InternalsVisibleTo Include="Hardwood.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
   </ItemGroup>
 </Project>
