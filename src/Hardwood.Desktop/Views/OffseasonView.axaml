@@ -460,7 +460,7 @@
             <TextBlock x:Name="StopFooter" Text="{Binding StopFooter}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
             <Button Grid.Column="1" Content="Back to contracts" Command="{Binding CloseSummerStopCommand}" MinHeight="40" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
             <Button x:Name="StopLeave" Grid.Column="2" Classes="primary" Content="{Binding StopLeaveText}" Command="{Binding LeaveSummerStopCommand}" IsEnabled="{Binding CanLeaveStop}" MinHeight="40" VerticalContentAlignment="Center"
-                    ToolTip.Tip="Locked until every open deal is decided" ToolTip.ShowOnDisabled="True"/>
+                    ToolTip.Tip="{Binding StopLeaveTip}" ToolTip.ShowOnDisabled="True"/>
           </Grid>
         </Border>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="24,0" MaxHeight="300">

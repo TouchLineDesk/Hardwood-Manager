@@ -47,8 +47,10 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private string _stopFooter = "";
     [ObservableProperty] private string _stopLeaveText = "Continue";
     [ObservableProperty] private bool _canLeaveStop;
-    /// <summary>Starters let go from the stop this summer (the "Starters leaving" tile).</summary>
-    private readonly HashSet<int> _startersLetGo = new();
+    /// <summary>The starters among the open deals when the stop opened (marks and the "Starters leaving" tile are read
+    /// against them, so letting one go doesn't promote a bench player to "starter" mid-list; review, PR #417).</summary>
+    private readonly HashSet<int> _stopStarters = new();
+    [ObservableProperty] private string _stopLeaveTip = "";
     private int _stopSeason = -1;
     private OffseasonPhase? _stopPhase;
 
@@ -56,7 +58,12 @@ public sealed partial class OffseasonViewModel
     public void OpenSummerStop()
     {
         var s = Session;
-        if (_stopSeason != s.League.Season) { _startersLetGo.Clear(); _stopSeason = s.League.Season; }
+        if (_stopSeason != s.League.Season || _stopPhase != s.Offseason?.Phase)
+        {
+            _stopStarters.Clear();
+            foreach (var p in s.SummerStopOpen.Where(s.IsMyStarter)) _stopStarters.Add(p.Id);
+        }
+        _stopSeason = s.League.Season;
         _stopPhase = s.Offseason?.Phase;
         BuildSummerStop();
         ShowSummerStop = true;
@@ -77,7 +84,7 @@ public sealed partial class OffseasonViewModel
             var blocked = s.ReSignAtAskBlocked(p);
             StopRows.Add(new SummerStopRow
             {
-                Player = p, Team = team, Starter = s.IsMyStarter(p),
+                Player = p, Team = team, Starter = _stopStarters.Contains(p.Id),
                 Line = $"{PosText.Of(p)} · {p.Age(s.Today)} · ability {p.CurrentAbility} · asks {M(d.Wage)} × {d.Years}",
                 CanReSign = blocked == null,
                 ReSignTip = blocked ?? $"Sign him on his ask: {M(d.Wage)} a year for {d.Years} year{(d.Years == 1 ? "" : "s")}",
@@ -94,12 +101,14 @@ public sealed partial class OffseasonViewModel
         int under = team.Roster.Count(p => !open.Contains(p));
         StopRosterText = $"{under} / {s.MyRosterMax}";
         StopRosterBrush = under >= s.MyRosterMin ? StopGood : StopWarn;
-        StopStartersText = _startersLetGo.Count.ToString();
-        StopStartersBrush = _startersLetGo.Count > 0 ? StopBad : StopGood;
+        int leaving = _stopStarters.Count(id => !team.Roster.Any(p => p.Id == id));   // let go here or from Contracts up
+        StopStartersText = leaving.ToString();
+        StopStartersBrush = leaving > 0 ? StopBad : StopGood;
         CanLeaveStop = open.Count == 0;
         StopFooter = open.Count > 0 ? "Decide every open deal to continue."
             : under < s.MyRosterMin ? $"You'll need {s.MyRosterMin - under} more in free agency." : "Ready.";
         StopLeaveText = Shell.ContinueText;
+        StopLeaveTip = open.Count > 0 ? "Locked until every open deal is decided" : "Every deal is decided: the summer moves on";
     }
 
     [RelayCommand]
@@ -112,7 +121,6 @@ public sealed partial class OffseasonViewModel
     [RelayCommand]
     private void StopLetGo(SummerStopRow row)
     {
-        if (row.Starter) _startersLetGo.Add(row.Player.Id);
         Session.ReleaseExpiring(row.Player);
         AfterStopDecision($"{row.Player.Name} leaves.");
     }

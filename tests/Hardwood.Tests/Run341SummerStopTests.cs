@@ -44,6 +44,10 @@ public class Run341SummerStopTests
         Assert.True(s.SummerStopDue);
         Assert.Equal(open.OrderByDescending(p => p.CurrentAbility).Select(p => p.Id), open.Select(p => p.Id));
 
+        // Review (PR #417): "Re-sign at ask" is open only where the summer's own renewal rule would sign him too.
+        foreach (var p in open.Where(p => s.ReSignAtAskBlocked(p) == null))
+            Assert.True(s.Offseason!.CanAfford(s.HumanTeam, s.PeekDemand(p).Wage, p), p.Name);
+
         // Re-sign at ask: signed on exactly what he asked.
         var keep = open.FirstOrDefault(p => s.ReSignAtAskBlocked(p) == null);
         Assert.NotNull(keep);

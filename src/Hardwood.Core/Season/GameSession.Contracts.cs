@@ -410,6 +410,10 @@ public sealed partial class GameSession
                 + (fill > 0 ? $", counting {Budgets.Money(fill)} for the minimum deals the roster still needs" : "") + "."
                 + (MyExpiring.Contains(p) ? " Free up wages first (sell or release someone), or let him go." : ""));
 
+        if (RenewalUnaffordable(p, wage))
+            return new TalkReply(false, false, demand,
+                $"The owner won't sanction it: the club's finances can't carry {p.Name} at {Budgets.Money(wage)} a year. Free up wages first (sell or release someone), or let him go.");
+
         var (opening, round) = _talks[p.Id];
         var reply = ContractTalks.Respond(p, opening, wage, years, ref round);
         _talks[p.Id] = (opening, round);
@@ -495,8 +499,14 @@ public sealed partial class GameSession
         if (!MyExpiring.Contains(p)) return "His deal isn't up.";
         if (CannotTalk(p) is { } why) return why;
         var d = PeekDemand(p);
-        return OwnerAllows(p, d.Wage) ? null : $"His ask ({Budgets.Money(d.Wage)}) is over what the owner allows. Negotiate, free up wages, or let him go.";
+        return OwnerAllows(p, d.Wage) && !RenewalUnaffordable(p, d.Wage) ? null
+            : $"His ask ({Budgets.Money(d.Wage)}) is over what the owner allows. Negotiate, free up wages, or let him go.";
     }
+
+    /// <summary>Run 341's review: an NBA renewal is also bound by the summer's own rule (<see cref="Offseason.CanAfford"/>),
+    /// which <see cref="Offseason.ReSign"/> applies; an offer it would refuse must not read as accepted.</summary>
+    private bool RenewalUnaffordable(Player p, long wage) =>
+        InNabl && MyExpiring.Contains(p) && Offseason is { } o && !o.CanAfford(HumanTeam, wage, p);
 
     /// <summary>H323: re-sign him on exactly what he asks (wage and years): an offer at his opening ask, which he accepts.</summary>
     public TalkReply ReSignAtAsk(Player p)
