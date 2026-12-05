@@ -211,7 +211,8 @@ public sealed partial class GameSession
                 : $"The {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) was played without you watching: your assistant ran the bench. ")
             + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "")
             + planNote
-            + (ClubGameToday ? "To coach a clash yourself, pick the nation for that game on the International page (Watch games on)."
+            + (ClubGameToday && CoachesNation(f) ? "You'd picked the nation for today: with Watch games on, you coach it yourself."
+                : ClubGameToday ? "To coach a clash yourself, pick the nation for that game on the International page (Watch games on)."
                 : "With Watch games on, you coach your nation's game yourself."), "World");
     }
 

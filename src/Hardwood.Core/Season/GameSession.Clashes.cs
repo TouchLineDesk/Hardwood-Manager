@@ -27,7 +27,7 @@ public sealed partial class GameSession
     /// <summary>N4: you chose to coach this national game on a day your club also plays.</summary>
     public bool CoachesNation(NationalFixture f) => NationalJobState.CoachNation.Contains(ClashId(f));
 
-    private (DateOnly Day, string Code, int Played, int Chosen, IReadOnlyList<NationalWindowGame> Games)? _windowGamesCache;
+    private (DateOnly Day, string Code, int Played, int Chosen, int Club, IReadOnlyList<NationalWindowGame> Games)? _windowGamesCache;
 
     /// <summary>
     /// N4: your nation's games still to play in its next qualifying window (the one running, or the next one on the calendar),
@@ -40,7 +40,8 @@ public sealed partial class GameSession
         {
             var job = NationalJobState;
             if (job.Code is not { } code) return Array.Empty<NationalWindowGame>();
-            if (_windowGamesCache is { } c && c.Day == Today && c.Code == code && c.Played == job.Games.Count && c.Chosen == job.CoachNation.Count)
+            int clubId = Employed ? HumanTeam.Id : int.MinValue; // review: a new club (or none) the same day re-reads the club's games
+            if (_windowGamesCache is { } c && c.Day == Today && c.Code == code && c.Played == job.Games.Count && c.Chosen == job.CoachNation.Count && c.Club == clubId)
                 return c.Games;
             var list = new List<NationalWindowGame>();
             var h = World.International;
@@ -65,7 +66,7 @@ public sealed partial class GameSession
                 }
                 break;
             }
-            _windowGamesCache = (Today, code, job.Games.Count, job.CoachNation.Count, list);
+            _windowGamesCache = (Today, code, job.Games.Count, job.CoachNation.Count, clubId, list);
             return list;
         }
     }
@@ -90,7 +91,7 @@ public sealed partial class GameSession
         job.CoachNation.Remove(id);
         if (nation) job.CoachNation.Add(id);
         _windowGamesCache = null;
-        string club = Employed ? HumanTeam.FullName : "the club";
+        string club = Employed ? HumanTeam.City : "the club"; // review: as the page's rows name it
         return nation
             ? $"{f.Day:MMM d}: you coach {job.Name} v {g.Opponent}; your assistant takes {club}."
             : $"{f.Day:MMM d}: you coach {club}; your assistant takes {job.Name}.";

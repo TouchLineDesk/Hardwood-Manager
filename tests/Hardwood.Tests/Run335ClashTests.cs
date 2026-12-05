@@ -51,7 +51,7 @@ public class Run335ClashTests
         var first = clashes[0]; var second = clashes[1];
         Assert.Contains("you coach France", s.ChooseClash(first.Fixture, nation: true));
         Assert.True(s.MyNationalClashes[0].CoachNation);
-        Assert.Contains("you coach San Antonio Spurs", s.ChooseClash(first.Fixture, nation: false));
+        Assert.Contains("you coach San Antonio;", s.ChooseClash(first.Fixture, nation: false));
         Assert.Empty(s.NationalJobState.CoachNation);
         s.ChooseClash(first.Fixture, nation: true);
 

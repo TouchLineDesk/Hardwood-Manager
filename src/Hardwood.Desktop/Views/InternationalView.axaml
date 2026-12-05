@@ -36,7 +36,7 @@
                 <DataTemplate x:DataType="vm:WindowGameRow">
                   <Grid ColumnDefinitions="86,30,*,Auto,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
                     <TextBlock Text="{Binding Day}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="1" Nation="{Binding Code}" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Column="1" Nation="{Binding Code}" Width="24" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding Opponent}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Opponent}"/>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Clash}">
                       <c:Icon Kind="CalendarDays" Width="13" Height="13" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
