@@ -52,6 +52,9 @@ public class Run342ProfileCardTests
         Assert.Equal("Now: Gold (118) · could reach: Diamond (160) · ability out of 200", AbilityBadge.TierTip("118", "160"));
         Assert.Equal("Now: Gold (95-110) · could reach: Gold (120) · ability out of 200", AbilityBadge.TierTip("95-110", "120"));   // a range is coloured by its high end, as the badge is
         Assert.Equal("", AbilityBadge.TierTip(null, null));
+        // The page's note stays, with the tiers under it (review, run 342).
+        Assert.Equal("As your scouts see them\nNow: Gold (118) · could reach: Diamond (160) · ability out of 200", AbilityBadge.TipFor("As your scouts see them", "118", "160"));
+        Assert.Null(AbilityBadge.TipFor(null, null, null));
     }
 
     [AvaloniaFact]

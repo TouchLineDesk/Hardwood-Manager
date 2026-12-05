@@ -55,7 +55,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         var cls = PlayerViewModel.ShownClass(s, p);
         string age = cls is { } c ? $"{c.Short} · age {p.Age(s.Today)}" : $"Age {p.Age(s.Today)}";
         string pos = p.PrimaryPosition + (p.SecondaryPosition is { } sp ? "/" + sp : "");
-        Sub = $"{pos} · {age} · {PlayerRow.FormatHeight(p.HeightCm)} · {(club != null ? CollegeRank.Prefix(club, club.FullName) : "Free agent")}";
+        Sub = $"{pos} · {age} · {PlayerRow.FormatHeight(p.HeightCm)} · {(club != null ? CollegeRank.Prefix(club, club.FullName) : IsFreeAgent(s, p) ? "Free agent" : "No club yet")}";
         Contract = ContractLine(s, p);
 
         Ca = Scouting.Ability(p, k).ToString();
@@ -122,18 +122,28 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
             return $"{PlayerViewModel.Money(c.Salary)} a year · " + (c.Years <= 0 ? "expiring" : $"{c.Years} season{(c.Years == 1 ? "" : "s")} left") + (c.TeamOption ? " · team option" : "");
         if (s.ClassYearOf(p) != null && s.World.College is { } cw)
             return cw.WalkOnIds.Contains(p.Id) ? "Walk-on" : "On scholarship";
-        return p.TeamId == null ? "No contract · free agent" : "No contract";
+        if (p.TeamId != null) return "No contract";
+        return IsFreeAgent(s, p) ? "No contract · free agent" : "Not with a club yet";
     }
 
-    /// <summary>This season's line once he has played, else last season's.</summary>
+    /// <summary>This season's line once he has played (the NBA's box scores, or college's and every other competition's
+    /// lines), else last season's NBA line where the save has one; otherwise "No games yet" (review, run 342: never claim he
+    /// didn't play last season when the save only keeps NBA seasons).</summary>
     private static CardFact LastSeason(GameSession s, Player p)
     {
         if (s.Stats.TryGetValue(p.Id, out var cur) && cur.Games > 0)
             return new("THIS SEASON", $"{cur.Ppg:0.0} pts · {cur.Rpg:0.0} reb", Text, $"{cur.Ppg:0.0} points, {cur.Rpg:0.0} rebounds, {cur.Apg:0.0} assists in {cur.Games} games");
+        int g = 0, pts = 0, reb = 0, ast = 0;
+        var sources = s.World.Playing.Select(c => c.Season.Stats).ToList();
+        if (s.World.College is { } cw) sources.Add(cw.Season.Stats);
+        foreach (var src in sources)
+            if (src.TryGetValue(p.Id, out var l)) { g += l.G; pts += l.Pts; reb += l.Reb; ast += l.Ast; }
+        if (g > 0)
+            return new("THIS SEASON", $"{(double)pts / g:0.0} pts · {(double)reb / g:0.0} reb", Text, $"{(double)pts / g:0.0} points, {(double)reb / g:0.0} rebounds, {(double)ast / g:0.0} assists in {g} games");
         var last = s.Save?.LoadStats(s.League.Season - 1).Where(x => x.PlayerId == p.Id && x.Games > 0).OrderByDescending(x => x.Games).FirstOrDefault();
         return last != null
             ? new("LAST SEASON", $"{last.Ppg:0.0} pts · {last.Rpg:0.0} reb", Text, $"{last.Ppg:0.0} points, {last.Rpg:0.0} rebounds, {last.Apg:0.0} assists in {last.Games} games")
-            : new("LAST SEASON", "No games", Muted, "He didn't play a game in the game world last season");
+            : new("THIS SEASON", "No games yet", Muted, "He hasn't played a game this season");
     }
 
     private static CardFact Personality(GameSession s, Player p, double k)
@@ -151,7 +161,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
 
     private static CardFact Morale(GameSession s, Player p)
     {
-        if (p.TeamId == null) return new("MORALE", "Free agent", Muted, "Morale counts once he is with a club");
+        if (p.TeamId == null) return new("MORALE", "No club", Muted, "Morale counts once he is with a club");
         var mood = Hardwood.Core.People.PeopleEngine.Mood(p.Morale);
         string ink = p.Morale < 35 ? Red : p.Morale < 50 ? Amber : Green;
         return new("MORALE", mood, ink, $"Morale {Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)} of 100");
@@ -177,6 +187,10 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
             : rank <= 9 ? new("FITS YOU?", "Rotation", Text, tip)
             : new("FITS YOU?", "Depth only", Muted, tip);
     }
+
+    /// <summary>A real free agent: one of the league's unsigned pros, not a high-school recruit or a draft prospect (review,
+    /// run 342: those have no club either, and aren't free agents).</summary>
+    private static bool IsFreeAgent(GameSession s, Player p) => p.TeamId == null && s.League.FreeAgents.Contains(p);
 
     private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 

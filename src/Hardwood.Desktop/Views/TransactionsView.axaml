@@ -68,7 +68,7 @@
                               <c:TeamLogo Team="{Binding Team}" Width="16" Height="16" ShowText="False" VerticalAlignment="Center" Margin="0,0,5,0"/>
                               <TextBlock Grid.Column="1" Text="{Binding ClubName}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ClubName}"/>
                             </Grid>
-                            <c:AbilityBadge Grid.Row="1" Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                            <c:AbilityBadge Grid.Row="1" Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                           </Grid>
                           <WrapPanel>
                             <Border Background="{Binding StanceBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasStance}" ToolTip.Tip="{Binding StanceTip}">
@@ -278,7 +278,7 @@
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

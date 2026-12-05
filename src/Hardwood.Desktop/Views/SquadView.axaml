@@ -142,7 +142,7 @@
 
       <DataGrid x:Name="MoodTable" IsVisible="{Binding ShowTable}" ItemsSource="{Binding Players}" SelectedItem="{Binding Selected}" IsReadOnly="True" RowHeight="NaN">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="152">
+          <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="160">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:MoodRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
             </DataGridTemplateColumn.CellTemplate>

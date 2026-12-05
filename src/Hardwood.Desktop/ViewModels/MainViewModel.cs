@@ -243,7 +243,12 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (Session == null) return;
         PlayerCard = new PlayerCardViewModel(this, player);
+        PlayerCardOpenedAt = DateTime.UtcNow;
     }
+
+    /// <summary>When the card last opened: the second press of a double-click on a name lands on the dimmed page, and must
+    /// not close the card it just opened (review, run 342).</summary>
+    public DateTime PlayerCardOpenedAt { get; private set; }
 
     public void ClosePlayerCard() => PlayerCard = null;
 

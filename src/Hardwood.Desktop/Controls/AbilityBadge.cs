@@ -84,19 +84,25 @@ public sealed class AbilityBadge : Control
         return string.Join(" · ", parts) + (parts.Count > 0 ? " · ability out of 200" : "");
     }
 
-    private string? _ownTip;
+    /// <summary>The page's own words for the badge's tooltip ("Current ability / potential as your scouts see them"); the
+    /// tier line goes under them (review, run 342: the badge owns its tooltip, so a page's text never hides the tiers).</summary>
+    public static readonly StyledProperty<string?> NoteProperty = AvaloniaProperty.Register<AbilityBadge, string?>(nameof(Note));
+    public string? Note { get => GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+
+    /// <summary>The tooltip: the page's note, then the tiers.</summary>
+    public static string? TipFor(string? note, string? ca, string? pa)
+    {
+        var tiers = TierTip(ca, pa);
+        if (string.IsNullOrEmpty(note)) return tiers.Length == 0 ? null : tiers;
+        return tiers.Length == 0 ? note : note + "\n" + tiers;
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != CaProperty && change.Property != PaProperty) return;
-        // A page that sets its own tooltip keeps it; otherwise the badge names its tiers.
-        var current = ToolTip.GetTip(this) as string;
-        if (current != null && current != _ownTip) return;
-        _ownTip = TierTip(Ca, Pa);
-        ToolTip.SetTip(this, string.IsNullOrEmpty(_ownTip) ? null : _ownTip);
+        if (change.Property == CaProperty || change.Property == PaProperty || change.Property == NoteProperty)
+            ToolTip.SetTip(this, TipFor(Note, Ca, Pa));
     }
-
     protected override Size MeasureOverride(Size availableSize)
     {
         if (string.IsNullOrEmpty(Ca) && string.IsNullOrEmpty(Pa)) return default;

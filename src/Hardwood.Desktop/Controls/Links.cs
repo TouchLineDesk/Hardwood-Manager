@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.VisualTree;
 using Hardwood.Core.Model;
 using Hardwood.Desktop.ViewModels;
 
@@ -100,6 +101,10 @@ public sealed class PlayerLink : Button
     protected override void OnClick()
     {
         base.OnClick();
+        // Review (run 342): a name in a table also picks its row, as a click on the row did before the name became a link,
+        // so a page's "Release selected", "Draft" or talks panel still follows the player you clicked.
+        if (this.FindAncestorOfType<DataGridRow>() is { } row && row.FindAncestorOfType<DataGrid>() is { } grid && row.DataContext != null)
+            grid.SelectedItem = row.DataContext;
         if (Player != null && TopLevel.GetTopLevel(this)?.DataContext is MainViewModel shell) shell.ShowPlayerCard(Player);
     }
 }

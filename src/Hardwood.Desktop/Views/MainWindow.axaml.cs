@@ -9,6 +9,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnCardKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         ApplyScale(UiScale.Current);
         UiScale.Changed += ApplyScale;
         // The top bar's buttons drop to a second row when they'd otherwise cover the team name (roadmap 1).
@@ -109,15 +110,17 @@ public partial class MainWindow : Window
     {
         if (e.Source is Avalonia.Visual v && (ReferenceEquals(v, PlayerCardHost) || PlayerCardHost.IsVisualAncestorOf(v)))
             return;
-        _vm?.ClosePlayerCard();
         e.Handled = true;
+        // The second press of a double-click on a name (a table row's "open his page") lands here; let it through.
+        if (_vm == null || (DateTime.UtcNow - _vm.PlayerCardOpenedAt).TotalMilliseconds < 500) return;
+        _vm.ClosePlayerCard();
     }
 
-    /// <summary>Run 342: Esc closes the profile card.</summary>
-    protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+    /// <summary>Run 342: Esc closes the profile card, before any page's own Esc (a tunnelling handler, so the live game's
+    /// drawer binding doesn't take it first).</summary>
+    private void OnCardKeys(object? sender, Avalonia.Input.KeyEventArgs e)
     {
-        if (e.Key == Avalonia.Input.Key.Escape && _vm?.HasPlayerCard == true) { _vm.ClosePlayerCard(); e.Handled = true; return; }
-        base.OnKeyDown(e);
+        if (e.Key == Avalonia.Input.Key.Escape && _vm?.HasPlayerCard == true) { _vm.ClosePlayerCard(); e.Handled = true; }
     }
 
     /// <summary>Closing the window saves the career first (D74 B, #635).</summary>

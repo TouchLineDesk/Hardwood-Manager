@@ -43,7 +43,7 @@
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding LastSeason}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="Last season, per game"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential: each number in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential: each number in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -125,7 +125,7 @@
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
                             <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="Current ability / potential as your scouts see him, each in the colour of its tier"/>
+                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
                         </Grid>
                         <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -288,7 +288,7 @@
                               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
                               <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
-                            <c:AbilityBadge Grid.Column="3" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="{Binding PaTip}"/>
+                            <c:AbilityBadge Grid.Column="3" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
                           </Grid>
                           <ItemsControl ItemsSource="{Binding Bars}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -405,7 +405,7 @@
                   <TextBlock x:Name="ProspectName" Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding BoardLine}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                 </StackPanel>
-                <c:AbilityBadge Grid.Column="2" Grid.ColumnSpan="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip.Tip="{Binding PaTip}"/>
+                <c:AbilityBadge Grid.Column="2" Grid.ColumnSpan="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
               </Grid>
               <ItemsControl ItemsSource="{Binding Bars}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
