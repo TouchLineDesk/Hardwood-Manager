@@ -897,6 +897,12 @@ public sealed partial class GameSession
         if (sacked) Fire();
     }
 
+    /// <summary>H372 (run 340): the continental competition ("EuroLeague") this club won this season, or null. Read at the
+    /// season review, after every competition's final has been played.</summary>
+    internal string? ContinentalTitleWon(int teamId) =>
+        World.Competitions.FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental
+            && c.Season.ChampionId == teamId && c.Season.Stage == Hardwood.Core.World.CompetitionSeason.Complete)?.Profile.Name;
+
     /// <summary>After the playoffs: the board reviews your season; computer-run clubs change coaches.</summary>
     private void SeasonEndCoaching()
     {
@@ -919,7 +925,8 @@ public sealed partial class GameSession
             {
                 (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
                     relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
-                    goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses));
+                    goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
+                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id));
                 // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
                 if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
                 Post(Boss(title), Boss(body), "Board");
@@ -2064,15 +2071,31 @@ public sealed partial class GameSession
         LastSaved = today; _lastSavedPhase = phase; // a loaded career was last saved on the day it loads to (D74 B)
         Schedule = schedule;
         Results.Clear(); foreach (var kv in results) Results[kv.Key] = kv.Value;
-        Standings = new Standings(League);
-        // N3a (run 326): a summer saved while your nation's tournament holds it (free agency closed) has last season's results
-        // with clubs that have since gone down; the table counts the clubs still in the league.
+        Standings = RestoredTable(League, results.Values);
         foreach (var r in results.OrderBy(kv => kv.Key).Select(kv => kv.Value))
-            if (Standings.Has(r.Home.Team) && Standings.Has(r.Away.Team)) Standings.Record(r);
+            Standings.Record(r);
         Stats = stats;
         Inbox.Clear(); Inbox.AddRange(inbox);
         _nextMessageId = nextMessageId;
         if (World.International.Coaching?.CallUpLines.Count > 0) RefreshInternationalMoods(); // N2 (run 334): today's call-up lines
+    }
+
+    /// <summary>
+    /// H413 (run 340): the table a load rebuilds from the saved results. Normally the league's clubs. But a summer saved while
+    /// your nation's tournament holds it (N3a: free agency closed, promotion and relegation already done) still has last
+    /// season's results, with clubs that have since gone down: in memory that table is still last season's (the promoted clubs
+    /// have no row yet), so the load rebuilds exactly that: the clubs that played, in the league's order, every result counted.
+    /// (Run 326 counted only games between clubs still in the league, so every club lost its games against the relegated.)
+    /// </summary>
+    internal static Standings RestoredTable(League league, IEnumerable<GameResult> results)
+    {
+        var played = new List<Team>(); var seen = new HashSet<int>();
+        foreach (var r in results)
+            foreach (var t in new[] { r.Home.Team, r.Away.Team })
+                if (seen.Add(t.Id)) played.Add(t);
+        var inLeague = league.Teams.Select(t => t.Id).ToHashSet();
+        if (played.All(t => inLeague.Contains(t.Id))) return new Standings(league);
+        return new Standings(league.Teams.Where(t => seen.Contains(t.Id)).Concat(played.Where(t => !inLeague.Contains(t.Id))));
     }
 
     internal void RestorePostseason(string stage, IEnumerable<(string, int, int, int, int, int)> rows)
