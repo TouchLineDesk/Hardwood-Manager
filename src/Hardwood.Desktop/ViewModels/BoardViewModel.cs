@@ -140,18 +140,37 @@ public sealed partial class BoardViewModel : PageViewModel
     /// line at 60-65: last season's weeks, without the review's drop. The chart now ends with today's value when it differs
     /// from the last weekly point, and the caption says which weeks it covers.
     /// </summary>
-    public static (double[] Values, string Caption) TrendFor(JobState job)
+    public static (double[] Values, string Caption) TrendFor(JobState job, DateOnly? today = null)
     {
         var h = job.History;
         if (h.Count == 0) return (Array.Empty<double>(), "");
         var values = h.Select(x => x.Confidence).ToList();
-        bool stepped = Math.Abs(h[^1].Confidence - Math.Round(job.Confidence, 1)) >= 0.5;
+        // H342 (run 332): out of season the weekly reviews stop, so a line that ended in April read as "ends early" on a May
+        // Board: past a week since the last review, today's number is always the last point, and the caption dates it.
+        bool late = today is { } d && d.DayNumber - h[^1].Date.DayNumber > 7;
+        bool stepped = late || Math.Abs(h[^1].Confidence - Math.Round(job.Confidence, 1)) >= 0.5;
         if (stepped) values.Add(Math.Round(job.Confidence, 1));
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         string caption = $"Weekly, {h[0].Date.ToString("MMM d, yyyy", inv)} to {h[^1].Date.ToString("MMM d, yyyy", inv)}"
-            + (stepped ? $"; the last point is today's {job.Confidence:0}." : ".");
+            + (late ? $"; the last point is today's {job.Confidence:0} ({today!.Value.ToString(today.Value.Year == h[^1].Date.Year ? "MMM d" : "MMM d, yyyy", inv)})." : stepped ? $"; the last point is today's {job.Confidence:0}." : ".");
         return (values.ToArray(), caption);
     }
+
+    /// <summary>H381 (run 332): the chart's y-range: the line's own range padded by 10, at least 30 wide, inside 0–100, so a
+    /// fall from 62 to 43 reads as a fall rather than a flat line on a 0–100 axis.</summary>
+    public static (double Min, double Max) AxisFor(IReadOnlyList<double> values)
+    {
+        if (values.Count == 0) return (0, 100);
+        double lo = Math.Max(0, values.Min() - 10), hi = Math.Min(100, values.Max() + 10);
+        if (hi - lo < 30)
+        {
+            double mid = (lo + hi) / 2;
+            lo = Math.Max(0, mid - 15); hi = Math.Min(100, lo + 30); lo = Math.Max(0, hi - 30);
+        }
+        return (lo, hi);
+    }
+    [ObservableProperty] private double _confidenceMinY;
+    [ObservableProperty] private double _confidenceMaxY = 100;
     [ObservableProperty] private bool _hasTrend;
     /// <summary>Roadmap 4, the assistant explains why: what's pushing confidence up or down this week, and where it's heading.</summary>
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _confidenceDrivers = new();
@@ -335,7 +354,8 @@ public sealed partial class BoardViewModel : PageViewModel
             RefreshProgram();
             RefreshAcademics();
             HasTrend = job.History.Count >= 2;
-            var (trend, caption) = TrendFor(job);
+            var (trend, caption) = TrendFor(job, s.Today);
+            (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);
             ConfidenceTrend = HasTrend ? new[] { new LineSeries { Name = s.InCollege ? "AD confidence" : "Board confidence", Values = trend, Color = ThemeService.Accent, Emphasis = true } } : null;
             ConfidenceTrendCaption = HasTrend ? caption : "";
         }
