@@ -323,6 +323,10 @@ public static class MatchupAssignments
         _ => false,
     };
 
+    /// <summary>The man at a defender's position in <paramref name="theirFive"/> (his primary position, else his second).</summary>
+    public static Player? Positional(Player defender, IReadOnlyList<Player> theirFive) =>
+        theirFive.FirstOrDefault(p => p.PrimaryPosition == defender.PrimaryPosition) ?? theirFive.FirstOrDefault(p => p.PrimaryPosition == defender.SecondaryPosition);
+
     /// <summary>The man across from an assigned defender: the first of <paramref name="theirFive"/> his assignment takes,
     /// preferring <paramref name="positional"/> (the man at his position) when it takes him; null for a Free safety, the head
     /// coach's choice, or when none of them fits.</summary>

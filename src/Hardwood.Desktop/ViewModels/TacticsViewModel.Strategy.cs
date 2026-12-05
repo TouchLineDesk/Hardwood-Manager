@@ -77,7 +77,7 @@ public sealed partial class AssignmentRow : ObservableObject
     {
         DefAssignment.FreeSafety => "Helps",
         null or DefAssignment.HeadCoach => Positional?.Name ?? "—",
-        { } a => MatchupAssignments.Guards(a, TheirFive, Positional)?.Name ?? (TheirFive.Count == 0 ? "—" : "No match"),
+        { } a => MatchupAssignments.Guards(a, TheirFive, MatchupAssignments.Positional(Player, TheirFive))?.Name ?? (TheirFive.Count == 0 ? "—" : "No match"),
     };
     public static IReadOnlyList<AssignmentChoice> Choices { get; } = Enum.GetValues<DefAssignment>().Select(a => new AssignmentChoice(a)).ToList();
     public IReadOnlyList<AssignmentChoice> Options => Choices;
@@ -193,6 +193,20 @@ public sealed partial class TacticsViewModel
             _loadingAssignments = false;
             rows.Add(row);
         }
+        // TX4 review: an assignment stays with the player off the five (it plays when he subs in), so a bench player who
+        // has one gets a row too (to see and clear it). (A departed player's id stays in the save, unread: it never takes
+        // the floor, so it plays nothing; the page doesn't write state when it opens.)
+        if (t.Assignments != null)
+        {
+            foreach (var p in Me.Roster.Where(p => t.AssignmentOf(p.Id) != DefAssignment.HeadCoach && five.All(f => f.Id != p.Id)))
+            {
+                var row = new AssignmentRow { Player = p, Owner = this, Pos = "BN", TheirFive = theirFive };
+                _loadingAssignments = true;
+                row.Selected = AssignmentRow.Choices.First(c => c.Value == t.AssignmentOf(p.Id));
+                _loadingAssignments = false;
+                rows.Add(row);
+            }
+        }
         AssignmentRows = rows;
         RefreshMeters();
         NotifyStrategy();
@@ -205,7 +219,7 @@ public sealed partial class TacticsViewModel
         var t = Tac;
         // With the assistant deciding, the meters read the scheme he'll play. TX4: and your starters' assignments.
         var scheme = ShownScheme;
-        var asg = AssignmentRows.Select(r => t.AssignmentOf(r.Player.Id)).ToList();
+        var asg = AssignmentRows.Take(5).Select(r => t.AssignmentOf(r.Player.Id)).ToList();   // the five who start; a bench row's plays when he's on
         Meters = DefenceProfile.All.Select(m =>
         {
             double v = DefenceProfile.Read(m, scheme, t.DefensiveAggression, College && t.FullCourtPress, asg);

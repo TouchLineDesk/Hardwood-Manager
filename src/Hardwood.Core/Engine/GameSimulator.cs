@@ -828,7 +828,7 @@ public sealed class GameSimulator
                     Play(PlayKind.Foul, def, fouler);
                     if (def.TeamFouls >= _rules.TeamFoulBonusThreshold)
                     {
-                        var shooter = PickShooter(off, wasTransition);
+                        var shooter = PickShooter(off, wasTransition, deny: false);   // TX4 review: a Shooter denies catches, not reach-ins
                         ShootBonus(off, def, shooter);
                         possessionLive = false; break;
                     }
@@ -911,7 +911,7 @@ public sealed class GameSimulator
             return n > 0 ? sum / n : 0;
         }
 
-        private Player PickShooter(Side off, bool transition)
+        private Player PickShooter(Side off, bool transition, bool deny = true)
         {
             double star = off.Tac.StarUsage / 50.0 * Tactics.SharpnessFactor(off.Tac.System); // 1.0 = neutral
             var weights = new double[5];
@@ -937,7 +937,7 @@ public sealed class GameSimulator
             }
             // TX4 (run 333): a Shooter-assigned defender on the floor denies the marked shooter some catches. None set = untouched.
             var dSide = Opp(off);
-            if (dSide.Tac.Assignments != null && dSide.OnCourt.Any(d => dSide.Tac.AssignmentOf(d.Id) == DefAssignment.Shooter)
+            if (deny && dSide.Tac.Assignments != null && dSide.OnCourt.Any(d => dSide.Tac.AssignmentOf(d.Id) == DefAssignment.Shooter)
                 && MatchupAssignments.MarkedShooter(off.OnCourt) is { } ms)
                 weights[Array.IndexOf(off.OnCourt, ms)] *= _cfg.ShooterDenial;
             return off.OnCourt[_rng.WeightedIndex(weights)];
@@ -1026,24 +1026,21 @@ public sealed class GameSimulator
             // TX4 (run 333): matchup assignments. The defender assigned to the shooter's kind of player takes him most of the
             // time. A team with none set (null) takes none of these branches, so its draws and results are what they were (#TX-a).
             var asg = def.Tac.Assignments;
-            Player? handler = null, marked = null;
             if (asg != null && shooter != null)
             {
                 var offFive = Opp(def).OnCourt;
-                handler = MatchupAssignments.Handler(offFive); marked = MatchupAssignments.MarkedShooter(offFive);
-                var takes = def.OnCourt.Where(p => MatchupAssignments.Takes(def.Tac.AssignmentOf(p.Id), shooter, handler, marked)).ToList();
+                // TX4 review: each assigned defender resolves to ONE man, by the rule the page's GUARDS column shows.
+                var takes = def.OnCourt.Where(p => MatchupAssignments.Guards(def.Tac.AssignmentOf(p.Id), offFive, MatchupAssignments.Positional(p, offFive)) == shooter).ToList();
                 if (takes.Count > 0 && _rng.Chance(_cfg.AssignedGuardShare)) return takes.Count == 1 ? takes[0] : _rng.Pick(takes);
             }
             // Nearest-position defender most of the time, otherwise anyone (help, switches; switching teams more often).
             if (shooter != null && _rng.Chance(def.Tac.Scheme == DefensiveScheme.SwitchEverything ? 0.6 : 0.7))
             {
                 var same = def.OnCourt.Where(p => p.PrimaryPosition == shooter.PrimaryPosition || p.SecondaryPosition == shooter.PrimaryPosition).ToList();
-                // TX4: a Free safety guards nobody, and a defender assigned elsewhere stays with his own man, while anyone else can.
-                if (asg != null && same.Count > 1)
-                {
-                    var free = same.Where(p => def.Tac.AssignmentOf(p.Id) is var a && (a == DefAssignment.HeadCoach || MatchupAssignments.Takes(a, shooter, handler, marked))).ToList();
-                    if (free.Count > 0) same = free;
-                }
+                // TX4: a Free safety guards nobody, and a defender assigned elsewhere stays with his own man, while anyone
+                // else can (none left: help, below).
+                if (asg != null)
+                    same = same.Where(p => def.Tac.AssignmentOf(p.Id) == DefAssignment.HeadCoach).ToList();
                 if (same.Count > 0) return _rng.Pick(same);
             }
             if (zone == ShotZone.Rim)

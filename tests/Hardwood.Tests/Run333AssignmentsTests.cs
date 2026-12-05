@@ -218,6 +218,19 @@ public class Run333AssignmentsUiTests
             Assert.Equal(DefAssignment.Shooter, back.HumanTeam.Tactic.AssignmentOf(row1.Player.Id));
             Assert.All(back.League.Teams.Where(x => x.Id != back.HumanTeam.Id), x => Assert.Null(x.Tactic.Assignments));
 
+            // Review: a bench player's assignment (it plays when he subs in) gets its own row, to see and clear it.
+            var bench = s.HumanTeam.Roster.First(p => t.AssignmentRows.All(r => r.Player.Id != p.Id));
+            s.HumanTeam.Tactic.SetAssignment(bench.Id, DefAssignment.Shooter);
+            t.Refresh(); Settle();
+            Assert.Equal(6, t.AssignmentRows.Count);
+            var benchRow = t.AssignmentRows[5];
+            Assert.Equal("BN", benchRow.Pos);
+            benchRow.Selected = AssignmentRow.Choices[0]; Settle();
+            Assert.Equal(DefAssignment.HeadCoach, s.HumanTeam.Tactic.AssignmentOf(bench.Id));
+            t.Refresh(); Settle();
+            Assert.Equal(5, t.AssignmentRows.Count);
+            row0 = t.AssignmentRows[4]; row1 = t.AssignmentRows[1];
+
             // Back to the head coach: none saved, and the meters return.
             row0.Selected = AssignmentRow.Choices[0]; row1.Selected = AssignmentRow.Choices[0]; Settle();
             Assert.Null(s.HumanTeam.Tactic.Assignments);
