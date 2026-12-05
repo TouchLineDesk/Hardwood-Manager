@@ -275,10 +275,34 @@ public sealed partial class MainViewModel : ViewModelBase
     private static bool TournamentSummer(int y) =>
         Core.International.FibaCalendar.IsWorldCupYear(y) || Core.International.FibaCalendar.IsOlympicYear(y) || Core.International.FibaCalendar.IsContinentalYear(y);
 
+    /// <summary>
+    /// Run 343 (Danny's Inbox rule, Dec 5): a message that asks you something holds the game until you answer it. Continue,
+    /// Sim week and Next game open the Inbox on the first question instead of moving on (the button reads "Answer N first").
+    /// </summary>
+    public bool HoldForQuestions()
+    {
+        if (Session == null || InLiveGame || IsBusy) return false;
+        var q = InboxRules.Questions(Session).FirstOrDefault();
+        if (q == null) return false;
+        OpenQuestion(q.MessageId);
+        return true;
+    }
+
+    /// <summary>Run 343: the Inbox, on the message that carries a question (Home's Needs you "Answer").</summary>
+    public void OpenQuestion(int messageId)
+    {
+        Navigate("Inbox");
+        if (CurrentPage is InboxViewModel inbox) inbox.ShowMessage(messageId);
+    }
+
+    /// <summary>Run 343: questions holding the game (0: none). The top bar's Sim week and Next game say so in their tooltips.</summary>
+    [ObservableProperty] private int _questionsWaiting;
+
     [RelayCommand]
     public async Task Continue()
     {
         if (Session == null || IsBusy) return;
+        if (HoldForQuestions()) return;
         IsBusy = true;
         try
         {
@@ -345,6 +369,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimToNextGame()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
+        if (HoldForQuestions()) return;
         IsBusy = true;
         try
         {
@@ -359,6 +384,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimWeek()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
+        if (HoldForQuestions()) return;
         IsBusy = true;
         try
         {
@@ -536,6 +562,9 @@ public sealed partial class MainViewModel : ViewModelBase
             } ?? "Continue"
             : InCollegeSpring ? SkipToSummerText
             : "Continue (1 day)";
+        // Run 343: a question holds the game (Danny's Inbox rule).
+        if (InboxRules.Waiting(s) is > 0 and var waiting) ContinueText = $"Answer {waiting} first";
+        QuestionsWaiting = InboxRules.Waiting(s);
         var next = s.NextMyGame;
         NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
             ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.Score}"

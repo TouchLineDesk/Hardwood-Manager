@@ -42,6 +42,90 @@ public sealed partial class InboxItem : ObservableObject
     public IRelayCommand? OpenSquadCommand { get; init; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTalkReply))] private string _talkReply = "";
     public bool HasTalkReply => !string.IsNullOrEmpty(TalkReply);
+
+    // ---- Run 343: the Inbox as drawn (Danny's mock-up): a coloured tag, an unread dot, a red/amber edge on questions.
+    public string Tag { get; init; } = "";
+    public Avalonia.Media.IBrush TagBg { get; init; } = Avalonia.Media.Brushes.Gray;
+    public Avalonia.Media.IBrush TagFg { get; init; } = Avalonia.Media.Brushes.White;
+    /// <summary>A question still waiting for your answer (it holds the game).</summary>
+    public bool IsQuestion { get; init; }
+    public bool Urgent { get; init; }
+    public bool Answered => Decision is { Open: false };
+    public string ReplyState => IsQuestion ? (Urgent ? " · needs your answer today" : " · needs your answer") : Answered ? " · answered" : "";
+    public string SubLine => Date + ReplyState;
+    public Avalonia.Media.IBrush Edge => IsQuestion ? (Urgent ? InboxBrushes.Red : InboxBrushes.Amber) : Avalonia.Media.Brushes.Transparent;
+    public Avalonia.Media.IBrush DotBrush => IsRead ? Avalonia.Media.Brushes.Transparent : InboxBrushes.Blue;
+    public Avalonia.Media.FontWeight TitleWeight => IsRead ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.ExtraBold;
+    partial void OnIsReadChanged(bool value) { OnPropertyChanged(nameof(DotBrush)); OnPropertyChanged(nameof(TitleWeight)); }
+    public string From { get; init; } = "";
+    public string DateFrom => From.Length > 0 ? $"{Message.Date:MMM d} · from {From}" : Message.Date.ToString("MMM d");
+    public string LinkText { get; init; } = "";
+    public bool HasLink => LinkText.Length > 0;
+    public IRelayCommand? LinkCommand { get; init; }
+    public bool CanDelete { get; init; }
+    /// <summary>The page's Delete (set when the list is built).</summary>
+    public IRelayCommand? DeleteCommand { get; set; }
+    /// <summary>The answers as drawn: each shows its consequence in green / amber / red and ticks green when picked.</summary>
+    public List<ChoiceButton> Choices { get; init; } = new();
+    public bool HasChoices => Choices.Count > 0;
+    public string ChoiceHead => Answered ? "ANSWERED" : Urgent ? "BEFORE YOUR NEXT GAME" : "YOUR ANSWER";
+    public Avalonia.Media.IBrush ChoiceBorder => Answered ? InboxBrushes.GreenBorder : Urgent ? InboxBrushes.RedBorder : InboxBrushes.AmberBorder;
+    /// <summary>A weekly results message drawn as tiles and rows (null for any other message).</summary>
+    public WeekView? Week { get; init; }
+    public bool IsWeek => Week != null;
+    public bool ShowBody => Week == null ? Body.Length > 0 : Week.Rest.Length > 0;
+    public string BodyShown => Week?.Rest ?? Body;
+}
+
+public static class InboxBrushes
+{
+    private static Avalonia.Media.IBrush B(string hex) => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(hex));
+    public static readonly Avalonia.Media.IBrush Red = B("#EF4444"), Amber = B("#F59E0B"), Blue = B("#60A5FA"), Gold = B("#C9A24A"),
+        GreenBorder = B("#3F8F5F"), RedBorder = B("#7A3030"), AmberBorder = B("#5A4520"), Good = B("#7FDCA0"), Bad = B("#F3A0A0"), Mixed = B("#F0C56A"),
+        PickedBg = B("#1E3A2A"), ChoiceBg = B("#171B23"), ChoiceLine = B("#2C3340"), Faded = B("#232935"), Win = B("#22C55E"), Loss = B("#EF4444"),
+        WinInk = B("#06210F"), White = B("#FFFFFF"), ChipOn = B("#C9A24A"), ChipOnInk = B("#14110A"), ChipOff = B("#1D222C"), ChipOffInk = B("#C8CDD6"),
+        ReplyBg = B("#2A2414"), ReplyInk = B("#F0C56A");
+}
+
+/// <summary>Run 343: one answer under a question.</summary>
+public sealed class ChoiceButton
+{
+    public required string Label { get; init; }
+    public required string Effect { get; init; }
+    public required Avalonia.Media.IBrush EffectBrush { get; init; }
+    public required Avalonia.Media.IBrush Bg { get; init; }
+    public required Avalonia.Media.IBrush Border { get; init; }
+    public required IRelayCommand Command { get; init; }
+}
+
+/// <summary>Run 343: a filter chip ("Needs reply · 2" in amber while questions wait).</summary>
+public sealed record InboxChip(string Name, string Label, Avalonia.Media.IBrush Bg, Avalonia.Media.IBrush Fg, Avalonia.Media.IBrush Border, IRelayCommand Pick);
+
+/// <summary>Run 343: the weekly results message as drawn: three tiles, a row a game, the knocks as chips.</summary>
+public sealed class WeekView
+{
+    public string WeekRecord { get; init; } = "";
+    public Avalonia.Media.IBrush WeekBrush { get; init; } = Avalonia.Media.Brushes.White;
+    public string SeasonRecord { get; init; } = "";
+    public string SeasonLabel { get; init; } = "SEASON";
+    public string TopScorer { get; init; } = "";
+    public List<WeekGame> Games { get; init; } = new();
+    public List<string> Knocks { get; init; } = new();
+    public bool HasKnocks => Knocks.Count > 0;
+    public string Rest { get; init; } = "";
+}
+
+public sealed class WeekGame
+{
+    public required string R { get; init; }
+    public required Avalonia.Media.IBrush RBg { get; init; }
+    public required Avalonia.Media.IBrush RFg { get; init; }
+    public required string Date { get; init; }
+    public required string Opp { get; init; }
+    public required string Score { get; init; }
+    public required string Star { get; init; }
+    public bool HasBox => Box != null;
+    public IRelayCommand? Box { get; init; }
 }
 
 /// <summary>One talk topic under a message about an unhappy player; a blocked one says why in its tooltip.</summary>
@@ -84,9 +168,24 @@ public sealed partial class InboxViewModel : PageViewModel
     public InboxViewModel(MainViewModel shell) : base(shell) { }
 
     /// <summary>Unread first, your club's business, or everything (critic review: action items were buried under news).</summary>
-    public List<string> Filters { get; } = new() { "All messages", "Unread", "Your club (board, squad, staff, medical)", "Games", "League and world" };
-    [ObservableProperty] private string _filter = "All messages";
+    /// <summary>Run 343 (as drawn): All, Needs reply, Squad, Medical, Results, Board, Scouting, League, World.</summary>
+    public List<string> Filters { get; } = InboxRules.Chips.ToList();
+    [ObservableProperty] private string _filter = "All";
     partial void OnFilterChanged(string value) => Refresh();
+    public ObservableCollection<InboxChip> Chips { get; } = new();
+    /// <summary>"2 messages need your answer before the game moves on." / "Nothing waiting on you. Read the rest whenever you like."</summary>
+    [ObservableProperty] private string _headline = "";
+    [ObservableProperty] private Avalonia.Media.IBrush _headlineBrush = Avalonia.Media.Brushes.Gray;
+    /// <summary>The gear's settings flyout.</summary>
+    [ObservableProperty] private bool _settingsOpen;
+    [RelayCommand] private void ToggleSettings() => SettingsOpen = !SettingsOpen;
+
+    /// <summary>Run 343: open the Inbox on one message (Home's "Answer", the held Continue).</summary>
+    public void ShowMessage(int messageId)
+    {
+        if (Items.All(i => i.Message.Id != messageId) && Filter != "All") Filter = "All";
+        Selected = Items.FirstOrDefault(i => i.Message.Id == messageId) ?? Selected;
+    }
 
     /// <summary>Mark all read is greyed out with nothing unread, and says so (bug hunt H6).</summary>
     [ObservableProperty] private bool _canMarkAllRead;
@@ -192,11 +291,9 @@ public sealed partial class InboxViewModel : PageViewModel
 
     private bool Shows(InboxMessage m) => Filter switch
     {
-        "Unread" => !m.Read,
-        "Your club (board, squad, staff, medical)" => m.Category is "Board" or "Squad" or "Staff" or "Medical" or "Injury" or "Roster" or "Transactions",
-        "Games" => m.Category == "Game",
-        "League and world" => m.Category is "League" or "World" or "Awards" or "Draft",
-        _ => true,
+        "All" => true,
+        "Needs reply" => InboxRules.IsQuestion(Session, m),
+        _ => InboxRules.Group(m) == Filter,
     };
 
     partial void OnSelectedChanged(InboxItem? value)
@@ -216,8 +313,8 @@ public sealed partial class InboxViewModel : PageViewModel
         var selectedId = Selected?.Message.Id;
         Team = Session.Employed ? Session.HumanTeam : null;
         Items.Clear();
-        foreach (var m in Session.Inbox.Where(Shows)) Items.Add(MakeItem(m));
-        Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault();
+        foreach (var m in Session.Inbox.Where(Shows)) { var it = MakeItem(m); it.DeleteCommand = DeleteSelectedCommand; Items.Add(it); }
+        Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault(i => i.IsQuestion) ?? Items.FirstOrDefault();   // run 343: a question first
         CanDeleteSelected = Selected != null && Session.CanDelete(Selected.Message);
         int read = Session.Inbox.Count(m => m.Read && Session.CanDelete(m));
         DeleteReadLabel = read > 0 ? $"Delete read ({read})" : "Delete read";
@@ -231,7 +328,20 @@ public sealed partial class InboxViewModel : PageViewModel
         MarkAllReadTip = unread > 0 ? $"Mark {Plural(unread, "unread message")} as read" : "Nothing unread";
         EmptyText = Items.Count > 0 ? ""
             : Session.Inbox.Count == 0 ? "No messages. News, results and questions from your staff and board arrive here as the days go by."
-            : $"No messages in \"{Filter}\". Pick \"All messages\" to see the other {Plural(Session.Inbox.Count, "message")}.";
+            : $"No messages in \"{Filter}\". Pick \"All\" to see the other {Plural(Session.Inbox.Count, "message")}.";
+        // Run 343: the chips and the one-line headline (as drawn).
+        int waiting = InboxRules.Waiting(Session);
+        bool urgent = InboxRules.Questions(Session).Any(d => InboxRules.DueToday(Session, d));
+        Headline = waiting > 0 ? $"{Plural(waiting, "message")} need{(waiting == 1 ? "s" : "")} your answer before the game moves on." : "Nothing waiting on you. Read the rest whenever you like.";
+        HeadlineBrush = waiting == 0 ? InboxBrushes.Good : urgent ? InboxBrushes.Bad : InboxBrushes.Mixed;
+        Chips.Clear();
+        foreach (var c in InboxRules.Chips)
+        {
+            bool on = Filter == c, reply = c == "Needs reply" && waiting > 0;
+            Chips.Add(new InboxChip(c, reply ? $"{c} · {waiting}" : c, on ? InboxBrushes.ChipOn : reply ? InboxBrushes.ReplyBg : InboxBrushes.ChipOff,
+                on ? InboxBrushes.ChipOnInk : reply ? InboxBrushes.ReplyInk : InboxBrushes.ChipOffInk, on ? InboxBrushes.ChipOn : reply ? InboxBrushes.AmberBorder : InboxBrushes.ChoiceLine,
+                new RelayCommand(() => Filter = c)));
+        }
         var s = Session;
         var rec = s.MyRecord;
         int rank = s.MyRank;
@@ -252,20 +362,122 @@ public sealed partial class InboxViewModel : PageViewModel
     {
         var d = Session.Media.ForMessage(m.Id);
         if (d == null || d.TeamId != Session.HumanTeam.Id)
-            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : new InboxItem { Message = m, IsRead = m.Read };
+            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : Plain(m);
         InboxItem? item = null;
-        var answers = d.Options.Select((o, i) => new DecisionButton
+        void Pick(int i)
         {
-            Label = o.Label, Hint = o.Hint,
-            Command = new RelayCommand(() =>
+            if (!d.Open) return;
+            item!.Outcome = Session.Answer(d.Id, i);
+            Session.SaveNow();
+            Shell.RefreshHeader();
+            Refresh();
+            Shell.Guide?.Refresh();
+        }
+        var answers = d.Options.Select((o, i) => new DecisionButton { Label = o.Label, Hint = o.Hint, Command = new RelayCommand(() => Pick(i), () => d.Open) }).ToList();
+        var choices = d.Options.Select((o, i) =>
+        {
+            bool picked = d.Chosen == i;
+            string tone = InboxRules.Tone(o.Hint);
+            return new ChoiceButton
             {
-                item!.Outcome = Session.Answer(d.Id, i);
-                Shell.RefreshHeader();
-                Refresh();
-            }, () => d.Open),
+                Label = picked ? "✓ " + o.Label : o.Label, Effect = o.Hint,
+                EffectBrush = tone == "good" ? InboxBrushes.Good : tone == "bad" ? InboxBrushes.Bad : InboxBrushes.Mixed,
+                Bg = picked ? InboxBrushes.PickedBg : InboxBrushes.ChoiceBg,
+                Border = picked ? InboxBrushes.GreenBorder : d.Open ? InboxBrushes.ChoiceLine : InboxBrushes.Faded,
+                Command = new RelayCommand(() => Pick(i), () => d.Open),
+            };
         }).ToList();
-        item = new InboxItem { Message = m, IsRead = m.Read, Decision = d, Answers = answers, Outcome = d.Outcome ?? "" };
+        var (tag, bg, fg) = InboxRules.Tag(m);
+        var (link, page) = InboxRules.Link(m);
+        item = new InboxItem
+        {
+            Message = m, IsRead = m.Read, Decision = d, Answers = answers, Outcome = d.Outcome ?? "", Choices = choices,
+            Tag = tag, TagBg = bg, TagFg = fg, IsQuestion = d.Open, Urgent = d.Open && InboxRules.DueToday(Session, d),
+            From = d.Kind == "press" ? "the press room" : "the locker room", CanDelete = Session.CanDelete(m),
+            LinkText = link, LinkCommand = page != null ? new RelayCommand(() => Shell.Navigate(page)) : null,
+            Week = GameSession.IsResultsTitle(m.Title) ? WeekOf(m) : null,
+        };
         return item;
+    }
+
+    /// <summary>Run 343: a message with no question (results, news, reports): tag, link and delete, as drawn.</summary>
+    private InboxItem Plain(InboxMessage m)
+    {
+        var (tag, bg, fg) = InboxRules.Tag(m);
+        var (link, page) = InboxRules.Link(m);
+        return new InboxItem
+        {
+            Message = m, IsRead = m.Read, Tag = tag, TagBg = bg, TagFg = fg, CanDelete = Session.CanDelete(m),
+            From = FromOf(m), LinkText = link, LinkCommand = page != null ? new RelayCommand(() => Shell.Navigate(page)) : null,
+            Week = GameSession.IsResultsTitle(m.Title) ? WeekOf(m) : null,
+        };
+    }
+
+    private string FromOf(InboxMessage m) => m.Category switch
+    {
+        "Game" or "Results" => "your assistant",
+        "Board" => Session.InCollege ? "the athletic director" : "the owner",
+        "Medical" or "Injury" => "the medical staff",
+        "Staff" => "your staff",
+        "World" or "International" => "around the world",
+        "League" or "Awards" or "News" => "the league",
+        "Recruiting" or "College" or "Scouting" or "Draft" => "your scouts",
+        _ => "",
+    };
+
+    /// <summary>
+    /// Run 343 (as drawn): the weekly results message as tiles (this week, the season, the top scorer), a row a game with
+    /// its box score, and the knocks as amber chips; what else the message carries (recruiting, the world) stays as text.
+    /// </summary>
+    private WeekView? WeekOf(InboxMessage m)
+    {
+        var s = Session;
+        int days = m.Title.StartsWith("Last two weeks") ? 14 : 7;
+        var games = s.MyGames().Where(g => g.Played && g.Date < m.Date && g.Date >= m.Date.AddDays(-days)).ToList();
+        if (games.Count == 0) return null;
+        int w = games.Count(g => g.Won), l = games.Count - w;
+        // "This week: 1-3 (10-7 in the league)": the season's record as the title gives it.
+        string season = "", seasonLabel = "SEASON";
+        int open = m.Title.IndexOf('('), close = m.Title.LastIndexOf(')');
+        if (open > 0 && close > open)
+        {
+            var inside = m.Title[(open + 1)..close];
+            int sp = inside.IndexOf(' ');
+            season = sp > 0 ? inside[..sp] : inside;
+            if (sp > 0) seasonLabel = inside[(sp + 1)..].ToUpperInvariant().Replace("IN THE ", "");
+            if (seasonLabel.Length > 18) seasonLabel = "SEASON";
+        }
+        var lines = games.Select(g => g.Result).OfType<Hardwood.Core.Engine.GameResult>()
+            .SelectMany(r => (r.Home.Team == s.HumanTeam ? r.Home : r.Away).Lines).GroupBy(x => x.Player)
+            .Select(x => (p: x.Key, pts: x.Sum(y => y.Points))).OrderByDescending(x => x.pts).FirstOrDefault();
+        var rows = games.Select(g =>
+        {
+            Hardwood.Core.Engine.PlayerLine? best = g.Result is { } r ? (r.Home.Team == s.HumanTeam ? r.Home : r.Away).Lines.OrderByDescending(x => x.Points).FirstOrDefault() : null;
+            var res = g.Result;
+            return new WeekGame
+            {
+                R = g.Won ? "W" : "L", RBg = g.Won ? InboxBrushes.Win : InboxBrushes.Loss, RFg = g.Won ? InboxBrushes.WinInk : InboxBrushes.White,
+                Date = g.Date.ToString("ddd MMM d"), Opp = $"{(g.Home ? "vs" : "at")} {g.Opponent.City}", Score = $"{g.Us}-{g.Them}",
+                Star = best != null ? $"{best.Player.Name} {best.Points} pts, {(best.Rebounds >= best.Assists ? $"{best.Rebounds} reb" : $"{best.Assists} ast")}" : "",
+                Box = res != null ? new RelayCommand(() => Shell.ShowBoxScore(res)) : null,
+            };
+        }).ToList();
+        // The message's own text after the game lines: knocks become chips, the rest (recruiting, the world) stays as text.
+        var knocks = new List<string>();
+        var rest = new List<string>();
+        foreach (var block in m.Body.Split("\n\n"))
+        {
+            if (block.StartsWith("Knocks")) knocks.AddRange(block.Split('\n').Skip(1).Select(x => x.TrimStart('•', ' ')).Where(x => x.Length > 0));
+            else if (block.StartsWith("Box scores are on")) continue;
+            else if (block.Split('\n').All(x => x.Contains("  W ") || x.Contains("  L ") || x.Trim().Length == 0)) continue;
+            else rest.Add(block);
+        }
+        return new WeekView
+        {
+            WeekRecord = $"{w}-{l}", WeekBrush = w > l ? InboxBrushes.Good : w < l ? InboxBrushes.Bad : InboxBrushes.White,
+            SeasonRecord = season, SeasonLabel = seasonLabel, TopScorer = lines.p != null ? $"{lines.p.Name} · {lines.pts}" : "-",
+            Games = rows, Knocks = knocks, Rest = string.Join("\n\n", rest),
+        };
     }
 
     /// <summary>
@@ -307,9 +519,10 @@ public sealed partial class InboxViewModel : PageViewModel
         string mood = $"Now: {Hardwood.Core.People.PeopleEngine.Mood(p.Morale).ToLower()} ({Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)}/100)"
                       + (worst.reason != null ? $" · biggest worry: {worst.reason.ToLower()}" : "")
                       + (p.TradeRequested && !s.InCollege ? " · wants a trade" : "");
+        var (tag, bg, fg) = InboxRules.Tag(m);
         return new InboxItem
         {
-            Message = m, IsRead = m.Read, Subject = p,
+            Message = m, IsRead = m.Read, Subject = p, Tag = tag, TagBg = bg, TagFg = fg, From = p.Name, CanDelete = s.CanDelete(m),
             TalkHeading = $"Talk to {p.Name}",
             TalkMood = mood,
             TalkNote = blocked ?? "One talk a week. Personality matters: professionals take criticism well, hot-heads don't, and a broken promise costs his trust.",
