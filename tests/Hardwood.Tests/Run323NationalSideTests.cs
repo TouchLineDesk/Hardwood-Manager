@@ -66,7 +66,8 @@ public class Run323NationalSideTests
         Assert.Equal(new[] { starters[0] }, saved.Captains);
 
         // Every national game builds its sides from these teams: yours carries the setup (as copies), no one else's does.
-        var teams = NationalTeams.For(s, s.Today);
+        // H383 (run 332): the plan was made on the window's twelve (the window is next), so the window's teams play it.
+        var teams = NationalTeams.For(s, s.Today, window: true);
         var mine = teams.Single(t => t.Nation.Code == job.Code);
         Assert.Same(saved, mine.Setup);
         var game = mine.Side(-1);

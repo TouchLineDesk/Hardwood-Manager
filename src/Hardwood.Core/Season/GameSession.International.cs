@@ -295,7 +295,7 @@ public sealed partial class GameSession
             }
             if (kept.Count > 0) lines.Add("Stayed with you: " + string.Join(", ", kept) + ".");
         }
-        lines.Add("The groups and the ranking are on the International page. NBA clubs keep their players through the windows.");
+        lines.Add("The groups and the ranking are on the International page. NBA clubs keep their players through the windows, unless a nation is short of twelve.");
         return string.Join("\n\n", lines);
     }
 

@@ -64,7 +64,7 @@ public class Run332PolishTests
         _out.WriteLine(story);
         Assert.DoesNotContain("with Victor Wembanyama", story);
         Assert.Contains("Stayed with you: Victor Wembanyama (France)", story);
-        Assert.Contains("NBA clubs keep their players through the windows.", story);
+        Assert.Contains("NBA clubs keep their players through the windows, unless a nation is short of twelve.", story);
         Assert.DoesNotContain("Club players stay with their clubs", story);
 
         var games = s.Inbox.Where(m => m.Title.StartsWith("France beat") || m.Title.StartsWith("France lost")).ToList();

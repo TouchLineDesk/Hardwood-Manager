@@ -152,7 +152,7 @@ public sealed partial class BoardViewModel : PageViewModel
         if (stepped) values.Add(Math.Round(job.Confidence, 1));
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         string caption = $"Weekly, {h[0].Date.ToString("MMM d, yyyy", inv)} to {h[^1].Date.ToString("MMM d, yyyy", inv)}"
-            + (late ? $"; the last point is today's {job.Confidence:0} ({today!.Value.ToString("MMM d", inv)})." : stepped ? $"; the last point is today's {job.Confidence:0}." : ".");
+            + (late ? $"; the last point is today's {job.Confidence:0} ({today!.Value.ToString(today.Value.Year == h[^1].Date.Year ? "MMM d" : "MMM d, yyyy", inv)})." : stepped ? $"; the last point is today's {job.Confidence:0}." : ".");
         return (values.ToArray(), caption);
     }
 

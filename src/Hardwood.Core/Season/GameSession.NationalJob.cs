@@ -310,8 +310,9 @@ public sealed partial class GameSession
         }
     }
 
-    /// <summary>H383 (run 332): the next game your nation plays is in a qualifying window (one comes before the next summer
-    /// tournament, and no summer tournament is being played), so NBA clubs keep their players (K42).</summary>
+    /// <summary>H383 (run 332): the next FIBA event on the calendar is a qualifying window (it comes before the next summer
+    /// tournament, and no summer tournament is being played), so NBA clubs keep their players (K42). Read from the calendar,
+    /// not your nation's entries: a nation out of the summer's tournament shows its full twelve from March to September.</summary>
     public bool NationalWindowAhead => !InSummerTournament
         && FibaCalendar.From(Today, 1).FirstOrDefault(e => e.Kind != FibaEventKind.U23 && e.End > Today)?.Kind == FibaEventKind.Window;
 
@@ -329,7 +330,7 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         if (job.Code is not { } code) return (null, Array.Empty<NationalPick>());
-        string key = code + "|" + string.Join(",", job.Picks) + "|" + InSummerTournament;
+        string key = code + "|" + string.Join(",", job.Picks) + "|" + InSummerTournament + "|" + (Employed ? HumanTeam.Id + ":" + HumanTeam.Roster.Count : "");
         if (_nationNowCache is { } c && c.Day == Today && c.Key == key) return (c.Team, c.Held);
         var full = MyNation;
         NationalTeam? team = full;
