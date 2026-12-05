@@ -21,6 +21,7 @@ namespace Hardwood.Tests;
 /// failing on the first problem.
 /// <para>Off by default (it takes a while): set HW_BUGFINDER to a folder for the report and screenshots;
 /// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, abroad, abroad-aba);
+/// HW_BUGFINDER_KEEP_NATION=1 never presses the International page's "Step down", so a national job reaches the summer;
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
 /// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
