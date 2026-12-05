@@ -51,6 +51,20 @@ public class Run334CallUpTests
         Assert.NotNull(w.ReplacedBy);
         Assert.Contains(w.ReplacedBy!.Value, prov); // a standby player, not a stranger
         Assert.DoesNotContain(hurt, fixedTwelve);
+
+        // Review: a short twelve is previewed from the standby players first, as the deadline will fill it.
+        var eleven = twelve.Skip(1).ToList();
+        var preview = NationalTeams.Chosen(pool, eleven, prov).Select(x => x.Player.Id).ToList();
+        Assert.Equal(NationalTeams.SquadSize, preview.Count);
+        Assert.All(preview, id => Assert.Contains(id, prov));
+
+        // Review: a save without a call-up writes no new keys.
+        var json = Hardwood.Core.Persistence.SaveFile.ToJson(new NationalCoaching { Code = "FRA", Name = "France" });
+        Assert.DoesNotContain("CallUp", json);
+        var withLines = new NationalCoaching { Code = "FRA" };
+        withLines.CallUpLines.Add(new CallUpLine(7, "Called up", 2, new DateOnly(2026, 11, 9), new DateOnly(2026, 12, 2)));
+        var back = Hardwood.Core.Persistence.SaveFile.FromJson<NationalCoaching>(Hardwood.Core.Persistence.SaveFile.ToJson(withLines))!;
+        Assert.Equal(withLines.CallUpLines, back.CallUpLines);
     }
 
     [Fact]

@@ -1890,6 +1890,7 @@ public sealed partial class GameSession
             Job.WarningLevel = 0;
         }
         // N3a (run 326): after a summer tournament walked day by day, the jump starts from the summer's own day.
+        FixSummerCallUpAtJump(); // N2 review (run 334): a summer twelve the walk never fixed is fixed before it's played
         var summerDay = NationalJobState.SummerHeldOn ?? Today;
         NationalJobState.SummerHeldOn = null;
         Today = CareerYearStart();

@@ -46,9 +46,14 @@ public sealed class NationalCoaching
     public string? SummerTitle { get; set; }
     public DateOnly? SummerNextDay { get; set; }
     /// <summary>N2 (run 334): the call-up for the event your nation plays next (provisional squad, twelve, deadline), or null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public NationalCallUp? CallUp { get; set; }
     /// <summary>N2: morale lines from call-ups and cuts, by player id (pruned once past).</summary>
-    public List<CallUpLine> CallUpLines { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore] public List<CallUpLine> CallUpLines { get; set; } = new();
+    /// <summary>N2 review: <see cref="CallUpLines"/> as saved (left out when empty, so a save without them is as before).</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("CallUpLines")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<CallUpLine>? CallUpLinesSaved { get => CallUpLines.Count == 0 ? null : CallUpLines; set => CallUpLines = value ?? new(); }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
@@ -58,6 +63,9 @@ public sealed class NationalCoaching
 
     /// <summary>N2 (run 334): the picks for a full build (a summer call-up's twelve, else your picks) or a window's build (a window
     /// call-up's twelve, else your picks). A window's call-up never changes the summer twelve, and the reverse.</summary>
+    public IReadOnlyCollection<int>? StandbyFor(bool window) =>
+        Code != null && CallUp is { Twelve.Count: > 0 } c && c.Summer != window ? c.Provisional : null;
+
     public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? OverridesFor(bool window) =>
         Code == null ? null
         : CallUp is { Twelve.Count: > 0 } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }

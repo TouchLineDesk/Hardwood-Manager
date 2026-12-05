@@ -64,7 +64,7 @@ public sealed partial class GameSession
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
         Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
-        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CallUp = null; _nationalSide = null;
+        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; EndCallUp(); _nationalSide = null;
         return true;
     }
 
@@ -253,7 +253,7 @@ public sealed partial class GameSession
             Post($"{job.Name} have sacked you after {rec.Short}",
                 $"{job.Name} went in seeded {Ordinal(seed)} of {rec.Teams.Count} and went {placing}. The federation has seen enough and has ended your time as head coach. "
                 + $"{repLine} (now {Coach.Reputation:0}/100). Your club job isn't affected; other nations may call next October.", "World");
-            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CallUp = null; _nationalSide = null;
+            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; EndCallUp(); _nationalSide = null;
         }
     }
 }

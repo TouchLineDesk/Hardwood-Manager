@@ -99,7 +99,12 @@ public sealed partial class GameSession
         c.Withdrawn = withdrawn;
         c.Cut = c.Provisional.Where(id => !twelve.Contains(id) && withdrawn.All(w => w.PlayerId != id)).ToList();
         c.Final = true;
-        if (c.Summer) job.Picks = twelve.ToList(); // the summer's twelve are your picks from now on
+        // The summer's twelve are your picks from now on, with a withdrawn pick kept in place of the man who stood in for him.
+        if (c.Summer)
+        {
+            var stand = withdrawn.Where(x => x.ReplacedBy != null).ToDictionary(x => x.ReplacedBy!.Value, x => x.PlayerId);
+            job.Picks = twelve.Select(id => stand.GetValueOrDefault(id, id)).ToList();
+        }
         var cutSet = c.Cut.ToHashSet();
         job.CallUpLines.RemoveAll(l => cutSet.Contains(l.PlayerId) && l.Effect > 0);
         foreach (var id in c.Cut)
@@ -123,7 +128,7 @@ public sealed partial class GameSession
         if (job.Code is not { } code || job.CallUp is { } existing && existing.Key == key) return;
         var pool = NationalTeams.For(this, Today).FirstOrDefault(t => t.Nation.Code == code)?.Pool;
         if (pool == null) return;
-        OpenCallUp(key, $"the {title}", summer: true, firstGame, firstGame, pool);
+        OpenCallUp(key, $"the {title}", summer: true, firstGame, CareerYearStart(), pool); // the summer's call-up lasts to the jump
     }
 
     /// <summary>N2: the summer tournament's deadline (your first game day): fix the twelve before the game.</summary>
@@ -146,6 +151,7 @@ public sealed partial class GameSession
         if (c.Provisional.Contains(playerId))
         {
             if (c.Twelve.Count >= NationalTeams.SquadSize) return "Your twelve is full: drop someone first.";
+            if (AnyPlayer(playerId) is { } who && !who.IsAvailable(Today)) return $"{who.Name} can't play now.";
             c.Twelve.Add(playerId); _nationalSideQuick = ""; return null;
         }
         if (c.Provisional.Count >= NationalCallUp.Max) return $"{NationalCallUp.Max} are called up: release a standby player first.";
@@ -178,6 +184,22 @@ public sealed partial class GameSession
         var prov = c.Provisional.ToHashSet();
         c.Twelve = NationalTeams.PickTwelve(team.Pool.Where(x => prov.Contains(x.Player.Id)).ToList()).Select(x => x.Player.Id).ToList();
         _nationalSideQuick = "";
+    }
+
+    /// <summary>N2 review: the job is over: the call-up goes, and so do its "called up" lifts.</summary>
+    private void EndCallUp()
+    {
+        var job = NationalJobState;
+        job.CallUp = null;
+        if (job.CallUpLines.RemoveAll(l => l.Effect > 0) > 0) RefreshInternationalMoods();
+    }
+
+    /// <summary>N2 review: fix a summer call-up the tournament never reached the deadline of (played at the jump).</summary>
+    private void FixSummerCallUpAtJump()
+    {
+        var job = NationalJobState;
+        if (job.Code is { } code && job.CallUp is { Summer: true, Final: false })
+            FixCallUp(NationalTeams.For(this, Today).FirstOrDefault(t => t.Nation.Code == code)?.Pool);
     }
 
     /// <summary>N2: a call-up's morale line for this player, active today, or null.</summary>

@@ -472,6 +472,25 @@ public sealed partial class InternationalViewModel : PageViewModel
                 Release = open && inSixteen && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
             });
         }
+        // N2 review (run 334): a called-up player who can't play now (hurt, gone) isn't in today's pool: list him so he can be
+        // dropped or sent home before the deadline.
+        var shown = rows.Select(x => x.Player.Id).ToHashSet();
+        foreach (var id in cu.Provisional.Concat(cu.Twelve).Distinct().Where(id => !shown.Contains(id)))
+        {
+            if (s.AnyPlayer(id) is not { } p) continue;
+            bool inTwelve = twelve.Contains(id);
+            Pool.Add(new NationPoolRow
+            {
+                Player = p, Club = null, Picked = inTwelve, Tag = inTwelve ? "12" : "16",
+                CallUpText = !open ? (inTwelve ? "In" : "Cut") : inTwelve ? "Drop" : "Pick",
+                CallUpTip = !open ? $"The twelve for {cu.Event} are named" : inTwelve ? "Out of the twelve (he stays on standby)" : "He can't play now",
+                CallUpEnabled = open && inTwelve,
+                Line = (p.OutShort(s.Today) is { Length: > 0 } why ? why : "Not available") + " · " + p.PrimaryPosition,
+                Ability = "–",
+                Toggle = new RelayCommand(() => { JobStatus = s.ToggleCallUpPick(id) ?? ""; Refresh(); }),
+                Release = open && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
+            });
+        }
         PoolNote = open
             ? $"{twelve.Count}/{NationalTeams.SquadSize} picked · {prov.Count}/{NationalCallUp.Max} called up · deadline {cu.Deadline:MMM d}"
             : $"Twelve named {cu.Deadline:MMM d}" + (cu.Withdrawn.Count > 0 ? $" · {cu.Withdrawn.Count} withdrawn" : "") + (cu.Cut.Count > 0 ? $" · {cu.Cut.Count} cut" : "");
