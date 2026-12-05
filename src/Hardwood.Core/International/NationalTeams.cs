@@ -176,6 +176,7 @@ public static class NationalTeams
         var picks = s.World.International.Coaching?.Overrides;
         var full = Mark(s, Build(WorldCup.Entries(s, day), day, picks));
         if (!window) return full;
+        picks = s.World.International.Coaching?.OverridesFor(window: true); // N2 (run 334): a window call-up's twelve
         // Review (run 216): a nation with fewer than twelve released players isn't dropped from the window (its games would
         // otherwise be played at full NBA strength): its NBA players are released to make up the twelve, best first.
         var released = Build(WorldCup.Entries(s, day, window: true), day, picks).ToDictionary(t => t.Nation.Code);

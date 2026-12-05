@@ -648,6 +648,7 @@ public sealed partial class GameSession
         ProgramRecordDay(); // W7 (run 251): your program's record chases
         PlayFibaWindows(); // I3 (run 210): the qualifying windows, by quick result on their own stream
         NationalJobDay(); // I6a (run 214): the national-team offers, on their own stream
+        NationalCallUpDay(); // N2 (run 334): the window's call-up, its deadline and the morale lines
         bool inSeason = Abroad ? Phase != SessionPhase.Offseason : Phase is SessionPhase.RegularSeason or SessionPhase.Postseason;
         if (inSeason && Today.DayOfWeek == DayOfWeek.Monday)
         {
@@ -1894,6 +1895,7 @@ public sealed partial class GameSession
         Today = CareerYearStart();
         RoadOverSummer(summerDay, Today); // run 197: the June camp and the July evaluation period
         PlayInternationalOverSummer(summerDay, Today); // run 209 (I2): the World Cup, on its own stream
+        if (NationalJobState.CallUp is { Summer: true }) { NationalJobState.CallUp = null; RefreshInternationalMoods(); } // N2: the summer's call-up is over
         // H185 (run 182): next season's goal is dated the day the season starts. The date stands still all summer, so it was
         // dated the day of the Season review ("Expectations for 2027-28" and the review both on May 8) and sorted above it.
         if (postGoal) PostExpectations();
@@ -2058,6 +2060,7 @@ public sealed partial class GameSession
         Stats = stats;
         Inbox.Clear(); Inbox.AddRange(inbox);
         _nextMessageId = nextMessageId;
+        if (World.International.Coaching?.CallUpLines.Count > 0) RefreshInternationalMoods(); // N2 (run 334): today's call-up lines
     }
 
     internal void RestorePostseason(string stage, IEnumerable<(string, int, int, int, int, int)> rows)

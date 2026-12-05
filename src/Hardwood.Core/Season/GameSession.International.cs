@@ -83,7 +83,14 @@ public sealed partial class GameSession
     {
         var h = World.International;
         bool any = h.WorldCups.Count + h.Olympics.Count + h.Continentals.Count + h.U23Cups.Count > 0;
-        foreach (var p in InternationalPeople().Values) p.International = any ? Callups.MoodFor(h, p) : null;
+        bool lines = NationalJobState.CallUpLines.Count > 0;
+        foreach (var p in InternationalPeople().Values)
+        {
+            var m = any ? Callups.MoodFor(h, p) : null;
+            // N2 (run 334): a call-up or a cut; a lift beats a snub, the bigger lift wins.
+            if (lines && CallUpMood(p) is { } c && (m == null || (c.Effect > 0 && (m.Effect < 0 || c.Effect > m.Effect)) || (c.Effect < 0 && m.Effect < 0 && c.Effect < m.Effect))) m = c;
+            p.International = m;
+        }
     }
 
     /// <summary>I5: the U23 Nations Cup (2030, 2034, …), played once at the summer's jump on its own stream. No ranking move.</summary>

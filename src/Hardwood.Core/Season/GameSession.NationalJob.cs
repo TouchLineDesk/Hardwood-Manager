@@ -64,7 +64,7 @@ public sealed partial class GameSession
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
         Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
-        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; _nationalSide = null;
+        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CallUp = null; _nationalSide = null;
         return true;
     }
 
@@ -73,6 +73,7 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         if (job.Code == null) return false;
+        if (job.CallUp != null) return ToggleCallUpPick(playerId) == null; // N2 (run 334): while a call-up is open, its twelve
         if (job.Picks.Remove(playerId)) return true;
         var team = MyNation;
         if (team == null || team.Pool.All(x => x.Player.Id != playerId)) return false;
@@ -89,6 +90,7 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         if (job.Code == null) return;
+        if (job.CallUp != null) { ResetCallUp(); return; }
         job.Picks.Clear();
         if (MyNation is { } team) job.Picks = team.Squad.Select(x => x.Player.Id).ToList();
     }
@@ -251,7 +253,7 @@ public sealed partial class GameSession
             Post($"{job.Name} have sacked you after {rec.Short}",
                 $"{job.Name} went in seeded {Ordinal(seed)} of {rec.Teams.Count} and went {placing}. The federation has seen enough and has ended your time as head coach. "
                 + $"{repLine} (now {Coach.Reputation:0}/100). Your club job isn't affected; other nations may call next October.", "World");
-            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; _nationalSide = null;
+            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CallUp = null; _nationalSide = null;
         }
     }
 }
@@ -280,7 +282,7 @@ public sealed partial class GameSession
             var job = NationalJobState;
             if (job.Code == null) { _nationalSide = null; _nationalSideKey = ""; return null; }
             // Building every nation is a world-wide pass: once a day, or when your picks change.
-            string quick = $"{job.Code}|{Today.DayNumber}|{string.Join(",", job.Picks)}";
+            string quick = $"{job.Code}|{Today.DayNumber}|{string.Join(",", job.Picks)}|{string.Join(",", job.CallUp?.Twelve ?? new())}";
             if (_nationalSide != null && _nationalSideQuick == quick) return _nationalSide;
             if (job.Code is not { } code || MyNation is not { } nation) { CommitNationalSide(); _nationalSide = null; _nationalSideKey = ""; return null; }
             _nationalSideQuick = quick;
@@ -330,7 +332,7 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         if (job.Code is not { } code) return (null, Array.Empty<NationalPick>());
-        string key = code + "|" + string.Join(",", job.Picks) + "|" + InSummerTournament + "|" + (Employed ? HumanTeam.Id + ":" + HumanTeam.Roster.Count : "");
+        string key = code + "|" + string.Join(",", job.Picks) + "|" + string.Join(",", job.CallUp?.Twelve ?? new()) + "|" + InSummerTournament + "|" + (Employed ? HumanTeam.Id + ":" + HumanTeam.Roster.Count : "");
         if (_nationNowCache is { } c && c.Day == Today && c.Key == key) return (c.Team, c.Held);
         var full = MyNation;
         NationalTeam? team = full;

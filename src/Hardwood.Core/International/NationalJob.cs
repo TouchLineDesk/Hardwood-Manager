@@ -45,13 +45,23 @@ public sealed class NationalCoaching
     /// <summary>N3a review: the tournament holding the summer and your next game day, for the top bar (no replay to read them).</summary>
     public string? SummerTitle { get; set; }
     public DateOnly? SummerNextDay { get; set; }
+    /// <summary>N2 (run 334): the call-up for the event your nation plays next (provisional squad, twelve, deadline), or null.</summary>
+    public NationalCallUp? CallUp { get; set; }
+    /// <summary>N2: morale lines from call-ups and cuts, by player id (pruned once past).</summary>
+    public List<CallUpLine> CallUpLines { get; set; } = new();
 
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? Overrides =>
-        Code != null && Picks.Count > 0 ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = Picks } : null;
+    public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? Overrides => OverridesFor(window: false);
+
+    /// <summary>N2 (run 334): the picks for a full build (a summer call-up's twelve, else your picks) or a window's build (a window
+    /// call-up's twelve, else your picks). A window's call-up never changes the summer twelve, and the reverse.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? OverridesFor(bool window) =>
+        Code == null ? null
+        : CallUp is { Twelve.Count: > 0 } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }
+        : Picks.Count > 0 ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = Picks } : null;
 }
 
 /// <summary>

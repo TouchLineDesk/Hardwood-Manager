@@ -274,20 +274,26 @@
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <c:Icon Kind="Users" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
-              <TextBlock Text="Pick your twelve" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding PoolTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
             </StackPanel>
             <TextBlock Text="{Binding PoolNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding Pool}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:NationPoolRow">
-                  <Grid ColumnDefinitions="24,*,48,Auto" Margin="0,3">
+                  <Grid ColumnDefinitions="24,*,30,40,Auto,Auto" Margin="0,3">
                     <c:TeamLogo Team="{Binding Club}" Width="18" Height="18" ShowText="False" IsVisible="{Binding HasClub}" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Margin="4,0,0,0">
                       <c:PlayerLink Player="{Binding Player}" FontWeight="{Binding Picked, Converter={x:Static c:Converters.BoldIf}}" HorizontalAlignment="Left"/>
                       <TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding Ability}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="Ability, as your scouts believe"/>
-                    <Button Grid.Column="3" Content="{Binding ButtonText}" Command="{Binding Toggle}" IsEnabled="{Binding ButtonEnabled}" ToolTip.Tip="{Binding ButtonTip}" MinWidth="58" VerticalAlignment="Center"/>
+                    <Border Grid.Column="2" IsVisible="{Binding HasTag}" CornerRadius="3" Padding="4,1" Background="{DynamicResource HwAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding TagTip}">
+                      <TextBlock Text="{Binding Tag}" FontSize="10.5" FontWeight="Bold" Foreground="White"/>
+                    </Border>
+                    <TextBlock Grid.Column="3" Text="{Binding Ability}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="Ability, as your scouts believe"/>
+                    <Button Grid.Column="4" Content="{Binding ButtonText}" Command="{Binding Toggle}" IsEnabled="{Binding ButtonEnabled}" ToolTip.Tip="{Binding ButtonTip}" MinWidth="58" VerticalAlignment="Center"/>
+                    <Button Grid.Column="5" Command="{Binding Release}" IsVisible="{Binding CanRelease}" ToolTip.Tip="Send him home (out of the sixteen)" Margin="4,0,0,0" Padding="6,4" VerticalAlignment="Center">
+                      <c:Icon Kind="X" Width="14" Height="14"/>
+                    </Button>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
