@@ -177,14 +177,16 @@ public class Run329TacticsStrategyUiTests
                 Assert.Equal(new[] { "Post", "Midrange", "Corner 3", "Above-the-break 3" }, t.LocationRows.Select(r => r.Name));
                 Assert.Equal(6, t.PossessionRows.Count);
                 Assert.Equal(5, t.Meters.Count);
-                Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => { Assert.Equal("Normal", r.Word); Assert.False(r.Enabled); });
+                Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => Assert.Equal("Normal", r.Word));
+                Assert.All(t.LocationRows, r => Assert.True(r.Enabled));   // TX2 (run 330): location plays
+                Assert.All(t.PossessionRows.Append(t.PickAndRollRow!), r => Assert.False(r.Enabled));
                 Assert.Equal(5, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeterWord" && b.IsEffectivelyVisible));
                 Assert.Equal(11, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "LeverWord" && b.IsEffectivelyVisible));
 
-                // Locked levers: pressing a segment changes nothing (their engine slices aren't in yet).
-                var seg = t.LocationRows[2].Segments[4];
+                // Locked levers: pressing a segment changes nothing (their engine slices aren't in yet; run 330 opened location).
+                var seg = t.PossessionRows[2].Segments[4];
                 seg.Row.Pick(seg.Step);
-                Assert.Equal(0, tac.Lever(LocationLever.Corner3));
+                Assert.Equal(0, tac.Lever(PossessionLever.PostUp));
                 Assert.Null(tac.Levers);
 
                 // The matchups: the five starters, with the man across from each when a game is scheduled.

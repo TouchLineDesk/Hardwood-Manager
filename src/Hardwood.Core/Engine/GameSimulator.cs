@@ -261,6 +261,7 @@ public sealed class GameSimulator
             var t = Adjusted ?? Team.Tactic;
             _clutch ??= new Tactic();
             _clutch.Roles = t.Roles; _clutch.StarStopperId = t.StarStopperId;
+            _clutch.Levers = t.Levers; _clutch.Assignments = t.Assignments;   // TX2 (#1495): a preset doesn't carry levers; the late-game copy keeps the base's
             preset.ApplyTo(_clutch);
             return _clutch;
         }
@@ -502,7 +503,8 @@ public sealed class GameSimulator
             if (t.Auto || !t.HalftimeAdjust || Interactive) return;
             if (Read(us, them, _rules.OneAndOne) is not var (sys, sch)) return;
             if (sys == t.System && sch == t.Scheme) return;
-            var adj = new Tactic { Auto = false, Roles = t.Roles, StarStopperId = t.StarStopperId, Presets = t.Presets, LateGamePreset = t.LateGamePreset };
+            var adj = new Tactic { Auto = false, Roles = t.Roles, StarStopperId = t.StarStopperId, Presets = t.Presets, LateGamePreset = t.LateGamePreset,
+                                   Levers = t.Levers, Assignments = t.Assignments };   // TX2: the levers play in the second half too
             TacticPreset.From(t, "halftime").ApplyTo(adj);
             adj.System = sys; adj.Scheme = sch;
             us.Adjusted = adj;
@@ -980,6 +982,7 @@ public sealed class GameSimulator
             var sysMix = Tactics.SystemZoneMix(off.Tac.System);
             var defMix = Tactics.SchemeZoneMix(_defense.Tac.Scheme);
             for (int i = 0; i < 5; i++) w[i] *= roleMix[i] * sysMix[i] * defMix[i];
+            TacticLevers.ApplyLocation(off.Tac.Levers, w);   // TX2 (run 330): the Location influence dials; Normal touches nothing
             return (ShotZone)_rng.WeightedIndex(w);
         }
 

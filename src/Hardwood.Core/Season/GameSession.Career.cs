@@ -280,6 +280,7 @@ public sealed partial class GameSession
         club.Coach = null;
         club.Training.SetIntensity(club.Training.Intensity);   // run 288 review: your practice week leaves with you (its lean, its hard days)
         club.Tactic.Auto = true;
+        club.Tactic.Levers = null; club.Tactic.Assignments = null;   // TX2 review (PR #405): the computer plays at Normal (#TX-a)
         club.DepthChart = null;
         club.CoachName = successor;
         // D81 (run 169 review): the computer runs the club you leave at standard prices: next season at once, this season too
