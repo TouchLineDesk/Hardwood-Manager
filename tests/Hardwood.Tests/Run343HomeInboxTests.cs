@@ -69,6 +69,11 @@ public class Run343HomeInboxTests
                 _out.WriteLine($"week: {week.Title} → {week.Week.WeekRecord}, {week.Week.SeasonLabel} {week.Week.SeasonRecord}, top {week.Week.TopScorer}");
             }
             Shots(window, "college-inbox");
+            // An empty filter selects nothing, and the reading pane is hidden (not a question's controls with no data).
+            s.Inbox.RemoveAll(m => !InboxRules.IsQuestion(s, m) && s.CanDelete(m));
+            inbox.Filter = "Medical"; inbox.Refresh(); Settle(window);
+            Assert.Null(inbox.Selected);
+            Assert.False(window.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "ReadingPane").IsEffectivelyVisible);
         });
     }
 

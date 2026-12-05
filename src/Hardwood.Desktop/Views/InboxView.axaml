@@ -81,7 +81,8 @@
 
       <!-- The reading pane -->
       <Border Grid.Column="1" Classes="panel" Padding="18">
-        <ScrollViewer>
+        <!-- Review (run 343's finder): with nothing selected the pane is empty, not a question's controls with no data. -->
+        <ScrollViewer IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel x:Name="ReadingPane" Spacing="12" DataContext="{Binding Selected}">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
               <Border Background="{Binding TagBg}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
