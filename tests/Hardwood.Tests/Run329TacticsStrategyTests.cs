@@ -180,7 +180,7 @@ public class Run329TacticsStrategyUiTests
                 Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => Assert.Equal("Normal", r.Word));
                 Assert.All(t.LocationRows, r => Assert.True(r.Enabled));   // TX2 (run 330): location plays
                 Assert.All(t.PossessionRows.Append(t.PickAndRollRow!), r => Assert.True(r.Enabled));   // TX3 (run 331): possession and P&R play
-                Assert.False(t.CanAssign);   // the matchup assignments stay locked until TX4
+                Assert.True(t.CanAssign);   // TX4 (run 333): the matchup assignments play
                 Assert.Equal(5, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeterWord" && b.IsEffectivelyVisible));
                 Assert.Equal(11, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "LeverWord" && b.IsEffectivelyVisible));
 

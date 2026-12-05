@@ -97,6 +97,21 @@ public sealed class EngineConfig
     public double DoubleStarUsage { get; set; } = 0.85; // H105 (run 113): 0.65 → 0.85, applied before the shot-share cap, so a capped star loses only a few shots; at 0.65 after the cap, Gilgeous-Alexander (doubled most nights) fell out of the top 10
     public double DoubleStarContest { get; set; } = 2.0;
     public double DoubleStarOpenLook { get; set; } = 1.2;
+    /// <summary>TX4 (run 333): matchup assignments. Off "head coach decides" only; a team with none set plays exactly as before.
+    /// The share of a shooter's shots taken on by the defender assigned to his kind of player (the rest: help and switches).</summary>
+    public double AssignedGuardShare { get; set; } = 0.85;
+    /// <summary>TX4: a Free safety caught on the ball away from the rim closes out late: this much less contest.</summary>
+    public double FreeSafetyCloseout { get; set; } = 1.5;
+    /// <summary>TX4: each Free safety on the floor adds this much to the rim contest (half on short twos).</summary>
+    public double FreeSafetyRimHelp { get; set; } = 0.6;
+    /// <summary>TX4: a Shooter-assigned defender on the marked shooter's three stays home: this much more contest.</summary>
+    public double ShooterStaysHome { get; set; } = 2.0;   // the double team's extra contest (A/B, run 333: 1.2 moved his 3P% under a point)
+    /// <summary>TX4: each Shooter-assigned defender on the floor helps less: this much off the rim contest (half on short twos).</summary>
+    public double ShooterRimHelp { get; set; } = 0.3;
+    /// <summary>TX4: the marked shooter's shot weight while a Shooter-assigned defender is on the floor (denied catches).</summary>
+    public double ShooterDenial { get; set; } = 0.85;
+    /// <summary>TX4: a Ball handler-assigned defender counts this many times in the turnover pressure average.</summary>
+    public double BallHandlerPressureWeight { get; set; } = 2.0;
     /// <summary>Fourth-quarter catch-up: shot logit for a side trailing by 7+ (and 70% of it off a side leading by 7+).</summary>
     public double CatchUpLogit { get; set; } = 0.40;
     /// <summary>H105: a star's shot weight is 1 + (CA - floor) / scale above the floor, at most +cap. Absolute, not

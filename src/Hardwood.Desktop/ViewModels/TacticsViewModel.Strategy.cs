@@ -60,21 +60,34 @@ public sealed record AssignmentChoice(DefAssignment Value)
     public override string ToString() => Label;
 }
 
-/// <summary>TX1: one Defensive matchup row: your starter, his assignment and the man across from him.</summary>
+/// <summary>TX1: one Defensive matchup row: your starter, his assignment and the man across from him (TX4: the man his
+/// assignment picks up, <see cref="MatchupAssignments.Guards"/>; "Helps" for a Free safety).</summary>
 public sealed partial class AssignmentRow : ObservableObject
 {
     public required Player Player { get; init; }
     public required TacticsViewModel Owner { get; init; }
     public string Pos { get; init; } = "";
     public string Defender => Player.Name;
-    public string Opponent { get; init; } = "—";
+    /// <summary>The man at his position on their board (the head coach's matchup).</summary>
+    public Player? Positional { get; init; }
+    /// <summary>Their probable five (empty with no game ahead).</summary>
+    public IReadOnlyList<Player> TheirFive { get; init; } = Array.Empty<Player>();
+    /// <summary>TX4: who he guards under his assignment.</summary>
+    public string Opponent => Selected?.Value switch
+    {
+        DefAssignment.FreeSafety => "Helps",
+        null or DefAssignment.HeadCoach => Positional?.Name ?? "—",
+        { } a => MatchupAssignments.Guards(a, TheirFive, Positional)?.Name ?? (TheirFive.Count == 0 ? "—" : "No match"),
+    };
     public static IReadOnlyList<AssignmentChoice> Choices { get; } = Enum.GetValues<DefAssignment>().Select(a => new AssignmentChoice(a)).ToList();
     public IReadOnlyList<AssignmentChoice> Options => Choices;
     /// <summary>The picker shows once assignments play (TX4); until then the row reads the assignment as a word.</summary>
     public bool CanAssign => Owner.CanAssign;
-    [ObservableProperty] private AssignmentChoice? _selected;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Opponent), nameof(Tip))]
+    private AssignmentChoice? _selected;
     partial void OnSelectedChanged(AssignmentChoice? value) { if (value != null) Owner.AssignmentChanged(this); }
-    public string Tip => Selected is { Value: DefAssignment.HeadCoach } or null ? $"{Player.Name}: not set, the head coach decides." : $"{Player.Name}: {Selected.Label.ToLower()}.";
+    public string Tip => $"{Player.Name}: {MatchupAssignments.Tip(Selected?.Value ?? DefAssignment.HeadCoach)}";
 }
 
 public sealed partial class TacticsViewModel
@@ -94,7 +107,7 @@ public sealed partial class TacticsViewModel
 
     /// <summary>The engine slices that make each group of levers play (TX2: location; TX3: possession and pick &amp; roll;
     /// TX4: assignments). Until then the controls show their saved value and are locked; nothing on screen promises a build.</summary>
-    public const bool LocationLive = true, PossessionLive = true, AssignmentsLive = false;   // TX2 (run 330): location plays; TX3 (run 331): possession and P&R play
+    public const bool LocationLive = true, PossessionLive = true, AssignmentsLive = true;   // TX2 (run 330): location plays; TX3 (run 331): possession and P&R play; TX4 (run 333): assignments play
 
     /// <summary>The top strip's switch: the assistant sets the system, scheme and star matchup before every game
     /// (<see cref="Tactic.AssistantPlans"/>; a computer coach's <see cref="Tactic.Auto"/> reads the same).</summary>
@@ -162,25 +175,26 @@ public sealed partial class TacticsViewModel
             Name = "Pick & roll usage", Tip = "How much you run the ball screen: more shots for your pick-and-roll handlers and rolling bigs, and more at the rim.", Step = t.PickAndRollStep,
             Enabled = PossessionLive && employed, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
         };
-        RefreshMeters();
 
         // Defensive matchups: your five starters as the diagram draws them, and the man across from each.
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
         var five = TacticSetups.StartingFive(Me, on);
         var board = next != null ? TacticSetups.Board(Me, next.Opponent, on).ToList() : new List<PositionMatchup>();
+        var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on) : (IReadOnlyList<Player>)Array.Empty<Player>();
         var rows = new List<AssignmentRow>();
         for (int i = 0; i < five.Count; i++)
         {
             var p = five[i];
             var m = board.FirstOrDefault(b => b.Ours?.Id == p.Id);
-            var row = new AssignmentRow { Player = p, Owner = this, Pos = m?.Position.ToString() ?? p.PrimaryPosition.ToString(), Opponent = m?.Theirs?.Name ?? "—" };
+            var row = new AssignmentRow { Player = p, Owner = this, Pos = m?.Position.ToString() ?? p.PrimaryPosition.ToString(), Positional = m?.Theirs, TheirFive = theirFive };
             _loadingAssignments = true;
             row.Selected = AssignmentRow.Choices.First(c => c.Value == t.AssignmentOf(p.Id));
             _loadingAssignments = false;
             rows.Add(row);
         }
         AssignmentRows = rows;
+        RefreshMeters();
         NotifyStrategy();
     }
 
@@ -189,11 +203,12 @@ public sealed partial class TacticsViewModel
     private void RefreshMeters()
     {
         var t = Tac;
-        // With the assistant deciding, the meters read the scheme he'll play.
+        // With the assistant deciding, the meters read the scheme he'll play. TX4: and your starters' assignments.
         var scheme = ShownScheme;
+        var asg = AssignmentRows.Select(r => t.AssignmentOf(r.Player.Id)).ToList();
         Meters = DefenceProfile.All.Select(m =>
         {
-            double v = DefenceProfile.Read(m, scheme, t.DefensiveAggression, College && t.FullCourtPress);
+            double v = DefenceProfile.Read(m, scheme, t.DefensiveAggression, College && t.FullCourtPress, asg);
             return new DefenceMeter(DefenceProfile.Name(m), v, DefenceProfile.Word(v), DefenceProfile.Tip(m), Accent);
         }).ToList();
         OnPropertyChanged(nameof(Meters));
@@ -202,7 +217,7 @@ public sealed partial class TacticsViewModel
     public void AssignmentChanged(AssignmentRow row)
     {
         if (_loadingAssignments || _loading || row.Selected == null || !CanAssign) return;
-        SetIfEmployed(() => Tac.SetAssignment(row.Player.Id, row.Selected.Value));
+        if (SetIfEmployed(() => Tac.SetAssignment(row.Player.Id, row.Selected.Value))) RefreshMeters();   // TX4: the meters read the assignments
     }
 
     private void NotifyStrategy()

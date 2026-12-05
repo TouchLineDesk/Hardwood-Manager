@@ -865,7 +865,9 @@ public sealed class GameSimulator
         private bool TryTurnover(Side off, Side def)
         {
             double security = off.OnCourt.Average(p => (p.Attributes[Attr.BallHandling] + p.Attributes[Attr.Decisions]) / 2.0);
-            double pressure = def.OnCourt.Average(p => (p.Attributes[Attr.Steal] + p.Attributes[Attr.PerimeterDefense]) / 2.0)
+            double pressure = (def.Tac.Assignments == null
+                                  ? def.OnCourt.Average(p => (p.Attributes[Attr.Steal] + p.Attributes[Attr.PerimeterDefense]) / 2.0)
+                                  : PressureWithAssignments(def.Tac, def.OnCourt, _cfg))
                               + (def.Tac.DefensiveAggression - 50) / 25.0;
             double p = _cfg.TurnoverBase - _cfg.TurnoverSkillBeta * (security - pressure)
                        + Tactics.TurnoverShift(off.Tac, def.Tac) + off.ChemTurnover;
@@ -893,6 +895,22 @@ public sealed class GameSimulator
             return true;
         }
 
+        /// <summary>TX4: the other side.</summary>
+        private Side Opp(Side s) => s == _home ? _away : _home;
+
+        /// <summary>TX4 (run 333): the ball pressure average with a Ball handler-assigned defender counted
+        /// <see cref="EngineConfig.BallHandlerPressureWeight"/> times: who you put on the ball matters.</summary>
+        internal static double PressureWithAssignments(Tactic tac, IReadOnlyList<Player> five, EngineConfig cfg)
+        {
+            double sum = 0, n = 0;
+            foreach (var p in five)
+            {
+                double w = tac.AssignmentOf(p.Id) == DefAssignment.BallHandler ? cfg.BallHandlerPressureWeight : 1;
+                sum += w * (p.Attributes[Attr.Steal] + p.Attributes[Attr.PerimeterDefense]) / 2.0; n += w;
+            }
+            return n > 0 ? sum / n : 0;
+        }
+
         private Player PickShooter(Side off, bool transition)
         {
             double star = off.Tac.StarUsage / 50.0 * Tactics.SharpnessFactor(off.Tac.System); // 1.0 = neutral
@@ -917,6 +935,11 @@ public sealed class GameSimulator
                 weights[i] *= Tactics.SystemUsage(off.Tac.System, p) * (0.75 + 0.25 * off.Energy[p]);
                 if (off.Tac.Levers is { } lv) weights[i] *= TacticLevers.Usage(lv, p);   // TX3 (run 331): play types lean the shots; Normal = 1
             }
+            // TX4 (run 333): a Shooter-assigned defender on the floor denies the marked shooter some catches. None set = untouched.
+            var dSide = Opp(off);
+            if (dSide.Tac.Assignments != null && dSide.OnCourt.Any(d => dSide.Tac.AssignmentOf(d.Id) == DefAssignment.Shooter)
+                && MatchupAssignments.MarkedShooter(off.OnCourt) is { } ms)
+                weights[Array.IndexOf(off.OnCourt, ms)] *= _cfg.ShooterDenial;
             return off.OnCourt[_rng.WeightedIndex(weights)];
         }
 
@@ -1000,21 +1023,61 @@ public sealed class GameSimulator
             // The star stopper takes the other team's best scorer.
             if (shooter != null && shooter == _offStar && def.Tac.StarStopperId is { } sid && def.OnCourt.FirstOrDefault(p => p.Id == sid) is { } stopper && _rng.Chance(0.85))
                 return stopper;
+            // TX4 (run 333): matchup assignments. The defender assigned to the shooter's kind of player takes him most of the
+            // time. A team with none set (null) takes none of these branches, so its draws and results are what they were (#TX-a).
+            var asg = def.Tac.Assignments;
+            Player? handler = null, marked = null;
+            if (asg != null && shooter != null)
+            {
+                var offFive = Opp(def).OnCourt;
+                handler = MatchupAssignments.Handler(offFive); marked = MatchupAssignments.MarkedShooter(offFive);
+                var takes = def.OnCourt.Where(p => MatchupAssignments.Takes(def.Tac.AssignmentOf(p.Id), shooter, handler, marked)).ToList();
+                if (takes.Count > 0 && _rng.Chance(_cfg.AssignedGuardShare)) return takes.Count == 1 ? takes[0] : _rng.Pick(takes);
+            }
             // Nearest-position defender most of the time, otherwise anyone (help, switches; switching teams more often).
             if (shooter != null && _rng.Chance(def.Tac.Scheme == DefensiveScheme.SwitchEverything ? 0.6 : 0.7))
             {
                 var same = def.OnCourt.Where(p => p.PrimaryPosition == shooter.PrimaryPosition || p.SecondaryPosition == shooter.PrimaryPosition).ToList();
+                // TX4: a Free safety guards nobody, and a defender assigned elsewhere stays with his own man, while anyone else can.
+                if (asg != null && same.Count > 1)
+                {
+                    var free = same.Where(p => def.Tac.AssignmentOf(p.Id) is var a && (a == DefAssignment.HeadCoach || MatchupAssignments.Takes(a, shooter, handler, marked))).ToList();
+                    if (free.Count > 0) same = free;
+                }
                 if (same.Count > 0) return _rng.Pick(same);
             }
             if (zone == ShotZone.Rim)
             {
-                var w = def.OnCourt.Select(p => (double)p.Attributes[Attr.InteriorDefense] + p.Attributes[Attr.Block]).ToArray();
+                // TX4: the Free safety is the one rotating to the rim; a Shooter stays home.
+                var w = def.OnCourt.Select(p => ((double)p.Attributes[Attr.InteriorDefense] + p.Attributes[Attr.Block])
+                    * (asg == null ? 1 : def.Tac.AssignmentOf(p.Id) switch { DefAssignment.FreeSafety => 1.5, DefAssignment.Shooter => 0.5, _ => 1 })).ToArray();
                 return def.OnCourt[_rng.WeightedIndex(w)];
             }
             return def.OnCourt[_rng.Next(5)];
         }
 
-        private double Contest(Side def, Player defender, ShotZone zone)
+        /// <summary>TX4 (run 333): the contest the assignments add. On the ball: a Free safety closes out late on jumpers; a
+        /// Shooter stays home on the marked shooter's threes. Help: each Free safety on the floor protects the rim (half on short
+        /// twos) and each Shooter helps less. 0 for a team with none set.</summary>
+        internal static double AssignmentContest(Tactic tac, IReadOnlyList<Player> defFive, Player defender, Player? shooter, Player? marked, ShotZone zone, EngineConfig cfg)
+        {
+            if (tac.Assignments == null) return 0;
+            double c = 0;
+            var mine = tac.AssignmentOf(defender.Id);
+            if (mine == DefAssignment.FreeSafety && zone != ShotZone.Rim) c -= cfg.FreeSafetyCloseout;
+            if (mine == DefAssignment.Shooter && zone.IsThree() && shooter != null && shooter == marked) c += cfg.ShooterStaysHome;
+            double help = zone == ShotZone.Rim ? 1 : zone == ShotZone.ShortMid ? 0.5 : 0;
+            if (help > 0)
+                foreach (var p in defFive)
+                {
+                    var a = tac.AssignmentOf(p.Id);
+                    if (a == DefAssignment.FreeSafety) c += cfg.FreeSafetyRimHelp * help;
+                    else if (a == DefAssignment.Shooter && p != defender) c -= cfg.ShooterRimHelp * help;
+                }
+            return c;
+        }
+
+        private double Contest(Side def, Player defender, ShotZone zone, Player? shooter = null)
         {
             var a = defender.Attributes;
             double individual = zone == ShotZone.Rim
@@ -1031,6 +1094,8 @@ public sealed class GameSimulator
             c += def.Team.Coach?.ContestBonus ?? 0; // the coach's defensive teaching
             // Tired defenders contest worse.
             c -= (1 - def.Energy[defender]) * 4.0;
+            if (def.Tac.Assignments != null)   // TX4 (run 333): on-ball and help effects of the assignments; none set = 0
+                c += AssignmentContest(def.Tac, def.OnCourt, defender, shooter, shooter == null ? null : MatchupAssignments.MarkedShooter(Opp(def).OnCourt), zone, _cfg);
             return c;
         }
 
@@ -1059,7 +1124,7 @@ public sealed class GameSimulator
             double foulRate = _cfg.ShootingFoulRateByZone[z] * (1 + (21 - defender.Attributes[Attr.Discipline]) / 20.0 * 0.5) * (def.Team.Coach?.FoulMultiplier ?? 1);
             bool fouled = _rng.Chance(foulRate);
 
-            double contest = Contest(def, defender, zone);
+            double contest = Contest(def, defender, zone, shooter);
             if (transition) contest -= 2.5; // open looks in transition
             // Doubling the star: he faces two defenders; whoever he finds is open.
             if (def.Tac.DoubleStar && _offStar != null && off.OnCourt.Contains(_offStar))
