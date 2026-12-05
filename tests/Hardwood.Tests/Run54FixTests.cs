@@ -113,7 +113,7 @@ public class Run54FixTests
 
             // Staying up in third place is the goal met, said as such.
             var up = Review(new Expectations { Survive = true, Goal = SeasonGoal.Develop, TargetWins = 33 }, SeasonGoal.PlayIn, 32, 50);
-            Assert.Contains("Goal: stay up. Result: stayed up", up);
+            Assert.Contains("Goal: stay up: newly promoted, avoid the relegation places. Result: stayed up", up);
             Assert.Contains("satisfied", up);
 
             // The result is what happened, not a goal's wording.

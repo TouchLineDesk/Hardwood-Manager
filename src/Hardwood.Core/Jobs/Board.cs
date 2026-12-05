@@ -249,9 +249,10 @@ public static class Board
         return ctx.Teams.OrderByDescending(Score).ThenBy(t => t.Id).ToList().IndexOf(team) + 1;
     }
 
-    /// <summary>A goal inside a sentence: only its first letter lowered, so "Reach the Final Four" reads "reach the Final Four" (H65).</summary>
     /// <summary>Run 339: a goal sentence with its first letter raised, for a label ("Win the Atlantic division and go straight back up").</summary>
     public static string Upper(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>A goal inside a sentence: only its first letter lowered, so "Reach the Final Four" reads "reach the Final Four" (H65).</summary>
 
     public static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
@@ -379,12 +380,12 @@ public static class Board
     /// A 3rd-place finish no longer turns "reach the final" into "win the title" overnight.
     /// </summary>
     public static Expectations NextExpectations(LeagueContext ctx, Team team, int season, Expectations? previous, string leagueKey, int level, int previousLevel,
-        bool promotionPlayoff = false, bool topLeagueDrops = true)
+        bool promotionPlayoff = false, bool topLeagueDrops = true, bool tier2Playoff = false)
     {
         var e = NextExpectationsCore(ctx, team, season, previous, leagueKey, level, previousLevel);
         // Run 339 (H343, Danny's #7): in the pyramid the owner of a club that just went down wants it back up, or near the top.
         // The Aces in the G League and Yonkers in tier 5 were set "make the playoffs (around 31 wins)" like anyone else.
-        if (JustRelegated(previous, team, leagueKey, level, previousLevel) && ctx.PyramidLevel is >= 2 and <= 5) BounceBack(e, ctx, team, topLeagueDrops);
+        if (JustRelegated(previous, team, leagueKey, level, previousLevel) && ctx.PyramidLevel is >= 2 and <= 5) BounceBack(e, ctx, team, tier2Playoff);
         // H205 (run 203): a new college coach (no previous season here) is asked for a deep run, not the title. North
         // Carolina's AD asked a first-year coach to win it all, then gave him a final warning after 23-11 and a bid.
         if (ctx.IsCollege && previous == null && e.Goal == SeasonGoal.Title) e.Goal = SeasonGoal.Finals;
@@ -424,14 +425,14 @@ public static class Board
     public const int BounceBackAmbition = 12;
 
     /// <summary>Run 339: the share of the season a bounce-back target asks for: promotion about 62% (a division winner's record in
-    /// the pyramid), a top finish about 55%.</summary>
-    public const double PromotionShare = 0.62, TopFinishShare = 0.55;
+    /// the pyramid; only when the squad projects first), a top finish half the games.</summary>
+    public const double PromotionShare = 0.62, TopFinishShare = 0.5;
 
     /// <summary>
     /// Run 339 (H343): the relegated club's goal for its first season in the tier below: promotion or a top finish (Danny's #7),
-    /// with the words for it. The protected rebuild season (<see cref="JobState.ProtectedSeason"/>) still keeps the sack away.
+    /// with the words for it. Only the division's best squad is asked for a promotion-level win target.
     /// </summary>
-    internal static void BounceBack(Expectations e, LeagueContext ctx, Team team, bool topLeagueDrops)
+    internal static void BounceBack(Expectations e, LeagueContext ctx, Team team, bool tier2Playoff)
     {
         e.Survive = false; e.SurviveNote = null;
         bool divisions = ctx.DivisionFormat;
@@ -441,11 +442,13 @@ public static class Board
         bool promotion = place == 1 || team.Owner.Ambition >= BounceBackAmbition;
         string where = divisions ? $"the {team.Division} division" : "the league";
         // Tier 2's division winners go up only through the promotion playoff against the top league's last (run 102).
-        bool playoff = ctx.PyramidLevel == 2 && topLeagueDrops;
+        bool playoff = ctx.PyramidLevel == 2 && tier2Playoff;
         if (promotion)
         {
             e.Goal = SeasonGoal.SecondRound;
-            e.TargetWins = Math.Max(e.TargetWins, (int)Math.Round(ctx.SeasonGames * PromotionShare));
+            // Review of PR #414: the full promotion target only for the division's best squad; an ambitious owner's promotion goal
+            // keeps the relegated club's capped target (the protected rebuild season comes once per job).
+            if (place == 1) e.TargetWins = Math.Max(e.TargetWins, (int)Math.Round(ctx.SeasonGames * PromotionShare));
             e.PromoteNote = playoff ? $"win {where}, then the promotion playoff, to go straight back up" : $"win {where} and go straight back up";
         }
         else
@@ -1138,7 +1141,7 @@ public static class Board
         // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
         bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
         if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
-        string goalText = e.Survive ? (e.SurviveNote is { } note ? $"stay up ({note})" : "stay up") : e.PromoteNote ?? LowerFirst(Describe(e.Goal, ctx));
+        string goalText = GoalText(e, ctx);
         string result = DescribeResult(achieved, ctx, relegated, wonDivision, madnessRound, up);
         if (e.Survive && !relegated) result = "stayed up, " + result;
         // CS2 (run 126): in college the target is the regular season's, and the line says so; the overall record (with the

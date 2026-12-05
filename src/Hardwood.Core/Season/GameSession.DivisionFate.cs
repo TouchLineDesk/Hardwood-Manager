@@ -8,7 +8,8 @@ public sealed partial class GameSession
     /// Run 339 (H405, danny-world-rules-dec5 #7): the day your lower-tier club's fate in its division is settled (up, down, or
     /// staying put), one Board message says so. Yonkers (tier 4) played its last game on Mar 13 and heard it was relegated only at
     /// the season review on May 10. Stateless: it fires on the day the fate turns from open to settled, counting the division's
-    /// games by their dates (<see cref="UsaPyramid.DivisionFate"/>), so a cleared inbox doesn't bring it back.
+    /// games by their dates (<see cref="UsaPyramid.DivisionFate"/>), so a cleared inbox doesn't bring it back. A coach hired on or
+    /// after the settle day isn't told (the season review tells him); a tie's tiebreak is told at the review.
     /// </summary>
     private void DivisionFateDay()
     {
@@ -33,7 +34,7 @@ public sealed partial class GameSession
         string record = $"{wins}-{losses}" + (left > 0 ? $" with {left} game{(left == 1 ? "" : "s")} left" : "");
         string here = c.Profile.Name;
         string? Name(string key) => World.Competitions.FirstOrDefault(x => x.Key == key)?.Profile.Name;
-        string above = c.Key switch { UsaPyramid.Tier2 => League.Name, UsaPyramid.Tier3 => Name(UsaPyramid.Tier2), UsaPyramid.Tier4 => Name(UsaPyramid.Tier3), _ => Name(UsaPyramid.Tier4) } ?? "the tier above";
+        string above = c.Key switch { UsaPyramid.Tier2 => "the " + Hardwood.Core.Names.Brand.Top, UsaPyramid.Tier3 => Name(UsaPyramid.Tier2), UsaPyramid.Tier4 => Name(UsaPyramid.Tier3), _ => Name(UsaPyramid.Tier4) } ?? "the tier above";
         string below = c.Key switch { UsaPyramid.Tier2 => Name(UsaPyramid.Tier3), UsaPyramid.Tier3 => Name(UsaPyramid.Tier4), _ => Name(UsaPyramid.Tier5) } ?? "the tier below";
         bool playoff = c.Key == UsaPyramid.Tier2 && TopLeagueDropsToTier2();
         switch (fate)
@@ -45,9 +46,8 @@ public sealed partial class GameSession
                 return ($"Promoted: up to {above}",
                     $"{record}: {HumanTeam.FullName} win the {div} division and go up to {above} at the end of the summer.");
             case UsaPyramid.Fate.Down:
-                string tie = left == 0 && RelegationTiebreak() is { } t ? " " + t : "";
                 return ($"Relegated: down to {below}",
-                    $"{record}: last in the {div} division, so {HumanTeam.FullName} go down to {below} at the end of the summer.{tie} The relegation clauses cut the contracts to the new league's scale. The season review follows when the season ends.");
+                    $"{record}: last in the {div} division, so {HumanTeam.FullName} go down to {below} at the end of the summer. The relegation clauses cut the contracts to the new league's scale. The season review follows when the season ends.");
             default:
                 bool safe = c.Key != UsaPyramid.Tier5;
                 return ($"Season settled: staying in {here}",
@@ -56,5 +56,5 @@ public sealed partial class GameSession
     }
 
     /// <summary>Run 339: the top league sends its last clubs to tier 2 through the promotion playoff (the world has a tier 2).</summary>
-    private bool TopLeagueDropsToTier2() => TopLeagueDrops() && Postseason.UsesDivisions(League);
+    private bool TopLeagueDropsToTier2() => UsaPyramid.PlaysPromotion(World, League);
 }

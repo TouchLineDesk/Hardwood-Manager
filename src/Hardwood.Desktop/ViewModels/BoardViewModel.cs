@@ -290,7 +290,7 @@ public sealed partial class BoardViewModel : PageViewModel
             // H169 (run 172): the bars say what they're out of, and each has the word its style uses.
             PatienceText = $"{o.Patience} of 20 · {o.PatienceWord}"; AmbitionText = $"{o.Ambition} of 20 · {o.AmbitionWord}";
             var e = job.Current;
-            Goal = e == null ? "" : $"{(e.Survive ? (e.SurviveNote is { } note ? $"Stay up: {note}" : "Stay up (newly promoted)") : e.PromoteNote is { } bounce ? Board.Upper(bounce) : Board.Describe(e.Goal, ctx))} · around {e.TargetWins} wins";
+            Goal = e == null ? "" : $"{Board.Upper(Board.GoalText(e, ctx))} · around {e.TargetWins} wins";
             bool over = s.Phase is Hardwood.Core.Season.SessionPhase.Postseason or Hardwood.Core.Season.SessionPhase.Offseason;
             if (s.MyLeagueGamesLeft) over = false;   // H318 (run 324): abroad, the NBA's calendar isn't your league's
             bool hiredAfter = HiredAfterSeason(s) && (over || rec.Games >= ctx.SeasonGames);

@@ -1887,7 +1887,8 @@ public sealed partial class GameSession
             {
                 if (Job.Current is { ScheduleShift: not 0 } drawn) { drawn.TargetWins -= drawn.ScheduleShift; drawn.ScheduleShift = 0; } // run 192 review
                 Job.Current = Jobs.Board.NextExpectations(ContextOf(HumanTeam), HumanTeam, League.Season, Job.Current,
-                    MyLeagueKey, MyLevel, Job.Current?.League is { Length: > 0 } was ? LevelOf(was) : 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops());
+                    MyLeagueKey, MyLevel, Job.Current?.League is { Length: > 0 } was ? LevelOf(was) : 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops(),
+                    tier2Playoff: UsaPyramid.PlaysPromotion(World, League));
                 // Run 192: the AD reads the non-conference plan drawn this summer (one win more for buy games, one fewer for power series).
                 if (InCollege && World.College is { } plan && plan.ScheduleTargetShift(HumanTeam.Id, League.Season) is var shift and not 0)
                 {

@@ -47,7 +47,7 @@ public class Run339RelegationTests
         Expectations Previous(Team t) => new() { TeamId = t.Id, League = "nabl", Goal = SeasonGoal.Playoffs, TargetWins = 41 };
 
         // The division's strongest squad: promotion, through the promotion playoff in tier 2.
-        var up = Board.NextExpectations(ctx, best, 2027, Previous(best), UsaPyramid.Tier2, 2, 1);
+        var up = Board.NextExpectations(ctx, best, 2027, Previous(best), UsaPyramid.Tier2, 2, 1, tier2Playoff: true);
         _out.WriteLine($"{best.FullName}: {Board.GoalText(up, ctx)} ({up.TargetWins})");
         Assert.True(up.PromotionGoal);
         Assert.False(up.Survive);
@@ -69,6 +69,12 @@ public class Run339RelegationTests
         other.Owner.Ambition = 15;
         var ambitious = Board.NextExpectations(ctx, other, 2027, Previous(other), UsaPyramid.Tier2, 2, 1);
         Assert.True(ambitious.PromotionGoal || ambitious.Survive);
+        // ...without the promotion-level target unless the squad projects first, and without the playoff words when tier 2 has none.
+        if (!ambitious.Survive)
+        {
+            Assert.True(ambitious.TargetWins <= 31, $"target {ambitious.TargetWins}");
+            Assert.Equal($"win the {other.Division} division and go straight back up", Board.GoalText(ambitious, ctx));
+        }
 
         // Tier 3 goes up on the division alone; the wording has no playoff.
         var ctx3 = Tier(world, UsaPyramid.Tier3);
