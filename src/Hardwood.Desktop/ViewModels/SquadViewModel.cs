@@ -104,7 +104,9 @@ public sealed partial class SquadViewModel : PageViewModel
     private void RefreshNation()
     {
         var side = Shell.ActiveTeam;
-        var picks = Session.MyNation?.Squad.ToDictionary(x => x.Player.Id) ?? new();
+        // H383 (run 332): the twelve shown is the one the next games call on (the window's, while a window is next).
+        var picks = (Session.MyNationNow ?? Session.MyNation)?.Squad.ToDictionary(x => x.Player.Id) ?? new();
+        var held = Session.MyNationHeld;
         var chart = side.DepthChart ?? RotationViewModel.Suggest(side); // review: the same suggestion the Rotation page shows
         NationRows.Clear();
         foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
@@ -127,7 +129,11 @@ public sealed partial class SquadViewModel : PageViewModel
         var next = Session.MyNationalNextGame;
         NationChips = new List<Hardwood.Desktop.Controls.Chip>
         {
-            new("Players", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "the federation's twelve", side.Roster.Count >= 12 ? "good" : "warn"),
+            held.Count > 0
+                ? new("Players", side.Roster.Count.ToString(), $"{held.Count} kept by NBA clubs", "warn",
+                    "The window's twelve: NBA clubs keep their players through the FIBA windows. Kept: "
+                    + string.Join(", ", held.Select(x => $"{x.Player.Name} ({x.Club?.Abbreviation})")) + ". They're back for the summer tournaments.")
+                : new("Players", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "the federation's twelve", side.Roster.Count >= 12 ? "good" : "warn"),
             new("Avg OVR", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.Overall).ToString("0.0"), "the twelve", ""),
             new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : ""),
             new("Next", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info"),

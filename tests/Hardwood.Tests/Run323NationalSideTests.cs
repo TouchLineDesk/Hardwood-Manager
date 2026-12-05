@@ -46,7 +46,9 @@ public class Run323NationalSideTests
         Assert.NotNull(side);
         Assert.Equal(job.Code, side.Abbreviation);
         Assert.Equal(NationalTeams.SquadSize, side.Roster.Count);
-        Assert.Equal(s.MyNation!.Squad.Select(x => x.Player.Id).OrderBy(i => i), side.Roster.Select(p => p.Id).OrderBy(i => i));
+        // H383 (run 332): with the November window next, the side is the window's twelve (Senegal's NBA player stays home).
+        Assert.Equal(s.MyNationNow!.Squad.Select(x => x.Player.Id).OrderBy(i => i), side.Roster.Select(p => p.Id).OrderBy(i => i));
+        Assert.All(s.MyNation!.Squad.Where(x => side.Roster.All(p => p.Id != x.Player.Id)), x => Assert.Contains(s.MyNationHeld, h => h.Player == x.Player));
         Assert.False(side.Tactic.Auto); // the assistant's set-up, as a new club's: what the page shows is what's played
         Assert.DoesNotContain(s.League.Teams, t => ReferenceEquals(t, side));
         Assert.Same(side, s.NationalSide); // kept, not rebuilt on every read

@@ -157,15 +157,38 @@ public sealed partial class GameSession
         if (live && !ClubGameToday)
         {
             _liveNational = f;
+            if (PlanNote(f.Home == NationalJobState.Code ? ht : at) is { Length: > 0 } note) // H383: say so before tip-off
+                Post($"{NationalJobState.Name}: today's twelve", note.TrimEnd(), "World");
             return _sim.StartLive(ht, at, WindowRules, seed);
         }
         var r = _sim.Simulate(ht, at, WindowRules, seed, keepLog: true);
-        RecordNational(f, r, live: false);
+        RecordNational(f, r, live: false, PlanNote(f.Home == NationalJobState.Code ? ht : at));
         return null;
     }
 
+    /// <summary>H383 (run 332): what of your saved plan today's twelve couldn't use ("" when it all held): a rotation whose
+    /// starters aren't all here is left to the engine, and a captain who isn't here doesn't lead.</summary>
+    private string PlanNote(Team side)
+    {
+        if (NationalJobState.Setup is not { } setup) return "";
+        var ids = side.Roster.Select(p => p.Id).ToHashSet();
+        var missing = new List<string>();
+        if (setup.Depth is { } d)
+            foreach (var id in d.Starters.Distinct().Where(id => !ids.Contains(id)))
+                if (AnyPlayer(id) is { } p) missing.Add(p.Name);
+        string note = "";
+        if (setup.Depth != null && side.DepthChart == null)
+            note = missing.Count > 0
+                ? $"Your rotation wasn't used: {string.Join(", ", missing)} {(missing.Count == 1 ? "wasn't" : "weren't")} in today's twelve, so the five were picked for you. "
+                : "Your rotation wasn't used (too few of its players were in today's twelve), so the five were picked for you. ";
+        int lost = setup.Captains.Count(c => !ids.Contains(c));
+        if (lost > 0 && setup.Captains.Count > 0)
+            note += lost == setup.Captains.Count ? "None of your captains played. " : $"{lost} of your captains didn't play. ";
+        return note;
+    }
+
     /// <summary>I6b: keep a national game's score for the window, and tell the coach.</summary>
-    private void RecordNational(NationalFixture f, GameResult r, bool live)
+    private void RecordNational(NationalFixture f, GameResult r, bool live, string planNote = "")
     {
         var job = NationalJobState;
         if (job.Code is not { } code) return;
@@ -180,6 +203,7 @@ public sealed partial class GameSession
             (ClubGameToday ? $"Your assistant took the {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) while you were with the club today. "
                 : $"The {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) was played without you watching: your assistant ran the bench. ")
             + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "")
+            + planNote
             + "With Watch games on, you coach your nation's game yourself on a day your club doesn't play.", "World");
     }
 
@@ -260,6 +284,8 @@ public sealed partial class GameSession
             if (_nationalSide != null && _nationalSideQuick == quick) return _nationalSide;
             if (job.Code is not { } code || MyNation is not { } nation) { CommitNationalSide(); _nationalSide = null; _nationalSideKey = ""; return null; }
             _nationalSideQuick = quick;
+            // H383 (run 332): while a qualifying window is next, the pages show the twelve the window can call on.
+            if (MyNationNow is { } now) nation = now;
             string key = code + "|" + string.Join(",", nation.Squad.Select(x => x.Player.Id));
             if (_nationalSide != null && _nationalSideKey == key) return _nationalSide;
             CommitNationalSide();
@@ -282,6 +308,40 @@ public sealed partial class GameSession
             _nationalSide = side; _nationalSideKey = key;
             return side;
         }
+    }
+
+    /// <summary>H383 (run 332): the next game your nation plays is in a qualifying window (one comes before the next summer
+    /// tournament, and no summer tournament is being played), so NBA clubs keep their players (K42).</summary>
+    public bool NationalWindowAhead => !InSummerTournament
+        && FibaCalendar.From(Today, 1).FirstOrDefault(e => e.Kind != FibaEventKind.U23 && e.End > Today)?.Kind == FibaEventKind.Window;
+
+    private (DateOnly Day, string Key, NationalTeam? Team, IReadOnlyList<NationalPick> Held)? _nationNowCache;
+
+    /// <summary>H383 (run 332): your nation as its next games will see it: the window's twelve (<see cref="NationalTeams.For"/>
+    /// with <c>window</c>) while <see cref="NationalWindowAhead"/>, otherwise <see cref="MyNation"/>. Worked out once a day.</summary>
+    public NationalTeam? MyNationNow => NationNow().Team;
+
+    /// <summary>H383: the players of your nation's full twelve their NBA clubs keep for the coming window (empty when no window
+    /// is next).</summary>
+    public IReadOnlyList<NationalPick> MyNationHeld => NationNow().Held;
+
+    private (NationalTeam? Team, IReadOnlyList<NationalPick> Held) NationNow()
+    {
+        var job = NationalJobState;
+        if (job.Code is not { } code) return (null, Array.Empty<NationalPick>());
+        string key = code + "|" + string.Join(",", job.Picks) + "|" + InSummerTournament;
+        if (_nationNowCache is { } c && c.Day == Today && c.Key == key) return (c.Team, c.Held);
+        var full = MyNation;
+        NationalTeam? team = full;
+        IReadOnlyList<NationalPick> held = Array.Empty<NationalPick>();
+        if (full != null && NationalWindowAhead && NationalTeams.For(this, Today, window: true).FirstOrDefault(t => t.Nation.Code == code) is { } w)
+        {
+            team = w;
+            var ids = w.Squad.Select(x => x.Player.Id).ToHashSet();
+            held = full.Squad.Where(x => !ids.Contains(x.Player.Id) && NationalTeams.HeldForWindows(this, x.Club)).ToList();
+        }
+        _nationNowCache = (Today, key, team, held);
+        return (team, held);
     }
 
     /// <summary>N1: the national side's id (below every club's and every one-game national side's).</summary>

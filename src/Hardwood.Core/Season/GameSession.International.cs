@@ -278,17 +278,24 @@ public sealed partial class GameSession
         if (Employed)
         {
             var mine = HumanTeam.Roster.Select(p => p.Id).ToHashSet();
-            var nations = ranked.Where(t => t.Squad.Any(x => mine.Contains(x.Player.Id))).ToList();
-            foreach (var t in nations)
+            // H384 (run 332): name only the players the window's twelves called on (NBA clubs keep theirs, K42).
+            var released = NationalTeams.For(this, Today, window: true).ToDictionary(t => t.Nation.Code);
+            var kept = new List<string>();
+            foreach (var t in ranked.Where(t => t.Squad.Any(x => mine.Contains(x.Player.Id))
+                || (released.TryGetValue(t.Nation.Code, out var rr) && rr.Squad.Any(x => mine.Contains(x.Player.Id)))))
             {
                 var gs = rec.Games.Where(g => g.Home == t.Nation.Code || g.Away == t.Nation.Code).ToList();
                 if (gs.Count == 0) continue;
-                lines.Add($"{t.Name} (with " + string.Join(", ", t.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => x.Player.Name)) + "): "
+                var went = released.TryGetValue(t.Nation.Code, out var r) ? r.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => x.Player).ToList() : new();
+                kept.AddRange(t.Squad.Where(x => mine.Contains(x.Player.Id) && !went.Contains(x.Player)).Select(x => $"{x.Player.Name} ({t.Name})"));
+                if (went.Count == 0) continue;
+                lines.Add($"{t.Name} (with " + string.Join(", ", went.Select(p => p.Name)) + "): "
                     + string.Join(", ", gs.Select(g => (g.Winner == t.Nation.Code ? "beat " : "lost to ") + Name(g.Home == t.Nation.Code ? g.Away : g.Home)
                         + $" {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}")) + $"; now No. {t.Rank}.");
             }
+            if (kept.Count > 0) lines.Add("Stayed with you: " + string.Join(", ", kept) + ".");
         }
-        lines.Add("The groups and the ranking are on the International page. Club players stay with their clubs through the window.");
+        lines.Add("The groups and the ranking are on the International page. NBA clubs keep their players through the windows.");
         return string.Join("\n\n", lines);
     }
 

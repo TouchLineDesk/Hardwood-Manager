@@ -244,6 +244,9 @@ public sealed partial class MainViewModel : ViewModelBase
     public void ShowBoxScore(Core.Engine.GameResult result)
     {
         InLiveGame = false;
+        // K69 (run 332): the game is over, so the assistant leaves its live mode whichever way the game was opened (a live
+        // page opened without the shell's flag never flipped it, and kept "This game against …" and the in-game empty text).
+        Guide?.LiveGame(false, UiScale.Current);
         Open(new BoxScoreViewModel(this, result));
     }
 
@@ -452,6 +455,9 @@ public sealed partial class MainViewModel : ViewModelBase
         NationTip = !HasNation ? "" : NationActive
             ? $"{s.NationalJobState.Name}: Squad, Tactics and Rotation show your national team. Press (or open any other page) to go back to {s.HumanTeam.Abbreviation}"
             : $"{s.NationalJobState.Name}: press to manage your national team (its squad, tactic and rotation)";
+        // H383 (run 332): who the window won't have.
+        if (HasNation && s.MyNationHeld is { Count: > 0 } held)
+            NationTip += $". Next window: {string.Join(", ", held.Select(x => x.Player.LastName))} kept by {(held.Count == 1 ? "his NBA club" : "their NBA clubs")}";
         // Bug hunt H15 (run 71): out of work, the top bar shows no club, record or next game.
         HeaderTeam = s.Employed ? s.HumanTeam : null;
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";
