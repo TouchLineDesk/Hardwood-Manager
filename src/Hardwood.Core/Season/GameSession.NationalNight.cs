@@ -1,0 +1,122 @@
+using Hardwood.Core.International;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// N5a (run 337, <c>claude/national-team-manager-plan.md</c>): a national game's night names its stakes, as K48 did for the
+/// cup. At the tip: the tournament's round and what it's worth ("Quarter-final: win and France play for a medal; lose and
+/// they go home"), or the qualifying group and the record so far. At the final horn: what the result meant ("France go
+/// through to the semi-finals; Spain go home", "France win gold"). Words only: reads the live game's fixture and the
+/// tournament as the replay left it, and draws nothing.
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>N5a: tonight's national game, as the tip and the horn tell it.</summary>
+    public sealed record NationalNight(string Tip, string Round, bool Knockout, string Key);
+
+    /// <summary>
+    /// N5a: the live national game's stakes before the tip, for your side <paramref name="usName"/> (null when no national
+    /// game is live). <paramref name="usName"/> is how the commentary names your nation.
+    /// </summary>
+    public NationalNight? LiveNationalNight(string usName)
+    {
+        if (_liveNational is not { } f || NationalJobState.Code is not { } code) return null;
+        if (_liveTournament is { } p)
+        {
+            string title = TitleShort(p.Title);
+            string round = f.Group;
+            string? stakes = round switch
+            {
+                Tournament.RoundOf16 => $"win for the quarter-finals; lose and {usName}'s tournament is over",
+                WorldCup.QuarterRound => $"win and {usName} play for a medal; lose and they go home",
+                WorldCup.SemiRound => $"win and {usName} play for gold; lose and they play for bronze",
+                WorldCup.BronzeRound => "bronze on the line",
+                WorldCup.FinalRound => "gold on the line",
+                _ => null,
+            };
+            if (stakes != null) return new NationalNight($"{title}, {round.ToLowerInvariant()}: {stakes}.", round, true, f.Key);
+            var rec = p.SoFar;
+            if (round == WorldCup.SecondRound)
+            {
+                int n = rec?.Games.Count(g => g.Round == round && (g.Home == code || g.Away == code)) ?? 0;
+                return new NationalNight($"{title}, second round, game {n + 1} of 2: the top two go to the quarter-finals.", round, false, f.Key);
+            }
+            if (rec?.Groups.FirstOrDefault(gr => gr.Contains(code)) is { } mine)
+            {
+                var (w, l, _) = WorldCup.Record(rec, code, g => g.Round == round);
+                int total = Math.Max(1, mine.Count - 1);
+                string through = f.Key.StartsWith("WC", StringComparison.Ordinal)
+                    ? "the top two go through to the second round"
+                    : $"{Math.Min(f.Key.StartsWith("OLY", StringComparison.Ordinal) ? 8 : Tournament.KnockoutFor(rec.Teams.Count), rec.Teams.Count)} of {rec.Teams.Count} go through to the knockouts";
+                string record = w + l == 0 ? $"{usName} open" : $"{usName} {w}-{l}";
+                return new NationalNight($"{title}, {round}, game {w + l + 1} of {total}: {record}; {through}.", round, false, f.Key);
+            }
+            return new NationalNight($"{title}, {round}.", round, false, f.Key);
+        }
+        // A qualifying window's game: the group and the record across the cycle so far.
+        var (qw, ql, target) = QualifyingRecord(f, code);
+        string so = qw + ql == 0 ? $"{usName}'s first qualifier" : $"{usName} {qw}-{ql} so far";
+        return new NationalNight($"{target} qualifiers, {f.Group}: {so}.", f.Group, false, f.Key);
+    }
+
+    /// <summary>
+    /// N5a: what the live national game's result meant, for the call at the final horn (null when none is live). The crown is
+    /// the winner's verb for a final ("win gold"), else null.
+    /// </summary>
+    public (string? Line, string? Crown) LiveNationalResult(bool homeWon, string homeName, string awayName)
+    {
+        if (_liveNational is not { } f || NationalJobState.Code is not { } code) return (null, null);
+        string wc = homeWon ? f.Home : f.Away;
+        string w = homeWon ? homeName : awayName, l = homeWon ? awayName : homeName;
+        string us = f.Home == code ? homeName : awayName;
+        bool weWon = wc == code;
+        if (_liveTournament is { } p)
+        {
+            switch (f.Group)
+            {
+                case Tournament.RoundOf16: return ($"{w} go through to the quarter-finals; {l} go home", null);
+                case WorldCup.QuarterRound: return ($"{w} go through to the semi-finals; {l} go home", null);
+                case WorldCup.SemiRound: return ($"{w} will play for gold; {l} play for bronze", null);
+                case WorldCup.BronzeRound: return ($"{w} take bronze; {l} finish fourth", null);
+                case WorldCup.FinalRound: return ($"{l} take silver", "win gold");
+            }
+            if (f.Group == WorldCup.SecondRound && p.SoFar is { } sr)
+            {
+                var (sw, sl, _) = WorldCup.Record(sr, code, g => g.Round == WorldCup.SecondRound);
+                if (weWon) sw++; else sl++;
+                return ($"{us} are {sw}-{sl} in the second round", null);
+            }
+            if (p.SoFar is { } rec && rec.Groups.Any(gr => gr.Contains(code)))
+            {
+                var (gw, gl, _) = WorldCup.Record(rec, code, g => g.Round == f.Group);
+                if (weWon) gw++; else gl++;
+                return ($"{us} are {gw}-{gl} in {f.Group}", null);
+            }
+            return (null, null);
+        }
+        var (qw, ql, target) = QualifyingRecord(f, code);
+        if (weWon) qw++; else ql++;
+        return ($"{us} are {qw}-{ql} in {f.Group} qualifying for the {target}", null);
+    }
+
+    /// <summary>N5a: your nation's qualifying record in this fixture's group, across the cycle's played windows and the
+    /// games of this window already kept, and what the cycle qualifies for ("2027 World Cup").</summary>
+    private (int W, int L, string Target) QualifyingRecord(NationalFixture f, string code)
+    {
+        var h = World.International;
+        var w = FibaCalendar.InYear(f.Day.Year).Concat(FibaCalendar.InYear(f.Day.Year - 1))
+            .FirstOrDefault(e => e.Kind == FibaEventKind.Window && Qualifying.KeyOf(e) == f.Key);
+        string target = w != null ? Qualifying.TargetOf(w) : h.Windows.LastOrDefault()?.Target ?? "World Cup";
+        int won = 0, lost = 0;
+        foreach (var g in h.Windows.Where(x => x.Target == target && x.Key != f.Key).SelectMany(x => x.Games)
+                     .Where(g => g.Round == f.Group && (g.Home == code || g.Away == code)))
+            if (g.Winner == code) won++; else lost++;
+        foreach (var g in NationalJobState.Games.Where(g => g.Key == f.Key && g.Group == f.Group && (g.Home == code || g.Away == code)))
+            if (g.Won(code)) won++; else lost++;
+        return (won, lost, target);
+    }
+
+    /// <summary>"World Cup 2027" from "FIBA Basketball World Cup 2027"; other titles as they are.</summary>
+    internal static string TitleShort(string title) =>
+        title.StartsWith("FIBA Basketball ", StringComparison.Ordinal) ? title["FIBA Basketball ".Length..] : title;
+}

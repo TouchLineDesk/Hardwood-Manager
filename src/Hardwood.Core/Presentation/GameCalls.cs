@@ -111,7 +111,7 @@ public sealed class GameCalls
     /// <param name="WinnerRank">Top 25 ranks at tip-off (null: unranked).</param>
     /// <param name="Rivalry">The rivalry's name, if the two are rivals.</param>
     public sealed record Occasion(string? Stage = null, string? NextStage = null, int WinnerSeed = 0, int LoserSeed = 0,
-        int? WinnerRank = null, int? LoserRank = null, string? Rivalry = null, string? Cup = null);
+        int? WinnerRank = null, int? LoserRank = null, string? Rivalry = null, string? Cup = null, string? Crown = null);
 
     /// <summary>K25 (run 174): the call at the final horn, then up to two lines of context (a comeback, overtime, a March
     /// result or an upset, a rivalry). Read from the plays only; the engine and its random stream are never touched.</summary>
@@ -145,7 +145,9 @@ public sealed class GameCalls
         int ots = plays.Count == 0 ? 0 : Math.Max(0, plays.Max(e => e.Period) - periods);
         var o = occasion ?? new Occasion();
         bool champion = o.Stage == "Championship";
-        string verb = champion ? "are national champions"
+        // N5a (run 337): a national final's winner "win gold".
+        string verb = o.Crown != null ? o.Crown
+            : champion ? "are national champions"
             : comeback ? "complete the comeback"
             : walkOff ? "steal it at the death"
             : heldOff ? "hold off the rally"
