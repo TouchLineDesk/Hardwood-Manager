@@ -248,8 +248,9 @@ public static class DefenceProfile
         Meter.Pressure => "Pressure", Meter.Help => "Help defence", Meter.Switching => "Switching", Meter.Paint => "Paint protection", _ => "3-point risk",
     };
 
-    /// <summary>0–100 for one meter.</summary>
-    public static double Read(Meter m, DefensiveScheme s, double aggression, bool press = false)
+    /// <summary>0–100 for one meter. TX4: <paramref name="assignments"/> (the starters' assignments) shift it
+    /// (<see cref="MatchupAssignments.MeterShift"/>); none = the scheme and aggression alone.</summary>
+    public static double Read(Meter m, DefensiveScheme s, double aggression, bool press = false, IEnumerable<DefAssignment>? assignments = null)
     {
         var mix = Tactics.SchemeZoneMix(s);
         double v = m switch
@@ -270,6 +271,7 @@ public static class DefenceProfile
                  - (Tactics.SchemeContest(s, ShotZone.CornerThree) + Tactics.SchemeContest(s, ShotZone.AboveBreakThree)) / 2 * 25
                  + (aggression - 50) * 0.2,
         };
+        if (assignments != null) v += MatchupAssignments.MeterShift(m, assignments);
         return Math.Clamp(v, 0, 100);
     }
 
@@ -288,6 +290,84 @@ public static class DefenceProfile
     public static string AssignmentName(DefAssignment a) => a switch
     {
         DefAssignment.PostPlayer => "Post player", DefAssignment.PerimeterPlayer => "Perimeter player", DefAssignment.BallHandler => "Ball handler",
-        DefAssignment.Shooter => "Shooter", DefAssignment.FreeSafety => "Free safety", _ => "Head coach decides",
+        DefAssignment.Shooter => "Shooter", DefAssignment.FreeSafety => "Free safety", _ => "Not set",   // TX4: "Head coach decides" was cut in the picker at 1280; the tooltip says it
+    };
+}
+
+/// <summary>
+/// TX4 (run 333, `claude/team-overview-tactics-design.md`): what each matchup assignment means on the floor. One owner for
+/// the engine (who guards a shooter, who helps) and the Tactics page (the GUARDS column), so the two can't disagree.
+/// <list type="bullet">
+/// <item>Ball handler: the opponent's best ball handler on the floor.</item>
+/// <item>Shooter: their best three-point shooter on the floor ("the marked shooter").</item>
+/// <item>Post player: their power forwards and centres.</item>
+/// <item>Perimeter player: their guards and small forwards.</item>
+/// <item>Free safety: nobody; he helps.</item>
+/// </list>
+/// </summary>
+public static class MatchupAssignments
+{
+    /// <summary>The man with the best ball handling (first on ties).</summary>
+    public static Player? Handler(IEnumerable<Player> five) => five.MaxBy(p => p.Attributes[Attr.BallHandling]);
+
+    /// <summary>The man with the best three-point shooting (first on ties).</summary>
+    public static Player? MarkedShooter(IEnumerable<Player> five) => five.MaxBy(p => p.Attributes[Attr.ThreePoint]);
+
+    /// <summary>Whether a defender with assignment <paramref name="a"/> takes <paramref name="man"/>.</summary>
+    public static bool Takes(DefAssignment a, Player man, Player? handler, Player? shooter) => a switch
+    {
+        DefAssignment.BallHandler => man == handler,
+        DefAssignment.Shooter => man == shooter,
+        DefAssignment.PostPlayer => man.PrimaryPosition is Position.PF or Position.C,
+        DefAssignment.PerimeterPlayer => man.PrimaryPosition is Position.PG or Position.SG or Position.SF,
+        _ => false,
+    };
+
+    /// <summary>The man at a defender's position in <paramref name="theirFive"/> (his primary position, else his second).</summary>
+    public static Player? Positional(Player defender, IReadOnlyList<Player> theirFive) =>
+        theirFive.FirstOrDefault(p => p.PrimaryPosition == defender.PrimaryPosition) ?? theirFive.FirstOrDefault(p => p.PrimaryPosition == defender.SecondaryPosition);
+
+    /// <summary>The man across from an assigned defender: the first of <paramref name="theirFive"/> his assignment takes,
+    /// preferring <paramref name="positional"/> (the man at his position) when it takes him; null for a Free safety, the head
+    /// coach's choice, or when none of them fits.</summary>
+    public static Player? Guards(DefAssignment a, IReadOnlyList<Player> theirFive, Player? positional)
+    {
+        if (a is DefAssignment.HeadCoach or DefAssignment.FreeSafety || theirFive.Count == 0) return null;
+        var h = Handler(theirFive); var s = MarkedShooter(theirFive);
+        if (positional != null && Takes(a, positional, h, s)) return positional;
+        return theirFive.FirstOrDefault(p => Takes(a, p, h, s));
+    }
+
+    /// <summary>The meters' shift for the assignments of the players named (TX4, #TX-b): each Free safety adds help and paint
+    /// protection and a little 3-point risk; each Shooter takes help and paint away and lowers the 3-point risk; a Ball handler
+    /// adds pressure; each man with a fixed matchup switches a little less.</summary>
+    public static double MeterShift(DefenceProfile.Meter m, IEnumerable<DefAssignment> assignments)
+    {
+        double v = 0;
+        foreach (var a in assignments)
+            v += (m, a) switch
+            {
+                (DefenceProfile.Meter.Help, DefAssignment.FreeSafety) => 12,
+                (DefenceProfile.Meter.Help, DefAssignment.Shooter) => -8,
+                (DefenceProfile.Meter.Paint, DefAssignment.FreeSafety) => 8,
+                (DefenceProfile.Meter.Paint, DefAssignment.Shooter) => -5,
+                (DefenceProfile.Meter.ThreeRisk, DefAssignment.FreeSafety) => 6,
+                (DefenceProfile.Meter.ThreeRisk, DefAssignment.Shooter) => -10,
+                (DefenceProfile.Meter.Pressure, DefAssignment.BallHandler) => 5,
+                (DefenceProfile.Meter.Switching, not DefAssignment.HeadCoach and not DefAssignment.FreeSafety) => -4,
+                _ => 0,
+            };
+        return v;
+    }
+
+    /// <summary>The assignment's tooltip.</summary>
+    public static string Tip(DefAssignment a) => a switch
+    {
+        DefAssignment.PostPlayer => "Guards their bigs (power forwards and centres).",
+        DefAssignment.PerimeterPlayer => "Guards their guards and wings.",
+        DefAssignment.BallHandler => "Picks up their best ball handler and adds pressure on the ball.",
+        DefAssignment.Shooter => "Stays home on their best shooter: fewer and tougher threes for him, less help at the rim.",
+        DefAssignment.FreeSafety => "Guards nobody: helps at the rim and contests jumpers late.",
+        _ => "Not set: the head coach decides.",
     };
 }

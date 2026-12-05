@@ -16,6 +16,60 @@ if (args.Length > 0 && args[0] == "centers")
     foreach (var (k, l) in defRaw) { var (m, s4) = Ms(l); Console.WriteLine($"D {k,-14} centre {m:F2} spread {s4:F2}"); }
     return;
 }
+if (args.Length > 0 && args[0] == "assignments")
+{
+    // TX4 (run 333): the matchup assignments A/B. A mid club defends with each assignment set against Normal (no
+    // assignments), 200 games each on the same seeds, alternating home: the opponent's points per 100, their marked shooter's
+    // threes a game and 3P%, their rim FG%, their jumper FG% (two-point jumpers and threes), their turnovers a game, and A's win %.
+    int n = args.Length > 1 ? int.Parse(args[1]) : 200;
+    var labSim = new GameSimulator();
+    var lg0 = Hardwood.Core.RealWorld.RealWorldData.NewWorld(11).League;
+    var ranked = lg0.Teams.OrderBy(t => QuickSim.Strength(t)).ToList();
+    var A = ranked[15]; var B = ranked[14];
+    var five = CoachAi.Rotation(A, null).Take(5).ToList();
+    var theirs = CoachAi.Rotation(B, null).Take(5).ToList();
+    var marked = MatchupAssignments.MarkedShooter(theirs)!;
+    Player Best(Func<Player, double> f) => five.MaxBy(f)!;
+    var perim = Best(p => p.Attributes[Attr.PerimeterDefense]);
+    var helper = Best(p => p.Attributes[Attr.HelpDefense] + p.Attributes[Attr.InteriorDefense]);
+    var worst = five.MinBy(p => p.Attributes[Attr.PerimeterDefense])!;
+    Console.WriteLine($"{A.Name} defend v {B.Name}, {n} games each; marked shooter {marked.Name}; best perimeter {perim.Name}; helper {helper.Name}; worst perimeter {worst.Name}");
+    (double ortg, double msA, double msPct, double rim, double jump, double tov, double win) Run(Dictionary<int, DefAssignment>? asg)
+    {
+        // A fresh world for each set (a game leaves injuries and form behind), so every set starts from the same clubs.
+        lg0 = Hardwood.Core.RealWorld.RealWorldData.NewWorld(11).League;
+        var order = lg0.Teams.OrderBy(t => QuickSim.Strength(t)).ToList();
+        A = order[15]; B = order[14];
+        A.Tactic = new Tactic { Assignments = asg }; B.Tactic = new Tactic();
+        double pts = 0, poss = 0, ms3a = 0, ms3m = 0, rimA = 0, rimM = 0, jA = 0, jM = 0, tov = 0; int w = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var r = i % 2 == 0 ? labSim.Simulate(A, B, lg0.Rules, (ulong)(9000 + i)) : labSim.Simulate(B, A, lg0.Rules, (ulong)(9000 + i));
+            var mine = r.Home.Team == A ? r.Home : r.Away; var them = r.Home.Team == A ? r.Away : r.Home;
+            pts += them.Points; poss += them.Possessions; tov += them.Lines.Sum(l => l.Turnovers);
+            foreach (var l in them.Lines)
+            {
+                rimA += l.ZoneAttempts[0]; rimM += l.ZoneMakes[0];
+                for (int z = 1; z < 5; z++) { jA += l.ZoneAttempts[z]; jM += l.ZoneMakes[z]; }
+                if (l.Player.Id == marked.Id) { ms3a += l.ThreePA; ms3m += l.ThreePM; }
+            }
+            if (mine.Points > them.Points) w++;
+        }
+        return (pts * 100 / poss, ms3a / n, ms3a > 0 ? ms3m * 100 / ms3a : 0, rimM * 100 / rimA, jM * 100 / jA, tov / n, w * 100.0 / n);
+    }
+    void Print(string k, (double ortg, double msA, double msPct, double rim, double jump, double tov, double win) r) =>
+        Console.WriteLine($"{k,-30} oppORtg {r.ortg,6:F1} | marked 3PA {r.msA,4:F1} 3P% {r.msPct,5:F1} | rim FG% {r.rim,5:F1} jumper FG% {r.jump,5:F1} | TOV {r.tov,5:F2} | win {r.win,5:F1}");
+    Print("Normal (none)", Run(null));
+    Print($"Shooter: {perim.LastName}", Run(new() { [perim.Id] = DefAssignment.Shooter }));
+    Print($"Shooter: {worst.LastName} (worst)", Run(new() { [worst.Id] = DefAssignment.Shooter }));
+    Print($"Free safety: {helper.LastName}", Run(new() { [helper.Id] = DefAssignment.FreeSafety }));
+    Print($"Free safety: {worst.LastName}", Run(new() { [worst.Id] = DefAssignment.FreeSafety }));
+    Print($"Ball handler: {perim.LastName}", Run(new() { [perim.Id] = DefAssignment.BallHandler }));
+    Print($"Ball handler: {worst.LastName} (worst)", Run(new() { [worst.Id] = DefAssignment.BallHandler }));
+    Print($"Post player: {helper.LastName}", Run(new() { [helper.Id] = DefAssignment.PostPlayer }));
+    Print($"Perimeter: {perim.LastName}", Run(new() { [perim.Id] = DefAssignment.PerimeterPlayer }));
+    return;
+}
 if (args.Length > 0 && (args[0] == "location" || args[0] == "possession"))
 {
     // TX2 (run 330): the Location influence A/B. For each dial and step, 200 games of a mid club against its neighbour
