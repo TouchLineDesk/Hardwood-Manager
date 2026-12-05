@@ -111,7 +111,8 @@ public class CollegeDraftSessionTests
             var o = s.Offseason!;
             Assert.True(o.CollegeDraftOn);
             Assert.Contains(s.Inbox, m => m.Title == "The draft lottery");
-            Assert.InRange(o.PickOwners.Count, 32, 33);
+            // Run 338: a tier-2 division winner that lost its promotion playoff stays down and has no pick (2 of 8 on seed 31).
+            Assert.InRange(o.PickOwners.Count, 24, 33);
             Assert.Equal(o.PickOwners.Count, o.Prospects.Count);
             bool ours = o.PickOwners.Contains(s.HumanTeam);
 

@@ -33,7 +33,10 @@ public static class CollegeDraft
         }
         // Tier-2 division winners go up at the end of the summer: their picks are next season's NBA picks.
         if (world.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2)
-            clubs.AddRange(t2.Clubs.Where(t => UsaPyramid.WonDivision(t2, t)));
+            // Run 338: not one that lost its promotion playoff (it stays down; GameSession.GoingUp's rule). Carl Holmes (CA 137,
+            // 22) opened 2027-28 in the G League with the tier-2 club that drafted him (seed 2026).
+            clubs.AddRange(t2.Clubs.Where(t => UsaPyramid.WonDivision(t2, t)
+                && (UsaPyramid.PromotionSeriesOf(world, t.Id) is not { } ps || !ps.Complete || ps.WinnerId == t.Id)));
         var extra = outcome.ThirdPlaceWinner is { } w && clubs.Contains(w) ? w : null;
         return (clubs.Distinct().ToList(), extra);
     }

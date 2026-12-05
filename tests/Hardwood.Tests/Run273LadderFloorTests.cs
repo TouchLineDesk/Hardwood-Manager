@@ -68,7 +68,9 @@ public class Run273LadderFloorTests
                 Assert.Equal(s.MyLadderFloor(v).Floor, s.MyAskingFloor(v));   // under the NBA's −5 foot, the ladder sets his ask
                 Assert.Contains("good enough to play in the " + g.Profile.Name, note);
                 var row = SummerCards.FreeAgent(s, v, s.Today, false, s.MyWageRoom);
-                Assert.NotEqual(0, row.Reach);   // no longer "would come" inside a tier-5 budget
+                // No longer "would come" inside a tier-5 budget at a tier-5 price. Run 338: unless the club's wage room really
+                // covers his G League ask (the world's pyramid is rated lower, so Kansas City's budget on seed 2026 now does).
+                Assert.True(row.Reach != 0 || ask <= s.MyWageRoom, $"reach {row.Reach}, ask {ask}, room {s.MyWageRoom}");
             }
         }
     }

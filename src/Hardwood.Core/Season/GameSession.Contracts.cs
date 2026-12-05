@@ -133,6 +133,10 @@ public sealed partial class GameSession
     private readonly Dictionary<int, (ContractDemand opening, int round)> _talks = new();
     private readonly HashSet<int> _talksOver = new();
 
+    /// <summary>Run 338 (H404; danny-world-rules-dec5 #7): in the summer, the top-league club going down at its end; a deal
+    /// signed with it then carries no relegation release clause.</summary>
+    public bool SummerGoingDown(Team t) => Phase == SessionPhase.Offseason && (t == HumanTeam ? InNabl && GoingDown() : Offseason?.IsGoingDown(t) == true);
+
     /// <summary>
     /// H61 (run 110): the least this player takes to play in your league (<see cref="GameWorld.AskingFloor"/>, from the
     /// best league open to him); 0 in the top league and at college.
@@ -227,7 +231,7 @@ public sealed partial class GameSession
 
     /// <summary>K1 (run 111): in the top league, a star's deal includes a relegation release clause; the talks say so.</summary>
     public string? ReleaseClauseNote(Player p) =>
-        InNabl && ContractMarket.AsksForReleaseClause(p)
+        InNabl && ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(HumanTeam)   // run 338 (H404): not once you're going down
             ? $"His deal will include a relegation release clause: if {HumanTeam.TheFullName} go down, he can leave on a free."
             : null;
 
@@ -453,7 +457,7 @@ public sealed partial class GameSession
             return;
         }
         League.FreeAgents.RemoveAll(x => x.Id == p.Id);   // H28: every entry, never one of two
-        p.Contract = InNabl ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) }
+        p.Contract = InNabl ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(team) }
                             : GameWorld.ContractAt(p, wage, years, ContractDate, ContractStart);
         p.TeamId = team.Id;
         p.DraftRightsTeamId = null;

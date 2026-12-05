@@ -130,7 +130,7 @@ public class CharacterizationTests
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
     [InlineData(2026UL, "SAS", 296754L)]   // run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
-    [InlineData(77UL, "SAS", 296866L)]   // run 253 (W7b): personalities (was 295991, run 252; 296042, run 168); SAS, was OKC
+    [InlineData(77UL, "DET", 296357L)]   // run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);
@@ -227,7 +227,9 @@ public class CharacterizationTests
         // the day-one banks abroad (a share of revenue) are smaller. With the banks taken out the first month is line for line the same.
         // Run 324 (H374): re-pinned (was F598FA36DAA6B610). Only the inbox line moved: the weekly title's record says
         // "in the league", not "overall". With "overall" put back, the old pin holds exactly.
-        Pin("career seed 2026, 30 days, no saves", "CAC2569D71A67221", Session(s));
+        // Run 338 (danny-nba-top-league-dec5): re-pinned (was CAC2569D71A67221). Made-up pros abroad and in the pyramid are
+        // rated below CA 125 (GameWorld.OutsideTop), so the world's clubs, its quick results and the generator's later draws move.
+        Pin("career seed 2026, 30 days, no saves", "81520DB9C1CDA71D", Session(s));
     }
 
     [Fact]

@@ -1656,6 +1656,10 @@ public sealed partial class GameSession
             case OffseasonPhase.Draft when Offseason.CollegeDraftOn:
                 Offseason.AdvanceToFreeAgency(); // your scouts make any pick you haven't
                 AnnounceDraft();
+                // Run 338: the real world's college draft (D40) took this path, which skipped K1's start-of-free-agency choice,
+                // so a relegated club's stars used their release clauses only at the summer's end, after every club had signed,
+                // and opened the season unsigned (Zion Williamson, Brandon Ingram, Trae Young and Darius Garland on seed 2026).
+                UseReleaseClauses();
                 OpenFreeAgencyOnTheOpenMarket();
                 break;
             case OffseasonPhase.Draft:

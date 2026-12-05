@@ -222,6 +222,11 @@ public sealed class GameWorld
         // rotation players, the Philippines' are not), and the best of them sit just above it.
         int? ceiling = UsaPyramid.IsPyramid(profile.Key) ? null : Ceiling(profile, foreignSlot);
         if (ceiling is int cap && ca > cap) ca = Math.Min(cap + CeilingReach, cap + (int)Math.Round((ca - cap) * 0.35));
+        // Run 338 (danny-nba-top-league-dec5, "the NBA should be the league with the best players overall … think of it like
+        // the English Premier League"): a made-up pro outside the top league, abroad or in the USA pyramid, is rated below the
+        // top league's line (ContractMarket.PrimeLine): good leagues have NBA rotation players, not NBA starters. On seed 2026
+        // the world had 535 made-up pros of 30 or under at CA 125+ outside the NBA on day one (B.League 47 at CA 130+).
+        ca = OutsideTop(ca);
         ca = Math.Clamp(ca, 45, 160);
         int age = ageOverride ?? (int)Math.Round(Math.Clamp(rng.NextGaussian(slot < 9 ? 27 : 23.5, 3.5), 18, 36));
         if (age < profile.MinAge) age = profile.MinAge; // pro at 22+ in the USA (decision #75; D80 A, run 128)
@@ -245,10 +250,23 @@ public sealed class GameWorld
         // H123: and they don't grow past the league's reach either (a 19-year-old at 154 / 161 in the summer pool).
         if (ceiling is int top && p.PotentialAbility > top + PotentialReach)
             p.PotentialAbility = Math.Max(p.CurrentAbility, Math.Min(top + PotentialReach + 4, top + PotentialReach + (int)Math.Round((p.PotentialAbility - top - PotentialReach) * 0.3)));
+        // Run 338: nor do they grow past it; the world's best young talent reaches the top league through college and the draft.
+        if (p.PotentialAbility > OutsideCap) p.PotentialAbility = Math.Max(p.CurrentAbility, OutsideCap);
         p.TeamId = team.Id;
         p.Contract = NewContract(p, profile, rng.Next(1, 5), today, today.Year);
         return p;
     }
+
+    /// <summary>Run 338: the best rating (and potential) a made-up pro outside the top league is given: just under
+    /// <see cref="ContractMarket.PrimeLine"/>.</summary>
+    public const int OutsideCap = ContractMarket.PrimeLine - 1;
+    /// <summary>Run 338: above this a made-up pro outside the top league is compressed toward <see cref="OutsideCap"/>.</summary>
+    public const int OutsideSoftTop = 116;
+
+    /// <summary>Run 338: a made-up pro's rating outside the top league: unchanged up to <see cref="OutsideSoftTop"/>, then a
+    /// third of the excess, never above <see cref="OutsideCap"/>.</summary>
+    public static int OutsideTop(int ca) =>
+        ca <= OutsideSoftTop ? ca : Math.Min(OutsideCap, OutsideSoftTop + (int)Math.Round((ca - OutsideSoftTop) / 3.0));
 
     /// <summary>How far above its league's ceiling a made-up pro abroad can be rated (H123).</summary>
     public const int CeilingReach = 6;
