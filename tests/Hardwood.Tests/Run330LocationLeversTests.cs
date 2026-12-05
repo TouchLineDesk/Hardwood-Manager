@@ -78,6 +78,20 @@ public class Run330LocationLeversTests
     }
 
     [Fact]
+    public void A_club_you_leave_goes_back_to_normal_levers()
+    {
+        // Review (PR #405): the computer runs the club you leave at Normal, not on your dials.
+        var s = GameSession.NewGame(2026, 5, null);
+        var club = s.HumanTeam;
+        club.Tactic.SetLever(LocationLever.Corner3, 2);
+        club.Tactic.SetAssignment(club.Roster[0].Id, DefAssignment.Shooter);
+        Assert.Null(s.Resign());
+        Assert.False(s.Employed);
+        Assert.Null(club.Tactic.Levers);
+        Assert.Null(club.Tactic.Assignments);
+    }
+
+    [Fact]
     public void A_national_setup_carries_its_levers_into_the_game()
     {
         var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(11).League;
