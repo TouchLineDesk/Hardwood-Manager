@@ -364,7 +364,7 @@ public static class Assistant
     {
         if (s.Job.Current is not { } e) return "";
         var ctx = s.ContextOf(s.HumanTeam);
-        return $"The goal is '{Board.Describe(e.Goal, ctx)}' ({e.TargetWins} wins).";
+        return $"The goal is '{Board.Upper(Board.GoalText(e, ctx))}' ({e.TargetWins} wins).";
     }
 
     // ------------------------------------------------------------------------------------------

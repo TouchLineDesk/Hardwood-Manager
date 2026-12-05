@@ -149,7 +149,7 @@ public class K7RelegationStakesTests
         var e = new Expectations { Season = 2026, Goal = SeasonGoal.Develop, TargetWins = 22, Survive = true, SurviveNote = "finish above last in the Mojave division" };
         var job = new JobState { Current = e, Confidence = 70, HiredSeason = 2025 };
         var (_, body, _) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 12, 70, None, new DateOnly(2027, 6, 1), 2026, relegated: true);
-        Assert.Contains("Goal: stay up (finish above last in the Mojave division).", body);
+        Assert.Contains("Goal: stay up: finish above last in the Mojave division.", body);
         Assert.Contains("set one job, to stay up, and the club is going down", body);
         Assert.True(job.Confidence <= 50, $"confidence {job.Confidence}");
 

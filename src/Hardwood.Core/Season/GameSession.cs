@@ -647,6 +647,7 @@ public sealed partial class GameSession
     {
         GradeStudioPicks(played);
         PlayWorld(Today);
+        DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final
@@ -872,7 +873,7 @@ public sealed partial class GameSession
         var e = Job.Current!;
         var o = HumanTeam.Owner;
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
-            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {(e.Survive ? "stay up: " + Jobs.Board.SurviveText(e) : Jobs.Board.LowerFirst(Jobs.Board.Describe(e.Goal, ContextOf(HumanTeam))))} (around {e.TargetWins} {(InCollege ? "regular-season " : "")}wins)."
+            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} (around {e.TargetWins} {(InCollege ? "regular-season " : "")}wins)."
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
             + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
     }
@@ -1886,7 +1887,8 @@ public sealed partial class GameSession
             {
                 if (Job.Current is { ScheduleShift: not 0 } drawn) { drawn.TargetWins -= drawn.ScheduleShift; drawn.ScheduleShift = 0; } // run 192 review
                 Job.Current = Jobs.Board.NextExpectations(ContextOf(HumanTeam), HumanTeam, League.Season, Job.Current,
-                    MyLeagueKey, MyLevel, Job.Current?.League is { Length: > 0 } was ? LevelOf(was) : 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops());
+                    MyLeagueKey, MyLevel, Job.Current?.League is { Length: > 0 } was ? LevelOf(was) : 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops(),
+                    tier2Playoff: UsaPyramid.PlaysPromotion(World, League));
                 // Run 192: the AD reads the non-conference plan drawn this summer (one win more for buy games, one fewer for power series).
                 if (InCollege && World.College is { } plan && plan.ScheduleTargetShift(HumanTeam.Id, League.Season) is var shift and not 0)
                 {

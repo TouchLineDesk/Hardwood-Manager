@@ -34,7 +34,7 @@ public sealed partial class GameSession
     private string CollegeGoalLine()
     {
         if (Job.Current is not { } e) return "";
-        string goal = e.Survive ? Jobs.Board.SurviveText(e) : Jobs.Board.LowerFirst(Jobs.Board.Describe(e.Goal, ContextOf(HumanTeam)));
+        string goal = e.Survive ? Jobs.Board.SurviveText(e) : Jobs.Board.GoalText(e, ContextOf(HumanTeam));
         return $"Athletic director {HumanTeam.Owner.Name} wants you to {goal.TrimEnd('.')} (around {e.TargetWins} regular-season wins).";
     }
 
@@ -74,7 +74,7 @@ public sealed partial class GameSession
         string goal = "";
         if (Job.Current is { } e)
         {
-            string g = e.Survive ? "stay up: " + Jobs.Board.SurviveText(e) : Jobs.Board.LowerFirst(Jobs.Board.Describe(e.Goal, ContextOf(HumanTeam)));
+            string g = Jobs.Board.GoalText(e, ContextOf(HumanTeam));
             goal = $" Owner {HumanTeam.Owner.Name} wants you to {g.TrimEnd('.')} (around {e.TargetWins} wins).";
         }
         string text = $"You are the new head coach and general manager of {HumanTeam.TheFullName} ({HumanLeagueName}).{goal}\n\n"
