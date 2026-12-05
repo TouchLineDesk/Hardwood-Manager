@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.SquadHeaderView"
+             x:DataType="vm:SquadHeaderModel">
+  <!-- Run 344 (`danny-squad-mockup-dec5`): the Squad page's top, shared by Players, Rotation and Morale: the headline, six tiles, the tabs. -->
+  <StackPanel Spacing="10" Margin="0,0,0,10">
+    <WrapPanel>
+      <TextBlock Text="Squad" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+      <TextBlock x:Name="SquadHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineBrush}" FontWeight="SemiBold" TextWrapping="Wrap"
+                 VerticalAlignment="Center" IsVisible="{Binding HasHeadline}"/>
+    </WrapPanel>
+    <ItemsControl x:Name="SquadTiles" ItemsSource="{Binding Tiles}" IsVisible="{Binding HasTiles}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:SquadTile">
+          <Button Classes="squadTile" Command="{Binding Go}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+            <Border BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" CornerRadius="8" Padding="12,9">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Value}" FontSize="20" FontWeight="ExtraBold"/>
+                <TextBlock Text="{Binding Sub}" Foreground="{Binding SubBrush}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2"/>
+              </StackPanel>
+            </Border>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Border BorderBrush="#262C38" BorderThickness="0,0,0,1">
+      <ItemsControl x:Name="SquadTabs" ItemsSource="{Binding Tabs}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SquadTab">
+            <Button Classes="squadTab" Command="{Binding Go}" Height="36" Padding="16,0" Margin="0,0,4,-1"
+                    ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True">
+              <Border BorderBrush="{Binding Edge}" BorderThickness="0,0,0,3" Padding="0,8,0,6">
+                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="13"/>
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -59,6 +59,10 @@ public sealed class AppSettings
     /// <summary>Custom views on the big tables (#465): each table's chosen view and "My view" columns, by table key.</summary>
     public Dictionary<string, Controls.TableViewChoice> TableViews { get; set; } = new();
 
+    /// <summary>Run 344: the Squad page's Players table: the view last picked, and the views you saved ("My view 1", …).</summary>
+    public string SquadView { get; set; } = "Overview";
+    public List<ViewModels.SavedSquadView> SquadViews { get; set; } = new();
+
     public static string DefaultFaceFolder() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "FMNEWGANv2");
 

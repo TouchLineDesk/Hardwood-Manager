@@ -156,7 +156,10 @@ public sealed partial class MainViewModel : ViewModelBase
         })
         {
             var item = new NavItem { Name = name, Icon = icon, Factory = factory };
-            item.Command = new RelayCommand(() => Navigate(item.Name));
+            // Run 344 (Danny's Squad merge): one sidebar entry opens the Squad page on its Players tab (the national twelve with the
+            // nation on); Roster and Rotation are its tabs and leave the sidebar.
+            item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(item.Name));
+            if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -185,6 +188,11 @@ public sealed partial class MainViewModel : ViewModelBase
     /// </summary>
     public static readonly IReadOnlySet<string> ClosedOutOfWork = new HashSet<string> { "Transactions", "Rotation", "Tactics", "Staff & Training", "Squad", "Offseason" };
 
+    /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
+    public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
+    /// <summary>The sidebar entry a page lights.</summary>
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page;
+
     /// <summary>True when this page is one of <see cref="ClosedOutOfWork"/> and you have no club.</summary>
     public bool IsClosed(string name) => Session is { Employed: false } && ClosedOutOfWork.Contains(name);
 
@@ -200,10 +208,11 @@ public sealed partial class MainViewModel : ViewModelBase
         Controls.Portraits.Reload(); // pick up portraits rebuilt on disk
         RequestPortraits();
         var page = Page(name);
+        if (page is RotationViewModel rv && !ReferenceEquals(CurrentPage, page)) rv.NewVisit();   // run 344: a new Reset point
         page.Refresh();
         _back.Clear();
         CurrentPage = page;
-        foreach (var n in Nav) n.IsActive = n.Name == name;
+        foreach (var n in Nav) n.IsActive = n.Name == NavGroup(name);
         Guide.OnPage(name);
     }
 
@@ -227,7 +236,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (prev is PageViewModel closed && IsClosed(closed.Title)) { Navigate("Board"); return; }   // H52 (run 84)
         if (prev is PageViewModel p) p.Refresh();
         CurrentPage = prev;
-        foreach (var n in Nav) n.IsActive = prev is PageViewModel pv && _pages.TryGetValue(n.Name, out var page) && page == pv;
+        foreach (var n in Nav) n.IsActive = prev is PageViewModel pv && _pages.Any(kv => kv.Value == pv && NavGroup(kv.Key) == n.Name);
     }
 
     public void ShowPlayer(Player player) => Open(new PlayerViewModel(this, player));
@@ -288,6 +297,20 @@ public sealed partial class MainViewModel : ViewModelBase
         return true;
     }
 
+    /// <summary>
+    /// Run 344 (Danny's Squad mock-up): a player out for the next game but still in your rotation holds the game like a question:
+    /// Continue reads "Fix rotation first", and Continue, Sim week and Next game open Squad › Rotation instead of moving on.
+    /// </summary>
+    public bool HoldForRotation()
+    {
+        if (Session == null || InLiveGame || IsBusy) return false;
+        var p = SquadRules.InjuredInRotation(Session);
+        if (p == null) return false;
+        Navigate("Rotation");
+        if (CurrentPage is RotationViewModel rot) rot.Status = $"{p.Name} is out for the next game ({p.OutShort(Session.Today)}) but still in your rotation. Drag a fit player onto his spot, or Suggest rotation.";
+        return true;
+    }
+
     /// <summary>Run 343: the Inbox, on the message that carries a question (Home's Needs you "Answer").</summary>
     public void OpenQuestion(int messageId)
     {
@@ -297,14 +320,16 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Run 343: questions holding the game (0: none). The top bar's Sim week and Next game say so in their tooltips.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private int _questionsWaiting;
-    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : "Sim a week";
-    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : "Sim to your next game";
+    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : "Sim a week";
+    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : "Sim to your next game";
+    /// <summary>Run 344: why the rotation holds the game ("" when it doesn't).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private string _rotationFix = "";
 
     [RelayCommand]
     public async Task Continue()
     {
         if (Session == null || IsBusy) return;
-        if (HoldForQuestions()) return;
+        if (HoldForQuestions() || HoldForRotation()) return;
         IsBusy = true;
         try
         {
@@ -371,7 +396,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimToNextGame()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions()) return;
+        if (HoldForQuestions() || HoldForRotation()) return;
         IsBusy = true;
         try
         {
@@ -398,7 +423,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimWeek()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions()) return;
+        if (HoldForQuestions() || HoldForRotation()) return;
         IsBusy = true;
         try
         {
@@ -579,6 +604,10 @@ public sealed partial class MainViewModel : ViewModelBase
         // Run 343: a question holds the game (Danny's Inbox rule).
         if (InboxRules.Waiting(s) is > 0 and var waiting) ContinueText = $"Answer {waiting} first";
         QuestionsWaiting = InboxRules.Waiting(s);
+        // Run 344: a hurt player left in your rotation holds the game too (after the questions).
+        var hurtIn = SquadRules.InjuredInRotation(s);
+        RotationFix = hurtIn == null ? "" : $"Fix your rotation first: {hurtIn.Name} is out for the next game";
+        if (hurtIn != null && QuestionsWaiting == 0) ContinueText = "Fix rotation first";
         var next = s.NextMyGame;
         NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
             ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.Score}"
@@ -591,7 +620,10 @@ public sealed partial class MainViewModel : ViewModelBase
         // H43 (run 81): out of work there is no roster of yours to sign for, waive from or trade.
         // H52 (run 84): nor a rotation, a game plan or a training programme: those pages wrote to the old club.
         if (!s.Employed) foreach (var item in Nav.Where(n => ClosedOutOfWork.Contains(n.Name))) item.IsVisible = false;
-        else foreach (var item in Nav.Where(n => n.Name is "Rotation" or "Tactics" or "Staff & Training" or "Squad")) item.IsVisible = true;
+        else foreach (var item in Nav.Where(n => n.Name is "Tactics" or "Staff & Training" or "Squad")) item.IsVisible = true;
+        // Run 344: Squad stays in the sidebar out of work (its Players tab shows any club's roster); Roster and Rotation are its tabs.
+        foreach (var item in Nav.Where(n => n.Name is "Squad")) item.IsVisible = true;
+        foreach (var item in Nav.Where(n => n.Name is "Roster" or "Rotation")) item.IsVisible = false;
         var off = Nav.FirstOrDefault(n => n.Name == "Offseason");
         if (off != null) off.Badge = s.Phase == SessionPhase.Offseason ? "!" : "";
     }

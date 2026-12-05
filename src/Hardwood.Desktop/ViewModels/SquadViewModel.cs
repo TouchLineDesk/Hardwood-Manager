@@ -141,6 +141,9 @@ public sealed partial class SquadViewModel : PageViewModel
     }
 
     [ObservableProperty] private string _chemistryHeadline = "";
+    /// <summary>Run 344: the Squad page's top (headline, tiles, tabs); this page is its Morale tab.</summary>
+    [ObservableProperty] private SquadHeaderModel _header = new();
+    [ObservableProperty] private string _talkTitle = "Talk to him";
     public const double FactorBarMax = 90;
     /// <summary>Run 74 (review #13 rank 11): the page opens on the dressing room as cards; the table is one switch away.</summary>
     public string[] Views { get; } = { "Cards", "Full table" };
@@ -202,6 +205,7 @@ public sealed partial class SquadViewModel : PageViewModel
     public override void Refresh()
     {
         OnPropertyChanged(nameof(ForNation)); OnPropertyChanged(nameof(ForClub)); OnPropertyChanged(nameof(TeamPill));
+        Header = SquadHeaderModel.Build(Shell, "Squad", ForNation);
         if (ForNation) { RefreshNation(); return; }
         var team = Session.HumanTeam;
         string label = team.Chemistry >= 75 ? "excellent" : team.Chemistry >= 62 ? "good" : team.Chemistry >= 48 ? "average" : "poor";
@@ -270,7 +274,8 @@ public sealed partial class SquadViewModel : PageViewModel
         PlayerFactors.Clear(); Topics.Clear();
         // The grid can clear its selection when it first binds: show the unhappiest player rather than nothing.
         var p = Selected?.Player ?? Players.FirstOrDefault()?.Player;
-        if (p == null) { PlayerHeadline = ""; PlayerScore = ""; return; }
+        if (p == null) { PlayerHeadline = ""; PlayerScore = ""; TalkTitle = "Talk to him"; return; }
+        TalkTitle = $"Talk to {p.Name}";
         var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
         // Bug list #14: the score is its own unwrapped text, so "(61/100)" never breaks mid-number in the narrow panel.
         PlayerHeadline = $"{p.Name}: {PeopleEngine.Mood(p.Morale).ToLower()}" + (p.TradeRequested && !Session.InCollege ? ", wants a trade" : "");

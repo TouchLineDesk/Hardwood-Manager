@@ -14,7 +14,33 @@ public sealed partial class RotationRow : ObservableObject
     public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
     public double Ovr => Math.Round(Player.Overall, 1);
     public string Health { get; init; } = "";
+    /// <summary>Fit for the next game (run 344: read at the next game's date, so a man back by then can start).</summary>
     public bool Healthy { get; init; }
+    /// <summary>Run 344: hurt today but fit by the next game (the mock-up's amber "BACK TUE · FIT TO START").</summary>
+    public bool Doubtful { get; init; }
+    /// <summary>Run 344: his mood is in the Unhappy band (the minutes list's "Wants minutes" when he gets none).</summary>
+    public bool Restless { get; init; }
+    public bool OutForNext => !Healthy;
+    /// <summary>Run 344: the card's tag on the court: why it's red or amber, else position and ability.</summary>
+    public string Tag => !Healthy ? "INJURED · DRAG A SUB HERE" : Doubtful ? $"{Health.ToUpperInvariant()} · FIT TO START" : $"{Pos} · {Player.CurrentAbility}";
+    public Avalonia.Media.IBrush Ring => !Healthy ? Bad : Doubtful ? AmberBrush : GoodRing;
+    public Avalonia.Media.IBrush TagBg => !Healthy ? Bad : Doubtful ? AmberBg : TagDark;
+    public Avalonia.Media.IBrush TagFg => !Healthy ? White : Doubtful ? SoftAmber : TagInk;
+    /// <summary>Run 344: the note beside his minutes (Tiring past 34, an injured player left in, a restless man with none).</summary>
+    public string Note => !Healthy && IsStarter ? "Injured starter" : !Healthy && Minutes > 0 ? "Injured: set 0" : !Healthy ? "Resting"
+        : Minutes > 34 ? "Tiring" : Minutes == 0 && Restless ? "Wants minutes" : "";
+    public Avalonia.Media.IBrush NoteBrush => !Healthy && (IsStarter || Minutes > 0) ? SoftRed : !Healthy ? Muted : SoftAmber;
+    public string BenchTag => !Healthy ? "INJ" : Minutes > 0 ? $"{Minutes:0}'" : "";
+    /// <summary>Run 344: the minutes list's tag: his spot (PG…C) for a starter, B off the bench, nothing out of the rotation.</summary>
+    public string SlotTag => IsStarter ? SpotLabel : Minutes > 0 ? "B" : "";
+    private string _spotLabel = "";
+    public string SpotLabel { get => _spotLabel; set { _spotLabel = value; OnPropertyChanged(nameof(SlotTag)); } }
+    private static readonly Avalonia.Media.IBrush AmberBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F59E0B")),
+        AmberBg = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#3A2E14")), SoftAmber = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F0C56A")),
+        GoodRing = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7FDCA0")), White = Avalonia.Media.Brushes.White,
+        TagDark = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E60F1218")), TagInk = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C8CDD6")),
+        SoftRed = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F3A0A0")), Muted = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA3B2")),
+        GreenBar = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#22C55E"));
     [ObservableProperty] private bool _isStarter;
     [ObservableProperty] private double _minutes;
     public string MinutesText => Minutes.ToString("0");
@@ -28,20 +54,24 @@ public sealed partial class RotationRow : ObservableObject
     public string ChipLine => $"{ShortName} · {Pos} · {Ovr:0.0} · " + (!Healthy ? Health : Minutes > 0 ? $"{Minutes:0} min" : "DNP");
     public string ChipTip => !Healthy ? $"{Name} is out: {Player.Injury?.Name}. He can't start until he's back."
         : "Pick him to start: at the spot you picked on the court, or at his own position. He takes the starter's minutes.";
-    public Avalonia.Media.IBrush BarBrush => !Healthy ? Bad : IsStarter ? new Avalonia.Media.SolidColorBrush(Hardwood.Desktop.ThemeService.Accent) : Bench;
+    /// <summary>Run 344 (the mock-up's bars): green, amber past 34 minutes, red for an injured player with minutes.</summary>
+    public Avalonia.Media.IBrush BarBrush => !Healthy ? (Minutes > 0 ? Bad : Bench) : Minutes > 34 ? AmberBrush : GreenBar;
     private static readonly Avalonia.Media.IBrush Bad = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F85149"));
     private static readonly Avalonia.Media.IBrush Bench = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E7C8F"));
     public string Role => IsStarter ? "Starter" : Minutes > 0 ? "Bench" : "Out of the rotation";
 
-    [RelayCommand] private void More() => Minutes = Math.Min(40, Minutes + 2);
+    [RelayCommand] private void More() => Minutes = Math.Min(MaxMinutes, Minutes + 2);
+    /// <summary>Run 344: a player's minutes run 0–48 (the mock-up), in steps of two.</summary>
+    public const double MaxMinutes = 48;
     [RelayCommand] private void Less() => Minutes = Math.Max(0, Minutes - 2);
 
     partial void OnMinutesChanged(double value)
     {
         OnPropertyChanged(nameof(MinutesText)); OnPropertyChanged(nameof(CardLine)); OnPropertyChanged(nameof(ChipLine)); OnPropertyChanged(nameof(Role));
+        OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(BenchTag)); OnPropertyChanged(nameof(SlotTag));
         Owner.Recalc();
     }
-    partial void OnIsStarterChanged(bool value) { OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(Role)); }
+    partial void OnIsStarterChanged(bool value) { OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(Role)); OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(SlotTag)); }
 }
 
 public sealed partial class StarterSlot : ObservableObject
@@ -62,7 +92,11 @@ public sealed partial class StarterSlot : ObservableObject
     public bool Empty => Row == null;
     public string Tip => Row == null ? $"No {Label}: pick a bench player to start here."
         : $"{Row.Name} starts at {Label}. Click, then a bench player to swap him out, or another starter to swap spots.";
-    partial void OnRowChanged(RotationRow? value) { OnPropertyChanged(nameof(Filled)); OnPropertyChanged(nameof(Empty)); OnPropertyChanged(nameof(Tip)); }
+    partial void OnRowChanged(RotationRow? value) { OnPropertyChanged(nameof(Filled)); OnPropertyChanged(nameof(Empty)); OnPropertyChanged(nameof(Tip)); OnPropertyChanged(nameof(Ring)); OnPropertyChanged(nameof(SpotBg)); }
+    /// <summary>Run 344: the spot's ring (red when its man is out for the next game or nobody's there, amber when he's back just in time).</summary>
+    public Avalonia.Media.IBrush Ring => Row?.Ring ?? SquadHeaderModel.Red;
+    public Avalonia.Media.IBrush SpotBg => Row is { Healthy: true } ? SpotGreen : SpotRed;
+    private static readonly Avalonia.Media.IBrush SpotGreen = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1F7A4A")), SpotRed = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A2020"));
 }
 
 public sealed partial class RotationViewModel : PageViewModel
@@ -114,6 +148,10 @@ public sealed partial class RotationViewModel : PageViewModel
 
     /// <summary>The court the cards sit on (50 × 47 ft, drawn to fill it exactly) and a card's size.</summary>
     public const double CourtWidth = 470, CourtHeight = CourtWidth * 47 / 50, CardWidth = 168, CardHeight = 100;
+    /// <summary>Run 344: the court's panel (the court plus its padding).</summary>
+    public const double CourtPanelWidth = CourtWidth + 26;
+    /// <summary>Run 344: the fit players' minutes (the "N / 240" over the minutes list).</summary>
+    [ObservableProperty] private double _fitTotal;
     /// <summary>Where each position stands, in feet from the left sideline and the baseline: the point guard up top,
     /// the wings out wide, the bigs on the blocks.</summary>
     private static readonly (double x, double y)[] Spots = { (25, 37), (43, 24), (7, 24), (36, 7.5), (14, 7.5) };
@@ -156,13 +194,18 @@ public sealed partial class RotationViewModel : PageViewModel
         if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
         _loadedMinutes = new Dictionary<int, double>(chart.MinutesTargets);
+        _resetTo ??= team.DepthChart == null ? null : Copy(team.DepthChart);
+        _resetAuto ??= _keepAuto;
         Rows.Clear();
+        // Run 344: fitness is read at the next game (a man back by then can start; one out then is "INJURED").
+        var on = SuggestDate(Session, team);
         foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall))
         {
-            bool healthy = p.IsAvailable(Session.Today);
+            bool healthy = p.IsAvailable(on);
             Rows.Add(new RotationRow
             {
                 Player = p, Owner = this, Healthy = healthy, Team = team,
+                Doubtful = healthy && !p.IsAvailable(Session.Today), Restless = Hardwood.Desktop.ViewModels.MoodRow.Band(p.Morale) == 0,
                 Health = p.OutShort(Session.Today),
                 IsStarter = chart.Starters.Contains(p.Id),
                 Minutes = Shown(chart.MinutesTargets.GetValueOrDefault(p.Id)),
@@ -182,15 +225,67 @@ public sealed partial class RotationViewModel : PageViewModel
 
         _loading = false;
         Accent = ThemeService.AccentFor(team);
+        var next = ForNation ? null : Session.NextMyGame;
+        SuggestText = next == null ? "Suggest rotation" : $"Suggest rotation for {(next.Date == Session.Today ? "tonight" : next.Date.ToString("ddd"))}";
         _display = true;
         try { Recalc(); } finally { _display = false; }
         RebuildDepth();
+        Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation);
+    }
+
+    // ------------------------------------------------------------------ run 344: the Squad page's Rotation tab
+
+    /// <summary>Run 344: the Squad page's top (headline, tiles, tabs).</summary>
+    [ObservableProperty] private SquadHeaderModel _header = new();
+    [ObservableProperty] private string _suggestText = "Suggest rotation";
+    /// <summary>"N to hand out" (amber), "Balanced" (green) or "N too many": the fit players' minutes against the game's total.</summary>
+    [ObservableProperty] private string _handOut = "";
+    /// <summary>The line over the court: a hurt player left in (red), minutes to balance (amber), or ready (green).</summary>
+    [ObservableProperty] private string _rotLine = "";
+    [ObservableProperty] private Avalonia.Media.IBrush _rotLineBrush = SquadHeaderModel.SoftGreen;
+    public string StartingTitle => Session.NextMyGame is { } g && !ForNation ? $"STARTING FIVE · {g.Versus(g.Opponent.FullName).ToUpperInvariant()}, {g.Date:ddd MMM d}".ToUpperInvariant() : "STARTING FIVE";
+    private DepthChart? _resetTo;
+    private bool? _resetAuto;
+
+    private static DepthChart Copy(DepthChart c) => new() { Starters = c.Starters.ToList(), MinutesTargets = new Dictionary<int, double>(c.MinutesTargets) };
+
+    /// <summary>Run 344: back to the rotation as it was when you opened the tab.</summary>
+    [RelayCommand]
+    public void Reset()
+    {
+        if (!Session.Employed) return;
+        Shell.ActiveTeam.DepthChart = _resetAuto == true || _resetTo == null ? null : Copy(_resetTo);
+        Refresh();
+        Status = "Back to the rotation you opened the tab with.";
+    }
+
+    /// <summary>Opening the tab afresh (from the sidebar or a tile) starts a new Reset point.</summary>
+    public void NewVisit() { _resetTo = null; _resetAuto = null; }
+
+    /// <summary>
+    /// Run 344 (Danny: "i love that i can drag and drop"): a drag from <paramref name="from"/> (a court spot or a bench player)
+    /// dropped on <paramref name="to"/>. A bench player on a spot starts there and takes that starter's minutes; two spots swap;
+    /// a starter dropped on a bench player swaps with him. The same moves as click one, then the other.
+    /// </summary>
+    public void Move(object from, object to)
+    {
+        if (ReferenceEquals(from, to)) return;
+        foreach (var x in Starters) x.Picked = false;
+        StarterSlot? SlotOf(object o) => o as StarterSlot ?? (o is RotationRow r && r.IsStarter ? Starters.FirstOrDefault(x => x.Row == r) : null);
+        var a = SlotOf(from); var b = SlotOf(to);
+        if (a != null && b != null) { a.Picked = true; PickSlot(b); return; }
+        var slot = a ?? b;
+        var bench = (a == null ? from : to) as RotationRow;
+        if (slot == null || bench == null || bench.IsStarter) return;
+        slot.Picked = true;
+        SwapIn(bench);
     }
 
     /// <summary>Puts each starter on his spot, the rest on the bench, and orders the minute bars.</summary>
     private void RebuildDepth()
     {
         foreach (var slot in Starters) slot.Row = slot.Selected == null ? null : Rows.FirstOrDefault(r => r.Player == slot.Selected);
+        foreach (var r in Rows) r.SpotLabel = Starters.FirstOrDefault(x => x.Row == r)?.Label ?? "";
         Bench.Clear();
         foreach (var r in Rows.Where(r => !r.IsStarter).OrderByDescending(r => r.Healthy).ThenByDescending(r => r.Minutes).ThenByDescending(r => r.Ovr)) Bench.Add(r);
         MinuteRows.Clear();
@@ -198,7 +293,7 @@ public sealed partial class RotationViewModel : PageViewModel
         foreach (var r in Bench) MinuteRows.Add(r);
         Hint = PickedSlot is { } p
             ? p.Row == null ? $"Pick a bench player to start at {p.Label}." : $"{p.Row.ShortName} picked at {p.Label}: now a bench player to start in his place, or another starter to swap spots."
-            : "Click a starter on the court, then a bench player to swap them (he takes the starter's minutes). A bench player on his own goes in at his position.";
+            : "";   // run 344: the drag line over the court says how
     }
 
     /// <summary>Click a starter's card: pick it; click it again to let go; click another starter to swap their spots.</summary>
@@ -244,7 +339,8 @@ public sealed partial class RotationViewModel : PageViewModel
         _loading = true;
         slot.Selected = bench.Player;
         slot.Picked = false;
-        if (outRow != null) { outRow.Minutes = minIn; bench.Minutes = minOut; }
+        // Run 344 (the mock-up): an injured starter moved out drops to 0, leaving his old minutes "to hand out".
+        if (outRow != null) { outRow.Minutes = outRow.Healthy ? minIn : 0; bench.Minutes = minOut; }
         _loading = false;
         if (!StartersChanged())
         {
@@ -317,11 +413,17 @@ public sealed partial class RotationViewModel : PageViewModel
         // though the engine plays neither; their minutes are named apart and the total says what will really happen.
         var fit = Rows.Where(r => r.Healthy).ToList();
         double total = fit.Sum(r => r.Minutes);
+        FitTotal = total;
         double hurt = Rows.Where(r => !r.Healthy).Sum(r => r.Minutes);
         TotalOk = Math.Abs(total - GameTotal) <= 3;
         double starters = fit.Where(r => r.IsStarter).Sum(r => r.Minutes);
         ShareText = total > 0 ? $"Starters {starters:0} min ({starters / total * 100:0}%) · bench {total - starters:0} min · {fit.Count(r => r.Minutes > 0)} players in the rotation" : "";
         TotalText = TotalLine(total, hurt, GameTotal);
+        HandOut = TotalOk ? "Balanced" : total < GameTotal ? $"{GameTotal - total:0} to hand out" : $"{total - GameTotal:0} too many";
+        var hurtIn = Rows.FirstOrDefault(r => !r.Healthy && (r.IsStarter || r.Minutes > 0));
+        RotLine = hurtIn != null ? $"{hurtIn.Name} is injured but still in your rotation." : !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready.";
+        RotLineBrush = hurtIn != null ? SquadHeaderModel.SoftRed : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
+        if (!_loading && !_display) Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation);
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();
         var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
         if (hurtStarters.Count > 0) Status = $"Injured starters: {string.Join(", ", hurtStarters)}. Pick fit players to start, or the engine starts someone else.";
@@ -345,7 +447,7 @@ public sealed partial class RotationViewModel : PageViewModel
         if (!Session.Employed) return;   // H52 (run 84)
         var team = Shell.ActiveTeam;
         string before = ChartKey(team.DepthChart);
-        team.DepthChart = Suggest(team, Session.Today);
+        team.DepthChart = Suggest(team, SuggestDate(Session, team));   // run 344: for the next game (the button names its day)
         bool same = ChartKey(team.DepthChart) == before;
         Refresh();
         // Bug list H2: say what happened, and say so when the suggestion was already in place.

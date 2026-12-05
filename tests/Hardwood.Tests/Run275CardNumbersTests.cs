@@ -56,7 +56,7 @@ public class Run275CardNumbersTests
 
             vm.Navigate("Roster"); Settle();
             var roster = (RosterViewModel)vm.CurrentPage!;
-            Assert.True(roster.CardView, "the Roster page opens on its cards");
+            Assert.False(roster.CardView, "run 344: the Squad page's Players tab opens on the FM table"); roster.CardView = true;
             Assert.NotEmpty(roster.Rows);
             foreach (var r in roster.Rows)
             {

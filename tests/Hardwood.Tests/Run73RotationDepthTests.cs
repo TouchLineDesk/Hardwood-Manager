@@ -144,7 +144,7 @@ public class Run73RotationDepthTests
             Assert.Equal(before - 2, row.Minutes);
             Assert.Equal(before - 2, chart.MinutesTargets[row.Player.Id]);
             row.MoreCommand.Execute(null); row.MoreCommand.Execute(null);
-            Assert.Equal(Math.Min(40, before + 2), row.Minutes);
+            Assert.Equal(Math.Min(RotationRow.MaxMinutes, before + 2), row.Minutes);
 
             // An injured bench player can't start.
             var hurt = rot.Bench.First(b => b.Healthy);

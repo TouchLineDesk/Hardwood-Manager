@@ -1,88 +1,263 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:v="using:Hardwood.Desktop.Views"
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.RosterView"
              x:DataType="vm:RosterViewModel">
+  <!-- Run 344 (queue item 3, `danny-squad-mockup-dec5`): the Squad page's Players tab. FM's squad screen: fixed-width columns,
+       46 px rows with alternate shading, sortable gold headers, views as pills, a column picker that saves your own view,
+       a Table / Cards switch, and a closable summary panel on a click. -->
+  <UserControl.Styles>
+    <Style Selector="DataGrid#RosterGrid DataGridColumnHeader">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#9AA3B2"/>
+      <Setter Property="Background" Value="#13161D"/>
+    </Style>
+    <Style Selector="DataGrid#RosterGrid DataGridColumnHeader:sortascending, DataGrid#RosterGrid DataGridColumnHeader:sortdescending">
+      <Setter Property="Foreground" Value="#E2C172"/>
+    </Style>
+    <Style Selector="DataGrid#RosterGrid DataGridRow">
+      <Setter Property="Background" Value="#171B23"/>
+    </Style>
+    <Style Selector="DataGrid#RosterGrid DataGridRow:nth-child(2n)">
+      <Setter Property="Background" Value="#191E27"/>
+    </Style>
+    <Style Selector="DataGrid#RosterGrid DataGridRow:selected /template/ Rectangle#BackgroundRectangle">
+      <Setter Property="Fill" Value="#222A38"/>
+      <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="Button.squadPill">
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="CornerRadius" Value="15"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
-      <c:TeamLogo Team="{Binding Team}" Width="56" Height="56" Margin="0,0,12,0"/>
+    <v:SquadHeaderView DockPanel.Dock="Top" DataContext="{Binding Header}"/>
+
+    <!-- Another club on show: whose it is, and the way back (H274's ui-review, run 264). -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,8" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <c:TeamLogo Team="{Binding Team}" Width="40" Height="40" Margin="0,0,10,0"/>
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-        <TextBlock Text="{Binding Team.FullName}" Classes="h1" Margin="0" TextWrapping="Wrap"/>
-        <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Text="{Binding Team.FullName}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
         <Button Content="{Binding BackToMineText}" Command="{Binding BackToMineCommand}" IsVisible="{Binding ViewingOther}" ToolTip.Tip="{Binding BackToMineTip}" Margin="0,4,0,0"/>
       </StackPanel>
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <ToggleButton Content="Cards" IsChecked="{Binding CardView}"/>
-        <TextBlock Text="Team" VerticalAlignment="Center" Classes="muted"/>
-        <ComboBox ItemsSource="{Binding Teams}" SelectedItem="{Binding Team}" Width="220">
+    </Grid>
+
+    <!-- VIEW pills · Save as · Columns · N · Table / Cards · Team -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+      <WrapPanel x:Name="ViewBar" VerticalAlignment="Center">
+        <TextBlock Text="VIEW" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" VerticalAlignment="Center" Margin="0,0,8,6"/>
+        <ItemsControl x:Name="ViewPills" ItemsSource="{Binding ViewPills}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SquadPill">
+              <Button Classes="squadPill" Content="{Binding Label}" Command="{Binding Pick}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Border}"
+                      Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="SaveViewButton" Classes="squadPill" Content="{Binding SaveText}" Command="{Binding SaveViewCommand}" IsVisible="{Binding CanSave}"
+                Background="#2A2414" Foreground="#F0C56A" BorderBrush="#C9A24A" Margin="0,0,6,6" ToolTip.Tip="Keep these columns as a view of your own"/>
+      </WrapPanel>
+      <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+        <Button x:Name="ColumnsButton" Content="{Binding ColumnsText}" Command="{Binding TogglePickerCommand}" Height="30" Padding="12,0" FontSize="12" Margin="0,0,6,6"
+                VerticalContentAlignment="Center" ToolTip.Tip="Tick the columns you want"/>
+        <ItemsControl ItemsSource="{Binding LayoutPills}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SquadPill">
+              <Button Content="{Binding Label}" Command="{Binding Pick}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Border}" BorderThickness="1"
+                      Height="30" Padding="12,0" FontSize="12" FontWeight="SemiBold" Margin="0,0,6,6" VerticalContentAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ComboBox x:Name="TeamBox" ItemsSource="{Binding Teams}" SelectedItem="{Binding Team}" Width="190" Height="30" Margin="0,0,0,6" ToolTip.Tip="Show another club's roster">
           <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding FullName}"/></DataTemplate></ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Content="Open player" Command="{Binding OpenCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first (or double-click one)" ToolTip.ShowOnDisabled="True"/>
-      </StackPanel>
+      </WrapPanel>
     </Grid>
-    <c:StatStrip DockPanel.Dock="Top" ItemsSource="{Binding Chips}" Accent="{Binding Accent}" Margin="0,0,0,4"/>
-    <!-- Custom views (#465): pick which columns the table shows; remembered per table. -->
-    <c:ColumnPicker DockPanel.Dock="Top" Key="roster" Target="{Binding #RosterGrid}" IsVisible="{Binding TableView}"
-                    Presets="Overview=Pos,Age,Mood,Tier,OVR,PPG,Salary,Contract,Status|Ratings=Pos,Age,Tier,OVR,CA,PA,Sho,Ply,Def,Men,Phy|Stats=Pos,MPG,PPG,RPG,APG,FG%|Contracts=Pos,Age,Mood,OVR,Salary,Contract,Status"/>
-    <ScrollViewer IsVisible="{Binding CardView}">
-      <ItemsControl ItemsSource="{Binding Rows}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:PlayerRow">
-            <c:PlayerCard Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="180" Height="268" Margin="0,0,10,10"
-                          DoubleTapped="OnCardDoubleTapped" ToolTip.Tip="CA: current ability · PA: potential · click to flip · double-click to open his page"/>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
-    <DataGrid x:Name="RosterGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" DoubleTapped="OnRowDoubleTapped" IsVisible="{Binding TableView}">
-      <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate x:DataType="vm:PlayerRow"><c:PlayerLink Player="{Binding Player}" Margin="8,0,0,0"/></DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76"/>
-        <DataGridTextColumn Header="Yr" Binding="{Binding ClassYear}" SortMemberPath="ClassOrder" Width="56" IsVisible="False"/>
-        <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="66"/>
-        <DataGridTextColumn Header="Ht" Binding="{Binding Height}" Width="66"/>
-        <DataGridTemplateColumn Header="Mood" Width="130" SortMemberPath="Player.Morale">
-          <DataGridTemplateColumn.CellTemplate>
+
+    <Border x:Name="ColumnPickerPanel" DockPanel.Dock="Top" IsVisible="{Binding ShowPicker}" Background="#171B23" BorderBrush="#C9A24A" BorderThickness="1"
+            CornerRadius="8" Padding="12" Margin="0,0,0,8">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Tick the columns you want. Change anything and save it as your own view." Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+        <ItemsControl ItemsSource="{Binding Ticks}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SquadTick">
+              <Button Content="{Binding Text}" Command="{Binding Toggle}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Border}" BorderThickness="1"
+                      Height="28" Padding="10,0" FontSize="12" FontWeight="SemiBold" Margin="0,0,6,6" VerticalContentAlignment="Center"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,Auto">
+      <ScrollViewer IsVisible="{Binding CardView}">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PlayerRow">
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="6,0" VerticalAlignment="Center">
-                <c:Icon Kind="{Binding MoodIcon}" Width="15" Height="15" Foreground="{Binding MoodBrush}"/>
-                <TextBlock Text="{Binding Mood}" VerticalAlignment="Center"/>
+              <c:PlayerCard Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="180" Height="268" Margin="0,0,10,10"
+                            DoubleTapped="OnCardDoubleTapped" ToolTip.Tip="Click to flip · double-click to open his page"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <DataGrid x:Name="RosterGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" DoubleTapped="OnRowDoubleTapped" IsVisible="{Binding TableView}"
+                RowHeight="46" GridLinesVisibility="None" HorizontalScrollBarVisibility="Auto"
+                IsReadOnly="True" CanUserResizeColumns="False">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="SLOT" Width="70" SortMemberPath="Squad.SlotOrder">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <Border Background="{Binding Squad.SlotBg}" CornerRadius="4" MinWidth="42" Padding="0,4" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding Squad.SlotTip}">
+                  <TextBlock Text="{Binding Squad.Slot}" Foreground="{Binding Squad.SlotFg}" FontWeight="ExtraBold" FontSize="12" HorizontalAlignment="Center"/>
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="PLAYER" SortMemberPath="Name" Width="230">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <Grid ColumnDefinitions="28,*" Margin="10,0" VerticalAlignment="Center">
+                  <Border Width="28" Height="28" CornerRadius="14" Background="#262C38">
+                    <TextBlock Text="{Binding Squad.Initials}" FontSize="10" FontWeight="ExtraBold" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <c:PlayerLink Player="{Binding Player}" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Squad.Role}" Classes="muted" FontSize="11"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="POS" Binding="{Binding Pos}" Width="80"/>
+          <DataGridTextColumn Header="YR" Binding="{Binding ClassYear}" SortMemberPath="ClassOrder" Width="60"/>
+          <DataGridTextColumn Header="AGE" Binding="{Binding Age}" Width="60"/>
+          <DataGridTextColumn Header="HT" Binding="{Binding Height}" SortMemberPath="HeightCm" Width="64"/>
+          <DataGridTemplateColumn Header="ABILITY" Width="130" SortMemberPath="CaSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Squad.CaTip}">
+                  <Border Width="56" Height="6" CornerRadius="3" Background="#262C38" VerticalAlignment="Center">
+                    <Border Width="{Binding Squad.CaBar}" Height="6" CornerRadius="3" Background="{Binding Squad.CaInk}" HorizontalAlignment="Left"/>
+                  </Border>
+                  <TextBlock Text="{Binding CA}" Foreground="{Binding Squad.CaInk}" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="POTENTIAL" Width="100" SortMemberPath="Player.PotentialAbility">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <TextBlock Text="{Binding PA}" Foreground="{Binding Squad.PaInk}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding Squad.PaTip}"/>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="MOOD" Width="150" SortMemberPath="Squad.MoodSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,0" VerticalAlignment="Center">
+                  <Ellipse Width="10" Height="10" Fill="{Binding Squad.MoodDot}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Squad.Mood}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="STATUS" Width="130" SortMemberPath="Squad.StatusSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <Border Background="{Binding Squad.StatusBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Status}">
+                  <TextBlock Text="{Binding Squad.Status}" Foreground="{Binding Squad.StatusFg}" FontWeight="Bold" FontSize="12"/>
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="GP" Binding="{Binding Squad.Gp}" Width="56"/>
+          <DataGridTextColumn Header="MIN" Binding="{Binding Squad.Min}" SortMemberPath="Squad.MinSort" Width="64"/>
+          <DataGridTextColumn Header="PTS" Binding="{Binding Squad.Pts}" SortMemberPath="Ppg" Width="64"/>
+          <DataGridTextColumn Header="REB" Binding="{Binding Squad.Reb}" SortMemberPath="Rpg" Width="64"/>
+          <DataGridTextColumn Header="AST" Binding="{Binding Squad.Ast}" SortMemberPath="Apg" Width="64"/>
+          <DataGridTextColumn Header="FG%" Binding="{Binding FgPct}" Width="64"/>
+          <DataGridTextColumn Header="SHO" Binding="{Binding Sho}" Width="70"/>
+          <DataGridTextColumn Header="PLY" Binding="{Binding Ply}" Width="70"/>
+          <DataGridTextColumn Header="DEF" Binding="{Binding Def}" Width="70"/>
+          <DataGridTextColumn Header="MEN" Binding="{Binding Men}" Width="70"/>
+          <DataGridTextColumn Header="PHY" Binding="{Binding Phy}" Width="70"/>
+          <DataGridTextColumn Header="WAGE" Binding="{Binding Squad.Wage}" SortMemberPath="SalaryValue" Width="100"/>
+          <DataGridTemplateColumn Header="DEAL ENDS" Width="130" SortMemberPath="Squad.DealSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <Border Background="{Binding Squad.DealBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Squad.Deal}" Foreground="{Binding Squad.DealFg}" FontWeight="SemiBold" FontSize="12"/>
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="SQUAD ROLE" Binding="{Binding Squad.Role}" Width="130"/>
+          <DataGridTemplateColumn Header="ROOM TO GROW" Width="140" SortMemberPath="Squad.GrowSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <Border Background="{Binding Squad.GrowBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Squad.Grow}" Foreground="{Binding Squad.GrowFg}" FontWeight="SemiBold" FontSize="12"/>
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <!-- The closable summary panel (a click on a row). -->
+      <Border x:Name="SummaryPanel" Grid.Column="1" IsVisible="{Binding HasSummary}" HorizontalAlignment="Right" VerticalAlignment="Top" Width="300" Margin="12,0,0,0"
+              Background="#1A1F28" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="14" BoxShadow="0 12 40 0 #8C000000">
+        <ContentControl Content="{Binding SummaryPanel}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:SquadSummary">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="48,*,28">
+                  <Border Width="48" Height="48" CornerRadius="24" Background="#262C38">
+                    <TextBlock Text="{Binding Initials}" FontWeight="ExtraBold" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" FontSize="15" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Button x:Name="CloseSummary" Grid.Column="2" Content="✕" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                          VerticalAlignment="Top" Click="OnCloseSummary" ToolTip.Tip="Close"/>
+                </Grid>
+                <StackPanel Spacing="4">
+                  <StackPanel Orientation="Horizontal" Spacing="0">
+                    <TextBlock Text="ABILITY " Classes="muted" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Ca}" Foreground="{Binding CaInk}" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock Text=" · POTENTIAL " Classes="muted" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock Text="{Binding Pa}" Foreground="{Binding PaInk}" FontSize="11" FontWeight="Bold"/>
+                  </StackPanel>
+                  <Panel Height="8" Width="{x:Static vm:SquadSummary.BarWidth}" HorizontalAlignment="Left">
+                    <Border CornerRadius="4" Background="#262C38"/>
+                    <Border CornerRadius="4" Background="#3A4150" Width="{Binding PaWidth}" HorizontalAlignment="Left"/>
+                    <Border CornerRadius="4" Background="{Binding CaInk}" Width="{Binding CaWidth}" HorizontalAlignment="Left"/>
+                  </Panel>
+                  <TextBlock Text="{Binding Growth}" Foreground="{Binding GrowthBrush}" FontSize="12" FontWeight="SemiBold"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <Button Classes="primary" Content="{Binding Action}" Command="{Binding Act}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" ToolTip.Tip="{Binding ActionTip}"/>
+                <Button Content="Open full profile" Command="{Binding OpenFull}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="32"/>
               </StackPanel>
             </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Tier" Width="128" SortMemberPath="Player.CurrentAbility">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate x:DataType="vm:PlayerRow">
-              <Border Background="{Binding TierBrush}" CornerRadius="9" Padding="8,1" Margin="6,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <TextBlock Text="{Binding TierName}" Foreground="#111" FontSize="11.5" FontWeight="SemiBold"/>
-              </Border>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn Header="OVR" Binding="{Binding Ovr}" Width="84"/>
-        <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="84"/>
-        <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="84"/>
-        <DataGridTextColumn Header="Sho" Binding="{Binding Sho}" Width="80"/>
-        <DataGridTextColumn Header="Ply" Binding="{Binding Ply}" Width="80"/>
-        <DataGridTextColumn Header="Def" Binding="{Binding Def}" Width="80"/>
-        <DataGridTextColumn Header="Men" Binding="{Binding Men}" Width="80"/>
-        <DataGridTextColumn Header="Phy" Binding="{Binding Phy}" Width="80"/>
-        <DataGridTextColumn Header="MPG" Binding="{Binding Mpg}" Width="66"/>
-        <DataGridTextColumn Header="PPG" Binding="{Binding Ppg}" Width="66"/>
-        <DataGridTextColumn Header="RPG" Binding="{Binding Rpg}" Width="66"/>
-        <DataGridTextColumn Header="APG" Binding="{Binding Apg}" Width="66"/>
-        <DataGridTextColumn Header="FG%" Binding="{Binding FgPct}" Width="66"/>
-        <DataGridTextColumn Header="Salary" Binding="{Binding Salary}" Width="82"/>
-        <DataGridTextColumn Header="Contract" Binding="{Binding Years}" Width="92"/>
-        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
-      </DataGrid.Columns>
-    </DataGrid>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </Border>
+    </Grid>
   </DockPanel>
 </UserControl>

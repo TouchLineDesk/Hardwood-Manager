@@ -2,14 +2,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.RotationView"
              x:DataType="vm:RotationViewModel">
   <Grid>
     <DockPanel>
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-        <!-- Run 307 (T4): the explanation went from a paragraph under the title to the "?" beside it. -->
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <TextBlock Text="Rotation" Classes="h1" Margin="0" VerticalAlignment="Center"/>
+      <!-- Run 344 (`danny-squad-mockup-dec5`): the Squad page's Rotation tab. -->
+      <v:SquadHeaderView DockPanel.Dock="Top" DataContext="{Binding Header}"/>
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,10,0">
           <c:HelpButton x:Name="RotationHelp" Title="Rotation" Lines="{x:Static vm:RotationViewModel.Help}"/>
           <Border x:Name="NationPill" IsVisible="{Binding ForNation}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
             <StackPanel Orientation="Horizontal" Spacing="4">
@@ -18,12 +19,17 @@
             </StackPanel>
           </Border>
         </StackPanel>
-        <ComboBox x:Name="Views" Grid.Column="1" ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" Margin="12,0,10,0" VerticalAlignment="Top"
-                  ToolTip.Tip="The depth chart, or the full table"/>
-        <Button Grid.Column="2" Content="Suggest rotation" Command="{Binding AutoRotationCommand}" VerticalAlignment="Top"/>
+        <TextBlock x:Name="RotLine" Grid.Column="1" Text="{Binding RotLine}" Foreground="{Binding RotLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ResetButton" Content="Reset" Command="{Binding ResetCommand}" Height="32" VerticalContentAlignment="Center" ToolTip.Tip="Back to the rotation you opened the tab with"/>
+          <Button x:Name="SuggestButton" Classes="primary" Content="{Binding SuggestText}" Command="{Binding AutoRotationCommand}" Height="32" VerticalContentAlignment="Center"
+                  ToolTip.Tip="The assistant's five and minutes for the next game, around injuries"/>
+        </StackPanel>
       </Grid>
+      <TextBlock DockPanel.Dock="Top" Text="Drag a player from the bench onto a spot on the court to swap him in. Or click one player, then the other." Classes="muted" FontSize="12"
+                 TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ShowCards}"/>
       <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
-        <WrapPanel>
+        <WrapPanel IsVisible="{Binding ShowTable}">
           <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.bad="{Binding !TotalOk}" Margin="0,0,16,0" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding ShareText}" Classes="muted" TextWrapping="Wrap"/>
         </WrapPanel>
@@ -35,7 +41,9 @@
         <ScrollViewer x:Name="DepthChart" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowCards}">
           <!-- Side by side when there is room; otherwise the minutes drop under the court (Reflow). -->
           <Grid x:Name="DepthGrid" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-            <StackPanel x:Name="CourtColumn" Spacing="8" Margin="0,0,0,12" MaxWidth="{x:Static vm:RotationViewModel.CourtWidth}" HorizontalAlignment="Left">
+            <Border x:Name="CourtColumn" Classes="panel" Padding="12" Margin="0,0,0,12" HorizontalAlignment="Left" MaxWidth="{x:Static vm:RotationViewModel.CourtPanelWidth}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding StartingTitle}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
               <!-- On the narrowest windows the court scrolls sideways rather than squeezing its cards. -->
               <ScrollViewer x:Name="CourtScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalAlignment="Left">
               <Panel Width="{x:Static vm:RotationViewModel.CourtWidth}" Height="{x:Static vm:RotationViewModel.CourtHeight}">
@@ -51,73 +59,86 @@
                   </ItemsControl.Styles>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:StarterSlot">
-                      <Button Classes="marketCard" Classes.picked="{Binding Picked}" Width="{x:Static vm:RotationViewModel.CardWidth}" MinHeight="{x:Static vm:RotationViewModel.CardHeight}"
+                      <!-- Run 344: a spot on the court, as drawn: the slot in a ring (red: out for the next game; amber: back in time), the name, a tag. A drop target. -->
+                      <Button Classes="courtSpot" Classes.picked="{Binding Picked}" Tag="drop" DragDrop.AllowDrop="True" Width="{x:Static vm:RotationViewModel.CardWidth}" MinHeight="{x:Static vm:RotationViewModel.CardHeight}"
                               Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Click="OnSlotClick" ToolTip.Tip="{Binding Tip}">
-                        <Border BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="0,4,0,0" CornerRadius="3" Padding="7,5">
-                          <StackPanel Spacing="3">
-                            <TextBlock Text="{Binding Label}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource HwAccentBrush}"/>
-                            <!-- H27 (run 106): the filled card is a template over Row, so an empty slot binds nothing (no null-path binding errors). -->
-                            <ContentControl Content="{Binding Row}" IsVisible="{Binding Filled}">
-                              <ContentControl.ContentTemplate>
-                                <DataTemplate x:DataType="vm:RotationRow">
-                                  <StackPanel Spacing="3">
-                                    <Grid ColumnDefinitions="44,*">
-                                      <c:Avatar Player="{Binding Player}" Team="{Binding Team}" Width="42" Height="42" VerticalAlignment="Top"/>
-                                      <StackPanel Grid.Column="1" Margin="6,0,0,0" Spacing="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ShortName}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-                                      </StackPanel>
-                                    </Grid>
-                                    <c:RatingBar Value="{Binding Minutes}" Maximum="40" Fill="{Binding BarBrush}" ToolTip.Tip="Minutes a game, out of 40"/>
-                                  </StackPanel>
-                                </DataTemplate>
-                              </ContentControl.ContentTemplate>
-                            </ContentControl>
-                            <TextBlock Text="Empty: pick a bench player" Classes="bad" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Empty}"/>
+                        <StackPanel Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <Border Width="46" Height="46" CornerRadius="23" Background="{Binding SpotBg}" BorderBrush="{Binding Ring}" BorderThickness="3" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding Label}" Foreground="White" FontWeight="ExtraBold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Border>
+                          <!-- H27 (run 106): the filled card is a template over Row, so an empty slot binds nothing (no null-path binding errors). -->
+                          <ContentControl Content="{Binding Row}" IsVisible="{Binding Filled}">
+                            <ContentControl.ContentTemplate>
+                              <DataTemplate x:DataType="vm:RotationRow">
+                                <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                  <Border Background="#E60F1218" CornerRadius="4" Padding="8,2" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding ShortName}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                  </Border>
+                                  <Border Background="{Binding TagBg}" CornerRadius="4" Padding="6,1" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Tag}" Foreground="{Binding TagFg}" FontWeight="Bold" FontSize="10"/>
+                                  </Border>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                          </ContentControl>
+                          <StackPanel IsVisible="{Binding Empty}" Spacing="3" HorizontalAlignment="Center">
+                            <TextBlock Text="EMPTY · DRAG A PLAYER HERE" Foreground="#F3A0A0" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center"/>
                           </StackPanel>
-                        </Border>
+                        </StackPanel>
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Panel>
               </ScrollViewer>
-              <TextBlock Text="{Binding Hint}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-              <TextBlock Text="Bench" FontWeight="SemiBold" Margin="0,4,0,0"/>
+              <TextBlock Text="{Binding Hint}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <TextBlock Text="BENCH · DRAG ONTO THE COURT" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" Margin="0,4,0,0"/>
               <ItemsControl x:Name="BenchChips" ItemsSource="{Binding Bench}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RotationRow">
-                    <Button Classes="filter" Margin="0,0,6,6" Click="OnBenchClick" ToolTip.Tip="{Binding ChipTip}">
-                      <TextBlock Text="{Binding ChipLine}" FontSize="12" Classes.bad="{Binding !Healthy}"/>
+                    <Button Classes="benchChip" Tag="drop" DragDrop.AllowDrop="True" Margin="0,0,6,6" Click="OnBenchClick" ToolTip.Tip="{Binding ChipTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Pos}" Classes="muted" FontSize="10" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding ShortName}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Classes.bad="{Binding !Healthy}"/>
+                        <TextBlock Text="{Binding BenchTag}" FontSize="10" FontWeight="ExtraBold" Foreground="{Binding NoteBrush}" VerticalAlignment="Center"/>
+                      </StackPanel>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
+            </Border>
 
-            <Border x:Name="MinutesPanel" Grid.Column="1" Classes="panel" Width="400" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="16,0,0,12">
+            <Border x:Name="MinutesPanel" Grid.Column="1" Classes="panel" Width="440" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="14,0,0,12">
               <StackPanel Spacing="4">
-                <TextBlock Text="Minutes a game" FontWeight="SemiBold"/>
-                <TextBlock Text="Starters first, in court order, then the bench. − and + move two minutes." Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Text="MINUTES" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" x:Name="MinutesTotal" FontWeight="ExtraBold" Classes.good="{Binding TotalOk}" Classes.warn="{Binding !TotalOk}" Margin="0,0,8,0" ToolTip.Tip="{Binding TotalText}">
+                    <TextBlock.Text><MultiBinding StringFormat="{}{0:0} / {1:0}"><Binding Path="FitTotal"/><Binding Path="GameTotal"/></MultiBinding></TextBlock.Text>
+                  </TextBlock>
+                  <TextBlock Grid.Column="2" x:Name="HandOutText" Text="{Binding HandOut}" FontSize="12" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.warn="{Binding !TotalOk}" VerticalAlignment="Center"/>
+                </Grid>
                 <ItemsControl x:Name="MinuteBars" ItemsSource="{Binding MinuteRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RotationRow">
-                      <Grid ColumnDefinitions="*,120,26,30,26" Margin="0,1" ToolTip.Tip="{Binding Role}">
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
-                          <TextBlock Text="{Binding ShortName}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                          <TextBlock Text="{Binding Health}" FontSize="10" Classes="bad" IsVisible="{Binding !Healthy}"/>
-                        </StackPanel>
-                        <c:RatingBar Grid.Column="1" Value="{Binding Minutes}" Maximum="40" Fill="{Binding BarBrush}" VerticalAlignment="Center"/>
-                        <Button Grid.Column="2" Content="−" Command="{Binding LessCommand}" IsEnabled="{Binding Healthy}" Padding="0" Width="22" Height="22" Margin="4,0,0,0"
+                      <Border BorderBrush="#20252F" BorderThickness="0,0,0,1" Padding="0,3">
+                      <Grid ColumnDefinitions="24,112,*,26,30,26,96" ToolTip.Tip="{Binding Role}">
+                        <TextBlock Text="{Binding SlotTag}" FontSize="10" FontWeight="ExtraBold" Foreground="#E2C172" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ShortName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes.bad="{Binding !Healthy}" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}"/>
+                        <c:RatingBar Grid.Column="2" Value="{Binding Minutes}" Maximum="{x:Static vm:RotationRow.MaxMinutes}" Fill="{Binding BarBrush}" VerticalAlignment="Center"/>
+                        <Button Grid.Column="3" Content="−" Command="{Binding LessCommand}" IsEnabled="{Binding Healthy}" Padding="0" Width="22" Height="22" Margin="4,0,0,0"
                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Two minutes fewer"/>
-                        <TextBlock Grid.Column="3" Text="{Binding MinutesText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <Button Grid.Column="4" Content="+" Command="{Binding MoreCommand}" IsEnabled="{Binding Healthy}" Padding="0" Width="22" Height="22"
+                        <TextBlock Grid.Column="4" Text="{Binding MinutesText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Button Grid.Column="5" Content="+" Command="{Binding MoreCommand}" IsEnabled="{Binding Healthy}" Padding="0" Width="22" Height="22"
                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Two minutes more"/>
+                        <TextBlock Grid.Column="6" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                       </Grid>
+                      </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Text="{Binding ShareText}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
               </StackPanel>
             </Border>
           </Grid>
