@@ -60,6 +60,10 @@ public sealed class Expectations
     public SeasonGoal? Achieved { get; set; }
     /// <summary>H70 (run 114): the season's wins, set at the review with <see cref="Achieved"/> (null in older saves).</summary>
     public int? Wins { get; set; }
+    /// <summary>K70 (run 336): the review's verdict on the goal (met, or not), as the review judged it (seed, progress,
+    /// relegation, going up). Null before the review and in older saves; left out of the save while null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Met { get; set; }
 }
 
 /// <summary>A job you could apply for while out of work (decision #74).</summary>
@@ -691,6 +695,15 @@ public static class Board
     /// earns it too unless the record fell this far short of the target.</summary>
     public const double CreditWins = 5;
 
+    /// <summary>K70 (run 336): whether a reviewed season met its goal: the review's own verdict (<see cref="Expectations.Met"/>);
+    /// for a save reviewed before it was kept, what was achieved against the goal (college by its March steps), or null for
+    /// a "stay up" season. Null before the review.</summary>
+    public static bool? GoalMet(Expectations? e, LeagueContext ctx) =>
+        e?.Achieved is not { } got ? null
+        : e.Met is { } verdict ? verdict
+        : e.Survive ? null
+        : ctx.IsCollege ? CollegeStep(got) >= CollegeStep(e.Goal) : (int)got >= (int)e.Goal;
+
     /// <summary>
     /// What the board is weighing each week (the assistant explains "why", roadmap 4): the level confidence drifts toward,
     /// how fast it gets there, and each thing pushing it up or down. <see cref="Weekly(JobState, LeagueContext, Team, int, int, IReadOnlyDictionary{int, PlayerSeasonStats}, DateOnly, int)"/>
@@ -1005,6 +1018,7 @@ public static class Board
         bool midSeasonHire = job.HiredSeason == season && job.HiredWins is not null;
         var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
+        e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
         double delta = diff >= 0 ? 10 + 5 * diff : -12 * -diff * impatience;

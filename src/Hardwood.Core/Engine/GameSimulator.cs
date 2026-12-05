@@ -271,8 +271,7 @@ public sealed class GameSimulator
             Tac = team.Tactic;
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
-            var healthy = (date is { } d ? team.Roster.Where(p => p.IsAvailable(d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
-            var available = healthy.Count >= 8 ? healthy : team.Roster.OrderByDescending(p => p.Overall).ToList();
+            var available = Lineups.Dressed(team, date);   // H397 (run 336): one rule for every page that shows the five
             Dressed.AddRange(available);
             // K21 (run 163): the team's shooting night (March Madness only). No draw when it's off, so other games keep their stream.
             double night = cfg.TeamFormSd > 0 ? rng.NextGaussian(0, cfg.TeamFormSd) : 0;
@@ -292,19 +291,8 @@ public sealed class GameSimulator
             foreach (var p in team.Roster.Except(available)) { Box.Lines.Add(new PlayerLine { Player = p }); Energy[p] = 1.0; Form[p] = 0; }
 
             var chart = team.DepthChart;
-            var starters = new List<Player>();
-            if (chart != null && chart.Starters.Count == 5)
-                starters.AddRange(chart.Starters.Select(id => available.FirstOrDefault(p => p.Id == id)).Where(p => p != null)!);
-
             // Fill gaps (no chart, or chart names an injured player): greedy one-per-position by quality, then best remaining.
-            foreach (var pos in Enum.GetValues<Position>())
-            {
-                if (starters.Count >= 5) break;
-                if (starters.Any(p => p.PrimaryPosition == pos)) continue;
-                var best = available.FirstOrDefault(p => !starters.Contains(p) && (p.PrimaryPosition == pos || p.SecondaryPosition == pos));
-                if (best != null) starters.Add(best);
-            }
-            foreach (var p in available) { if (starters.Count >= 5) break; if (!starters.Contains(p)) starters.Add(p); }
+            var starters = Lineups.Starters(chart, available);
             for (int i = 0; i < 5; i++) { OnCourt[i] = starters[i]; Box.LineFor(starters[i]).Started = true; }
             Starters.AddRange(starters);
 

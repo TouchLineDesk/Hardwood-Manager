@@ -107,7 +107,7 @@ public sealed partial class SquadViewModel : PageViewModel
         // H383 (run 332): the twelve shown is the one the next games call on (the window's, while a window is next).
         var picks = (Session.MyNationNow ?? Session.MyNation)?.Squad.ToDictionary(x => x.Player.Id) ?? new();
         var held = Session.MyNationHeld;
-        var chart = side.DepthChart ?? RotationViewModel.Suggest(side); // review: the same suggestion the Rotation page shows
+        var chart = side.DepthChart ?? RotationViewModel.Suggest(side, RotationViewModel.SuggestDate(Session, side)); // the five the Rotation page shows left automatic (H397)
         NationRows.Clear();
         foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
         {
