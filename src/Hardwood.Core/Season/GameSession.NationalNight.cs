@@ -39,7 +39,8 @@ public sealed partial class GameSession
             if (round == WorldCup.SecondRound)
             {
                 int n = rec?.Games.Count(g => g.Round == round && (g.Home == code || g.Away == code)) ?? 0;
-                return new NationalNight($"{title}, second round, game {n + 1} of 2: the top two go to the quarter-finals.", round, false, f.Key);
+                string carried = rec != null ? $"{usName} {SecondRoundRecord(rec, code).W}-{SecondRoundRecord(rec, code).L} with the group game carried; " : "";
+                return new NationalNight($"{title}, second round, game {n + 1} of 2: {carried}the top two go to the quarter-finals.", round, false, f.Key);
             }
             if (rec?.Groups.FirstOrDefault(gr => gr.Contains(code)) is { } mine)
             {
@@ -82,7 +83,7 @@ public sealed partial class GameSession
             }
             if (f.Group == WorldCup.SecondRound && p.SoFar is { } sr)
             {
-                var (sw, sl, _) = WorldCup.Record(sr, code, g => g.Round == WorldCup.SecondRound);
+                var (sw, sl, _) = SecondRoundRecord(sr, code);
                 if (weWon) sw++; else sl++;
                 return ($"{us} are {sw}-{sl} in the second round", null);
             }
@@ -97,6 +98,19 @@ public sealed partial class GameSession
         var (qw, ql, target) = QualifyingRecord(f, code);
         if (weWon) qw++; else ql++;
         return ($"{us} are {qw}-{ql} in {f.Group} qualifying for the {target}", null);
+    }
+
+    /// <summary>N5a (review): a World Cup second-round record as the quarter-final table counts it (<c>WorldCup.Play</c>):
+    /// the second round's games plus the group game against the other team from your group that went through.</summary>
+    private static (int W, int L, int Diff) SecondRoundRecord(WorldCupRecord rec, string code)
+    {
+        int gi = rec.Groups.FindIndex(g => g.Contains(code));
+        if (gi < 0) return WorldCup.Record(rec, code, g => g.Round == WorldCup.SecondRound);
+        var members = new HashSet<string>();
+        foreach (int x in new[] { gi, gi % 2 == 0 ? gi + 1 : gi - 1 }.Where(x => x >= 0 && x < rec.Groups.Count))
+            members.UnionWith(WorldCup.Table(rec, rec.Groups[x], g => g.Round == WorldCup.GroupName(x)).Take(2));
+        return WorldCup.Record(rec, code, g => g.Round == WorldCup.SecondRound
+            || (g.Round.StartsWith("Group ", StringComparison.Ordinal) && members.Contains(g.Home) && members.Contains(g.Away)));
     }
 
     /// <summary>N5a: your nation's qualifying record in this fixture's group, across the cycle's played windows and the

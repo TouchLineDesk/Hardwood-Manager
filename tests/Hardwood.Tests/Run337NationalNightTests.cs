@@ -40,7 +40,12 @@ public class Run337NationalNightTests
                 var (w, l, _) = Record(job, nation.Code, f.Group);
                 Assert.Contains(groupGames == 1 ? $"{nation.Name} open" : $"{nation.Name} {w}-{l}", night.Tip);
             }
-            else if (f.Group == WorldCup.SecondRound) Assert.Contains("the top two go to the quarter-finals", night.Tip);
+            else if (f.Group == WorldCup.SecondRound)
+            {
+                Assert.Contains("with the group game carried; the top two go to the quarter-finals", night.Tip);
+                // A side that won its group 3-0 carries a win over the other team through: 1-0 before the first second-round game.
+                if (job.Games.Count(g => g.Group == WorldCup.SecondRound) == 0 && job.Games.Count(g => g.Group.StartsWith("Group ") && g.Won(nation.Code)) == 3) Assert.Contains($"{nation.Name} 1-0 with", night.Tip);
+            }
             else { sawKnockout = true; Assert.True(night.Knockout); }
 
             live.Finish();
@@ -54,7 +59,7 @@ public class Run337NationalNightTests
                 var (w, l, _) = Record(job, nation.Code, f.Group);
                 Assert.Equal($"{nation.Name} are {w + (weWon ? 1 : 0)}-{l + (weWon ? 0 : 1)} in {f.Group}", line);
             }
-            else if (f.Group == WorldCup.SecondRound) Assert.Matches($"^{nation.Name} are [0-2]-[0-2] in the second round$", line!);
+            else if (f.Group == WorldCup.SecondRound) Assert.Matches($"^{nation.Name} are [0-3]-[0-3] in the second round$", line!);
             else if (f.Group == WorldCup.FinalRound) { Assert.Equal("win gold", crown); Assert.EndsWith("take silver", line); }
             else if (f.Group == WorldCup.QuarterRound) Assert.Matches(weWon ? $"^{nation.Name} go through to the semi-finals" : $"{nation.Name} go home$", line!);
             s.FinishLiveDay(live, new());

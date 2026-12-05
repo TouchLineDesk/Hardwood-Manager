@@ -280,6 +280,17 @@ public sealed partial class InternationalViewModel : PageViewModel
     /// </summary>
     public static string YoursLine(Hardwood.Core.Season.GameSession s, HashSet<int> mine, IReadOnlyList<(Player Player, string Code)> summer)
     {
+        // Review (run 337): the window's twelves are a world-wide build; keep the line for the day and its inputs.
+        string key = $"{s.Seed}|{s.Today}|{s.NationalJobState.Code}|{string.Join(",", s.NationalJobState.CallUp?.Twelve ?? new())}|{string.Join(",", s.NationalJobState.Picks)}|{string.Join(",", mine.Order())}|{string.Join(",", summer.Select(z => z.Player.Id))}";
+        if (_yoursCache is { } c && c.Key == key) return c.Line;
+        var line = BuildYoursLine(s, mine, summer);
+        _yoursCache = (key, line);
+        return line;
+    }
+    private static (string Key, string Line)? _yoursCache;
+
+    private static string BuildYoursLine(Hardwood.Core.Season.GameSession s, HashSet<int> mine, IReadOnlyList<(Player Player, string Code)> summer)
+    {
         static string Names(IEnumerable<(Player Player, string Code)> xs) => string.Join(", ", xs.Select(z => $"{z.Player.Name} ({z.Code})"));
         var next = FibaCalendar.From(s.Today, 1).FirstOrDefault(e => e.End > s.Today);
         if (next is { Kind: FibaEventKind.Window } w)
