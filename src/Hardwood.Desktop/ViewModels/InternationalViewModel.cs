@@ -253,9 +253,7 @@ public sealed partial class InternationalViewModel : PageViewModel
 
         var mine = s.Employed ? s.HumanTeam.Roster.Select(p => p.Id).ToHashSet() : new HashSet<int>();
         var picked = _teams.SelectMany(t => t.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => (t, x))).ToList();
-        Yours = !s.Employed ? ""
-            : picked.Count == 0 ? "None of your players is in a national twelve."
-            : $"In a national twelve: " + string.Join(", ", picked.Select(z => $"{z.x.Player.Name} ({z.t.Nation.Code})")) + ".";
+        Yours = !s.Employed ? "" : YoursLine(s, mine, picked.Select(z => (z.x.Player, z.t.Nation.Code)).ToList());
 
         FillJob();
         FillSummer();
@@ -273,6 +271,39 @@ public sealed partial class InternationalViewModel : PageViewModel
                    ?? Nations.FirstOrDefault(n => n.Name == keep)
                    ?? Nations.FirstOrDefault(n => n.Code == s.NationalJobState.Code)
                    ?? Nations.FirstOrDefault(n => n.Mine) ?? Nations.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// H408 (run 337): which of your players a national team has. While a qualifying window is the next FIBA event, the
+    /// window's twelves (an NBA club keeps its players, K42), with any in a summer twelve but kept by your club named apart;
+    /// otherwise the summer twelves.
+    /// </summary>
+    public static string YoursLine(Hardwood.Core.Season.GameSession s, HashSet<int> mine, IReadOnlyList<(Player Player, string Code)> summer)
+    {
+        // Review (run 337): the window's twelves are a world-wide build; keep the line for the day and its inputs.
+        string key = $"{s.Seed}|{s.Today}|{s.NationalJobState.Code}|{string.Join(",", s.NationalJobState.CallUp?.Twelve ?? new())}|{string.Join(",", s.NationalJobState.Picks)}|{string.Join(",", mine.Order())}|{string.Join(",", summer.Select(z => z.Player.Id))}";
+        if (_yoursCache is { } c && c.Key == key) return c.Line;
+        var line = BuildYoursLine(s, mine, summer);
+        _yoursCache = (key, line);
+        return line;
+    }
+    private static (string Key, string Line)? _yoursCache;
+
+    private static string BuildYoursLine(Hardwood.Core.Season.GameSession s, HashSet<int> mine, IReadOnlyList<(Player Player, string Code)> summer)
+    {
+        static string Names(IEnumerable<(Player Player, string Code)> xs) => string.Join(", ", xs.Select(z => $"{z.Player.Name} ({z.Code})"));
+        var next = FibaCalendar.From(s.Today, 1).FirstOrDefault(e => e.End > s.Today);
+        if (next is { Kind: FibaEventKind.Window } w)
+        {
+            var day = w.Start > s.Today ? w.Start : s.Today;
+            var called = NationalTeams.For(s, day, window: true)
+                .SelectMany(t => t.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => (x.Player, t.Nation.Code))).ToList();
+            var kept = summer.Where(z => called.All(c => c.Player.Id != z.Player.Id)).ToList();
+            string month = w.Start.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture);
+            return (called.Count == 0 ? $"{month} window: none of your players called up." : $"{month} window: {Names(called)}.")
+                   + (kept.Count > 0 ? $" Kept by your club: {Names(kept)} (in the summer twelve)." : "");
+        }
+        return summer.Count == 0 ? "None of your players is in a national twelve." : $"In a national twelve: {Names(summer)}.";
     }
 
     /// <summary>N3b (run 327): your group's table, your results and the next game, while your nation's tournament holds the summer.</summary>

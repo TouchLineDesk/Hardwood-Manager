@@ -142,6 +142,8 @@ public sealed partial class LiveGameViewModel
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
         _cupNote = cupNight == null ? null
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
+        // N5a (run 337): a national game's tip names the tournament's round and its stakes, or the qualifying group's record.
+        if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
@@ -212,6 +214,12 @@ public sealed partial class LiveGameViewModel
         {
             var (w, l) = homeWon ? (HomeTeam, AwayTeam) : (AwayTeam, HomeTeam);
             return new GameCalls.Occasion(Cup: Session.CupResult(night, w, l, Short(w), Short(l)));
+        }
+        // N5a (run 337): a national game's result says what it meant: through, out, a medal, or the group's record.
+        if (IsNationalGame)
+        {
+            var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam));
+            return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
         }
         if (!CollegeGameNow || Session.World.College is not { } cw) return null;
         var g = cw.GameOn(Us.Id, Session.Today);
