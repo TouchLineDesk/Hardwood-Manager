@@ -77,6 +77,9 @@ public sealed partial class HomeViewModel : PageViewModel
     /// <summary>H52 (run 84): the Game plan and Rotation buttons show only while you coach a club.</summary>
     [ObservableProperty] private bool _coaching = true;
     [ObservableProperty] private string _subline = "";
+    /// <summary>K70 (run 340): this season's titles once reviewed ("NBA champions · EuroLeague champions"), or empty.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHonours))] private string _honours = "";
+    public bool HasHonours => Honours.Length > 0;
     /// <summary>
     /// Bug hunt H15b (run 93): out of work, Home showed the club you'd left (its crest, standings row, squad pulse, payroll and
     /// next game). Now the hero says you're out of work, the card beside it counts the open jobs, the squad panels give way to
@@ -256,6 +259,9 @@ public sealed partial class HomeViewModel : PageViewModel
         }
         else Subline = rec.Games > 0 ? $"{rec.Wins}-{rec.Losses} · {Ordinal(seed)} in the {s.MyTableName} · {Diff(rec.PointDiff)} per game"
             : $"{s.HumanLeagueName} · season {s.League.Season}-{(s.League.Season + 1) % 100:00}";
+        // K70's Home half (run 340): once the season is reviewed, the titles won sit under the record with a trophy
+        // (Worcester won its league's playoffs as the 9th-best record and Home read only "38-24 · 9th").
+        Honours = string.Join(" · ", s.SeasonHonours());
 
         var next = s.NextMyGame;
         GameTag = ""; CourtLine = ""; StyleLine = "";
@@ -479,7 +485,7 @@ public sealed partial class HomeViewModel : PageViewModel
         Jobs.Clear();
         if (s.Employed) { JobsNote = ""; return; }
         var coach = s.Coach;
-        Headline = "Out of work";
+        Headline = "Out of work"; Honours = "";
         var last = coach.History.LastOrDefault();
         Subline = (last != null ? $"Last job: {last.TeamName} ({last.Ended.ToLower()}, {Hardwood.Core.Jobs.JobRecords.Seasons(last)}) · " : "")
             + $"reputation {coach.Reputation:0}/100";

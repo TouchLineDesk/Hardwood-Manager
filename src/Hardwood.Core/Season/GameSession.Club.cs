@@ -296,6 +296,23 @@ public sealed partial class GameSession
         return job.HiredOn.Month is >= 5 and <= 9;   // a league whose games aren't on your schedule: after the spring
     }
 
+    /// <summary>
+    /// K70's Home half (run 340): the titles your club won this season, once the season review has judged it ("NBA champions",
+    /// "EuroLeague champions"), for Home's header until next season's goal is set. Worcester won its league's playoffs as the
+    /// 9th-best record and Home read only "38-24 · 9th". Empty before the review, for a summer hire and when out of work.
+    /// </summary>
+    public IReadOnlyList<string> SeasonHonours()
+    {
+        var list = new List<string>();
+        if (!Employed || Job.Current is not { Achieved: { } achieved } e || HiredAfterSeason()) return list;
+        // Review (run 340): a club that has since moved league (promoted in a held summer) won last season's league, not this one.
+        bool moved = !InCollege && e.League.Length > 0 && e.League != MyLeagueKey;
+        if (achieved == Jobs.SeasonGoal.Title)
+            list.Add(InCollege ? "National champions" : moved ? "Champions" : $"{(InNabl ? Hardwood.Core.Names.Brand.TopShort : HumanLeagueName)} champions");
+        if (!InCollege && ContinentalTitleWon(HumanTeam.Id) is { } c) list.Add($"{c} champions");
+        return list;
+    }
+
     /// <summary>Your next unplayed game (today's included).</summary>
     public MyGame? NextMyGame => MyGames().FirstOrDefault(g => !g.Played && g.Date >= Today);
 

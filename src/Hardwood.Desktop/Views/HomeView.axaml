@@ -21,6 +21,10 @@
             <StackPanel VerticalAlignment="Center" Margin="18,0">
               <TextBlock Text="{Binding Headline}" FontSize="28" FontWeight="Bold"/>
               <TextBlock Text="{Binding Subline}" Classes="muted" FontSize="14"/>
+              <StackPanel x:Name="HonoursLine" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" IsVisible="{Binding HasHonours}">
+                <c:Icon Kind="Trophy" Width="15" Height="15" Foreground="#E3B341"/>
+                <TextBlock Text="{Binding Honours}" FontSize="13" FontWeight="SemiBold" Foreground="#E3B341"/>
+              </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0" IsVisible="{Binding Coaching}">
                 <c:Icon Kind="HeartHandshake" Width="15" Height="15" Foreground="{DynamicResource HwAccentBrush}"/>
                 <TextBlock Text="{Binding ChemistryText}" FontSize="12.5"/>

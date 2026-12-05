@@ -577,6 +577,9 @@ public static class Board
 
     /// <summary>K7 (run 115): the least a relegation costs in board confidence, and in a season the board had protected.</summary>
     public const double RelegationCost = 20, RelegationProtectedCost = 30;
+    /// <summary>H372 (run 340): what a continental title (the EuroLeague) adds to the season review's confidence, and to the
+    /// coach's reputation before the league weight (a domestic title adds 10).</summary>
+    public const double ContinentalCredit = 8, ContinentalReputation = 6;
 
     /// <summary>H70 (run 117): the win share (60 of 82) at which a club is a contender whose goal doesn't fall.</summary>
     public const double ContenderShare = 60 / 82.0;
@@ -1079,9 +1082,12 @@ public static class Board
 
     public static (string title, string body, bool sacked) SeasonReview(JobState job, Coach coach, LeagueContext ctx, Team team, SeasonGoal achieved,
         int wins, int losses, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season, bool relegated = false, bool wonDivision = false, int madnessRound = -1,
-        bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null)
+        bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null, string? continentalTitle = null)
     {
         var e = job.Current ?? SetExpectations(ctx, team, season);
+        // H372 (run 340): a continental title ("EuroLeague") won this season. Real Madrid won the EuroLeague and read only
+        // "disappointed with the playoff exit", and the coach's reputation didn't move: the review read the domestic postseason only.
+        bool continental = continentalTitle != null && !relegated;
         e.Achieved = achieved;
         e.Wins = wins;
         // Older callers pass only wonDivision: a division winner went up before the promotion playoffs (run 102).
@@ -1141,8 +1147,11 @@ public static class Board
         // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
         bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
         if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
+        // H372: the title adds to the season's verdict and never comes with a fall, whatever the league's playoffs did.
+        if (continental) delta = Math.Max(delta + ContinentalCredit, ContinentalCredit / 2);
         string goalText = GoalText(e, ctx);
         string result = DescribeResult(achieved, ctx, relegated, wonDivision, madnessRound, up);
+        if (continental) result += $"; won the {continentalTitle}";
         if (e.Survive && !relegated) result = "stayed up, " + result;
         // CS2 (run 126): in college the target is the regular season's, and the line says so; the overall record (with the
         // conference tournament and March) sits beside it. The seed says what the March run was worth.
@@ -1175,7 +1184,8 @@ public static class Board
         // Success in a smaller league counts for less with clubs elsewhere.
         double weight = ctx.IsNabl ? 1 : Math.Clamp(1 + ctx.PrestigeOffset / 40, 0.4, 1);
         coach.Reputation = Math.Clamp(coach.Reputation + ((wins / Math.Max(1.0, wins + losses) - 0.5) * 10
-            + achieved switch { SeasonGoal.Title => 10, SeasonGoal.Finals => 6, SeasonGoal.ConferenceFinals => 4, SeasonGoal.SecondRound => 2, SeasonGoal.Playoffs => 1, _ => 0 }) * weight, 0, 100);
+            + achieved switch { SeasonGoal.Title => 10, SeasonGoal.Finals => 6, SeasonGoal.ConferenceFinals => 4, SeasonGoal.SecondRound => 2, SeasonGoal.Playoffs => 1, _ => 0 }
+            + (continental ? ContinentalReputation : 0)) * weight, 0, 100);
         // A new coach gets his first season: a bad one earns a final warning, not the sack.
         bool firstSeason = job.HiredSeason == season;
         // A clearly winning season is never a sacking: the owner is disappointed, not done (critic review #3: 51-31 a year
@@ -1206,9 +1216,9 @@ public static class Board
         // record, or relegated on one) ends the job, whatever the patience or a rebuild year's shield.
         // The review of PR #392: failed means short of the goal, short of the win target and a losing record (a 34-28 season
         // that reached its 31-win target was "failed" under BeatTarget's 5-win margin and the 0.58 winning share).
-        bool failed = relegated ? downAgainEarned : diff < 0 && winsVsTarget < 0 && wins < losses;
+        bool failed = relegated ? downAgainEarned : !continental && diff < 0 && winsVsTarget < 0 && wins < losses; // H372 review: a continental title isn't a failed season
         bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced, failedAgain: failed);
-        bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
+        bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !continental && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
         bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
@@ -1217,7 +1227,7 @@ public static class Board
         // the title at 59-23 was sacked the next May at 41-41).
         // K7 (run 115): a relegated season earns no protection, whatever the record.
         // H70 (run 268): a losing "show progress" season short of its target earns no shield (Tucson, 16-46 against 17).
-        bool earned = !relegated && (j.BeatTarget || (diff >= 0 && winsVsTarget >= -CreditWins && !shortProgress)
+        bool earned = !relegated && (j.BeatTarget || continental || (diff >= 0 && winsVsTarget >= -CreditWins && !shortProgress)
             // CS2 (run 126): in college, a regular season on target and a March run at least as far as the seed earns it too
             // (Kentucky went 25-2 and reached the Elite Eight as a 1-seed, then was sacked at 15-12 the next spring).
             || (ctx.IsCollege && seed > 0 && seedOver >= 0 && winsVsTarget >= 0));
@@ -1278,7 +1288,7 @@ public static class Board
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
             : firstSeason && diff < 0 && job.Confidence <= 25 && ctx.IsCollege
                 ? $"{owner} expected more from your first season. A new coach gets time to build, but next season has to show real progress. AD confidence: {job.Confidence:0}/100."
-            : firstSeason && diff < 0 && job.Confidence <= 25 ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
+            : firstSeason && diff < 0 && job.Confidence <= 25 && !continental ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"
@@ -1288,6 +1298,9 @@ public static class Board
             : relegated && rebuildYear ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. Board confidence: {job.Confidence:0}/100."
             : relegated && e.Survive ? $"{owner} set one job, to stay up, and the club is going down. Board confidence: {job.Confidence:0}/100."
             : up && !relegated ? $"{owner} is delighted: the club goes up."
+            // H372 (run 340): the league goal missed, but the club won its continent: the owner names the title first.
+            : continental && diff < 0 ? $"{owner} is pleased with the {continentalTitle} title, though the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."
+            : continental ? $"{owner} is delighted: the {continentalTitle} title on top of the league goal."
             : seedOver >= 1 ? $"{owner} is delighted with the March run: {SeedPhrase(seed)} {MarchPhrase(madnessRound)}. AD confidence: {job.Confidence:0}/100."
             // CS2: a "build the program" season that missed the tournament well short of the target showed no progress.
             : ctx.IsCollege && e.Goal == SeasonGoal.Develop && diff < 0 && !reachedPost
