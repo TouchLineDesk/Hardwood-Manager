@@ -1,0 +1,96 @@
+namespace Hardwood.Core.International;
+
+/// <summary>A morale line from a call-up or a cut (N2, run 334), kept by player id until <see cref="Until"/>.</summary>
+public sealed record CallUpLine(int PlayerId, string Reason, double Effect, DateOnly From, DateOnly Until);
+
+/// <summary>A pick who couldn't go (hurt on the deadline) and who took his place.</summary>
+public sealed record CallUpWithdrawal(int PlayerId, string Name, string Why, int? ReplacedBy, string ReplacedName);
+
+/// <summary>
+/// N2 (run 334, <c>claude/national-team-manager-plan.md</c>): your call-up for one event your nation plays: a provisional squad of
+/// up to <see cref="NationalCallUp.Max"/> named before it, then the final twelve by its deadline. Saved inside
+/// <see cref="NationalCoaching"/> as an optional field (null on older saves and between events).
+/// </summary>
+public sealed class NationalCallUp
+{
+    public const int Max = 16;
+
+    /// <summary>"2026-11" for a window, "WC2027" / "OLY2028" / "CONT2029" for a summer tournament.</summary>
+    public string Key { get; set; } = "";
+    /// <summary>"the November window", "the World Cup 2027".</summary>
+    public string Event { get; set; } = "";
+    public bool Summer { get; set; }
+    public DateOnly Named { get; set; }
+    /// <summary>The day the twelve are fixed (a window: the day before it opens; a summer tournament: your first game day).</summary>
+    public DateOnly Deadline { get; set; }
+    /// <summary>The event's last day: the call-up is cleared after it.</summary>
+    public DateOnly Ends { get; set; }
+    /// <summary>The provisional squad, best first as named (up to sixteen).</summary>
+    public List<int> Provisional { get; set; } = new();
+    /// <summary>Your twelve from the provisional squad (until the deadline you can change it; then it's fixed).</summary>
+    public List<int> Twelve { get; set; } = new();
+    /// <summary>True once the deadline has passed and the twelve are named.</summary>
+    public bool Final { get; set; }
+    public List<int> Cut { get; set; } = new();
+    public List<CallUpWithdrawal> Withdrawn { get; set; } = new();
+}
+
+/// <summary>N2 (run 334): the call-up's rules, pure (no draw, nothing written).</summary>
+public static class CallUps
+{
+    /// <summary>How long before a window the provisional squad is named.</summary>
+    public const int WindowNotice = 14;
+    /// <summary>Morale: called up, cut from the provisional squad.</summary>
+    public const double CalledUpLift = 2, CutHit = -3;
+    /// <summary>A cut is felt this long after the event.</summary>
+    public const int CutDays = 21;
+
+    /// <summary>"the November window" / "the February window".</summary>
+    public static string WindowName(FibaEvent w) => $"the {w.Start.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)} window";
+
+    /// <summary>The first <paramref name="twelve"/> as named: the coach's own picks among the available, then the best of the rest;
+    /// the provisional squad adds the next best up to <see cref="NationalCallUp.Max"/>. Best-first pool in, ids out.</summary>
+    public static (List<int> Provisional, List<int> Twelve) Name(IReadOnlyList<NationalPick> bestFirst, IReadOnlyCollection<int> picks)
+    {
+        var twelve = (picks.Count > 0 ? NationalTeams.Chosen(bestFirst, picks) : NationalTeams.PickTwelve(bestFirst)).Select(x => x.Player.Id).ToList();
+        var prov = twelve.ToList();
+        foreach (var x in bestFirst)
+        {
+            if (prov.Count >= NationalCallUp.Max) break;
+            if (!prov.Contains(x.Player.Id)) prov.Add(x.Player.Id);
+        }
+        // Best first, as the federation lists them.
+        var order = bestFirst.Select((x, i) => (x.Player.Id, i)).ToDictionary(z => z.Id, z => z.i);
+        prov = prov.OrderBy(id => order.GetValueOrDefault(id, int.MaxValue)).ToList();
+        return (prov, twelve);
+    }
+
+    /// <summary>At the deadline: the twelve who go. A pick who isn't in the available pool (hurt, gone) withdraws and the best
+    /// available of the provisional squad takes his place (then the pool's best, if the sixteen run out). Returns the twelve
+    /// (best first) and the withdrawals.</summary>
+    public static (List<int> Twelve, List<CallUpWithdrawal> Withdrawn) Fix(NationalCallUp c, IReadOnlyList<NationalPick> availableBestFirst,
+        Func<int, (string Name, string Why)> describe)
+    {
+        var order = availableBestFirst.Select((x, i) => (x.Player.Id, i)).ToDictionary(z => z.Id, z => z.i);
+        var twelve = c.Twelve.Where(order.ContainsKey).ToList();
+        var gone = c.Twelve.Where(id => !order.ContainsKey(id)).ToList();
+        var spare = c.Provisional.Where(id => order.ContainsKey(id) && !twelve.Contains(id)).OrderBy(id => order[id])
+            .Concat(availableBestFirst.Select(x => x.Player.Id).Where(id => !c.Provisional.Contains(id))).ToList();
+        var withdrawn = new List<CallUpWithdrawal>();
+        foreach (var id in gone)
+        {
+            var (name, why) = describe(id);
+            int? by = null; string byName = "";
+            var next = spare.FirstOrDefault(x => !twelve.Contains(x), -1);
+            if (next >= 0 && twelve.Count < NationalTeams.SquadSize) { twelve.Add(next); by = next; byName = describe(next).Name; }
+            withdrawn.Add(new CallUpWithdrawal(id, name, why, by, byName));
+        }
+        // A twelve short for another reason (an older call-up, a pick dropped) is made up the same way.
+        foreach (var id in spare)
+        {
+            if (twelve.Count >= NationalTeams.SquadSize) break;
+            if (!twelve.Contains(id)) twelve.Add(id);
+        }
+        return (twelve.OrderBy(id => order.GetValueOrDefault(id, int.MaxValue)).ToList(), withdrawn);
+    }
+}

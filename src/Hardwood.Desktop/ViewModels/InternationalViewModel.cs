@@ -85,10 +85,21 @@ public sealed class NationPoolRow
     public string Ability { get; init; } = "";
     public bool Picked { get; init; }
     public bool CanPick { get; init; }
-    public string ButtonText => Picked ? "Drop" : "Pick";
-    public string ButtonTip => Picked ? "Take him out of your twelve" : CanPick ? "Put him in your twelve" : "Your twelve is full: drop someone first";
-    public bool ButtonEnabled => Picked || CanPick;
+    /// <summary>N2 (run 334): the row's place in an open call-up: "12" (in the twelve), "16" (standby) or "" (not called up).</summary>
+    public string Tag { get; init; } = "";
+    public bool HasTag => Tag != "";
+    public string TagTip => Tag == "12" ? "In your twelve" : "Called up (standby): in the sixteen, not the twelve";
+    /// <summary>N2: the call-up's own button words and tip (null outside a call-up).</summary>
+    public string? CallUpText { get; init; }
+    public string? CallUpTip { get; init; }
+    public bool? CallUpEnabled { get; init; }
+    public string ButtonText => CallUpText ?? (Picked ? "Drop" : "Pick");
+    public string ButtonTip => CallUpTip ?? (Picked ? "Take him out of your twelve" : CanPick ? "Put him in your twelve" : "Your twelve is full: drop someone first");
+    public bool ButtonEnabled => CallUpEnabled ?? (Picked || CanPick);
     public required IRelayCommand Toggle { get; init; }
+    /// <summary>N2: send a standby player home (shown only for a standby row before the deadline).</summary>
+    public IRelayCommand? Release { get; init; }
+    public bool CanRelease => Release != null;
 }
 
 public sealed class FibaEventRow
@@ -395,7 +406,9 @@ public sealed partial class InternationalViewModel : PageViewModel
         var s = Session;
         var job = s.NationalJobState;
         EditingMine = value != null && job.Code != null && value.Code == job.Code;
-        if (!EditingMine) { PoolNote = ""; return; }
+        if (!EditingMine) { PoolNote = ""; PoolTitle = "Pick your twelve"; return; }
+        if (s.MyCallUp is { } cu) { FillCallUp(cu); return; }
+        PoolTitle = "Pick your twelve";
         var t = value!.Team;
         var picks = job.Picks.ToHashSet();
         bool employed = s.Employed;
@@ -421,6 +434,69 @@ public sealed partial class InternationalViewModel : PageViewModel
                    + (held > 0 ? $" · {held} of your picks play in the NBA, whose clubs don't release players for the qualifying windows: the federation's next best take their places then" : "")
                    + " · the best " + Math.Min(PoolShown, t.Pool.Count) + $" of {t.Pool.Count} shown, ability as your scouts believe";
     }
+
+    [ObservableProperty] private string _poolTitle = "Pick your twelve";
+
+    /// <summary>N2 (run 334): an open call-up: the sixteen first (the twelve marked), then the best of the rest of the pool.</summary>
+    private void FillCallUp(NationalCallUp cu)
+    {
+        var s = Session;
+        var team = s.MyNationNow ?? s.MyNation;
+        if (team == null) { PoolNote = ""; return; }
+        bool employed = s.Employed;
+        var prov = cu.Provisional.ToHashSet();
+        var twelve = cu.Twelve.ToHashSet();
+        bool open = !cu.Final;
+        PoolTitle = $"Call-up: {Cap(cu.Event)}";
+        var rows = team.Pool.Where(x => prov.Contains(x.Player.Id))
+            .Concat(team.Pool.Where(x => !prov.Contains(x.Player.Id)).Take(open ? PoolShown - prov.Count : 0)).ToList();
+        foreach (var x in rows)
+        {
+            double k = employed ? Scouting.Knowledge(s.HumanTeam, x.Player, prospect: x.College) : 1.0;
+            int id = x.Player.Id;
+            bool inTwelve = twelve.Contains(id), inSixteen = prov.Contains(id);
+            string club = x.Club == null ? "Free agent" : x.College ? $"{x.Club.FullName}, college" : x.Club.FullName;
+            string text, tip; bool enabled;
+            if (!open) { text = inTwelve ? "In" : inSixteen ? "Cut" : "–"; tip = $"The twelve for {cu.Event} are named"; enabled = false; }
+            else if (inTwelve) { text = "Drop"; tip = "Out of the twelve (he stays on standby)"; enabled = true; }
+            else if (inSixteen) { enabled = twelve.Count < NationalTeams.SquadSize; text = "Pick"; tip = enabled ? "Into the twelve" : "Your twelve is full: drop someone first"; }
+            else { enabled = prov.Count < NationalCallUp.Max; text = "Call up"; tip = enabled ? "Add him to the sixteen" : $"{NationalCallUp.Max} are called up: release a standby player first"; }
+            Pool.Add(new NationPoolRow
+            {
+                Player = x.Player, Club = x.Club, Picked = inTwelve, CanPick = enabled,
+                Tag = inTwelve ? "12" : inSixteen ? "16" : "",
+                CallUpText = text, CallUpTip = tip, CallUpEnabled = enabled,
+                Line = $"{club} · {x.Player.PrimaryPosition} · {x.Age}" + (x.Player.Injury is { } inj && inj.ReturnDate > s.Today ? $" · injured until {inj.ReturnDate:MMM d}" : ""),
+                Ability = Scouting.Ability(x.Player, k).ToString(),
+                Toggle = new RelayCommand(() => { JobStatus = s.ToggleCallUpPick(id) ?? ""; Refresh(); }),
+                Release = open && inSixteen && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
+            });
+        }
+        // N2 review (run 334): a called-up player who can't play now (hurt, gone) isn't in today's pool: list him so he can be
+        // dropped or sent home before the deadline.
+        var shown = rows.Select(x => x.Player.Id).ToHashSet();
+        foreach (var id in cu.Provisional.Concat(cu.Twelve).Distinct().Where(id => !shown.Contains(id)))
+        {
+            if (s.AnyPlayer(id) is not { } p) continue;
+            bool inTwelve = twelve.Contains(id);
+            Pool.Add(new NationPoolRow
+            {
+                Player = p, Club = null, Picked = inTwelve, Tag = inTwelve ? "12" : "16",
+                CallUpText = !open ? (inTwelve ? "In" : "Cut") : inTwelve ? "Drop" : "Pick",
+                CallUpTip = !open ? $"The twelve for {cu.Event} are named" : inTwelve ? "Out of the twelve (he stays on standby)" : "He can't play now",
+                CallUpEnabled = open && inTwelve,
+                Line = (p.OutShort(s.Today) is { Length: > 0 } why ? why : "Not available") + " · " + p.PrimaryPosition,
+                Ability = "–",
+                Toggle = new RelayCommand(() => { JobStatus = s.ToggleCallUpPick(id) ?? ""; Refresh(); }),
+                Release = open && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
+            });
+        }
+        PoolNote = open
+            ? $"{twelve.Count}/{NationalTeams.SquadSize} picked · {prov.Count}/{NationalCallUp.Max} called up · deadline {cu.Deadline:MMM d}"
+            : $"Twelve named {cu.Deadline:MMM d}" + (cu.Withdrawn.Count > 0 ? $" · {cu.Withdrawn.Count} withdrawn" : "") + (cu.Cut.Count > 0 ? $" · {cu.Cut.Count} cut" : "");
+    }
+
+    private static string Cap(string t) => t.Length > 0 && char.IsLower(t[0]) ? char.ToUpperInvariant(t[0]) + t[1..] : t;
 
     /// <summary>I2 (run 209): the latest World Cup: medals, the knockouts, the group tables, the top scorers and the all-star five.</summary>
     private void FillCup(WorldCupRecord? rec)

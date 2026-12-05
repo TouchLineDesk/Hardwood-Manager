@@ -50,7 +50,7 @@ public sealed partial class GameSession
             if (job.Code is not { } code || Phase != SessionPhase.Offseason || Offseason is not { Phase: OffseasonPhase.Complete }) return null;
             int y = (job.SummerHeldOn ?? Today).Year;
             // Your plan dresses the sides the replay hands back: a change on Tactics or Rotation is a new replay.
-            string quick = $"{code}|{y}|{job.Games.Count}|{string.Join(",", job.Picks)}|{Persistence.SaveFile.ToJson(NationalSetupNow)}";
+            string quick = $"{code}|{y}|{job.Games.Count}|{string.Join(",", job.Picks)}|{string.Join(",", job.CallUp?.Twelve ?? new())}|{Persistence.SaveFile.ToJson(NationalSetupNow)}";
             if (_tourCache is { } c && c.Quick == quick) return c.Play;
             var newYear = CareerYearStart();
             var h = World.International;
@@ -97,12 +97,14 @@ public sealed partial class GameSession
         {
             job.SummerHeldOn = Today;
             job.SummerNextDay = f.Day;
+            OpenSummerCallUp(p.Key, p.Title, f.Day); // N2 (run 334): the sixteen are named; the twelve are fixed on the first game day
             Post($"{job.Name} at the {p.Title}",
                 $"First game: {TournamentOpponent(f, p)}, {f.Day:ddd, MMM d} ({TournamentWhere(f)}). Continue plays one game day at a time: with "
                 + "Watch games on you coach it live; off, your assistant does, with your national Tactics, Rotation and captains.", "World");
             return true;
         }
         if (f.Day > Today) Today = f.Day;
+        if (FixSummerCallUp() && MyTournamentNext is { Next: { } f2 } p2) { p = p2; f = f2; } // N2: the twelve, then the game
         var r = _sim.Simulate(p.NextHome!, p.NextAway!, Rules.FibaNational, NationalGames.GameSeed(Seed, f), keepLog: true);
         RecordTournamentGame(p, f, r, live: false);
         return true;
@@ -158,6 +160,11 @@ public sealed partial class GameSession
         if (NationalJobState.SummerHeldOn == null || Offseason is not { Phase: OffseasonPhase.Complete }) return null;
         if (MyTournamentNext is not { Next: { } f, NextHome: { } home, NextAway: { } away } p) return null;
         if (f.Day > Today) Today = f.Day;
+        if (FixSummerCallUp()) // N2 (run 334): the twelve are fixed before the first game
+        {
+            if (MyTournamentNext is not { Next: { } f2, NextHome: { } h2, NextAway: { } a2 } p2) return null;
+            p = p2; f = f2; home = h2; away = a2;
+        }
         _liveTournament = p; _liveNational = f;
         return _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f));
     }
