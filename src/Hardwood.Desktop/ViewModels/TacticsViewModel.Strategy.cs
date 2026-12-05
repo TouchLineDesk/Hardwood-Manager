@@ -94,7 +94,7 @@ public sealed partial class TacticsViewModel
 
     /// <summary>The engine slices that make each group of levers play (TX2: location; TX3: possession and pick &amp; roll;
     /// TX4: assignments). Until then the controls show their saved value and are locked; nothing on screen promises a build.</summary>
-    public const bool LocationLive = true, PossessionLive = false, AssignmentsLive = false;   // TX2 (run 330): location plays
+    public const bool LocationLive = true, PossessionLive = true, AssignmentsLive = false;   // TX2 (run 330): location plays; TX3 (run 331): possession and P&R play
 
     /// <summary>The top strip's switch: the assistant sets the system, scheme and star matchup before every game
     /// (<see cref="Tactic.AssistantPlans"/>; a computer coach's <see cref="Tactic.Auto"/> reads the same).</summary>
@@ -159,7 +159,7 @@ public sealed partial class TacticsViewModel
         }).ToList();
         PickAndRollRow = new LeverRow
         {
-            Name = "Pick & roll usage", Tip = "How often your half-court possessions start with a ball screen.", Step = t.PickAndRollStep,
+            Name = "Pick & roll usage", Tip = "How often your half-court possessions start with a ball screen: more shots for your handlers and rolling bigs, more at the rim.", Step = t.PickAndRollStep,
             Enabled = PossessionLive && employed, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
         };
         RefreshMeters();

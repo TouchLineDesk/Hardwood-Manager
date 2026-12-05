@@ -497,17 +497,22 @@ public sealed class GameSimulator
         /// The halftime read (#268): a manual coach who asked for it gets the counter to what the other bench is really
         /// running, for the second half only. Auto coaches plan before the game and don't adjust.
         /// </summary>
+        internal static Tactic HalftimeTactic(Tactic t, OffensiveSystem sys, DefensiveScheme sch)
+        {
+            var adj = new Tactic { Auto = false, Roles = t.Roles, StarStopperId = t.StarStopperId, Presets = t.Presets, LateGamePreset = t.LateGamePreset,
+                                   Levers = t.Levers, Assignments = t.Assignments };   // TX2: the levers play in the second half too
+            TacticPreset.From(t, "halftime").ApplyTo(adj);
+            adj.System = sys; adj.Scheme = sch;
+            return adj;
+        }
+
         private void HalftimeAdjust(Side us, Side them)
         {
             var t = us.Team.Tactic;
             if (t.Auto || !t.HalftimeAdjust || Interactive) return;
             if (Read(us, them, _rules.OneAndOne) is not var (sys, sch)) return;
             if (sys == t.System && sch == t.Scheme) return;
-            var adj = new Tactic { Auto = false, Roles = t.Roles, StarStopperId = t.StarStopperId, Presets = t.Presets, LateGamePreset = t.LateGamePreset,
-                                   Levers = t.Levers, Assignments = t.Assignments };   // TX2: the levers play in the second half too
-            TacticPreset.From(t, "halftime").ApplyTo(adj);
-            adj.System = sys; adj.Scheme = sch;
-            us.Adjusted = adj;
+            us.Adjusted = HalftimeTactic(t, sys, sch);
             Log($"Halftime adjustment: {us.Team.Abbreviation} switch to {Systems.Name(sys).ToLower()} and {Systems.Name(sch).ToLower()} defense.");
         }
 
@@ -908,7 +913,9 @@ public sealed class GameSimulator
             {
                 var p = off.OnCourt[i];
                 weights[i] *= Tactics.SystemUsage(off.Tac.System, p) * (0.75 + 0.25 * off.Energy[p]);
+                if (off.Tac.Levers is { } lv) weights[i] *= TacticLevers.Usage(lv, p);   // TX3 (run 331): play types lean the shots; Normal = 1
             }
+            TacticLevers.SpreadShots(off.Tac.Levers, weights);   // TX3: Ball movement spreads (or narrows) the shots; Normal touches nothing
             return off.OnCourt[_rng.WeightedIndex(weights)];
         }
 
@@ -982,6 +989,7 @@ public sealed class GameSimulator
             var sysMix = Tactics.SystemZoneMix(off.Tac.System);
             var defMix = Tactics.SchemeZoneMix(_defense.Tac.Scheme);
             for (int i = 0; i < 5; i++) w[i] *= roleMix[i] * sysMix[i] * defMix[i];
+            TacticLevers.ApplyPossession(off.Tac.Levers, w);   // TX3 (run 331): the Possession rows and the P&R card; Normal touches nothing
             TacticLevers.ApplyLocation(off.Tac.Levers, w);   // TX2 (run 330): the Location influence dials; Normal touches nothing
             return (ShotZone)_rng.WeightedIndex(w);
         }
@@ -1155,7 +1163,8 @@ public sealed class GameSimulator
             if (zone.IsThree()) line.ThreePM++;
 
             // Assist
-            double assistedShare = _cfg.AssistedShareByZone[(int)zone] * (transition ? 1.1 : 1.0) * Tactics.AssistFactor(off.Tac.System);
+            double assistedShare = _cfg.AssistedShareByZone[(int)zone] * (transition ? 1.1 : 1.0) * Tactics.AssistFactor(off.Tac.System)
+                                   * TacticLevers.AssistShare(off.Tac.Levers, zone);   // TX3: exactly 1 at Normal
             if (_rng.Chance(assistedShare))
             {
                 var others = off.OnCourt.Where(p => p != shooter).ToArray();

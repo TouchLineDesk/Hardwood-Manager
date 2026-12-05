@@ -116,6 +116,91 @@ public sealed class TacticLevers
         for (int i = 0; i < w.Length; i++) w[i] *= before / after;
     }
 
+    /// <summary>TX3 (run 331): the six Possession rows and the Pick &amp; roll card are all at Normal.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PossessionNormal => CatchAndShoot == 0 && PullUp == 0 && PostUp == 0 && DriveAndPass == 0 && DriveAndShoot == 0
+                                    && BallMovement == 0 && PickAndRoll == 0;
+
+    private static bool Off(TacticLevers? l) => l == null || l.PossessionNormal;
+
+    /// <summary>TX3: a step as a tilt exponent, 2 × (multiplier − 1): −0.8, −0.4, 0, +0.4, +0.8. A player (or zone) whose
+    /// fit for the play type is f gets f^k, so the step leans toward the players who suit the play, within their ratings.</summary>
+    public static double Tilt(int step) => 2 * (LeverSteps.Multiplier(step) - 1);
+
+    private static double Pow(double f, int step) => step == 0 ? 1.0 : Math.Pow(Math.Max(0.05, f), Tilt(step));
+
+    /// <summary>
+    /// TX3 (run 331): who takes the shots. Each Possession row and the Pick &amp; roll card lean the shot share toward the
+    /// players who suit that play: catch-and-shoot shooters, shot creators for pull-ups, post scorers, drivers, and the
+    /// ball-screen handler and rolling big (the engine's own pick-and-roll usage). Returns exactly 1 at Normal.
+    /// </summary>
+    public static double Usage(TacticLevers? l, Player p)
+    {
+        if (Off(l)) return 1.0;
+        var a = p.Attributes;
+        double u = 1.0;
+        u *= Pow(0.8 + a[Attr.CatchAndShoot] / 50.0, l!.CatchAndShoot);
+        u *= Pow(0.8 + a[Attr.ShotCreation] / 50.0, l.PullUp);
+        u *= Pow(0.8 + a[Attr.PostMoves] / 40.0, l.PostUp);
+        u *= Pow(0.5 + p.Tendencies.DriveRate / 60.0, l.DriveAndShoot);
+        u *= Pow(Tactics.SystemUsage(OffensiveSystem.PickAndRoll, p), l.PickAndRoll);
+        return u;
+    }
+
+    /// <summary>TX3: Ball movement spreads the shots (extra passes find whoever is open): the shot weights are raised to
+    /// 1/multiplier, so Strong flattens the share and Heavy cut sharpens it toward the go-to man. Normal touches nothing.</summary>
+    public static void SpreadShots(TacticLevers? l, double[] weights)
+    {
+        if (l == null || l.BallMovement == 0) return;
+        double e = 1 / LeverSteps.Multiplier(l.BallMovement), max = weights.Max();
+        if (max <= 0) return;
+        for (int i = 0; i < weights.Length; i++) weights[i] = max * Math.Pow(weights[i] / max, e);
+    }
+
+    // The engine's pick-and-roll and balanced zone mixes: the P&R card leans the shot mix by their ratio.
+    private static readonly double[] PnrLean = Enumerable.Range(0, 5)
+        .Select(i => Tactics.SystemZoneMix(OffensiveSystem.PickAndRoll)[i] / Tactics.SystemZoneMix(OffensiveSystem.Balanced)[i]).ToArray();
+
+    /// <summary>
+    /// TX3 (run 331): where the shots come from, by play type, rescaled to the same total like the Location dials.
+    /// Catch &amp; shoot: threes (and long twos a little); pull-ups: two-point jumpers (and above-the-break threes a little);
+    /// post-ups: short twos (and the rim a little); drive &amp; shoot: the rim; drive &amp; pass: kick-outs to the corners (and
+    /// above the break a little); ball movement: threes a little; pick &amp; roll: the engine's pick-and-roll lean (rolls to the
+    /// rim, fewer long twos). Full steps move the named zone by the multiplier, "a little" by its square root.
+    /// </summary>
+    public static void ApplyPossession(TacticLevers? l, double[] w)
+    {
+        if (Off(l)) return;
+        double M(int step) => LeverSteps.Multiplier(step);
+        double H(int step) => Math.Sqrt(LeverSteps.Multiplier(step));
+        double before = w.Sum();
+        int rim = (int)ShotZone.Rim, sm = (int)ShotZone.ShortMid, lm = (int)ShotZone.LongMid, c3 = (int)ShotZone.CornerThree, ab = (int)ShotZone.AboveBreakThree;
+        w[c3] *= M(l!.CatchAndShoot); w[ab] *= M(l.CatchAndShoot); w[lm] *= H(l.CatchAndShoot);
+        w[sm] *= M(l.PullUp); w[lm] *= M(l.PullUp); w[ab] *= H(l.PullUp);
+        w[sm] *= M(l.PostUp); w[rim] *= H(l.PostUp);
+        w[rim] *= M(l.DriveAndShoot);
+        w[c3] *= M(l.DriveAndPass); w[ab] *= H(l.DriveAndPass);
+        w[c3] *= H(l.BallMovement); w[ab] *= H(l.BallMovement);
+        if (l.PickAndRoll != 0) for (int i = 0; i < 5; i++) w[i] *= Math.Pow(PnrLean[i], Tilt(l.PickAndRoll));
+        double after = w.Sum();
+        if (after <= 0) return;
+        for (int i = 0; i < w.Length; i++) w[i] *= before / after;
+    }
+
+    /// <summary>
+    /// TX3: how often a make is assisted. Catch &amp; shoot raises it on jumpers, drive &amp; pass on threes, ball movement
+    /// everywhere (each by the square root of its multiplier); pull-ups lower it on jumpers and drive &amp; shoot at the rim. Exactly 1 at Normal.
+    /// </summary>
+    public static double AssistShare(TacticLevers? l, ShotZone z)
+    {
+        if (Off(l)) return 1.0;
+        double f = Math.Sqrt(LeverSteps.Multiplier(l!.BallMovement));   // A/B (run 331): the full step took Strong to 90% assisted
+        if (z != ShotZone.Rim) f *= Math.Sqrt(LeverSteps.Multiplier(l.CatchAndShoot)) / Math.Sqrt(LeverSteps.Multiplier(l.PullUp));
+        if (z.IsThree()) f *= Math.Sqrt(LeverSteps.Multiplier(l.DriveAndPass));
+        if (z == ShotZone.Rim) f /= Math.Sqrt(LeverSteps.Multiplier(l.DriveAndShoot));
+        return f;
+    }
+
     public static string Name(LocationLever l) => l switch
     {
         LocationLever.Post => "Post", LocationLever.Midrange => "Midrange", LocationLever.Corner3 => "Corner 3", _ => "Above-the-break 3",
