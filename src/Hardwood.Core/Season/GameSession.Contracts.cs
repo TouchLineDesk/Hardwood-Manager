@@ -469,6 +469,43 @@ public sealed partial class GameSession
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
     }
 
+    /// <summary>
+    /// H323 (run 341, Danny's approved summer mock-up, danny-summer-mockup-approved-dec5): the summer stop. True when the next
+    /// Continue would let every undecided expiring player walk: the NBA's re-signing step (they become free agents at the
+    /// draft), or elsewhere the last step of the summer (anyone not renewed leaves at its end, <see cref="GameWorld.EndSummer"/>).
+    /// Continue stops on the Offseason page with the list until each deal is decided: nobody walks without your say.
+    /// </summary>
+    public bool SummerStopDue =>
+        Employed && !InCollege && Phase == SessionPhase.Offseason && Offseason is { } o
+        && (InNabl ? o.Phase == OffseasonPhase.ReSigning : o.Phase == OffseasonPhase.FreeAgency)
+        && MyExpiring.Count > 0;
+
+    /// <summary>The deals the summer stop asks about, best first (empty when the stop isn't due).</summary>
+    public IReadOnlyList<Player> SummerStopOpen =>
+        SummerStopDue ? MyExpiring.OrderByDescending(p => p.CurrentAbility).ToList() : Array.Empty<Player>();
+
+    /// <summary>The summer stop's "starter" mark: in the five your club would start today (the engine's one rule, run 336).</summary>
+    public bool IsMyStarter(Player p) =>
+        Employed && !InCollege && HumanTeam.Roster.Contains(p) && Hardwood.Core.Engine.Lineups.StartingFive(HumanTeam, null).Contains(p);
+
+    /// <summary>Why "Re-sign at ask" can't be pressed for him (null when it can): he won't stay, or his ask is over what the
+    /// owner allows (<see cref="OwnerAllows"/>, the same rule an offer is judged by).</summary>
+    public string? ReSignAtAskBlocked(Player p)
+    {
+        if (!MyExpiring.Contains(p)) return "His deal isn't up.";
+        if (CannotTalk(p) is { } why) return why;
+        var d = PeekDemand(p);
+        return OwnerAllows(p, d.Wage) ? null : $"His ask ({Budgets.Money(d.Wage)}) is over what the owner allows. Negotiate, free up wages, or let him go.";
+    }
+
+    /// <summary>H323: re-sign him on exactly what he asks (wage and years): an offer at his opening ask, which he accepts.</summary>
+    public TalkReply ReSignAtAsk(Player p)
+    {
+        if (ReSignAtAskBlocked(p) is { } why) return new TalkReply(false, false, PeekDemand(p), why);
+        var d = DemandOf(p);
+        return Offer(p, d.Wage, d.Years);
+    }
+
     /// <summary>Let an expiring player go: he joins the free-agent pool.</summary>
     public void ReleaseExpiring(Player p)
     {

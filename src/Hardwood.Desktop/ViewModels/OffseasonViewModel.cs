@@ -320,6 +320,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public override void Refresh()
     {
         PendingRelease = null;   // H24: a question left open doesn't carry into the next phase or summer (code review)
+        CloseStopIfMovedOn();   // H323 (run 341)
         var s = Session; var o = s.Offseason;
         InOffseason = s.Phase == SessionPhase.Offseason && o != null;
         Expiring.Clear(); FreeAgents.Clear(); Roster.Clear(); Overseas.Clear(); DraftPool.Clear(); DraftSlots.Clear();

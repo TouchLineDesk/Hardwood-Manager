@@ -46,6 +46,22 @@ public partial class OffseasonView : UserControl
         if (DataContext is OffseasonViewModel vm && sender is Button { DataContext: ExpiringRow row }) vm.PickExpiring(row);
     }
 
+    // H323 (run 341): the summer stop's three choices for one open deal.
+    private void OnStopReSign(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OffseasonViewModel vm && sender is Button { DataContext: SummerStopRow row }) vm.StopReSignCommand.Execute(row);
+    }
+
+    private void OnStopNegotiate(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OffseasonViewModel vm && sender is Button { DataContext: SummerStopRow row }) vm.StopNegotiateCommand.Execute(row);
+    }
+
+    private void OnStopLetGo(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is OffseasonViewModel vm && sender is Button { DataContext: SummerStopRow row }) vm.StopLetGoCommand.Execute(row);
+    }
+
     /// <summary>Run 67: a free agent's card opens talks with him.</summary>
     private void OnFreeAgentClick(object? sender, RoutedEventArgs e)
     {

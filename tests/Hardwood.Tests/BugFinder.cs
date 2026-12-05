@@ -311,7 +311,8 @@ internal sealed class BugFinder
 
     /// <summary>A button that cuts a player from your roster (Waive, Release, Release selected): the sweep leaves these alone.</summary>
     public static bool IsCut(string label) =>
-        label.StartsWith("Waive", StringComparison.OrdinalIgnoreCase) || label.StartsWith("Release", StringComparison.OrdinalIgnoreCase);
+        label.StartsWith("Waive", StringComparison.OrdinalIgnoreCase) || label.StartsWith("Release", StringComparison.OrdinalIgnoreCase)
+        || label.StartsWith("Let go", StringComparison.OrdinalIgnoreCase);   // run 341: the summer stop's Let go
 
     private void PressAll(string page, int? tab, string when)
     {

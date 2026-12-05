@@ -267,6 +267,12 @@ public sealed partial class MainViewModel : ViewModelBase
                 await Task.Run(() => { for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && CollegeSpring(s); i++) s.AdvanceDay(); });
                 if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
             }
+            else if (Session.Phase == SessionPhase.Offseason && Session.SummerStopDue)
+            {
+                // H323 (run 341, Danny's summer stop): Continue would let every undecided deal walk, so it stops on the list.
+                Navigate("Offseason");
+                if (Page("Offseason") is OffseasonViewModel off) off.OpenSummerStop();
+            }
             else if (Session.Phase == SessionPhase.Offseason && Session.SeasonStartHold() is { } hold)
             {
                 // K46 (run 229): the season doesn't start with a short roster unless the signings are delegated; say why.

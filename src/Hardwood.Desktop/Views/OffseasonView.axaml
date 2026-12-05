@@ -5,7 +5,8 @@
              xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.OffseasonView"
              x:DataType="vm:OffseasonViewModel">
-  <DockPanel>
+  <Panel>
+  <DockPanel IsVisible="{Binding !ShowSummerStop}">
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="2">
       <TextBlock Text="{Binding Headline}" Classes="h1" Margin="0"/>
       <TextBlock Text="{Binding Instructions}" Classes="muted" TextWrapping="Wrap"/>
@@ -423,4 +424,74 @@
       </Border>
     </Grid>
   </DockPanel>
+  <!-- H323 (run 341): the summer stop, as Danny's approved mock-up draws it ("Before free agency"). Continue opens it while any
+       deal is undecided; the way on stays locked until each one is decided. -->
+  <Border x:Name="SummerStop" IsVisible="{Binding ShowSummerStop}" Background="#B30B0D12">
+    <Border Background="#171B23" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="12" MaxWidth="760" Margin="16,8"
+            HorizontalAlignment="Center" VerticalAlignment="Top" ClipToBounds="True">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="24,18,24,12">
+          <TextBlock Text="{Binding StopTitle}" Foreground="#E2C172" FontSize="11" FontWeight="Bold" LetterSpacing="1"/>
+          <TextBlock x:Name="StopHeadline" Text="{Binding StopHeadline}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding StopLine}" Classes="muted" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,10,*,10,*" Margin="24,0,24,10">
+          <Border Background="#1D222C" CornerRadius="8" Padding="12,8" ToolTip.Tip="Wages left for next season after the deals signed, the committed seniors and the minimum deals the roster still needs">
+            <StackPanel Spacing="2">
+              <TextBlock Text="WAGE ROOM" Classes="muted" FontSize="11" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding StopRoomText}" Foreground="{Binding StopRoomBrush}" FontSize="20" FontWeight="Bold"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Background="#1D222C" CornerRadius="8" Padding="12,8" ToolTip.Tip="Players under contract for next season, not counting the open deals, of the league's most">
+            <StackPanel Spacing="2">
+              <TextBlock Text="ROSTER AFTER" Classes="muted" FontSize="11" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding StopRosterText}" Foreground="{Binding StopRosterBrush}" FontSize="20" FontWeight="Bold"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="4" Background="#1D222C" CornerRadius="8" Padding="12,8" ToolTip.Tip="Starters you've let go this summer">
+            <StackPanel Spacing="2">
+              <TextBlock Text="STARTERS LEAVING" Classes="muted" FontSize="11" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding StopStartersText}" Foreground="{Binding StopStartersBrush}" FontSize="20" FontWeight="Bold"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+        <Border DockPanel.Dock="Bottom" Background="#13161D" BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="24,12">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock x:Name="StopFooter" Text="{Binding StopFooter}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
+            <Button Grid.Column="1" Content="Back to contracts" Command="{Binding CloseSummerStopCommand}" MinHeight="40" VerticalContentAlignment="Center" Margin="0,0,8,0"/>
+            <Button x:Name="StopLeave" Grid.Column="2" Classes="primary" Content="{Binding StopLeaveText}" Command="{Binding LeaveSummerStopCommand}" IsEnabled="{Binding CanLeaveStop}" MinHeight="40" VerticalContentAlignment="Center"
+                    ToolTip.Tip="Locked until every open deal is decided" ToolTip.ShowOnDisabled="True"/>
+          </Grid>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="24,0" MaxHeight="300">
+          <ItemsControl x:Name="StopList" ItemsSource="{Binding StopRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SummerStopRow">
+                <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,10">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <c:Avatar Player="{Binding Player}" Team="{Binding Team}" Width="40" Height="40" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                        <Border IsVisible="{Binding Starter}" Background="#3A2F17" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" ToolTip.Tip="In the five your club would start today">
+                          <TextBlock Text="STARTER" Foreground="#F0C56A" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Line}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Line}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                      <Button Content="Re-sign at ask" MinHeight="40" VerticalContentAlignment="Center" IsEnabled="{Binding CanReSign}" ToolTip.Tip="{Binding ReSignTip}" ToolTip.ShowOnDisabled="True" Click="OnStopReSign"/>
+                      <Button Content="Negotiate" MinHeight="40" VerticalContentAlignment="Center" ToolTip.Tip="Back to Contracts up, talking to him" Click="OnStopNegotiate"/>
+                      <Button Content="Let go" MinHeight="40" VerticalContentAlignment="Center" Foreground="#F3A0A0" ToolTip.Tip="He becomes a free agent at once. You can't undo it." Click="OnStopLetGo"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Border>
+  </Panel>
 </UserControl>
