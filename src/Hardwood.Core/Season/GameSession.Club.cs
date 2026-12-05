@@ -304,8 +304,11 @@ public sealed partial class GameSession
     public IReadOnlyList<string> SeasonHonours()
     {
         var list = new List<string>();
-        if (!Employed || Job.Current is not { Achieved: { } achieved } || HiredAfterSeason()) return list;
-        if (achieved == Jobs.SeasonGoal.Title) list.Add(InCollege ? "National champions" : $"{(InNabl ? Hardwood.Core.Names.Brand.TopShort : HumanLeagueName)} champions");
+        if (!Employed || Job.Current is not { Achieved: { } achieved } e || HiredAfterSeason()) return list;
+        // Review (run 340): a club that has since moved league (promoted in a held summer) won last season's league, not this one.
+        bool moved = !InCollege && e.League.Length > 0 && e.League != MyLeagueKey;
+        if (achieved == Jobs.SeasonGoal.Title)
+            list.Add(InCollege ? "National champions" : moved ? "Champions" : $"{(InNabl ? Hardwood.Core.Names.Brand.TopShort : HumanLeagueName)} champions");
         if (!InCollege && ContinentalTitleWon(HumanTeam.Id) is { } c) list.Add($"{c} champions");
         return list;
     }

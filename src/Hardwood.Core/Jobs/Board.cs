@@ -1216,9 +1216,9 @@ public static class Board
         // record, or relegated on one) ends the job, whatever the patience or a rebuild year's shield.
         // The review of PR #392: failed means short of the goal, short of the win target and a losing record (a 34-28 season
         // that reached its 31-win target was "failed" under BeatTarget's 5-win margin and the 0.58 winning share).
-        bool failed = relegated ? downAgainEarned : diff < 0 && winsVsTarget < 0 && wins < losses;
+        bool failed = relegated ? downAgainEarned : !continental && diff < 0 && winsVsTarget < 0 && wins < losses; // H372 review: a continental title isn't a failed season
         bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced, failedAgain: failed);
-        bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !shielded && !downOnRecord && job.Confidence < sackLine);
+        bool sacked = downAgain || warningKept || (!firstSeason && !graced && !winning && !continental && !shielded && !downOnRecord && job.Confidence < sackLine);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
         bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
@@ -1288,7 +1288,7 @@ public static class Board
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
             : firstSeason && diff < 0 && job.Confidence <= 25 && ctx.IsCollege
                 ? $"{owner} expected more from your first season. A new coach gets time to build, but next season has to show real progress. AD confidence: {job.Confidence:0}/100."
-            : firstSeason && diff < 0 && job.Confidence <= 25 ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
+            : firstSeason && diff < 0 && job.Confidence <= 25 && !continental ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"

@@ -88,4 +88,28 @@ public class Run340ContinentalTitleTests
         euro.Season.Stage = CompetitionSeason.RegularSeason; // a final not yet played counts for nothing
         Assert.Empty(s.SeasonHonours());
     }
+
+    [Fact]
+    public void A_continental_title_is_never_a_sacking_or_a_final_warning()
+    {
+        // Review (run 340): warned last season, a losing league record and the goal missed, but the EuroLeague won.
+        var (ctx, team) = Acb();
+        var warned = Job(); warned.Confidence = 22; warned.WarnedSeason = 2025;
+        var (title, body, sacked) = Board.SeasonReview(warned, new Coach(), ctx, team, SeasonGoal.Develop, 15, 19, None, new DateOnly(2027, 5, 24), 2026,
+            continentalTitle: "EuroLeague");
+        _out.WriteLine(body);
+        Assert.False(sacked, body);
+        Assert.Equal("Season review", title);
+        Assert.DoesNotContain("final warning", body);
+        Assert.Contains("pleased with the EuroLeague title", body);
+
+        // A first season at low confidence: no final warning either.
+        var first = Job(); first.Confidence = 15; first.HiredSeason = 2026;
+        var (_, body2, sacked2) = Board.SeasonReview(first, new Coach(), ctx, team, SeasonGoal.Develop, 15, 19, None, new DateOnly(2027, 5, 24), 2026,
+            continentalTitle: "EuroLeague");
+        _out.WriteLine(body2);
+        Assert.False(sacked2);
+        Assert.DoesNotContain("final warning", body2);
+        Assert.Equal(0, first.WarnedSeason);
+    }
 }
