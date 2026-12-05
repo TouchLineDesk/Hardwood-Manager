@@ -159,7 +159,7 @@ public sealed partial class TacticsViewModel
         }).ToList();
         PickAndRollRow = new LeverRow
         {
-            Name = "Pick & roll usage", Tip = "How often your half-court possessions start with a ball screen: more shots for your handlers and rolling bigs, more at the rim.", Step = t.PickAndRollStep,
+            Name = "Pick & roll usage", Tip = "How much you run the ball screen: more shots for your pick-and-roll handlers and rolling bigs, and more at the rim.", Step = t.PickAndRollStep,
             Enabled = PossessionLive && employed, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
         };
         RefreshMeters();

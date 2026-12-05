@@ -82,7 +82,7 @@ public class Run331PossessionLeversTests
         {
             ("Catch & shoot", (l, s) => l.CatchAndShoot = s, Zones(ShotZone.CornerThree, ShotZone.AboveBreakThree)),
             ("Pull-ups", (l, s) => l.PullUp = s, Zones(ShotZone.ShortMid, ShotZone.LongMid)),
-            ("Post-ups", (l, s) => l.PostUp = s, Zones(ShotZone.ShortMid)),
+            ("Post-ups", (l, s) => l.PostUp = s, Zones(ShotZone.Rim)),
             ("Drive & pass", (l, s) => l.DriveAndPass = s, Zones(ShotZone.CornerThree)),
             ("Drive & shoot", (l, s) => l.DriveAndShoot = s, Zones(ShotZone.Rim)),
             ("Ball movement", (l, s) => l.BallMovement = s, assisted),
@@ -96,6 +96,10 @@ public class Run331PossessionLeversTests
             _out.WriteLine($"{name}: {lo:P1} / {mid:P1} / {hi:P1}");
             Assert.True(lo < mid && mid < hi, $"{name}: {lo:P1} < {mid:P1} < {hi:P1}");
         }
+
+        // Review (PR #406): stacked rows never make every make assisted (the share is capped off Normal).
+        var stacked = new TacticLevers { CatchAndShoot = 2, DriveAndPass = 2, BallMovement = 2 };
+        Assert.True(Measure(stacked, assisted) < 0.97);
     }
 
     [Fact]

@@ -164,7 +164,7 @@ public sealed class TacticLevers
     /// <summary>
     /// TX3 (run 331): where the shots come from, by play type, rescaled to the same total like the Location dials.
     /// Catch &amp; shoot: threes (and long twos a little); pull-ups: two-point jumpers (and above-the-break threes a little);
-    /// post-ups: short twos (and the rim a little); drive &amp; shoot: the rim; drive &amp; pass: kick-outs to the corners (and
+    /// post-ups: the rim and low block (and short twos a little); drive &amp; shoot: the rim; drive &amp; pass: kick-outs to the corners (and
     /// above the break a little); ball movement: threes a little; pick &amp; roll: the engine's pick-and-roll lean (rolls to the
     /// rim, fewer long twos). Full steps move the named zone by the multiplier, "a little" by its square root.
     /// </summary>
@@ -177,7 +177,7 @@ public sealed class TacticLevers
         int rim = (int)ShotZone.Rim, sm = (int)ShotZone.ShortMid, lm = (int)ShotZone.LongMid, c3 = (int)ShotZone.CornerThree, ab = (int)ShotZone.AboveBreakThree;
         w[c3] *= M(l!.CatchAndShoot); w[ab] *= M(l.CatchAndShoot); w[lm] *= H(l.CatchAndShoot);
         w[sm] *= M(l.PullUp); w[lm] *= M(l.PullUp); w[ab] *= H(l.PullUp);
-        w[sm] *= M(l.PostUp); w[rim] *= H(l.PostUp);
+        w[rim] *= M(l.PostUp); w[sm] *= H(l.PostUp);   // review: the low block is the Rim zone (as the Post dial and PostUpRate read it)
         w[rim] *= M(l.DriveAndShoot);
         w[c3] *= M(l.DriveAndPass); w[ab] *= H(l.DriveAndPass);
         w[c3] *= H(l.BallMovement); w[ab] *= H(l.BallMovement);
