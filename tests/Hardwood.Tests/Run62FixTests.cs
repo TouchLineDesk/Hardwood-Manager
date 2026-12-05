@@ -96,7 +96,8 @@ public class Run62FixTests
             Assert.Equal("He has left the game world, so there's no page to open.", Avalonia.Controls.ToolTip.GetTip(link) as string);
             link.Player = s.HumanTeam.Roster[0];
             Assert.True(link.IsEnabled);
-            Assert.Null(Avalonia.Controls.ToolTip.GetTip(link));
+            // Run 342: a live link says what it opens (his profile card).
+            Assert.Equal($"Open {s.HumanTeam.Roster[0].Name}'s profile", Avalonia.Controls.ToolTip.GetTip(link));
             window.Close();
         }
         finally

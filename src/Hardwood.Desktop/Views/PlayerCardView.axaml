@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             x:Class="Hardwood.Desktop.Views.PlayerCardView"
+             x:DataType="vm:PlayerCardViewModel">
+  <!-- Run 342 (queue item 1): the profile card over the page, as drawn in Danny's approved mock-up
+       (danny-player-names-open-profile-dec5). Header · facts · attributes in the five rating tiers · staff note · actions. -->
+  <Border x:Name="Card" MaxWidth="640" Background="#171B23" BorderBrush="#3A4250" BorderThickness="1" CornerRadius="10"
+          BoxShadow="0 20 60 0 #99000000" ClipToBounds="True">
+    <DockPanel>
+      <!-- Header: initials ring in his tier colour, who he is, CA / PA -->
+      <Border x:Name="Header" DockPanel.Dock="Top" Padding="18,16" BorderBrush="#262C38" BorderThickness="0,0,0,1">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Offset="0" Color="{Binding BandColor}"/>
+            <GradientStop Offset="0.7" Color="#171B23"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <Border Width="64" Height="64" CornerRadius="32" Background="#262C38" BorderBrush="{Binding CaInk}" BorderThickness="3" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Initials}" FontWeight="Black" FontSize="18" Foreground="#E8EBF0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="14,0,10,0" Spacing="3" VerticalAlignment="Center">
+            <TextBlock x:Name="CardName" Text="{Binding Name}" FontSize="20" FontWeight="Black" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Sub}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" MaxLines="2"/>
+            <TextBlock Text="{Binding Contract}" Foreground="#9AA3B2" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0" ToolTip.Tip="{Binding TiersTip}">
+            <TextBlock HorizontalAlignment="Right" FontSize="24" FontWeight="Black">
+              <Run Text="{Binding Ca}" Foreground="{Binding CaInk}"/><Run Text=" / " Foreground="#5B6372"/><Run Text="{Binding Pa}" Foreground="{Binding PaInk}"/>
+            </TextBlock>
+            <TextBlock Text="{Binding TiersLine}" HorizontalAlignment="Right" FontSize="10" FontWeight="ExtraBold" Foreground="#9AA3B2" LetterSpacing="0.4"/>
+          </StackPanel>
+          <Button x:Name="CloseX" Grid.Column="3" Command="{Binding BackCommand}" Width="30" Height="30" Padding="0" VerticalAlignment="Top"
+                  Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" ToolTip.Tip="Close (Esc)"
+                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Close">
+            <TextBlock Text="×" FontSize="16" FontWeight="ExtraBold" Foreground="#C8CDD6"/>
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- Actions: docked under the scrolling body, so they stay on screen at any text size -->
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,8,120" Margin="18,0,18,14">
+          <Button x:Name="OpenFull" Command="{Binding OpenFullCommand}" Height="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  Background="Transparent" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="6" ToolTip.Tip="The Player page: stats, history, contract and reports">
+            <TextBlock Text="Open his full profile →" Foreground="#E2C172" FontWeight="ExtraBold"/>
+          </Button>
+          <Button x:Name="BackButton" Grid.Column="2" Command="{Binding BackCommand}" Height="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6">
+            <TextBlock Text="Back" Foreground="#C8CDD6" FontWeight="ExtraBold"/>
+          </Button>
+        </Grid>
+
+      <ScrollViewer x:Name="Body" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,14,18,12" Spacing="12">
+          <!-- Facts -->
+          <ItemsControl x:Name="FactTiles" ItemsSource="{Binding Facts}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CardFact">
+                <Border Background="#1D222C" CornerRadius="6" Padding="9,7" Margin="0,0,8,0" ToolTip.Tip="{Binding Tip}">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Key}" Foreground="#9AA3B2" FontSize="10" FontWeight="Bold" LetterSpacing="0.4"/>
+                    <TextBlock Text="{Binding Value}" Foreground="{Binding Ink}" FontSize="13" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="2"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Attributes, 1 to 20, in the game's five groups, coloured by the five rating tiers -->
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding AttrHeading}" Foreground="#9AA3B2" FontSize="11" FontWeight="Bold" LetterSpacing="0.4"/>
+            <ItemsControl x:Name="AttrGroups" ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="290"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CardGroup">
+                  <StackPanel Margin="0,0,14,10" Spacing="3">
+                    <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" FontSize="12" Foreground="#E8EBF0"/>
+                    <ItemsControl ItemsSource="{Binding Attrs}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CardAttr">
+                          <Grid ColumnDefinitions="*,96,44" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                            <TextBlock Text="{Binding Label}" FontSize="12" Foreground="#C8CDD6" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <Border Grid.Column="1" Width="90" Height="7" CornerRadius="4" Background="#262C38" VerticalAlignment="Center" HorizontalAlignment="Left">
+                              <Border Width="{Binding BarWidth}" Height="7" CornerRadius="4" Background="{Binding Bar}" HorizontalAlignment="Left"/>
+                            </Border>
+                            <Border Grid.Column="2" Background="{Binding Fill}" CornerRadius="4" Padding="3,0" HorizontalAlignment="Right" MinWidth="24" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Text}" Foreground="{Binding Ink}" FontWeight="ExtraBold" FontSize="12" HorizontalAlignment="Center"/>
+                            </Border>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Staff note -->
+          <Border Background="#1D2433" BorderBrush="#9CC4FF" BorderThickness="3,0,0,0" CornerRadius="6" Padding="11,9">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Text="YOUR STAFF" Foreground="#9CC4FF" FontWeight="ExtraBold" FontSize="12" Margin="0,0,8,0"/>
+              <TextBlock x:Name="StaffNote" Grid.Column="1" Text="{Binding StaffNote}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+            </Grid>
+          </Border>
+
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

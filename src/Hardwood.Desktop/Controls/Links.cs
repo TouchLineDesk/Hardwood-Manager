@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Hardwood.Core.Model;
 using Hardwood.Desktop.ViewModels;
 
@@ -45,7 +47,12 @@ public sealed class TeamLink : Button
     }
 }
 
-/// <summary>A player's name that opens his page when clicked.</summary>
+/// <summary>
+/// A player's name that opens his profile card when clicked. Run 342 (queue item 1, Danny's
+/// `danny-player-names-open-profile-dec5`): every player name is a link, gold with a dotted underline, and opens the profile
+/// card over the page without losing your place (<see cref="MainViewModel.ShowPlayerCard"/>); the card's "Open his full
+/// profile" goes on to the Player page.
+/// </summary>
 public sealed class PlayerLink : Button
 {
     protected override Type StyleKeyOverride => typeof(Button);
@@ -56,10 +63,22 @@ public sealed class PlayerLink : Button
     public Player? Player { get => GetValue(PlayerProperty); set => SetValue(PlayerProperty, value); }
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
 
+    /// <summary>The link's gold (the mock-up's #F3D892) and its dotted underline.</summary>
+    public static readonly IBrush Gold = new ImmutableSolidColorBrush(Color.Parse("#F3D892"));
+    private static readonly IBrush Underline = new ImmutableSolidColorBrush(Color.Parse("#6B7383"));
+
+    private readonly TextBlock _label = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+
     public PlayerLink()
     {
         Classes.Add("link");
+        Classes.Add("playerLink");
         Cursor = new Cursor(StandardCursorType.Hand);
+        _label.TextDecorations = new TextDecorationCollection
+        {
+            new TextDecoration { Location = TextDecorationLocation.Underline, Stroke = Underline, StrokeThickness = 1, StrokeDashArray = new Avalonia.Collections.AvaloniaList<double> { 1, 2 }, StrokeOffset = 2, StrokeOffsetUnit = TextDecorationUnit.Pixel },
+        };
+        Content = _label;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -67,17 +86,20 @@ public sealed class PlayerLink : Button
         base.OnPropertyChanged(change);
         if (change.Property == PlayerProperty || change.Property == TextProperty)
         {
-            Content = Text ?? Player?.Name ?? "";
+            _label.Text = Text ?? Player?.Name ?? "";
             // Bug list H3: a name with no player behind it (a leader who has left the game) is greyed out with the
             // reason instead of a link that does nothing.
             IsEnabled = Player != null;
-            ToolTip.SetTip(this, Player == null && !string.IsNullOrEmpty(Text) ? "He has left the game world, so there's no page to open." : null);
+            ToolTip.SetShowOnDisabled(this, true);
+            ToolTip.SetTip(this, Player == null
+                ? (string.IsNullOrEmpty(Text) ? null : "He has left the game world, so there's no page to open.")
+                : $"Open {Player.Name}'s profile");
         }
     }
 
     protected override void OnClick()
     {
         base.OnClick();
-        if (Player != null && TopLevel.GetTopLevel(this)?.DataContext is MainViewModel shell) shell.ShowPlayer(Player);
+        if (Player != null && TopLevel.GetTopLevel(this)?.DataContext is MainViewModel shell) shell.ShowPlayerCard(Player);
     }
 }

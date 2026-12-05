@@ -129,6 +129,13 @@
       <Border Grid.Row="1" Grid.Column="1" Background="#80000000" IsVisible="{Binding IsBusy}">
         <TextBlock Text="Simulating…" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18"/>
       </Border>
+
+      <!-- Run 342 (queue item 1): a player's profile card over the page. Any player name opens it; clicking the dimmed page
+           around it, Back, × or Esc closes it and leaves you where you were. -->
+      <Border x:Name="PlayerCardLayer" Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="3" Background="#B8060810" Padding="16"
+              IsVisible="{Binding HasPlayerCard}" PointerPressed="OnPlayerCardScrim">
+        <v:PlayerCardView x:Name="PlayerCardHost" DataContext="{Binding PlayerCard}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
     </Grid>
   </Grid>
   </LayoutTransformControl>

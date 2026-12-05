@@ -353,6 +353,8 @@ public sealed partial class ScheduleViewModel
 public sealed class BoxLineRow
 {
     public required PlayerLine Line { get; init; }
+    /// <summary>Run 342: the name is a link to his profile card.</summary>
+    public Hardwood.Core.Model.Player Player => Line.Player;
     public string Name => Line.Player.Name + (Line.Started ? "" : "");
     public string Pos => Line.Player.PrimaryPosition.ToString();
     public string Min => Line.Minutes.ToString("0.0");

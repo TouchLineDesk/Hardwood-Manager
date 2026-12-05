@@ -145,6 +145,16 @@
   <Style Selector="Button.link:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
+  <!-- Run 342 (queue item 1): player names are gold links with a dotted underline (Controls.PlayerLink) -->
+  <Style Selector="Button.playerLink">
+    <Setter Property="Foreground" Value="#F3D892"/>
+  </Style>
+  <Style Selector="Button.playerLink:pointerover /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="#FFE9B0"/>
+  </Style>
+  <Style Selector="Button.playerLink:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{StaticResource HwMutedBrush}"/>
+  </Style>
   <!-- Schedule & Results filter chips (#529): a pill with the filter's name and record; the chosen one in the accent colour. -->
   <Style Selector="Button.filter">
     <Setter Property="Background" Value="{StaticResource HwPanelBrush}"/>

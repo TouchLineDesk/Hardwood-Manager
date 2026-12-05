@@ -34,7 +34,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NationalSquadRow">
                 <Grid ColumnDefinitions="3*,60,36,44,3*,64,48" Margin="0,2">
-                  <Button Classes="link" Padding="0" Margin="0,0,6,0" VerticalAlignment="Center" Click="OnNationPlayer" ToolTip.Tip="{Binding Name}">
+                  <Button Classes="link playerLink" Padding="0" Margin="0,0,6,0" VerticalAlignment="Center" Click="OnNationPlayer" ToolTip.Tip="{Binding Name}">
                     <TextBlock Text="{Binding ShortName}" TextWrapping="Wrap" MaxLines="2"/>
                   </Button>
                   <TextBlock Grid.Column="1" Text="{Binding Pos}" VerticalAlignment="Center"/>
@@ -142,7 +142,11 @@
 
       <DataGrid x:Name="MoodTable" IsVisible="{Binding ShowTable}" ItemsSource="{Binding Players}" SelectedItem="{Binding Selected}" IsReadOnly="True" RowHeight="NaN">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="152"/>
+          <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="152">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:MoodRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="44"/>
           <DataGridTemplateColumn Header="Mood" Width="134">
             <DataGridTemplateColumn.CellTemplate>
