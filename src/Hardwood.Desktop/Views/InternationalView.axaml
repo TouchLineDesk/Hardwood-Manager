@@ -28,6 +28,30 @@
             </StackPanel>
           </Grid>
           <TextBlock Text="{Binding JobNote}" FontSize="12" TextWrapping="Wrap"/>
+          <!-- N4 (run 335): the next window's games; on a day your club plays too, choose who you coach -->
+          <StackPanel Spacing="2" Name="WindowGamesPanel" IsVisible="{Binding WindowTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding WindowTitle}" Classes="muted" FontSize="11"/>
+            <ItemsControl ItemsSource="{Binding WindowGames}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WindowGameRow">
+                  <Grid ColumnDefinitions="86,30,*,Auto,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding Day}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Column="1" Nation="{Binding Code}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Opponent}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Opponent}"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Clash}">
+                      <c:Icon Kind="CalendarDays" Width="13" Height="13" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding Club}" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" Text="No club game" Classes="muted" FontSize="11.5" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding NoClash}"/>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Clash}">
+                      <Button Content="Club" Padding="8,2" FontSize="11.5" Classes.primary="{Binding ClubPicked}" Command="{Binding PickClub}" ToolTip.Tip="Coach the club; your assistant takes the nation"/>
+                      <Button Content="Nation" Padding="8,2" FontSize="11.5" Classes.primary="{Binding NationPicked}" Command="{Binding PickNation}" ToolTip.Tip="Coach the nation; your assistant takes the club"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NationalOfferRow">

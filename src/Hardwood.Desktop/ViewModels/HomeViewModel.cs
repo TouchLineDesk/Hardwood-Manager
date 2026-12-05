@@ -271,6 +271,10 @@ public sealed partial class HomeViewModel : PageViewModel
             // W5 (run 246): a Heated (or hotter) rivalry says so on the next game.
             if (s.RivalryWith(opp) is { Level: >= Hardwood.Core.Season.RivalryRules.ToldFrom } heat)
                 GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + $"{heat.Word} rivalry" + (heat.Latest is { } m ? $": {m.Text} ({m.When})" : "");
+            // N4 (run 335): your nation plays the same day; say who you coach (your assistant takes the other).
+            if (s.MyNationalClashes.FirstOrDefault(g => g.Fixture.Day == next.Date) is { } clash)
+                GameTag = $"Same day: {s.NationalJobState.Name} {(clash.Home ? "v" : "at")} {clash.Opponent} · you're with the {(clash.CoachNation ? "nation" : "club")}"
+                          + (GameTag.Length > 0 ? " · " + GameTag : "");
             CourtLine = CollegeCourtLine(s, team, next);
             // Slice 9 (run 200): the man on the other bench.
             if (s.InCollege && s.World.College?.CoachLine(opp.Id) is { Length: > 0 } coach)

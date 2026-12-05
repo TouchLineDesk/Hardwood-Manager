@@ -537,7 +537,12 @@ public sealed partial class GameSession
         {
             if (!live.Complete) live.Finish();
             bool nationalGame = _liveNational != null;
-            if (_liveNational is { } nat) { RecordNational(nat, live.Result, live: true); _liveNational = null; }
+            if (_liveNational is { } nat)
+            {
+                RecordNational(nat, live.Result, live: true); _liveNational = null;
+                if (_clubByAssistant) ReportClubByAssistant(played); // N4 (run 335)
+                _clubByAssistant = false;
+            }
             else if (_liveCollege is { } cg) RecordCollege(cg, live.Result);
             else if (_liveWorld is { } w) RecordAbroad(w.comp, w.fixture, live.Result);
             else if (_liveCup is { } tie) RecordCupTie(tie, live.Result);
