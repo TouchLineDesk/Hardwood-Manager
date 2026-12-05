@@ -143,12 +143,15 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         _loading = true;
         var team = Shell.ActiveTeam;
-        var chart = team.DepthChart ?? Suggest(team, Session.Today);   // H397: the five fit to play today
         // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
         // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
         // N1 review (run 323): the national team likewise: until you change something, the engine picks its five on the day.
         _keepAuto = team.DepthChart == null && Session.Employed && (!ReferenceEquals(team, Session.HumanTeam)
             || Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto));
+        // H397 (run 336): left automatic, the page shows the five the engine will start at the next game (the Tactics
+        // court's date); a suggestion that becomes your rotation is the whole roster's, so a man out for two days isn't
+        // benched for good (the engine replaces a hurt starter on the day).
+        var chart = team.DepthChart ?? (_keepAuto ? Suggest(team, SuggestDate(Session, team)) : Suggest(team));
         _chart = chart;
         if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
@@ -259,6 +262,10 @@ public sealed partial class RotationViewModel : PageViewModel
             ? $"{bench.Name} starts at {slot.Label}."
             : $"{bench.Name} starts at {slot.Label} in place of {outRow.Name}; they swap minutes ({minOut:0} and {minIn:0}).") + (warn.Length > 0 ? " " + warn : "");
     }
+
+    /// <summary>H397 (run 336): the day an automatic rotation is read for: the side's next game, else today (as the Tactics court).</summary>
+    public static DateOnly SuggestDate(Hardwood.Core.Season.GameSession s, Team side) =>
+        (ReferenceEquals(side, s.HumanTeam) ? s.NextMyGame?.Date : s.MyNationalNextGame?.Date) ?? s.Today;
 
     /// <summary>A sensible default rotation: best healthy player per position starts; minutes by quality.</summary>
     public static DepthChart Suggest(Team team, DateOnly? on = null)

@@ -37,8 +37,25 @@ public static class Lineups
         return starters;
     }
 
-    /// <summary>The five a team starts on <paramref name="date"/>, in slot order PG to C.</summary>
-    public static List<Player> StartingFive(Team team, DateOnly? date) => BySlot(Starters(team.DepthChart, Dressed(team, date)));
+    /// <summary>The five a team starts on <paramref name="date"/>, in slot order PG to C. With no chart, the engine's pick
+    /// drawn by <see cref="BySlot"/>; with a chart, its own slots kept (as the Rotation page draws them), each hurt starter's
+    /// replacement put in the slot he leaves (the best fit among the vacant slots).</summary>
+    public static List<Player> StartingFive(Team team, DateOnly? date)
+    {
+        var chart = team.DepthChart;
+        var five = Starters(chart, Dressed(team, date));
+        if (chart == null || chart.Starters.Count != 5 || five.Count != 5) return BySlot(five);
+        var slots = chart.Starters.Select(id => five.FirstOrDefault(p => p.Id == id)).ToArray();
+        var fills = five.Where(p => !slots.Contains(p)).ToList();
+        var open = Enumerable.Range(0, 5).Where(i => slots[i] == null).ToList();
+        foreach (var p in fills.ToList())
+        {
+            if (open.Count == 0) break;
+            int at = open.OrderByDescending(i => SlotFit(p, (Position)i)).First();
+            slots[at] = p; open.Remove(at); fills.Remove(p);
+        }
+        return slots.Where(p => p != null).Cast<Player>().ToList();
+    }
 
     /// <summary>How well a man suits a slot: his main position 3, his second 2, next to his main one 1; a guard at centre or
     /// a centre at point guard is the worst place he can be drawn.</summary>

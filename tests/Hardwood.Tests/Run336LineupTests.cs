@@ -100,6 +100,29 @@ public class Run336LineupTests
     }
 
     [Fact]
+    public void A_hand_set_rotation_keeps_its_slots_and_a_hurt_starter_is_replaced_in_his()
+    {
+        var t = Senegal();
+        var day = new DateOnly(2026, 10, 22);
+        // Danny's own five: Mbah (PF/SF) at SG and both Dioufs, I. Diouf (C) at PF; Toure (C) at centre.
+        int[] mine = { 1, 3, 2, 4, 6 };
+        t.DepthChart = new DepthChart { Starters = mine.ToList(), MinutesTargets = t.Roster.ToDictionary(p => p.Id, _ => 20.0) };
+        Assert.Equal(mine, Lineups.StartingFive(t, day).Select(p => p.Id));
+        Assert.Equal(mine, TacticSetups.Board(t, Senegal(), day).Select(m => m.Ours!.Id));
+
+        // Toure (the C slot) is hurt: the other four stay where they were, and his replacement takes the C slot.
+        var toure = t.Roster.First(p => p.Id == 6);
+        toure.Injury = new Injury { Name = "Sprained ankle", Occurred = day.AddDays(-2), ReturnDate = day.AddDays(10) };
+        var five = Lineups.StartingFive(t, day);
+        _out.WriteLine(string.Join(", ", five.Select((p, i) => $"{(Position)i}={Lineups.Label(p, t.Roster)}")));
+        Assert.Equal(new[] { 1, 3, 2, 4 }, five.Take(4).Select(p => p.Id));
+        // The replacement is the engine's own pick (a centre already starts, so the uncovered SF: C. Ndiaye), in Toure's slot.
+        var engine = Lineups.Starters(t.DepthChart, Lineups.Dressed(t, day));
+        var fill = Assert.Single(engine, p => !mine.Contains(p.Id));
+        Assert.Equal(fill, five[4]);
+    }
+
+    [Fact]
     public void A_shared_surname_gets_its_initial()
     {
         var t = Senegal();

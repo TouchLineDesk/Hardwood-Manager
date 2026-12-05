@@ -32,6 +32,16 @@ public class Run336BoardReviewTests
         Assert.False(Board.GoalMet(e, ctx));
         e.Survive = true;
         Assert.Null(Board.GoalMet(e, ctx));
+        // The review's own verdict wins (going up beats a missed goal; a relegation is never met).
+        e.Survive = false; e.Met = true;
+        Assert.True(Board.GoalMet(e, ctx));
+        e.Achieved = SeasonGoal.Title; e.Met = false;
+        Assert.False(Board.GoalMet(e, ctx));
+        // Unset, it isn't written to the save.
+        e.Met = null;
+        Assert.DoesNotContain("\"Met\"", Hardwood.Core.Persistence.SaveFile.ToJson(e));
+        e.Met = true;
+        Assert.Contains("\"Met\"", Hardwood.Core.Persistence.SaveFile.ToJson(e));
     }
 
     [AvaloniaFact]
@@ -65,7 +75,7 @@ public class Run336BoardReviewTests
             var e = s.Job.Current!;
             var rec = s.MyBoardRecord;
             e.TargetWins = rec.Wins + 4;
-            e.Achieved = SeasonGoal.Title; e.Wins = rec.Wins;
+            e.Achieved = SeasonGoal.Title; e.Wins = rec.Wins; e.Met = true;
             board.Refresh();
             _out.WriteLine($"Reviewed: {board.Pace} | {board.ConfidenceHeading}");
             Assert.StartsWith($"Finished {rec.Wins}-{rec.Losses} · goal met", board.Pace);
@@ -74,7 +84,7 @@ public class Run336BoardReviewTests
             Assert.Empty(board.ConfidenceDrivers);
 
             // A missed goal says so, with how far short of the wins.
-            e.Achieved = SeasonGoal.Develop;
+            e.Achieved = SeasonGoal.Develop; e.Met = false;
             board.Refresh();
             _out.WriteLine($"Missed: {board.Pace}");
             Assert.Equal($"Finished {rec.Wins}-{rec.Losses} · goal missed · 4 short of {e.TargetWins} wins", board.Pace);
