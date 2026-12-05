@@ -27,6 +27,11 @@ public static class WorldMarket
     /// <summary>Wire the end-of-summer hook so overseas clubs sign from the pool before the unsigned retire.</summary>
     public static void Attach(GameWorld world, Offseason off, GameSimulator? sim)
     {
+        // Run 338 (H404): who goes down from the top league at the end of this summer, read once when first asked (the season's
+        // table and the promotion playoffs are final by now; no random number is read).
+        HashSet<int>? down = null;
+        off.GoingDown = t => (down ??= world.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2
+            ? UsaPyramid.TopLeagueDown(off.League, t2).Down.Select(x => x.Id).ToHashSet() : new HashSet<int>()).Contains(t.Id);
         off.BeforeFreeAgentCleanup = o =>
         {
             world.EndSummer(o.Season + 1, sim ?? new GameSimulator(), o.League.FreeAgents);

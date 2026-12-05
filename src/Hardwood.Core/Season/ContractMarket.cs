@@ -136,6 +136,17 @@ public static class ContractMarket
         return (h % 1000) / 1000.0 >= AbroadAnyway;
     }
 
+    /// <summary>
+    /// Run 338 (danny-nba-top-league-dec5): the line above which a player in his prime belongs in the top league. Danny: "no
+    /// player aged 30 or under with CA 125+ starts a season unsigned, or in a lower tier or abroad, unless his own club was
+    /// relegated". About the NBA's top 30% on day one of a real career.
+    /// </summary>
+    public const int PrimeLine = 125;
+    /// <summary>Run 338: the oldest a player is "in his prime" for <see cref="PrimeLine"/>.</summary>
+    public const int PrimeAge = 30;
+    /// <summary>Run 338: a free agent the top league must sign before the summer ends (<see cref="PrimeLine"/>, <see cref="PrimeAge"/>).</summary>
+    public static bool IsPrime(Player p, DateOnly on) => p.CurrentAbility >= PrimeLine && p.Age(on) <= PrimeAge;
+
     /// <summary>How far above the top league's mean ability (CA) a free agent is one its clubs would sign (about its top 40%).</summary>
     public const double TopLeagueMargin = 10;
 

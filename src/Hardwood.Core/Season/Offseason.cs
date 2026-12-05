@@ -100,6 +100,18 @@ public sealed class Offseason
     /// <summary>K46 (run 229): your general manager fills empty staff posts at the end of the summer (Delegation.StaffHiring).</summary>
     public bool DelegateStaff { get; set; }
     /// <summary>What Complete() signed and hired for your club (for the session's one inbox message). Not saved.</summary>
+    /// <summary>
+    /// Run 338 (H404; danny-world-rules-dec5 #7 "no relegation clause on deals signed after relegation is decided"): the top
+    /// league's clubs going down at the end of this summer, as the world decides it (<see cref="World.WorldMarket.Attach"/>).
+    /// Null without a world (no relegation).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<Team, bool>? GoingDown { get; set; }
+    /// <summary>Run 338: this club goes down from the top league at the end of the summer.</summary>
+    public bool IsGoingDown(Team t) => GoingDown?.Invoke(t) == true;
+    /// <summary>Run 338 (H404): a new deal with <paramref name="team"/> carries a relegation release clause only if he asks for
+    /// one and the club isn't already going down.</summary>
+    public bool ReleaseClause(Team team, Player p) => ContractMarket.AsksForReleaseClause(p) && !IsGoingDown(team);
+
     public List<(Player player, Team team, long salary, int years)> HumanSummerSignings { get; private set; } = new();
     public List<Staff> HumanSummerHires { get; private set; } = new();
     /// <summary>Wages and count of college seniors committed to a club, who sign after the budgets are set (#256).</summary>
@@ -342,7 +354,7 @@ public sealed class Offseason
         if (!CanAfford(team, ask, p)) return false;
         if (WontReSign(p)) return false;
         p.Contract = new Contract { Years = years ?? ContractMarket.ContractLength(p, Date, _rng), Salary = ask, StartSeason = Season + 1,
-            RelegationRelease = ContractMarket.AsksForReleaseClause(p) };   // K1 (run 111)
+            RelegationRelease = ReleaseClause(team, p) };   // K1 (run 111)
         // D81 (H122 before): keeping his own player over the budget, the owner raises the budget to cover the deals (no-op if they fit).
         if (_league.Finance.OpenMarket) ContractRules.OwnerCovers(team, CommittedPayroll(team), Season + 1);
         list.Remove(p);
@@ -580,7 +592,7 @@ public sealed class Offseason
         if (route == SigningRoute.MidLevel) MidLevelUsed.Add(team.Id);
 
         p.Contract = new Contract { Years = years ?? ContractMarket.ContractLength(p, Date, _rng), Salary = salary, StartSeason = Season + 1,
-            RelegationRelease = ContractMarket.AsksForReleaseClause(p) };   // K1 (run 111)
+            RelegationRelease = ReleaseClause(team, p) };   // K1 (run 111)
         p.TeamId = team.Id;
         p.DraftRightsTeamId = null;
         team.Roster.Add(p);
@@ -621,7 +633,8 @@ public sealed class Offseason
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             var choice = _league.Teams
-                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum)
+                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
+                            && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)))   // run 338: a prime player doesn't join a club going down
                 .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05)
                 .FirstOrDefault();
             if (choice != null) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
@@ -658,6 +671,7 @@ public sealed class Offseason
     {
         var fin = _league.Finance;
         if (!fin.OpenMarket) return;
+        SettlePrime(humanTeamId);
         // Real players only: they are the ones K1 counts, and they are finite, so the league can't pile up talent over a long
         // career (letting every made-up free agent settle too lifted the audit's NBA top-13 from 114.4 to 118.3 over ten
         // seasons; the world's leagues are where the rest go). Every unsigned one of NBA calibre, not only this summer's:
@@ -692,6 +706,53 @@ public sealed class Offseason
         }
     }
 
+    /// <summary>
+    /// Run 338 (danny-nba-top-league-dec5): no player in his prime of top-league calibre (<see cref="ContractMarket.IsPrime"/>,
+    /// real or made-up) leaves the summer unsigned or for a lower tier or a club abroad. Measured on seed 2026 over three
+    /// summers: Ingram (147), Zion (154), Avdija (154) and Jarrett Allen (144) unsigned on opening night, Quickley (142) at a
+    /// G League club for $2.55M, Hartenstein (141) in Japan: no club had wage room, and <see cref="AiSettle"/> wanted 40% of
+    /// his ask from the room alone and let a star (above <see cref="SettleMinimumCap"/>) go rather than take the minimum.
+    /// Now, best first, every computer club with a roster place (or a minimum-deal bench player well below him to waive)
+    /// bids what its room and its means (<see cref="ContractRules.NbaMeans"/>, as for keeping its own) can carry, up to his
+    /// ask; he takes the best of them at <see cref="SettleShare"/> of his ask or more, and the owner raises the budget to
+    /// cover it. If no club's means reach that, the club with the most to spare signs him at that share anyway: an owner
+    /// doesn't let a prime player of that level go to a lower league. Never a club going down this summer (whose new deals
+    /// carry no release clause, H404). Draws one random number per player who signs.
+    /// </summary>
+    private void SettlePrime(int? humanTeamId)
+    {
+        var fin = _league.Finance;
+        var prime = _league.FreeAgents.Where(p => ContractMarket.IsPrime(p, Date) && p.DraftRightsTeamId == null)
+            .OrderByDescending(p => ContractMarket.Value(p, Date)).ThenBy(p => p.Id).ToList();
+        foreach (var p in prime)
+        {
+            long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
+            long floor = Math.Max(fin.MinSalary, (long)Math.Round(ask * SettleShare / 10_000) * 10_000);
+            var clubs = _league.Teams.Where(t => t.Id != humanTeamId && !IsGoingDown(t) && (t.Roster.Count < fin.RosterMax || BenchToWaive(t, p) != null)).ToList();
+            if (clubs.Count == 0) continue;
+            long Spare(Team t) => Math.Max(Math.Max(0, Room(t)), Math.Max(ContractRules.NbaMeans(t), t.Money.WageBudget) - ContractMarket.Payroll(t));
+            var offers = clubs.Select(t => (t, wage: Math.Min(ask, Spare(t)))).Where(x => x.wage >= floor).ToList();
+            var (team, wage) = offers.Count > 0
+                ? offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + x.wage / (double)ask * 0.2).First()
+                : (clubs.OrderByDescending(Spare).ThenBy(t => t.Id).First(), floor);
+            if (offers.Count == 0) _rng.NextDouble();   // one draw per signing either way
+            wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
+            if (team.Roster.Count >= fin.RosterMax && BenchToWaive(team, p) is { } cut) Waive(team, cut);
+            if (!SignFreeAgent(team, p, p.Age(Date) >= 28 ? 2 : 3, wage)) continue;
+            ContractRules.OwnerCovers(team, ContractMarket.Payroll(team), Season + 1);
+            Report.Settled.Add((p, team, wage));
+        }
+    }
+
+    /// <summary>Run 338: the bench player a full club would let go to sign <paramref name="p"/>: its weakest on a minimum-level
+    /// deal (up to twice the minimum), at least 20 below him, never a player in his prime.</summary>
+    private Player? BenchToWaive(Team team, Player p)
+    {
+        var fin = _league.Finance;
+        return team.Roster.Where(x => (x.Contract?.Salary ?? 0) <= fin.MinSalary * 2 && x.CurrentAbility <= p.CurrentAbility - 20 && !ContractMarket.IsPrime(x, Date))
+            .OrderBy(x => ContractMarket.Value(x, Date)).ThenBy(x => x.Id).FirstOrDefault();
+    }
+
     /// <summary>The best player who takes a veteran's minimum to stay (K1 part 2): rotation players, not stars.</summary>
     public const int SettleMinimumCap = 135;
 
@@ -700,7 +761,7 @@ public sealed class Offseason
     {
         if (!_league.FreeAgents.Contains(p) || team.Roster.Count >= _league.Finance.RosterMax) return false;
         long salary = _league.Finance.MinSalary;
-        p.Contract = new Contract { Years = 1, Salary = salary, StartSeason = Season + 1, RelegationRelease = ContractMarket.AsksForReleaseClause(p) };
+        p.Contract = new Contract { Years = 1, Salary = salary, StartSeason = Season + 1, RelegationRelease = ReleaseClause(team, p) };
         p.TeamId = team.Id;
         p.DraftRightsTeamId = null;
         team.Roster.Add(p);
