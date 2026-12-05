@@ -410,6 +410,10 @@ public sealed partial class GameSession
                 + (fill > 0 ? $", counting {Budgets.Money(fill)} for the minimum deals the roster still needs" : "") + "."
                 + (MyExpiring.Contains(p) ? " Free up wages first (sell or release someone), or let him go." : ""));
 
+        if (RenewalUnaffordable(p, wage))
+            return new TalkReply(false, false, demand,
+                $"The owner won't sanction it: the club's finances can't carry {p.Name} at {Budgets.Money(wage)} a year. Free up wages first (sell or release someone), or let him go.");
+
         var (opening, round) = _talks[p.Id];
         var reply = ContractTalks.Respond(p, opening, wage, years, ref round);
         _talks[p.Id] = (opening, round);
@@ -467,6 +471,49 @@ public sealed partial class GameSession
         People.PeopleEngine.Joined(p);
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
+    }
+
+    /// <summary>
+    /// H323 (run 341, Danny's approved summer mock-up, danny-summer-mockup-approved-dec5): the summer stop. True when the next
+    /// Continue would let every undecided expiring player walk: the NBA's re-signing step (they become free agents at the
+    /// draft), or elsewhere the last step of the summer (anyone not renewed leaves at its end, <see cref="GameWorld.EndSummer"/>).
+    /// Continue stops on the Offseason page with the list until each deal is decided: nobody walks without your say.
+    /// </summary>
+    public bool SummerStopDue =>
+        Employed && !InCollege && Phase == SessionPhase.Offseason && Offseason is { } o
+        && (InNabl ? o.Phase == OffseasonPhase.ReSigning : o.Phase == OffseasonPhase.FreeAgency)
+        && MyExpiring.Count > 0;
+
+    /// <summary>The deals the summer stop asks about, best first (empty when the stop isn't due).</summary>
+    public IReadOnlyList<Player> SummerStopOpen =>
+        SummerStopDue ? MyExpiring.OrderByDescending(p => p.CurrentAbility).ToList() : Array.Empty<Player>();
+
+    /// <summary>The summer stop's "starter" mark: in the five your club would start today (the engine's one rule, run 336).</summary>
+    public bool IsMyStarter(Player p) =>
+        Employed && !InCollege && HumanTeam.Roster.Contains(p) && Hardwood.Core.Engine.Lineups.StartingFive(HumanTeam, null).Contains(p);
+
+    /// <summary>Why "Re-sign at ask" can't be pressed for him (null when it can): he won't stay, or his ask is over what the
+    /// owner allows (<see cref="OwnerAllows"/>, the same rule an offer is judged by).</summary>
+    public string? ReSignAtAskBlocked(Player p)
+    {
+        if (!MyExpiring.Contains(p)) return "His deal isn't up.";
+        if (CannotTalk(p) is { } why) return why;
+        var d = PeekDemand(p);
+        return OwnerAllows(p, d.Wage) && !RenewalUnaffordable(p, d.Wage) ? null
+            : $"His ask ({Budgets.Money(d.Wage)}) is over what the owner allows. Negotiate, free up wages, or let him go.";
+    }
+
+    /// <summary>Run 341's review: an NBA renewal is also bound by the summer's own rule (<see cref="Offseason.CanAfford"/>),
+    /// which <see cref="Offseason.ReSign"/> applies; an offer it would refuse must not read as accepted.</summary>
+    private bool RenewalUnaffordable(Player p, long wage) =>
+        InNabl && MyExpiring.Contains(p) && Offseason is { } o && !o.CanAfford(HumanTeam, wage, p);
+
+    /// <summary>H323: re-sign him on exactly what he asks (wage and years): an offer at his opening ask, which he accepts.</summary>
+    public TalkReply ReSignAtAsk(Player p)
+    {
+        if (ReSignAtAskBlocked(p) is { } why) return new TalkReply(false, false, PeekDemand(p), why);
+        var d = DemandOf(p);
+        return Offer(p, d.Wage, d.Years);
     }
 
     /// <summary>Let an expiring player go: he joins the free-agent pool.</summary>
