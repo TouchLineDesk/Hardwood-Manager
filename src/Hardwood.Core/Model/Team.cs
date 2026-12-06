@@ -139,6 +139,12 @@ public sealed class Tactic
     /// null when none is set (not written).</summary>
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<int, DefAssignment>? Assignments { get; set; }
+    /// <summary>Run 349 (Tactics part 2b, the mock-up's MATCHUPS): who guards whom, as their player's id → your defender's
+    /// id, set by swapping pairs on the Defence tab or "Suggest matchups". The engine's defender pick reads it right after
+    /// the star stopper (<c>GameSimulator.PickDefender</c>). Entries for players not on the floor are simply not read, so a
+    /// repeat opponent finds his matchups kept. Null when none is set (not written), and then nothing changes (#TX-a).</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, int>? Matchups { get; set; }
 
     /// <summary>Run 347 (danny-assistant-decides-dec5): the head coach's own set-up, kept from the moment he hands the plan
     /// to his assistant ("Assistant decides") until he takes control back ("go back to mine" restores it). Null otherwise,
@@ -180,12 +186,16 @@ public sealed class OwnSetup
     public TacticLevers? Levers { get; set; }
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<int, DefAssignment>? Assignments { get; set; }
+    /// <summary>Run 349: his matchups (their player → your defender).</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, int>? Matchups { get; set; }
 
     public static OwnSetup Of(Tactic t) => new()
     {
         System = t.System, Scheme = t.Scheme, Pace = t.Pace, DefensiveAggression = t.DefensiveAggression,
         StarStopperId = t.StarStopperId, DoubleStar = t.DoubleStar, Levers = t.Levers?.Clone(),
         Assignments = t.Assignments is { } a ? new Dictionary<int, DefAssignment>(a) : null,
+        Matchups = t.Matchups is { } m ? new Dictionary<int, int>(m) : null,
     };
 
     public void ApplyTo(Tactic t)
@@ -193,6 +203,7 @@ public sealed class OwnSetup
         t.System = System; t.Scheme = Scheme; t.Pace = Pace; t.DefensiveAggression = DefensiveAggression;
         t.StarStopperId = StarStopperId; t.DoubleStar = DoubleStar; t.Levers = Levers?.Clone();
         t.Assignments = Assignments is { Count: > 0 } a ? new Dictionary<int, DefAssignment>(a) : null;
+        t.Matchups = Matchups is { Count: > 0 } m ? new Dictionary<int, int>(m) : null;
     }
 }
 

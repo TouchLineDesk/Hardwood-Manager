@@ -579,7 +579,7 @@ public sealed partial class TacticsViewModel : PageViewModel
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
         NotifySliderLines();
-        if (!_loading) { RefreshRail(rot, sf, df); RefreshOffence(); }   // run 348: the tiles and the Offence chain
+        if (!_loading) { RefreshRail(rot, sf, df); RefreshDefence(); RefreshOffence(); }   // run 348: the tiles and the Offence chain; run 349: the Defence chain
     }
 
     // ---- Run 306 (T1): the FM-style Overview (`claude/tactics-overhaul-design.md`) ----

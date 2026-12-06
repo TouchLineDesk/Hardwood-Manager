@@ -109,7 +109,9 @@ public sealed partial class TacticsViewModel
     /// <summary>Run 348: a system card was pressed.</summary>
     public void PickSystem(SystemOption o)
     {
-        if (!CanPickPlan || o.System == null) return;
+        if (!CanPickPlan) return;
+        if (o.Scheme is { } sch) { SelectedScheme = Schemes.FirstOrDefault(s => s.Scheme == sch); return; }   // run 349: a scheme card
+        if (o.System == null) return;
         SelectedSystem = Systems.FirstOrDefault(s => s.System == o.System);   // Changed() refreshes the chain
     }
 
@@ -273,7 +275,7 @@ public sealed partial class TacticsViewModel
     private void StartProjection()
     {
         var next = NextGame;
-        if (next == null) { _proj = _dflt = null; _projKey = _resultKey = ""; Projecting = false; ProjectionNote = "No game ahead to project against."; ApplyProjection(); return; }
+        if (next == null) { _proj = _dflt = _defDflt = null; _projKey = _resultKey = ""; Projecting = false; ProjectionNote = "No game ahead to project against."; ApplyProjection(); return; }
         var plan = TacticProjection.Clone(Tac);
         if (ShowsHisPlan)
         {
@@ -290,22 +292,23 @@ public sealed partial class TacticsViewModel
         _projKey = key;
         var a = TacticProjection.Take(Me, plan, next.Opponent, next.Date);
         var b = TacticProjection.Take(Me, TacticProjection.SystemDefault(plan), next.Opponent, next.Date);
-        if (a == null || b == null) { _proj = _dflt = null; _resultKey = ""; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
+        var c = TacticProjection.Take(Me, TacticProjection.DefenceDefault(plan), next.Opponent, next.Date);   // run 349: how they usually shoot
+        if (a == null || b == null || c == null) { _proj = _dflt = _defDflt = null; _resultKey = ""; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
         Projecting = true; ProjectionNote = "";
         Tiles = BuildTiles();   // review: the net tile says "Projecting…" while the new plan plays, not the old plan's number
         ProjectionTask = Task.Run(async () =>
         {
             await Task.Delay(200);   // review: a burst of clicks or a dragged slider plays only the last plan
             if (Volatile.Read(ref _projKey) != key) return;
-            TacticProjection.Line? pa = null, pb = null;
-            try { Parallel.Invoke(() => pa = TacticProjection.Run(a, rules), () => pb = TacticProjection.Run(b, rules)); }
+            TacticProjection.Line? pa = null, pb = null, pc = null;
+            try { Parallel.Invoke(() => pa = TacticProjection.Run(a, rules), () => pb = TacticProjection.Run(b, rules), () => pc = TacticProjection.Run(c!, rules)); }
             catch (Exception) { /* left null: the note below says so, and the next refresh projects again */ }
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (key != _projKey) return;   // a newer plan is being projected
-                _proj = pa; _dflt = pb; Projecting = false;
-                _resultKey = pa != null && pb != null ? key : "";
-                if (pa == null || pb == null) { _projKey = ""; ProjectionNote = "Couldn't project this time: change anything to try again."; }
+                _proj = pa; _dflt = pb; _defDflt = pc; Projecting = false;
+                _resultKey = pa != null && pb != null && pc != null ? key : "";
+                if (pa == null || pb == null || pc == null) { _projKey = ""; ProjectionNote = "Couldn't project this time: change anything to try again."; }
                 ApplyProjection();
             });
         });
@@ -346,6 +349,7 @@ public sealed partial class TacticsViewModel
             why.Add(new TacticNote(p.ScoredPer100 > d.ScoredPer100, $"Your nudges: {Signed(p.ScoredPer100 - d.ScoredPer100)} points per 100 against the system's own mix",
                 $"Projected against {NextGame?.Opponent.Abbreviation}: {p.ScoredPer100:0.0} with your plays, {d.ScoredPer100:0.0} with the system's own."));
         WhyLines = why;
+        ApplyDefenceProjection();   // run 349: the Defence chain's rows
         RefreshPaceLines();
         Tiles = BuildTiles();
         OnPropertyChanged(nameof(ShotsFoot));

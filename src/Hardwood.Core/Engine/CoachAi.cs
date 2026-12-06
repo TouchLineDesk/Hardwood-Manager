@@ -166,6 +166,7 @@ public static class CoachAi
         t.Roles.Clear();
         t.StarStopperId = null;
         t.DoubleStar = false;
+        t.Matchups = null;   // run 349: "no special matchups"
         t.Auto = false;
     }
 
@@ -190,6 +191,7 @@ public static class CoachAi
         WriteHisPlan(team, opp, on, college);
         t.Levers = null;
         t.Assignments = null;
+        t.Matchups = null;   // run 349: his matchups are by position, with his stopper on their star
         t.Pace = AssistantPace;
         t.DefensiveAggression = AssistantPressure;
     }

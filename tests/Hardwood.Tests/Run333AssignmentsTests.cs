@@ -175,6 +175,8 @@ public class Run333AssignmentsUiTests
             vm.Navigate("Tactics"); Settle();
             var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);
             t.SelectedTab = TacticsViewModel.DefenceTab; Settle();   // run 348: the matchups are on the Defence tab
+            // Run 349: the assignments sit behind Advanced under the Defence chain.
+            w.GetVisualDescendants().OfType<Avalonia.Controls.Expander>().First(x => x.Name == "AdvancedDefence").IsExpanded = true; Settle();
             Assert.True(t.CanAssign);
             Assert.Equal(5, t.AssignmentRows.Count);
             Assert.True(w.GetVisualDescendants().OfType<ComboBox>().Count(c => c.IsEffectivelyVisible && c.ItemsSource is IReadOnlyList<AssignmentChoice>) == 5);
