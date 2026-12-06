@@ -169,6 +169,66 @@ public static class CoachAi
         t.Auto = false;
     }
 
+    /// <summary>The pace and pressure an assistant plays (every computer coach's: Normal and Balanced).</summary>
+    public const double AssistantPace = 99;
+    public const int AssistantPressure = 50;
+
+    /// <summary>
+    /// Run 347 (danny-assistant-decides-dec5): the head coach hands the plan to his assistant. His own set-up is kept
+    /// (<see cref="Tactic.Own"/>, once: a second hand-over keeps the first), then the assistant's plan for
+    /// <paramref name="opp"/> is written into the tactic, so every control shows what will be played: the system and
+    /// scheme <see cref="PlanFor"/> picks, the system's own plays (every lever Normal), Normal pace, Balanced pressure,
+    /// the head coach's matchups (no assignments) and his star call (<see cref="TheirStar"/>). Roles and the press stay
+    /// the head coach's. With no game ahead he sets up for the roster (<see cref="BestSystem"/>, <see cref="BestScheme"/>).
+    /// Before each game <see cref="Prepare"/> keeps writing the plan for that night's opponent, as before.
+    /// </summary>
+    public static void HandOver(Team team, Team? opp, DateOnly? on, bool college = false)
+    {
+        var t = team.Tactic;
+        t.Own ??= OwnSetup.Of(t);
+        t.AssistantPlans = true;
+        WriteHisPlan(team, opp, on, college);
+        t.Levers = null;
+        t.Assignments = null;
+        t.Pace = AssistantPace;
+        t.DefensiveAggression = AssistantPressure;
+    }
+
+    /// <summary>
+    /// Run 347: the head coach takes control back. <paramref name="keepHis"/>: the assistant's plan for the next game
+    /// stays as his starting point; otherwise his own set-up from before the hand-over comes back. Either way the
+    /// kept set-up is dropped.
+    /// </summary>
+    public static void TakeBack(Team team, Team? opp, DateOnly? on, bool keepHis, bool college = false)
+    {
+        var t = team.Tactic;
+        if (t.AssistantPlans && keepHis) WriteHisPlan(team, opp, on, college);
+        t.AssistantPlans = false;
+        if (!keepHis) t.Own?.ApplyTo(t);
+        t.Own = null;
+    }
+
+    private static void WriteHisPlan(Team team, Team? opp, DateOnly? on, bool college)
+    {
+        var t = team.Tactic;
+        var rot = Rotation(team, on);
+        if (rot.Count == 0) return;
+        if (opp != null)
+        {
+            (t.System, t.Scheme) = PlanFor(team, opp, on, college);
+            var (star, dbl) = TheirStar(opp, on, team, college);
+            t.StarStopperId = star != null ? Stopper(rot)?.Id : null;
+            t.DoubleStar = dbl;
+        }
+        else
+        {
+            t.System = BestSystem(rot);
+            t.Scheme = BestScheme(rot, null, college);
+            t.StarStopperId = null;
+            t.DoubleStar = false;
+        }
+    }
+
     /// <summary>A short scouting report on the next opponent, with what the assistant coach would do about it.</summary>
     public static string ScoutingReport(Team us, Team opp, DateOnly? on, bool college = false) => string.Join(" ", ScoutingLines(us, opp, on, college));
 

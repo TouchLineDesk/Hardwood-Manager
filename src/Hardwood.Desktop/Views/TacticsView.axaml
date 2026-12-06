@@ -38,10 +38,22 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
   <Grid RowDefinitions="Auto,Auto,Auto">
     <!-- Header: the title, the three bars and the two buttons. -->
-    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,0,0,8">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
       <TextBlock Text="Tactics" Classes="h1" Margin="0,0,18,0" VerticalAlignment="Center"/>
-      <Border x:Name="NationPill" IsVisible="{Binding ForNation}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
+      <!-- Run 347 (the mock-up): the club / national team switch stays in view on the page (the top bar keeps its flag too). -->
+      <StackPanel x:Name="TeamSwitch" Orientation="Horizontal" Spacing="0" IsVisible="{Binding Shell.HasNation}" Margin="0,0,18,0" VerticalAlignment="Center">
+        <Button x:Name="ClubSide" Classes="filter" Classes.on="{Binding !Shell.NationActive}" Command="{Binding Shell.ShowClubCommand}" Content="{Binding Shell.ClubCode}"
+                Padding="10,3" CornerRadius="10,0,0,10" ToolTip.Tip="Your club's tactic"/>
+        <Button x:Name="NationSide" Classes="filter" Classes.on="{Binding Shell.NationActive}" Command="{Binding Shell.ShowNationCommand}" Padding="10,3" CornerRadius="0,10,10,0"
+                ToolTip.Tip="Your national team's tactic">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <c:FlagMark Nation="{Binding Shell.NationCode}" Width="16" Height="11" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Shell.NationCode}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <Border x:Name="NationPill" IsVisible="{Binding ShowNationPill}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
               <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
@@ -65,9 +77,28 @@
         </StackPanel>
       </WrapPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,6,0" Background="Transparent" ToolTip.Tip="{Binding AssistantStripTip}">
+          <ToggleSwitch x:Name="AssistantToggle" OnContent="{x:Null}" OffContent="{x:Null}" IsChecked="{Binding LetAssistantDecide}" IsEnabled="{Binding CanToggleAssistant}"
+                        ToolTip.Tip="{Binding AssistantStripTip}" ToolTip.ShowOnDisabled="True" VerticalAlignment="Center" MinWidth="0"/>
+          <TextBlock Text="Assistant decides" VerticalAlignment="Center"/>
+        </StackPanel>
         <Button x:Name="GuideButton" Content="{Binding GuideButton}" Command="{Binding ToggleGuideCommand}" ToolTip.Tip="What each setting does, from the engine's own numbers."/>
-        <Button x:Name="AssistantButton" Classes="primary" Content="Assistant: set up" Command="{Binding AssistantSetupCommand}" ToolTip.Tip="{Binding AssistantPickLine}"/>
+        <Button x:Name="AssistantButton" Classes="primary" Content="Assistant: set up" Command="{Binding AssistantSetupCommand}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" c:Greyed.Tip="{Binding AssistantPickLine}"/>
       </StackPanel>
+      <!-- Run 347 (danny-assistant-decides-dec5): the amber banner names his plan; the controls below show it, locked. -->
+      <Border x:Name="AssistantBanner" Grid.Row="3" Grid.ColumnSpan="3" IsVisible="{Binding ShowAssistantBanner}" Background="#33F2A93B" BorderBrush="#F2A93B" BorderThickness="1"
+              CornerRadius="6" Padding="12,7" Margin="0,8,0,0" ToolTip.Tip="{Binding AssistantBannerTip}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:Icon Kind="ClipboardPen" Width="15" Height="15" Foreground="#F2A93B" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <TextBlock x:Name="AssistantBannerText" Grid.Column="1" Text="{Binding AssistantBannerLine}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" IsVisible="{Binding CanTakeControl}" VerticalAlignment="Center">
+            <Button x:Name="TakeControlMine" Content="Take control: go back to mine" Command="{Binding TakeControlMineCommand}" IsVisible="{Binding HasOwnSetup}"
+                    ToolTip.Tip="You decide again, with the set-up you had before you handed over."/>
+            <Button x:Name="TakeControlHis" Classes="primary" Content="Take control: keep his" Command="{Binding TakeControlKeepHisCommand}"
+                    ToolTip.Tip="You decide again, starting from his plan for the next game."/>
+          </StackPanel>
+        </Grid>
+      </Border>
       <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Status}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2"
                  IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,4,0,0"/>
     </Grid>
@@ -111,21 +142,8 @@
     <TabControl x:Name="TacticsTabs" Grid.Row="2" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="Strategy">
         <StackPanel x:Name="StrategyTab" Spacing="10" Margin="0,6,0,8">
-          <!-- Head coach control: the assistant decides (his plan shown, the pickers locked) or you do. -->
-          <Border x:Name="CoachStrip" Classes="panel" Padding="12,8" ToolTip.Tip="{Binding AssistantStripTip}">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <c:Icon Kind="ClipboardPen" Width="15" Height="15" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="HEAD COACH CONTROL" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-              </StackPanel>
-              <TextBlock x:Name="AssistantPlanText" Grid.Column="1" Text="{Binding AssistantPlanLine}" IsVisible="{Binding HasAssistantPlanLine}" FontSize="12" FontWeight="SemiBold"
-                         Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="14,0" TextTrimming="CharacterEllipsis"/>
-              <CheckBox x:Name="AssistantToggle" Grid.Column="2" Content="Let the assistant decide" IsChecked="{Binding LetAssistantDecide}" IsEnabled="{Binding CanToggleAssistant}"
-                        ToolTip.Tip="{Binding AssistantStripTip}" ToolTip.ShowOnDisabled="True" VerticalAlignment="Center"/>
-            </Grid>
-          </Border>
 
-          <ItemsControl>
+          <ItemsControl x:Name="StrategyCards" Opacity="{Binding PlanOpacity}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="430" MaxColumns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
 
             <!-- Offensive strategy: the system, its breakdown, pace and pick & roll, then location and possession influence. -->
@@ -135,14 +153,8 @@
                   <TextBlock Text="OFFENSIVE STRATEGY" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
                 </Border>
                 <StackPanel Spacing="6" Margin="12,8,12,12">
-                  <Border x:Name="SystemPlan" IsVisible="{Binding AssistantDecides}" Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" ToolTip.Tip="{Binding AssistantStripTip}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock x:Name="SystemPlanName" Text="{Binding ShownSystemName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <TextBlock Text="ASSISTANT" Classes="muted" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Border>
-                  <ComboBox x:Name="SystemPicker" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" IsEnabled="{Binding CanPickPlan}" IsVisible="{Binding !AssistantDecides}" HorizontalAlignment="Stretch"
-                            ToolTip.Tip="{Binding SystemDescription}" ToolTip.ShowOnDisabled="True">
+                  <ComboBox x:Name="SystemPicker" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" IsEnabled="{Binding CanPickPlan}" HorizontalAlignment="Stretch"
+                            c:Greyed.Tip="{Binding SystemDescription}" c:Greyed.Reason="{Binding LockedReason}">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:SystemOption">
                         <StackPanel ToolTip.Tip="{Binding Description}"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding FitText}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
@@ -159,7 +171,7 @@
                           <TextBlock x:Name="PaceWordText" Grid.Column="1" Text="{Binding PaceWord}" FontSize="11.5" FontWeight="SemiBold"/>
                         </Grid>
                         <Grid ColumnDefinitions="*,28">
-                          <Slider x:Name="StrategyPace" Minimum="88" Maximum="110" Value="{Binding Pace}" IsEnabled="{Binding Employed}" VerticalAlignment="Center"/>
+                          <Slider x:Name="StrategyPace" Minimum="88" Maximum="110" Value="{Binding Pace}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" VerticalAlignment="Center"/>
                           <TextBlock Grid.Column="1" Text="{Binding PaceValue}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
                       </StackPanel>
@@ -206,14 +218,8 @@
                   <TextBlock Text="DEFENSIVE STRATEGY" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
                 </Border>
                 <StackPanel Spacing="6" Margin="12,8,12,12">
-                  <Border x:Name="SchemePlan" IsVisible="{Binding AssistantDecides}" Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6" ToolTip.Tip="{Binding AssistantStripTip}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock x:Name="SchemePlanName" Text="{Binding ShownSchemeName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <TextBlock Text="ASSISTANT" Classes="muted" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Border>
-                  <ComboBox x:Name="SchemePicker" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" IsEnabled="{Binding CanPickPlan}" IsVisible="{Binding !AssistantDecides}" HorizontalAlignment="Stretch"
-                            ToolTip.Tip="{Binding SchemeDescription}" ToolTip.ShowOnDisabled="True">
+                  <ComboBox x:Name="SchemePicker" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" IsEnabled="{Binding CanPickPlan}" HorizontalAlignment="Stretch"
+                            c:Greyed.Tip="{Binding SchemeDescription}" c:Greyed.Reason="{Binding LockedReason}">
                     <ComboBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:SystemOption">
                         <StackPanel ToolTip.Tip="{Binding Description}"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding FitText}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
@@ -224,7 +230,7 @@
                   <TextBlock x:Name="SchemeProfileText" Text="{Binding SchemeProfile}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding ShownSchemeDescription}"/>
                   <Grid ColumnDefinitions="132,*,28,104" Margin="0,2,0,0" ToolTip.Tip="{Binding PressureTip}">
                     <TextBlock Text="Pressure slider" FontSize="12" VerticalAlignment="Center"/>
-                    <Slider x:Name="StrategyPressure" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" IsEnabled="{Binding Employed}" VerticalAlignment="Center"/>
+                    <Slider x:Name="StrategyPressure" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" Text="{Binding AggressionNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="3" Text="{Binding AggressionText}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                   </Grid>
@@ -410,7 +416,7 @@
                   <!-- Offence editor: the system (with fit stars) and the four offensive sliders. -->
                   <StackPanel x:Name="OffenceEditor" IsVisible="{Binding EditingOffence}" Spacing="6" Margin="12,8,12,12">
                     <TextBlock Text="System" FontWeight="SemiBold" FontSize="12"/>
-                    <ComboBox ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding SystemDescription}">
+                    <ComboBox ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanPickPlan}" c:Greyed.Tip="{Binding SystemDescription}" c:Greyed.Reason="{Binding LockedReason}">
                       <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:SystemOption">
                           <StackPanel ToolTip.Tip="{Binding Description}"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding FitText}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
@@ -420,7 +426,7 @@
                     <TextBlock Text="{Binding SystemMatchup}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
                     <Grid ColumnDefinitions="72,*,28,100" Margin="0,4,0,0" ToolTip.Tip="{Binding PaceTip}">
                       <TextBlock Text="Pace" FontSize="12" VerticalAlignment="Center"/>
-                      <Slider Grid.Column="1" Minimum="88" Maximum="110" Value="{Binding Pace}" VerticalAlignment="Center"/>
+                      <Slider Grid.Column="1" Minimum="88" Maximum="110" Value="{Binding Pace}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="2" Text="{Binding PaceValue}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="3" Text="{Binding PaceWord}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </Grid>
@@ -448,7 +454,7 @@
                   <!-- Defence editor: the scheme, pressure, the stopper, the double-team and (college) the press. -->
                   <StackPanel x:Name="DefenceEditor" IsVisible="{Binding EditingDefence}" Spacing="6" Margin="12,8,12,12">
                     <TextBlock Text="Scheme" FontWeight="SemiBold" FontSize="12"/>
-                    <ComboBox ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding SchemeDescription}">
+                    <ComboBox ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanPickPlan}" c:Greyed.Tip="{Binding SchemeDescription}" c:Greyed.Reason="{Binding LockedReason}">
                       <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:SystemOption">
                           <StackPanel ToolTip.Tip="{Binding Description}"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding FitText}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
@@ -458,15 +464,15 @@
                     <TextBlock Text="{Binding SchemeMatchup}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
                     <Grid ColumnDefinitions="72,*,28,100" Margin="0,4,0,0" ToolTip.Tip="{Binding PressureTip}">
                       <TextBlock Text="Pressure" FontSize="12" VerticalAlignment="Center"/>
-                      <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" VerticalAlignment="Center"/>
+                      <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="2" Text="{Binding AggressionNumber}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                       <TextBlock Grid.Column="3" Text="{Binding AggressionText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </Grid>
                     <TextBlock Text="Your stopper on their best scorer" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0"/>
-                    <ComboBox ItemsSource="{Binding Stoppers}" SelectedItem="{Binding SelectedStopper}" HorizontalAlignment="Stretch" ToolTip.Tip="Your players, best perimeter defenders first.">
+                    <ComboBox ItemsSource="{Binding Stoppers}" SelectedItem="{Binding SelectedStopper}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanPickPlan}" c:Greyed.Tip="Your players, best perimeter defenders first." c:Greyed.Reason="{Binding LockedReason}">
                       <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:StopperOption"><TextBlock Text="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
-                    <CheckBox Content="Double-team him" IsChecked="{Binding DoubleStar}" ToolTip.Tip="He shoots less and worse; his teammates get open looks."/>
+                    <CheckBox Content="Double-team him" IsChecked="{Binding DoubleStar}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Tip="He shoots less and worse; his teammates get open looks." c:Greyed.Reason="{Binding LockedReason}"/>
                     <StackPanel Spacing="2" IsVisible="{Binding IsCollege}">
                       <CheckBox Content="Full-court press" IsChecked="{Binding FullCourtPress}"
                                 ToolTip.Tip="After every basket. More turnovers and a faster game, but a broken press gives up layups, and your players tire faster and foul more."/>
