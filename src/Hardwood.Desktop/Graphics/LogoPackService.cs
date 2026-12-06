@@ -26,14 +26,18 @@ public static class LogoPackService
         get
         {
             var root = AppSettings.Current.LogoFolder;
-            if (_pack == null || _root != root) { _pack = LogoPack.Scan(root); _root = root; Matches.Clear(); }
+            if (_pack == null || _root != root) { _pack = LogoPack.Scan(root); _root = root; Matches.Clear(); ChannelsRead = Hardwood.Core.Presentation.Broadcasters.Use(root); }
             return _pack;
         }
     }
 
+    /// <summary>Run 356: the folder's own broadcasters.json: null (none), true (in use), false (there, but it doesn't read).</summary>
+    public static bool? ChannelsRead { get; private set; }
+
     public static void UseTeams(IEnumerable<Team>? teams)
     {
         AllTeams = teams?.DistinctBy(t => t.Id).ToList();
+        _ = Pack;   // run 356: a career opens with the folder's own TV channels read
         Matches.Clear();
         Changed?.Invoke();
     }

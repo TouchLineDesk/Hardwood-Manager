@@ -29,8 +29,6 @@ public sealed class MatchCourt : Control
     public static readonly StyledProperty<Thickness> ReserveProperty = AvaloniaProperty.Register<MatchCourt, Thickness>(nameof(Reserve), new Thickness(44, 124, 44, 66));
 
     /// <summary>Run 355: the network's corner bug on the floor ("HSN"), or "" for none.</summary>
-    public static readonly StyledProperty<string> NetworkProperty = AvaloniaProperty.Register<MatchCourt, string>(nameof(Network), "");
-    public string Network { get => GetValue(NetworkProperty); set => SetValue(NetworkProperty, value); }
 
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
@@ -44,7 +42,7 @@ public sealed class MatchCourt : Control
 
     static MatchCourt()
     {
-        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, ReserveProperty, NetworkProperty);
+        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, ReserveProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MatchCourt>(true);
     }
 
@@ -71,13 +69,13 @@ public sealed class MatchCourt : Control
     // Brushes that never change, made once (review, run 148: no per-frame allocations for the fixed parts).
     private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#12161D"));
     private static readonly IBrush HouseLights = new SolidColorBrush(Color.FromArgb(120, 11, 13, 18));
-    private static readonly IBrush BugBack = new SolidColorBrush(Color.FromArgb(230, 13, 27, 61));
     private static readonly IBrush Bench = new SolidColorBrush(Color.Parse("#2A2F38"));
     private static readonly IBrush Table = new SolidColorBrush(Color.Parse("#E6E6E6"));
     private static readonly IBrush Shadow = new SolidColorBrush(Color.FromArgb(72, 0, 0, 0));
     private static readonly IBrush BallShadow = new SolidColorBrush(Color.FromArgb(90, 0, 0, 0));
     private static readonly IBrush BallFill = new SolidColorBrush(Color.Parse("#FF8A1E"));
     private static readonly IPen BallEdge = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1.2);
+    private static readonly IPen PaintedRing = new Pen(new SolidColorBrush(Colors.White), 1.6);
     private static readonly IPen HandEdge = new Pen(new SolidColorBrush(Colors.White), 1.2);
     private static readonly IPen BallSeam = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1);
     private static readonly IBrush TagBack = new SolidColorBrush(Color.FromArgb(205, 10, 12, 16));
@@ -128,7 +126,9 @@ public sealed class MatchCourt : Control
             string eventStamp, markStamp;
             (_eventLogo, eventStamp) = CourtLogos.Named(dress.EventLogo);
             (_markLogo, markStamp, _markName) = CourtLogos.NamedAs(dress.Marks);
-            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}";
+            string netStamp = "";
+            (_netLogo, netStamp) = dress.Broadcast is { } net ? CourtLogos.Named(NetworkMark.Names(net)) : (null, "");
+            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}|{netStamp}";
         }
         string key = StaticKey(dress, scaling);
         if (_staticSize != size || _staticKey != key) BuildStatic(size, s, o, dress, scaling, key);
@@ -154,7 +154,7 @@ public sealed class MatchCourt : Control
     {
         base.OnDetachedFromVisualTree(e);
         Hardwood.Desktop.Graphics.LogoPackService.Changed -= OnLogosChanged;
-        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
+        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
         _staticBitmap?.Dispose(); _staticBitmap = null;
         _staticSize = default; _staticKey = "";
     }
@@ -165,7 +165,7 @@ public sealed class MatchCourt : Control
     public int StaticBuilds { get; private set; }
 
     private ArenaDress? _logoDress;
-    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo;
+    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo, _netLogo;
     private string _markName = "";
     /// <summary>True when the floor drew a competition's logo file (the event's at centre court, or the wing marks; tests read them).</summary>
     public bool HasEventLogo => _eventLogo != null;
@@ -174,7 +174,7 @@ public sealed class MatchCourt : Control
     // where Changed is raised) rather than in a posted callback a resize could beat.
     private void OnLogosChanged()
     {
-        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
+        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Reset(); else Avalonia.Threading.Dispatcher.UIThread.Post(Reset);
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -188,7 +188,7 @@ public sealed class MatchCourt : Control
     public bool HasLogo => _logo != null;
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{Network}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{d.Broadcast}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -226,7 +226,10 @@ public sealed class MatchCourt : Control
         var apron = new Rect(P(-3, -1.8), P(97, 51.8));
         var court = new Rect(P(0, 0), P(94, 50));
         bool woodApron = cs != null && cs.Border.Length == 0;
-        ctx.FillRectangle(new SolidColorBrush(cs is { Border.Length: > 0 } ? Color.Parse(cs.Border) : paint), apron);
+        // Run 356: a pro floor's apron is dressed by tonight's broadcast, with its edge line.
+        var show = dress.Broadcast is { DressesFloor: true } pk ? pk : null;
+        ctx.FillRectangle(new SolidColorBrush(show != null ? Color.Parse(show.Apron) : cs is { Border.Length: > 0 } ? Color.Parse(cs.Border) : paint), apron);
+        if (show != null) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse(show.ApronEdge)), Math.Max(1, s * 0.16)), apron);
         var wood = woodApron ? apron : court;
         if (Maple.Value is { } maple)
         {
@@ -251,6 +254,8 @@ public sealed class MatchCourt : Control
             if (_planks != null) ctx.DrawGeometry(null, PlankPen, _planks);
         }
         if (cs != null) Tone(ctx, cs, wood, P, s);
+        // Run 356: a cup floor's wood is painted; the grain still shows through.
+        if (show is { Wood.Length: > 0 } && Color.Parse(show.Wood) is var dye) ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(225, dye.R, dye.G, dye.B)), court);
 
         // The keys in the floor's paint (a campus floor's own lane paint, or bare wood); the lines by league.
         double lane = Markings == CourtMarkings.College ? 12 : 16;
@@ -265,9 +270,9 @@ public sealed class MatchCourt : Control
         var laneLine = cs is { LaneLine.Length: > 0 } ? new Pen(new SolidColorBrush(Color.Parse(cs.LaneLine)), Math.Max(1.5, s * 0.17)) : line;
         ctx.DrawRectangle(null, line, court);
         ctx.DrawLine(line, P(47, 0), P(47, 50));
-        IBrush? circleFill = cs == null ? new SolidColorBrush(paint) : cs.CentreFill.Length > 0 ? new SolidColorBrush(Color.Parse(cs.CentreFill)) : null;
+        IBrush? circleFill = cs == null ? new SolidColorBrush(show is { Centre.Length: > 0 } ? Color.Parse(show.Centre) : paint) : cs.CentreFill.Length > 0 ? new SolidColorBrush(Color.Parse(cs.CentreFill)) : null;
         ctx.DrawEllipse(circleFill, line, P(47, 25), 6 * s, 6 * s);
-        if (Markings != CourtMarkings.Fiba) ctx.DrawEllipse(null, line, P(47, 25), 2 * s, 2 * s);
+        if (Markings != CourtMarkings.Fiba && show is not { Wood.Length: > 0 }) ctx.DrawEllipse(null, line, P(47, 25), 2 * s, 2 * s);
         // The sideline hashes: the coaching box (28 ft from each baseline) in the NBA and college.
         if (Markings != CourtMarkings.Fiba)
             foreach (double hx in new[] { 28.0, 66.0 })
@@ -348,26 +353,41 @@ public sealed class MatchCourt : Control
             DrawLogo(ctx, _markLogo, new Rect(P(26, 40), P(34, 45)));
             DrawLogo(ctx, _markLogo, new Rect(P(60, 5), P(68, 10)));
         }
+        // Run 356: "PLAYOFFS" or "NBA CUP" lettered faintly on the wood at each end.
+        if (show is { FloorMark.Length: > 0 })
+        {
+            var faint = show.Wood.Length > 0 ? Color.FromArgb(64, 255, 255, 255) : Color.FromArgb(92, 0, 0, 0);
+            string mark = string.Join(" ", show.FloorMark.ToCharArray()).Replace("   ", "  ");
+            Vertical(ctx, mark, P(22, 25), Math.Clamp(s * 1.5, 9, 26), faint, -Math.PI / 2, true);
+            Vertical(ctx, mark, P(72, 25), Math.Clamp(s * 1.5, 9, 26), faint, Math.PI / 2, true);
+        }
         // The baselines' lettering, in the apron.
         double letterSize = Math.Clamp(s * 1.3, 9, 26);
-        var lettering = Color.Parse(cs?.Lettering is { Length: 7 } l ? l : dress.Lettering);
+        var lettering = show != null ? Color.Parse(show.ApronInk) : Color.Parse(cs?.Lettering is { Length: 7 } l ? l : dress.Lettering);
         // On a wood apron the lettering sits on maple: keep it readable there.
         if (cs != null && woodApron && cs.Wood is not (WoodTone.Dark or WoodTone.Stained) && Luma(lettering) > 0.7) lettering = Color.Parse("#14171C");
         bool halo = cs != null && woodApron;   // lettering on wood (no painted border) gets a halo (review, run 297)
-        Vertical(ctx, Spaced(dress.LeftBaseline), P(-1.5, 25), letterSize, lettering, -Math.PI / 2, cs != null, halo);
-        Vertical(ctx, Spaced(dress.RightBaseline), P(95.5, 25), letterSize, lettering, Math.PI / 2, cs != null, halo);
-        if (dress.Sideline.Length > 0)
+        Vertical(ctx, Spaced(show?.LeftBaseline ?? dress.LeftBaseline), P(-1.5, 25), letterSize, lettering, -Math.PI / 2, cs != null, halo);
+        Vertical(ctx, Spaced(show?.RightBaseline ?? dress.RightBaseline), P(95.5, 25), letterSize, lettering, Math.PI / 2, cs != null, halo);
+        if (show != null)
+        {
+            SideLine(ctx, show.SideTop, P(47, -0.9), s, lettering, show.Motif);
+            SideLine(ctx, show.SideBottom, P(47, 50.9), s, lettering, show.Motif);
+        }
+        else if (dress.Sideline.Length > 0)
         {
             var side = Text(dress.Sideline, Math.Clamp(s, 9, 18), lettering, true);
             ctx.DrawText(side, new Point(P(47, 0).X - side.Width / 2, P(0, -1.75).Y));
         }
-        // Run 355: the network's corner bug, inside the far right corner.
-        if (Network.Length > 0)
+        // Run 355: the network's corner bug, inside the far right corner, in the channel's colours (run 356) or its logo file.
+        if (dress.Broadcast is { } tv)
         {
-            var net = Text(Network, Math.Clamp(s * 1.05, 8, 14), Color.Parse("#E2C172"), true, heavy: true);
+            var net = Text(tv.Code, Math.Clamp(s * 1.05, 8, 14), Color.Parse(tv.NetInk), true, heavy: true);
             var tag = new Rect(P(93.2, 0).X - net.Width - s * 1.2, P(0, 0.8).Y, net.Width + s * 1.2, net.Height + s * 0.4);
-            ctx.DrawRectangle(BugBack, null, tag, 2, 2);
-            ctx.DrawText(net, new Point(tag.Center.X - net.Width / 2, tag.Center.Y - net.Height / 2));
+            double round = tv.Rounded ? 4 : 2;
+            ctx.DrawRectangle(new SolidColorBrush(Color.Parse(tv.NetBack), 0.9), null, tag, round, round);
+            if (_netLogo != null) DrawLogo(ctx, _netLogo, tag.Deflate(1.5));
+            else ctx.DrawText(net, new Point(tag.Center.X - net.Width / 2, tag.Center.Y - net.Height / 2));
         }
         // The benches (the away bench at the left, the home bench at the right, chairs in kit colours) and the scorer's
         // table between them, along the near sideline.
@@ -388,6 +408,56 @@ public sealed class MatchCourt : Control
             var tt = Text(dress.TableText, Math.Clamp(s * 0.62, 7, 12), Color.Parse("#14171C"), true);
             if (tt.Width < table.Width - 6) ctx.DrawText(tt, new Point(table.Center.X - tt.Width / 2, table.Y + (table.Height * 0.7 - tt.Height) / 2));
         }
+    }
+
+    /// <summary>Run 356: a line of lettering centred on the apron, shrunk to its depth, with a holiday's motifs either side.</summary>
+    private void SideLine(DrawingContext ctx, string text, Point at, double s, Color ink, string motif)
+    {
+        if (text.Length == 0) return;
+        double size = Math.Clamp(s * 1.25, 7, 18);
+        var t = Text(text, size, ink, true, heavy: true);
+        ctx.DrawText(t, new Point(at.X - t.Width / 2, at.Y - t.Height / 2));
+        if (motif.Length == 0) return;
+        double r = Math.Min(s * 0.72, size * 0.6), gap = t.Width / 2 + r * 3;
+        for (int i = 0; i < 4; i++)
+            foreach (int side in new[] { -1, 1 }) Motif(ctx, motif, new Point(at.X + side * (gap + i * s * 4.5), at.Y), r, ink);
+    }
+
+    /// <summary>A holiday's drawn mark: a snowflake, a leaf or a star.</summary>
+    private static void Motif(DrawingContext ctx, string kind, Point c, double r, Color ink)
+    {
+        var brush = new SolidColorBrush(ink);
+        Point At(double a, double k) => new(c.X + Math.Cos(a) * r * k, c.Y + Math.Sin(a) * r * k);
+        if (kind == "snow")
+        {
+            var pen = new Pen(brush, Math.Max(1, r * 0.2), lineCap: PenLineCap.Round);
+            for (int i = 0; i < 6; i++)
+            {
+                double a = Math.PI / 2 + i * Math.PI / 3;
+                ctx.DrawLine(pen, c, At(a, 1));
+                ctx.DrawLine(pen, At(a, 0.55), At(a + 0.45, 0.9));
+                ctx.DrawLine(pen, At(a, 0.55), At(a - 0.45, 0.9));
+            }
+            return;
+        }
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            if (kind == "leaf")
+            {
+                g.BeginFigure(At(-Math.PI / 4, 1.2), true);
+                g.QuadraticBezierTo(At(Math.PI / 4, 0.9), At(Math.PI * 3 / 4, 0.8));
+                g.QuadraticBezierTo(At(-Math.PI * 3 / 4, 0.9), At(-Math.PI / 4, 1.2));
+            }
+            else
+            {
+                g.BeginFigure(At(-Math.PI / 2, 1.1), true);
+                for (int i = 1; i < 10; i++) g.LineTo(At(-Math.PI / 2 + i * Math.PI / 5, i % 2 == 1 ? 0.45 : 1.1));
+            }
+            g.EndFigure(true);
+        }
+        ctx.DrawGeometry(brush, null, geo);
+        if (kind == "leaf") ctx.DrawLine(new Pen(brush, Math.Max(1, r * 0.2)), At(Math.PI * 3 / 4, 0.7), At(Math.PI * 3 / 4, 1.3));
     }
 
     /// <summary>A ribbon board in panels: the dress's board texts in turn, on the floor's paint and a dark panel.</summary>
@@ -443,6 +513,7 @@ public sealed class MatchCourt : Control
         double r = Math.Max(7, s * 1.05);
         DrawCall(ctx, f, s, P);
         var shadow = Shadow;
+        var ring = Dress?.Broadcast is { Wood.Length: > 0 } ? PaintedRing : null;
         var homeFill = new SolidColorBrush(HomeKit); var homeEdge = new Pen(new SolidColorBrush(HomeTrim), Math.Max(2, r * 0.22));
         var awayFill = new SolidColorBrush(AwayKit); var awayEdge = new Pen(new SolidColorBrush(AwayTrim), Math.Max(2, r * 0.22));
         var homeArrow = new SolidColorBrush(HomeTrim); var awayArrow = new SolidColorBrush(Lift(AwayTrim));
@@ -479,6 +550,8 @@ public sealed class MatchCourt : Control
                 var hand = new Point(c.X + Math.Cos(a - 0.75) * r * 1.45, c.Y + Math.Sin(a - 0.75) * r * 1.45);
                 ctx.DrawEllipse(home ? homeArrow : awayArrow, HandEdge, hand, r * 0.34, r * 0.34);
             }
+            // Run 356: on a painted cup floor a thin white ring keeps a blue kit off the blue wood.
+            if (ring != null) ctx.DrawEllipse(null, ring, c, r * 1.16, r * 1.16);
             ctx.DrawEllipse(home ? homeFill : awayFill, home ? homeEdge : awayEdge, c, r, r);
             var who = f.Who[i];
             int n = Numbers != null && Numbers.TryGetValue(who, out var num) ? num : i;

@@ -54,12 +54,10 @@
     <Border x:Name="ScoreBar" Background="#12151C" BorderBrush="#222834" BorderThickness="0,0,0,1" Padding="14,6">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Border x:Name="NetworkTag" Height="38" MinWidth="52" Padding="8,0" CornerRadius="2" Background="#0D1B3D" BorderBrush="#6B7383" BorderThickness="1" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Network}" Foreground="#E2C172" FontWeight="Black" FontSize="13" LetterSpacing="0.6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <Border x:Name="ScoreBug" BorderBrush="#E2C172" BorderThickness="2" CornerRadius="3" ClipToBounds="True" Background="#0D1B3D" MinWidth="350" MaxWidth="440">
+          <c:NetworkMark x:Name="NetworkTag" Package="{Binding Look.Package}" Height="38" VerticalAlignment="Center" ToolTip.Tip="{Binding NetworkTip}"/>
+          <Border x:Name="ScoreBug" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" ClipToBounds="True" Background="{Binding Look.Clock}" MinWidth="350" MaxWidth="440">
             <StackPanel>
-              <TextBlock x:Name="SlotText" Text="{Binding SlotLine}" Foreground="#E2C172" FontSize="10" FontWeight="Black" LetterSpacing="1" TextAlignment="Center" Margin="8,2" TextWrapping="Wrap"/>
+              <Border Background="{Binding Look.Top}" Padding="8,2"><TextBlock x:Name="SlotText" Text="{Binding SlotLine}" Foreground="{Binding Look.TopInk}" FontSize="10" FontWeight="Black" LetterSpacing="1" TextAlignment="Center" TextWrapping="Wrap"/></Border>
               <Grid ColumnDefinitions="*,104,*" Height="42">
                 <Border Background="{Binding HomeBrush}" Padding="10,0">
                   <Grid ColumnDefinitions="Auto,Auto,*,Auto">
@@ -70,7 +68,7 @@
                   </Grid>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding BarPeriod}" FontSize="10.5" FontWeight="ExtraBold" Foreground="#E2C172" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{Binding BarPeriod}" FontSize="10.5" FontWeight="ExtraBold" Foreground="{Binding Look.Accent}" HorizontalAlignment="Center"/>
                   <TextBlock x:Name="BarClockText" Text="{Binding BarClock}" FontSize="19" FontWeight="Black" Foreground="White" HorizontalAlignment="Center"/>
                 </StackPanel>
                 <Border Grid.Column="2" Background="#2A2D35" Padding="10,0">
@@ -130,7 +128,7 @@
       <Grid x:Name="CourtSide" RowDefinitions="*,Auto">
         <c:MatchCourt x:Name="Match" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
-                      Numbers="{Binding Numbers}" Network="{Binding Network}" Reserve="{x:Static v:LiveGameView.Stands}"/>
+                      Numbers="{Binding Numbers}" Reserve="{x:Static v:LiveGameView.Stands}"/>
         <!-- A sheet over the court: the full box score, the shot charts or the game flow (opened from Stats). -->
         <Border x:Name="SheetPanel" VerticalAlignment="Center" Background="#141920" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="10" Margin="14,10" Padding="10" MaxWidth="760" IsVisible="{Binding SheetOpen}">
           <DockPanel>
@@ -236,10 +234,10 @@
           </DockPanel>
         </Border>
         <!-- The momentum strip: the network, your minute-by-minute swing, the run, and the latest call. -->
-        <Border x:Name="CommentaryBar" Grid.Row="1" Height="{x:Static v:LiveGameView.StripHeight}" Background="#0D1B3D" BorderBrush="#E2C172" BorderThickness="2" CornerRadius="3" Margin="14,0,14,10" Padding="12,0">
+        <Border x:Name="CommentaryBar" Grid.Row="1" Height="{x:Static v:LiveGameView.StripHeight}" Background="{Binding Look.Tick}" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" Margin="14,0,14,10" Padding="12,0">
           <Grid x:Name="StripRow" ColumnDefinitions="Auto,Auto,Auto,*">
             <StackPanel x:Name="MomentumBlock" Orientation="Horizontal" Spacing="12" Margin="0,0,12,0">
-              <TextBlock x:Name="CommentaryTag" Text="{Binding Network}" Foreground="#E2C172" FontWeight="Black" FontSize="11" LetterSpacing="0.8" VerticalAlignment="Center"/>
+              <Border Background="{Binding Look.Top}" CornerRadius="3" Padding="8,3" VerticalAlignment="Center"><TextBlock x:Name="CommentaryTag" Text="{Binding Look.TickLabel}" Foreground="{Binding Look.TopInk}" FontWeight="Black" FontSize="11" LetterSpacing="0.8"/></Border>
               <TextBlock Text="MOMENTUM" Classes="cap" VerticalAlignment="Center"/>
               <ItemsControl x:Name="MomentumBars" ItemsSource="{Binding MomentumBars}" VerticalAlignment="Center" ToolTip.Tip="Each bar is a minute of play: up and green, you won it; down and red, they did">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

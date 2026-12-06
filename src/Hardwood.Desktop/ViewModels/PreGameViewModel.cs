@@ -189,7 +189,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         UsRecord = string.Join(" · ", new[] { ur, Side(game.Home) }.Where(x => x.Length > 0));
         ThemRecord = string.Join(" · ", new[] { tr, Side(!game.Home) }.Where(x => x.Length > 0));
         // A club abroad has no US tip time.
-        When = (show.Set == StudioSet.International ? $"{game.Date:ddd, MMM d}" : $"{game.Date:ddd, MMM d} · {show.TipTime}").ToUpperInvariant();
+        When = (show.Set == StudioSet.International ? $"{game.Date:ddd, MMM d}" : $"{game.Date:ddd, MMM d} · {show.TipTime}").ToUpperInvariant() + $" · {s.BroadcastFor(game).Code}";
         // No attendance figure: the game keeps none, so the line is the arena and its seats (college capacities aren't real).
         var host = game.Home ? us : them;
         bool neutral = game.Neutral || show.Neutral;

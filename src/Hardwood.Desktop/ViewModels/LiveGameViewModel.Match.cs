@@ -97,7 +97,11 @@ public sealed partial class LiveGameViewModel
         foreach (var t in new[] { HomeTeam, AwayTeam }) foreach (var kv in ShirtNumbers.For(t)) numbers[kv.Key] = kv.Value;
         Numbers = numbers;
         var game = CollegeGameNow ? Session.World.College?.GameOn(Us.Id, Session.Today) : null;
-        FloorDress = DressFor(Session, HomeTeam, AwayTeam, game);
+        // Run 356: who shows tonight's game, and the floor, score bug and strip in that broadcast's look.
+        var bare = DressFor(Session, HomeTeam, AwayTeam, game);
+        Night = Session.BroadcastTonight(HomeTeam, AwayTeam);
+        Look = new BroadcastLook(Session.PackageFor(Night, bare, HomeTeam));
+        FloorDress = BroadcastPackage.Dress(bare, Look.Package);
         Markings = _live.Result.Periods == 2 ? CourtMarkings.College : _live.MinutesPerPeriod == 10 ? CourtMarkings.Fiba : CourtMarkings.Nba;
         BarAwayScore = _live.AwayScore; BarHomeScore = _live.HomeScore;
         BarClock = BugClock; BarPeriod = BugPeriod;
@@ -113,7 +117,6 @@ public sealed partial class LiveGameViewModel
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
         // N5a (run 337): a national game's tip names the tournament's round and its stakes, or the qualifying group's record.
         if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
-        SlotLine = SlotFor();
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.

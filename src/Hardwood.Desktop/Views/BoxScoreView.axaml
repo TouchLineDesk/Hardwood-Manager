@@ -20,15 +20,13 @@
       </Border>
 
       <!-- The final score, in the broadcast banner -->
-      <Border x:Name="FinalBanner" Background="#0D1B3D" BorderBrush="#E2C172" BorderThickness="2" CornerRadius="4" ClipToBounds="True">
+      <Border x:Name="FinalBanner" Background="{Binding Look.Clock}" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" ClipToBounds="True">
         <StackPanel>
-          <Border Background="#0A1430" Padding="12,4">
+          <Border Background="{Binding Look.Top}" Padding="12,4">
             <WrapPanel>
-              <Border BorderBrush="#6B7383" BorderThickness="1" CornerRadius="2" Padding="6,0" Margin="0,2,10,2" ToolTip.Tip="The network">
-                <TextBlock Text="{Binding Network}" Foreground="#E2C172" FontWeight="Black" FontSize="11" LetterSpacing="1.2"/>
-              </Border>
-              <TextBlock x:Name="SlotLineText" Text="{Binding SlotLine}" Foreground="#E2C172" FontWeight="Black" FontSize="11" LetterSpacing="1.2" VerticalAlignment="Center" Margin="0,2,18,2"/>
-              <TextBlock x:Name="StageText" Text="{Binding StageLine}" IsVisible="{Binding HasStage}" Foreground="#C8CDD6" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2"/>
+              <c:NetworkMark Package="{Binding Look.Package}" FontSize="11" Margin="0,2,10,2" ToolTip.Tip="{Binding Look.Name}"/>
+              <TextBlock x:Name="SlotLineText" Text="{Binding SlotLine}" Foreground="{Binding Look.TopInk}" FontWeight="Black" FontSize="11" LetterSpacing="1.2" VerticalAlignment="Center" Margin="0,2,18,2"/>
+              <TextBlock x:Name="StageText" Text="{Binding StageLine}" IsVisible="{Binding HasStage}" Foreground="{Binding Look.TopInk}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2"/>
             </WrapPanel>
           </Border>
           <Grid ColumnDefinitions="*,Auto,*" Margin="16,12">
@@ -43,7 +41,7 @@
             </StackPanel>
             <!-- The quarter grid -->
             <StackPanel Grid.Column="1" Margin="18,0" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Center">
-              <TextBlock Text="{Binding FinalWord}" Foreground="#E2C172" FontWeight="Black" LetterSpacing="1.2" HorizontalAlignment="Center"/>
+              <TextBlock Text="{Binding FinalWord}" Foreground="{Binding Look.Accent}" FontWeight="Black" LetterSpacing="1.2" HorizontalAlignment="Center"/>
               <Grid x:Name="QuarterGrid" IsVisible="{Binding HasQuarters}" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="40,Auto,44">
                 <ItemsControl Grid.Column="1" ItemsSource="{Binding QuarterHeads}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

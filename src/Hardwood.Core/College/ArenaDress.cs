@@ -43,6 +43,8 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
     public string Marks { get; init; } = "";
     /// <summary>The scorer's table's front, e.g. "HSN COLLEGE HOOPS".</summary>
     public string TableText { get; init; } = "HSN LIVE";
+    /// <summary>Run 356: the broadcast showing the game (the apron's dressing and the network's bug), or null for the bare floor.</summary>
+    public Hardwood.Core.Presentation.BroadcastPackage? Broadcast { get; init; }
 
     public const string PlayoffTrim = "#F2F4F7", FinalsPaint = "#101318", FinalsTrim = "#D9B44A";
 

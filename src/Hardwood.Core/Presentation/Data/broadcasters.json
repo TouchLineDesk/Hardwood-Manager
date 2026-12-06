@@ -1,0 +1,328 @@
+{
+ "about": [
+  "Who shows which game, and each channel's look. Every channel here is made up.",
+  "Your own copy: Settings > Graphics > Write team list puts this file in your logo folder. Edit it there; the game reads that copy when it starts or when you press Rescan.",
+  "leagues: the national channels. 'top' is the NBA, 'usa' the leagues below it, then 'college', 'continental', 'international', a country, or 'default'. The first channel is the lead: holidays, opening night, the cup and the finals.",
+  "shows: the nights a channel owns (Fri, Sat, Sun) and the show's name on the score bug.",
+  "regional: a club's own channel, by full club name or by city. conferences: a college conference's channel, by its short name.",
+  "{city}, {team}, {abbr}, {country}, {land} and {conf} are filled in. A logo file named after the channel's name or code replaces its letters."
+ ],
+ "leagues": {
+  "top": [
+   {
+    "name": "Hardwood Sports Network",
+    "code": "HSN",
+    "back": "#0D1B3D",
+    "ink": "#E2C172",
+    "shows": {
+     "Sat": "Saturday Night Basketball"
+    }
+   },
+   {
+    "name": "Crossover Sports",
+    "code": "XVR",
+    "back": "#3A0F14",
+    "ink": "#FFD9C2",
+    "rounded": true,
+    "shows": {
+     "Sun": "Sunday Showcase"
+    }
+   },
+   {
+    "name": "Backboard TV",
+    "code": "BBTV",
+    "back": "#0B3B3A",
+    "ink": "#A8F0E0",
+    "rounded": true,
+    "shows": {
+     "Fri": "Friday Tip-Off"
+    }
+   }
+  ],
+  "usa": [
+   {
+    "name": "Hardwood Sports Network 2",
+    "code": "HSN2",
+    "back": "#1B2440",
+    "ink": "#C9D6F2",
+    "shows": {
+     "Fri": "Friday Climb",
+     "Sat": "Saturday Climb",
+     "Sun": "Sunday Climb"
+    }
+   }
+  ],
+  "college": [
+   {
+    "name": "Hardwood Sports Network",
+    "code": "HSN",
+    "back": "#0D1B3D",
+    "ink": "#E2C172",
+    "shows": {
+     "Sat": "Saturday College Hoops"
+    }
+   },
+   {
+    "name": "Crossover Sports",
+    "code": "XVR",
+    "back": "#3A0F14",
+    "ink": "#FFD9C2",
+    "rounded": true,
+    "shows": {
+     "Sun": "Sunday Campus Showcase"
+    }
+   },
+   {
+    "name": "Backboard TV",
+    "code": "BBTV",
+    "back": "#0B3B3A",
+    "ink": "#A8F0E0",
+    "rounded": true,
+    "shows": {
+     "Fri": "Friday Campus Tip-Off"
+    }
+   }
+  ],
+  "continental": [
+   {
+    "name": "Continental Hoops",
+    "code": "CTH",
+    "back": "#22324A",
+    "ink": "#E8EEF8",
+    "rounded": true
+   }
+  ],
+  "international": [
+   {
+    "name": "World Hoops Feed",
+    "code": "WHF",
+    "back": "#14304A",
+    "ink": "#E8EEF8"
+   }
+  ],
+  "Spain": [
+   {
+    "name": "Parqué Directo",
+    "code": "PQD",
+    "back": "#5A1620",
+    "ink": "#FFE3A3",
+    "shows": {
+     "Sat": "Sábado de Básquet",
+     "Sun": "Domingo de Básquet"
+    }
+   }
+  ],
+  "Lithuania": [
+   {
+    "name": "Krepšio Arena TV",
+    "code": "KAT",
+    "back": "#0F3D2A",
+    "ink": "#FFE08A",
+    "shows": {
+     "Sat": "Šeštadienio Krepšinis",
+     "Sun": "Sekmadienio Krepšinis"
+    }
+   }
+  ],
+  "Italy": [
+   {
+    "name": "Canestro Diretta",
+    "code": "CND",
+    "back": "#123A2A",
+    "ink": "#F2F4F7",
+    "shows": {
+     "Sat": "Sabato a Canestro",
+     "Sun": "Domenica a Canestro"
+    }
+   }
+  ],
+  "France": [
+   {
+    "name": "Parquet Direct",
+    "code": "PQT",
+    "back": "#14265A",
+    "ink": "#F2F4F7",
+    "shows": {
+     "Sat": "Samedi Basket",
+     "Sun": "Dimanche Basket"
+    }
+   }
+  ],
+  "Germany": [
+   {
+    "name": "Korbleger Live",
+    "code": "KBL",
+    "back": "#26282E",
+    "ink": "#FFD257",
+    "shows": {
+     "Sat": "Korbleger Samstag",
+     "Sun": "Korbleger Sonntag"
+    }
+   }
+  ],
+  "Australia": [
+   {
+    "name": "Southern Hoops TV",
+    "code": "SHT",
+    "back": "#0F3A33",
+    "ink": "#FFD257",
+    "shows": {
+     "Sat": "Saturday Hoops",
+     "Sun": "Sunday Hoops"
+    }
+   }
+  ],
+  "default": [
+   {
+    "name": "{country} Hoops TV",
+    "code": "{land} TV",
+    "back": "#1D2B44",
+    "ink": "#E8EEF8",
+    "shows": {
+     "Fri": "Friday Game of the Night",
+     "Sat": "Saturday Game of the Night",
+     "Sun": "Sunday Game of the Night"
+    }
+   }
+  ]
+ },
+ "regional": {
+  "Boston": {
+   "name": "Bay State Sports",
+   "code": "BSS"
+  },
+  "New York": {
+   "name": "Five Boroughs Sports",
+   "code": "FBS"
+  },
+  "Brooklyn": {
+   "name": "Bridge & Borough Sports",
+   "code": "BBS"
+  },
+  "Philadelphia": {
+   "name": "Liberty Bell Sports",
+   "code": "LBS"
+  },
+  "Toronto": {
+   "name": "Lakeshore North Sports",
+   "code": "LNS"
+  },
+  "Chicago": {
+   "name": "Lake Wind Sports",
+   "code": "LWS"
+  },
+  "Cleveland": {
+   "name": "Cuyahoga Sports Live",
+   "code": "CSL"
+  },
+  "Detroit": {
+   "name": "Motor Town Sports",
+   "code": "MTS"
+  },
+  "Indiana": {
+   "name": "Crossroads Hoops TV",
+   "code": "CHT"
+  },
+  "Milwaukee": {
+   "name": "Cream City Sports",
+   "code": "CCS"
+  },
+  "Atlanta": {
+   "name": "Peachtree Sports Live",
+   "code": "PSL"
+  },
+  "Charlotte": {
+   "name": "Queen City Courtside",
+   "code": "QCC"
+  },
+  "Miami": {
+   "name": "Biscayne Sports",
+   "code": "BIS"
+  },
+  "Orlando": {
+   "name": "Lake Eola Sports",
+   "code": "LES"
+  },
+  "Washington": {
+   "name": "Potomac Courtside",
+   "code": "PCS"
+  },
+  "Denver": {
+   "name": "Front Range Sports",
+   "code": "FRS"
+  },
+  "Minnesota": {
+   "name": "North Star Courtside",
+   "code": "NCS"
+  },
+  "Oklahoma City": {
+   "name": "Red Dirt Sports",
+   "code": "RDS"
+  },
+  "Portland": {
+   "name": "Two Rivers Sports",
+   "code": "TRS"
+  },
+  "Utah": {
+   "name": "Wasatch Sports Live",
+   "code": "WSL"
+  },
+  "Golden State": {
+   "name": "Golden Gate Courtside",
+   "code": "GGC"
+  },
+  "Los Angeles Lakers": {
+   "name": "Southland Courtside",
+   "code": "SLC"
+  },
+  "Los Angeles Clippers": {
+   "name": "Pacific Pier Sports",
+   "code": "PPS"
+  },
+  "Phoenix": {
+   "name": "Saguaro Sports",
+   "code": "SGS"
+  },
+  "Sacramento": {
+   "name": "Delta Valley Sports",
+   "code": "DVS"
+  },
+  "Dallas": {
+   "name": "Trinity River Sports",
+   "code": "TVS"
+  },
+  "Houston": {
+   "name": "Bayou City Courtside",
+   "code": "BCC"
+  },
+  "Memphis": {
+   "name": "Bluff City Courtside",
+   "code": "BLF"
+  },
+  "New Orleans": {
+   "name": "Crescent Courtside",
+   "code": "CRC"
+  },
+  "San Antonio": {
+   "name": "River Walk Sports",
+   "code": "RWS"
+  },
+  "Las Vegas": {
+   "name": "Neon Desert Sports",
+   "code": "NDS"
+  },
+  "Seattle": {
+   "name": "Emerald Sound Sports",
+   "code": "ESS"
+  }
+ },
+ "regionalDefault": {
+  "name": "{city} Courtside",
+  "code": "{abbr} TV"
+ },
+ "conferences": {},
+ "conferenceDefault": {
+  "name": "{conf} Hoops Live",
+  "code": "{conf}"
+ }
+}
