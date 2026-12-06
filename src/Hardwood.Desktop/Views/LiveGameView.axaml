@@ -85,7 +85,7 @@
             </StackPanel>
           </Border>
         </StackPanel>
-          <StackPanel x:Name="BugInfo" Grid.Column="1" Spacing="3" VerticalAlignment="Center" HorizontalAlignment="Left" Width="340" Margin="12,0,0,0">
+          <StackPanel x:Name="BugInfo" Grid.Column="1" Spacing="3" VerticalAlignment="Center" HorizontalAlignment="Left" Width="356" Margin="12,0,0,0">
             <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="Timeouts left: yours, then theirs">
               <TextBlock Text="Timeouts" Foreground="#9AA3B2" FontSize="11"/>
               <ItemsControl x:Name="TimeoutPips" ItemsSource="{Binding TimeoutPips}" VerticalAlignment="Center">
@@ -99,9 +99,9 @@
               <TextBlock x:Name="BonusText" Text="{Binding BonusLine}" Foreground="{Binding BonusFg}" FontSize="11" FontWeight="ExtraBold"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock x:Name="HomeTagText" Text="{Binding OffenceTagHome}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What the home side is running"/>
+              <TextBlock x:Name="OurTagText" Text="{Binding OurTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What your side is running"/>
               <TextBlock Text="|" Foreground="#4A5060" FontSize="10"/>
-              <TextBlock x:Name="AwayTagText" Text="{Binding OffenceTagAway}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What the away side is running"/>
+              <TextBlock x:Name="TheirTagText" Text="{Binding TheirTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What they are running"/>
             </StackPanel>
           </StackPanel>
         <StackPanel x:Name="ScoreButtons" Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -476,6 +476,7 @@
 
             <ScrollViewer x:Name="PlaysPage" IsVisible="{Binding IsPlays}" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl x:Name="PlayList" ItemsSource="{Binding PlayRows}" Margin="12,12,14,12">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LivePlayRow">
                     <Border BorderBrush="#1D222C" BorderThickness="0,0,0,1" Padding="0,4">

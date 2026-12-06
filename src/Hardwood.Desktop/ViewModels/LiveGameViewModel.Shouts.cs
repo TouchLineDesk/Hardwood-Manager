@@ -74,6 +74,7 @@ public sealed partial class LiveGameViewModel
         Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t))}. It counts from the next possession."
                     : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t))}.";
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
+        if (IsPlays) UpdatePlays();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
         // The drawer's sliders read the same levers.

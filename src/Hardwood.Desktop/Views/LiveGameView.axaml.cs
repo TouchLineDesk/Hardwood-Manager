@@ -19,7 +19,7 @@ public partial class LiveGameView : UserControl
     /// <summary>The stands kept round the floor: room for the student section behind the right basket.</summary>
     public static readonly Avalonia.Thickness Stands = new(40, 12, 40, 12);
     /// <summary>Below this page width the controls go under the score bug.</summary>
-    public const double OneRowFrom = 1250;
+    public const double OneRowFrom = 1260;
     /// <summary>Below this page width (130% text with the assistant opened by hand) the timeouts and fouls go under the score
     /// bug too, the network tag steps aside, the panel narrows and the strip keeps only the commentary, smaller.</summary>
     public const double TightBelow = 860;
@@ -34,6 +34,8 @@ public partial class LiveGameView : UserControl
     public LiveGameView()
     {
         InitializeComponent();
+        // Review (run 355): Sub in rebuilds the bench rows, the pressed button with them; the page keeps the keys.
+        BenchList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         AttachedToVisualTree += (_, _) => { Focus(); WatchWindow(); };
         // M6 (run 153): the crowd goes quiet when the page goes (the game's own Continue closes it too).
         DetachedFromVisualTree += (_, _) => { UnwatchWindow(); _vm?.ReleaseAudio(); };

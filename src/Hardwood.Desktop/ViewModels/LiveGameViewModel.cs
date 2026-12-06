@@ -701,8 +701,9 @@ public sealed partial class LiveGameViewModel : PageViewModel
         }
         while (Log.Count > 300) Log.RemoveAt(Log.Count - 1);
         UpdateMomentum();
+        UpdateStats();
+        UpdateStar();
         UpdatePanel();
-        if (IsCalls && _lastShout == Shout.FeedStar) NotifyShoutLines();   // his shooting so far
     }
 
     // What the pickers last showed from the floor (or the five last applied): a picker that differs is the user's edit.
@@ -779,6 +780,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Complete = true;
         Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}.";
         CallTheResult();
+        UpdatePanel();
         ShowBreakCard(final: true);
     }
 

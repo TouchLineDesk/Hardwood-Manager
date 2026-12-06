@@ -243,7 +243,9 @@ public sealed partial class MainViewModel : ViewModelBase
 
     private void Open(PageViewModel vm)
     {
-        if (CurrentPage != null && !InLiveGame) _back.Push(CurrentPage);
+        // Run 355 review (High): a page opened over a live game dropped the game, with no way back to it. Finish it first.
+        if (InLiveGame) return;
+        if (CurrentPage != null) _back.Push(CurrentPage);
         if (_back.Count > 30) { var keep = _back.Take(30).Reverse().ToList(); _back.Clear(); foreach (var k in keep) _back.Push(k); }
         vm.Refresh();
         CurrentPage = vm;
@@ -274,6 +276,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public void ShowPlayerCard(Player player)
     {
         if (Session == null) return;
+        if (CurrentPage is LiveGameViewModel { Running: true } live) live.PlayPause();   // run 355: the game waits while you read
         PlayerCard = new PlayerCardViewModel(this, player);
         PlayerCardOpenedAt = DateTime.UtcNow;
     }

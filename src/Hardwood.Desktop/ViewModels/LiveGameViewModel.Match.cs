@@ -331,6 +331,7 @@ public sealed partial class LiveGameViewModel
         foreach (var c in _finalCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         if (_finalCalls.Count > 0) { Commentary = _finalCalls[0]; CommentaryBig = true; }   // the result is what stays on the bar
         _finalCalls = new();
+        if (IsPlays) UpdatePlays();   // review: with this possession's calls
         AfterStep(periodEnded);
     }
 
@@ -344,7 +345,7 @@ public sealed partial class LiveGameViewModel
         string clock = $"{(int)(f.Clock / 60)}:{(int)(f.Clock % 60):00}";
         if (clock != BarClock) BarClock = clock;
         if (f.Line.Length > 0 && f.Line != Commentary) { Commentary = f.Line; CommentaryBig = f.LineBig; }
-        OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway));
+        OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
     }
 
     /// <summary>The playback rate now: the chosen speed, or Key moments' watch or skip rate for this possession.</summary>

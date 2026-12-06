@@ -160,6 +160,23 @@ public class Run355LiveCourtTests
             for (int i = 0; i < 40 && game.LineupPending(us); i++) page.StepOne();
             Assert.False(game.LineupPending(us));
 
+            // Two pickers changed by hand stay changed when a third man is sent in.
+            page.Open("subs");
+            if (page.Running) page.PlayPause();
+            var spare = page.BenchRows.Where(b => b.Enabled).Select(b => b.Player).Take(3).ToList();
+            page.Lineup[0].Selected = spare[0]; page.Lineup[1].Selected = spare[1];
+            page.SubIn(spare[2]);
+            Assert.All(spare, p => Assert.Contains(page.Lineup, l => l.Selected == p));
+
+            // Review (High): a name opens the card and pauses the game; the full profile waits, so the game is never lost.
+            page.PlayPause(); Assert.True(page.Running);
+            vm.ShowPlayerCard(spare[0]); Settle();
+            Assert.False(page.Running);
+            Assert.False(vm.PlayerCard!.CanOpenFull);
+            vm.PlayerCard.OpenFullCommand.Execute(null); vm.ShowPlayer(spare[0]); vm.ShowTeam(them); Settle();
+            Assert.Same(page, vm.CurrentPage);
+            vm.ClosePlayerCard(); Settle();
+
             // The momentum minutes add up to the score when they cover the whole game so far.
             var early = new GameSimulator().StartLive(us, them, college ? Rules.College : s.League.Rules, 7, s.Today);
             while (early.Result.Elapsed < 700) early.Step();
@@ -173,7 +190,12 @@ public class Run355LiveCourtTests
             page.SimToEnd(); Settle();
             Assert.True(view.FindControl<Button>("ContinueButton")!.IsEffectivelyVisible);
             Assert.False(view.FindControl<Button>("TimeoutButton")!.IsEffectivelyEnabled);
-            Assert.All(page.BenchRows, b => Assert.False(page.IsSubs && b.Enabled));
+            page.Open("subs"); Settle();
+            Assert.All(page.BenchRows, b => Assert.False(b.Enabled));
+            w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle(); Settle();
+            Assert.True(view.FindControl<Button>("ContinueButton")!.IsEffectivelyVisible && new Rect(w.Bounds.Size).Contains(Of(view.FindControl<Button>("ContinueButton")!)));
+            Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString()));
+            w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle(); Settle();
             Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString()));
             Shot("final");
         }

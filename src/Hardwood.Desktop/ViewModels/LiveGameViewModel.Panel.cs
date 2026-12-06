@@ -100,6 +100,10 @@ public sealed partial class LiveGameViewModel
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
     public IBrush AwayInk => new SolidColorBrush(Bright(Color.Parse(AwayTeam.PrimaryColor)));
 
+    /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
+    public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
+    public string TheirTag => "THEM " + (UsHome ? OffenceTagAway : OffenceTagHome);
+
     private int OurFouls => UsHome ? _live.HomeTeamFouls : _live.AwayTeamFouls;
     private int TheirFouls => UsHome ? _live.AwayTeamFouls : _live.HomeTeamFouls;
     /// <summary>"Team fouls 3 · them 5": the fouls each side has committed this period.</summary>
@@ -115,6 +119,8 @@ public sealed partial class LiveGameViewModel
     public IBrush BonusFg => (UsHome ? HomeBonus : AwayBonus).Length > 0 ? LvAmberText : LvRedText;
     public string TimeoutsText => $"{OurTimeouts} left · them {_live.TimeoutsLeft(!UsHome)}";
     private TimeoutRules Timeouts => _live.Result.Periods == 2 ? TimeoutRules.College : _live.MinutesPerPeriod == 10 ? TimeoutRules.Fiba : TimeoutRules.Nba;
+    /// <summary>The period being played, or the one just ended at a break (the engine has already moved on).</summary>
+    private int PeriodNow => BetweenPeriods ? _live.Period - 1 : _live.Period;
     private (int Left, int Of) _pipsFor = (-1, -1);
     private IReadOnlyList<TimeoutPip> _pips = Array.Empty<TimeoutPip>();
     /// <summary>Your timeouts as pips: the game's allowance (FIBA: this half's), lit while left.</summary>
@@ -123,17 +129,19 @@ public sealed partial class LiveGameViewModel
         get
         {
             var t = Timeouts;
-            int of = Math.Max(OurTimeouts, t.CarryToSecondHalf == 0 && _live.Period > _live.Result.Periods / 2 ? t.SecondHalfAdd : t.AtTip);
+            int of = Math.Max(OurTimeouts, PeriodNow > _live.Result.Periods && !t.CarryIntoOvertime ? t.PerOvertime
+                : t.CarryToSecondHalf == 0 && PeriodNow > _live.Result.Periods / 2 ? t.SecondHalfAdd : t.AtTip);
             if (_pipsFor == (OurTimeouts, of)) return _pips;
             _pipsFor = (OurTimeouts, of);
             return _pips = Enumerable.Range(0, of).Select(i => new TimeoutPip(i < OurTimeouts ? LvGold : LvDim)).ToList();
         }
     }
     /// <summary>The limits the engine plays by, under the timeout button.</summary>
-    public string TimeoutRule => ReferenceEquals(Timeouts, TimeoutRules.College) ? "4 a game, at most 3 in the second half."
+    public string TimeoutRule => PeriodNow > _live.Result.Periods ? (Timeouts.CarryIntoOvertime ? "Overtime adds one; unused ones carry over." : $"{Timeouts.PerOvertime} for each overtime.")
+        : ReferenceEquals(Timeouts, TimeoutRules.College) ? "4 a game, at most 3 in the second half."
         : ReferenceEquals(Timeouts, TimeoutRules.Fiba) ? "2 in the first half, 3 in the second." : "7 a game, at most 4 in the 4th quarter.";
 
-    private static readonly string[] PanelBugProps = { nameof(FoulsLine), nameof(BonusLine), nameof(BonusFg), nameof(TimeoutsText), nameof(TimeoutPips) };
+    private static readonly string[] PanelBugProps = { nameof(FoulsLine), nameof(BonusLine), nameof(BonusFg), nameof(TimeoutsText), nameof(TimeoutPips), nameof(TimeoutRule) };
 
     // ---------------------------------------------------------------- calls: what the last shout does
     private Shout _lastShout = Shout.PushPace;
@@ -144,7 +152,6 @@ public sealed partial class LiveGameViewModel
         get
         {
             const string free = "The engine has no price on this lever yet (#1350).";
-            string Tonight(Player p) { var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(p); return l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight"; }
             switch (_lastShout)
             {
                 case Shout.PushPace: return new ProCon[] { new(true, "More trips: good when you're the better side"), new(false, "They get the extra trips too") };
@@ -156,13 +163,21 @@ public sealed partial class LiveGameViewModel
                 case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(true, "No cost in the engine yet", free) };
                 case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(false, "No gain in the engine yet", free) };
                 case Shout.FeedStar:
-                    var five = UsHome ? _live.HomeOnCourt : _live.AwayOnCourt;
-                    var star = five.Count == 0 ? null : five.MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic));
-                    return new ProCon[] { new(true, star == null ? "More shots for your best scorers" : $"More shots for {star.LastName}: {Tonight(star)}"), new(false, "Fewer touches for the rest") };
+                    return new ProCon[] { new(true, _starLine), new(false, "Fewer touches for the rest") };
                 default:
                     return new ProCon[] { new(true, "Their go-to man shoots less, and worse"), new(false, "His teammates get open looks") };
             }
         }
+    }
+    private string _starLine = "More shots for your best scorers";
+    /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
+    private void UpdateStar()
+    {
+        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic));
+        if (star == null) return;
+        var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
+        _starLine = $"More shots for {star.LastName}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
+        if (_lastShout == Shout.FeedStar) NotifyShoutLines();
     }
     private void NotifyShoutLines() { OnPropertyChanged(nameof(ShoutHead)); OnPropertyChanged(nameof(ShoutLines)); }
 
@@ -202,8 +217,14 @@ public sealed partial class LiveGameViewModel
     public void SubIn(Player p)
     {
         if (Complete) return;
-        var next = NextFive();
-        if (next.Contains(p) || MostTired() is not { } tired) return;
+        // Review: a five part-picked by hand is kept, and this man goes into it.
+        var box = UsHome ? _live.Result.Home : _live.Result.Away;
+        var picked = Lineup.Select(s => s.Selected).OfType<Player>().Distinct().ToList();
+        var next = LineupEdited && picked.Count == 5 && !picked.Any(x => box.LineFor(x).FouledOut) ? picked : NextFive();
+        var floor = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).ToHashSet();
+        if (floor.Contains(p) && next.Contains(p)) { Status = $"{p.LastName} is already in."; UpdatePanel(); return; }   // the engine's own sub beat you to it
+        if (next.Contains(p)) { AskFor(next); Status = $"{p.LastName} goes in at the next dead ball."; return; }
+        if (next.Where(floor.Contains).OrderBy(_live.EnergyOf).FirstOrDefault() is not { } tired) return;
         next[next.IndexOf(tired)] = p;
         AskFor(next);
         Status = $"{p.LastName} for {tired.LastName} at the next dead ball.";
@@ -270,7 +291,7 @@ public sealed partial class LiveGameViewModel
     // ---------------------------------------------------------------- plays
     [ObservableProperty] private IReadOnlyList<LivePlayRow> _playRows = Array.Empty<LivePlayRow>();
     /// <summary>How many lines the Plays tab keeps.</summary>
-    public const int PlaysKept = 80;
+    public const int PlaysKept = 300;
     private IBrush SideBrush(bool home) => new SolidColorBrush(home ? Bright(HomeKit) : AwayDot);
 
     private void UpdatePlays()
@@ -294,7 +315,9 @@ public sealed partial class LiveGameViewModel
         IBrush side = note ? LvGold : LvGrey; string score = "";
         if (!note && parts.Length == 2 && PeriodOf(parts[0], _live.Result.Periods) is { } period && SecondsOf(parts[1]) is { } sec)
         {
-            foreach (var e in at[(period, sec)])
+            // A putback is logged in the same second as its rebound: a basket's line takes the basket's event first.
+            bool rebound = text.StartsWith("Offensive rebound ", StringComparison.Ordinal);
+            foreach (var e in at[(period, sec)].OrderBy(e => (e.Kind == PlayKind.Shot && e.Made) != rebound ? 0 : 1))
             {
                 var who = new[] { e.Actor, e.Other }.OfType<Player>().FirstOrDefault(p => text.StartsWith(p.LastName + " ", StringComparison.Ordinal)
                     || text == $"Turnover by {p.LastName}" || text == $"Offensive rebound {p.LastName}");
@@ -354,7 +377,6 @@ public sealed partial class LiveGameViewModel
     private void UpdatePanel()
     {
         if (IsSubs) UpdateSubs();
-        else if (IsStats) UpdateStats();
         else if (IsPlays) UpdatePlays();
     }
 }
