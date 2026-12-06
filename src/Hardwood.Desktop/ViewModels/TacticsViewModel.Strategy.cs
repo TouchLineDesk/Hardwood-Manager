@@ -99,8 +99,9 @@ public sealed partial class TacticsViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowStrategy), nameof(ShowRoles))]
     private int _selectedTab;
-    public const int StrategyTab = 0, RolesTab = 1;
-    public bool ShowStrategy => SelectedTab == StrategyTab;
+    /// <summary>Run 348: three tabs as drawn (Offence, Defence, Roles &amp; plans); <see cref="StrategyTab"/> is the Offence tab.</summary>
+    public const int StrategyTab = 0, RolesTab = 2;
+    public bool ShowStrategy => SelectedTab != RolesTab;
     public bool ShowRoles => SelectedTab == RolesTab;
     [RelayCommand] private void ShowStrategyTab() => SelectedTab = StrategyTab;
     [RelayCommand] private void ShowRolesTab() => SelectedTab = RolesTab;

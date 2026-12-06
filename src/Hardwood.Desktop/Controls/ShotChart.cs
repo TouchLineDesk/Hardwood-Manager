@@ -12,16 +12,21 @@ public sealed class ShotChart : Control
 
     public int[]? Attempts { get => GetValue(AttemptsProperty); set => SetValue(AttemptsProperty, value); }
     public int[]? Makes { get => GetValue(MakesProperty); set => SetValue(MakesProperty, value); }
+    /// <summary>Run 348 (the Tactics page's WHERE THE SHOTS COME FROM): each zone's share of the shots (0–1). When set, the chart
+    /// draws the shares only: one plain fill and a % per zone (Danny: "brighter = more" was confusing), the corners split in two.</summary>
+    public static readonly StyledProperty<double[]?> SharesProperty = AvaloniaProperty.Register<ShotChart, double[]?>(nameof(Shares));
+    public double[]? Shares { get => GetValue(SharesProperty); set => SetValue(SharesProperty, value); }
 
-    static ShotChart() => AffectsRender<ShotChart>(AttemptsProperty, MakesProperty);
+    static ShotChart() => AffectsRender<ShotChart>(AttemptsProperty, MakesProperty, SharesProperty);
 
     private static readonly double[] Norm = { 0.65, 0.44, 0.41, 0.39, 0.35 };
     private static readonly string[] Names = { "Rim", "Short mid", "Long mid", "Corner 3", "Above break 3" };
 
     public override void Render(DrawingContext ctx)
     {
-        var att = Attempts; var mk = Makes;
-        if (att == null || mk == null || att.Length < 5) return;
+        var att = Attempts; var mk = Makes; var shares = Shares;
+        if (shares is { Length: >= 5 }) { att = new int[5]; mk = new int[5]; }
+        else if (att == null || mk == null || att.Length < 5) return;
         double w = Bounds.Width, h = Bounds.Height;
         if (Bounds.Width < 40 || Bounds.Height < 40) return;
         // Court: baseline at bottom, basket near bottom centre; scale so the three-point arc fits.
@@ -34,6 +39,7 @@ public sealed class ShotChart : Control
 
         Color ZoneColor(int z)
         {
+            if (shares != null) return Color.FromArgb(255, 0x1F, 0x2A, 0x36);
             if (att[z] == 0) return Color.FromArgb(40, 120, 130, 140);
             double pct = (double)mk[z] / att[z];
             double d = Math.Clamp((pct - Norm[z]) / 0.12, -1, 1);
@@ -74,6 +80,17 @@ public sealed class ShotChart : Control
         ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Color.Parse("#F0A33A")), 2), basket, 0.75 * scale, 0.75 * scale);
 
         var tf = new Typeface("Inter", FontStyle.Normal, FontWeight.Bold);
+        if (shares != null)
+        {
+            void Share(string txt, Point at)
+            {
+                var t = new FormattedText(txt, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, Math.Max(10, scale * 2.2), Brushes.White) { TextAlignment = TextAlignment.Center };
+                ctx.DrawText(t, new Point(at.X - t.Width / 2, at.Y - t.Height / 2));
+            }
+            Share($"{shares[0] * 100:0}%", P(0, 7.5)); Share($"{shares[1] * 100:0}%", P(0, 15.5)); Share($"{shares[2] * 100:0}%", P(0, 24.5));
+            Share($"{shares[3] * 50:0}%", P(-23.5, 7)); Share($"{shares[3] * 50:0}%", P(23.5, 7)); Share($"{shares[4] * 100:0}%", P(0, 33));
+            return;
+        }
         void Label(int z, Point at)
         {
             string txt = att[z] == 0 ? "–" : $"{mk[z]}/{att[z]}\n{100.0 * mk[z] / att[z]:0}%";

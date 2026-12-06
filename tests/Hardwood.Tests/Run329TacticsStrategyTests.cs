@@ -169,11 +169,14 @@ public class Run329TacticsStrategyUiTests
                 tac.Auto = false; tac.AssistantPlans = false;
                 t.Refresh(); Settle();
 
-                // Opens on Strategy: both strategy boxes, the coach strip, no rail.
+                // Opens on Offence (run 348: three tabs as drawn): the chain, the coach strip, no rail; Defence has TX1's box.
                 Assert.Equal(TacticsViewModel.StrategyTab, t.SelectedTab);
-                foreach (var part in new[] { "AssistantToggle", "OffenceStrategy", "DefenceStrategy", "LocationLevers", "PossessionLevers", "DefenceMeters", "MatchupRows", "SystemPicker", "SchemePicker" })
-                    Assert.True(Part(part) != null, $"{part} should show on Strategy");
+                foreach (var part in new[] { "AssistantToggle", "OffenceTab", "SystemCards", "PlayRows", "PaceSteps", "AdvancedLocation", "ShotsPanel", "MeansPanel" })
+                    Assert.True(Part(part) != null, $"{part} should show on Offence");
                 Assert.Null(Part("Rail"));
+                t.SelectedTab = TacticsViewModel.DefenceTab; Settle();
+                foreach (var part in new[] { "DefenceStrategy", "DefenceMeters", "MatchupRows", "SchemePicker" })
+                    Assert.True(Part(part) != null, $"{part} should show on Defence");
                 Assert.Equal(new[] { "Post", "Midrange", "Corner 3", "Above-the-break 3" }, t.LocationRows.Select(r => r.Name));
                 Assert.Equal(6, t.PossessionRows.Count);
                 Assert.Equal(5, t.Meters.Count);
@@ -182,7 +185,9 @@ public class Run329TacticsStrategyUiTests
                 Assert.All(t.PossessionRows.Append(t.PickAndRollRow!), r => Assert.True(r.Enabled));   // TX3 (run 331): possession and P&R play
                 Assert.True(t.CanAssign);   // TX4 (run 333): the matchup assignments play
                 Assert.Equal(5, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeterWord" && b.IsEffectivelyVisible));
-                Assert.Equal(11, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "LeverWord" && b.IsEffectivelyVisible));
+                t.SelectedTab = TacticsViewModel.StrategyTab; Settle();
+                Assert.Equal(7, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "PlayWord" && b.IsEffectivelyVisible));   // run 348: seven plays; the location dials sit behind Advanced
+                t.SelectedTab = TacticsViewModel.DefenceTab; Settle();
 
                 // TX3 (run 331): a Possession row now saves when pressed; back to Normal stores no levers again.
                 var seg = t.PossessionRows[2].Segments[4];
@@ -211,7 +216,7 @@ public class Run329TacticsStrategyUiTests
                 Assert.True(tac.AssistantPlans);
                 Assert.False(t.CanPickPlan);
                 // Run 347: the pickers stay in view, locked, showing his plan (the amber banner names it).
-                Assert.False(((ComboBox)Part("SystemPicker")!).IsEnabled);
+                Assert.False(((ComboBox)Part("SchemePicker")!).IsEnabled);
                 Assert.NotNull(Part("AssistantBanner"));
                 if (s.NextMyGame != null)
                 {
@@ -224,7 +229,7 @@ public class Run329TacticsStrategyUiTests
                 }
                 t.LetAssistantDecide = false; Settle();
                 Assert.False(tac.AssistantPlans);
-                Assert.True(((ComboBox)Part("SystemPicker")!).IsEnabled);
+                Assert.True(((ComboBox)Part("SchemePicker")!).IsEnabled);
                 Assert.Null(Part("AssistantBanner"));
 
                 // Tactics delegated on Staff & Training (Auto): the switch shows on and can't be pressed off from here.
@@ -246,9 +251,9 @@ public class Run329TacticsStrategyUiTests
                 t.ShowRolesTabCommand.Execute(null); Settle();
                 Assert.True(Part("Rail") != null);
                 Assert.True(Part("Squad") != null);
-                Assert.Null(Part("OffenceStrategy"));
+                Assert.Null(Part("OffenceTab"));
                 t.ShowStrategyTabCommand.Execute(null); Settle();
-                Assert.True(Part("OffenceStrategy") != null);
+                Assert.True(Part("OffenceTab") != null);
 
                 // The tab stays as you left it for the session (as the guide does); the page first opens on Strategy.
                 t.SelectedTab = TacticsViewModel.RolesTab;

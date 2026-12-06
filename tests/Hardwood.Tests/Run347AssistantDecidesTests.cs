@@ -128,10 +128,10 @@ public class Run347AssistantDecidesTests
                 Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => { Assert.Equal(0, r.Step); Assert.False(r.Enabled); });
                 Assert.All(t.AssignmentRows, r => Assert.Equal(DefAssignment.HeadCoach, r.Selected!.Value));
                 Assert.False(t.CanAssign);
-                Assert.False(((ComboBox)Part("SystemPicker")!).IsEnabled);
-                Assert.False(((Slider)Part("StrategyPace")!).IsEnabled);
-                Assert.Equal(t.LockedReason, ToolTip.GetTip(Part("StrategyPace")!));
-                Assert.Equal(0.85, Part("StrategyCards")!.Opacity, 3);
+                // Run 348: the Offence tab's system cards, plays and pace steps are the locked controls now.
+                Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep" or "PlayPlus" or "PlayMinus"), b => Assert.False(b.IsEnabled));
+                Assert.Equal(t.LockedReason, ToolTip.GetTip(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PaceStep")));
+                Assert.Equal(0.85, Part("OffenceTab")!.Opacity, 3);
                 Assert.NotNull(Part("AssistantBanner"));
                 var line = ((TextBlock)Part("AssistantBannerText")!).Text!;
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(ps), line);
@@ -162,9 +162,9 @@ public class Run347AssistantDecidesTests
                 // (the stopper is kept by id; the reloaded roster has the same ids)
                 Assert.Equal(mine, Key(tac));
                 Assert.Equal(OffensiveSystem.Isolation, t.SelectedSystem!.System);
-                Assert.True(((ComboBox)Part("SystemPicker")!).IsEnabled);
+                Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep"), b => Assert.True(b.IsEnabled));
                 Assert.Null(Part("AssistantBanner"));
-                Assert.Equal(1.0, Part("StrategyCards")!.Opacity, 3);
+                Assert.Equal(1.0, Part("OffenceTab")!.Opacity, 3);
 
                 // On again, then "keep his": his plan stays, unlocked.
                 t.LetAssistantDecide = true; Settle(window);
