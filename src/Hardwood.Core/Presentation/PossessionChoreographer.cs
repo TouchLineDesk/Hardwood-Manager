@@ -1460,7 +1460,7 @@ public static class PossessionChoreographer
                         double scY = Math.Abs(cur[sc].Y - 19) <= Math.Abs(cur[sc].Y - 31) ? 19 : 31;
                         Go(sc, w0, w0 + 0.25 * L, S(17, scY));
                         Drift(other, w0, w0 + 0.25 * L, S(17, 50 - scY));
-                        c.Lines.Add(new(w0 + 0.05, $"{offName} set up in horns, a big at each elbow", false));
+                        c.Lines.Add(new(w0 + 0.05, Vary(input.Index / 3, $"{offName} set up in horns, a big at each elbow", $"Horns for {offName}", $"{offName} go to horns, bigs at the elbows"), false));   // run 351: college systems now repeat
                         sT = 0.55;
                     }
                     double side = h.Y < 25 ? 1 : -1;
@@ -1468,15 +1468,17 @@ public static class PossessionChoreographer
                     var screen = v == 1 ? new Spot(h.X + o * 0.5, h.Y + side * 2.5) : new Spot(h.X - o * 1.5, h.Y + side * 2.5);
                     Go(sc, w0 + (v == 2 ? 0.25 * L : 0), w0 + sT * L, screen);
                     Act(w0 + sT * L, "screen", sc);
-                    c.Lines.Add(new(w0 + (v == 0 ? 0.1 : 0.3 * L), v == 1 ? $"{N(players[sc])} comes out to set a side ball screen for {N(players[from])}"
-                        : $"{N(players[sc])} comes up to set the ball screen for {N(players[from])}", false));
+                    c.Lines.Add(new(w0 + (v == 0 ? 0.1 : 0.3 * L), v == 1 ? Vary(input.Index / 2, $"{N(players[sc])} comes out to set a side ball screen for {N(players[from])}", $"{N(players[sc])} sets a side screen for {N(players[from])}")
+                        : Vary(input.Index / 2, $"{N(players[sc])} comes up to set the ball screen for {N(players[from])}", $"{N(players[sc])} up to screen for {N(players[from])}",
+                                                $"{N(players[sc])} sets the screen for {N(players[from])}", $"{N(players[from])} calls {N(players[sc])} up for the screen"), false));
                     double d = sT - 0.35;   // the rest of the action runs that much later
                     // He comes off the screen towards the middle of the floor.
                     Go(from, w0 + (0.4 + d) * L, w0 + (0.65 + d) * L, v == 0 ? new Spot(h.X + o * 6, h.Y + side * 5) : new Spot(h.X - o * 5, h.Y + side * 6));
                     var after = pop ? S(21, h.Y < 25 ? 14 : 36) : S(5, h.Y < 25 ? 22 : 28);
                     Go(sc, w0 + (0.5 + d) * L, w0 + Math.Min(0.97, 0.85 + d) * L, after);
                     Act(w0 + (0.5 + d) * L, pop ? "pop" : "roll", sc);
-                    c.Lines.Add(new(w0 + (0.5 + d) * L, pop ? $"{N(players[sc])} pops out for the jumper" : $"{N(players[sc])} rolls hard to the rim", false));
+                    c.Lines.Add(new(w0 + (0.5 + d) * L, pop ? Vary(input.Index / 2, $"{N(players[sc])} pops out for the jumper", $"{N(players[sc])} pops to the arc", $"{N(players[sc])} flares out after the screen")
+                        : Vary(input.Index / 2, $"{N(players[sc])} rolls hard to the rim", $"{N(players[sc])} dives to the basket", $"{N(players[sc])} slips to the rim", $"{N(players[sc])} rolls to the paint"), false));
                     if (v == 2) Drift(other, w0 + (0.55 + d) * L, w0 + L, S(21, 25 + 13 * Low(h)));
                     int dS = DefOf(sc), dH = DefOf(from);
                     if (scheme == DefensiveScheme.Drop)
@@ -1602,7 +1604,8 @@ public static class PossessionChoreographer
                 {
                     // Four out round the arc, the fifth in the dunker spot or out too.
                     Act(w0, "four-out", -1);
-                    c.Lines.Add(new(w0 + 0.05, Vary(input.Index, $"{offName} spread the floor, four out", $"Four out for {offName}, {N(players[from])} up top", $"{offName} space it out for {N(players[from])}"), false));
+                    c.Lines.Add(new(w0 + 0.05, Vary(input.Index, $"{offName} spread the floor, four out", $"Four out for {offName}, {N(players[from])} up top", $"{offName} space it out for {N(players[from])}",
+                        $"{offName} spaced around {N(players[from])}", $"Shooters in the corners for {offName}", $"{N(players[from])} with room to work, four out"), false));
                     var h = cur[from];
                     if (v == 0 && transition)
                     {
@@ -1632,7 +1635,7 @@ public static class PossessionChoreographer
                         bool baseline = v == 1;
                         Go(from, w0 + 0.45 * L, w0 + 0.85 * L, baseline ? S(6, h.Y < 25 ? 12 : 38) : S(13, h.Y + (h.Y < 25 ? 3 : -3)));
                         Act(w0 + 0.45 * L, "drive", from);
-                        c.Lines.Add(new(w0 + 0.45 * L, baseline ? $"{N(players[from])} turns the corner on the baseline"
+                        c.Lines.Add(new(w0 + 0.45 * L, baseline ? Vary(input.Index / 2, $"{N(players[from])} turns the corner on the baseline", $"{N(players[from])} goes baseline", $"{N(players[from])} drives the baseline")
                             : Vary(input.Index / 2, $"{N(players[from])} attacks the gap", $"{N(players[from])} probes the defence", $"{N(players[from])} looks to get to the rim"), false));
                         if (baseline)
                         {

@@ -226,7 +226,10 @@ public class Run174MatchVoiceTests
             Assert.True(swingPct < 8, $"swings {swingPct:0.0}%");
             // Run 194: Alabama and Seton Hall now press, so these games run ~10% more lines (3,062 → 3,371) with the same
             // pooled variety (52.3% → 52.4% distinct); the most repetitive game went 60.3% → 59.7%, so the bound is 58.
-            Assert.True(minDistinctPct > 58, $"distinct {minDistinctPct:0.0}% in the most repetitive game");
+            // Run 351: college benches now run their systems (before, every college bench ran Balanced, whose generic lines
+            // vary most). The sets repeat as real teams' do: the most repetitive game went 59.7% → 51.5%; varied play-call
+            // lines brought it back to 52.6% (pooled 49.4%), so the bound is 50. K68 (the voice repeats) stays open.
+            Assert.True(minDistinctPct > 50, $"distinct {minDistinctPct:0.0}% in the most repetitive game");
             Assert.Equal(3, results);
             Assert.Equal(0, unresolved);
             Assert.Equal(0, lateSubs);

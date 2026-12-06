@@ -25,7 +25,9 @@ public static class TacticsGuide
     private static string Pts(double logit) => $"{Points(logit):0.#}";
 
     /// <summary>The biggest swing a perfect (or hopeless) system fit gives a shot: <see cref="EngineConfig.SystemFitLogit"/> × 0.5.</summary>
-    public static double SystemFitSwing(EngineConfig? cfg = null) => (cfg ?? EngineConfig.Default).SystemFitLogit * 0.5;
+    /// <remarks>Run 351: college fits count <see cref="Tactics.CollegeSystemFitScale"/> as much.</remarks>
+    public static double SystemFitSwing(EngineConfig? cfg = null, bool college = false) =>
+        (cfg ?? EngineConfig.Default).SystemFitLogit * 0.5 * (college ? Tactics.CollegeSystemFitScale : 1);
 
     /// <summary>The same for a scheme; college fits count <see cref="Tactics.CollegeSchemeFitScale"/> as much.</summary>
     public static double SchemeFitSwing(bool college, EngineConfig? cfg = null) =>
@@ -48,9 +50,9 @@ public static class TacticsGuide
         var change = new List<string>
         {
             "Tactics never change how good your players are. They tilt the odds on every shot, and which shots get taken.",
-            $"Fit: a system your players suit is worth up to about {Pts(SystemFitSwing(cfg))} points of shooting percentage on every shot; one they don't suit costs as much. "
+            $"Fit: a system your players suit is worth up to about {Pts(SystemFitSwing(cfg, college))} points of shooting percentage on every shot; one they don't suit costs as much. "
             + (college
-                ? $"A college defence's scheme fit counts less (up to about {Pts(SchemeFitSwing(true, cfg))} points)."
+                ? $"Your defensive scheme's fit does the same to their shots (up to about {Pts(SchemeFitSwing(true, cfg))} points). College fits count less than the pros' do."
                 : $"Your defensive scheme's fit does the same to their shots (up to about {Pts(SchemeFitSwing(false, cfg))} points)."),
             $"Matchup: some systems beat some schemes, worth up to about {Pts(BestMatchup(college))} points.",
             $"Roles: a shooter in a role he suits (5 stars) shoots about {Pts(RoleSwing(cfg))} points better than in one he doesn't (1 star).",
@@ -67,8 +69,7 @@ public static class TacticsGuide
         {
             "Each system and scheme needs a few things (a ball handler and a roll man, shooters, a rim protector …). The \"Why this fit\" lines name them, and your player who supplies each.",
             college
-                ? "Scheme stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty. "
-                  + "Offensive systems are rated on the pros' scale, so most college rosters read low on every system: compare them with each other."
+                ? "The stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty."
                 : "The stars compare your nine best healthy players with an average pro rotation: 2½ stars is average, 5 is about the best in fifty.",
             "In a game, fit is measured on the five on the floor, so a bench unit can fit worse than your starters.",
             "Fit measures how good your players are at those things, so a strong roster fits most systems well. Pick the one it fits best.",
@@ -171,13 +172,13 @@ public static class TacticsGuide
     public static string AssistantPick(IReadOnlyCollection<Player> rot, bool college)
     {
         if (rot.Count == 0) return "";
-        var s = CoachAi.BestSystem(rot); var d = CoachAi.BestScheme(rot, null, college);
+        var s = CoachAi.BestSystem(rot, null, college); var d = CoachAi.BestScheme(rot, null, college);
         // "Ball handler: a real strength (best is X, 19.7)" reads as "(ball handler: a real strength, best is X, 19.7)".
         // Only a strength is a reason to pick it (Reasons sorts by size, so the first can be a weakness: review of PR #350).
         static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault(r => r.Effect > 0) is { } r
             ? $" ({char.ToLowerInvariant(r.Text[0])}{r.Text[1..].Replace(" (", ", ").TrimEnd(')')})" : none;
         string noScheme = college ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
-        return $"For this roster your assistant would run {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
+        return $"For this roster your assistant would run {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, college), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
                + $"and play {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
     }
 }

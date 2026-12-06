@@ -14,13 +14,14 @@ public static class CoachAi
     public static List<Player> Rotation(Team t, DateOnly? on) =>
         t.Roster.Where(p => on == null || p.IsAvailable(on.Value)).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
 
-    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null) => RankSystems(rot, against)[0];
+    /// <param name="college">Run 351: fit against college rotations.</param>
+    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false) => RankSystems(rot, against, college)[0];
 
     /// <summary>Run 350: every system, best first, by the sum <see cref="BestSystem"/> maximises (the assistant's second-best
     /// pick is <c>[1]</c>).</summary>
-    public static List<OffensiveSystem> RankSystems(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null) =>
+    public static List<OffensiveSystem> RankSystems(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false) =>
         Enum.GetValues<OffensiveSystem>()
-            .OrderByDescending(s => (Systems.Fit(s, rot) - 0.5) * 5 + (against is { } d ? Tactics.Matchup(s, d) * 25 : 0) - (s == OffensiveSystem.Balanced ? 0.25 : 0))
+            .OrderByDescending(s => (Systems.Fit(s, rot, college) - 0.5) * 5 + (against is { } d ? Tactics.Matchup(s, d) * 25 : 0) - (s == OffensiveSystem.Balanced ? 0.25 : 0))
             .ToList();
 
     /// <param name="college">Run 194: college benches choose from every scheme (<see cref="Tactics.Schemes"/>), fit against
@@ -96,7 +97,7 @@ public static class CoachAi
     {
         var t = opp.Tactic;
         var oppRot = Rotation(opp, on);
-        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot) : t.System);
+        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot, null, college) : t.System);
         var sch = Repeated(t.RecentSchemes) ?? (oppRot.Count > 0 ? BestScheme(oppRot, null, college) : t.Scheme);
         return (sys, sch);
     }
@@ -122,7 +123,7 @@ public static class CoachAi
         if (rot.Count == 0) return (team.Tactic.System, team.Tactic.Scheme);
         var (theirSystem, theirScheme) = TheirPlan(opp, team, on, college);
         var miss = Misses(team, opp, on);
-        var sys = RankSystems(rot, theirScheme); var sch = RankSchemes(rot, theirSystem, college);
+        var sys = RankSystems(rot, theirScheme, college); var sch = RankSchemes(rot, theirSystem, college);
         return (sys[miss.WrongSystem ? Pick(sys.Count, miss.SystemPick) : 0], sch[miss.WrongScheme ? Pick(sch.Count, miss.SchemePick) : 0]);
     }
 
@@ -155,7 +156,7 @@ public static class CoachAi
         if (!miss.Misread) return read;
         var oppRot = Rotation(opp, on);
         if (oppRot.Count == 0) return read;
-        var sys = RankSystems(oppRot); var sch = RankSchemes(oppRot, null, college);
+        var sys = RankSystems(oppRot, null, college); var sch = RankSchemes(oppRot, null, college);
         var roster = (sys[0], sch[0]);
         if (roster != read) return roster;   // the film said one thing; he went with what their roster suits
         return (sys[Pick(sys.Count, miss.ReadPick)], sch[Pick(sch.Count, 1 - miss.ReadPick)]);   // a wrong guess
@@ -166,7 +167,7 @@ public static class CoachAi
     /// players suit best against their real system and scheme.
     /// </summary>
     public static (OffensiveSystem system, DefensiveScheme scheme) Counter(IReadOnlyCollection<Player> rot, OffensiveSystem theirSystem, DefensiveScheme theirScheme, bool college = false) =>
-        (BestSystem(rot, theirScheme), BestScheme(rot, theirSystem, college));
+        (BestSystem(rot, theirScheme, college), BestScheme(rot, theirSystem, college));
 
     // ---- Run 350 (danny-assistant-decides-dec5, item 1): the assistant's Coaching rating drives his decisions. ----
 
@@ -265,7 +266,7 @@ public static class CoachAi
     {
         var rot = Rotation(team, null);
         var t = team.Tactic;
-        t.System = BestSystem(rot);
+        t.System = BestSystem(rot, null, college);
         t.Scheme = BestScheme(rot, null, college);
         t.FullCourtPress = Presses(rot, college);
         t.Roles.Clear();
@@ -324,7 +325,7 @@ public static class CoachAi
             (t.System, t.Scheme, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college);
         else
         {
-            t.System = BestSystem(rot);
+            t.System = BestSystem(rot, null, college);
             t.Scheme = BestScheme(rot, null, college);
             t.StarStopperId = null;
             t.DoubleStar = false;

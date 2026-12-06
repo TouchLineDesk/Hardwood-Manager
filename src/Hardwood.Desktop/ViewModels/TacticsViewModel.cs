@@ -430,7 +430,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         _plannedAttack = _plannedDefence = 0;
         (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         var rotNow = CoachAi.Rotation(team, on);
-        double currentValue = MatchupRead.Value(Hardwood.Core.Model.Systems.Fit(Tac.System, rotNow), Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rotNow, College),
+        double currentValue = MatchupRead.Value(Hardwood.Core.Model.Systems.Fit(Tac.System, rotNow, College), Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rotNow, College),
             currentEdge, Tac.System, Tac.Scheme);
         Board.Clear();
         HasOpponent = next != null;
@@ -462,7 +462,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public static string BoardNoteFor(MatchupRead read, IReadOnlyCollection<Player> rot, OffensiveSystem system, DefensiveScheme scheme, bool college = false)
     {
         if (rot.Count == 0) return "";
-        var pickS = CoachAi.BestSystem(rot, read.TheirScheme); var pickD = CoachAi.BestScheme(rot, read.TheirSystem, college);
+        var pickS = CoachAi.BestSystem(rot, read.TheirScheme, college); var pickD = CoachAi.BestScheme(rot, read.TheirSystem, college);
         var lines = new List<string>();
         if (read.Attack(system) <= -MatchupRead.Notable)
             lines.Add(system == pickS ? read.WhySystem(system) : $"On offense the best fit is {Hardwood.Core.Model.Systems.Name(pickS).ToLower()}." + (read.WhySystem(pickS) is { Length: > 0 } w ? " " + w : ""));
@@ -493,12 +493,12 @@ public sealed partial class TacticsViewModel : PageViewModel
         var optRead = nextOpp == null ? null : MatchupRead.Of(team, nextOpp, NextGame?.Date ?? Session.Today, College);
         DefensiveScheme? theirScheme = optRead?.TheirScheme;
         OffensiveSystem? theirSystem = optRead?.TheirSystem;
-        var bestSystem = CoachAi.BestSystem(rot, theirScheme);
+        var bestSystem = CoachAi.BestSystem(rot, theirScheme, College);
         var bestScheme = CoachAi.BestScheme(rot, theirSystem, College);
         Systems.Clear();
         foreach (var s in Enum.GetValues<OffensiveSystem>())
-            Systems.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(s), Description = Hardwood.Core.Model.Systems.Describe(s), Fit = Hardwood.Core.Model.Systems.Fit(s, rot), System = s,
-                Reasons = Hardwood.Core.Model.Systems.Reasons(s, rot).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
+            Systems.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(s), Description = Hardwood.Core.Model.Systems.Describe(s), Fit = Hardwood.Core.Model.Systems.Fit(s, rot, College), System = s,
+                Reasons = Hardwood.Core.Model.Systems.Reasons(s, rot, College).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
                 Matchup = optRead?.Attack(s) ?? 0, Recommended = s == bestSystem });
         Schemes.Clear();
         // Run 194: college benches also get the 1-3-1 and the match-up zone; a pro save keeps the four schemes it had.
@@ -573,7 +573,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         // Run 306 review: the rotation for the next game's date, as the pickers, the diagram and the board read it.
         var rot = CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today);
         var (shSys, shSch) = (ShownSystem, ShownScheme);   // run 347 review
-        double sf = Hardwood.Core.Model.Systems.Fit(shSys, rot), df = Hardwood.Core.Model.Systems.Fit(shSch, rot, College);
+        double sf = Hardwood.Core.Model.Systems.Fit(shSys, rot, College), df = Hardwood.Core.Model.Systems.Fit(shSch, rot, College);
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
         FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(shSys).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(shSch).ToLower()} {StarText(df * 5)}."
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
@@ -684,7 +684,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
         // Positives and negatives: the fit ingredients, role misfits among players who play, the matchup edges.
         var notes = new List<(double w, TacticNote n)>();
-        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.System, rot))
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.System, rot, College))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Offence", r.Text)));
         foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.Scheme, rot, College))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Defence", r.Text)));
