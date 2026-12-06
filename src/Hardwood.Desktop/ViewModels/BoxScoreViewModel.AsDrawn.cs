@@ -157,9 +157,10 @@ public sealed partial class BoxScoreViewModel
             IsLatestMine = _myGame != null && lastPlayed != null && lastPlayed.Date == _myGame.Date && lastPlayed.Opponent == _myGame.Opponent;
             if (_myGame != null)
             {
-                var same = mine.Where(g => g.Competition == _myGame.Competition && g.Group == _myGame.Group).ToList();
+                var same = mine.Where(g => g.Competition == _myGame.Competition && g.Group == _myGame.Group && (g.Stage == _myGame.Stage || g.Group == ScheduleFilter.Regular && !s.InCollege)).ToList();
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
-                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? $" · game {n} of {same.Count}" : "");
+                bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
+                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
             }
         }
         BuildQuarters();
@@ -172,6 +173,7 @@ public sealed partial class BoxScoreViewModel
             TeamTabs.Add(tab);
         }
         PickTeam(Us);
+        if (!HasLines) return;
         BuildStory();
         BuildStats();
         BuildCalls();
@@ -182,7 +184,9 @@ public sealed partial class BoxScoreViewModel
     private string ResultLine(TeamBox b)
     {
         string wl = b == Result.Winner ? "W" : "L";
-        if (!IsLatestMine || Shell.Session is not { } s) return wl;
+        // "now W-L" is the league record (in college, the overall record), so in the pros only after a regular-season game
+        // (not the playoffs, a cup knockout or a game abroad).
+        if (!IsLatestMine || Shell.Session is not { } s || _myGame == null || !s.InCollege && _myGame.Group != ScheduleFilter.Regular) return wl;
         var rec = RecordOf(s, b.Team);
         return rec == null ? wl : $"{wl} · now {rec.Value.W}-{rec.Value.L}";
     }
@@ -197,8 +201,16 @@ public sealed partial class BoxScoreViewModel
         return null;
     }
 
+    /// <summary>The quarter grid is drawn only when the periods are known (a game rebuilt from a save keeps only the score).</summary>
+    public bool HasQuarters { get; private set; }
+    /// <summary>A box score was kept (player lines); other clubs' games restored from a save have only the score.</summary>
+    public bool HasLines => Result.Home.Lines.Any(l => l.Seconds > 0) || Result.Away.Lines.Any(l => l.Seconds > 0);
+    public bool NoLines => !HasLines;
+
     private void BuildQuarters()
     {
+        HasQuarters = Result.Flow.Count > 0 || (Result.Home.PointsByPeriod.Length > 0 && Result.Away.PointsByPeriod.Length > 0);
+        if (!HasQuarters) return;
         var splits = GameFlowInfo.Splits(Result);
         QuarterHeads = splits[0].Cells.ToList();
         var a = splits[1].Cells; var h = splits[2].Cells;
@@ -297,7 +309,8 @@ public sealed partial class BoxScoreViewModel
     {
         foreach (var t in TeamTabs) t.Selected = t.Box == b;
         var played = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Started).ThenByDescending(l => l.Seconds).ToList();
-        int best = played.Count == 0 ? -1 : played.Max(l => l.Points);
+        // The game-high (both sides) in gold.
+        int best = Result.Home.Lines.Concat(Result.Away.Lines).Where(l => l.Seconds > 0).Select(l => l.Points).DefaultIfEmpty(-1).Max();
         var rows = new List<BoxTableRow>();
         for (int i = 0; i < played.Count; i++)
         {
@@ -402,10 +415,10 @@ public sealed partial class BoxScoreViewModel
         foreach (var x in mine.Where(x => x.Reason == TimeoutReason.StopRun).Take(3))
         {
             string when = $"{GameFlow.PeriodName(Result, x.Period)} {(int)(x.Clock / 60)}:{(int)(x.Clock % 60):00}";
-            Calls.Add(new("+", $"Timeout {x.Why} ({when})", "", Green));
+            Calls.Add(new("·", $"Timeout {x.Why} ({when})", "", Grey));
         }
         int stops = mine.Count(x => x.Reason == TimeoutReason.StopRun);
-        int total = mine.Count + Math.Max(0, _mine.Timeouts);
-        Calls.Add(new("·", $"Timeouts: {mine.Count} of {total} used" + (stops > 0 ? $" · {stops} to stop a run" : ""), "", Grey));
+        // Just the count: the allowance resets by period and by rules (FIBA halves, the NBA's last-quarter cap, overtime).
+        Calls.Add(new("·", $"Timeouts used: {mine.Count}" + (stops > 0 ? $" · {stops} to stop a run" : ""), "", Grey));
     }
 }

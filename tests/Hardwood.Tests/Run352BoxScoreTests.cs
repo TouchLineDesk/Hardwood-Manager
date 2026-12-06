@@ -101,12 +101,13 @@ public class Run352BoxScoreTests
         Assert.Equal(new[] { "STANDINGS", s.InCollege ? "AD APPROVAL" : "BOARD APPROVAL", "INJURIES", "NEXT" }, box.AfterTiles.Select(t => t.Label));
         Assert.EndsWith("· FINAL", box.SlotLine);
         Assert.Equal((s.InCollege ? "COLLEGE BASKETBALL" : game.Competition.ToUpperInvariant()) + " · FINAL", box.SlotLine);
-        Assert.Matches(@" · game \d+ of (82|19|11)$", box.StageLine);
+        Assert.Matches(@" · game \d+ of \d+$", box.StageLine);
+        Assert.True(box.HasQuarters);
         Assert.StartsWith(game.Stage, box.StageLine);
         Assert.Matches(@"^[WL] · now \d+-\d+$", box.AwayResult);
         // The quarter grid adds up to the score.
-        Assert.Equal(r.Home.Points, box.HomeQuarters.Sum(c => int.Parse(c.V)));
-        Assert.Equal(r.Away.Points, box.AwayQuarters.Sum(c => int.Parse(c.V)));
+        Assert.Equal(r.Home.Points, box.HomeQuarters.Sum(c => int.TryParse(c.V, out int v) ? v : -1000));
+        Assert.Equal(r.Away.Points, box.AwayQuarters.Sum(c => int.TryParse(c.V, out int v) ? v : -1000));
         // The table: your players first, starters before the bench, then the team row; the game-high in gold.
         Assert.Equal(box.Us.Team.FullName, box.TeamTabs[0].Label);
         Assert.True(box.TeamTabs[0].Selected);
@@ -116,8 +117,9 @@ public class Run352BoxScoreTests
         Assert.Equal(box.Us.Points.ToString(), box.TableRows[^1].Cells[1].V);
         var rows = box.TableRows.Take(played.Count).ToList();
         Assert.All(rows.TakeWhile(x => x.Sub.Contains("starter")), x => Assert.Contains("starter", x.Sub));
-        int best = played.Max(l => l.Points);
-        Assert.Contains(rows, x => x.Cells[1].V == best.ToString() && x.Cells[1].Fg == BoxScoreViewModel.Gold);
+        int best = r.Home.Lines.Concat(r.Away.Lines).Max(l => l.Points);   // the game-high, either side
+        Assert.Equal(played.Max(l => l.Points) == best, rows.Any(x => x.Cells[1].V == best.ToString() && x.Cells[1].Fg == BoxScoreViewModel.Gold));
+        Assert.All(rows.Where(x => x.Cells[1].V != best.ToString()), x => Assert.NotSame(BoxScoreViewModel.Gold, x.Cells[1].Fg));
         Assert.Equal(BoxScoreViewModel.Columns.Count, rows[0].Cells.Count);
         // The other side's tab.
         box.TeamTabs[1].Pick.Execute(null);
@@ -128,6 +130,28 @@ public class Run352BoxScoreTests
         Assert.InRange(box.Story.Count, 1, 3);
         Assert.Equal(8, box.StatRows.Count);
         Assert.True(box.HasPotg);
+        // Another club's game: told from the winner, no "after" tiles, plain W/L.
+        var other = s.Results.Values.FirstOrDefault(x => x.Home.Team != s.HumanTeam && x.Away.Team != s.HumanTeam && x.Home.Lines.Count > 0);
+        if (other != null)
+        {
+            var ob = new BoxScoreViewModel((MainViewModel)window.DataContext!, other);
+            Assert.Null(ob.Mine);
+            Assert.False(ob.IsLatestMine);
+            Assert.Empty(ob.AfterTiles);
+            Assert.Same(other.Winner, ob.Us);
+            Assert.Matches("^[WL]$", ob.HomeResult);
+            Assert.Empty(ob.Calls);
+        }
+        // A game kept only as a score (rebuilt from a save): no quarter grid, no table, stats or story; a note says why.
+        var bare = new GameResult
+        {
+            Home = new TeamBox { Team = r.Home.Team, FixedPoints = 104 }, Away = new TeamBox { Team = r.Away.Team, FixedPoints = 99 }, Date = r.Date,
+        };
+        var bb = new BoxScoreViewModel((MainViewModel)window.DataContext!, bare);
+        Assert.False(bb.HasQuarters); Assert.False(bb.HasLines); Assert.True(bb.NoLines);
+        Assert.Empty(bb.Story); Assert.Empty(bb.StatRows); Assert.False(bb.HasPotg);
+        Assert.Equal("104", bb.HomeScore);
+
         _out.WriteLine($"{tag}: {r.Summary()} · {box.StageLine} · {string.Join(" | ", box.AfterTiles.Select(t => $"{t.Label} {t.Value} ({t.Sub})"))}");
         _out.WriteLine($"{tag}: decided: {string.Join(" | ", box.Story.Select(x => x.Icon + x.Text))}; calls: {string.Join(" | ", box.Calls.Select(x => x.Text))}");
         _out.WriteLine($"{tag}: groups " + string.Join(", ", s.MyGames().GroupBy(g => (g.Competition, g.Stage, g.Group)).Select(g => $"{g.Key}={g.Count()}")));
