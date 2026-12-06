@@ -171,7 +171,7 @@ public class Run329TacticsStrategyUiTests
 
                 // Opens on Strategy: both strategy boxes, the coach strip, no rail.
                 Assert.Equal(TacticsViewModel.StrategyTab, t.SelectedTab);
-                foreach (var part in new[] { "CoachStrip", "OffenceStrategy", "DefenceStrategy", "LocationLevers", "PossessionLevers", "DefenceMeters", "MatchupRows", "SystemPicker", "SchemePicker" })
+                foreach (var part in new[] { "AssistantToggle", "OffenceStrategy", "DefenceStrategy", "LocationLevers", "PossessionLevers", "DefenceMeters", "MatchupRows", "SystemPicker", "SchemePicker" })
                     Assert.True(Part(part) != null, $"{part} should show on Strategy");
                 Assert.Null(Part("Rail"));
                 Assert.Equal(new[] { "Post", "Midrange", "Corner 3", "Above-the-break 3" }, t.LocationRows.Select(r => r.Name));
@@ -210,27 +210,28 @@ public class Run329TacticsStrategyUiTests
                 t.LetAssistantDecide = true; Settle();
                 Assert.True(tac.AssistantPlans);
                 Assert.False(t.CanPickPlan);
-                Assert.Null(Part("SystemPicker"));
-                Assert.NotNull(Part("SystemPlan"));
+                // Run 347: the pickers stay in view, locked, showing his plan (the amber banner names it).
+                Assert.False(((ComboBox)Part("SystemPicker")!).IsEnabled);
+                Assert.NotNull(Part("AssistantBanner"));
                 if (s.NextMyGame != null)
                 {
                     Assert.StartsWith("Next game: ", t.AssistantPlanLine);
                     Assert.Equal(t.PlannedScheme, t.ShownScheme);
-                    Assert.Equal(Hardwood.Core.Model.Systems.Name(t.PlannedScheme), ((TextBlock)Part("SchemePlanName")!).Text);
-                    Assert.Equal(Hardwood.Core.Model.Systems.Name(t.PlannedSystem), ((TextBlock)Part("SystemPlanName")!).Text);
+                    Assert.Equal(t.PlannedScheme, t.SelectedScheme!.Scheme);
+                    Assert.Equal(t.PlannedSystem, t.SelectedSystem!.System);
                     Assert.Equal(DefenceProfile.Word(DefenceProfile.Read(DefenceProfile.Meter.Paint, t.PlannedScheme, tac.DefensiveAggression, college && tac.FullCourtPress)),
                         t.Meters.First(m => m.Name == "Paint protection").Word);
                 }
                 t.LetAssistantDecide = false; Settle();
                 Assert.False(tac.AssistantPlans);
                 Assert.True(((ComboBox)Part("SystemPicker")!).IsEnabled);
-                Assert.Null(Part("SystemPlan"));
+                Assert.Null(Part("AssistantBanner"));
 
                 // Tactics delegated on Staff & Training (Auto): the switch shows on and can't be pressed off from here.
                 tac.Auto = true; t.Refresh(); Settle();
                 Assert.True(t.LetAssistantDecide);
                 Assert.False(t.CanToggleAssistant);
-                Assert.False(((CheckBox)Part("AssistantToggle")!).IsEnabled);
+                Assert.False(((Avalonia.Controls.Primitives.ToggleButton)Part("AssistantToggle")!).IsEnabled);
                 t.LetAssistantDecide = false;
                 Assert.True(tac.Auto); Assert.False(tac.AssistantPlans);
                 tac.Auto = false; t.Refresh(); Settle();

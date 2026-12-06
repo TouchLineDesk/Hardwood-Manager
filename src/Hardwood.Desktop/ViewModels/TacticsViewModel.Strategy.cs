@@ -114,7 +114,83 @@ public sealed partial class TacticsViewModel
     public bool AssistantDecides => Tac.Auto || Tac.AssistantPlans;
     /// <summary>The switch: on when the assistant decides (review: a delegated <see cref="Tactic.Auto"/> shows on, too); it
     /// writes <see cref="Tactic.AssistantPlans"/> through the existing property.</summary>
-    public bool LetAssistantDecide { get => AssistantDecides; set { if (value != AssistantPlans && Session.Employed && !Tac.Auto) AssistantPlans = value; OnPropertyChanged(); NotifyStrategy(); } }
+    public bool LetAssistantDecide { get => AssistantDecides; set { if (value != Tac.AssistantPlans && Session.Employed && !Tac.Auto) SetAssistantDecides(value); OnPropertyChanged(); NotifyStrategy(); } }
+
+    // ---- Run 347 (danny-assistant-decides-dec5, queue item 6): "Assistant decides" moves the page ----
+
+    /// <summary>Run 347: turning it on keeps your own set-up and writes his plan for the next game into the controls
+    /// (<see cref="CoachAi.HandOver"/>); turning it off is "Take control: keep his" (Danny's note: the switch off leaves his
+    /// plan as your starting point).</summary>
+    private void SetAssistantDecides(bool on)
+    {
+        if (!Session.Employed || Tac.Auto || on == Tac.AssistantPlans) { Refresh(); return; }
+        var next = NextGame;
+        if (on) CoachAi.HandOver(Me, next?.Opponent, next?.Date ?? Session.Today, College);
+        else CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: true, College);
+        Session.SaveNow();
+        Refresh();   // the banner and the controls are the feedback (less text, danny-less-text-fm-layout-dec2)
+    }
+
+    /// <summary>Run 347: the banner's "Take control: keep his".</summary>
+    [RelayCommand]
+    private void TakeControlKeepHis() => SetAssistantDecides(false);
+
+    /// <summary>Run 347: the banner's "Take control: go back to mine": your own set-up from before the hand-over.</summary>
+    [RelayCommand]
+    private void TakeControlMine()
+    {
+        if (!Session.Employed || Tac.Auto || !Tac.AssistantPlans) return;
+        var next = NextGame;
+        CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: false, College);
+        Session.SaveNow();
+        Refresh();
+    }
+
+    /// <summary>Run 347: your own set-up is kept (so "go back to mine" has something to bring back).</summary>
+    public bool HasOwnSetup => Tac.AssistantPlans && Tac.Own != null;
+    /// <summary>Run 347: the amber banner shows while the assistant (or the delegated staff) decide.</summary>
+    public bool ShowAssistantBanner => AssistantDecides;
+    public bool CanTakeControl => Session.Employed && !Tac.Auto;
+    /// <summary>Run 347: the banner names his plan: "Your assistant is in charge. His plan for Tue: Pace and space · Switch everything · Smith on Hale".</summary>
+    public string AssistantBannerLine
+    {
+        get
+        {
+            if (!AssistantDecides) return "";
+            string who = Tac.Auto ? "Your staff run the tactics (delegated on Staff & Training)." : "Your assistant is in charge.";
+            var next = NextGame;
+            if (next == null) return $"{who} He sets the plan before every game; the controls show it, locked.";
+            var his = HisPlanForNext(Me);
+            string sys = Hardwood.Core.Model.Systems.Name(his?.System ?? Tac.System), sch = Hardwood.Core.Model.Systems.Name(his?.Scheme ?? Tac.Scheme);
+            var (star, dbl) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
+            var stopper = his?.Stopper is int id ? Me.Roster.FirstOrDefault(p => p.Id == id) : null;
+            string matchup = star == null ? "his matchups"
+                : (stopper != null ? $"{stopper.LastName} on {star.LastName}" : $"{star.LastName}: normal matchups") + (dbl ? ", doubled" : "");
+            return $"{who} His plan for {next.Date:ddd, MMM d}: {sys} · {sch} · {matchup}.";
+        }
+    }
+    public string AssistantBannerTip => Tac.Auto
+        ? "Tactics are delegated on Staff & Training: turn that off there to take control here."
+        : "He writes his plan into every control below: the system and scheme he picks for the opponent, the system's own plays, normal pace, balanced pressure and his star matchup. Your roles stay yours. Before each game he sets it again for that opponent.";
+    /// <summary>Run 347: why a locked control is greyed.</summary>
+    public string LockedReason => !Session.Employed ? "Out of work: the page shows, it doesn't change"
+        : Tac.Auto ? "Delegated to your staff on Staff & Training" : "Your assistant decides: press Take control to change it";
+    /// <summary>Run 347: the plan's controls are lightly dimmed (about 85%) while he decides, so his plan stays readable.</summary>
+    public double PlanOpacity => AssistantDecides ? 0.85 : 1.0;
+
+    /// <summary>Run 347: the assistant's plan for the next game (system, scheme, his stopper and double call), as
+    /// <see cref="CoachAi.Prepare"/> will write it at tip-off. Null when you decide or with no game ahead.</summary>
+    private (OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double)? HisPlanForNext(Team team)
+    {
+        var t = team.Tactic;
+        var next = NextGame;
+        if (!(t.Auto || t.AssistantPlans) || next == null) return null;
+        var rot = CoachAi.Rotation(team, next.Date);
+        if (rot.Count == 0) return null;
+        var (sys, sch) = CoachAi.PlanFor(team, next.Opponent, next.Date, College);
+        var (star, dbl) = CoachAi.TheirStar(next.Opponent, next.Date, team, College);
+        return (sys, sch, star != null ? CoachAi.Stopper(rot)?.Id : null, dbl);
+    }
     /// <summary>The switch can be pressed: in work, and tactics not handed to the staff (Auto is turned off on Staff &amp; Training).</summary>
     public bool CanToggleAssistant => Session.Employed && !Tac.Auto;
     public bool Employed => Session.Employed;
@@ -146,7 +222,7 @@ public sealed partial class TacticsViewModel
     public IReadOnlyList<DefenceMeter> Meters { get; private set; } = Array.Empty<DefenceMeter>();
     public IReadOnlyList<AssignmentRow> AssignmentRows { get; private set; } = Array.Empty<AssignmentRow>();
     public bool HasAssignmentRows => AssignmentRows.Count > 0;
-    public bool CanAssign => AssignmentsLive && Session.Employed;
+    public bool CanAssign => AssignmentsLive && Session.Employed && !AssistantDecides;   // run 347: his matchups while he decides
     public string PossessionNote => "These shift your players' tendencies within their ratings and roles; they don't force a player into shots he can't take.";
 
     private bool SetIfEmployed(Action set)
@@ -162,18 +238,18 @@ public sealed partial class TacticsViewModel
         bool employed = Session.Employed;
         LocationRows = Enum.GetValues<LocationLever>().Select(l => new LeverRow
         {
-            Name = TacticLevers.Name(l), Tip = TacticLevers.Tip(l), Step = t.Lever(l), Enabled = LocationLive && employed,
+            Name = TacticLevers.Name(l), Tip = TacticLevers.Tip(l), Step = t.Lever(l), Enabled = LocationLive && employed && !AssistantDecides,
             Apply = s => SetIfEmployed(() => Tac.SetLever(l, s)),
         }).ToList();
         PossessionRows = Enum.GetValues<PossessionLever>().Select(p => new LeverRow
         {
-            Name = TacticLevers.Name(p), Tip = TacticLevers.Tip(p), Step = t.Lever(p), Enabled = PossessionLive && employed,
+            Name = TacticLevers.Name(p), Tip = TacticLevers.Tip(p), Step = t.Lever(p), Enabled = PossessionLive && employed && !AssistantDecides,
             Apply = s => SetIfEmployed(() => Tac.SetLever(p, s)),
         }).ToList();
         PickAndRollRow = new LeverRow
         {
             Name = "Pick & roll usage", Tip = "How much you run the ball screen: more shots for your pick-and-roll handlers and rolling bigs, and more at the rim.", Step = t.PickAndRollStep,
-            Enabled = PossessionLive && employed, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
+            Enabled = PossessionLive && employed && !AssistantDecides, Apply = s => SetIfEmployed(() => Tac.SetPickAndRoll(s)),
         };
 
         // Defensive matchups: your five starters as the diagram draws them, and the man across from each.
@@ -239,7 +315,8 @@ public sealed partial class TacticsViewModel
         foreach (var n in new[] { nameof(LocationRows), nameof(PossessionRows), nameof(PickAndRollRow), nameof(Meters), nameof(AssignmentRows), nameof(HasAssignmentRows),
                      nameof(AssistantDecides), nameof(LetAssistantDecide), nameof(CanPickPlan), nameof(AssistantPlanLine), nameof(HasAssistantPlanLine),
                      nameof(SystemBreakdown), nameof(SchemeProfile), nameof(CanAssign), nameof(Employed), nameof(CanToggleAssistant), nameof(AssistantStripTip),
-                     nameof(ShownSystemName), nameof(ShownSchemeName), nameof(ShownSystemDescription), nameof(ShownSchemeDescription) })
+                     nameof(ShownSystemName), nameof(ShownSchemeName), nameof(ShownSystemDescription), nameof(ShownSchemeDescription),
+                     nameof(HasOwnSetup), nameof(ShowAssistantBanner), nameof(CanTakeControl), nameof(AssistantBannerLine), nameof(AssistantBannerTip), nameof(LockedReason), nameof(PlanOpacity) })
             OnPropertyChanged(n);
     }
 }

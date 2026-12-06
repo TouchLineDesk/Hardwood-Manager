@@ -271,7 +271,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private bool _halftimeAdjust;
     partial void OnHalftimeAdjustChanged(bool value) { if (!_loading) { Tac.HalftimeAdjust = value; Changed(); } }
     [ObservableProperty] private bool _assistantPlans;
-    partial void OnAssistantPlansChanged(bool value) { if (!_loading) { Tac.AssistantPlans = value; Changed(); } }
+    partial void OnAssistantPlansChanged(bool value) { if (!_loading) SetAssistantDecides(value); }   // run 347: one hand-over for both switches
 
     public ObservableCollection<string> Presets { get; } = new();
     public ObservableCollection<string> LateGameOptions { get; } = new();
@@ -503,8 +503,11 @@ public sealed partial class TacticsViewModel : PageViewModel
             Schemes.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(d), Description = Hardwood.Core.Model.Systems.Describe(d), Fit = Hardwood.Core.Model.Systems.Fit(d, rot, College), Scheme = d,
                 Reasons = Hardwood.Core.Model.Systems.Reasons(d, rot, College).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
                 Matchup = optRead?.Defence(d) ?? 0, Recommended = d == bestScheme });
-        SelectedSystem = Systems.First(o => o.System == t.System);
-        SelectedScheme = Schemes.FirstOrDefault(o => o.Scheme == t.Scheme) ?? Schemes[0];
+        // Run 347 (danny-assistant-decides-dec5): with the assistant deciding, the controls show his plan for the next game
+        // (the one Prepare writes at tip-off), read here, not written.
+        var his = HisPlanForNext(team);
+        SelectedSystem = Systems.First(o => o.System == (his?.System ?? t.System));
+        SelectedScheme = Schemes.FirstOrDefault(o => o.Scheme == (his?.Scheme ?? t.Scheme)) ?? Schemes[0];
 
         Guide = TacticsGuide.HowItWorks(College, team.Coach?[Hardwood.Core.Jobs.CoachAttr.Tactics]);
         GuideOpen = _guideShown;
@@ -532,8 +535,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         Stoppers.Clear();
         Stoppers.Add(new StopperOption());
         foreach (var p in team.Roster.OrderByDescending(p => p.Attributes[Attr.PerimeterDefense])) Stoppers.Add(new StopperOption { Player = p });
-        SelectedStopper = Stoppers.FirstOrDefault(s => s.Player?.Id == t.StarStopperId) ?? Stoppers[0];
-        DoubleStar = t.DoubleStar;
+        SelectedStopper = Stoppers.FirstOrDefault(s => s.Player?.Id == (his != null ? his.Value.Stopper : t.StarStopperId)) ?? Stoppers[0];
+        DoubleStar = his?.Double ?? t.DoubleStar;
         FullCourtPress = t.FullCourtPress;
         double pf = Hardwood.Core.Model.Systems.PressFit(rot);
         PressFitText = $"Your rotation suits the press {StarText(pf * 5)}"

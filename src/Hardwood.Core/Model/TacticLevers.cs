@@ -37,6 +37,9 @@ public enum DefAssignment { HeadCoach, PostPlayer, PerimeterPlayer, BallHandler,
 /// </summary>
 public sealed class TacticLevers
 {
+    /// <summary>Run 347: a copy (the head coach's own set-up is kept apart from the live one).</summary>
+    public TacticLevers Clone() => (TacticLevers)MemberwiseClone();
+
     public int Post { get; set; }
     public int Midrange { get; set; }
     public int Corner3 { get; set; }

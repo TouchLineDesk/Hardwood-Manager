@@ -140,6 +140,12 @@ public sealed class Tactic
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<int, DefAssignment>? Assignments { get; set; }
 
+    /// <summary>Run 347 (danny-assistant-decides-dec5): the head coach's own set-up, kept from the moment he hands the plan
+    /// to his assistant ("Assistant decides") until he takes control back ("go back to mine" restores it). Null otherwise,
+    /// and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OwnSetup? Own { get; set; }
+
     /// <summary>TX1: one lever's step (0 when none is set).</summary>
     public int Lever(LocationLever l) => Levers?.Get(l) ?? 0;
     public int Lever(PossessionLever p) => Levers?.Get(p) ?? 0;
@@ -157,6 +163,36 @@ public sealed class Tactic
     {
         if (a == DefAssignment.HeadCoach) { Assignments?.Remove(playerId); if (Assignments is { Count: 0 }) Assignments = null; return; }
         (Assignments ??= new())[playerId] = a;
+    }
+}
+
+/// <summary>Run 347: what the head coach had set before the assistant took over: the plan's controls the assistant
+/// writes (system, scheme, pace, pressure, the plays, the star matchup and the assignments). Roles and the press stay his.</summary>
+public sealed class OwnSetup
+{
+    public OffensiveSystem System { get; set; }
+    public DefensiveScheme Scheme { get; set; }
+    public double Pace { get; set; } = 99;
+    public int DefensiveAggression { get; set; } = 50;
+    public int? StarStopperId { get; set; }
+    public bool DoubleStar { get; set; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TacticLevers? Levers { get; set; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, DefAssignment>? Assignments { get; set; }
+
+    public static OwnSetup Of(Tactic t) => new()
+    {
+        System = t.System, Scheme = t.Scheme, Pace = t.Pace, DefensiveAggression = t.DefensiveAggression,
+        StarStopperId = t.StarStopperId, DoubleStar = t.DoubleStar, Levers = t.Levers?.Clone(),
+        Assignments = t.Assignments is { } a ? new Dictionary<int, DefAssignment>(a) : null,
+    };
+
+    public void ApplyTo(Tactic t)
+    {
+        t.System = System; t.Scheme = Scheme; t.Pace = Pace; t.DefensiveAggression = DefensiveAggression;
+        t.StarStopperId = StarStopperId; t.DoubleStar = DoubleStar; t.Levers = Levers?.Clone();
+        t.Assignments = Assignments is { Count: > 0 } a ? new Dictionary<int, DefAssignment>(a) : null;
     }
 }
 
