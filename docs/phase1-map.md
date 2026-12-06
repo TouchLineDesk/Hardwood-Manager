@@ -12,14 +12,14 @@ The engine is statistical and possession-based. There is no court geometry. Each
 | Game flow: period open and close, the clock, possession order, overtime, completion | `Step`, `OpenPeriod`, `ClosePeriod`, `BurnClock`, ~275–391, 905 | none | One `Step` is one possession. The live screen calls it directly. |
 | **Possession resolution**: turnover, shooter, zone, defender, contest, skill, make or miss, block, and-one, assist, rebound, free throws, fouls, end-of-game fouling | `RunPossession` … `CommitFoul`, ~451–904 (about 450 lines) | **all of the game's draws** | This is the simulation. Its draw order is the game's result. |
 | Substitutions and rotation: fatigue, fouls, closing time, blowouts, position fit, lineup requests from the live screen | `CheckSubstitutions`, `ReplacePlayer`, `RequestLineup`, `ApplyLineupRequest`, `DrainEnergy`, ~415–449, 915–1013 | some (inside `CheckSubstitutions`) | Lineup requests apply at the next possession boundary. |
-| Tactics in play: the fit cache, the clutch preset, the halftime read (#268) | `SetTactics`, `FitFor`, `HalftimeAdjust`, `Side.ClutchTactic` | none | **The halftime read is skipped when the game is watched live** (`Interactive`): the coach makes his own changes. |
+| Tactics in play: the fit cache, the clutch preset, the halftime read (#268) | `SetTactics`, `FitFor`, `HalftimeAdjust`, `Side.ClutchTactic` | none | **A watched game (`Interactive`) plays the same read** (K65, run 354: `TakeRead`, in `Team.Tactic` so live changes count after it), unless the coach changed his system or scheme on the live screen. `GameSession` writes the coach's own plan in a mid-game save. |
 | **Commentary (play-by-play)**: phrase tables, the call for a made basket (assist, lead change, milestones), period recaps, plain event lines | **Moved to `Engine/PlayByPlay.cs` in v0.79.6 (run 58).** `GameState` keeps a `PlayByPlay?` (null without `keepLog`) and hands it events: `Line`, `MadeBasket` (with the assister, now returned by `RecordFieldGoal`), `FreeThrow`, `PeriodEnd`; `Log(...)` forwards to `Line` | **none**: the phrasing is picked by the log's position | Only exists with `keepLog`. Tests show the log never changes a result; `PlayByPlayTests` check the hand-off. |
 | Game flow chart (`FlowPoint`s) | `RecordFlow`, ~338 | none | Log only. |
 
 **Invariants (each now has a test):**
 - A game's result is decided by the two clubs' state (roster, tactics, film), the rules, the seed and the date. **The play log never draws a random number** (`The_play_log_changes_nothing_in_the_result`).
 - The same seed on fresh clubs gives the same box score, play-by-play and flow (`The_same_game_…`, pinned by hash in `A_seeded_game_gives_the_pinned_*`).
-- **A live game stepped to the end is the same game as `Simulate` with the log on** (`A_live_game_stepped_to_the_end_matches_the_quick_game`), apart from the halftime read.
+- **A live game stepped to the end is the same game as `Simulate` with the log on** (`A_live_game_stepped_to_the_end_matches_the_quick_game`), the halftime read included (K65, run 354).
 - Injuries are rolled after the final buzzer from the same random stream (only when a date is given).
 
 ## 2. `GameSession` (Season/GameSession.cs, 1,328 lines, plus 10 partials, about 1,930 lines)
@@ -54,7 +54,7 @@ It is 32 tables, and nearly all of them are rewritten on every save (other clubs
 - **Two loads of one save play the same future**, so a bug report's save replays exactly.
 - **A save of a loaded career loads back the same again.**
 - **Saving draws from both random streams.** A career that saves plays a different future from one that doesn't, and carrying on in memory after a save differs from loading that save. *Phase 2 note (D74): a faster save must keep these two draws, or every seeded career moves. Saving less often (D74 B) would change results by itself.* **Done in v0.80.0 (run 60):** the day loop saves every 7 days and at phase changes (`GameSession.SaveIfDue`); decisions, Save now and leaving still call `SaveNow`. Each save still makes both draws. No pinned hash moved: the characterization pins play without saves, and the save tests check invariants.
-- **Watching your game live plays the same day as pressing Continue**, game for game, except for the halftime read (applied for you on Continue, left to you live).
+- **Watching your game live plays the same day as pressing Continue**, game for game, the halftime read included (K65, run 354; `Run354WatchingNeutralTests`).
 - The baseline's fingerprints hold in CI: the 200-game table (22839796 / 22262109) and the headless season (OKC, 296382 / DET 296763; re-pinned in run 101 when H78 changed the schedule's dates, was OKC 296945 / OKC 296650), and a managed career's first 30 days are pinned by hash.
 
 ## 3. A proposed split (one narrow step at a time, each with these tests unchanged)
@@ -74,5 +74,5 @@ The order runs from least risk to most. None of these steps changes the save for
 
 ## 4. What the tests found
 - No determinism, save-compatibility or correctness problems. Every round trip held, and the pins match in Debug and Release.
-- **The live screen skips the halftime read** (by design: `Interactive`). A coach who watches every game never gets the read he turned on in Tactics. This is a Phase 3 clarity item: the live screen's halftime card could offer the read as a suggestion. It is not a bug.
+- *(Fixed in run 354, K65.)* **The live screen skipped the halftime read** (by design: `Interactive`). A coach who watches every game never gets the read he turned on in Tactics. This is a Phase 3 clarity item: the live screen's halftime card could offer the read as a suggestion. It is not a bug.
 - **Saving consumes random numbers.** This doesn't hurt a player, but it ties D74 to results (see above).

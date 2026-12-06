@@ -180,7 +180,7 @@ public sealed class GameSimulator
             return more;
         }
 
-        public void Finish() { while (Step()) { } }
+        public void Finish() { while (Step()) { } EndReads(); }
 
         /// <summary>#1064 (run 168): call a timeout at the next dead ball. False when none are left or the game is over.</summary>
         public bool RequestTimeout(Team team) => _game.RequestTimeout(team == Result.Home.Team);
@@ -195,9 +195,29 @@ public sealed class GameSimulator
         public void RefreshTargets(Team team) => _game.RefreshTargets(team == Result.Home.Team);
         /// <summary>
         /// The assistant's halftime read for <paramref name="team"/> (D75 A): the system and scheme that counter what the other
-        /// bench is running, worked out exactly as on Continue. A pure read: watching live, applying it is the coach's call.
+        /// bench is running, worked out exactly as on Continue. A pure read: <see cref="TakeHalftimeRead"/> puts it on.
         /// </summary>
         public (OffensiveSystem system, DefensiveScheme scheme)? HalftimeRead(Team team) => _game.HalftimeRead(team == Result.Home.Team);
+
+        /// <summary>
+        /// K65 (run 354): the halftime read takes over now, as Continue would (the halftime card calls it once the half has
+        /// played out; with no card the engine does it as the second half opens). False when it isn't due: not halftime, an
+        /// auto coach, the read switched off in Tactics, already dealt with, the coach changed his system or scheme on
+        /// the live screen, or he is already in the counter.
+        /// </summary>
+        public bool TakeHalftimeRead(Team team) => _game.TakeRead(team == Result.Home.Team);
+        /// <summary>The coach applies a read himself (the halftime card's button): it plays until the game ends.</summary>
+        public void ApplyRead(Team team, OffensiveSystem system, DefensiveScheme scheme) => _game.ApplyRead(team == Result.Home.Team, (system, scheme));
+        /// <summary>The read in force for <paramref name="team"/> and the coach's own plan under it, or null.</summary>
+        public ((OffensiveSystem System, DefensiveScheme Scheme) Own, (OffensiveSystem System, DefensiveScheme Scheme) Read)? ReadInForce(Team team) =>
+            _game.ReadInForce(team == Result.Home.Team);
+        /// <summary>Take the read off and put the coach's own plan back; it won't come back by itself. What he changed himself
+        /// since is kept.</summary>
+        public void EndRead(Team team) => _game.EndRead(team == Result.Home.Team);
+        /// <summary>Both sides' reads come off: the game is over, or is being left.</summary>
+        public void EndReads() { _game.EndRead(true); _game.EndRead(false); }
+        /// <summary>The coaches' own plans while <paramref name="work"/> runs (a save made mid-game), then the reads again.</summary>
+        internal void WithOwnPlans(Action work) => _game.WithOwnPlans(work);
 
         private void Finalise()
         {
@@ -255,6 +275,12 @@ public sealed class GameSimulator
         private Tactic? _clutch;
         /// <summary>The second-half tactics after a halftime adjustment (#268), or null to play the team's own.</summary>
         public Tactic? Adjusted;
+        /// <summary>K65 (run 354), a watched game only: the system and scheme this side brought to the game (a change on the live
+        /// screen, before the tip or after it, is the coach's own call), whether this halftime's read has been dealt with, and, while the read is on, the coach's own
+        /// plan and the read that took its place in <see cref="Team.Tactic"/> (so every live control shows what is played).</summary>
+        public (OffensiveSystem System, DefensiveScheme Scheme) TipPlan;
+        public bool ReadSettled;
+        public ((OffensiveSystem System, DefensiveScheme Scheme) Own, (OffensiveSystem System, DefensiveScheme Scheme) Read)? LiveRead;
 
         public Tactic ClutchTactic(TacticPreset preset)
         {
@@ -269,6 +295,7 @@ public sealed class GameSimulator
         public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date)
         {
             Tac = team.Tactic;
+            TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
             var available = Lineups.Dressed(team, date);   // H397 (run 336): one rule for every page that shows the five
@@ -427,6 +454,14 @@ public sealed class GameSimulator
         private void OpenPeriod()
         {
             if (_period == 0) _period = 1;
+            if (Interactive && AtHalftime)
+                foreach (var home in new[] { true, false })
+                {
+                    TakeRead(home);
+                    var s = home ? _home : _away;
+                    // Review: not when the coach picked something else at the half after the read went on.
+                    if (s.LiveRead is { } on && on.Read == (s.Team.Tactic.System, s.Team.Tactic.Scheme)) LogAdjustment(s, on.Read, _period - 1);   // the line Continue's game has, at the same place
+                }
             int seconds = _period <= _rules.Periods ? _rules.MinutesPerPeriod * 60 : _cfg.OvertimeMinutes * 60;
             if (_period > _rules.Periods) _result.Overtimes++;
             _clock = seconds;
@@ -478,7 +513,8 @@ public sealed class GameSimulator
             _period++;
         }
 
-        /// <summary>A game the human is watching live: he makes his own halftime changes.</summary>
+        /// <summary>A game the human is watching live. K65 (run 354): it plays the same halftime read as Continue, unless he
+        /// changed his system or scheme himself; but in <see cref="Team.Tactic"/>, so his live changes still count after it.</summary>
         public bool Interactive { get; set; }
 
         /// <summary>The halftime copy of a tactic (TX3, run 331): the read's system and scheme, the base's roles, presets and levers.</summary>
@@ -497,28 +533,84 @@ public sealed class GameSimulator
         /// </summary>
         private void HalftimeAdjust(Side us, Side them)
         {
+            if (Interactive) return;   // TakeRead, at the halftime card or as the second half opens
+            if (DueRead(us, them) is not { } read) return;
+            us.Adjusted = HalftimeTactic(us.Team.Tactic, read.System, read.Scheme);
+            LogAdjustment(us, read, _period);
+        }
+
+        /// <summary>The read a bench takes at halftime, or null: an auto coach, the read switched off, or already in the counter.</summary>
+        private (OffensiveSystem System, DefensiveScheme Scheme)? DueRead(Side us, Side them)
+        {
             var t = us.Team.Tactic;
-            if (t.Auto || !t.HalftimeAdjust || Interactive) return;
-            if (Read(us, them, _rules.OneAndOne) is not var (sys, sch)) return;
-            if (sys == t.System && sch == t.Scheme) return;
-            us.Adjusted = HalftimeTactic(t, sys, sch);
-            Log($"Halftime adjustment: {us.Team.Abbreviation} switch to {Systems.Name(sys).ToLower()} and {Systems.Name(sch).ToLower()} defense.");
+            if (t.Auto || !t.HalftimeAdjust) return null;
+            // Both benches read what the other ran in the first half, even when the other's own read is already on.
+            if (Read(us, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
+            return sys == t.System && sch == t.Scheme ? null : (sys, sch);
+        }
+
+        private void LogAdjustment(Side us, (OffensiveSystem System, DefensiveScheme Scheme) read, int period) =>
+            _pbp?.Line(period, _clock, $"Halftime adjustment: {us.Team.Abbreviation} switch to {Systems.Name(read.System).ToLower()} and {Systems.Name(read.Scheme).ToLower()} defense.");
+
+        /// <summary>The first half is over and the second hasn't opened.</summary>
+        private bool AtHalftime => !_periodOpen && !Complete && (_period - 1) * 2 == _rules.Periods;
+
+        public bool TakeRead(bool home)
+        {
+            var (us, them) = home ? (_home, _away) : (_away, _home);
+            if (!Interactive || !AtHalftime || us.ReadSettled) return false;
+            us.ReadSettled = true;
+            if (us.TipPlan != (us.Team.Tactic.System, us.Team.Tactic.Scheme)) return false;   // he changed the plan: his call
+            if (DueRead(us, them) is not { } read) return false;
+            ApplyRead(home, read);
+            return true;
+        }
+
+        public void ApplyRead(bool home, (OffensiveSystem System, DefensiveScheme Scheme) read)
+        {
+            var us = home ? _home : _away;
+            var t = us.Team.Tactic;
+            us.ReadSettled = true;
+            us.LiveRead = ((t.System, t.Scheme), read);
+            (t.System, t.Scheme) = read;
+        }
+
+        public ((OffensiveSystem System, DefensiveScheme Scheme) Own, (OffensiveSystem System, DefensiveScheme Scheme) Read)? ReadInForce(bool home) =>
+            (home ? _home : _away).LiveRead;
+
+        public void EndRead(bool home)
+        {
+            var us = home ? _home : _away;
+            if (us.LiveRead is not { } on) return;
+            var t = us.Team.Tactic;
+            if (t.System == on.Read.System) t.System = on.Own.System;
+            if (t.Scheme == on.Read.Scheme) t.Scheme = on.Own.Scheme;
+            us.LiveRead = null;
+        }
+
+        public void WithOwnPlans(Action work)
+        {
+            var sides = new[] { _home, _away }.Where(s => s.LiveRead != null)
+                .Select(s => (Side: s, On: s.LiveRead, Now: (s.Team.Tactic.System, s.Team.Tactic.Scheme))).ToList();
+            foreach (var x in sides) EndRead(x.Side == _home);
+            try { work(); }
+            finally { foreach (var (s, on, now) in sides) { (s.Team.Tactic.System, s.Team.Tactic.Scheme) = now; s.LiveRead = on; } }
         }
 
         /// <summary>
         /// The assistant's read of the other bench (#268): the counter to what they are really running, for the players
         /// still able to play (the best nine dressed, fouled-out players left out). Null with nobody to play. A pure read.
         /// </summary>
-        private static (OffensiveSystem system, DefensiveScheme scheme)? Read(Side us, Side them, bool college)
+        private static (OffensiveSystem system, DefensiveScheme scheme)? Read(Side us, (OffensiveSystem System, DefensiveScheme Scheme) theirs, bool college)
         {
             var rot = us.Dressed.Where(p => !us.Line(p).FouledOut).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
             if (rot.Count == 0) return null;
-            return CoachAi.Counter(rot, them.Team.Tactic.System, them.Team.Tactic.Scheme, college);
+            return CoachAi.Counter(rot, theirs.System, theirs.Scheme, college);
         }
 
         /// <summary>The halftime read for one side, the same one Continue applies (D75 A, run 69). Draws no random numbers.</summary>
         public (OffensiveSystem system, DefensiveScheme scheme)? HalftimeRead(bool home) =>
-            home ? Read(_home, _away, _rules.OneAndOne) : Read(_away, _home, _rules.OneAndOne);
+            Read(home ? _home : _away, ((home ? _away : _home).Team.Tactic.System, (home ? _away : _home).Team.Tactic.Scheme), _rules.OneAndOne);
 
         /// <summary>#1064: the coach watching live asks for a timeout at the next dead ball. False with none left.</summary>
         public bool RequestTimeout(bool home)

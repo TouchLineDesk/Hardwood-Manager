@@ -233,16 +233,14 @@ public class CharacterizationTests
     }
 
     [Fact]
-    public void Watching_your_game_live_plays_the_same_day_as_Continue_without_the_halftime_read()
+    public void Watching_your_game_live_plays_the_same_day_as_Continue()
     {
         // The live screen (`BeginLiveDay` / `FinishLiveDay`) draws your game's seed where Continue would, so watching
-        // a game without touching anything gives the same day as pressing Continue, with one designed difference:
-        // the halftime read (#268) is applied for you on Continue, and left to you when you watch (`Interactive`).
-        // With the read switched off the two are the same day, game for game.
+        // a game without touching anything gives the same day as pressing Continue, game for game. K65 (run 354):
+        // the halftime read (#268) included; it was left out of watched games before.
         var id = BenchClub(2026);
         var quick = GameSession.NewGame(2026, id, savePath: null);
         var watched = GameSession.NewGame(2026, id, savePath: null);
-        quick.HumanTeam.Tactic.HalftimeAdjust = false; watched.HumanTeam.Tactic.HalftimeAdjust = false;
         int games = 0;
         for (int d = 0; d < 35; d++)
         {

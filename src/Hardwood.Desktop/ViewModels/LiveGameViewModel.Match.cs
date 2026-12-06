@@ -278,6 +278,7 @@ public sealed partial class LiveGameViewModel
         var clutchNotes = ClutchNotes();
         int timeoutsBefore = r.Timeouts.Count, mediaBefore = r.MediaTimeouts.Count;
         _live.Step();
+        SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
         var events = r.Plays.Skip(before).ToList();
         double duration = Math.Max(0, r.Elapsed - elapsed);
         double end = events.Count > 0 ? events[^1].Clock : _live.Clock;

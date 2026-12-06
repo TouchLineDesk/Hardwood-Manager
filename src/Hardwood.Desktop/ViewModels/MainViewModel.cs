@@ -444,8 +444,7 @@ public sealed partial class MainViewModel : ViewModelBase
         finally { IsBusy = false; RequestPortraits(); }
     }
 
-    /// <summary>Run 353: the Pre-game page's Simulate: the day played as Continue plays it with Watch games off (the halftime
-    /// read included), then the box score.</summary>
+    /// <summary>Run 353: the Pre-game page's Simulate: the day played as Continue plays it with Watch games off, then the box score.</summary>
     public async Task SimulateMatch()
     {
         if (Session == null || IsBusy || InLiveGame) return;
