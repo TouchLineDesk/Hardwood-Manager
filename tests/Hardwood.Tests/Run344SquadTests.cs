@@ -125,6 +125,13 @@ public class Run344SquadTests
             var chart = s.HumanTeam.DepthChart!;
             Assert.Equal(new[] { "PLAYERS", "WAGES", "INJURED", "EXPIRING", "TEAM CHEMISTRY", "UNHAPPY" }, rot.Header.Tiles.Select(t => t.Key));
 
+            // Review (run 344): the chart the page writes on a first look isn't yours, so a hurt starter in it holds nothing.
+            var first = rot.Starters[0].Row!.Player;
+            first.Injury = new Injury { Name = "Bruised knee", Occurred = s.Today, ReturnDate = s.Today.AddDays(9) };
+            if (Hardwood.Desktop.ViewModels.RotationViewModel.ChartKey(chart) == Hardwood.Desktop.ViewModels.RotationViewModel.ChartKey(RotationViewModel.Suggest(s.HumanTeam)))
+                Assert.Null(SquadRules.InjuredInRotation(s));
+            first.Injury = null;
+
             // Drag a bench player onto the small forward's spot: he starts there and takes the starter's minutes.
             var sf = rot.Starters[2]; var outgoing = sf.Row!;
             var bench = rot.Bench.First(b => b.Healthy && b.Minutes > 0);
@@ -172,6 +179,17 @@ public class Run344SquadTests
             vm.RefreshHeader();
             Assert.Null(SquadRules.InjuredInRotation(s));
             Assert.NotEqual("Fix rotation first", vm.ContinueText);
+
+            // Review (run 344): a hurt bench player's minutes can still come down by hand (− stays on until 0).
+            var benchHurt = rot.Bench.First(b => b.Healthy && b.Minutes > 0 && b != sub);
+            benchHurt.Player.Injury = new Injury { Name = "Sore back", Occurred = s.Today, ReturnDate = s.Today.AddDays(12) };
+            rot.Refresh();
+            var bh = rot.Rows.First(r => r.Player == benchHurt.Player);
+            Assert.True(bh.CanLess);
+            while (bh.Minutes > 0) bh.LessCommand.Execute(null);
+            Assert.False(bh.CanLess);
+            benchHurt.Player.Injury = null;
+            rot.Refresh();
 
             // Reset goes back to the rotation the tab opened with (the hurt man back in), and Suggest fixes it in one press.
             rot.Reset();

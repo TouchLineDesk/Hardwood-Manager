@@ -306,6 +306,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null || InLiveGame || IsBusy) return false;
         var p = SquadRules.InjuredInRotation(Session);
         if (p == null) return false;
+        if (NationActive) DropNation();   // review (run 344): the hold is about the club's rotation, so show the club's
         Navigate("Rotation");
         if (CurrentPage is RotationViewModel rot) rot.Status = $"{p.Name} is out for the next game ({p.OutShort(Session.Today)}) but still in your rotation. Drag a fit player onto his spot, or Suggest rotation.";
         return true;

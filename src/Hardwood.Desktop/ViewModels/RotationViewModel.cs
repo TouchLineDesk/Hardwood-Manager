@@ -64,11 +64,13 @@ public sealed partial class RotationRow : ObservableObject
     /// <summary>Run 344: a player's minutes run 0–48 (the mock-up), in steps of two.</summary>
     public const double MaxMinutes = 48;
     [RelayCommand] private void Less() => Minutes = Math.Max(0, Minutes - 2);
+    /// <summary>Review (run 344): an injured player's minutes can still come down to 0 (the hold asks for that); only + needs him fit.</summary>
+    public bool CanLess => Healthy || Minutes > 0;
 
     partial void OnMinutesChanged(double value)
     {
         OnPropertyChanged(nameof(MinutesText)); OnPropertyChanged(nameof(CardLine)); OnPropertyChanged(nameof(ChipLine)); OnPropertyChanged(nameof(Role));
-        OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(BenchTag)); OnPropertyChanged(nameof(SlotTag));
+        OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(BenchTag)); OnPropertyChanged(nameof(SlotTag)); OnPropertyChanged(nameof(CanLess));
         Owner.Recalc();
     }
     partial void OnIsStarterChanged(bool value) { OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(Role)); OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(SlotTag)); }
@@ -270,15 +272,16 @@ public sealed partial class RotationViewModel : PageViewModel
     public void Move(object from, object to)
     {
         if (ReferenceEquals(from, to)) return;
-        foreach (var x in Starters) x.Picked = false;
         StarterSlot? SlotOf(object o) => o as StarterSlot ?? (o is RotationRow r && r.IsStarter ? Starters.FirstOrDefault(x => x.Row == r) : null);
         var a = SlotOf(from); var b = SlotOf(to);
-        if (a != null && b != null) { a.Picked = true; PickSlot(b); return; }
         var slot = a ?? b;
         var bench = (a == null ? from : to) as RotationRow;
-        if (slot == null || bench == null || bench.IsStarter) return;
-        slot.Picked = true;
-        SwapIn(bench);
+        if (a == null || b == null) { if (slot == null || bench == null || bench.IsStarter) return; }   // review: a drop that does nothing keeps your pick
+        foreach (var x in Starters) x.Picked = false;
+        if (a != null && b != null) { a.Picked = true; PickSlot(b); return; }
+        slot!.Picked = true;
+        SwapIn(bench!);
+        if (slot.Picked) { slot.Picked = false; RebuildDepth(); }   // refused (he's hurt): nothing stays picked
     }
 
     /// <summary>Puts each starter on his spot, the rest on the bench, and orders the minute bars.</summary>
@@ -313,7 +316,7 @@ public sealed partial class RotationViewModel : PageViewModel
                 // Code review (run 73): the five weren't valid (a duplicate pick in the table): undo, say why.
                 _loading = true; picked.Selected = a; slot.Selected = b; _loading = false;
                 RebuildDepth();
-                Status = "Pick five different starters first (Full table), then swap.";
+                Status = "Pick five different starters first, then swap.";
                 return;
             }
             string warn = Status;
@@ -350,7 +353,7 @@ public sealed partial class RotationViewModel : PageViewModel
             if (outRow != null) { outRow.Minutes = minOut; bench.Minutes = minIn; }
             _loading = false;
             RebuildDepth();
-            Status = "Pick five different starters first (Full table), then swap.";
+            Status = "Pick five different starters first, then swap.";
             return;
         }
         string warn = Status;
@@ -423,7 +426,7 @@ public sealed partial class RotationViewModel : PageViewModel
         var hurtIn = Rows.FirstOrDefault(r => !r.Healthy && (r.IsStarter || r.Minutes > 0));
         RotLine = hurtIn != null ? $"{hurtIn.Name} is injured but still in your rotation." : !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready.";
         RotLineBrush = hurtIn != null ? SquadHeaderModel.SoftRed : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
-        if (!_loading && !_display) Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation);
+        if (!_loading && !_display) { Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation); Shell.RefreshHeader(); }   // review: the top bar's "Fix rotation first" follows
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();
         var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
         if (hurtStarters.Count > 0) Status = $"Injured starters: {string.Join(", ", hurtStarters)}. Pick fit players to start, or the engine starts someone else.";
@@ -465,7 +468,7 @@ public sealed partial class RotationViewModel : PageViewModel
         : _loadedMinutes.TryGetValue(r.Player.Id, out var v) && Shown(v) == r.Minutes ? v
         : r.Minutes / MinuteScale;
 
-    private static string ChartKey(DepthChart? c) => c == null ? "" :
+    public static string ChartKey(DepthChart? c) => c == null ? "" :
         string.Join(",", c.Starters) + "|" + string.Join(",", c.MinutesTargets.Where(kv => kv.Value > 0).OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{Math.Round(kv.Value)}"));
 
 }

@@ -373,6 +373,7 @@ public sealed partial class RosterViewModel
         if (!ShowClassYear && Columns.Contains("yr")) Columns = Columns.Where(k => k != "yr").ToList();
         Header = SquadHeaderModel.Build(Shell, "Roster");
         BuildPills();
+        if (Selected != null && !Rows.Contains(Selected)) Selected = null;   // review: never a panel for a row that's gone
         if (Selected != null) SummaryPanel = BuildSummary(Selected);
     }
 }

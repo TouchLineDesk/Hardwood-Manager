@@ -171,6 +171,12 @@ public static class SquadRules
         if (team.DepthChart is not { } chart) return null;
         var next = s.NextMyGame;
         if (next == null) return null;
+        // Review (run 344): with fewer than eight fit players the engine dresses everyone (Lineups.Dressed), so no rotation
+        // could leave the hurt out: nothing to fix, nothing holds.
+        if (team.Roster.Count(p => p.IsAvailable(next.Date)) < 8) return null;
+        // Review (run 344): the chart the Rotation page writes for you on a first look (the assistant's undated pick) isn't a
+        // rotation you set: the engine replaces a hurt starter on the day, as before. Only a chart you changed holds.
+        if (RotationViewModel.ChartKey(chart) == RotationViewModel.ChartKey(RotationViewModel.Suggest(team))) return null;
         return team.Roster
             .Where(p => !p.IsAvailable(next.Date) && (chart.Starters.Contains(p.Id) || chart.MinutesTargets.GetValueOrDefault(p.Id) > 0))
             .OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id))
