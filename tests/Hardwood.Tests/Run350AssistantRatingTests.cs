@@ -31,7 +31,7 @@ public class Run350AssistantRatingTests
         Assert.Equal(0.15, CoachAi.MissChance(15), 6);
         Assert.Equal(0.45, CoachAi.MissChance(5), 6);
         Assert.Equal(0, CoachAi.MissChance(25));
-        Assert.Equal("always reads it right", CoachAi.CoachingWord(19));
+        Assert.Equal("always reads it right", CoachAi.CoachingWord(20)); Assert.Equal("solid, rarely misreads", CoachAi.CoachingWord(19));
         Assert.Equal("solid, sometimes misreads", CoachAi.CoachingWord(14));
     }
 
@@ -41,8 +41,6 @@ public class Run350AssistantRatingTests
         var s = GameSession.NewGame(2026, 5, null);
         Assert.NotNull(s.HumanTeam.Eye);
         Assert.All(s.League.Teams.Where(t => t != s.HumanTeam), t => Assert.Null(t.Eye));
-        // Not saved: the team's JSON never carries it.
-        Assert.DoesNotContain("Eye", System.Text.Json.JsonSerializer.Serialize(s.HumanTeam.Tactic));
         var opp = s.NextMyGame!.Opponent;
         // A computer bench misses nothing, whatever its staff.
         SetCoaching(opp, 1);
@@ -105,15 +103,23 @@ public class Run350AssistantRatingTests
     }
 
     [Fact]
-    public void An_assistant_coachs_card_says_how_he_runs_your_tactics()
+    public void A_reload_gives_the_eye_back_to_your_team_only()
     {
-        var a = new Hardwood.Desktop.ViewModels.StaffRow { Staff = new Staff { FirstName = "Al", LastName = "Hale", Role = StaffRole.AssistantCoach, Coaching = 14 } };
-        Assert.True(a.HasTacticsRead);
-        Assert.Equal("Tactics: solid, sometimes misreads", a.TacticsChip);
-        Assert.Contains("Runs your tactics when you let him: Coaching 14 = solid, sometimes misreads", a.TacticsTip);
-        Assert.Contains("18% of the time", a.TacticsTip);
-        var physio = new Hardwood.Desktop.ViewModels.StaffRow { Staff = new Staff { FirstName = "Bo", LastName = "Lane", Role = StaffRole.Physio } };
-        Assert.False(physio.HasTacticsRead);
+        var path = Path.Combine(Path.GetTempPath(), $"hw-run350-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = GameSession.NewGame(2026, 5, path);
+            s.SaveNow();
+            var back = GameSession.Load(path);
+            Assert.NotNull(back.HumanTeam.Eye);
+            Assert.Equal(s.HumanTeam.Eye, back.HumanTeam.Eye);
+            Assert.All(back.League.Teams.Where(t => t != back.HumanTeam), t => Assert.Null(t.Eye));
+            back.Resign(); back.SaveNow();
+            var gone = GameSession.Load(path);
+            Assert.False(gone.Employed);
+            Assert.All(gone.League.Teams, t => Assert.Null(t.Eye));
+        }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) File.Delete(f); if (File.Exists(path)) File.Delete(path); }
     }
 
     [Fact]
@@ -172,5 +178,22 @@ public class Run350AssistantRatingTests
         // about 0.2 net points per 100 (run 350's file), because the engine's whole range of plans spans about 1 point per
         // 100; 200 games can't resolve that, so it is logged, not asserted (Danny's decision item on plan weight).
         Assert.InRange(d5, AbGames * 8 / 10, AbGames);
+    }
+}
+
+/// <summary>Run 350: the Staff card's chip (a card is built on the UI thread, run 274's lesson).</summary>
+[Collection(SharedUiState.Name)]
+public class Run350StaffChipTests
+{
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void An_assistant_coachs_card_says_how_he_runs_your_tactics()
+    {
+        var a = new Hardwood.Desktop.ViewModels.StaffRow { Staff = new Staff { FirstName = "Al", LastName = "Hale", Role = StaffRole.AssistantCoach, Coaching = 14 } };
+        Assert.True(a.HasTacticsRead);
+        Assert.Equal("Tactics: solid, sometimes misreads", a.TacticsChip);
+        Assert.Contains("Runs your tactics when you let him: Coaching 14 = solid, sometimes misreads", a.TacticsTip);
+        Assert.Contains("18% of the time", a.TacticsTip);
+        var physio = new Hardwood.Desktop.ViewModels.StaffRow { Staff = new Staff { FirstName = "Bo", LastName = "Lane", Role = StaffRole.Physio } };
+        Assert.False(physio.HasTacticsRead);
     }
 }

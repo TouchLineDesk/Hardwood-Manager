@@ -456,7 +456,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     }
 
     /// <summary>
-    /// The assistant's line under the board (K2): when a side of the plan in use is a disadvantage, either why he picked
+    /// The assistant's line under the board (K2; run 350 review: "the best fit", since a weak assistant's own pick can differ): when a side of the plan in use is a disadvantage, either why he picked
     /// it (the fit outweighs it) or what he'd run instead. Empty when neither side is a disadvantage.
     /// </summary>
     public static string BoardNoteFor(MatchupRead read, IReadOnlyCollection<Player> rot, OffensiveSystem system, DefensiveScheme scheme, bool college = false)
@@ -465,9 +465,9 @@ public sealed partial class TacticsViewModel : PageViewModel
         var pickS = CoachAi.BestSystem(rot, read.TheirScheme); var pickD = CoachAi.BestScheme(rot, read.TheirSystem, college);
         var lines = new List<string>();
         if (read.Attack(system) <= -MatchupRead.Notable)
-            lines.Add(system == pickS ? read.WhySystem(system) : $"On offense your assistant would run {Hardwood.Core.Model.Systems.Name(pickS).ToLower()}." + (read.WhySystem(pickS) is { Length: > 0 } w ? " " + w : ""));
+            lines.Add(system == pickS ? read.WhySystem(system) : $"On offense the best fit is {Hardwood.Core.Model.Systems.Name(pickS).ToLower()}." + (read.WhySystem(pickS) is { Length: > 0 } w ? " " + w : ""));
         if (read.Defence(scheme) <= -MatchupRead.Notable)
-            lines.Add(scheme == pickD ? read.WhyScheme(scheme) : $"On defense your assistant would play {Hardwood.Core.Model.Systems.Name(pickD).ToLower()}." + (read.WhyScheme(pickD) is { Length: > 0 } w2 ? " " + w2 : ""));
+            lines.Add(scheme == pickD ? read.WhyScheme(scheme) : $"On defense the best fit is {Hardwood.Core.Model.Systems.Name(pickD).ToLower()}." + (read.WhyScheme(pickD) is { Length: > 0 } w2 ? " " + w2 : ""));
         return lines.Count == 0 ? "" : "Assistant: " + string.Join(" ", lines);
     }
 

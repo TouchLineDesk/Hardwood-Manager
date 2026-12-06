@@ -311,7 +311,9 @@ public sealed partial class GameSession
             };
             foreach (var x in nation.Squad) side.Roster.Add(x.Player);
             side.Tactic = setup.Tactic; // the saved object itself: the pages edit it in place
-            side.Eye = new CoachAi.AssistantEye(AssistantEyeSeed);   // run 350: your assistant plans your nation's games too
+            // Run 350 review: no assistant's eye on the national side yet. Its games are played on other Team objects
+            // (NationalTeam.Side, new ids per event), so misses shown here would not be the ones played; a national team
+            // plans with the full read until the eye is keyed on the nation.
             side.DepthChart = setup.Depth;
             foreach (var c in setup.Captains) side.CaptainIds.Add(c);
             if (fresh) CoachAi.AssistantSetup(side);

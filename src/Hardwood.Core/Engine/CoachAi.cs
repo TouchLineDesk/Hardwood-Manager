@@ -138,7 +138,7 @@ public static class CoachAi
         var miss = Misses(team, opp, on);
         var stoppers = StopperOrder(rot);
         int? stopper = stoppers.Count == 0 ? null : stoppers[miss.Stopper ? Pick(stoppers.Count, miss.StopperPick) : 0].Id;
-        return (sys, sch, stopper, dbl && !miss.Double);
+        return (sys, sch, stopper, dbl ^ miss.Double);   // a missed call: no double on a dominant star, or a double on one who isn't
     }
 
     /// <summary>
@@ -170,7 +170,9 @@ public static class CoachAi
 
     // ---- Run 350 (danny-assistant-decides-dec5, item 1): the assistant's Coaching rating drives his decisions. ----
 
-    /// <summary>Run 350: marks the human's team (club or nation) so its plans are his assistant's. Not saved: the session
+    /// <remarks>Run 350 review: a computer bench that reads your plan (<see cref="TheirStar"/> for its double call) reads the
+    /// plan you will really play, his misses included. That touches only your own games.</remarks>
+    /// <summary>Run 350: marks the human's club team so its plans are his assistant's. Not saved: the session
     /// sets it on the team you coach (<c>GameSession.SyncAssistantEye</c>). <paramref name="Day"/> pins the dice's day for
     /// a projection's copies, which play with no date, so they play the plan the page shows.</summary>
     public sealed record AssistantEye(ulong Seed, DateOnly? Day = null);
@@ -222,7 +224,7 @@ public static class CoachAi
     /// <summary>Run 350: the Staff card's line for an assistant coach: how well he runs your tactics when you let him.</summary>
     public static string CoachingWord(int coaching) => coaching switch
     {
-        >= 18 => "always reads it right",
+        >= 20 => "always reads it right",
         >= 15 => "solid, rarely misreads",
         >= 12 => "solid, sometimes misreads",
         >= 8 => "patchy, often misreads",
