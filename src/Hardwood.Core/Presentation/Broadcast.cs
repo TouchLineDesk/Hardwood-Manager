@@ -111,7 +111,9 @@ public sealed record BroadcastPackage(BroadcastKind Kind, string Name, string Co
             }
             case BroadcastKind.National:
             {
-                var p = Pk(ink, back, ink, back, ink, back);
+                // The clock and the strip carry white text, so a light channel colour is darkened there (review).
+                string dark = Deep(back, 7), edge = Contrast(ink, "#12151C") >= 2 ? ink : back;
+                var p = Pk(edge, back, ink, dark, ink, dark);
                 return ownFloor ? p : Floor(p, back, ink, ink, n.Slot, $"{dress.Marks.Split('|')[0].ToUpperInvariant()} · NATIONAL TV", code, code);
             }
             case BroadcastKind.Holiday:

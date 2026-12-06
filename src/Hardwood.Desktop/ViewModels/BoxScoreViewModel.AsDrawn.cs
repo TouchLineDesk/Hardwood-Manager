@@ -152,6 +152,7 @@ public sealed partial class BoxScoreViewModel
         var s = Shell.Session;
         var human = s?.HumanTeam;
         _mine = human == null ? null : Result.Home.Team == human ? Result.Home : Result.Away.Team == human ? Result.Away : null;
+        if (GameSession.NationalPackage(Result.Home.Team, Result.Away.Team) is { } feed) Look = new BroadcastLook(feed);
         if (s != null && _mine != null)
         {
             var mine = s.MyGames();

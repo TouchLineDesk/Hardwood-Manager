@@ -8,7 +8,7 @@ namespace Hardwood.Core.Season;
 /// Run 356 (queue item 8, part 2; Danny, Dec 5): who shows your game. National: the best games of a Friday, Saturday or Sunday,
 /// opening night, the holidays, the playoffs and the cup; college's ranked games, rivalries with a ranked side, and events.
 /// Everything else is on the home club's regional channel (a campus game: its conference's). It reads the season's schedule and
-/// results before the day, so a game's channel doesn't change once it has been played. No random numbers; nothing is saved.
+/// the results before the day, plus the clubs' fan bases (so a close call can change when the summer moves those). No random numbers; nothing is saved.
 /// </summary>
 public sealed partial class GameSession
 {
@@ -68,6 +68,14 @@ public sealed partial class GameSession
         return PackageFor(n, dress, home);
     }
 
+    /// <summary>The look of a played national-team game (review: its box score wore HSN's after a night on the event's feed), or null.</summary>
+    public static BroadcastPackage? NationalPackage(Team home, Team away)
+    {
+        if (home.Division != "FIBA" || away.Division != "FIBA") return null;
+        var o = Broadcasters.Current.National("international")[0];
+        return BroadcastPackage.For(new(BroadcastKind.Event, o, "FIBA", o.Code), College.ArenaDress.ForPro(home, away, "FIBA", cup: "FIBA"), home);
+    }
+
     private static BroadcastNight Regional(Team home)
     {
         var o = Broadcasters.Current.RegionalOf(home);
@@ -113,7 +121,7 @@ public sealed partial class GameSession
             return new(BroadcastKind.Event, o, $"{p.Name} · {stage}".ToUpperInvariant(), o.Code.ToUpperInvariant(), stage.ToUpperInvariant(), Title: p.Name.ToUpperInvariant());
         }
         bool usa = UsaPyramid.IsPyramid(p.Key);
-        string key = usa ? "usa" : p.Country;
+        string key = usa ? "usa" : p.Country.Length > 0 ? p.Country : p.Short;   // a league across borders (the ABA League) goes by its own name
         if (stage != CompetitionSeason.RegularSeason)
         {
             (int, int, int)? score = null;

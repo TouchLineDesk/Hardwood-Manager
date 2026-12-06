@@ -2,7 +2,7 @@
  "about": [
   "Who shows which game, and each channel's look. Every channel here is made up.",
   "Your own copy: Settings > Graphics > Write team list puts this file in your logo folder. Edit it there; the game reads that copy when it starts or when you press Rescan.",
-  "leagues: the national channels. 'top' is the NBA, 'usa' the leagues below it, then 'college', 'continental', 'international', a country, or 'default'. The first channel is the lead: holidays, opening night, the cup and the finals.",
+  "leagues: the national channels. 'top' is the NBA, 'usa' the leagues below it, then 'college', 'continental', 'international', a country (or a cross-border league's short name), or 'default'. The first channel is the lead: holidays, opening night, the cup and the finals.",
   "shows: the nights a channel owns (Fri, Sat, Sun) and the show's name on the score bug.",
   "regional: a club's own channel, by full club name or by city. conferences: a college conference's channel, by its short name.",
   "{city}, {team}, {abbr}, {country}, {land} and {conf} are filled in. A logo file named after the channel's name or code replaces its letters."
@@ -151,7 +151,7 @@
   "Germany": [
    {
     "name": "Korbleger Live",
-    "code": "KBL",
+    "code": "KOLE",
     "back": "#26282E",
     "ink": "#FFD257",
     "shows": {

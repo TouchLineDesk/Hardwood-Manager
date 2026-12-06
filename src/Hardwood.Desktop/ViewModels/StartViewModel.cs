@@ -217,6 +217,8 @@ public sealed partial class StartViewModel : ViewModelBase
         try
         {
             if (Hardwood.Core.Persistence.SaveBackups.IsBackup(SavePath)) { Status = "That name is kept for a career's backups (.bak1, .bak2): choose another save file name."; return; }
+            // Run 356: the last career's pooled connection kept its file open, so a new career under the same name couldn't start.
+            using (var old = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={SavePath}")) Microsoft.Data.Sqlite.SqliteConnection.ClearPool(old);
             if (File.Exists(SavePath)) File.Delete(SavePath);
             Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";

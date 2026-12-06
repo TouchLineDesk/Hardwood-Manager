@@ -29,6 +29,9 @@ public class Run356BroadcastTests
         var b = Broadcasters.Shipped;
         Assert.Equal("HSN", b.National("top")[0].Code);
         Assert.Equal("Estonia Hoops TV", b.National("Estonia")[0].Name);
+        Assert.Equal("ABA TV", b.National("ABA")[0].Code);
+        var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026, 2026);
+        Assert.DoesNotContain(b.All, o => world.Competitions.Any(c => c.Profile.Short == o.Code));   // a channel never borrows a league's logo file
         Assert.Equal(b.All.Count(), b.All.Select(o => o.Code).Distinct().Count());
         // Nothing real ships.
         string[] real = { "ESPN", "NBC", "CBS", "FOX", "ABC", "TNT", "NESN", "YES", "MSG", "Bally", "FanDuel", "SportsNet", "Peacock", "DAZN", "Movistar", "Altitude", "Marquee", "Monumental", "Spectrum" };
@@ -66,12 +69,13 @@ public class Run356BroadcastTests
             {
                 new BroadcastNight(BroadcastKind.Regional, Broadcasters.Shipped.RegionalOf(t), "S", "T"),
                 new BroadcastNight(BroadcastKind.National, top, "S", "T"),
+                new BroadcastNight(BroadcastKind.National, top with { Back = "#FFFFFF", Ink = "#102040" }, "S", "T"),   // a player's own light channel
                 new BroadcastNight(BroadcastKind.Holiday, top, "S", "T", Holiday: HolidayLook.On(new DateOnly(2026, 12, 25))),
                 new BroadcastNight(BroadcastKind.Event, top, "S", "T"),
             })
             {
                 var p = BroadcastPackage.For(night, ArenaDress.ForPro(t, t, "NBA"), t);
-                foreach (var (ink, back) in new[] { (p.NetInk, p.NetBack), (p.BugTopInk, p.BugTop), (p.Accent, p.ClockBack), ("#E8EBF0", p.TickBack) }.Concat(p.DressesFloor ? new[] { (p.ApronInk, p.Apron) } : Array.Empty<(string, string)>()))
+                foreach (var (ink, back) in new[] { (p.NetInk, p.NetBack), (p.BugTopInk, p.BugTop), (p.Accent, p.ClockBack), ("#E8EBF0", p.TickBack), ("#E8EBF0", p.ClockBack) }.Concat(p.DressesFloor ? new[] { (p.ApronInk, p.Apron) } : Array.Empty<(string, string)>()))
                     Assert.True(BroadcastPackage.Contrast(ink, back) >= 4.5, $"{t.FullName} {night.Kind}: {ink} on {back}");
                 n++;
             }

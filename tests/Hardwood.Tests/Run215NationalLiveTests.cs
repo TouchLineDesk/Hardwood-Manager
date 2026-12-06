@@ -53,6 +53,9 @@ public class Run215NationalLiveTests
             Assert.Equal(job.Code, live.Us.Abbreviation);
             Assert.Equal(CourtMarkings.Fiba, live.Markings);
             Assert.Contains("FIBA", live.FloorDress.LeftBaseline);
+            // Run 356: the event's own feed, live and on the box score after it.
+            Assert.Equal("WHF", live.Look.Code);
+            Assert.Equal((live.Look.Code, live.Look.Package.BugTop), GameSession.NationalPackage(live.HomeTeam, live.AwayTeam) is { } after ? (after.Code, after.BugTop) : default);
             Assert.All(live.OurPlayers, r => Assert.Contains(r.Player, live.Us.Roster));
             foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
             {

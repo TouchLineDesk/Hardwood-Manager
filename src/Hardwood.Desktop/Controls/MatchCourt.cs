@@ -28,7 +28,6 @@ public sealed class MatchCourt : Control
     /// <summary>Room kept clear at the top (the score bar) and bottom (the commentary bar), in pixels.</summary>
     public static readonly StyledProperty<Thickness> ReserveProperty = AvaloniaProperty.Register<MatchCourt, Thickness>(nameof(Reserve), new Thickness(44, 124, 44, 66));
 
-    /// <summary>Run 355: the network's corner bug on the floor ("HSN"), or "" for none.</summary>
 
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
@@ -129,6 +128,7 @@ public sealed class MatchCourt : Control
             string netStamp = "";
             (_netLogo, netStamp) = dress.Broadcast is { } net ? CourtLogos.Named(NetworkMark.Names(net)) : (null, "");
             _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}|{netStamp}";
+            _broadcastKey = dress.Broadcast?.ToString() ?? "";
         }
         string key = StaticKey(dress, scaling);
         if (_staticSize != size || _staticKey != key) BuildStatic(size, s, o, dress, scaling, key);
@@ -183,12 +183,12 @@ public sealed class MatchCourt : Control
         Hardwood.Desktop.Graphics.LogoPackService.Changed += OnLogosChanged;
     }
     private Avalonia.Media.Imaging.Bitmap? _logo;
-    private string _logoStamp = "";
+    private string _logoStamp = "", _broadcastKey = "";
     /// <summary>True when the floor drew the school's own logo file (tests read it).</summary>
     public bool HasLogo => _logo != null;
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{d.Broadcast}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{_broadcastKey}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>

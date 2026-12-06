@@ -54,6 +54,7 @@ public class Run352BoxScoreTests
             start.SeedText = "2026";
             start.SelectedTeam = start.Teams.First(t => t.Team.Abbreviation == "BOS");
             start.NewGame();
+            Assert.True(vm.Session != null, start.Status);
             var s = vm.Session!;
             vm.LiveGames = false;
             while (!s.MyGames().Any(g => g.Played && g.Result != null) && s.Today < new DateOnly(2026, 12, 1)) s.AdvanceDay();
