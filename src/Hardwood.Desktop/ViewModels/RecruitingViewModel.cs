@@ -230,7 +230,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             ? new List<RecruitCrest> { new(at, at == me ? SquadHeaderModel.Gold : Brushes.Transparent, $"Committed to {at.FullName}") }
             : st.TopThree.Select((t, i) => new RecruitCrest(t, t == me ? SquadHeaderModel.Gold : Brushes.Transparent, $"{i + 1}. {t.FullName}{(t == me ? " (you)" : "")}")).ToList();
         string tip = $"{p.Name}: your interest {interest:0} of 100"
-            + (moved is { } m ? $" ({(m >= 0 ? "+" : "−")}{Math.Abs(m):0} since Monday)" : ours ? " (the move since Monday shows from next Monday after a load)" : "")
+            + (moved is { } m ? $" ({(m >= 0 ? "+" : "−")}{Math.Abs(m):0} since Monday)" : ours ? " (the move since Monday shows from the next full week after a load)" : "")
             + $". No. {r.Rank} in the Class of {r.ClassOf}. Top three schools by appeal today.";
         return new RecruitBoardRow(p, Initials(p.Name), p.PrimaryPosition.ToString(), CollegeCards.On(r.Stars), CollegeCards.Off(r.Stars), CollegeCards.StarEdge(r.Stars),
             interest, InterestBar(interest), delta, moved > 0 ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftRed, $"No. {r.Rank}",
@@ -246,8 +246,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
             return to == me.Id ? (signed ? "SIGNED WITH YOU" : "COMMITTED TO YOU", ChipGreenBg, SquadHeaderModel.SoftGreen)
                 : ($"{(signed ? "SIGNED" : "TO")} {c.Program(to)?.City.ToUpperInvariant()}", ChipRedBg, SquadHeaderModel.SoftRed);
         }
-        if (st.Considered == 0 && st.CanPick) return ("NOBODY CAN TAKE HIM", ChipGreyBg, Grey);
         bool offered = r.CourtedBy == me.Id && r.Offered;
+        if (offered && !st.CanPick) return ("OFFERED · NO PLACE LEFT", ChipAmberBg, SquadHeaderModel.SoftAmber);   // review: your class filled after the offer
         if (!offered)
             return board.Open[me.Id] <= 0 ? ("NO OFFER · NO PLACE LEFT", ChipAmberBg, SquadHeaderModel.SoftAmber)
                 : ($"NO OFFER · COULD BE {RecruitingText.Ordinal(st.Place).ToUpperInvariant()}", ChipAmberBg, SquadHeaderModel.SoftAmber);
@@ -315,6 +315,11 @@ public sealed partial class RecruitingViewModel : PageViewModel
         }
         var st = c.Standing(me, mine.p, mine.r, board, ranks);
         string when = mine.by is { } by ? $"may decide by {by:MMM d}" : "likely waits for signing day";
+        if (mine.r.Offered && !st.CanPick)
+        {
+            Headline = $"{mine.p.Name} {when}: your class is full, so he can't commit to you.";
+            HeadlineBrush = SquadHeaderModel.SoftAmber; return;
+        }
         if (mine.r.Offered && st.Place == 1)
         {
             Headline = $"{mine.p.Name} leans your way: {(mine.by is { } b ? $"hold him to {b:MMM d}" : "hold him to signing day")}.";
@@ -371,7 +376,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             CurPlaceBrush = o.MyPlace == 1 ? SquadHeaderModel.SoftGreen : o.MyPlace <= CollegeWorld.TopSchools ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
             CurStandBorder = o.MyPlace == 1 ? StandGreen : o.MyPlace <= CollegeWorld.TopSchools ? StandAmber : StandRed;
             double interest = CollegeWorld.InterestIn(r, me);
-            CurChance = open <= 0 && !offered ? $"No scholarship left in his class: no offer can put you on his list. At today's appeal you'd be {RecruitingText.Pct(o.Mine.Chance)}."
+            CurChance = open <= 0 ? $"No scholarship left in his class: {(offered ? "he holds your offer but can't commit to you" : "no offer can put you on his list")}. At today's appeal you'd be {RecruitingText.Pct(o.Mine.Chance)}."
                 : !offered ? $"No offer, no commitment: offer him to be on his list. With one you'd be {RecruitingText.Pct(o.Mine.Chance)} today."
                 : $"He'd pick you about {RecruitingText.Pct(o.Mine.Chance)} of the time if he chose today ({o.Considered} schools can take him). Your interest: {interest:0} of 100 (each point is worth {CollegeWorld.WeightOf(r):0.##} with a {r.Stars}-star).";
         }
@@ -441,6 +446,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
         string? closed = Closed(c, p, r, today);
         double pitch = CollegeWorld.PitchFactor(p, r) is var pf && ours ? pf : 1;
         double scale = CollegeWorld.ContactScale(r);
+        double have = CollegeWorld.InterestIn(r, me);
+        double Capped(double g) => Math.Min(100, have + g) - have;   // review: the core's Gain caps at 100
         int calls = ours ? r.Calls : 0;
         int outNow = c.OffersOut(me, r.ClassOf), limit = c.OfferLimit(me, r.ClassOf);
         var acts = new List<RecruitActionButton>
@@ -451,11 +458,11 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 offered ? "He has your offer" : closed ?? (limit == 0 ? "No scholarships left in his class" : outNow >= limit ? "No offers left" : null),
                 hours, () => Session.OfferProspect(p), "Offer"),
             Act("Call him", "Called this week ✓", ours && r.CalledWeek == CollegeWorld.MondayOf(today), CollegeWorld.CallHours,
-                $"{Gain(5 / (1 + calls * 0.25) * scale * pitch)} · less each call", " · once a week",
+                $"{Gain(Capped(5 / (1 + calls * 0.25) * scale * pitch))} · less each call", " · once a week",
                 ours && r.CalledWeek == CollegeWorld.MondayOf(today) ? "Once a week" : closed, hours, () => Session.CallProspect(p), "Call"),
-            Act("Home visit", "Home visit done ✓", ours && r.HomeVisit, CollegeWorld.HomeVisitHours, Gain(12 * scale * pitch), " · once",
+            Act("Home visit", "Home visit done ✓", ours && r.HomeVisit, CollegeWorld.HomeVisitHours, Gain(Capped(12 * scale * pitch)), " · once",
                 ours && r.HomeVisit ? "Done this season" : closed, hours, () => Session.HomeVisitProspect(p), "Home visit"),
-            Act("Official visit", "Official visit done ✓", ours && r.OfficialVisit, CollegeWorld.OfficialVisitHours, Gain(18 * scale * pitch), " · once, from Sep 1",
+            Act("Official visit", "Official visit done ✓", ours && r.OfficialVisit, CollegeWorld.OfficialVisitHours, Gain(Capped(18 * scale * pitch)), " · once, from Sep 1",
                 ours && r.OfficialVisit ? "Done" : closed ?? (today < CollegeWorld.CommitmentsOpen(r.ClassOf) ? $"Opens {CollegeWorld.CommitmentsOpen(r.ClassOf):MMM d}" : null),
                 hours, () => Session.OfficialVisitProspect(p), "Official visit"),
             Act("Scout him", "Scouted ✓", scouted, CollegeWorld.ScoutHours, "Learn what he cares about", "",

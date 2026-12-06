@@ -15,16 +15,17 @@ public sealed record BoardStanding(int Place, int Considered, bool CanPick, IRea
 public sealed partial class CollegeWorld
 {
     /// <summary>Your interest with each prospect you court, as it stood after Monday's step (the fade and the assistant's
-    /// spending), for the board's change arrows. Not saved: after a load the arrows wait for the next Monday.</summary>
+    /// spending), for the board's change arrows. Not saved: after a load the arrows wait for the next week.</summary>
     private readonly Dictionary<int, double> _mondayInterest = new();
     private DateOnly? _mondayInterestWeek;
 
-    /// <summary>Note this week's starting interest (called by <see cref="NewTrailWeek"/>, after the fade).</summary>
-    internal void NoteMondayInterest(Team t, DateOnly today)
+    /// <summary>Note the interest a new week starts from (run 345 review: at the end of Sunday, so Monday's own calls and
+    /// the Monday step's fade count as this week's moves).</summary>
+    internal void NoteMondayInterest(Team t, DateOnly monday)
     {
         _mondayInterest.Clear();
         foreach (var (id, r) in Recruits) if (r.CourtedBy == t.Id) _mondayInterest[id] = r.Interest;
-        _mondayInterestWeek = MondayOf(today);
+        _mondayInterestWeek = MondayOf(monday);
     }
 
     /// <summary>How far your interest with him has moved since Monday, or null when this week's start wasn't seen

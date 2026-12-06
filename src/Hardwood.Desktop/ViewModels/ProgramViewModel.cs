@@ -149,7 +149,7 @@ public sealed partial class ProgramViewModel : PageViewModel
             Chain("March runs count most.", ("Win games", true), ("AD approval", false), ("Prestige (slowly)", false), ("Recruit appeal", false), ("Better classes", false)),
             Chain("Gift: $0.4M + up to $2.6M by prestige, ×0.5 to ×1.5 by mood.", ("Win + beat rivals", true), ("Boosters' mood", false), ("Summer gift", false), ("Booster fund", false), ("Build facilities", true)),
             Chain("", ("Arena level", false), ($"+{ProgramBuilding.ArenaAppeal:0} recruit appeal a level", false)),
-            Chain("", ("Practice gym level", false), ($"Players grow faster (+{ProgramBuilding.GymEdge:0} training edge a level)", false)),
+            Chain("", ("Practice gym level", false), ($"Players grow faster (+{ProgramBuilding.GymEdge:0} training edge a level)", false), ($"+{ProgramBuilding.GymAppeal:0} recruit appeal a level", false)),
             Chain("A player not flagged at midterm can't fail.", ($"Study hall ({Academics.StudyHallHours} recruiting hour/week)", true), ($"GPA +{Academics.StudyHallLift:0.0}", false), ("Stays eligible", false)),
         };
 
@@ -203,7 +203,7 @@ public sealed partial class ProgramViewModel : PageViewModel
             bool pending = books.Pending == k;
             list.Add(Facility($"{ProgramBuilding.Name(k)} · level {f.Level} of 5" + (pending ? " (+1 being built)" : ""),
                 k == FacilityKind.Arena ? $"Recruiting appeal: +{ProgramBuilding.ArenaAppeal:0} for each level built past where you started."
-                    : $"Player growth: +{ProgramBuilding.GymEdge:0} training edge for each level built.",
+                    : $"Player growth: +{ProgramBuilding.GymEdge:0} training edge, and recruiting appeal +{ProgramBuilding.GymAppeal:0}, for each level built.",
                 f.Level, 5, f.Level >= 5, ProgramBuilding.Cost(k, f.Level), now, why, () => s.BuildProgramFacility(k)));
         }
         list.Add(Facility($"Academic support center · level {books.AcademicCenter} of {Academics.MaxCenter}",

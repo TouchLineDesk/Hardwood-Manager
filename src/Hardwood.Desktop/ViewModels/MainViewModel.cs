@@ -188,7 +188,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// H15b (run 93): Squad and Offseason too: out of work Squad's talks only answered "He isn't one of your players" and
     /// Offseason showed three blank tabs under "You aren't coaching a club".
     /// </summary>
-    public static readonly IReadOnlySet<string> ClosedOutOfWork = new HashSet<string> { "Transactions", "Rotation", "Tactics", "Staff & Training", "Squad", "Offseason" };
+    public static readonly IReadOnlySet<string> ClosedOutOfWork = new HashSet<string> { "Transactions", "Rotation", "Tactics", "Staff & Training", "Squad", "Offseason", "Recruiting", "Program" };
 
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
@@ -214,7 +214,9 @@ public sealed partial class MainViewModel : ViewModelBase
         page.Refresh();
         _back.Clear();
         CurrentPage = page;
-        foreach (var n in Nav) n.IsActive = n.Name == NavGroup(name);
+        // Run 345: a college coach's Board page lights its sidebar entry, Program.
+        string group = name == "Board" && Session is { Employed: true, InCollege: true } ? "Program" : NavGroup(name);
+        foreach (var n in Nav) n.IsActive = n.Name == group;
         Guide.OnPage(name);
     }
 

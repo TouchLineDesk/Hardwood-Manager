@@ -9,7 +9,7 @@ public sealed partial class GameSession
     /// <summary>You coach a program in the recruiting model, so you recruit high-schoolers yourself.</summary>
     public bool TrailOpen => Employed && InCollege && World.College is { Recruiting: true };
 
-    public int TrailHoursLeft => TrailWorld is { } c ? c.HoursLeft(Today) : 0;
+    public int TrailHoursLeft => TrailWorld is { } c ? c.HoursShown(Today) : 0;   // run 345 review: read-only
 
     /// <summary>The college world, with your program marked as the coached one (the mark isn't saved; it decides who can take whom).</summary>
     public CollegeWorld? TrailWorld
