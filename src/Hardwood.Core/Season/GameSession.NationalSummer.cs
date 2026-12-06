@@ -157,6 +157,7 @@ public sealed partial class GameSession
     public GameSimulator.LiveGame? BeginTournamentGame()
     {
         _liveTournament = null; _liveNational = null;
+        LeaveLiveGame();
         if (NationalJobState.SummerHeldOn == null || Offseason is not { Phase: OffseasonPhase.Complete }) return null;
         if (MyTournamentNext is not { Next: { } f, NextHome: { } home, NextAway: { } away } p) return null;
         if (f.Day > Today) Today = f.Day;
@@ -166,7 +167,7 @@ public sealed partial class GameSession
             p = p2; f = f2; home = h2; away = a2;
         }
         _liveTournament = p; _liveNational = f;
-        return _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f));
+        return _inPlay = _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f));
     }
 
     /// <summary>N3b: the live tournament game is over: keep it as one of your coached games and save.</summary>

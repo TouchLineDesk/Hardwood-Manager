@@ -92,7 +92,7 @@ public static class TacticsGuide
             "In a game plan he puts your best on-ball defender on their go-to scorer, and doubles him only when he's a star (ability 150+) at least 22 better than anyone else they play.",
         };
         if (college) assistant.Add($"He leans to man-to-man, as most programs do, and turns the full-court press on only when your rotation suits it {StarWords(CoachAi.PressFitToPress)} (off otherwise).");
-        assistant.Add("\"Assistant plans every game\" lets him set the system, scheme and star matchup before each game; \"Halftime read\" lets him switch to the counter at half in games you don't watch.");
+        assistant.Add("\"Assistant plans every game\" lets him set the system, scheme and star matchup before each game; \"Halftime read\" lets him switch to the counter at half. Watching live you can undo it, and a system or scheme you changed yourself stands.");
         sections.Add(new TacticsGuideSection("What your assistant does", assistant));
 
         // The late-game preset: GameSimulator.SetTactics.

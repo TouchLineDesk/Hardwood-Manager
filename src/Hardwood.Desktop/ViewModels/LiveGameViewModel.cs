@@ -475,7 +475,6 @@ public sealed partial class LiveGameViewModel : PageViewModel
                     $"They run {N(Them.Tactic.System)} and {D(Them.Tactic.Scheme)}. " + (already ? "You're in the counter." : $"Counter: {N(cs)} and {D(cd)}."),
                     already ? "good" : "warn"));
         }
-        UpdateRead();
         if (final)
             foreach (var h in Hardwood.Core.Engine.GameHighlights.For(r, final: true, max: 3))
                 chips.Add(new(h.Title, h.Value, h.Detail, h.Tone));
@@ -501,6 +500,11 @@ public sealed partial class LiveGameViewModel : PageViewModel
             DeskShown = true;
         }
         else { HalftimeReel = null; DeskShown = false; }
+        // K65 (run 354): the assistant's read goes on as it does on Continue (after the desk, which talks about the first
+        // half's plans); Undo takes it off. With a plan you changed yourself, or the read off in Tactics, it's only offered.
+        if (halftime) _live.TakeHalftimeRead(Us);
+        SyncRead();
+        UpdateRead();
         _breakCardUp = true;
         Drawer = -1;
         ShowBreak = true;
@@ -513,8 +517,10 @@ public sealed partial class LiveGameViewModel : PageViewModel
     // D75 A (run 69): the halftime read as a suggestion on the halftime card, applied with one click.
     /// <summary>The counter the assistant suggests at this halftime, or null (not halftime, or you're already in it).</summary>
     public (OffensiveSystem System, DefensiveScheme Scheme)? ReadSuggestion { get; private set; }
-    /// <summary>Your own system and scheme before you applied the read: put back when the game ends (second half only).</summary>
+    /// <summary>Your own system and scheme under the read (the engine keeps them): put back when the game ends.</summary>
     private (OffensiveSystem System, DefensiveScheme Scheme)? _beforeRead;
+    /// <summary>You pressed Apply yourself (else the assistant switched for you, K65).</summary>
+    private bool _readByYou;
     [ObservableProperty] private bool _hasReadSuggestion;
     [ObservableProperty] private bool _readApplied;
     [ObservableProperty] private string _readTitle = "";
@@ -543,8 +549,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
             ReadTitle = "Assistant's read: applied";
             ReadWords = new[]
             {
-                new TacticWord("OFFENCE", R(a.System), $"You switched to {N(a.System)} against their {D(t.Scheme)}.", ink),
-                new TacticWord("DEFENCE", R(a.Scheme), $"You switched to {D(a.Scheme)} against their {N(t.System)}.", ink),
+                new TacticWord("OFFENCE", R(a.System), $"{(_readByYou ? "You" : "Your assistant")} switched to {N(a.System)} against their {D(t.Scheme)}.", ink),
+                new TacticWord("DEFENCE", R(a.Scheme), $"{(_readByYou ? "You" : "Your assistant")} switched to {D(a.Scheme)} against their {N(t.System)}.", ink),
             };
             ReadNote = _beforeRead is { } b ? $"Second half only · then {R(b.System)} · {R(b.Scheme)}" : "Second half only";
             ReadNoteTip = _beforeRead is { } b2
@@ -558,10 +564,9 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (cd != Us.Tactic.Scheme) words.Add(new TacticWord("DEFENCE", $"{R(Us.Tactic.Scheme)} → {R(cd)}", $"Our players suit {D(cd)} against their {N(t.System)}.", ink));
         ReadWords = words;
         ReadTitle = "Assistant's halftime read";
-        bool auto = Us.Tactic.HalftimeAdjust && !Us.Tactic.Auto;
-        ReadNote = auto ? "Second half only · applied on Continue" : "Second half only";
-        ReadNoteTip = auto
-            ? "On Continue this is applied for you (Tactics: halftime read on). Watching live, it's your call. Second half only."
+        ReadNote = "Second half only";
+        ReadNoteTip = Us.Tactic.HalftimeAdjust && !Us.Tactic.Auto
+            ? "You set this plan during the game, so the switch is your call. Second half only."
             : "Second half only: your Tactics page keeps your own plan.";
     }
 
@@ -572,14 +577,24 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void ApplyRead()
     {
         if (ReadSuggestion is not { } s || ReadApplied) return;
-        _beforeRead = (Us.Tactic.System, Us.Tactic.Scheme);
-        Us.Tactic.System = s.System; Us.Tactic.Scheme = s.Scheme;
-        _applied = s;
-        ReadApplied = true;
-        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
-        UpdateRead();
+        _readByYou = true;
+        _live.ApplyRead(Us, s.System, s.Scheme);
+        SyncRead();
         // The chip strip's read is the same; no need to rebuild it.
         Status = $"Second half: OFFENCE {R(s.System)} · DEFENCE {R(s.Scheme)}. Press Play to go on.";
+    }
+
+    /// <summary>K65 (run 354): the card and the live controls follow the read the engine has in force (put on by you, by the
+    /// halftime card, or as the second half opened with no card shown).</summary>
+    private void SyncRead()
+    {
+        var on = _live.ReadInForce(Us);
+        if (on?.Read == _applied && on != null == ReadApplied) return;
+        _beforeRead = on?.Own; _applied = on?.Read;
+        ReadApplied = on != null;
+        if (on == null) _readByYou = false;
+        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
+        UpdateRead();
     }
 
     /// <summary>Take the read back off and return to your own plan.</summary>
@@ -597,12 +612,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     /// </summary>
     public void RestoreRead()
     {
-        if (!ReadApplied || _beforeRead is not { } b || _applied is not { } a) return;
-        if (Us.Tactic.System == a.System) Us.Tactic.System = b.System;
-        if (Us.Tactic.Scheme == a.Scheme) Us.Tactic.Scheme = b.Scheme;
-        ReadApplied = false; _beforeRead = null; _applied = null;
-        OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
-        UpdateRead();
+        _live.EndRead(Us);
+        SyncRead();
     }
     /// <summary>H121 (run 228): the scoreboard's period line says what its numbers are: "By quarter: SAS 28 31 · SEA 25 30"
     /// ("By half" in college; overtime periods follow the last one). It was two bare rows of numbers.</summary>

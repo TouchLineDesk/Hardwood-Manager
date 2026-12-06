@@ -38,8 +38,10 @@
         </StackPanel>
         <Button x:Name="StopsButton" Content="{Binding StopText}" Command="{Binding ToggleStopsCommand}" Background="{Binding StopBg}" Foreground="{Binding StopFg}" BorderBrush="{Binding StopEdge}" BorderThickness="1"
                 MinHeight="30" FontSize="12" FontWeight="Bold" Margin="0,0,14,6" VerticalAlignment="Center" ToolTip.Tip="Pause the live game at the end of each period"/>
-        <Button x:Name="ShowButton" Classes="gold" Content="Watch the pre-game show" Command="{Binding WatchShowCommand}" IsVisible="{Binding ShowLink}" Margin="0,0,0,6" VerticalAlignment="Center" ToolTip.Tip="The HSN desk first, then tip-off"/>
-        <TextBlock Text="The pre-game show plays first" IsVisible="{Binding ShowFirst}" Foreground="#E2C172" FontSize="12" FontWeight="Bold" Margin="0,0,0,6" VerticalAlignment="Center"/>
+        <Button x:Name="ShowButton" Classes="gold" Content="Watch the pre-game show" Command="{Binding WatchShowCommand}" IsVisible="{Binding ShowLink}" Margin="0,0,14,6" VerticalAlignment="Center" ToolTip.Tip="The HSN desk first, then tip-off"/>
+        <TextBlock Text="The pre-game show plays first" IsVisible="{Binding ShowFirst}" Foreground="#E2C172" FontSize="12" FontWeight="Bold" Margin="0,0,14,6" VerticalAlignment="Center"/>
+        <TextBlock x:Name="NeverCosts" Text="Watching never costs you" Foreground="#9AA3B2" FontSize="12" Margin="0,0,0,6" VerticalAlignment="Center" TextWrapping="Wrap"
+                   ToolTip.Tip="Watch without touching anything and it's the same game as Simulate, the assistant's halftime read included. What you change yourself counts, for better or worse."/>
       </WrapPanel>
     </Border>
 

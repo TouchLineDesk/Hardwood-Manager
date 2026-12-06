@@ -490,6 +490,7 @@ public sealed partial class GameSession
         var played = new List<GameResult>();
         GameSimulator.LiveGame? live = null;
         _liveSeries = null; _liveScheduled = null; _liveWorld = null; _liveCup = null;
+        LeaveLiveGame();
         if (Phase == SessionPhase.Offseason) return (null, played);
         if (Phase == SessionPhase.Preseason && Today >= OpeningNight) Phase = SessionPhase.RegularSeason;
         // K35 (run 193 review): a Monday's new poll is out before our game tips off, so the live game shows the ranks it is stamped with.
@@ -531,14 +532,23 @@ public sealed partial class GameSession
                 live = _sim.StartLive(home, away, League.Rules, _rng.NextULong(), Today);
             }
         }
-        return (live ?? national, played);
+        _inPlay = live ?? national;
+        return (_inPlay, played);
     }
+
+    /// <summary>K65 (run 354): the game being watched. Its halftime read sits in the club's tactic while it plays, so a save
+    /// made mid-game writes the coach's own plan, and a game that is over or left behind gives the plan back.</summary>
+    private GameSimulator.LiveGame? _inPlay;
+    private void LeaveLiveGame() { _inPlay?.EndReads(); _inPlay = null; }
 
     private string _stageBefore = "";
 
     /// <summary>Record the finished live game and close the day.</summary>
     public List<GameResult> FinishLiveDay(GameSimulator.LiveGame? live, List<GameResult> played)
     {
+        if (live != null && !live.Complete) live.Finish();
+        live?.EndReads();
+        LeaveLiveGame();
         // N3b (run 327): a summer tournament game played live is the summer's step, not a season day.
         if (live != null && FinishTournamentGame(live)) return played;
         if (live != null)
@@ -2019,7 +2029,8 @@ public sealed partial class GameSession
         // rotation is logged and never stops the save.
         SaveBackups.Rotate(Save.Path, Today);
         // P1 (run 256): the five stores as one transaction, so a crash mid-save leaves the previous save whole.
-        Save.SaveAll(this, Stats.Values, Phase == SessionPhase.Offseason ? Offseason?.Prospects : null, World.Players, clubs, World.College?.Players);
+        void Write() => Save.SaveAll(this, Stats.Values, Phase == SessionPhase.Offseason ? Offseason?.Prospects : null, World.Players, clubs, World.College?.Players);
+        if (_inPlay != null) _inPlay.WithOwnPlans(Write); else Write();
         RestartStreamsFromSave(); // K30 (run 178); only after the commit
         Saved?.Invoke();
     }

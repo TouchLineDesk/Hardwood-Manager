@@ -104,6 +104,7 @@ public class Run69HalftimeReadTests
             void Settle() { for (int i = 0; i < 3; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); } }
             void Snap(string name) { if (dir != null) { Settle(); using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, name)); } }
             s.HumanTeam.Tactic.Auto = false;
+            s.HumanTeam.Tactic.HalftimeAdjust = false;   // K65 (run 354): with it on, the card comes up with the read applied
             while (!s.HumanPlaysToday) s.AdvanceDay();
             vm.AfterTick();
             var (live, others) = s.BeginLiveDay();
