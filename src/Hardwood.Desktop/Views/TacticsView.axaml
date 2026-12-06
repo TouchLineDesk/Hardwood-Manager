@@ -60,22 +60,25 @@
             </StackPanel>
           </Border>
       </StackPanel>
-      <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,4,0,0">
-        <StackPanel x:Name="FitBars" Orientation="Horizontal" Spacing="18" Margin="0,2,12,2">
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation's talent suits the offensive system, against an average rotation (50 = average; Balanced is the baseline). It doesn't look at the opponent: GAME PLAN does.">
-            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="OFFENCE FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding OffenceFitText}" FontSize="11" FontWeight="Bold"/></Grid>
-            <ProgressBar Value="{Binding OffenceFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
-          </StackPanel>
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="How well your rotation's talent suits the defensive scheme, against an average rotation (50 = average; man-to-man is the baseline). It doesn't look at the opponent: GAME PLAN does.">
-            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="DEFENCE FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding DefenceFitText}" FontSize="11" FontWeight="Bold"/></Grid>
-            <ProgressBar Value="{Binding DefenceFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
-          </StackPanel>
-          <StackPanel Spacing="2" Width="118" ToolTip.Tip="{Binding RolesTip}">
-            <Grid ColumnDefinitions="*,Auto"><TextBlock Text="ROLES FIT" Classes="muted" FontSize="10.5" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding RolesFitText}" FontSize="11" FontWeight="Bold"/></Grid>
-            <ProgressBar Value="{Binding RolesFit}" Minimum="0" Maximum="100" Height="6" MinHeight="6" MinWidth="0"/>
-          </StackPanel>
-        </StackPanel>
-      </WrapPanel>
+      <!-- Run 348 (the mock-up's tiles): Offence fit, Defence fit, Roles fit (stars and the number), the projected net
+           rating (the engine played against the next opponent) and the next opponent's read. -->
+      <ItemsControl x:Name="Tiles" Grid.Row="2" Grid.ColumnSpan="3" ItemsSource="{Binding Tiles}" Margin="0,8,0,0">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="190" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:TacticTile">
+            <Border Name="Tile" Classes="panel" Padding="12,8" Margin="0,0,8,8" ToolTip.Tip="{Binding Tip}">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Label}" Classes="muted" FontSize="10.5" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Name="TileValue" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+                  <c:StarRow Value="{Binding Stars}" StarSize="13" IsVisible="{Binding HasStars}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Name="TileSub" Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,6,0" Background="Transparent" ToolTip.Tip="{Binding AssistantStripTip}">
           <ToggleSwitch x:Name="AssistantToggle" OnContent="{x:Null}" OffContent="{x:Null}" IsChecked="{Binding LetAssistantDecide}" IsEnabled="{Binding CanToggleAssistant}"
@@ -86,7 +89,7 @@
         <Button x:Name="AssistantButton" Classes="primary" Content="Assistant: set up" Command="{Binding AssistantSetupCommand}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" c:Greyed.Tip="{Binding AssistantPickLine}"/>
       </StackPanel>
       <!-- Run 347 (danny-assistant-decides-dec5): the amber banner names his plan; the controls below show it, locked. -->
-      <Border x:Name="AssistantBanner" Grid.Row="3" Grid.ColumnSpan="3" IsVisible="{Binding ShowAssistantBanner}" Background="#33F2A93B" BorderBrush="#F2A93B" BorderThickness="1"
+      <Border x:Name="AssistantBanner" Grid.Row="1" Grid.ColumnSpan="3" IsVisible="{Binding ShowAssistantBanner}" Background="#33F2A93B" BorderBrush="#F2A93B" BorderThickness="1"
               CornerRadius="6" Padding="12,7" Margin="0,8,0,0" ToolTip.Tip="{Binding AssistantBannerTip}">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <c:Icon Kind="ClipboardPen" Width="15" Height="15" Foreground="#F2A93B" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -99,7 +102,7 @@
           </StackPanel>
         </Grid>
       </Border>
-      <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Status}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2"
+      <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Text="{Binding Status}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2"
                  IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,4,0,0"/>
     </Grid>
 
@@ -140,77 +143,164 @@
     <!-- TX1 (run 329, Danny's Dec 4 redo): two tabs. Strategy is the new layout; Roles & plans keeps run 306's rail,
          diagram, squad, editors and suggested setups (#TX-c). -->
     <TabControl x:Name="TacticsTabs" Grid.Row="2" SelectedIndex="{Binding SelectedTab}">
-      <TabItem Header="Strategy">
-        <StackPanel x:Name="StrategyTab" Spacing="10" Margin="0,6,0,8">
+      <TabItem Header="Offence">
+        <!-- Run 348 (the mock-up's Offence chain): 1 System -> 2 Plays you run -> 3 Where the shots come from -> 4 What it means. -->
+        <StackPanel x:Name="OffenceTab" Spacing="10" Margin="0,6,0,8">
+          <Border x:Name="ChainStrip" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="12,6">
+            <WrapPanel>
+              <TextBlock Text="How it fits together:" FontSize="12" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <TextBlock Text="1 System" FontSize="12" Foreground="{Binding HeaderInk}" VerticalAlignment="Center"/>
+              <TextBlock Text="  →  " Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="2 Plays you run" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="  →  " Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="3 Where the shots come from" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="  →  " Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="4 What it means" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="The system sets the plays; you only fine-tune them." Classes="muted" FontSize="11.5" Margin="14,0,0,0" VerticalAlignment="Center"/>
+            </WrapPanel>
+          </Border>
 
-          <ItemsControl x:Name="StrategyCards" Opacity="{Binding PlanOpacity}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="430" MaxColumns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <!-- 1 · SYSTEM: a card per system, FM-style stars for the fit, one coloured reason. -->
+          <StackPanel Spacing="4">
+            <TextBlock Text="1 · SYSTEM · STARS SHOW HOW WELL YOUR PLAYERS FIT IT" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
+            <ItemsControl x:Name="SystemCards" ItemsSource="{Binding SystemCards}" Opacity="{Binding PlanOpacity}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SystemCard">
+                  <Button Name="SystemCard" Classes="card" Classes.on="{Binding Selected}" Command="{Binding PickCommand}" IsEnabled="{Binding Enabled}"
+                          Margin="0,0,8,8" Padding="10,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          BorderThickness="2" BorderBrush="{Binding Selected, Converter={x:Static c:Converters.AccentIfTrue}}"
+                          c:Greyed.Tip="{Binding Tip}" c:Greyed.Reason="{Binding Owner.LockedReason}">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                      <c:StarRow Value="{Binding Stars}" StarSize="12" HorizontalAlignment="Left"/>
+                      <TextBlock Name="SystemReason" Text="{Binding Reason}" Foreground="{Binding ReasonBrush}" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
 
-            <!-- Offensive strategy: the system, its breakdown, pace and pick & roll, then location and possession influence. -->
-            <Border x:Name="OffenceStrategy" Classes="panel" Padding="0" Margin="0,0,10,10" VerticalAlignment="Top">
-              <StackPanel>
-                <Border Background="{Binding HeaderBrush}" CornerRadius="6,6,0,0" Padding="12,5">
-                  <TextBlock Text="OFFENSIVE STRATEGY" Foreground="{Binding HeaderInk}" FontWeight="Bold" FontSize="12"/>
-                </Border>
-                <StackPanel Spacing="6" Margin="12,8,12,12">
-                  <ComboBox x:Name="SystemPicker" ItemsSource="{Binding Systems}" SelectedItem="{Binding SelectedSystem}" IsEnabled="{Binding CanPickPlan}" HorizontalAlignment="Stretch"
-                            c:Greyed.Tip="{Binding SystemDescription}" c:Greyed.Reason="{Binding LockedReason}">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="vm:SystemOption">
-                        <StackPanel ToolTip.Tip="{Binding Description}"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding FitText}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                    <ComboBox.SelectionBoxItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.SelectionBoxItemTemplate>
-                  </ComboBox>
-                  <TextBlock x:Name="SystemBreakdownText" Text="{Binding SystemBreakdown}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding ShownSystemDescription}"/>
-                  <Grid ColumnDefinitions="*,*" Margin="0,2,0,0">
-                    <Border Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,4,0" ToolTip.Tip="{Binding PaceTip}">
-                      <StackPanel Spacing="2">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="OFFENSIVE PACE" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
-                          <TextBlock x:Name="PaceWordText" Grid.Column="1" Text="{Binding PaceWord}" FontSize="11.5" FontWeight="SemiBold"/>
-                        </Grid>
-                        <Grid ColumnDefinitions="*,28">
-                          <Slider x:Name="StrategyPace" Minimum="88" Maximum="110" Value="{Binding Pace}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="1" Text="{Binding PaceValue}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        </Grid>
-                      </StackPanel>
-                    </Border>
-                    <Border Grid.Column="1" Background="{StaticResource HwPanelAltBrush}" BorderBrush="{StaticResource HwBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="4,0,0,0" ToolTip.Tip="{Binding PickAndRollRow.Tip}">
-                      <StackPanel Spacing="4">
-                        <TextBlock Text="PICK &amp; ROLL USAGE" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
-                        <ContentControl x:Name="PickAndRollLever" Content="{Binding PickAndRollRow}">
-                          <ContentControl.ContentTemplate>
-                            <DataTemplate x:DataType="vm:LeverRow">
-                              <Grid ColumnDefinitions="*,96" Background="Transparent">
-                                <ItemsControl ItemsSource="{Binding Segments}" VerticalAlignment="Center">
-                                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                  <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LeverSegment">
-                                      <Border Name="LeverSegment" Background="{Binding Brush}" Height="9" CornerRadius="2" Margin="1,0" ToolTip.Tip="{Binding Tip}" PointerPressed="OnSegmentPressed"/>
-                                    </DataTemplate>
-                                  </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
-                                  <TextBlock Text="{Binding Arrow}" Foreground="{Binding WordBrush}" FontSize="12" FontWeight="Bold" MinWidth="16"/>
-                                  <TextBlock Name="LeverWord" Text="{Binding Word}" Foreground="{Binding WordBrush}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
-                              </Grid>
+          <ItemsControl x:Name="OffenceChain">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="360" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+
+            <!-- 2 · PLAYS YOU RUN, then pace. -->
+            <Border x:Name="PlaysPanel" Classes="panel" Margin="0,0,10,10" VerticalAlignment="Top">
+              <StackPanel Spacing="5">
+                <TextBlock Text="2 · PLAYS YOU RUN" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
+                <TextBlock Text="{Binding PlaysHint}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+                <ItemsControl x:Name="PlayRows" ItemsSource="{Binding Plays}" Opacity="{Binding PlanOpacity}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlayRow">
+                      <Grid Name="PlayLine" ColumnDefinitions="104,62,*,72,Auto" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <Border Grid.Column="1" IsVisible="{Binding HasChip}" BorderBrush="{Binding ChipBrush}" BorderThickness="1" CornerRadius="8" Padding="5,0" Margin="0,0,6,0"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding ChipTip}">
+                          <TextBlock Name="PlayChip" Text="{Binding Chip}" Foreground="{Binding ChipBrush}" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Segments}" VerticalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlaySegment">
+                              <Panel Margin="1,0">
+                                <Border Background="{Binding Brush}" Height="9" CornerRadius="2"/>
+                                <Border Background="{Binding TickBrush}" Width="2" Height="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                              </Panel>
                             </DataTemplate>
-                          </ContentControl.ContentTemplate>
-                        </ContentControl>
-                      </StackPanel>
-                    </Border>
-                  </Grid>
-                  <TextBlock Text="LOCATION INFLUENCE" Classes="muted" FontSize="10.5" FontWeight="Bold" Margin="0,6,0,0"
-                             ToolTip.Tip="Where your shots come from. Your players' ratings still decide whether they go in."/>
-                  <ItemsControl x:Name="LocationLevers" ItemsSource="{Binding LocationRows}" ItemTemplate="{StaticResource LeverTemplate}"/>
-                  <TextBlock Text="POSSESSION INFLUENCE" Classes="muted" FontSize="10.5" FontWeight="Bold" Margin="0,6,0,0" ToolTip.Tip="{Binding PossessionNote}"/>
-                  <ItemsControl x:Name="PossessionLevers" ItemsSource="{Binding PossessionRows}" ItemTemplate="{StaticResource LeverTemplate}"/>
-                </StackPanel>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Name="PlayWord" Grid.Column="3" Text="{Binding Word}" Foreground="{Binding WordBrush}" FontSize="11" FontWeight="SemiBold" Margin="8,0,0,0"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                          <Button Name="PlayMinus" Content="−" Command="{Binding MinusCommand}" IsEnabled="{Binding CanMinus}" Padding="7,0" MinHeight="22" FontSize="12"
+                                  c:Greyed.Tip="Less of it (one step)" c:Greyed.Reason="{Binding LockedReason}"/>
+                          <Button Name="PlayPlus" Content="+" Command="{Binding PlusCommand}" IsEnabled="{Binding CanPlus}" Padding="7,0" MinHeight="22" FontSize="12"
+                                  c:Greyed.Tip="More of it (one step)" c:Greyed.Reason="{Binding LockedReason}"/>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="PACE" Classes="muted" FontSize="10.5" FontWeight="Bold" Margin="0,8,0,0"
+                           ToolTip.Tip="Possessions a game. More trips help the better team; fewer help the underdog. (Fast breaks come from steals and rebounds, not pace.)"/>
+                <ItemsControl x:Name="PaceSteps" ItemsSource="{Binding PaceSteps}" Opacity="{Binding PlanOpacity}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PaceStep">
+                      <Button Name="PaceStep" Classes="filter" Classes.on="{Binding On}" Content="{Binding Label}" Command="{Binding PickCommand}" IsEnabled="{Binding Enabled}"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="1,0" Padding="4,3" FontSize="11.5"
+                              c:Greyed.Tip="{Binding Label}" c:Greyed.Reason="{Binding Owner.LockedReason}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="PacePlus" Text="{Binding PacePlus, StringFormat='+ {0}'}" Foreground="#3FB950" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+                <TextBlock Name="PaceMinus" Text="{Binding PaceMinus, StringFormat='− {0}'}" Foreground="#F85149" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
+                <Expander x:Name="AdvancedLocation" Header="Advanced: shot-location dials" Margin="0,6,0,0" HorizontalAlignment="Stretch"
+                          ToolTip.Tip="Run 330's four dials: where your shots come from, on top of the plays. Most coaches leave them at Normal.">
+                  <ItemsControl Opacity="1" x:Name="LocationLevers" ItemsSource="{Binding LocationRows}" ItemTemplate="{StaticResource LeverTemplate}"/>
+                </Expander>
               </StackPanel>
             </Border>
 
+            <!-- 3 · WHERE THE SHOTS COME FROM: read only, from the projection. -->
+            <Border x:Name="ShotsPanel" Classes="panel" Margin="0,0,10,10" VerticalAlignment="Top">
+              <StackPanel Spacing="5">
+                <TextBlock Text="3 · WHERE THE SHOTS COME FROM" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
+                <TextBlock Text="Follows from your plays. You don't set this." Classes="muted" FontSize="11"/>
+                <c:ShotChart x:Name="ShotCourt" Shares="{Binding ShotShares}" Height="190" IsVisible="{Binding ShotShares, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <ItemsControl x:Name="ShotRows" ItemsSource="{Binding ShotRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MeansRow">
+                      <Grid ColumnDefinitions="*,48,96" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Vs}" Foreground="{Binding VsBrush}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Projecting…" Classes="muted" FontSize="11.5" IsVisible="{Binding Projecting}"/>
+                <TextBlock Text="{Binding ProjectionNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" IsVisible="{Binding ProjectionNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+            </Border>
+
+            <!-- 4 · WHAT IT MEANS: per game, projected, against the system's own mix. -->
+            <Border x:Name="MeansPanel" Classes="panel" Margin="0,0,10,10" VerticalAlignment="Top" ToolTip.Tip="{Binding ShotsFoot}">
+              <StackPanel Spacing="5">
+                <TextBlock Text="4 · WHAT IT MEANS · PER GAME, PROJECTED" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
+                <ItemsControl x:Name="MeansRows" ItemsSource="{Binding MeansRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MeansRow">
+                      <Grid ColumnDefinitions="*,56,96" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Name="MeansVs" Grid.Column="2" Text="{Binding Vs}" Foreground="{Binding VsBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl x:Name="WhyLines" ItemsSource="{Binding WhyLines}" Margin="0,4,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TacticNote">
+                      <Grid ColumnDefinitions="22,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <c:Icon Kind="{Binding Icon}" Foreground="{Binding Brush}" Width="15" Height="15" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Projecting…" Classes="muted" FontSize="11.5" IsVisible="{Binding Projecting}"/>
+              </StackPanel>
+            </Border>
+          </ItemsControl>
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Defence">
+        <!-- Run 348: the defensive half keeps TX1's box until part 2b draws its chain (scheme cards, matchups, what they'll get). -->
+        <StackPanel x:Name="DefenceTab" Spacing="10" Margin="0,6,0,8">
+          <ItemsControl x:Name="StrategyCards" Opacity="{Binding PlanOpacity}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="430" MaxColumns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <!-- Defensive strategy: the scheme, its profile, pressure, five read-outs and the matchups. -->
             <Border x:Name="DefenceStrategy" Classes="panel" Padding="0" Margin="0,0,10,10" VerticalAlignment="Top">
               <StackPanel>
