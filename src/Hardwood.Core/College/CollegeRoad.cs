@@ -142,6 +142,25 @@ public sealed partial class CollegeWorld
                         .ThenByDescending(reg => reg == RegionOf(HomeState(t))).First(),
     };
 
+    /// <summary>Run 346 (the year calendar): what an evaluation region holds for a program's class, read-only: the uncommitted
+    /// seniors on its board there, and the class's best 150 there it hasn't scouted (the July default's own count).</summary>
+    public (int OnBoard, int Unscouted) RegionLook(Team t, int cls, string region)
+    {
+        int board = 0, unscouted = 0;
+        foreach (var p in ClassOf(cls))
+        {
+            var r = Recruits[p.Id];
+            if (r.CommittedTo != null || RegionOf(r.State) != region) continue;
+            if (r.CourtedBy == t.Id && r.OnBoard) board++;
+            if (r.Rank <= 150 && !(r.CourtedBy == t.Id && r.Scouted)) unscouted++;
+        }
+        return (board, unscouted);
+    }
+
+    /// <summary>Run 346: the number of uncommitted seniors on a program's board (the elite camp's guest list is up to
+    /// <see cref="EliteCampInvites"/> of them).</summary>
+    public int BoardSeniorCount(Team t, int cls) => BoardSeniors(t, cls).Count();
+
     private IEnumerable<(Player p, Recruit r)> BoardSeniors(Team t, int cls) =>
         ClassOf(cls).Select(p => (p, r: Recruits[p.Id])).Where(x => x.r.CourtedBy == t.Id && x.r.OnBoard && x.r.CommittedTo == null)
                     .OrderBy(x => x.r.Rank);
