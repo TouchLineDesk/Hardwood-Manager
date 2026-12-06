@@ -63,7 +63,7 @@ public class Run116TheirStarTests
     [Theory]
     [InlineData(1.3, true)]
     [InlineData(1.2, true)]
-    [InlineData(1.0, false)]
-    public void The_assistant_folds_in_a_live_game_at_big_text(double scale, bool folds) =>
+    [InlineData(1.0, true)]   // run 355: one right panel, at every size
+    public void The_assistant_folds_in_a_live_game(double scale, bool folds) =>
         Assert.Equal(folds, GuideViewModel.FoldsInLiveGame(scale));
 }

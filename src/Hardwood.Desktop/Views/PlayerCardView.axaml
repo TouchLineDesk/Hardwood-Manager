@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.PlayerCardView"
              x:DataType="vm:PlayerCardViewModel">
   <!-- Run 342 (queue item 1): the profile card over the page, as drawn in Danny's approved mock-up
@@ -41,8 +42,8 @@
 
       <!-- Actions: docked under the scrolling body, so they stay on screen at any text size -->
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,8,120" Margin="18,0,18,14">
-          <Button x:Name="OpenFull" Command="{Binding OpenFullCommand}" Height="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  Background="Transparent" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="6" ToolTip.Tip="The Player page: stats, history, contract and reports">
+          <Button x:Name="OpenFull" Command="{Binding OpenFullCommand}" IsEnabled="{Binding CanOpenFull}" c:Greyed.Reason="Finish the game first" Height="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  Background="Transparent" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="6" c:Greyed.Tip="The Player page: stats, history, contract and reports">
             <TextBlock Text="Open his full profile →" Foreground="#E2C172" FontWeight="ExtraBold"/>
           </Button>
           <Button x:Name="BackButton" Grid.Column="2" Command="{Binding BackCommand}" Height="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"

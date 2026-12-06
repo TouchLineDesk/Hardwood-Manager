@@ -28,6 +28,10 @@ public sealed class MatchCourt : Control
     /// <summary>Room kept clear at the top (the score bar) and bottom (the commentary bar), in pixels.</summary>
     public static readonly StyledProperty<Thickness> ReserveProperty = AvaloniaProperty.Register<MatchCourt, Thickness>(nameof(Reserve), new Thickness(44, 124, 44, 66));
 
+    /// <summary>Run 355: the network's corner bug on the floor ("HSN"), or "" for none.</summary>
+    public static readonly StyledProperty<string> NetworkProperty = AvaloniaProperty.Register<MatchCourt, string>(nameof(Network), "");
+    public string Network { get => GetValue(NetworkProperty); set => SetValue(NetworkProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -40,7 +44,7 @@ public sealed class MatchCourt : Control
 
     static MatchCourt()
     {
-        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, ReserveProperty);
+        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, ReserveProperty, NetworkProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MatchCourt>(true);
     }
 
@@ -66,6 +70,8 @@ public sealed class MatchCourt : Control
 
     // Brushes that never change, made once (review, run 148: no per-frame allocations for the fixed parts).
     private static readonly IBrush Back = new SolidColorBrush(Color.Parse("#12161D"));
+    private static readonly IBrush HouseLights = new SolidColorBrush(Color.FromArgb(120, 11, 13, 18));
+    private static readonly IBrush BugBack = new SolidColorBrush(Color.FromArgb(230, 13, 27, 61));
     private static readonly IBrush Bench = new SolidColorBrush(Color.Parse("#2A2F38"));
     private static readonly IBrush Table = new SolidColorBrush(Color.Parse("#E6E6E6"));
     private static readonly IBrush Shadow = new SolidColorBrush(Color.FromArgb(72, 0, 0, 0));
@@ -182,7 +188,7 @@ public sealed class MatchCourt : Control
     public bool HasLogo => _logo != null;
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{Network}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -208,6 +214,8 @@ public sealed class MatchCourt : Control
         // The arena: dark, the empty seats, then the crowd in its colours.
         ctx.FillRectangle(Back, new Rect(size));
         foreach (var (geo, brush) in _crowd) ctx.DrawGeometry(brush, null, geo);
+        // Run 355 (H359; the mock-up's "subtle dark stands"): the house lights are down, so the crowd sits behind the floor.
+        ctx.FillRectangle(HouseLights, new Rect(size));
         // Ribbon boards above and below the floor, in panels.
         Boards(ctx, new Rect(P(-5, -4.6), P(99, -2.6)), dress, paint, trim, 0, Math.Clamp(s * 0.95, 9, 15));
         Boards(ctx, new Rect(P(-5, 54.2), P(99, 56.0)), dress, paint, trim, 1, Math.Clamp(s * 0.9, 9, 14));
@@ -353,6 +361,14 @@ public sealed class MatchCourt : Control
             var side = Text(dress.Sideline, Math.Clamp(s, 9, 18), lettering, true);
             ctx.DrawText(side, new Point(P(47, 0).X - side.Width / 2, P(0, -1.75).Y));
         }
+        // Run 355: the network's corner bug, inside the far right corner.
+        if (Network.Length > 0)
+        {
+            var net = Text(Network, Math.Clamp(s * 1.05, 8, 14), Color.Parse("#E2C172"), true, heavy: true);
+            var tag = new Rect(P(93.2, 0).X - net.Width - s * 1.2, P(0, 0.8).Y, net.Width + s * 1.2, net.Height + s * 0.4);
+            ctx.DrawRectangle(BugBack, null, tag, 2, 2);
+            ctx.DrawText(net, new Point(tag.Center.X - net.Width / 2, tag.Center.Y - net.Height / 2));
+        }
         // The benches (the away bench at the left, the home bench at the right, chairs in kit colours) and the scorer's
         // table between them, along the near sideline.
         foreach (bool homeBench in new[] { false, true })
@@ -396,7 +412,7 @@ public sealed class MatchCourt : Control
                 DrawLogo(ctx, panelLogo, r.Deflate(new Thickness(6, 2)));
                 continue;
             }
-            var t = Text(label, size, dark ? Colors.White : ThemeService.ReadableOn(paint, trim), true); // H193 (run 184)
+            var t = Text(label, size, dark ? Colors.White : OnMark(paint), true); // H193 (run 184); H340 (run 355): white or near-black, never the trim on the paint
             if (t.Width > r.Width - 8) continue;
             ctx.DrawText(t, new Point(r.Center.X - t.Width / 2, r.Y + (r.Height - t.Height) / 2));
         }
@@ -469,15 +485,7 @@ public sealed class MatchCourt : Control
             var t = Text(n.ToString(CultureInfo.InvariantCulture), r * 0.95, home ? homeNum : awayNum, true);
             ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
         }
-        // The ball handler's name tag.
-        if (f.Holder is >= 0 and < 10)
-        {
-            var c = P(f.Players[f.Holder].X, f.Players[f.Holder].Y);
-            var name = Text(f.Who[f.Holder].LastName, Math.Max(10, r * 0.85), Colors.White, true);
-            var tag = new Rect(c.X - name.Width / 2 - 6, c.Y - r * 2.7, name.Width + 12, name.Height + 4);
-            ctx.DrawRectangle(TagBack, null, tag, 4, 4);
-            ctx.DrawText(name, new Point(tag.X + 6, tag.Y + 2));
-        }
+        DrawNames(ctx, f, s, r, P);
         // The ball, lifted by its height, over its shadow.
         var bp = P(f.Ball.X, f.Ball.Y);
         double br = Math.Max(4, s * 0.45) * (1 + f.BallZ * 0.08);
@@ -485,6 +493,73 @@ public sealed class MatchCourt : Control
         var lifted = new Point(bp.X, bp.Y - f.BallZ * s * 0.9);
         ctx.DrawEllipse(BallFill, BallEdge, lifted, br, br);
         ctx.DrawLine(BallSeam, new Point(lifted.X - br, lifted.Y), new Point(lifted.X + br, lifted.Y));
+    }
+
+    // Run 355 (the mock-up's surname under every marker; H293): where each player's label sits, remembered so it doesn't
+    // hop about as the play moves.
+    private sealed class NameSlot { public int Slot; public bool Shown = true; public double FreeSince = double.NaN; }
+    private readonly Dictionary<Player, NameSlot> _slots = new();
+    /// <summary>Below this many px a foot only the ball handler is named.</summary>
+    public const double MinNamesScale = 5;
+    /// <summary>A label that had to hide comes back once its place has been free this long (seconds).</summary>
+    public const double NameReturn = 0.35;
+    /// <summary>The labels drawn in the last frame (tests read them).</summary>
+    public IReadOnlyList<(Player Who, Rect Box)> NamesDrawn => _names;
+    private readonly List<(Player Who, Rect Box)> _names = new();
+
+    /// <summary>Surnames by the markers: the ball handler first (in gold), then the offence, then the defence. A label takes
+    /// the first free place below, above, right or left of its man and keeps it while it stays free; no label is ever drawn
+    /// over another label or another man, so one with no room waits.</summary>
+    private void DrawNames(DrawingContext ctx, ChoreoFrame f, double s, double r, Func<double, double, Point> P)
+    {
+        _names.Clear();
+        double now = Clock.Elapsed.TotalSeconds;
+        var men = new Point[10];
+        for (int i = 0; i < 10; i++) men[i] = P(f.Players[i].X, f.Players[i].Y);
+        double font = Math.Max(9, r * 0.82);
+        foreach (int i in Enumerable.Range(0, 10).OrderBy(i => i == f.Holder ? 0 : (i < 5) == f.HomeOffense ? 1 : 2))
+        {
+            bool holder = i == f.Holder;
+            if (!holder && s < MinNamesScale) continue;
+            var who = f.Who[i];
+            var t = Text(who.LastName, font, holder ? Color.Parse("#F3D892") : Color.Parse("#E8EBF0"), true);
+            double w = t.Width + 8, h = t.Height + 1;
+            var c = men[i];
+            Rect At(int slot) => slot switch
+            {
+                0 => new Rect(c.X - w / 2, c.Y + r * 1.3, w, h),
+                1 => new Rect(c.X - w / 2, c.Y - r * 1.3 - h, w, h),
+                2 => new Rect(c.X + r * 1.35, c.Y - h / 2, w, h),
+                _ => new Rect(c.X - r * 1.35 - w, c.Y - h / 2, w, h),
+            };
+            bool Free(Rect box)
+            {
+                foreach (var (_, o) in _names) if (o.Intersects(box)) return false;
+                for (int k = 0; k < 10; k++)
+                    if (k != i && box.Intersects(new Rect(men[k].X - r * 0.9, men[k].Y - r * 0.9, r * 1.8, r * 1.8))) return false;
+                return true;
+            }
+            if (!_slots.TryGetValue(who, out var mem)) _slots[who] = mem = new NameSlot();
+            int slot = -1;
+            if (Free(At(mem.Slot))) slot = mem.Slot;
+            else for (int k = 0; k < 4 && slot < 0; k++) if (Free(At(k))) slot = k;
+            if (slot < 0)
+            {
+                mem.Shown = false; mem.FreeSince = double.NaN;
+                if (!holder) continue;
+                slot = 1;   // the man with the ball is always named
+            }
+            else if (!mem.Shown && !holder)
+            {
+                if (double.IsNaN(mem.FreeSince)) mem.FreeSince = now;
+                if (now - mem.FreeSince < NameReturn) continue;
+            }
+            mem.Slot = slot; mem.Shown = true; mem.FreeSince = double.NaN;
+            var at = At(slot);
+            _names.Add((who, at));
+            ctx.DrawRectangle(TagBack, null, at, 3, 3);
+            ctx.DrawText(t, new Point(at.X + 4, at.Y + 0.5));
+        }
     }
 
     private void BuildStatic(Size size, double s, Point o, ArenaDress dress, double scaling, string key)
@@ -717,7 +792,7 @@ public sealed class MatchCourt : Control
     }
 
     /// <summary>Below this many px a foot the call isn't drawn on the floor (the score bug says it).</summary>
-    public const double MinCallScale = 7;
+    public const double MinCallScale = 5;
 
     /// <summary>The last play call this court drew (for tests).</summary>
     public string LastCallDrawn { get; private set; } = "";

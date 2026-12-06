@@ -1,0 +1,382 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Run 355: a player on the floor in the Subs tab: his condition (the engine's energy) and his fouls.</summary>
+public sealed record LiveFloorRow(Player Player, string Name, int Cond, IBrush CondFg, string Fouls, IBrush FoulFg, string Line)
+{
+    public const double BarMax = 84;
+    public double BarWidth => Math.Max(3, BarMax * Cond / 100.0);
+    public string CondText => $"{Cond}%";
+}
+/// <summary>Run 355: a player on the bench: press to send him in for the most tired man on the floor.</summary>
+public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick);
+/// <summary>Run 355: one line of the Stats tab, your side on the left: green when you lead it, red when they do.</summary>
+public sealed record LiveStatRow(string Us, string Label, string Them, Avalonia.Controls.GridLength UsShare, Avalonia.Controls.GridLength ThemShare, IBrush UsFg);
+/// <summary>Run 355: one line of the play-by-play: the clock, the side's colour, the words and the score after a basket.</summary>
+public sealed record LivePlayRow(string Time, IBrush Side, string Text, string Score);
+/// <summary>Run 355: one minute of the momentum strip: up and green for your points over theirs, down and red for theirs.</summary>
+public sealed record MomentumBarRow(double Up, double Down, string Tip);
+/// <summary>Run 355: a timeout pip, lit while it's left.</summary>
+public sealed record TimeoutPip(IBrush Fill);
+/// <summary>Run 355: a top performer's name and line.</summary>
+public sealed record PerformerRow(Player Player, string Name, string Line);
+
+/// <summary>
+/// Run 355 (queue item 8, Danny's match-night mock-up, "Live court" artboard, approved Dec 5): one right panel with four
+/// tabs (Calls, Subs, Stats, Plays) in place of the controls' column, the eight drawer tabs and the drawer. The box score,
+/// the shot charts and the game flow are sheets over the court, opened from Stats. Presentation only, except that Sub in
+/// asks the engine for a five exactly as Apply lineup does.
+/// </summary>
+public sealed partial class LiveGameViewModel
+{
+    private static IBrush Hex(string c) => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.Parse(c));
+    private static readonly IBrush LvGold = Hex("#C9A24A"), LvGoldText = Hex("#E2C172"), LvDim = Hex("#2C3340"), LvMuted = Hex("#9AA3B2"), LvGreen = Hex("#22C55E"), LvAmber = Hex("#F59E0B"),
+        LvRed = Hex("#EF4444"), LvGreenText = Hex("#7FDCA0"), LvRedText = Hex("#F3A0A0"), LvAmberText = Hex("#F0C56A"), LvGrey = Hex("#6B7383");
+
+    // ---------------------------------------------------------------- the tabs and the sheets
+    public const int CallsTab = 0, SubsTab = 1, StatsTab = 2, PlaysTab = 3;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCalls), nameof(IsSubs), nameof(IsStats), nameof(IsPlays))]
+    private int _panelTab;
+    public bool IsCalls => PanelTab == CallsTab;
+    public bool IsSubs => PanelTab == SubsTab;
+    public bool IsStats => PanelTab == StatsTab;
+    public bool IsPlays => PanelTab == PlaysTab;
+    partial void OnPanelTabChanged(int value) => UpdatePanel();
+
+    public const int BoxSheet = 0, ShotsSheet = 1, FlowSheet = 2;
+    private static readonly string[] SheetNames = { "Box score", "Shot charts", "Game flow" };
+    /// <summary>The sheet over the court (the box score, the shot charts, the game flow), or −1.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SheetOpen), nameof(ShowBox), nameof(ShowShots), nameof(ShowFlowSheet), nameof(SheetTitle))]
+    private int _sheet = -1;
+    public bool SheetOpen => Sheet >= 0;
+    public bool ShowBox => Sheet == BoxSheet;
+    public bool ShowShots => Sheet == ShotsSheet;
+    public bool ShowFlowSheet => Sheet == FlowSheet;
+    public string SheetTitle => SheetOpen ? SheetNames[Sheet] : "";
+    partial void OnSheetChanged(int value)
+    {
+        // A sheet and the break card share the court's place: opening one puts the other away ("Break card" brings it back).
+        if (value >= 0 && ShowBreak) ShowBreak = false;
+        if (value == BoxSheet) UpdateBox();
+        if (value == FlowSheet) FlowVersion++;
+    }
+
+    /// <summary>Open a tab or a sheet by name; the open sheet's name again closes it.</summary>
+    [RelayCommand]
+    public void Open(string view)
+    {
+        switch (view)
+        {
+            case "calls": PanelTab = CallsTab; break;
+            case "subs": PanelTab = SubsTab; break;
+            case "stats": PanelTab = StatsTab; break;
+            case "plays": PanelTab = PlaysTab; break;
+            case "box": Sheet = Sheet == BoxSheet ? -1 : BoxSheet; break;
+            case "shots": Sheet = Sheet == ShotsSheet ? -1 : ShotsSheet; break;
+            case "flow": Sheet = Sheet == FlowSheet ? -1 : FlowSheet; break;
+        }
+    }
+    [RelayCommand] private void CloseSheet() => Sheet = -1;
+
+    // ---------------------------------------------------------------- the score bug
+    public string Network => Hardwood.Core.Season.StudioShow.Network;
+    /// <summary>The slot line over the score: the network and what the night is, from the floor's own dress.</summary>
+    public string SlotLine { get; private set; } = "";
+    private string SlotFor()
+    {
+        var d = FloorDress;
+        // An event floor, a playoff series or a cup night says so on its sideline; a campus floor's sideline is the school's.
+        string night = IsNationalGame || (!CollegeGameNow && d.Sideline.Length > 0) ? (d.Boards.FirstOrDefault() is { Length: > 0 } b && !d.Sideline.Contains(b, StringComparison.Ordinal) ? $"{b} · {d.Sideline}" : d.Sideline)
+            : CollegeGameNow ? (d.Neutral ? (d.CentreText == d.Sideline ? d.CentreText : $"{d.CentreText} · {d.Sideline}") : "COLLEGE BASKETBALL")
+            : d.Marks.Split('|')[0].ToUpperInvariant();
+        return night.Length == 0 ? Network : $"{Network} · {night}";
+    }
+    public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
+    public IBrush AwayInk => new SolidColorBrush(Bright(Color.Parse(AwayTeam.PrimaryColor)));
+
+    /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
+    public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
+    public string TheirTag => "THEM " + (UsHome ? OffenceTagAway : OffenceTagHome);
+
+    private int OurFouls => UsHome ? _live.HomeTeamFouls : _live.AwayTeamFouls;
+    private int TheirFouls => UsHome ? _live.AwayTeamFouls : _live.HomeTeamFouls;
+    /// <summary>"Team fouls 3 · them 5": the fouls each side has committed this period.</summary>
+    public string FoulsLine => $"Team fouls {OurFouls} · them {TheirFouls}";
+    /// <summary>Who shoots free throws on a common foul ("YOU'RE IN THE BONUS"), or "".</summary>
+    public string BonusLine => BonusWords(UsHome ? HomeBonus : AwayBonus, UsHome ? AwayBonus : HomeBonus);
+    public static string BonusWords(string ours, string theirs)
+    {
+        static string B(string b) => b == "DBL BONUS" ? "DOUBLE BONUS" : "BONUS";
+        return ours.Length > 0 && theirs.Length > 0 ? (ours == theirs ? $"BOTH IN THE {B(ours)}" : $"YOU: {B(ours)} · THEM: {B(theirs)}")
+            : ours.Length > 0 ? $"YOU'RE IN THE {B(ours)}" : theirs.Length > 0 ? $"THEY'RE IN THE {B(theirs)}" : "";
+    }
+    public IBrush BonusFg => (UsHome ? HomeBonus : AwayBonus).Length > 0 ? LvAmberText : LvRedText;
+    public string TimeoutsText => $"{OurTimeouts} left · them {_live.TimeoutsLeft(!UsHome)}";
+    private TimeoutRules Timeouts => _live.Result.Periods == 2 ? TimeoutRules.College : _live.MinutesPerPeriod == 10 ? TimeoutRules.Fiba : TimeoutRules.Nba;
+    /// <summary>The period being played, or the one just ended at a break (the engine has already moved on).</summary>
+    private int PeriodNow => BetweenPeriods ? _live.Period - 1 : _live.Period;
+    private (int Left, int Of) _pipsFor = (-1, -1);
+    private IReadOnlyList<TimeoutPip> _pips = Array.Empty<TimeoutPip>();
+    /// <summary>Your timeouts as pips: the game's allowance (FIBA: this half's), lit while left.</summary>
+    public IReadOnlyList<TimeoutPip> TimeoutPips
+    {
+        get
+        {
+            var t = Timeouts;
+            int of = Math.Max(OurTimeouts, PeriodNow > _live.Result.Periods && !t.CarryIntoOvertime ? t.PerOvertime
+                : t.CarryToSecondHalf == 0 && PeriodNow > _live.Result.Periods / 2 ? t.SecondHalfAdd : t.AtTip);
+            if (_pipsFor == (OurTimeouts, of)) return _pips;
+            _pipsFor = (OurTimeouts, of);
+            return _pips = Enumerable.Range(0, of).Select(i => new TimeoutPip(i < OurTimeouts ? LvGold : LvDim)).ToList();
+        }
+    }
+    /// <summary>The limits the engine plays by, under the timeout button.</summary>
+    public string TimeoutRule => PeriodNow > _live.Result.Periods ? (Timeouts.CarryIntoOvertime ? "Overtime adds one; unused ones carry over." : $"{Timeouts.PerOvertime} for each overtime.")
+        : ReferenceEquals(Timeouts, TimeoutRules.College) ? "4 a game, at most 3 in the second half."
+        : ReferenceEquals(Timeouts, TimeoutRules.Fiba) ? "2 in the first half, 3 in the second." : "7 a game, at most 4 in the 4th quarter.";
+
+    private static readonly string[] PanelBugProps = { nameof(FoulsLine), nameof(BonusLine), nameof(BonusFg), nameof(TimeoutsText), nameof(TimeoutPips), nameof(TimeoutRule) };
+
+    // ---------------------------------------------------------------- calls: what the last shout does
+    private Shout _lastShout = Shout.PushPace;
+    public string ShoutHead => Shouts.Info(_lastShout).Label;
+    /// <summary>What the last-picked shout gives and costs, as the engine plays it (#1350: the glass and the pressure cost nothing yet).</summary>
+    public IReadOnlyList<ProCon> ShoutLines
+    {
+        get
+        {
+            const string free = "The engine has no price on this lever yet (#1350).";
+            switch (_lastShout)
+            {
+                case Shout.PushPace: return new ProCon[] { new(true, "More trips: good when you're the better side"), new(false, "They get the extra trips too") };
+                case Shout.SlowDown: return new ProCon[] { new(true, "Fewer trips: protects a lead"), new(false, "Fewer chances to catch up") };
+                case Shout.AttackPaint: return new ProCon[] { new(true, "More shots at the rim and in the mid-range"), new(false, "Fewer threes") };
+                case Shout.HuntThrees: return new ProCon[] { new(true, "More threes"), new(false, "Fewer shots at the rim") };
+                case Shout.CrashGlass: return new ProCon[] { new(true, "More second chances"), new(true, "No cost in the engine yet", free) };
+                case Shout.GetBack: return new ProCon[] { new(false, "Fewer second chances"), new(false, "No gain in the engine yet", free) };
+                case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(true, "No cost in the engine yet", free) };
+                case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(false, "No gain in the engine yet", free) };
+                case Shout.FeedStar:
+                    return new ProCon[] { new(true, _starLine), new(false, "Fewer touches for the rest") };
+                default:
+                    return new ProCon[] { new(true, "Their go-to man shoots less, and worse"), new(false, "His teammates get open looks") };
+            }
+        }
+    }
+    private string _starLine = "More shots for your best scorers";
+    /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
+    private void UpdateStar()
+    {
+        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic));
+        if (star == null) return;
+        var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
+        _starLine = $"More shots for {star.LastName}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
+        if (_lastShout == Shout.FeedStar) NotifyShoutLines();
+    }
+    private void NotifyShoutLines() { OnPropertyChanged(nameof(ShoutHead)); OnPropertyChanged(nameof(ShoutLines)); }
+
+    // ---------------------------------------------------------------- subs
+    [ObservableProperty] private IReadOnlyList<LiveFloorRow> _ourFive = Array.Empty<LiveFloorRow>();
+    [ObservableProperty] private IReadOnlyList<LiveFloorRow> _theirFive = Array.Empty<LiveFloorRow>();
+    [ObservableProperty] private IReadOnlyList<LiveBenchRow> _benchRows = Array.Empty<LiveBenchRow>();
+    public string TheirFiveTitle => $"{Them.Abbreviation} ON THE FLOOR";
+    /// <summary>The five pickers ("› Pick your five") are folded away until asked for.</summary>
+    [ObservableProperty] private bool _pickersOpen;
+    [RelayCommand] private void TogglePickers() => PickersOpen = !PickersOpen;
+
+    private LiveFloorRow FloorRowOf(TeamBox box, Player p)
+    {
+        var l = box.LineFor(p);
+        double e = _live.EnergyOf(p);
+        return new LiveFloorRow(p, ArenaBoard.Surname(p), (int)Math.Round(100 * e), e >= 0.85 ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
+            $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, $"{l.Points} pts");
+    }
+
+    /// <summary>The five that will be out there next: the one asked for while it waits for a dead ball, else the floor.</summary>
+    private List<Player> NextFive()
+    {
+        var floor = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).ToList();
+        return _live.LineupPending(Us) && _asked is { Count: 5 } a ? a.ToList() : floor;
+    }
+    private List<Player>? _asked;
+
+    /// <summary>Who makes way for a man off the bench: the most tired of the five who are out there and staying.</summary>
+    public Player? MostTired()
+    {
+        var floor = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).ToHashSet();
+        return NextFive().Where(floor.Contains).OrderBy(_live.EnergyOf).FirstOrDefault();
+    }
+
+    /// <summary>Send a man in at the next dead ball for the most tired player on the floor.</summary>
+    public void SubIn(Player p)
+    {
+        if (Complete) return;
+        // Review: a five part-picked by hand is kept, and this man goes into it.
+        var box = UsHome ? _live.Result.Home : _live.Result.Away;
+        var picked = Lineup.Select(s => s.Selected).OfType<Player>().Distinct().ToList();
+        var next = LineupEdited && picked.Count == 5 && !picked.Any(x => box.LineFor(x).FouledOut) ? picked : NextFive();
+        var floor = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).ToHashSet();
+        if (floor.Contains(p) && next.Contains(p)) { Status = $"{p.LastName} is already in."; UpdatePanel(); return; }   // the engine's own sub beat you to it
+        if (next.Contains(p)) { AskFor(next); Status = $"{p.LastName} goes in at the next dead ball."; return; }
+        if (next.Where(floor.Contains).OrderBy(_live.EnergyOf).FirstOrDefault() is not { } tired) return;
+        next[next.IndexOf(tired)] = p;
+        AskFor(next);
+        Status = $"{p.LastName} for {tired.LastName} at the next dead ball.";
+    }
+
+    /// <summary>Ask the engine for a five, and show it in the pickers as the one applied.</summary>
+    private void AskFor(IReadOnlyList<Player> five)
+    {
+        _asked = five.ToList();
+        _live.RequestLineup(Us, five);
+        SyncLineup(five.OrderBy(x => x.PrimaryPosition).ToList());
+        UpdateSubChip();
+        UpdatePanel();
+    }
+
+    private void UpdateSubs()
+    {
+        var r = _live.Result;
+        var (ours, theirs) = UsHome ? (r.Home, r.Away) : (r.Away, r.Home);
+        var (floor, their) = UsHome ? (_live.HomeOnCourt, _live.AwayOnCourt) : (_live.AwayOnCourt, _live.HomeOnCourt);
+        var five = floor.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(ours, p)).ToList();
+        if (!five.SequenceEqual(OurFive)) OurFive = five;
+        var them = their.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(theirs, p)).ToList();
+        if (!them.SequenceEqual(TheirFive)) TheirFive = them;
+        var next = NextFive();
+        var tired = MostTired();
+        var rows = OurPlayers.Select(x => x.Player).Where(p => !floor.Contains(p)).Select(p =>
+        {
+            var l = ours.LineFor(p);
+            bool waiting = next.Contains(p);
+            string line = l.Seconds <= 0 ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * _live.EnergyOf(p):0}%";
+            string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
+            bool on = !Complete && !l.FouledOut && !waiting && tired != null;
+            string tip = l.FouledOut ? $"{p.LastName} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
+                : tired == null ? "All five are already coming off" : $"In for {tired.LastName} ({100 * _live.EnergyOf(tired):0}%), the most tired man on the floor";
+            return new LiveBenchRow(p, ArenaBoard.Surname(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
+        }).ToList();
+        // The command is new each time, so compare what's drawn.
+        static string Key(IEnumerable<LiveBenchRow> x) => string.Join("|", x.Select(b => $"{b.Player.Id},{b.Line},{b.Action},{b.Enabled},{b.Tip}"));
+        if (Key(rows) != Key(BenchRows)) BenchRows = rows;
+    }
+
+    // ---------------------------------------------------------------- stats
+    [ObservableProperty] private IReadOnlyList<LiveStatRow> _statRows = Array.Empty<LiveStatRow>();
+    [ObservableProperty] private IReadOnlyList<PerformerRow> _ourTop = Array.Empty<PerformerRow>();
+    [ObservableProperty] private IReadOnlyList<PerformerRow> _theirTop = Array.Empty<PerformerRow>();
+
+    private void UpdateStats()
+    {
+        StatRows = TeamStats.Select(t =>
+        {
+            double us = UsHome ? t.Home : t.Away, them = UsHome ? t.Away : t.Home, sum = us + them;
+            double share = sum <= 0 ? 0.5 : us / sum;
+            static Avalonia.Controls.GridLength G(double x) => new(Math.Max(0.02, x), Avalonia.Controls.GridUnitType.Star);
+            return new LiveStatRow(UsHome ? t.HomeText : t.AwayText, t.Label, UsHome ? t.AwayText : t.HomeText, G(share), G(1 - share),
+                Math.Abs(us - them) < 1e-9 ? LvGrey : us > them ? LvGreen : LvRed);
+        }).ToList();
+        IReadOnlyList<PerformerRow> Top(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(l => l.Rebounds + l.Assists).Take(2)
+            .Select(l => new PerformerRow(l.Player, l.Player.LastName, $"{l.Points} pts, {(l.Assists > l.Rebounds ? $"{l.Assists} ast" : $"{l.Rebounds} reb")}")).ToList();
+        var r = _live.Result;
+        OurTop = Top(UsHome ? r.Home : r.Away); TheirTop = Top(UsHome ? r.Away : r.Home);
+    }
+
+    // ---------------------------------------------------------------- plays
+    [ObservableProperty] private IReadOnlyList<LivePlayRow> _playRows = Array.Empty<LivePlayRow>();
+    /// <summary>How many lines the Plays tab keeps.</summary>
+    public const int PlaysKept = 300;
+    private IBrush SideBrush(bool home) => new SolidColorBrush(home ? Bright(HomeKit) : AwayDot);
+
+    private void UpdatePlays()
+    {
+        var r = _live.Result;
+        var at = r.Plays.ToLookup(e => (e.Period, (int)e.Clock));
+        PlayRows = Log.Take(PlaysKept).Select(line => PlayRow(line, at)).ToList();
+    }
+
+    /// <summary>A log line ("Q3 04:12  Tatum hits the jumper") as a row: whose play it was and the score after a basket come
+    /// from the engine's events at that clock.</summary>
+    private LivePlayRow PlayRow(string line, ILookup<(int, int), PlayEvent> at)
+    {
+        int gap = line.IndexOf("  ", StringComparison.Ordinal);
+        if (gap < 0) return new("", LvGrey, line, "");
+        string stamp = line[..gap], text = line[(gap + 2)..];
+        bool note = text.StartsWith(">> ", StringComparison.Ordinal);
+        if (note) text = text[3..];
+        var parts = stamp.Split(' ');
+        string clock = parts.Length > 1 ? parts[1].TrimStart('0') is var c && c.StartsWith(':') ? "0" + c : c : "";
+        IBrush side = note ? LvGold : LvGrey; string score = "";
+        if (!note && parts.Length == 2 && PeriodOf(parts[0], _live.Result.Periods) is { } period && SecondsOf(parts[1]) is { } sec)
+        {
+            // A putback is logged in the same second as its rebound: a basket's line takes the basket's event first.
+            bool rebound = text.StartsWith("Offensive rebound ", StringComparison.Ordinal);
+            foreach (var e in at[(period, sec)].OrderBy(e => (e.Kind == PlayKind.Shot && e.Made) != rebound ? 0 : 1))
+            {
+                var who = new[] { e.Actor, e.Other }.OfType<Player>().FirstOrDefault(p => text.StartsWith(p.LastName + " ", StringComparison.Ordinal)
+                    || text == $"Turnover by {p.LastName}" || text == $"Offensive rebound {p.LastName}");
+                if (who == null) continue;
+                side = SideBrush(HomeTeam.Roster.Contains(who));
+                // Our score first, as the rest of the panel reads.
+                if (e.Kind == PlayKind.Shot && e.Made && who == e.Actor) score = UsHome ? $"{e.HomeScore}-{e.AwayScore}" : $"{e.AwayScore}-{e.HomeScore}";
+                break;
+            }
+        }
+        foreach (var t in new[] { HomeTeam, AwayTeam })
+            if (text.StartsWith($"Timeout, {t.Abbreviation} ", StringComparison.Ordinal)) side = SideBrush(t == HomeTeam);
+        return new(stamp.Length == 0 ? "" : $"{parts[0]} {clock}", side, text, score);
+    }
+
+    /// <summary>The period in a log stamp: "Q3", "H2" or "OT1" ("OT" is the first).</summary>
+    public static int? PeriodOf(string p, int periods) =>
+        p.StartsWith("OT", StringComparison.Ordinal) ? (p.Length == 2 ? periods + 1 : int.TryParse(p[2..], out int o) ? periods + o : null)
+        : p.Length > 1 && int.TryParse(p[1..], out int n) ? n : null;
+    private static int? SecondsOf(string c) => c.Split(':') is { Length: 2 } x && int.TryParse(x[0], out int m) && int.TryParse(x[1], out int s) ? m * 60 + s : null;
+
+    // ---------------------------------------------------------------- the momentum strip
+    public const int MomentumMinutes = 16;
+    public const double MomentumHalf = 16;
+    [ObservableProperty] private IReadOnlyList<MomentumBarRow> _momentumBars = Array.Empty<MomentumBarRow>();
+    [ObservableProperty] private string _runText = "";
+    [ObservableProperty] private IBrush _runFg = LvMuted;
+
+    /// <summary>Your points minus theirs in each of the last <see cref="MomentumMinutes"/> minutes played, oldest first.</summary>
+    public static IReadOnlyList<int> MinuteSwings(GameResult r, bool home)
+    {
+        int last = (int)(Math.Max(0, r.Elapsed - 1e-6) / 60), first = Math.Max(0, last - MomentumMinutes + 1);
+        var net = new int[last - first + 1];
+        int h = 0, a = 0;
+        foreach (var p in r.Flow)
+        {
+            int swing = (p.Home - h) - (p.Away - a);
+            (h, a) = (p.Home, p.Away);
+            int m = Math.Min(last, (int)(Math.Max(0, p.Elapsed - 1e-6) / 60));
+            if (m >= first) net[m - first] += home ? swing : -swing;
+        }
+        return net;
+    }
+
+    private void UpdateMomentum()
+    {
+        var r = _live.Result;
+        MomentumBars = MinuteSwings(r, UsHome).Select(v => new MomentumBarRow(v > 0 ? Math.Min(MomentumHalf, v * 3) : v == 0 ? 1.5 : 0, v < 0 ? Math.Min(MomentumHalf, -v * 3) : 0,
+            v == 0 ? "Level that minute" : $"{(v > 0 ? Us : Them).Abbreviation} +{Math.Abs(v)} that minute")).ToList();
+        var run = GameFlow.CurrentRun(r);
+        string lead = run != null ? run.Team : Momentum.Swing == 0 ? "" : (Momentum.Swing > 0 ? HomeTeam : AwayTeam).Abbreviation;
+        RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "Even" : Momentum.Label;
+        RunFg = lead.Length == 0 ? LvMuted : lead == Us.Abbreviation ? LvGreenText : LvRedText;
+    }
+
+    /// <summary>The open tab's numbers (the others wait until they're opened).</summary>
+    private void UpdatePanel()
+    {
+        if (IsSubs) UpdateSubs();
+        else if (IsPlays) UpdatePlays();
+    }
+}

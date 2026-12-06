@@ -97,7 +97,7 @@ public class Run309LiveRailTests
                 vm.CurrentPage = page; Settle();
 
                 // The drawer's two boxes say exactly what the Tactics page's rail says.
-                page.OpenDrawerCommand.Execute("2"); Settle();
+                page.Open("calls"); Settle();
                 Assert.Equal(pageSystem, page.LiveOffenceName);
                 Assert.Equal(pageScheme, page.LiveDefenceName);
                 Assert.Equal(pageOffence, page.LiveOffenceWords.Select(x => $"{x.Label} {x.Value}").ToList());

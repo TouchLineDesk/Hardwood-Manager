@@ -65,6 +65,7 @@ public sealed partial class LiveGameViewModel
         var t = Us.Tactic;
         var before = TacticSnapshot.Of(t);
         bool on = Shouts.Toggle(t, _shouts, s);
+        _lastShout = s; NotifyShoutLines();
         // Review (run 150): a shout that moved nothing (its lever already at the limit) isn't announced.
         bool moved = _shouts.FirstOrDefault(a => a.Shout == s) is { } act && (act.Moved != 0 || act.WasDoubling == false);
         if (on && moved) _newShouts.Add(s); else _newShouts.Remove(s);
@@ -73,6 +74,7 @@ public sealed partial class LiveGameViewModel
         Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t))}. It counts from the next possession."
                     : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t))}.";
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
+        if (IsPlays) UpdatePlays();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
         // The drawer's sliders read the same levers.

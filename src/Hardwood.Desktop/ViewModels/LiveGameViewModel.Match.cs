@@ -69,35 +69,6 @@ public sealed partial class LiveGameViewModel
     /// <summary>The possession on screen, for tests and the drawers.</summary>
     public Choreography? Script => _script;
     public double ScriptTime => _scriptT;
-    /// <summary>The drawer on the right (Box, Play-by-play, Tactics, Subs, Shots, Stats, Flow, On the floor), or −1 when closed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DrawerOpen), nameof(DrawerLog), nameof(DrawerSide), nameof(DrawerFlow), nameof(DrawerFloor), nameof(DrawerTitle))]
-    private int _drawer = -1;
-    public bool DrawerOpen => Drawer >= 0;
-    public bool DrawerLog => Drawer is 0 or 1;
-    public bool DrawerSide => Drawer is >= 2 and <= 5;
-    public bool DrawerFlow => Drawer == 6;
-    public bool DrawerFloor => Drawer == 7;
-    public static readonly string[] DrawerNames = { "Box score", "Play by play", "Tactics (live)", "Subs", "Shots", "Stats", "Game flow", "On the floor" };
-    public string DrawerTitle => Drawer >= 0 && Drawer < DrawerNames.Length ? DrawerNames[Drawer] : "";
-    /// <summary>The side tabs' page for the drawer (Lineup 0, Shots 1, Stats 2, Tactics 3).</summary>
-    [ObservableProperty] private int _sideTab;
-    /// <summary>The drawer tabs hide while the break is up. K23 (run 158): they stay beside an open drawer, so every other
-    /// drawer is one press away (the open one is lit; pressing it again closes it).</summary>
-    public bool ShowDrawerTabs => !ShowBreak;
-    public bool Tab0 => Drawer == 0; public bool Tab1 => Drawer == 1; public bool Tab2 => Drawer == 2; public bool Tab3 => Drawer == 3;
-    public bool Tab4 => Drawer == 4; public bool Tab5 => Drawer == 5; public bool Tab6 => Drawer == 6; public bool Tab7 => Drawer == 7;
-    private static readonly string[] TabNames = { nameof(Tab0), nameof(Tab1), nameof(Tab2), nameof(Tab3), nameof(Tab4), nameof(Tab5), nameof(Tab6), nameof(Tab7) };
-    partial void OnDrawerChanged(int value)
-    {
-        OnPropertyChanged(nameof(ShowDrawerTabs));
-        foreach (var n in TabNames) OnPropertyChanged(n);
-        // A drawer and the break card share the middle of the court: opening one puts the other away ("Break card" brings it back).
-        if (value >= 0 && ShowBreak) ShowBreak = false;
-        if (value == 0) ShowBox = true;
-        else if (value == 1) ShowBox = false;
-        SideTab = value switch { 2 => 3, 3 => 0, 4 => 1, 5 => 2, _ => SideTab };
-        if (value == 6) FlowVersion++;
-    }
     public bool HasStatus => !string.IsNullOrEmpty(Status);
     partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(HasStatus));
     partial void OnCommentaryBigChanged(bool value) => OnPropertyChanged(nameof(CommentaryWeight));
@@ -111,8 +82,6 @@ public sealed partial class LiveGameViewModel
         double k = lum <= 0.32 ? 1 : 0.32 / lum;
         return Avalonia.Media.Color.FromRgb((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
     }
-    [RelayCommand] private void OpenDrawer(string tab) { int i = int.Parse(tab); Drawer = Drawer == i ? -1 : i; }
-    [RelayCommand] private void CloseDrawer() => Drawer = -1;
     /// <summary>Run 305 (Danny's note A): while the offence's play call is up on the floor, its tag says the call
     /// ("PLAY: HORNS") instead of the system, so the call reads even when the court is small.</summary>
     private string? CallTag => MatchFrame is { Call.Length: > 0 } f ? $"PLAY: {f.Call}" : null;
@@ -144,6 +113,7 @@ public sealed partial class LiveGameViewModel
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
         // N5a (run 337): a national game's tip names the tournament's round and its stakes, or the qualifying group's record.
         if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
+        SlotLine = SlotFor();
         MatchFrame = TipFrame();
         InitShouts();
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
@@ -361,6 +331,7 @@ public sealed partial class LiveGameViewModel
         foreach (var c in _finalCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         if (_finalCalls.Count > 0) { Commentary = _finalCalls[0]; CommentaryBig = true; }   // the result is what stays on the bar
         _finalCalls = new();
+        if (IsPlays) UpdatePlays();   // review: with this possession's calls
         AfterStep(periodEnded);
     }
 
@@ -374,7 +345,7 @@ public sealed partial class LiveGameViewModel
         string clock = $"{(int)(f.Clock / 60)}:{(int)(f.Clock % 60):00}";
         if (clock != BarClock) BarClock = clock;
         if (f.Line.Length > 0 && f.Line != Commentary) { Commentary = f.Line; CommentaryBig = f.LineBig; }
-        OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway));
+        OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
     }
 
     /// <summary>The playback rate now: the chosen speed, or Key moments' watch or skip rate for this possession.</summary>

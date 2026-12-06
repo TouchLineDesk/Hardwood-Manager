@@ -4,41 +4,43 @@ using Avalonia.VisualTree;
 namespace Hardwood.Desktop.Views;
 
 /// <summary>
-/// The live game (M1 of the 2D match engine, run 148): the court fills the page, with the score bar, the controls, the
-/// speeds, the drawers and the commentary bar round it. K23 (run 158): the page tells the court the room those take
-/// (<see cref="CourtReserve"/>) and the court fits itself into the rest (MatchCourt.Fit), so nothing covers the floor.
+/// The live game. Run 355 (Danny's match-night mock-up, "Live court"): the score bug and controls on top, the court and its
+/// momentum strip on the left, one panel on the right. Nothing overlaps the floor except a sheet or the break, which take
+/// the court's place while they're up.
 /// </summary>
 public partial class LiveGameView : UserControl
 {
-    /// <summary>The corner panels' width (the controls at the top left, the speeds at the top right).</summary>
-    public const double CornerWidth = 236;
-    /// <summary>The drawer on the right (box score, play by play, tactics, subs, shots, stats, game flow).</summary>
-    public const double DrawerWidth = 440;
-    /// <summary>The break card and the HSN desk over the court.</summary>
+    /// <summary>The break card and the HSN desk.</summary>
     public const double BreakWidth = 900;
-    /// <summary>Each side's block in the score bar.</summary>
-    public const double SideBlockWidth = 150;
-    /// <summary>The break card scrolls past this height rather than covering the score bar.</summary>
+    /// <summary>The break card scrolls past this height.</summary>
     public const double BreakCardMax = 420;
-
-    /// <summary>The least width the break overlay takes beside the controls (the desk's stage reads from about here).</summary>
-    public const double MinBreakWidth = 620;
-    /// <summary>The status line at the right of the commentary bar.</summary>
-    public const double StatusWidth = 300;
-    /// <summary>Room the commentary bar keeps at the bottom.</summary>
-    public const double BottomBar = 64;
+    /// <summary>The momentum strip's height: fixed (two lines of commentary), so the court never resizes as the lines change.</summary>
+    public const double StripHeight = 54;
+    /// <summary>The stands kept round the floor: room for the student section behind the right basket.</summary>
+    public static readonly Avalonia.Thickness Stands = new(40, 12, 40, 12);
+    /// <summary>Below this page width the controls go under the score bug.</summary>
+    public const double OneRowFrom = 1260;
+    /// <summary>Below this page width (130% text with the assistant opened by hand) the timeouts and fouls go under the score
+    /// bug too, the network tag steps aside, the panel narrows and the strip keeps only the commentary, smaller.</summary>
+    public const double TightBelow = 860;
+    public const double PanelWidth = 320, TightPanelWidth = 286;
+    /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
+    public const double BarsFrom = 820;
+    /// <summary>Below this court width the HSN desk takes the panel's room too (it carries Play on and Continue).</summary>
+    public const double DeskBesidePanel = 900;
 
     private ViewModels.LiveGameViewModel? _vm;
 
     public LiveGameView()
     {
         InitializeComponent();
+        // Review (run 355): Sub in rebuilds the bench rows, the pressed button with them; the page keeps the keys.
+        BenchList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         AttachedToVisualTree += (_, _) => { Focus(); WatchWindow(); };
         // M6 (run 153): the crowd goes quiet when the page goes (the game's own Continue closes it too).
         DetachedFromVisualTree += (_, _) => { UnwatchWindow(); _vm?.ReleaseAudio(); };
         RootGrid.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
-        foreach (var c in new Control[] { ScoreBar, LeftStack, CommentaryBar, DrawerTabs })
-            c.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
+        ScoreBar.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -55,17 +57,17 @@ public partial class LiveGameView : UserControl
 
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.DrawerOpen) or nameof(ViewModels.LiveGameViewModel.ShowDrawerTabs)) Fit();
+        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp)) Fit();
     }
 
-    /// <summary>M5 (run 152): the speeds (1-4, K) and the drawers (B, P, T, S, H, A, G, O) from the keyboard, except while a
+    /// <summary>M5 (run 152): the speeds (1-4, K) and the tabs and sheets (T calls, S subs, A stats, P plays; B box, H shots, G flow) from the keyboard, except while a
     /// picker or text box has the focus (its own type-to-search keeps the letters).</summary>
     public static string? KeyAction(Avalonia.Input.Key key) => key switch
     {
         Avalonia.Input.Key.D1 => "speed:1", Avalonia.Input.Key.D2 => "speed:2", Avalonia.Input.Key.D3 => "speed:4", Avalonia.Input.Key.D4 => "speed:8",
         Avalonia.Input.Key.K => "speed:key", Avalonia.Input.Key.M => "sound:",
-        Avalonia.Input.Key.B => "drawer:0", Avalonia.Input.Key.P => "drawer:1", Avalonia.Input.Key.T => "drawer:2", Avalonia.Input.Key.S => "drawer:3",
-        Avalonia.Input.Key.H => "drawer:4", Avalonia.Input.Key.A => "drawer:5", Avalonia.Input.Key.G => "drawer:6", Avalonia.Input.Key.O => "drawer:7",
+        Avalonia.Input.Key.T => "open:calls", Avalonia.Input.Key.S => "open:subs", Avalonia.Input.Key.A => "open:stats", Avalonia.Input.Key.P => "open:plays",
+        Avalonia.Input.Key.B => "open:box", Avalonia.Input.Key.H => "open:shots", Avalonia.Input.Key.G => "open:flow",
         _ => null,
     };
 
@@ -78,7 +80,7 @@ public partial class LiveGameView : UserControl
         var (kind, arg) = (act[..act.IndexOf(':')], act[(act.IndexOf(':') + 1)..]);
         if (kind == "speed") _vm.SetSpeedCommand.Execute(arg);
         else if (kind == "sound") _vm.ToggleSoundCommand.Execute(null);
-        else _vm.OpenDrawerCommand.Execute(arg);
+        else _vm.OpenCommand.Execute(arg);
         e.Handled = true;
     }
 
@@ -102,16 +104,6 @@ public partial class LiveGameView : UserControl
         if (e.Property == Window.WindowStateProperty && _window != null) _vm?.SetMinimised(_window.WindowState == WindowState.Minimized);
     }
 
-    /// <summary>The score bar sits centred in the room right of the controls' column.</summary>
-    public static readonly Avalonia.Thickness ScoreMargin = new(CornerWidth + 20, 10, 10, 0);
-
-    /// <summary>Lays the overlays out so none covers another: the break overlay starts under the top row, the drawer under
-    /// the score bar, both above the commentary bar; the HSN desk's width follows the height it has (its stage is 16:9).</summary>
-    /// <summary>True when the controls' column, the score bar and a drawer can't sit side by side at this width: the
-    /// score bar then takes the top row, the controls go under it (the speeds as one button), a drawer takes the width
-    /// (the controls step aside while it's open), and the HSN tag leaves the commentary bar.</summary>
-    public static bool Compact(double width, double scoreBar) => width < Math.Max(scoreBar, DrawerWidth) + CornerWidth + 40;
-
     private bool _fitQueued;
     /// <summary>Fit after the layout pass that moved something (changing margins inside a pass left stale measures).</summary>
     private void FitSoon()
@@ -121,86 +113,47 @@ public partial class LiveGameView : UserControl
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { _fitQueued = false; Fit(); }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>K23 (run 158): the drawer tabs' column (a 112 px stack in 4 px of padding).</summary>
-    public const double TabsWidth = 120;
-    /// <summary>The tabs' stack inside its padding.</summary>
-    public const double TabsInner = TabsWidth - 8;
-    /// <summary>K23: the least room left for the court beside an open drawer while the controls' column stays; below it the
-    /// controls step aside for the drawer (Space still plays and pauses), as the compact layout always did. The drawer
-    /// itself keeps its width (the box score's names need it).</summary>
-    public const double MinCourtBand = 260;
-
-    /// <summary>K23: the open drawer's width at this page width.</summary>
-    public static double DrawerWidthFor(double width) => DrawerWidth;
-
-    /// <summary>K23: true when the controls' column must step aside for an open drawer to leave the court room.</summary>
-    public static bool StepAside(double width) =>
-        width - (CornerWidth + 20) - (TabsWidth + 16) - (DrawerWidthFor(width) + 8) < MinCourtBand;
-
-    /// <summary>The court's reserve (K23): the room the score bar, the controls' column, the tabs, an open drawer and the
-    /// commentary bar take, so the floor, its apron and its boards are drawn in what's left and nothing covers them.</summary>
-    public static Avalonia.Thickness CourtReserve(double scoreBottom, double commentary, bool leftColumn, bool drawerOpen, double drawerWidth, bool compact)
+    private static void Place(Control c, int row, int col, int span, Avalonia.Thickness margin)
     {
-        // On a compact page the controls' column sits under the score bar, still at the left (review, run 158).
-        double left = leftColumn ? CornerWidth + 20 : 12;
-        double right = TabsWidth + 16 + (drawerOpen && !compact ? drawerWidth + 8 : 0);
-        return new Avalonia.Thickness(left, scoreBottom + 6, right, commentary + 6);
+        if (Grid.GetRow(c) != row) Grid.SetRow(c, row);
+        if (Grid.GetColumn(c) != col) Grid.SetColumn(c, col);
+        if (Grid.GetColumnSpan(c) != span) Grid.SetColumnSpan(c, span);
+        if (c.Margin != margin) c.Margin = margin;
     }
 
     private void Fit()
     {
         double w = RootGrid.Bounds.Width, h = RootGrid.Bounds.Height;
         if (w <= 0 || h <= 0) return;
-        bool compact = Compact(w, ScoreBar.DesiredSize.Width - ScoreBar.Margin.Left - ScoreBar.Margin.Right);   // DesiredSize includes the margin, which compact mode changes
-        bool drawerOpen = _vm?.DrawerOpen == true;
-        var scoreMargin = compact ? new Avalonia.Thickness(10, 10, 10, 0) : ScoreMargin;
-        if (ScoreBar.Margin != scoreMargin) ScoreBar.Margin = scoreMargin;
-        var leftMargin = compact ? new Avalonia.Thickness(10, ScoreBar.Bounds.Bottom + 8, 0, 0) : new Avalonia.Thickness(10, 10, 0, 0);
-        if (LeftStack.Margin != leftMargin) LeftStack.Margin = leftMargin;
-        if (SpeedBar.IsVisible == compact) SpeedBar.IsVisible = !compact;
-        if (SpeedCycle.IsVisible != compact) SpeedCycle.IsVisible = compact;
-        if (CommentaryTag.IsVisible == compact) CommentaryTag.IsVisible = !compact;
-        // The HSN desk wants the width: it takes the controls' corner while it's up (it carries Play on / Continue).
-        bool deskUp = _vm?.DeskUp == true;
-        // K23: an open drawer docks at the right, beside the court; on a narrow page the controls step aside for it.
-        bool stepAside = drawerOpen && (compact || StepAside(w));
-        bool showLeft = !stepAside && !deskUp;
-        if (LeftStack.IsVisible != showLeft) LeftStack.IsVisible = showLeft;
-        // H289 (run 270): while the controls step aside for the drawer, the drawer carries them (the desk has its own).
-        bool drawerControls = DrawerCarriesControls(stepAside, deskUp);
-        if (DrawerControls.IsVisible != drawerControls) DrawerControls.IsVisible = drawerControls;
-        double bottom = Math.Max(BottomBar, CommentaryBar.Bounds.Height) + 8;
-        // The break sits beside the controls' column when there's room for the desk there, else under it.
-        bool beside = !deskUp && w - CornerWidth - 36 >= MinBreakWidth;
-        double top = (beside || !showLeft ? ScoreBar.Bounds.Bottom : Math.Max(LeftStack.Bounds.Bottom, ScoreBar.Bounds.Bottom)) + 8;
-        var overlay = new Avalonia.Thickness(beside ? CornerWidth + 20 : 8, top, 8, bottom);
-        if (BreakOverlay.Margin != overlay) BreakOverlay.Margin = overlay;
-        double drawerWidth = compact ? double.NaN : DrawerWidthFor(w);
-        // K23: the tabs stay beside an open drawer, left of it. On a compact page the drawer takes the width, so they step
-        // aside while it's open (Close brings them back), as before.
-        bool tabsUp = _vm?.ShowDrawerTabs != false && !(compact && drawerOpen);
-        if (DrawerTabs.IsVisible != tabsUp) DrawerTabs.IsVisible = tabsUp;
-        var drawer = new Avalonia.Thickness(compact ? 8 : 0, ScoreBar.Bounds.Bottom + 8, 8, bottom);
-        if (Drawer.Margin != drawer) Drawer.Margin = drawer;
-        if (!Drawer.Width.Equals(drawerWidth)) Drawer.Width = drawerWidth;
-        var drawerAlign = compact ? Avalonia.Layout.HorizontalAlignment.Stretch : Avalonia.Layout.HorizontalAlignment.Right;
-        if (Drawer.HorizontalAlignment != drawerAlign) Drawer.HorizontalAlignment = drawerAlign;
-        // K23: the tabs start under the score bar (under the controls' column they ran off the bottom at 130%).
-        double tabsTop = ScoreBar.Bounds.Bottom + 8;
-        var tabs = new Avalonia.Thickness(0, tabsTop, drawerOpen && !compact ? drawerWidth + 16 : 8, bottom);
-        if (DrawerTabs.Margin != tabs) DrawerTabs.Margin = tabs;
-        var reserve = CourtReserve(ScoreBar.Bounds.Bottom, Math.Max(BottomBar, CommentaryBar.Bounds.Height), showLeft, drawerOpen, compact ? 0 : drawerWidth, compact);
-        if (Match.Reserve != reserve) Match.Reserve = reserve;
-        double room = h - top - bottom - 12 - 40;   // the overlay's padding and the desk's title row
-        double desk = Math.Min(DeskWidthFor(room), Math.Min(BreakWidth, w - overlay.Left - overlay.Right) - 16);
+        bool stacked = w < OneRowFrom, tight = w < TightBelow;
+        Place(BugInfo, tight ? 1 : 0, tight ? 0 : 1, tight ? 4 : 1, new Avalonia.Thickness(tight ? 0 : 12, tight ? 5 : 0, 0, 0));
+        Place(ScoreButtons, tight ? 2 : stacked ? 1 : 0, stacked ? 0 : 3, stacked ? 4 : 1, new Avalonia.Thickness(0, stacked ? 5 : 0, 0, 0));
+        if (NetworkTag.IsVisible == tight) NetworkTag.IsVisible = !tight;
+        if (RunTextBlock.IsVisible == tight) RunTextBlock.IsVisible = !tight;
+        CommentaryText.FontSize = tight ? 12 : 15;
+        double panel = tight ? TightPanelWidth : PanelWidth, court = w - panel;
+        if (Body.ColumnDefinitions[1].Width.Value != panel) Body.ColumnDefinitions[1].Width = new GridLength(panel);
+        bool bars = court - 28 >= BarsFrom;
+        if (MomentumBlock.IsVisible != bars) MomentumBlock.IsVisible = bars;
+        // The HSN desk covers the strip, and on a small page the panel and the controls' row too (it carries Play on and
+        // Continue itself): what's under it is hidden, not drawn behind it.
+        bool deskUp = _vm?.DeskUp == true, wide = deskUp && court < DeskBesidePanel;
+        int span = wide ? 2 : 1;
+        if (Grid.GetColumnSpan(BreakOverlay) != span) Grid.SetColumnSpan(BreakOverlay, span);
+        if (BenchPanel.IsVisible == wide) BenchPanel.IsVisible = !wide;
+        if (StripRow.IsVisible == deskUp) StripRow.IsVisible = !deskUp;
+        bool buttons = !(wide && stacked);
+        if (ScoreButtons.IsVisible != buttons) ScoreButtons.IsVisible = buttons;
+        double strip = deskUp ? 8 : StripHeight + 14;
+        var margin = new Avalonia.Thickness(8, 8, 8, strip);
+        if (BreakOverlay.Margin != margin) BreakOverlay.Margin = margin;
+        double bodyH = Math.Max(120, h - ScoreBar.Bounds.Height), bodyW = wide ? w : court;
+        double room = bodyH - 8 - strip - 12 - 40;   // the margins, the overlay's padding and the desk's title row
+        double desk = Math.Min(DeskWidthFor(room), Math.Min(BreakWidth, bodyW - 16) - 16);
         if (Math.Abs(HalftimeSet.MaxWidth - desk) > 1) HalftimeSet.MaxWidth = desk;
-        double card = Math.Max(120, h - top - bottom - 16);
+        double card = Math.Max(120, bodyH - 8 - strip - 16);
         if (Math.Abs(BreakCard.MaxHeight - card) > 1) BreakCard.MaxHeight = card;
     }
-
-    /// <summary>H289 (run 270): the open drawer shows the game's controls when the controls' column has stepped aside for
-    /// it, unless the HSN desk is up (it carries Play on and Continue itself).</summary>
-    public static bool DrawerCarriesControls(bool stepAside, bool deskUp) => stepAside && !deskUp;
 
     /// <summary>The desk's width for the height it may take: its 16:9 stage over about 130 px of controls (as run 143 sized it).</summary>
     public static double DeskWidthFor(double height) => Math.Clamp((height - 150) * 16 / 9, 300, 760);

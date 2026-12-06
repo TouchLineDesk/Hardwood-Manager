@@ -159,11 +159,11 @@ public class Run106BugSweepTests
             Assert.StartsWith($"Now: vs {opp.Abbreviation} · Q", vm.NextGameText);
             Assert.Equal("LIVE", live.TickerTag);
 
-            // H60: at 130% the live court's tabs sit on one row (M1, run 148: in the Subs drawer).
-            live.Drawer = 3; Settle();
+            // H60: at 130% the live court's tabs sit on one row (run 355: the panel's four).
+            live.Open("subs"); live.PickersOpen = true; Settle();
             var view = window.GetVisualDescendants().OfType<LiveGameView>().Single(v => v.IsEffectivelyVisible);
-            var tabs = view.GetVisualDescendants().OfType<TabItem>().Where(t => t.IsEffectivelyVisible).ToList();
-            Assert.True(tabs.Count >= 3);
+            var tabs = view.FindControl<Avalonia.Controls.Primitives.UniformGrid>("PanelTabs")!.Children.ToList();
+            Assert.Equal(4, tabs.Count);
             Assert.Single(tabs.Select(t => Math.Round(t.TranslatePoint(new Avalonia.Point(0, 0), view)!.Value.Y)).Distinct());
 
             live.SimToEnd();

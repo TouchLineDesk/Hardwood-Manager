@@ -100,7 +100,9 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
     public string AttrHeading { get; }
     public string StaffNote { get; }
 
-    [RelayCommand] private void OpenFull() { _shell.ClosePlayerCard(); _shell.ShowPlayer(Player); }
+    /// <summary>Run 355: the Player page would leave a live game, so the button is greyed until it's over.</summary>
+    public bool CanOpenFull => !_shell.InLiveGame;
+    [RelayCommand] private void OpenFull() { if (!CanOpenFull) return; _shell.ClosePlayerCard(); _shell.ShowPlayer(Player); }
     [RelayCommand] private void Back() => _shell.ClosePlayerCard();
 
     public static string InitialsOf(string name)

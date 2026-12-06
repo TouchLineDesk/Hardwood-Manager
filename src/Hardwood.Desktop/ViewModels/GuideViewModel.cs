@@ -74,9 +74,9 @@ public sealed partial class GuideViewModel : ObservableObject
     // market hid its CA, age and price columns behind the panel).
     private static readonly HashSet<string> WidePages = new() { "Transactions", "Roster", "Leagues", "League Leaders", "Tactics", "Offseason" };
     private bool _wide, _openedHere;
-    /// <summary>H97 (run 116): at big text (120%+) the live court and the pre-game show need the room, so the panel folds
-    /// to its strip for the live game (one click opens it, as on the wide pages). At normal text it stays open.</summary>
-    public static bool FoldsInLiveGame(double scale) => UiScale.Clamp(scale) >= Views.MainWindow.BigTextScale;
+    /// <summary>H97 (run 116) folded the panel to its strip for a live game at big text. Run 355 (the live court as drawn: one
+    /// right panel, no second menu): it folds at every text size; one click opens it, as on the wide pages.</summary>
+    public static bool FoldsInLiveGame(double scale) => true;
     private bool _liveFold;
     /// <summary>The shell's live game started (true) or ended (false).</summary>
     public void LiveGame(bool live, double scale)

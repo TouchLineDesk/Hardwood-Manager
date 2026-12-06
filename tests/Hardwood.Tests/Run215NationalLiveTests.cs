@@ -46,6 +46,7 @@ public class Run215NationalLiveTests
             var f = s.MyNationalGameToday!;
             var (game, played) = s.BeginLiveDay();
             var live = new LiveGameViewModel(vm, game!, played);
+            vm.InLiveGame = true;   // run 355: as in play
             vm.CurrentPage = live;
             Assert.True(live.IsNationalGame);
             Assert.False(live.IsCollegeGame);
@@ -56,7 +57,7 @@ public class Run215NationalLiveTests
             foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
             {
                 window.Width = width; window.ApplyScale(scale);
-                live.Drawer = -1; live.Refresh(); live.ShowBreakCard(final: false);
+                live.Sheet = -1; live.Refresh(); live.ShowBreakCard(final: false);
                 Settle(window);
                 foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{width}px {scale:P0} national live | {p}");
                 if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)
