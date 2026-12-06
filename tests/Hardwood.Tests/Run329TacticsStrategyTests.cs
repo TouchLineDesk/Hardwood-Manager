@@ -175,8 +175,13 @@ public class Run329TacticsStrategyUiTests
                     Assert.True(Part(part) != null, $"{part} should show on Offence");
                 Assert.Null(Part("Rail"));
                 t.SelectedTab = TacticsViewModel.DefenceTab; Settle();
-                foreach (var part in new[] { "DefenceStrategy", "DefenceMeters", "MatchupRows", "SchemePicker" })
+                // Run 349: the Defence chain; TX1's box (meters, assignments) sits behind Advanced.
+                foreach (var part in new[] { "SchemeCards", "PressureSteps", "PairRows" })
                     Assert.True(Part(part) != null, $"{part} should show on Defence");
+                ((Expander)Part("AdvancedDefence")!).IsExpanded = true; Settle();
+                foreach (var part in new[] { "DefenceStrategy", "DefenceMeters", "MatchupRows" })
+                    Assert.True(Part(part) != null, $"{part} should show on Defence's Advanced");
+                Assert.Equal(5, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeterWord" && b.IsEffectivelyVisible));
                 Assert.Equal(new[] { "Post", "Midrange", "Corner 3", "Above-the-break 3" }, t.LocationRows.Select(r => r.Name));
                 Assert.Equal(6, t.PossessionRows.Count);
                 Assert.Equal(5, t.Meters.Count);
@@ -184,7 +189,7 @@ public class Run329TacticsStrategyUiTests
                 Assert.All(t.LocationRows, r => Assert.True(r.Enabled));   // TX2 (run 330): location plays
                 Assert.All(t.PossessionRows.Append(t.PickAndRollRow!), r => Assert.True(r.Enabled));   // TX3 (run 331): possession and P&R play
                 Assert.True(t.CanAssign);   // TX4 (run 333): the matchup assignments play
-                Assert.Equal(5, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeterWord" && b.IsEffectivelyVisible));
+                ((Expander)Part("AdvancedDefence")!).IsExpanded = false; Settle();
                 t.SelectedTab = TacticsViewModel.StrategyTab; Settle();
                 Assert.Equal(7, w.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "PlayWord" && b.IsEffectivelyVisible));   // run 348: seven plays; the location dials sit behind Advanced
                 t.SelectedTab = TacticsViewModel.DefenceTab; Settle();
@@ -216,7 +221,7 @@ public class Run329TacticsStrategyUiTests
                 Assert.True(tac.AssistantPlans);
                 Assert.False(t.CanPickPlan);
                 // Run 347: the pickers stay in view, locked, showing his plan (the amber banner names it).
-                Assert.False(((ComboBox)Part("SchemePicker")!).IsEnabled);
+                Assert.All(t.SchemeCards, c => Assert.False(c.Enabled));   // run 349: the scheme cards replace the picker
                 Assert.NotNull(Part("AssistantBanner"));
                 if (s.NextMyGame != null)
                 {
@@ -229,7 +234,7 @@ public class Run329TacticsStrategyUiTests
                 }
                 t.LetAssistantDecide = false; Settle();
                 Assert.False(tac.AssistantPlans);
-                Assert.True(((ComboBox)Part("SchemePicker")!).IsEnabled);
+                Assert.All(t.SchemeCards, c => Assert.True(c.Enabled));
                 Assert.Null(Part("AssistantBanner"));
 
                 // Tactics delegated on Staff & Training (Auto): the switch shows on and can't be pressed off from here.

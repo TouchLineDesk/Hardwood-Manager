@@ -23,7 +23,9 @@ public static class TacticProjection
     public const int Games = 24;
 
     /// <summary>The per-game samples behind each average, keyed as <see cref="Line.Se"/> reads them.</summary>
-    public enum Stat { ScoredPer100, AllowedPer100, PointsFor, Possessions, ThreeShare, Turnovers, AssistedShare, Zone0, Zone1, Zone2, Zone3, Zone4 }
+    public enum Stat { ScoredPer100, AllowedPer100, PointsFor, Possessions, ThreeShare, Turnovers, AssistedShare, Zone0, Zone1, Zone2, Zone3, Zone4,
+        // Run 349 (the Defence chain): what the other team gets.
+        PointsAgainst, TheirTurnovers, Fouls, DefRebShare, TheirZone0, TheirZone1, TheirZone2, TheirZone3, TheirZone4 }
 
     /// <summary>One projection, per game (averages over the series).</summary>
     public sealed record Line(
@@ -31,6 +33,8 @@ public static class TacticProjection
         double ThreeShare, double Turnovers, double AssistedShare, double[] ZoneShare,
         double[] TheirZoneShare, double TheirTurnovers, double Fouls, double DefRebounds)
     {
+        /// <summary>Run 349: the share of their misses you rebound (your defensive rebounds over yours plus their offensive ones).</summary>
+        public double DefRebShare { get; init; }
         public double Net => ScoredPer100 - AllowedPer100;
         /// <summary>The standard error of each average (the spread of the games over √games).</summary>
         public Dictionary<Stat, double> Se { get; init; } = new();
@@ -75,7 +79,7 @@ public static class TacticProjection
     {
         var sim = new GameSimulator(cfg);
         ulong seed = snap.Seed;
-        double pf = 0, pa = 0, poss = 0, oppPoss = 0, fga = 0, tpa = 0, tov = 0, ast = 0, fgm = 0, theirTov = 0, fouls = 0, dreb = 0;
+        double pf = 0, pa = 0, poss = 0, oppPoss = 0, fga = 0, tpa = 0, tov = 0, ast = 0, fgm = 0, theirTov = 0, fouls = 0, dreb = 0, theirOreb = 0;
         var zones = new double[5]; var theirZones = new double[5];
         int played = 0;
         var samples = Enum.GetValues<Stat>().ToDictionary(x => x, _ => new List<double>());
@@ -88,7 +92,7 @@ public static class TacticProjection
             var mine = home ? r.Home : r.Away; var theirs = home ? r.Away : r.Home;
             pf += mine.Points; pa += theirs.Points; poss += mine.Possessions; oppPoss += theirs.Possessions;
             fga += mine.FGA; tpa += mine.ThreePA; tov += mine.Turnovers; ast += mine.Assists; fgm += mine.FGM;
-            theirTov += theirs.Turnovers; fouls += mine.Fouls; dreb += mine.DReb;
+            theirTov += theirs.Turnovers; fouls += mine.Fouls; dreb += mine.DReb; theirOreb += theirs.OReb;
             for (int i = 0; i < 5; i++)
             {
                 zones[i] += mine.Lines.Sum(l => l.ZoneAttempts[i]);
@@ -100,6 +104,10 @@ public static class TacticProjection
             samples[Stat.ThreeShare].Add(mine.ThreePA / gfga); samples[Stat.Turnovers].Add(mine.Turnovers);
             samples[Stat.AssistedShare].Add(mine.FGM > 0 ? (double)mine.Assists / mine.FGM : 0);
             for (int i = 0; i < 5; i++) samples[Stat.Zone0 + i].Add(mine.Lines.Sum(l => l.ZoneAttempts[i]) / gz);
+            double tgz = Math.Max(1, theirs.Lines.Sum(l => l.ZoneAttempts.Sum()));
+            for (int i = 0; i < 5; i++) samples[Stat.TheirZone0 + i].Add(theirs.Lines.Sum(l => l.ZoneAttempts[i]) / tgz);
+            samples[Stat.PointsAgainst].Add(theirs.Points); samples[Stat.TheirTurnovers].Add(theirs.Turnovers); samples[Stat.Fouls].Add(mine.Fouls);
+            samples[Stat.DefRebShare].Add(mine.DReb + theirs.OReb > 0 ? (double)mine.DReb / (mine.DReb + theirs.OReb) : 0);
             played++;
         }
         if (played == 0 || poss <= 0 || oppPoss <= 0) return null;
@@ -111,7 +119,7 @@ public static class TacticProjection
             ZoneShare: zones.Select(z => zs > 0 ? z / zs : 0).ToArray(),
             TheirZoneShare: theirZones.Select(z => tz > 0 ? z / tz : 0).ToArray(),
             TheirTurnovers: theirTov / played, Fouls: fouls / played, DefRebounds: dreb / played)
-        { Se = samples.ToDictionary(kv => kv.Key, kv => StdErr(kv.Value)) };
+        { DefRebShare = dreb + theirOreb > 0 ? dreb / (dreb + theirOreb) : 0, Se = samples.ToDictionary(kv => kv.Key, kv => StdErr(kv.Value)) };
     }
 
     private static double StdErr(List<double> x)
@@ -135,6 +143,19 @@ public static class TacticProjection
             if (t.Levers.IsNormal) t.Levers = null;
         }
         t.Pace = NormalPace;
+        return t;
+    }
+
+    /// <summary>
+    /// Run 349 (the Defence chain's "how they usually shoot"): the same plan with a plain defence: man-to-man, Balanced
+    /// pressure, no double-team, no stopper, no matchups or assignments, no press. Their shots against it are their usual
+    /// mix; against your defence they are what you take away or give up.
+    /// </summary>
+    public static Tactic DefenceDefault(Tactic plan)
+    {
+        var t = Clone(plan);
+        t.Scheme = DefensiveScheme.Man; t.DefensiveAggression = 50; t.DoubleStar = false; t.StarStopperId = null;
+        t.Matchups = null; t.Assignments = null; t.FullCourtPress = false;
         return t;
     }
 

@@ -261,7 +261,7 @@ public sealed class GameSimulator
             var t = Adjusted ?? Team.Tactic;
             _clutch ??= new Tactic();
             _clutch.Roles = t.Roles; _clutch.StarStopperId = t.StarStopperId;
-            _clutch.Levers = t.Levers; _clutch.Assignments = t.Assignments;   // TX2 (#1495): a preset doesn't carry levers; the late-game copy keeps the base's
+            _clutch.Levers = t.Levers; _clutch.Assignments = t.Assignments; _clutch.Matchups = t.Matchups;   // TX2 (#1495): a preset doesn't carry levers; the late-game copy keeps the base's
             preset.ApplyTo(_clutch);
             return _clutch;
         }
@@ -485,7 +485,7 @@ public sealed class GameSimulator
         internal static Tactic HalftimeTactic(Tactic t, OffensiveSystem sys, DefensiveScheme sch)
         {
             var adj = new Tactic { Auto = false, Roles = t.Roles, StarStopperId = t.StarStopperId, Presets = t.Presets, LateGamePreset = t.LateGamePreset,
-                                   Levers = t.Levers, Assignments = t.Assignments };   // TX2: the levers play in the second half too
+                                   Levers = t.Levers, Assignments = t.Assignments, Matchups = t.Matchups };   // TX2: the levers play in the second half too
             TacticPreset.From(t, "halftime").ApplyTo(adj);
             adj.System = sys; adj.Scheme = sch;
             return adj;
@@ -1011,6 +1011,11 @@ public sealed class GameSimulator
             // The star stopper takes the other team's best scorer.
             if (shooter != null && shooter == _offStar && def.Tac.StarStopperId is { } sid && def.OnCourt.FirstOrDefault(p => p.Id == sid) is { } stopper && _rng.Chance(0.85))
                 return stopper;
+            // Run 349 (the Defence tab's MATCHUPS): the defender you put on this man takes him most of the time. None set
+            // (null) takes no draw, so every other team's games are what they were.
+            if (shooter != null && def.Tac.Matchups is { } mm && mm.TryGetValue(shooter.Id, out var mid)
+                && def.OnCourt.FirstOrDefault(p => p.Id == mid) is { } mine && _rng.Chance(_cfg.AssignedGuardShare))
+                return mine;
             // TX4 (run 333): matchup assignments. The defender assigned to the shooter's kind of player takes him most of the
             // time. A team with none set (null) takes none of these branches, so its draws and results are what they were (#TX-a).
             var asg = def.Tac.Assignments;

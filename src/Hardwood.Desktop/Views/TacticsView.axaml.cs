@@ -7,7 +7,76 @@ namespace Hardwood.Desktop.Views;
 
 public partial class TacticsView : UserControl
 {
-    public TacticsView() => InitializeComponent();
+    /// <summary>Run 349: the matchups' drag format (a defender's slot).</summary>
+    public const string DragFormat = "hardwood-matchup";
+
+    public TacticsView()
+    {
+        InitializeComponent();
+        // Run 349 (the mock-up's MATCHUPS, as run 344's Rotation): press a defender and drag him onto another to swap them.
+        AddHandler(PointerPressedEvent, OnPress, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, OnMove, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => _press = null, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(Avalonia.Input.DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(Avalonia.Input.DragDrop.DragLeaveEvent, (_, _) => Mark(null));
+        AddHandler(Avalonia.Input.DragDrop.DropEvent, OnDrop);
+    }
+
+    private (Avalonia.Point at, MatchupPair pair)? _press;
+    private bool _dragging;
+    private Control? _marked;
+
+    private static (Button slot, MatchupPair pair)? SlotOf(object? source)
+    {
+        for (var v = source as Avalonia.Visual; v != null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
+            if (v is Button { Name: "DefenderSlot" } b && b.DataContext is MatchupPair p) return (b, p);
+        return null;
+    }
+
+    private void OnPress(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || SlotOf(e.Source) is not { } t || !t.pair.Enabled) { _press = null; return; }
+        _press = (e.GetPosition(this), t.pair);
+    }
+
+    private async void OnMove(object? sender, Avalonia.Input.PointerEventArgs e)
+    {
+        if (_press is not { } p || _dragging) return;
+        var d = e.GetPosition(this) - p.at;
+        if (Math.Abs(d.X) + Math.Abs(d.Y) < 6) return;
+        _press = null;
+        _dragging = true;
+        try
+        {
+            var data = new Avalonia.Input.DataObject();
+            data.Set(DragFormat, p.pair.You.Id);
+            await Avalonia.Input.DragDrop.DoDragDrop(e, data, Avalonia.Input.DragDropEffects.Move);
+        }
+        finally { _dragging = false; Mark(null); }
+    }
+
+    private void OnDragOver(object? sender, Avalonia.Input.DragEventArgs e)
+    {
+        if (!e.Data.Contains(DragFormat)) return;
+        var t = SlotOf(e.Source);
+        e.DragEffects = t != null ? Avalonia.Input.DragDropEffects.Move : Avalonia.Input.DragDropEffects.None;
+        Mark(t?.slot);
+    }
+
+    private void OnDrop(object? sender, Avalonia.Input.DragEventArgs e)
+    {
+        Mark(null);
+        if (DataContext is TacticsViewModel vm && e.Data.Get(DragFormat) is int from && SlotOf(e.Source) is { } to) vm.SwapDefenders(from, to.pair.You.Id);
+    }
+
+    /// <summary>The slot a drag is over gets a gold edge (run 344's class).</summary>
+    private void Mark(Control? c)
+    {
+        if (_marked == c) return;
+        _marked?.Classes.Remove("dropTarget");
+        _marked = c;
+        _marked?.Classes.Add("dropTarget");
+    }
 
     /// <summary>Run 308 review: a bench chip's picker closes on a pick, as the diagram's does.</summary>
     public void OnBenchRolePicked(object? sender, SelectionChangedEventArgs e)

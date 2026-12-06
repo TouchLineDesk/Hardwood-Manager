@@ -261,7 +261,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public ObservableCollection<StopperOption> Stoppers { get; } = new();
     [ObservableProperty] private StopperOption? _selectedStopper;
     [ObservableProperty] private bool _doubleStar;
-    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; Changed(); } }
+    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; KeepPairingWhole(); Changed(); } }
     partial void OnDoubleStarChanged(bool value) { if (!_loading) { Tac.DoubleStar = value; Changed(); } }
     /// <summary>Run 194: the full-court press (college only), and how well the rotation suits it.</summary>
     [ObservableProperty] private bool _fullCourtPress;
@@ -579,7 +579,7 @@ public sealed partial class TacticsViewModel : PageViewModel
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
         NotifySliderLines();
-        if (!_loading) { RefreshRail(rot, sf, df); RefreshOffence(); }   // run 348: the tiles and the Offence chain
+        if (!_loading) { RefreshRail(rot, sf, df); RefreshDefence(); RefreshOffence(); }   // run 348: the tiles and the Offence chain; run 349: the Defence chain
     }
 
     // ---- Run 306 (T1): the FM-style Overview (`claude/tactics-overhaul-design.md`) ----

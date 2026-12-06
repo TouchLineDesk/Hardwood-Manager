@@ -137,6 +137,7 @@ public static class CoachAi
         // The press is the auto coach's own call; a manual coach whose assistant plans keeps his own press setting.
         if (t.Auto) t.FullCourtPress = Presses(rot, college);
         if (t.Auto) t.Roles.Clear();
+        t.Matchups = null;   // run 349 review: his matchups are by position, with his stopper on their star (the page shows them so)
         var (star, dbl) = TheirStar(opp, on, team, college);
         t.StarStopperId = star != null ? Stopper(rot)?.Id : null;
         t.DoubleStar = dbl;
@@ -166,6 +167,7 @@ public static class CoachAi
         t.Roles.Clear();
         t.StarStopperId = null;
         t.DoubleStar = false;
+        t.Matchups = null;   // run 349: "no special matchups"
         t.Auto = false;
     }
 
@@ -190,6 +192,7 @@ public static class CoachAi
         WriteHisPlan(team, opp, on, college);
         t.Levers = null;
         t.Assignments = null;
+        t.Matchups = null;   // run 349: his matchups are by position, with his stopper on their star
         t.Pace = AssistantPace;
         t.DefensiveAggression = AssistantPressure;
     }
