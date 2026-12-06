@@ -547,15 +547,18 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (ReadApplied && _applied is { } a)
         {
             ReadTitle = "Assistant's read: applied";
-            ReadWords = new[]
-            {
-                new TacticWord("OFFENCE", R(a.System), $"{(_readByYou ? "You" : "Your assistant")} switched to {N(a.System)} against their {D(t.Scheme)}.", ink),
-                new TacticWord("DEFENCE", R(a.Scheme), $"{(_readByYou ? "You" : "Your assistant")} switched to {D(a.Scheme)} against their {N(t.System)}.", ink),
-            };
-            ReadNote = _beforeRead is { } b ? $"Second half only · then {R(b.System)} · {R(b.Scheme)}" : "Second half only";
-            ReadNoteTip = _beforeRead is { } b2
-                ? $"For the second half only: after the game your tactics go back to {N(b2.System)} and {D(b2.Scheme)}."
-                : "For the second half only.";
+            // Review (run 354): what you picked yourself after the read isn't the read's any more, and it's what you keep.
+            string who = _readByYou ? "You" : "Your assistant";
+            var on = new List<TacticWord>();
+            if (Us.Tactic.System == a.System) on.Add(new TacticWord("OFFENCE", R(a.System), $"{who} switched to {N(a.System)} against their {D(t.Scheme)}.", ink));
+            if (Us.Tactic.Scheme == a.Scheme) on.Add(new TacticWord("DEFENCE", R(a.Scheme), $"{who} switched to {D(a.Scheme)} against their {N(t.System)}.", ink));
+            if (on.Count == 0) ReadTitle = "Assistant's read: replaced by your plan";
+            ReadWords = on;
+            var then = _beforeRead is { } b
+                ? (System: Us.Tactic.System == a.System ? b.System : Us.Tactic.System, Scheme: Us.Tactic.Scheme == a.Scheme ? b.Scheme : Us.Tactic.Scheme)
+                : (Us.Tactic.System, Us.Tactic.Scheme);
+            ReadNote = $"Second half only · then {R(then.System)} · {R(then.Scheme)}";
+            ReadNoteTip = $"For the second half only: after the game your tactics are {N(then.System)} and {D(then.Scheme)}.";
             return;
         }
         var (cs, cd) = ReadSuggestion!.Value;
@@ -566,7 +569,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         ReadTitle = "Assistant's halftime read";
         ReadNote = "Second half only";
         ReadNoteTip = Us.Tactic.HalftimeAdjust && !Us.Tactic.Auto
-            ? "You set this plan during the game, so the switch is your call. Second half only."
+            ? "You've made the call on tonight's plan, so the switch is up to you. Second half only."
             : "Second half only: your Tactics page keeps your own plan.";
     }
 

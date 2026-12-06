@@ -1656,6 +1656,7 @@ public sealed partial class GameSession
     public void AdvanceOffseason()
     {
         if (Offseason == null) return;
+        LeaveLiveGame();   // K65 (run 354): a tournament game left unfinished gives the plan back
         Offseason.HumanTeamId ??= ControlledTeamId; // a restored summer (a save made mid-draft) didn't carry it
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
         // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.

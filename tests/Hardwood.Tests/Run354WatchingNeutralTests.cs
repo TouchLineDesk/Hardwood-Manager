@@ -83,6 +83,16 @@ public class Run354WatchingNeutralTests
         Assert.DoesNotContain(live.Log, l => l.Contains("Halftime adjustment"));
         s.FinishLiveDay(live, played);
 
+        // Review: a change on the live screen before the tip is his call too.
+        (s, live, played) = ReadDue(31);
+        counter = live.HalftimeRead(s.HumanTeam)!.Value;
+        s.HumanTeam.Tactic.System = Enum.GetValues<OffensiveSystem>().First(x => x != s.HumanTeam.Tactic.System && x != counter.system);
+        his = Plan(s.HumanTeam);
+        while (live.Step()) { }
+        Assert.Null(live.ReadInForce(s.HumanTeam));
+        Assert.Equal(his, Plan(s.HumanTeam));
+        s.FinishLiveDay(live, played);
+
         (s, live, played) = ReadDue(77);
         var own = Plan(s.HumanTeam);
         Assert.False(live.TakeHalftimeRead(s.HumanTeam));   // not halftime yet

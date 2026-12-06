@@ -113,7 +113,7 @@ public sealed class Tactic
     /// <summary>
     /// Manual coaches only (run 21, #268): at halftime the assistant reads what the other bench is actually running and
     /// switches to the counter for the second half. Your saved tactics don't change. K65 (run 354): in a game you watch too,
-    /// unless you changed the system or scheme yourself since the tip.
+    /// unless you changed the system or scheme yourself on the live screen.
     /// </summary>
     public bool HalftimeAdjust { get; set; } = true;
     /// <summary>

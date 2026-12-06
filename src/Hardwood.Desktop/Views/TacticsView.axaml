@@ -738,7 +738,7 @@
                     </StackPanel>
                     <Button Content="Use the assistant's game plan" Command="{Binding UseSuggestionCommand}" HorizontalAlignment="Left" ToolTip.Tip="{Binding ScoutingReport}"/>
                     <CheckBox IsChecked="{Binding AssistantPlans}" Content="Assistant plans every game" ToolTip.Tip="Before every game the assistant sets the system, scheme and star matchup from his scouting report. Your roles, sliders and presets stay yours."/>
-                    <CheckBox IsChecked="{Binding HalftimeAdjust}" Content="Halftime read" ToolTip.Tip="At halftime the assistant reads what the other bench is really running and switches to the counter for the second half. Watching live, you can undo it; if you changed the system or scheme during the game, it's your call. Your saved tactics don't change."/>
+                    <CheckBox IsChecked="{Binding HalftimeAdjust}" Content="Halftime read" ToolTip.Tip="At halftime the assistant reads what the other bench is really running and switches to the counter for the second half. Watching live, the halftime card can undo it; if you changed the system or scheme during the game, it's your call. Your saved tactics don't change."/>
                     <TextBlock Text="Presets" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0"/>
                     <Grid ColumnDefinitions="*,Auto,Auto">
                       <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" HorizontalAlignment="Stretch" MinWidth="120" PlaceholderText="Saved presets"/>

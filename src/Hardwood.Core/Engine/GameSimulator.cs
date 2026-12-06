@@ -202,8 +202,8 @@ public sealed class GameSimulator
         /// <summary>
         /// K65 (run 354): the halftime read takes over now, as Continue would (the halftime card calls it once the half has
         /// played out; with no card the engine does it as the second half opens). False when it isn't due: not halftime, an
-        /// auto coach, the read switched off in Tactics, already dealt with, the coach changed his system or scheme since
-        /// the tip, or he is already in the counter.
+        /// auto coach, the read switched off in Tactics, already dealt with, the coach changed his system or scheme on
+        /// the live screen, or he is already in the counter.
         /// </summary>
         public bool TakeHalftimeRead(Team team) => _game.TakeRead(team == Result.Home.Team);
         /// <summary>The coach applies a read himself (the halftime card's button): it plays until the game ends.</summary>
@@ -275,8 +275,8 @@ public sealed class GameSimulator
         private Tactic? _clutch;
         /// <summary>The second-half tactics after a halftime adjustment (#268), or null to play the team's own.</summary>
         public Tactic? Adjusted;
-        /// <summary>K65 (run 354), a watched game only: the system and scheme this side tipped off with (a change since is the
-        /// coach's own call), whether this halftime's read has been dealt with, and, while the read is on, the coach's own
+        /// <summary>K65 (run 354), a watched game only: the system and scheme this side brought to the game (a change on the live
+        /// screen, before the tip or after it, is the coach's own call), whether this halftime's read has been dealt with, and, while the read is on, the coach's own
         /// plan and the read that took its place in <see cref="Team.Tactic"/> (so every live control shows what is played).</summary>
         public (OffensiveSystem System, DefensiveScheme Scheme) TipPlan;
         public bool ReadSettled;
@@ -295,6 +295,7 @@ public sealed class GameSimulator
         public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date)
         {
             Tac = team.Tactic;
+            TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
             var available = Lineups.Dressed(team, date);   // H397 (run 336): one rule for every page that shows the five
@@ -452,17 +453,14 @@ public sealed class GameSimulator
 
         private void OpenPeriod()
         {
-            if (_period == 0)
-            {
-                _period = 1;
-                foreach (var s in new[] { _home, _away }) s.TipPlan = (s.Team.Tactic.System, s.Team.Tactic.Scheme);
-            }
+            if (_period == 0) _period = 1;
             if (Interactive && AtHalftime)
                 foreach (var home in new[] { true, false })
                 {
                     TakeRead(home);
                     var s = home ? _home : _away;
-                    if (s.LiveRead is { } on) LogAdjustment(s, on.Read, _period - 1);   // the line Continue's game has, at the same place
+                    // Review: not when the coach picked something else at the half after the read went on.
+                    if (s.LiveRead is { } on && on.Read == (s.Team.Tactic.System, s.Team.Tactic.Scheme)) LogAdjustment(s, on.Read, _period - 1);   // the line Continue's game has, at the same place
                 }
             int seconds = _period <= _rules.Periods ? _rules.MinutesPerPeriod * 60 : _cfg.OvertimeMinutes * 60;
             if (_period > _rules.Periods) _result.Overtimes++;
