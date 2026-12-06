@@ -1,0 +1,194 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.ProgramView"
+             x:DataType="vm:ProgramViewModel">
+  <!-- Run 345 (queue item 4, `danny-program-mockup-dec5`): the college Program page; it takes the Board's place in a college coach's sidebar. -->
+  <ScrollViewer x:Name="ProgramScroll" AllowAutoHide="False">
+    <StackPanel Spacing="12" Margin="0,0,8,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel VerticalAlignment="Center">
+          <TextBlock Text="Program" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="ProgramHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding IsOpen}">
+          <Button x:Name="ProgramBoardLink" Command="{Binding OpenBoardCommand}" Height="30" Padding="12,0" Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6"
+                  ToolTip.Tip="The job market, the coaching carousel, the confidence chart and next season's non-conference schedule">
+            <TextBlock Text="Jobs &amp; schedule ›" Foreground="#C8CDD6" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+          </Button>
+          <Button x:Name="ProgramHow" Command="{Binding ToggleHowCommand}" Height="30" Padding="12,0" Background="#1D222C" BorderBrush="{Binding HowBorder}" BorderThickness="1" CornerRadius="6">
+            <TextBlock Text="How it works" Foreground="#C8CDD6" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <Grid x:Name="ProgramTiles" ColumnDefinitions="Auto,*" IsVisible="{Binding IsOpen}">
+        <Border Grid.Column="0" Classes="recruitCard" BorderBrush="{Binding ApprovalBrush}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Width="270" Padding="12,9" VerticalAlignment="Top">
+          <Grid ColumnDefinitions="Auto,*">
+            <c:Gauge x:Name="ApprovalGauge" Width="80" Value="{Binding Approval}" Maximum="100" Number="{Binding ApprovalNumber}" ArcColor="{Binding ApprovalColor}" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Spacing="3" Margin="10,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="AD APPROVAL RATING" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding ApprovalWord}" Foreground="{Binding ApprovalBrush}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding ApprovalSub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <ItemsControl Grid.Column="1" x:Name="ProgramTileList" ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecruitTile">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Padding="12,9" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="3"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+
+      <Border x:Name="ProgramHowPanel" Classes="recruitCard" BorderBrush="#C9A24A" Padding="14" IsVisible="{Binding ShowHow}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="HOW A PROGRAM GROWS · EACH ARROW IS A REAL RULE" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+          <ItemsControl ItemsSource="{Binding Chains}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProgramChain">
+                <WrapPanel Margin="0,0,0,6">
+                  <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ProgramStep">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,6,4">
+                          <Border Background="{Binding Bg}" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                            <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12"/>
+                          </Border>
+                          <TextBlock Text="{Binding Arrow}" Foreground="#6B7383" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding Note}" Classes="muted" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </WrapPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <c:CardGrid MinItemWidth="400" MaxColumns="2" IsVisible="{Binding IsOpen}">
+        <Border x:Name="ProgramGoals" Classes="recruitCard" Padding="12" Margin="0,0,12,12" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Text="THE AD'S GOALS THIS SEASON" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" Margin="0,0,12,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding AdLine}" Classes="muted" FontSize="11" HorizontalAlignment="Right" TextWrapping="Wrap" TextAlignment="Right"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Goals}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProgramGoal">
+                  <StackPanel Spacing="4" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Label}" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                      <Border Grid.Column="1" Background="{Binding TagBg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Top">
+                        <TextBlock Text="{Binding Tag}" Foreground="{Binding TagFg}" FontSize="11" FontWeight="ExtraBold"/>
+                      </Border>
+                    </Grid>
+                    <c:GoalBar IsVisible="{Binding HasBar}" Fill="{Binding Fill}" Mark="{Binding Mark}" Bar="{Binding BarBrush}"/>
+                    <TextBlock Text="{Binding Line}" IsVisible="{Binding HasLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ProgramPrestige" Classes="recruitCard" Padding="12" Margin="0,0,0,12" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <TextBlock Text="PRESTIGE · THE SEASONS IT REMEMBERS" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Marks}" Height="96" IsVisible="{Binding HasMarks}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProgramMark">
+                  <StackPanel VerticalAlignment="Bottom" Margin="3,0" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="11" FontWeight="ExtraBold" HorizontalAlignment="Center"/>
+                    <Border Height="{Binding Height}" Background="{Binding Fill}" CornerRadius="3,3,0,0" Margin="0,3"/>
+                    <TextBlock Text="{Binding Season}" Classes="muted" FontSize="10" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding PrestigeLine}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+      </c:CardGrid>
+      <c:CardGrid MinItemWidth="400" MaxColumns="2" IsVisible="{Binding IsOpen}">
+        <Border x:Name="ProgramFacilities" Classes="recruitCard" Padding="12" Margin="0,0,12,12" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Text="FACILITIES · PAID FROM THE BOOSTER FUND" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap" Margin="0,0,8,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding FundText}" Foreground="#7FDCA0" FontWeight="ExtraBold" HorizontalAlignment="Right" TextWrapping="Wrap" TextAlignment="Right"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Facilities}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProgramFacility">
+                  <Border Background="#1A1F28" BorderBrush="#232935" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <StackPanel Spacing="3" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Does}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding Pips}" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="IBrush"><Border Width="14" Height="14" CornerRadius="3" Background="{Binding}" BorderBrush="#3A4150" BorderThickness="1"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Grid.Column="2" Command="{Binding Build}" Opacity="{Binding Faded}" MinWidth="140" Padding="10,6" CornerRadius="6" BorderThickness="1"
+                              Background="{Binding ButtonBg}" BorderBrush="{Binding ButtonBorder}" VerticalAlignment="Center"
+                              c:Greyed.Reason="{Binding Reason}">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding Button}" Foreground="{Binding ButtonFg}" FontWeight="ExtraBold" FontSize="12"/>
+                          <TextBlock Text="{Binding Cost}" Foreground="{Binding ButtonFg}" FontSize="11"/>
+                        </StackPanel>
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="ProgramReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" FontSize="12" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ProgramAcademics" Classes="recruitCard" Padding="12" Margin="0,0,0,12" VerticalAlignment="Top">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding AcademicsHeader}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+            <TextBlock Text="{Binding AcademicsNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Students}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProgramStudent">
+                  <Grid ColumnDefinitions="130,*,40,Auto" Margin="0,0,0,6" ToolTip.Tip="{Binding Tip}">
+                    <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="1" Height="14" VerticalAlignment="Center" Margin="6,0">
+                      <ProgressBar Height="8" MinHeight="8" Minimum="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding Fg}" Background="#262C38" CornerRadius="4" VerticalAlignment="Center"/>
+                      <Rectangle Width="2" Fill="#EF4444" HorizontalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Grid.Column="2" Text="{Binding Gpa}" Foreground="{Binding Fg}" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                    <Button Grid.Column="3" Command="{Binding Toggle}" Opacity="{Binding Faded}" Height="26" MinWidth="112" Padding="8,0" CornerRadius="5" BorderThickness="1"
+                            Background="{Binding ButtonBg}" BorderBrush="{Binding ButtonBorder}" c:Greyed.Reason="{Binding Reason}">
+                      <TextBlock Text="{Binding Button}" Foreground="{Binding ButtonFg}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding HallLine}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </c:CardGrid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

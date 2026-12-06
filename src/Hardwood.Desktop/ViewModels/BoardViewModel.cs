@@ -255,7 +255,7 @@ public sealed partial class BoardViewModel : PageViewModel
         s.MyRecord is { Games: > 0 } r ? r.Wins >= r.Losses : s.Job.LastSeasonWinning ?? false;
 
     /// <summary>CS2: the college regular season is over once the conference tournaments have begun.</summary>
-    private static bool RegularSeasonOver(Hardwood.Core.Season.GameSession s) =>
+    internal static bool RegularSeasonOver(Hardwood.Core.Season.GameSession s) =>
         s.World.College!.Season.Games.Any(g => !Hardwood.Core.College.CollegeWorld.IsRegularSeason(g));
 
     private static string LowerFirst(string x) => x.Length == 0 ? x : char.ToLowerInvariant(x[0]) + x[1..];

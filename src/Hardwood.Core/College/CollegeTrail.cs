@@ -40,6 +40,10 @@ public sealed partial class CollegeWorld
         return TrailHours;
     }
 
+    /// <summary>Run 345 review: the hours left this week without refilling them (pages read this; a read on a Monday
+    /// before the weekly step used to refill the hours early, so the step skipped the fade and the assistant's spending).</summary>
+    public int HoursShown(DateOnly today) => TrailWeek == MondayOf(today) ? TrailHours : Math.Max(0, WeeklyHours - HoursHeld);
+
     /// <summary>The prospect's record of a program's courting, reset when another program (a new job) starts on him.</summary>
     public static Recruit Courting(Recruit r, Team t)
     {

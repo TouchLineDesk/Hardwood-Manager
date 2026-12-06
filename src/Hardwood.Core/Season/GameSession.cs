@@ -666,6 +666,7 @@ public sealed partial class GameSession
         }
         if (!Employed) DailyJobMarket(); else CareerMarketStep();
         if (Today.DayOfWeek == DayOfWeek.Monday) { DelegatedTraining(); DelegatedRecruiting(); WeeklyRecruiting(); WeeklyTrail(); }
+        if (Today.DayOfWeek == DayOfWeek.Sunday && TrailOpen) TrailWorld!.NoteMondayInterest(HumanTeam, Today.AddDays(1));   // run 345: the board's "since Monday" arrows
         DailyTransfers();
         MaybePostDigest();
         MaybePostJobs();
