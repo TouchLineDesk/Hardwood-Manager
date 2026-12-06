@@ -253,6 +253,7 @@ public sealed partial class CollegeWorld
             if (delegated && TrailHours > 0) did = AutoRecruit(t, last);
         }
         HoursLeft(today);
+        NoteMondayInterest(t, today);   // run 345: the board's change arrows start from here
         return did;
     }
 

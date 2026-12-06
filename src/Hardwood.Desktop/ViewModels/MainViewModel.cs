@@ -138,8 +138,10 @@ public sealed partial class MainViewModel : ViewModelBase
             ("Roster", "Users", () => new RosterViewModel(this)),
             ("Rotation", "Repeat", () => new RotationViewModel(this)),
             ("Tactics", "ClipboardList", () => new TacticsViewModel(this)),
+            ("Recruiting", "Handshake", () => new RecruitingViewModel(this)),   // run 345: a college coach's own entry
             ("Squad", "HeartHandshake", () => new SquadViewModel(this)),
             ("Board", "Shield", () => new BoardViewModel(this)),
+            ("Program", "GraduationCap", () => new ProgramViewModel(this)),   // run 345: the Board's place for a college coach
             ("Profile", "Trophy", () => new ProfileViewModel(this)), // run 278 (Danny's `-coach-profile` note)
             ("Staff & Training", "Dumbbell", () => new StaffViewModel(this)),
             ("Schedule & Results", "CalendarDays", () => new ScheduleViewModel(this)),
@@ -519,7 +521,7 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private Team? _headerTeam;
     [ObservableProperty] private Avalonia.Media.IBrush _jobBrush = Avalonia.Media.Brushes.Gray;
 
-    [RelayCommand] private void GoBoard() => Navigate("Board");
+    [RelayCommand] private void GoBoard() => Navigate(Session is { Employed: true, InCollege: true } ? "Program" : "Board");
 
     /// <summary>The top bar's phase line during the promotion playoff (H90): "Promotion playoff · v Seattle Highlanders (best of 3, 1-0)".</summary>
     public static string PromotionLine(Hardwood.Core.World.SeriesState ps, GameSession s)
@@ -558,7 +560,7 @@ public sealed partial class MainViewModel : ViewModelBase
         var (jobLabel, jobColour) = s.Employed ? Hardwood.Core.Jobs.Board.Mood(s.Job.Confidence, BoardViewModel.WinningForMood(s)) : ("Looking for work", "#8B96A5");
         JobText = s.Employed ? $"{(s.InCollege ? "AD" : "Board")}: {jobLabel}" : jobLabel;
         JobShort = jobLabel;
-        JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD confidence: {jobLabel}. Open the Board page" : $"Board confidence: {jobLabel}. Open the Board page";
+        JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD confidence: {jobLabel}. Open the Program page" : $"Board confidence: {jobLabel}. Open the Board page";
         JobBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(jobColour));
         var rec = s.MyRecord;
         RecordText = !s.Employed ? "" : rec.Games > 0 ? $"{rec.Wins}-{rec.Losses}" : "0-0";
@@ -618,6 +620,11 @@ public sealed partial class MainViewModel : ViewModelBase
         if (inbox != null) { int unread = s.Inbox.Count(m => !m.Read); inbox.Badge = unread > 0 ? unread.ToString() : ""; }
         bool college = s.Employed && s.InCollege;
         foreach (var item in Nav.Where(n => n.Name is "Transactions" or "Offseason")) item.IsVisible = !college;
+        // Run 345 (`danny-recruiting-mockup-dec5`): Recruiting is its own sidebar entry for a college coach who recruits.
+        foreach (var item in Nav.Where(n => n.Name is "Recruiting")) item.IsVisible = s.TrailOpen;
+        // Run 345 (`danny-program-mockup-dec5`): a college coach's Board is his Program page (jobs and the schedule plan are one link away).
+        foreach (var item in Nav.Where(n => n.Name is "Program")) item.IsVisible = college;
+        foreach (var item in Nav.Where(n => n.Name is "Board")) item.IsVisible = !college;
         // H43 (run 81): out of work there is no roster of yours to sign for, waive from or trade.
         // H52 (run 84): nor a rotation, a game plan or a training programme: those pages wrote to the old club.
         if (!s.Employed) foreach (var item in Nav.Where(n => ClosedOutOfWork.Contains(n.Name))) item.IsVisible = false;

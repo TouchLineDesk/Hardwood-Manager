@@ -1,0 +1,233 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.RecruitingView"
+             x:DataType="vm:RecruitingViewModel">
+  <!-- Run 345 (queue item 4, `danny-recruiting-mockup-dec5`): the board on the left, the picked prospect on the right, one screen. -->
+  <ScrollViewer x:Name="RecruitScroll" AllowAutoHide="False">
+    <StackPanel Spacing="12" Margin="0,0,8,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel VerticalAlignment="Center">
+          <TextBlock x:Name="RecruitHeading" Text="{Binding Heading}" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="RecruitHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineBrush}" FontWeight="SemiBold"
+                     TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <Button Grid.Column="1" x:Name="AssistantToggle" Command="{Binding ToggleAssistantCommand}" IsVisible="{Binding IsOpen}" Height="30" Padding="12,0"
+                VerticalAlignment="Top" Background="{Binding AssistantBg}" BorderBrush="{Binding AssistantBorder}" BorderThickness="1" CornerRadius="6"
+                ToolTip.Tip="{Binding AssistantTip}">
+          <TextBlock Text="{Binding AssistantText}" Foreground="{Binding AssistantBrush}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+        </Button>
+      </Grid>
+      <TextBlock x:Name="RecruitClosed" Text="{Binding ClosedText}" IsVisible="{Binding !IsOpen}" Classes="muted" TextWrapping="Wrap"/>
+
+      <ItemsControl x:Name="RecruitTiles" ItemsSource="{Binding Tiles}" IsVisible="{Binding IsOpen}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RecruitTile">
+            <Border Classes="recruitCard" BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Padding="12,9" ToolTip.Tip="{Binding Tip}">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="3"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <c:CardGrid x:Name="RecruitColumns" MinItemWidth="340" MaxColumns="2" IsVisible="{Binding IsOpen}">
+        <!-- Your board -->
+        <Border x:Name="RecruitBoard" Classes="recruitCard" Margin="0,0,12,12" Padding="0" VerticalAlignment="Top">
+          <StackPanel>
+            <ItemsControl x:Name="RecruitFilters" ItemsSource="{Binding Filters}" Margin="10,10,10,6">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecruitFilter">
+                  <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,5,5" CornerRadius="14" BorderThickness="1"
+                          Background="{Binding Bg}" BorderBrush="{Binding Border}">
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="RecruitEmpty" Text="{Binding EmptyText}" IsVisible="{Binding HasEmpty}" Classes="muted" TextWrapping="Wrap" Margin="12,4,12,12"/>
+            <ItemsControl x:Name="RecruitRows" ItemsSource="{Binding Board}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecruitBoardRow">
+                  <Button Classes="recruitRow" Command="{Binding Pick}" Background="{Binding RowBg}" BorderBrush="{Binding Edge}" ToolTip.Tip="{Binding Tip}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Width="34" Height="34" CornerRadius="17" Background="#262C38" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Initials}" FontWeight="ExtraBold" FontSize="11" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding Pos}" Classes="muted" FontSize="11" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                          <TextBlock FontSize="11" VerticalAlignment="Center">
+                            <Run Text="{Binding StarsOn}" Foreground="{Binding StarBrush}"/><Run Text="{Binding StarsOff}" Foreground="#3D4350"/>
+                          </TextBlock>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <ProgressBar Width="70" Height="6" MinHeight="6" Minimum="0" Maximum="100" Value="{Binding Interest}" Foreground="{Binding InterestBrush}"
+                                       Background="#262C38" VerticalAlignment="Center" CornerRadius="3"/>
+                          <TextBlock Text="{Binding InterestText}" FontSize="11" Foreground="#C8CDD6"/>
+                          <TextBlock Text="{Binding Delta}" FontSize="11" FontWeight="ExtraBold" Foreground="{Binding DeltaBrush}"/>
+                          <TextBlock Text="{Binding RankText}" FontSize="11" Classes="muted"/>
+                        </StackPanel>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Border Background="{Binding ChipBg}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
+                          <TextBlock Text="{Binding Chip}" Foreground="{Binding ChipFg}" FontSize="10" FontWeight="ExtraBold"/>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding TopThree}" HorizontalAlignment="Right">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecruitCrest">
+                              <Border BorderBrush="{Binding Ring}" BorderThickness="2" CornerRadius="13" Width="26" Height="26" ToolTip.Tip="{Binding Tip}">
+                                <c:TeamLogo Team="{Binding Team}" ShowText="False" ShowRank="False" Width="20" Height="20"/>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding BoardNote}" Classes="muted" FontSize="11" Margin="12,6"/>
+          </StackPanel>
+        </Border>
+
+        <!-- The picked prospect -->
+        <StackPanel x:Name="RecruitDetail" Spacing="12" Margin="0,0,0,12" IsVisible="{Binding HasPicked}">
+          <Border Classes="recruitCard" Padding="14">
+            <c:CardGrid MinItemWidth="240" MaxColumns="2">
+              <Grid ColumnDefinitions="Auto,*" Margin="0,0,14,0">
+                <Border Width="64" Height="64" CornerRadius="32" Background="#262C38" VerticalAlignment="Top" Margin="0,0,14,0">
+                  <TextBlock Text="{Binding CurInitials}" FontWeight="ExtraBold" FontSize="18" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <WrapPanel>
+                    <c:PlayerLink x:Name="RecruitName" Player="{Binding Picked}" FontSize="19" FontWeight="ExtraBold" Margin="0,0,8,0"/>
+                    <TextBlock FontSize="16" VerticalAlignment="Center">
+                      <Run Text="{Binding CurStarsOn}" Foreground="{Binding CurStarBrush}"/><Run Text="{Binding CurStarsOff}" Foreground="#3D4350"/>
+                    </TextBlock>
+                  </WrapPanel>
+                  <TextBlock x:Name="RecruitRanks" Text="{Binding CurRanks}" FontWeight="SemiBold" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding CurBio}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="RecruitProjection" Text="{Binding CurProjection}" Foreground="{Binding CurProjectionBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+              <Border x:Name="RecruitStanding" Background="#1D222C" BorderBrush="{Binding CurStandBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" VerticalAlignment="Top">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="YOUR STANDING" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+                  <TextBlock x:Name="RecruitPlace" Text="{Binding CurPlace}" Foreground="{Binding CurPlaceBrush}" FontSize="22" FontWeight="Black" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="RecruitChance" Text="{Binding CurChance}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </c:CardGrid>
+          </Border>
+
+          <c:CardGrid MinItemWidth="300" MaxColumns="2">
+            <Border x:Name="RecruitSchools" Classes="recruitCard" Padding="12" Margin="0,0,12,0" VerticalAlignment="Top">
+              <StackPanel Spacing="6">
+                <TextBlock Text="HIS SCHOOLS · CHANCE IF HE CHOSE TODAY" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding Schools}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecruitSchoolLine">
+                      <StackPanel>
+                        <Border Background="{Binding Bg}" CornerRadius="6" Padding="4,3" ToolTip.Tip="{Binding Tip}">
+                          <Grid ColumnDefinitions="18,Auto,120,*,40">
+                            <TextBlock Text="{Binding PlaceText}" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <c:TeamLogo Grid.Column="1" Team="{Binding Team}" ShowText="False" ShowRank="False" Width="22" Height="22" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="{Binding Weight}" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ProgressBar Grid.Column="3" Height="8" MinHeight="8" Minimum="0" Maximum="100" Value="{Binding Bar}" Foreground="{Binding BarBrush}"
+                                         Background="#262C38" VerticalAlignment="Center" CornerRadius="4" MinWidth="40"/>
+                            <TextBlock Grid.Column="4" Text="{Binding Pct}" FontWeight="ExtraBold" Foreground="{Binding PctBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
+                          </Grid>
+                        </Border>
+                        <Rectangle Height="2" Fill="#4A5060" Margin="0,3" IsVisible="{Binding CutAfter}" ToolTip.Tip="His top 5 end here"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding SchoolsNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <StackPanel Spacing="12">
+              <Border x:Name="RecruitWeighs" Classes="recruitCard" Padding="12">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding WeighsHeader}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding WeighsEmpty}" IsVisible="{Binding HasWeighsEmpty}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <ItemsControl ItemsSource="{Binding Weighs}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RecruitWeighLine">
+                        <Grid ColumnDefinitions="100,*,Auto" Margin="0,0,0,4" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Text="{Binding Factor}" FontWeight="{Binding Weight}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Line}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center" Margin="4,0"/>
+                          <Border Grid.Column="2" Background="{Binding TagBg}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Tag}" Foreground="{Binding TagFg}" FontSize="10" FontWeight="ExtraBold"/>
+                          </Border>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+              <Border x:Name="RecruitWhen" Classes="recruitCard" Padding="12">
+                <StackPanel Spacing="6">
+                  <TextBlock Text="WHEN HE DECIDES" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+                  <c:RecruitTimeline Today="{Binding LineToday}" EarlyStart="{Binding LineEarlyStart}" EarlyEnd="{Binding LineEarlyEnd}"/>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Text="{Binding LineStartText}" Classes="muted" FontSize="11"/>
+                    <TextBlock Grid.Column="1" Text="{Binding LineEarlyText}" Foreground="#F0C56A" FontSize="11" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="6,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding LineEndText}" Foreground="#7FDCA0" FontSize="11"/>
+                  </Grid>
+                  <TextBlock x:Name="RecruitWhenLine" Text="{Binding When}" Foreground="{Binding WhenBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </c:CardGrid>
+
+          <Border x:Name="RecruitActions" Classes="recruitCard" BorderBrush="{Binding ActionsBorder}" Padding="12">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="RECRUIT HIM" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock Grid.Column="1" x:Name="RecruitHours" Text="{Binding HoursText}" Foreground="{Binding HoursBrush}" FontWeight="Bold" HorizontalAlignment="Right" TextWrapping="Wrap" TextAlignment="Right"/>
+              </Grid>
+              <ItemsControl x:Name="RecruitButtons" ItemsSource="{Binding Actions}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="140" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RecruitActionButton">
+                    <Button Classes="recruitAction" Command="{Binding Go}" Opacity="{Binding Faded}" Margin="0,0,8,8"
+                            c:Greyed.Reason="{Binding Reason}" c:Greyed.Tip="{Binding Tip}">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Effect}" Foreground="{Binding EffectBrush}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Cost}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="RecruitReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" FontSize="12" TextWrapping="Wrap"/>
+              <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,4,0,0" IsVisible="{Binding HasLog}">
+                <ItemsControl x:Name="RecruitLog" ItemsSource="{Binding Log}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <WrapPanel>
+                <Button Classes="link" Command="{Binding OpenProfileCommand}" Margin="0,0,16,0" Content="Open his profile"/>
+                <Button Classes="link" Command="{Binding OpenCollegeRecruitingCommand}" Content="Pitch &amp; promise ›" ToolTip.Tip="Your pitch, a starting-role promise, the road calendar and the full class table: College › Recruiting"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </c:CardGrid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
