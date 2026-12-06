@@ -406,6 +406,8 @@ internal sealed class BugFinder
                 case TextBlock tb: sb.Append(tb.Text).Append('\u0001'); break;
                 case TextBox tx: sb.Append(tx.Text).Append('\u0002'); break;
                 case ToggleButton tg: sb.Append(tg.IsChecked).Append('\u0003'); break;
+                // Hunt 64: a filter chip that only changes colour (the Inbox's chips on an empty list) is feedback too.
+                case Button bt when bt.Background is Avalonia.Media.ISolidColorBrush bg: sb.Append(bg.Color).Append('\u0006'); break;
                 case SelectingItemsControl sel: sb.Append(sel.SelectedIndex).Append('\u0004'); break;
                 case ItemsControl ic: sb.Append(ic.ItemCount).Append('\u0005'); break;
             }
