@@ -106,7 +106,8 @@ public class Run93OutOfWorkHomeTests
             Assert.Contains(((ProfileViewModel)vm.Page("Profile")).Jobs, j => j.Contains($"{club.FullName}, 2026-27: sacked"));
             foreach (var name in new[] { "Squad", "Offseason" })
             {
-                Assert.False(vm.Nav.First(n => n.Name == name).IsVisible, name);
+                // Run 344: Squad stays in the sidebar out of work (its Players tab shows any club); its Morale tab is still closed.
+                Assert.Equal(name == "Squad", vm.Nav.First(n => n.Name == name).IsVisible);
                 vm.Navigate(name); Settle();
                 Assert.IsType<BoardViewModel>(vm.CurrentPage);
             }

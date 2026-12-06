@@ -80,10 +80,10 @@ public class Run74SquadCardTests
             Assert.Equal("Wants a trade", sq.Lanes[0].Rows[0].Status);
             Assert.Contains("Average morale", sq.MoraleSummary);
 
-            // One card per player, all on screen-sized buttons.
+            // One chip per player (run 344: the mock-up's chips), each a real button.
             var cards = view.GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is MoodRow).ToList();
             Assert.Equal(roster.Count, cards.Count);
-            Assert.All(cards, c => Assert.True(c.Bounds.Width > 150 && c.Bounds.Height > 60, $"{c.Bounds}"));
+            Assert.All(cards, c => Assert.True(c.Bounds.Width > 60 && c.Bounds.Height >= 28, $"{c.Bounds}"));
 
             // The chemistry dial and its bars: the biggest factor fills the bar, the rest in proportion.
             var dial = view.FindControl<Gauge>("ChemistryDial")!;

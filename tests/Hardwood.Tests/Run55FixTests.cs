@@ -106,10 +106,11 @@ public class Run55FixTests
             // Roster: nothing picked, then a player picked.
             vm.Navigate("Roster"); Settle();
             var roster = (RosterViewModel)vm.CurrentPage!;
+            // Run 344: the Squad page's Players tab has no "Open player" button; a pick opens the summary panel, with "Open full profile".
             roster.Selected = null; Settle();
-            Assert.False(Button("Open player").IsEffectivelyEnabled);
+            Assert.False(roster.HasSummary);
             roster.Selected = roster.Rows.First(); Settle();
-            Assert.True(Button("Open player").IsEffectivelyEnabled);
+            Assert.True(Button("Open full profile").IsEffectivelyEnabled);
 
             // Staff & Training: Release selected and Interview wait for a pick.
             vm.Navigate("Staff & Training"); Settle();

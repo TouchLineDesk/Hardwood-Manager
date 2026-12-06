@@ -215,6 +215,8 @@ public class BugFinderTests
     {
         if (vm.Session is not { } s) return;
         foreach (var d in InboxRules.Questions(s)) s.Answer(d.Id, d.SafeOption);
+        // Run 344: a hurt player left in the rotation holds the game too; a player presses Suggest rotation.
+        if (SquadRules.InjuredInRotation(s) != null) s.HumanTeam.DepthChart = RotationViewModel.Suggest(s.HumanTeam, RotationViewModel.SuggestDate(s, s.HumanTeam));
         vm.RefreshHeader();
     }
 

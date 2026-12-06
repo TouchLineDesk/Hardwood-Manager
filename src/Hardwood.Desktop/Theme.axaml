@@ -62,6 +62,10 @@
   <Style Selector="TextBlock.bad">
     <Setter Property="Foreground" Value="{StaticResource HwBadBrush}"/>
   </Style>
+  <!-- Run 344: amber ink (minutes still to hand out). -->
+  <Style Selector="TextBlock.warn">
+    <Setter Property="Foreground" Value="#F0C56A"/>
+  </Style>
   <!-- Run 74: Squad's chemistry factor bars. -->
   <Style Selector="Border.goodBar">
     <Setter Property="Background" Value="{StaticResource HwGoodBrush}"/>
@@ -192,6 +196,74 @@
   <Style Selector="Button.marketCard.picked">
     <Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/>
     <Setter Property="BorderThickness" Value="2"/>
+  </Style>
+  <!-- Run 344 (Danny's Squad mock-up): a Squad tile opens its tab; the tabs are underlined in gold when picked. -->
+  <Style Selector="Button.squadTile">
+    <Setter Property="Background" Value="#171B23"/>
+    <Setter Property="BorderBrush" Value="#262C38"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Foreground" Value="{StaticResource HwTextBrush}"/>
+  </Style>
+  <Style Selector="Button.squadTile:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1D222C"/>
+    <Setter Property="BorderBrush" Value="#3A4150"/>
+  </Style>
+  <!-- Run 344: the Rotation tab's court spots and bench chips (drag and drop targets). -->
+  <Style Selector="Button.courtSpot">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="10"/>
+  </Style>
+  <Style Selector="Button.courtSpot:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#330F1218"/>
+    <Setter Property="BorderBrush" Value="#B3C9A24A"/>
+  </Style>
+  <Style Selector="Button.courtSpot.picked">
+    <Setter Property="BorderBrush" Value="#C9A24A"/>
+  </Style>
+  <Style Selector="Button.courtSpot.dropTarget">
+    <Setter Property="BorderBrush" Value="#C9A24A"/>
+  </Style>
+  <Style Selector="Button.moodChip">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="Padding" Value="10,0"/>
+    <Setter Property="CornerRadius" Value="15"/>
+    <Setter Property="Background" Value="#1D222C"/>
+    <Setter Property="BorderBrush" Value="#2C3340"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.moodChip.picked">
+    <Setter Property="BorderBrush" Value="#C9A24A"/>
+    <Setter Property="Background" Value="#222A38"/>
+  </Style>
+  <Style Selector="Button.benchChip">
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Padding" Value="10,0"/>
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="Background" Value="#1D222C"/>
+    <Setter Property="BorderBrush" Value="#2C3340"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.benchChip.dropTarget">
+    <Setter Property="BorderBrush" Value="#C9A24A"/>
+  </Style>
+  <Style Selector="Button.squadTab">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector="Button.squadTab:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1D222C"/>
+  </Style>
+  <Style Selector="Button.squadTab:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+  <Style Selector="Button.squadTab:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="Button.filter TextBlock.filterRecord">
     <Setter Property="Opacity" Value="0.75"/>

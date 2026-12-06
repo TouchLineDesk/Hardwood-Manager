@@ -32,57 +32,7 @@ public class Run63ViewTests
             ColumnPicker Picker() => window.GetVisualDescendantsOf<ColumnPicker>().Single(p => p.IsEffectivelyVisible);
             List<string> Shown(ColumnPicker p) => p.Target!.Columns.Where(c => c.IsVisible).Select(ColumnPicker.HeaderOf).ToList();
 
-            // Roster: all columns by default, exactly as before.
-            vm.Navigate("Roster"); ((RosterViewModel)vm.CurrentPage!).CardView = false; Settle();
-            var roster = Picker();
-            Assert.Equal("roster", roster.Key);
-            Assert.Equal(ColumnPicker.AllName, roster.Current);
-            var all = roster.Target!.Columns.Count;
-            Assert.Equal(all, Shown(roster).Count);
-            Assert.Equal(new[] { "All columns", "Overview", "Ratings", "Stats", "Contracts" }, roster.Views.Select(v => v.Name));
-            // Every ready-made view names real columns (a typo would silently drop one).
-            foreach (var (name, cols) in roster.Views) Assert.True(cols.Count >= 4, name);
-
-            // A ready-made view.
-            roster.Choose("Ratings"); Settle();
-            Assert.Equal(new[] { "Player", "Pos", "Age", "Tier", "OVR", "CA", "PA", "Sho", "Ply", "Def", "Men", "Phy" }, Shown(roster));
-            Assert.Equal($"View: Ratings (12 of {all} columns) ▾", (string)window.GetVisualDescendantsOf<Avalonia.Controls.Primitives.ToggleButton>()
-                .First(b => (b.Content as string ?? "").StartsWith("View:")).Content!);
-
-            // The panel: chips and tick boxes; unticking a column makes it My view.
-            var toggle = window.GetVisualDescendantsOf<Avalonia.Controls.Primitives.ToggleButton>().First(b => (b.Content as string ?? "").StartsWith("View:"));
-            toggle.IsChecked = true; Settle();
-            var boxes = roster.GetVisualDescendantsOf<Avalonia.Controls.CheckBox>().Where(b => b.IsEffectivelyVisible).ToList();
-            Assert.Equal(all - 1, boxes.Count);   // every column but Player
-            Assert.DoesNotContain(boxes, b => (string)b.Content! == "Player");
-            boxes.Single(b => (string)b.Content! == "Men").IsChecked = false; Settle();
-            Assert.Equal(ColumnPicker.MineName, roster.Current);
-            Assert.DoesNotContain("Men", Shown(roster));
-            roster.SetShown("PPG", true); Settle();
-            Assert.Contains("PPG", Shown(roster));
-            Assert.Contains(roster.Views, v => v.Name == ColumnPicker.MineName);
-
-            // Remembered: in settings.json, and when the page is built again.
-            var reloaded = AppSettings.Load();
-            Assert.Equal(ColumnPicker.MineName, reloaded.TableViews["roster"].View);
-            Assert.Contains("PPG", reloaded.TableViews["roster"].Shown);
-            Assert.DoesNotContain("Men", reloaded.TableViews["roster"].Shown);
-            vm.Navigate("Home"); Settle();
-            vm.Navigate("Roster"); ((RosterViewModel)vm.CurrentPage!).CardView = false; Settle();
-            Assert.Equal(ColumnPicker.MineName, Picker().Current);
-            Assert.DoesNotContain("Men", Shown(Picker()));
-            // A ready-made view and back to My view keeps your columns.
-            Picker().Choose("Stats"); Settle();
-            Assert.Equal(new[] { "Player", "Pos", "MPG", "PPG", "RPG", "APG", "FG%" }, Shown(Picker()));
-            Picker().Choose(ColumnPicker.MineName); Settle();
-            Assert.Contains("PPG", Shown(Picker()));
-            // Unticking every box leaves only Player (not every column back).
-            foreach (var c in Picker().Choosable.ToList()) Picker().SetShown(ColumnPicker.HeaderOf(c), false);
-            Settle();
-            Assert.Equal(ColumnPicker.MineName, Picker().Current);
-            Assert.Equal(new[] { "Player" }, Shown(Picker()));
-            Picker().Choose(ColumnPicker.AllName); Settle();
-            Assert.Equal(all, Shown(Picker()).Count);
+            // Run 344: the Squad page's Players table has its own views and column picker (Run344SquadTests).
 
             // League Leaders: the rank and Player always show.
             vm.Navigate("League Leaders"); ((LeadersViewModel)vm.CurrentPage!).View = "Full table"; Settle();   // cards first since run 64

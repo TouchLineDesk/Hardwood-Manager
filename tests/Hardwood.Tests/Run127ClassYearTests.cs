@@ -121,7 +121,7 @@ public class Run127ClassYearTests
             roster.CardView = false;
             Shot("run127-college-roster-table.png");
             var grid = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.DataGrid>().First(g => g.Name == "RosterGrid");
-            Assert.True(grid.Columns.First(col => col.Header as string == "Yr").IsVisible);
+            Assert.True(grid.Columns.First(col => col.Header as string == "YR").IsVisible);
             var senior = s.HumanTeam.Roster.First(p => s.ClassYearOf(p)!.Final);
             vm.ShowPlayer(senior);
             var page = Assert.IsType<Hardwood.Desktop.ViewModels.PlayerViewModel>(vm.CurrentPage);

@@ -57,6 +57,8 @@ public sealed class PlayerRow
     public string ClassYear { get; init; } = "";
     /// <summary>Sorts the class column youngest first.</summary>
     public int ClassOrder { get; init; }
+    /// <summary>Run 344: the Squad page's Players table cells (set by the Roster page only).</summary>
+    public SquadCells? Squad { get; set; }
     /// <summary>Set by the hosting page so a card click opens the player.</summary>
     public IRelayCommand? Open { get; set; }
 
@@ -95,7 +97,8 @@ public sealed partial class RosterViewModel : PageViewModel
     /// <summary>Roadmap 1: the squad at a glance as stat chips (players, wages, injuries, expiring deals, best player, mood).</summary>
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _chips = new();
     public Avalonia.Media.Color Accent => ThemeService.AccentFor(Team ?? Session.HumanTeam);
-    [ObservableProperty] private bool _cardView = true;
+    /// <summary>Run 344 (Danny's Squad mock-up): the Players tab opens on the FM-style table; Cards is one pill away.</summary>
+    [ObservableProperty] private bool _cardView;
     public bool TableView => !CardView;
     /// <summary>CS3: the class-year column shows for a college program.</summary>
     public bool ShowClassYear => Session.World.College is { } cw && cw.Programs.Contains(Team ?? Session.HumanTeam);
@@ -198,5 +201,6 @@ public sealed partial class RosterViewModel : PageViewModel
         OnPropertyChanged(nameof(ViewingOther));
         OnPropertyChanged(nameof(BackToMineText));
         OnPropertyChanged(nameof(BackToMineTip));
+        RefreshSquad(team);
     }
 }
