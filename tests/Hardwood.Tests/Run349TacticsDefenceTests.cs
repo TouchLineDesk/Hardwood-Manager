@@ -63,6 +63,11 @@ public class Run349TacticsDefenceTests
         Assert.Equal(5, team.Tactic.Matchups!.Count);
         CoachAi.AssistantSetup(team);
         Assert.Null(team.Tactic.Matchups);
+        // Review: a delegated (Auto) bench plays his matchups, not yours: Prepare clears them.
+        team.Tactic.Matchups = With(best).Matchups; team.Tactic.Auto = true;
+        CoachAi.Prepare(team, next.Opponent, next.Date);
+        Assert.Null(team.Tactic.Matchups);
+        team.Tactic.Auto = false;
 
         // The plain defence the chain compares with.
         var dd = TacticProjection.DefenceDefault(With(best));

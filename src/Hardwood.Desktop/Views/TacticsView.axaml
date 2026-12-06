@@ -407,7 +407,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock x:Name="MatchupsNoteText" Text="{Binding MatchupsNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="2"
-                           ToolTip.Tip="Whoever guards their best scorer is your stopper. The grade sets the defender's perimeter or interior defence against the man's biggest threat (1–20)."/>
+                           ToolTip.Tip="Whoever guards their best scorer is your stopper (in a game he picks up whoever is their go-to man on the floor). Until you swap or Suggest, the pairs are by position, the head coach's way. The grade sets the defender's perimeter or interior defence against the man's biggest threat (1–20)."/>
               </StackPanel>
             </Border>
           </ItemsControl>

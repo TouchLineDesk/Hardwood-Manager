@@ -261,7 +261,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public ObservableCollection<StopperOption> Stoppers { get; } = new();
     [ObservableProperty] private StopperOption? _selectedStopper;
     [ObservableProperty] private bool _doubleStar;
-    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; Changed(); } }
+    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; KeepPairingWhole(); Changed(); } }
     partial void OnDoubleStarChanged(bool value) { if (!_loading) { Tac.DoubleStar = value; Changed(); } }
     /// <summary>Run 194: the full-court press (college only), and how well the rotation suits it.</summary>
     [ObservableProperty] private bool _fullCourtPress;

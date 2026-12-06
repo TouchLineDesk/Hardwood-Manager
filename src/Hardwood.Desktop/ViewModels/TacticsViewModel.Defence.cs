@@ -131,15 +131,33 @@ public sealed partial class TacticsViewModel
         return map;
     }
 
-    /// <summary>Writes a pairing: the matchups for their five and the stopper (whoever guards their star).</summary>
+    /// <summary>Review: a stopper picked on Roles &amp; plans swaps into the matchups too, so no defender has two men.</summary>
+    private void KeepPairingWhole()
+    {
+        if (Tac.Matchups == null || Fives() is not { } f || f.Star == null) return;
+        var map = Pairing(Tac, f.Theirs, f.Ours, f.Star, Tac.StarStopperId);
+        Tac.Matchups = Merge(map, f.Theirs);
+    }
+
+    /// <summary>The matchups to save: this opponent's five as paired; his bench's old entries dropped (review: a sub must not
+    /// bring a second man for a defender); other opponents' entries kept.</summary>
+    private Dictionary<int, int> Merge(Dictionary<int, Player> map, List<Player> theirs)
+    {
+        var m = Tac.Matchups != null ? new Dictionary<int, int>(Tac.Matchups) : new Dictionary<int, int>();
+        if (NextGame?.Opponent is { } opp) foreach (var p in opp.Roster) m.Remove(p.Id);
+        foreach (var kv in map) m[kv.Key] = kv.Value.Id;
+        return m;
+    }
+
+    /// <summary>Writes a pairing: the matchups for their five and the stopper (whoever guards their star; none when the
+    /// page sees no star, so an old stopper can't override the matchups unseen).</summary>
     private void WritePairing(Dictionary<int, Player> map, Player? star)
     {
+        var theirs = Fives()?.Theirs ?? new List<Player>();
         SetIfEmployed(() =>
         {
-            var m = Tac.Matchups != null ? new Dictionary<int, int>(Tac.Matchups) : new Dictionary<int, int>();
-            foreach (var kv in map) m[kv.Key] = kv.Value.Id;
-            Tac.Matchups = m;
-            if (star != null && map.TryGetValue(star.Id, out var st)) Tac.StarStopperId = st.Id;
+            Tac.Matchups = Merge(map, theirs);
+            Tac.StarStopperId = star != null && map.TryGetValue(star.Id, out var st) ? st.Id : null;
         });
         _loading = true;
         SelectedStopper = Stoppers.FirstOrDefault(s => s.Player?.Id == Tac.StarStopperId) ?? SelectedStopper;
@@ -234,7 +252,8 @@ public sealed partial class TacticsViewModel
                 string youSub = $"{d.PrimaryPosition} · {(t.Interior ? "interior" : "perimeter")} D {DefenceAgainst(d, t.Interior)}";
                 list.Add(new MatchupPair(th, themSub, $"{t.Word} {t.Value}", d, youSub, th == v.Star, th == v.Star && ShownDouble, g, _pickedDefender == d.Id, can, this));
             }
-            MatchupsNote = _mismatches > 0 ? $"{_mismatches} mismatch{(_mismatches == 1 ? "" : "es")} to fix" : "No mismatches";
+            string whose = ShowsHisPlan || Tac.Matchups == null ? " · by position" : "";
+            MatchupsNote = (_mismatches > 0 ? $"{_mismatches} mismatch{(_mismatches == 1 ? "" : "es")} to fix" : "No mismatches") + whose;
         }
         else MatchupsNote = next == null ? "No game ahead to set them against" : "Not enough healthy players";
         Pairs = list;
@@ -332,7 +351,9 @@ public sealed partial class TacticsViewModel
             Means(p, d, TacticProjection.Stat.Fouls, "Fouls a game", $"{p.Fouls:0.0}", p.Fouls - d.Fouls, 1, false, "0.0", "Your fouls a game."),
             Means(p, d, TacticProjection.Stat.DefRebShare, "Defensive rebounds", $"{p.DefRebShare * 100:0}%", (p.DefRebShare - d.DefRebShare) * 100, 100, true, "0", "The share of their misses you rebound."),
             new MeansRow("Mismatches", _mismatches == 0 ? "None" : $"{_mismatches}", _mismatches == 0 ? "" : "see MATCHUPS", _mismatches == 0 ? Controls.StatChip.Good : Controls.StatChip.Bad,
-                "Matchups graded Mismatch on the left. The projection plays them, so their cost is already in the numbers above."),
+                Tac.Matchups != null && !ShowsHisPlan
+                    ? "Matchups graded Mismatch on the left. The projection plays your matchups, so their cost is already in the numbers above."
+                    : "Matchups graded Mismatch on the left, by position: the head coach's way, which the engine follows loosely (a defender at the man's position most of the time). Set them (swap or Suggest) and the engine plays them."),
         }.Select(r => r with { Tip = r.Tip.Replace("the system's own mix of plays at normal pace", "a plain man-to-man at Balanced pressure") }).ToList();
     }
 
