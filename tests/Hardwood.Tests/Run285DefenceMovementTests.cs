@@ -162,8 +162,8 @@ public class Run285DefenceMovementTests
     [InlineData(7)]
     public void Two_defences_look_different_and_the_play_keys_are_met(int seed)
     {
-        var man = Watch(t => { t.Auto = false; t.Scheme = DefensiveScheme.Man; t.DefensiveAggression = 80; t.FullCourtPress = true; }, seed);
-        var zone = Watch(t => { t.Auto = false; t.Scheme = DefensiveScheme.Zone23; t.DefensiveAggression = 30; }, seed);
+        var man = Watch(t => { t.Auto = false; t.HalftimeAdjust = false; t.Scheme = DefensiveScheme.Man; t.DefensiveAggression = 80; t.FullCourtPress = true; }, seed);
+        var zone = Watch(t => { t.Auto = false; t.HalftimeAdjust = false; t.Scheme = DefensiveScheme.Zone23; t.DefensiveAggression = 30; }, seed);
         _out.WriteLine($"seed {seed}: man, aggression 80, press: {man}");
         _out.WriteLine($"seed {seed}: 2-3 zone, aggression 30: {zone}");
         Assert.True(man.OnBall < zone.OnBall - 0.5, "the man defence is tighter on the ball");

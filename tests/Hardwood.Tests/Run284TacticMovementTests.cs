@@ -252,8 +252,9 @@ public class Run284TacticMovementTests
         return (Of(trips[0], h.Tactic.System), Of(trips[1], a.Tactic.System), r.Home.Points, r.Away.Points);
     }
 
-    private static void Runners(Tactic t) { t.Auto = false; t.System = OffensiveSystem.Motion; t.Pace = 108; t.ThreePointEmphasis = 80; t.CrashGlass = 25; }
-    private static void Grinders(Tactic t) { t.Auto = false; t.System = OffensiveSystem.Isolation; t.Pace = 90; t.ThreePointEmphasis = 25; t.CrashGlass = 75; }
+    // K65 (run 354): the halftime read is off, so each side plays its own plan all game (a live game takes the read since then).
+    private static void Runners(Tactic t) { t.Auto = false; t.HalftimeAdjust = false; t.System = OffensiveSystem.Motion; t.Pace = 108; t.ThreePointEmphasis = 80; t.CrashGlass = 25; }
+    private static void Grinders(Tactic t) { t.Auto = false; t.HalftimeAdjust = false; t.System = OffensiveSystem.Isolation; t.Pace = 90; t.ThreePointEmphasis = 25; t.CrashGlass = 75; }
 
     /// <summary>The measure #1362 asks for: two sides with different tactics, one game. A fast, passing, three-hunting
     /// motion side against a slow isolation side that attacks the paint: each runs its own actions, and they differ in
@@ -281,7 +282,7 @@ public class Run284TacticMovementTests
     [Fact]
     public void A_balanced_side_still_runs_real_actions()
     {
-        var (home, away, _, _) = Watch(t => { t.Auto = false; t.System = OffensiveSystem.Balanced; }, t => t.Auto = false, 5);
+        var (home, away, _, _) = Watch(t => { t.Auto = false; t.HalftimeAdjust = false; t.System = OffensiveSystem.Balanced; }, t => { t.Auto = false; t.HalftimeAdjust = false; }, 5);
         _out.WriteLine($"balanced: {home}");
         Assert.True(home.OwnActionShare >= 0.99, "every set is one of its system's actions");
         Assert.True(home.Variants >= 8, $"{home.Variants} different actions");
