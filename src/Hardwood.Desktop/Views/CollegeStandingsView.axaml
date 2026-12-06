@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.CollegeStandingsView"
+             x:DataType="vm:CollegeStandingsViewModel">
+  <!-- Run 346 (queue item 5, `danny-college-standings-mockup-dec5`): the conference table and the Top 25, as drawn. -->
+  <ScrollViewer x:Name="CsScroll" AllowAutoHide="False">
+    <StackPanel Spacing="12" Margin="0,0,8,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel VerticalAlignment="Center">
+          <Border x:Name="CsBadge" Height="40" MinWidth="52" Padding="10,0" CornerRadius="6" Background="#013CA6" Margin="0,0,12,0" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Badge}" Foreground="White" FontWeight="Black" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock x:Name="CsHeading" Text="{Binding Heading}" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="CsHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <Border Grid.Column="1" x:Name="CsViews" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Top" Margin="12,0,0,0">
+          <ItemsControl ItemsSource="{Binding Views}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ViewTab">
+                <Button Command="{Binding Go}" Height="30" Padding="14,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </Grid>
+      <TextBlock Text="{Binding ClosedText}" IsVisible="{Binding !IsOpen}" Classes="muted" TextWrapping="Wrap"/>
+
+      <!-- CONFERENCE -->
+      <StackPanel x:Name="CsConference" Spacing="10" IsVisible="{Binding IsConference}">
+        <WrapPanel>
+          <ItemsControl x:Name="CsPills" ItemsSource="{Binding Pills}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ConfPill">
+                <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,6,6" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Border}">
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ComboBox x:Name="CsAll" ItemsSource="{Binding AllConferences}" SelectedItem="{Binding OtherConference}" PlaceholderText="Every conference" MinWidth="180" Height="28" Margin="0,0,16,6"
+                    VerticalAlignment="Center" ToolTip.Tip="Any conference's table"/>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,6" VerticalAlignment="Center">
+            <Border Width="10" Height="10" CornerRadius="2" Background="#3B82F6" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding TourneyLegend}" Classes="muted" FontSize="11" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" VerticalAlignment="Center" IsVisible="{Binding EndLegend, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Border Width="10" Height="10" CornerRadius="2" Background="#3A4150" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding EndLegend}" Classes="muted" FontSize="11" VerticalAlignment="Center"/>
+          </StackPanel>
+        </WrapPanel>
+
+        <Border x:Name="CsTable" Classes="recruitCard" Padding="0" ClipToBounds="True">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel MinWidth="888">
+              <Grid Height="34" Background="#13161D" ColumnDefinitions="44,220,66,70,44,64,112,54,54,64,96">
+                <Grid.Styles><Style Selector="TextBlock"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.5"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Center"/></Style></Grid.Styles>
+                <TextBlock Text="#"/>
+                <TextBlock Grid.Column="1" Text="TEAM" HorizontalAlignment="Left"/>
+                <TextBlock Grid.Column="2" Text="CONF"/>
+                <TextBlock Grid.Column="3" Text="OVERALL"/>
+                <TextBlock Grid.Column="4" Text="GB"/>
+                <TextBlock Grid.Column="5" Text="STREAK"/>
+                <TextBlock Grid.Column="6" Text="LAST 5"/>
+                <TextBlock Grid.Column="7" Text="PPG"/>
+                <TextBlock Grid.Column="8" Text="OPP"/>
+                <TextBlock Grid.Column="9" Text="MARGIN"/>
+                <TextBlock Grid.Column="10" Text="NCAA"/>
+              </Grid>
+              <ItemsControl x:Name="CsRows" ItemsSource="{Binding Table}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ConfRow">
+                    <Border Background="{Binding RowBg}" BorderBrush="{Binding CutBrush}" BorderThickness="{Binding Cut}">
+                      <Grid Height="38" ColumnDefinitions="4,40,220,66,70,44,64,112,54,54,64,96">
+                        <Border Background="{Binding Zone}" ToolTip.Tip="{Binding ZoneTip}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Pos}" Foreground="{Binding PosFg}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <c:TeamLogo Team="{Binding Team}" Width="24" Height="24" ShowText="False"/>
+                          <c:TeamLink Team="{Binding Team}" Text="{Binding Name}" ShowRank="False" FontWeight="{Binding NameWeight}" Foreground="{Binding NameFg}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Rank}" IsVisible="{Binding HasRank}" Foreground="#E2C172" FontSize="10" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Text="{Binding Conf}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="{Binding Overall}" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="5" Text="{Binding Gb}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="6" Text="{Binding Streak}" Foreground="{Binding StreakFg}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="7" ItemsSource="{Binding Last5}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConfFormBox">
+                              <Border Width="18" Height="18" CornerRadius="3" Background="{Binding Bg}">
+                                <TextBlock Text="{Binding Letter}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Grid.Column="8" Text="{Binding Ppg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="9" Text="{Binding Opp}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="10" Text="{Binding Margin}" Foreground="{Binding MarginFg}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Grid.Column="11" Background="{Binding NcaaBg}" CornerRadius="4" Padding="7,3" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding NcaaTip}">
+                          <TextBlock Text="{Binding Ncaa}" Foreground="{Binding NcaaFg}" FontSize="10" FontWeight="ExtraBold"/>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <TextBlock Text="{Binding ConfNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <!-- TOP 25 -->
+      <StackPanel x:Name="CsPoll" Spacing="10" IsVisible="{Binding IsPoll}">
+        <c:CardGrid MinItemWidth="240" MaxColumns="3">
+          <Border Classes="recruitCard" BorderBrush="#C9A24A" BorderThickness="1" Margin="0,0,10,10" Padding="12,10">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:TeamLogo Team="{Binding MyTeam}" Width="40" Height="40" ShowText="False" Margin="0,0,12,0" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="YOU IN THE POLL" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+                <TextBlock x:Name="CsYou" Text="{Binding YouValue}" Foreground="{Binding YouBrush}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding YouSub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Classes="recruitCard" Margin="0,0,10,10" Padding="12,10">
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding ConfInPollKey}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding ConfInPollValue}" FontSize="16" FontWeight="ExtraBold"/>
+              <TextBlock Text="{Binding ConfInPollSub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="recruitCard" Margin="0,0,10,10" Padding="12,10">
+            <StackPanel Spacing="3">
+              <TextBlock Text="THIS WEEK" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+              <TextBlock Text="{Binding WeekValue}" FontSize="16" FontWeight="ExtraBold"/>
+              <TextBlock Text="{Binding WeekSub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </c:CardGrid>
+        <ItemsControl x:Name="CsCards" ItemsSource="{Binding Poll}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="230" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PollCard">
+              <Border Background="{Binding Bg}" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,8,8" ToolTip.Tip="{Binding Tip}">
+                <Grid ColumnDefinitions="30,Auto,*,Auto">
+                  <TextBlock Text="{Binding Rank}" Foreground="{Binding RankFg}" FontSize="20" FontWeight="Black" VerticalAlignment="Center"/>
+                  <c:TeamLogo Grid.Column="1" Team="{Binding Team}" Width="32" Height="32" ShowText="False" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <c:TeamLink Team="{Binding Team}" Text="{Binding Name}" ShowRank="False" FontWeight="ExtraBold"/>
+                    <TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="3" Text="{Binding Move}" Foreground="{Binding MoveFg}" FontSize="11" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="CsFoot" Text="{Binding PollFoot}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -145,7 +145,9 @@ public sealed partial class MainViewModel : ViewModelBase
             ("Profile", "Trophy", () => new ProfileViewModel(this)), // run 278 (Danny's `-coach-profile` note)
             ("Staff & Training", "Dumbbell", () => new StaffViewModel(this)),
             ("Schedule & Results", "CalendarDays", () => new ScheduleViewModel(this)),
+            (YearPage, "CalendarDays", () => new YearViewModel(this)),   // run 346: the Schedule page's "The year" view (college)
             ("Standings", "ListOrdered", () => new StandingsViewModel(this)),
+            (CollegeStandingsPage, "ListOrdered", () => new CollegeStandingsViewModel(this)),   // run 346: a college coach's Standings
             ("Leagues", "Globe", () => new WorldViewModel(this)),
             ("College", "GraduationCap", () => new CollegeViewModel(this)),
             ("International", "Flag", () => new InternationalViewModel(this)),
@@ -160,8 +162,9 @@ public sealed partial class MainViewModel : ViewModelBase
             var item = new NavItem { Name = name, Icon = icon, Factory = factory };
             // Run 344 (Danny's Squad merge): one sidebar entry opens the Squad page on its Players tab (the national twelve with the
             // nation on); Roster and Rotation are its tabs and leave the sidebar.
-            item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(item.Name));
+            item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(SidebarTarget(item.Name)));
             if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
+            if (item.Name is YearPage or CollegeStandingsPage) item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -193,7 +196,17 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
-    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page;
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page == CollegeStandingsPage ? "Standings" : page;
+
+    /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page
+    /// (conference and Top 25, as drawn). Both are reached from the sidebar; links to "Schedule &amp; Results" and "Standings"
+    /// still open those pages, which carry a switch back.</summary>
+    public const string YearPage = "The year", CollegeStandingsPage = "College standings";
+
+    /// <summary>The page a sidebar entry opens: for a college coach, Schedule opens on the year and Standings on his conference.</summary>
+    public string SidebarTarget(string name) => Session is { Employed: true, InCollege: true } && Session.World.College != null
+        ? name switch { "Schedule & Results" => YearPage, "Standings" => CollegeStandingsPage, _ => name }
+        : name;
 
     /// <summary>True when this page is one of <see cref="ClosedOutOfWork"/> and you have no club.</summary>
     public bool IsClosed(string name) => Session is { Employed: false } && ClosedOutOfWork.Contains(name);

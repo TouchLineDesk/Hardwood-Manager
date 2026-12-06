@@ -100,6 +100,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
     /// <summary>Open box score is greyed out until a played game is picked (D71 A, bug #5).</summary>
     public bool CanOpenBox => Selected is { Result: not null, HasBox: true };
     [ObservableProperty] private string _summary = "";
+    /// <summary>Run 346: "The year" / "Games and results" for a college coach.</summary>
+    [ObservableProperty] private bool _hasViewTabs;
+    [ObservableProperty] private IReadOnlyList<ViewTab> _viewTabs = Array.Empty<ViewTab>();
     [ObservableProperty] private bool _showPlayoffs;
     /// <summary>College (C2): the event gets its own column and opponents go by their school's name, so long names fit.</summary>
     [ObservableProperty] private bool _showEvent;
@@ -192,6 +195,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
     {
         var s = Session; var us = s.HumanTeam;
         ShowEvent = s.InCollege;
+        // Run 346: a college coach's Schedule has two views, the year (first) and this one.
+        HasViewTabs = s is { Employed: true, InCollege: true } && s.World.College != null;
+        ViewTabs = HasViewTabs ? ViewTab.Schedule(Shell, year: false) : Array.Empty<ViewTab>();
         Games.Clear();
         _all = s.MyGames();
         _h2h = s.HeadToHeads(_all);
