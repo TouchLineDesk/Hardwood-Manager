@@ -73,7 +73,7 @@
             <!-- H332/H278 (run 318): at big text "Week", "Next" and "Continue"; the tooltips keep the long names. -->
             <Button x:Name="SimWeekButton" Content="Sim week" ToolTip.Tip="{Binding SimWeekTip}" Command="{Binding SimWeekCommand}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding ShowSimButtons}"/>
             <Button x:Name="NextGameButton" Content="Next game" ToolTip.Tip="{Binding NextGameTip}" Command="{Binding SimToNextGameCommand}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding ShowNextGameButton}"/>
-            <Button x:Name="ContinueButton" Classes="primary" MinWidth="150" AutomationProperties.Name="{Binding ContinueText}" Command="{Binding ContinueCommand}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding !InLiveGame}" ToolTip.Tip="{Binding ContinueText}">
+            <Button x:Name="ContinueButton" Classes="primary" MinWidth="150" AutomationProperties.Name="{Binding ContinueText}" Command="{Binding ContinueCommand}" IsEnabled="{Binding !IsBusy}" IsVisible="{Binding ShowContinue}" ToolTip.Tip="{Binding ContinueText}">
               <Panel>
                 <TextBlock x:Name="ContinueLong" Text="{Binding ContinueText}"/>
                 <TextBlock x:Name="ContinueShortText" Text="{Binding ContinueShort}" IsVisible="False"/>

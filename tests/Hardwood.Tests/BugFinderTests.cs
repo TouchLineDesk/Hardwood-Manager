@@ -227,6 +227,13 @@ public class BugFinderTests
         vm.ContinueCommand.Execute(null);
         Pump(vm);
         bf.Settle();
+        // Run 353: a match day opens on the Pre-game page; Watch live starts the game.
+        if (vm.CurrentPage is PreGameViewModel)
+        {
+            var watch = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == "WatchButton" && b.IsEffectivelyVisible);
+            if (watch == null) { bf.Add("dead end", "Pre-game", "no Watch live button", true); vm.GoBack(); return; }
+            Click(watch); Pump(vm); bf.Settle();
+        }
         if (vm.CurrentPage is StudioShowViewModel)
         {
             var labels = window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Where(b => b.IsEffectivelyVisible).Select(BugFinder.Label).ToList();

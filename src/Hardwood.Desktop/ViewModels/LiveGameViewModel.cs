@@ -281,6 +281,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played) : base(shell)
     {
         _live = live; _played = played;
+        SpeedIndex = Math.Clamp(AppSettings.Current.LiveSpeed, 0, Speeds.Length - 1);   // run 353: as picked on the Pre-game page
+        PauseAtBreaks = AppSettings.Current.LiveStops;
         _ = Us; _ = IsNationalGame; // I6b: fixed now, before the day is recorded
         // M1 (run 148): a frame clock (about 60 a second) plays each possession out over its real game-clock time.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };

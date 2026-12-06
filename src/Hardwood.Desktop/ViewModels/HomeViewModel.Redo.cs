@@ -321,11 +321,7 @@ public sealed partial class HomeViewModel
         NextTitle = $"Next: {(next.Neutral ? "v" : next.Home ? "vs" : "at")} {Hardwood.Core.College.CollegeWorld.WithRank(next.OpponentRank, opp.FullName)} · {next.Date:ddd MMM d}"
                     + (next.Neutral ? " · neutral" : next.Home ? " · home" : " · away");
         // Win chance: the studio desk's line (K43), from both sides' strength on the day.
-        double us = Hardwood.Core.World.QuickSim.Strength(team, next.Date), them = Hardwood.Core.World.QuickSim.Strength(opp, next.Date);
-        var (margin, sd) = StudioShow.Line(s.InCollege, next.Home ? us - them : them - us);
-        if (next.Neutral) margin -= s.InCollege ? 2.5 : StudioShow.ProHomeEdge;
-        double homeChance = StudioShow.Chance(margin, sd);
-        double mine = next.Home ? homeChance : 1 - homeChance;
+        double mine = WinChance(s, next);
         WinChanceText = $"Win chance {mine * 100:0}%";
         WinChanceBrush = mine >= 0.55 ? SoftGreen : mine <= 0.45 ? SoftRed : SoftAmber;
         UsAbbr = team.Abbreviation; ThemAbbr = opp.Abbreviation;
@@ -350,6 +346,17 @@ public sealed partial class HomeViewModel
         string watch = TheirScorer(s, opp, next.Date) is { } p ? $" Watch: {p}." : "";
         LikelyText = $"They'll likely run {Systems.Name(sys)} on offence and {Systems.Name(scheme).ToLowerInvariant()} on defence.{watch}";
         NextTip = string.Join("\n", new[] { NextDetail, CourtLine, StyleLine, star }.Where(x => !string.IsNullOrEmpty(x)));
+    }
+
+    /// <summary>Your chance in a game to come: the studio desk's line, with no home edge on a neutral court (Home's next-game
+    /// card and the Pre-game page read this one rule, run 353).</summary>
+    public static double WinChance(GameSession s, MyGame next)
+    {
+        double us = Hardwood.Core.World.QuickSim.Strength(s.HumanTeam, next.Date), them = Hardwood.Core.World.QuickSim.Strength(next.Opponent, next.Date);
+        var (margin, sd) = StudioShow.Line(s.InCollege, next.Home ? us - them : them - us);
+        if (next.Neutral) margin -= s.InCollege ? 2.5 : StudioShow.ProHomeEdge;
+        double homeChance = StudioShow.Chance(margin, sd);
+        return next.Home ? homeChance : 1 - homeChance;
     }
 
     private static string? TheirScorer(GameSession s, Team opp, DateOnly on)

@@ -42,6 +42,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (oldValue is StudioShowViewModel show && !ReferenceEquals(oldValue, newValue)) show.Reel.Leave();
         if (oldValue is LiveGameViewModel live && !ReferenceEquals(oldValue, newValue)) live.HalftimeReel?.Leave();
         Hardwood.Desktop.Audio.StudioSpeech.StopAll();
+        MatchDay = newValue is PreGameViewModel;
         // Run 342: the profile card belongs to the page it was opened on.
         if (!ReferenceEquals(oldValue, newValue)) PlayerCard = null;
     }
@@ -73,7 +74,11 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _inLiveGame;
     /// <summary>Progress of the automatic portrait drawing (empty when up to date).</summary>
     [ObservableProperty] private string _portraitStatus = "";
-    public bool ShowSimButtons => InSeason && !InLiveGame && !InCollegeSpring;
+    /// <summary>Run 353: the Pre-game page is up. It is full width, and its own buttons start the game, so the sidebar, Sim week,
+    /// Next game and Continue step aside (Back leaves the page).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowSimButtons), nameof(ShowNextGameButton), nameof(ShowContinue))] private bool _matchDay;
+    public bool ShowContinue => !InLiveGame && !MatchDay;
+    public bool ShowSimButtons => InSeason && !InLiveGame && !InCollegeSpring && !MatchDay;
     /// <summary>H77 (run 107): a college coach's spring with no games left. Sim week and Next game go; Continue becomes
     /// "Skip to the summer" and plays every day up to the offseason in one press.</summary>
     [ObservableProperty] private bool _inCollegeSpring;
@@ -92,7 +97,7 @@ public sealed partial class MainViewModel : ViewModelBase
     partial void OnEmployedChanged(bool value) => OnPropertyChanged(nameof(ShowNextGameButton));
     partial void OnSeasonOverChanged(bool value) => OnPropertyChanged(nameof(ShowNextGameButton));
     partial void OnInSeasonChanged(bool value) { OnPropertyChanged(nameof(ShowSimButtons)); OnPropertyChanged(nameof(ShowNextGameButton)); }
-    partial void OnInLiveGameChanged(bool value) { OnPropertyChanged(nameof(ShowSimButtons)); OnPropertyChanged(nameof(ShowNextGameButton)); Guide?.LiveGame(value, UiScale.Current); }
+    partial void OnInLiveGameChanged(bool value) { OnPropertyChanged(nameof(ShowSimButtons)); OnPropertyChanged(nameof(ShowNextGameButton)); OnPropertyChanged(nameof(ShowContinue)); Guide?.LiveGame(value, UiScale.Current); }
 
     public ObservableCollection<NavItem> Nav { get; } = new();
     /// <summary>The assistant panel (decisions #115-118).</summary>
@@ -250,6 +255,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (_back.Count == 0) { Navigate("Home"); return; }
         var prev = _back.Pop();
+        if (prev is PreGameViewModel { Current: false }) { GoBack(); return; }   // run 353: that game has been played
         if (prev is PageViewModel closed && IsClosed(closed.Title)) { Navigate("Board"); return; }   // H52 (run 84)
         if (prev is PageViewModel p) p.Refresh();
         CurrentPage = prev;
@@ -389,16 +395,14 @@ public sealed partial class MainViewModel : ViewModelBase
             }
             else if (LiveGames && Session.HumanPlaysToday)
             {
-                var (live, played) = await Task.Run(() => Session.BeginLiveDay());
-                if (live != null)
+                // Run 353 (Danny's match-night mock-up): a match day opens on the Pre-game page, before anything is played.
+                if (CurrentPage is not PreGameViewModel && PreGameViewModel.Ready(Session))
                 {
-                    InLiveGame = true;
-                    // Danny's pre-game studio show (#446) airs first, unless he's chosen to skip it.
-                    CurrentPage = AppSettings.Current.StudioShow && Session.LiveNational == null ? new StudioShowViewModel(this, live, played) : new LiveGameViewModel(this, live, played);
-                    foreach (var n in Nav) n.IsActive = false;
+                    if (NationActive) DropNation();   // the page is the club's
+                    Open(new PreGameViewModel(this));
                     return;
                 }
-                Session.FinishLiveDay(null, played);
+                if (await BeginMatch(CurrentPage is PreGameViewModel { ShowFirst: true })) return;
             }
             else
             {
@@ -406,6 +410,54 @@ public sealed partial class MainViewModel : ViewModelBase
                 if (Session.Phase == SessionPhase.Offseason) Navigate("Offseason");
             }
             AfterTick();
+        }
+        finally { IsBusy = false; RequestPortraits(); }
+    }
+
+    /// <summary>Starts today's live game and opens it (the studio show first when asked; never for a national game). False
+    /// when there was no game to watch: the day is then closed.</summary>
+    private async Task<bool> BeginMatch(bool show)
+    {
+        var s = Session!;
+        var (live, played) = await Task.Run(() => s.BeginLiveDay());
+        if (live == null) { s.FinishLiveDay(null, played); return false; }
+        InLiveGame = true;
+        if (show && s.LiveNational == null) CurrentPage = new StudioShowViewModel(this, live, played);
+        else
+        {
+            // The panel's picks stay on the record (the postgame show grades them) though the show wasn't watched.
+            if (AppSettings.Current.StudioShow && s.LiveNational == null) s.LockStudioPicks(s.BuildStudioShow(live.Result.Home.Team, live.Result.Away.Team));
+            CurrentPage = new LiveGameViewModel(this, live, played);
+        }
+        foreach (var n in Nav) n.IsActive = false;
+        return true;
+    }
+
+    /// <summary>Run 353: the Pre-game page's Watch live (and Watch the pre-game show).</summary>
+    public async Task StartMatch(bool show)
+    {
+        if (Session == null || IsBusy || InLiveGame) return;
+        if (HoldForQuestions() || HoldForRotation()) return;
+        IsBusy = true;
+        try { if (!await BeginMatch(show)) AfterTick(); }
+        finally { IsBusy = false; RequestPortraits(); }
+    }
+
+    /// <summary>Run 353: the Pre-game page's Simulate: the day played as Continue plays it with Watch games off (the halftime
+    /// read included), then the box score.</summary>
+    public async Task SimulateMatch()
+    {
+        if (Session == null || IsBusy || InLiveGame) return;
+        if (HoldForQuestions() || HoldForRotation()) return;
+        IsBusy = true;
+        try
+        {
+            var s = Session; var us = s.HumanTeam; var day = s.Today;
+            var played = await Task.Run(() => s.AdvanceDay());
+            var mine = played.FirstOrDefault(r => r.Home.Team == us || r.Away.Team == us) ?? s.MyGames().LastOrDefault(g => g.Played && g.Date == day)?.Result;
+            AfterTick();
+            if (mine != null) ShowBoxScore(mine);
+            else if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
         }
         finally { IsBusy = false; RequestPortraits(); }
     }
@@ -483,6 +535,7 @@ public sealed partial class MainViewModel : ViewModelBase
         foreach (var (name, p) in _pages) if (!IsClosed(name)) p.Refresh();
         if (CurrentPage is PageViewModel cp && !_pages.ContainsValue(cp)) cp.Refresh();
         if (CurrentPage is PageViewModel open && IsClosed(open.Title) && !InLiveGame) Navigate("Board");
+        if (CurrentPage is PreGameViewModel { Current: false } && !InLiveGame) Navigate("Home");   // run 353: the day went by
         RefreshHeader();
         RequestPortraits();
         Guide.OnTick();
