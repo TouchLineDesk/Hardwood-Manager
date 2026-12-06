@@ -427,6 +427,7 @@ public sealed partial class BoxScoreViewModel : PageViewModel
         foreach (var l in result.Away.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Started).ThenByDescending(l => l.Seconds)) Away.Add(new BoxLineRow { Line = l });
         foreach (var l in result.Home.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Started).ThenByDescending(l => l.Seconds)) Home.Add(new BoxLineRow { Line = l });
         foreach (var line in result.PlayLog) Log.Add(line);
+        BuildAsDrawn();
     }
 
     /// <summary>Roadmap 1: the game's leaders (points, rebounds, assists) as cards under the score.</summary>

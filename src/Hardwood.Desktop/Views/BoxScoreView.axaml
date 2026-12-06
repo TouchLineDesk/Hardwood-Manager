@@ -4,60 +4,233 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.BoxScoreView"
              x:DataType="vm:BoxScoreViewModel">
-  <UserControl.Resources>
-    <DataTemplate x:Key="BoxGrid" x:DataType="vm:BoxLineRow"/>
-  </UserControl.Resources>
+  <!-- Run 352 (queue item 7): the box score as drawn in Danny's match-night mock-up ("Box score" artboard, approved Dec 5):
+       a Full time bar with Continue, the final in a broadcast banner, the player of the game and what the game changed,
+       a fixed-width player table per team with a match rating, and what decided it / team stats / your calls on the right.
+       The older sections (game flow, shot charts, play by play) are under "More" at the bottom. -->
   <ScrollViewer>
-    <StackPanel Spacing="10">
-      <Border CornerRadius="10" ClipToBounds="True" MinHeight="104">
-        <Grid>
-          <c:CourtBackdrop Intensity="0.7" Glow="{DynamicResource HwAccent}"/>
-          <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,8">
-            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,16,0" VerticalAlignment="Center">
-              <c:TeamLogo Team="{Binding AwayTeam}" Width="64" Height="64"/>
-              <c:TeamLogo Team="{Binding HomeTeam}" Width="64" Height="64"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <!-- Wraps (and the banner grows) so a long overtime score line fits at big text sizes. -->
-              <TextBlock Text="{Binding Headline}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"/>
-              <TextBlock Text="{Binding Periods}" FontFamily="Consolas,Menlo,monospace" Classes="muted"/>
-            </StackPanel>
-            <Button Grid.Column="2" Content="Back" Command="{Binding BackCommand}" VerticalAlignment="Center"/>
-          </Grid>
+    <StackPanel Spacing="14">
+      <!-- The top bar -->
+      <Border x:Name="FullTimeBar" Background="#161A22" BorderBrush="#262C38" BorderThickness="0,0,0,1" CornerRadius="6" Padding="14,8">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="FullTimeText" Text="{Binding FullTime}" Foreground="#9AA3B2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <Button x:Name="ContinueButton" Grid.Column="1" Content="Continue" Command="{Binding BackCommand}" Background="#C9A24A" Foreground="#14110A"
+                  FontWeight="ExtraBold" MinHeight="34" Padding="18,0" VerticalContentAlignment="Center" ToolTip.Tip="Back to where you were"/>
         </Grid>
       </Border>
 
-      <!-- Highlight cards (match day part 2): the moments that decided it -->
-      <c:HighlightStrip ItemsSource="{Binding Highlights}" IsVisible="{Binding HasHighlights}"/>
-      <c:StatStrip ItemsSource="{Binding Leaders}" Accent="{DynamicResource HwAccent}"/>
-      <!-- Game flow (roadmap 2): how the game went, not just how it ended -->
-      <Border Classes="panel" Padding="8" IsVisible="{Binding HasFlow}">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Game flow" FontWeight="SemiBold" Margin="4,0"/>
-          <c:StatStrip ItemsSource="{Binding FlowChips}" Accent="{DynamicResource HwAccent}"/>
-          <Grid x:Name="FlowRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-            <c:GameFlowChart x:Name="FlowChart" Result="{Binding Result}" HomeColor="{Binding FlowHome}" AwayColor="{Binding FlowAway}" Height="190" MinWidth="240"/>
-            <StackPanel x:Name="FlowSide" Grid.Column="1" Margin="14,10,4,0" Spacing="10" MaxWidth="340">
-              <ItemsControl ItemsSource="{Binding Splits}">
+      <!-- The final score, in the broadcast banner -->
+      <Border x:Name="FinalBanner" Background="#0D1B3D" BorderBrush="#E2C172" BorderThickness="2" CornerRadius="4" ClipToBounds="True">
+        <StackPanel>
+          <Border Background="#0A1430" Padding="12,4">
+            <WrapPanel>
+              <Border BorderBrush="#6B7383" BorderThickness="1" CornerRadius="2" Padding="6,0" Margin="0,2,10,2" ToolTip.Tip="The network">
+                <TextBlock Text="{Binding Network}" Foreground="#E2C172" FontWeight="Black" FontSize="11" LetterSpacing="1.2"/>
+              </Border>
+              <TextBlock x:Name="SlotLineText" Text="{Binding SlotLine}" Foreground="#E2C172" FontWeight="Black" FontSize="11" LetterSpacing="1.2" VerticalAlignment="Center" Margin="0,2,18,2"/>
+              <TextBlock x:Name="StageText" Text="{Binding StageLine}" IsVisible="{Binding HasStage}" Foreground="#C8CDD6" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2"/>
+            </WrapPanel>
+          </Border>
+          <Grid ColumnDefinitions="*,Auto,*" Margin="16,12">
+            <!-- Away: crest and score, the name and the result under them (so a long name never squeezes the score) -->
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:TeamLogo Team="{Binding AwayTeam}" Width="56" Height="56"/>
+                <TextBlock x:Name="AwayScoreText" Grid.Column="2" Text="{Binding AwayScore}" Foreground="{Binding AwayScoreFg}" FontSize="44" FontWeight="Black" VerticalAlignment="Center"/>
+              </Grid>
+              <TextBlock Text="{Binding AwayName}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="2"/>
+              <TextBlock Text="{Binding AwayResult}" Foreground="{Binding AwayResultFg}" FontWeight="Bold"/>
+            </StackPanel>
+            <!-- The quarter grid -->
+            <StackPanel Grid.Column="1" Margin="18,0" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding FinalWord}" Foreground="#E2C172" FontWeight="Black" LetterSpacing="1.2" HorizontalAlignment="Center"/>
+              <Grid x:Name="QuarterGrid" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="40,Auto,44">
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding QuarterHeads}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Width="34" TextAlignment="Center" FontSize="12" Foreground="#9AA3B2"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Column="2" Text="T" TextAlignment="Center" FontSize="12" Foreground="#9AA3B2"/>
+                <TextBlock Grid.Row="1" Text="{Binding AwayAbbr}" FontWeight="ExtraBold" FontSize="12"/>
+                <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding AwayQuarters}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BoxQuarterCell"><TextBlock Text="{Binding V}" Foreground="{Binding Fg}" FontWeight="{Binding Weight}" Width="34" TextAlignment="Center" FontSize="12"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding AwayScore}" FontWeight="Black" FontSize="12" TextAlignment="Center"/>
+                <TextBlock Grid.Row="2" Text="{Binding HomeAbbr}" FontWeight="ExtraBold" FontSize="12"/>
+                <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding HomeQuarters}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BoxQuarterCell"><TextBlock Text="{Binding V}" Foreground="{Binding Fg}" FontWeight="{Binding Weight}" Width="34" TextAlignment="Center" FontSize="12"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding HomeScore}" FontWeight="Black" FontSize="12" TextAlignment="Center"/>
+              </Grid>
+            </StackPanel>
+            <!-- Home -->
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock x:Name="HomeScoreText" Text="{Binding HomeScore}" Foreground="{Binding HomeScoreFg}" FontSize="44" FontWeight="Black" VerticalAlignment="Center"/>
+                <c:TeamLogo Grid.Column="2" Team="{Binding HomeTeam}" Width="56" Height="56"/>
+              </Grid>
+              <TextBlock Text="{Binding HomeName}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="2" TextAlignment="Right" HorizontalAlignment="Right"/>
+              <TextBlock Text="{Binding HomeResult}" Foreground="{Binding HomeResultFg}" FontWeight="Bold" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Player of the game, then what the game changed (your latest game only) -->
+      <WrapPanel x:Name="BoxTiles">
+        <Border x:Name="PotgTile" Classes="panel" BorderBrush="#22C55E" BorderThickness="1,3,1,1" Padding="12,10" Margin="0,0,10,10" MinWidth="300" IsVisible="{Binding HasPotg}"
+                ToolTip.Tip="Player of the game: the best game score on the winning side (the best overall if the loser's was far better)">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:Avatar Player="{Binding PotgPlayer}" Team="{Binding PotgTeam}" Width="46" Height="46"/>
+            <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="PLAYER OF THE GAME" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+              <c:PlayerLink Player="{Binding PotgPlayer}" FontSize="16" FontWeight="ExtraBold"/>
+              <TextBlock Text="{Binding PotgLine}" Foreground="#C8CDD6"/>
+            </StackPanel>
+            <TextBlock Grid.Column="2" Text="{Binding PotgRating}" Foreground="{Binding PotgRatingFg}" FontSize="26" FontWeight="Black" VerticalAlignment="Center"
+                       ToolTip.Tip="Match rating, 1 to 10"/>
+          </Grid>
+        </Border>
+        <ItemsControl x:Name="AfterTiles" ItemsSource="{Binding AfterTiles}" IsVisible="{Binding HasAfterTiles}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BoxTile">
+              <Border Classes="panel" BorderBrush="{Binding Edge}" BorderThickness="1,3,1,1" Padding="12,10" Margin="0,0,10,10" Width="176" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="16" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="12" TextWrapping="Wrap" MaxLines="2"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </WrapPanel>
+
+      <!-- The player table on the left; what decided it, team stats and your calls on the right (stacked when narrow) -->
+      <Grid x:Name="Panels" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto">
+        <Border x:Name="TablePanel" Classes="panel" Padding="0" ClipToBounds="True" Margin="0,0,14,0" VerticalAlignment="Top">
+          <StackPanel>
+            <ItemsControl x:Name="TeamTabsList" ItemsSource="{Binding TeamTabs}" Margin="12,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BoxTeamTab">
+                  <Button Command="{Binding Pick}" Background="Transparent" BorderBrush="{Binding Edge}" BorderThickness="0,0,0,3" CornerRadius="0"
+                          MinHeight="40" Padding="14,0" VerticalContentAlignment="Center">
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold"/>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="PlayerTable">
+                <Border Background="#13161D" Height="34">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="PLAYER" Width="176" Padding="8,0" Foreground="#9AA3B2" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <ItemsControl ItemsSource="{Binding HeaderCells}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BoxCell"><TextBlock Text="{Binding V}" Width="{Binding W}" Foreground="{Binding Fg}" FontWeight="{Binding Weight}" FontSize="11" TextAlignment="Center" VerticalAlignment="Center"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="RATING" Width="64" Foreground="#9AA3B2" FontSize="11" FontWeight="Bold" TextAlignment="Center" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Border>
+                <ItemsControl x:Name="TableRowsList" ItemsSource="{Binding TableRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BoxTableRow">
+                      <Border Background="{Binding Bg}" BorderBrush="#2C3340" BorderThickness="{Binding Top}" MinHeight="40">
+                        <StackPanel Orientation="Horizontal">
+                          <StackPanel Width="176" Margin="8,3" VerticalAlignment="Center">
+                            <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" IsVisible="{Binding HasPlayer}"/>
+                            <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" IsVisible="{Binding ShowName}"/>
+                            <TextBlock Text="{Binding Sub}" Foreground="#9AA3B2" FontSize="11" IsVisible="{Binding HasPlayer}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <ItemsControl ItemsSource="{Binding Cells}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BoxCell"><TextBlock Text="{Binding V}" Width="{Binding W}" Foreground="{Binding Fg}" FontWeight="{Binding Weight}" TextAlignment="Center"/></DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <Border Width="64" IsVisible="{Binding HasRating}" VerticalAlignment="Center">
+                            <Border Background="{Binding RatingBg}" CornerRadius="4" MinWidth="36" Padding="0,3" HorizontalAlignment="Center" ToolTip.Tip="{Binding RatingTip}">
+                              <TextBlock Text="{Binding Rating}" Foreground="{Binding RatingFg}" FontWeight="ExtraBold" TextAlignment="Center"/>
+                            </Border>
+                          </Border>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="SideColumn" Grid.Column="1" Spacing="14">
+          <Border x:Name="StoryPanel" Classes="panel" Padding="12" IsVisible="{Binding HasStory}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="WHAT DECIDED IT" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+              <ItemsControl ItemsSource="{Binding Story}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SplitRow">
-                    <StackPanel Orientation="Horizontal" Margin="0,2" Opacity="{Binding Opacity}">
-                      <TextBlock Text="{Binding Team}" Width="44" FontWeight="SemiBold" FontSize="12"/>
-                      <ItemsControl ItemsSource="{Binding Cells}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Width="30" TextAlignment="Center" FontSize="12"/></DataTemplate></ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock Text="{Binding Total}" Width="34" TextAlignment="Right" FontWeight="Bold" FontSize="12"/>
+                  <DataTemplate x:DataType="vm:BoxStoryLine">
+                    <Grid ColumnDefinitions="16,*" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Icon}" Foreground="{Binding Fg}" FontWeight="ExtraBold"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="StatsPanel" Classes="panel" Padding="12">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="{Binding StatsUsAbbr}" FontSize="11" FontWeight="Bold" Foreground="#9AA3B2"/>
+                <TextBlock Grid.Column="1" Text="TEAM STATS" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" HorizontalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding StatsThemAbbr}" FontSize="11" FontWeight="Bold" Foreground="#9AA3B2"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding StatRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BoxStatRow">
+                    <StackPanel Spacing="3" Margin="0,0,0,7">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Text="{Binding Us}" Foreground="{Binding UsFg}" FontWeight="ExtraBold" FontSize="12"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="muted" FontSize="12" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Them}" Foreground="{Binding ThemFg}" FontWeight="ExtraBold" FontSize="12"/>
+                      </Grid>
+                      <c:CompareBar Away="{Binding UsShare}" Home="{Binding ThemShare}" AwayColor="{Binding UsColor}" HomeColor="{Binding ThemColor}"/>
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <StackPanel Spacing="2" IsVisible="{Binding HasPeriodRecaps}">
-                <TextBlock Text="Period by period" Classes="muted" FontSize="11.5"/>
-                <ItemsControl ItemsSource="{Binding PeriodRecaps}">
-                  <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border x:Name="CallsPanel" Classes="panel" Padding="12" IsVisible="{Binding HasCalls}" ToolTip.Tip="{Binding CallsTip}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="YOUR CALLS FROM THE BENCH" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+              <ItemsControl ItemsSource="{Binding Calls}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BoxStoryLine">
+                    <Grid ColumnDefinitions="16,*,Auto" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Icon}" Foreground="{Binding Fg}" FontWeight="ExtraBold"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Value}" Foreground="{Binding Fg}" FontWeight="ExtraBold" Margin="8,0,0,0"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <!-- More: the game's shape, the shots and the play by play (the older box score's sections) -->
+      <Expander x:Name="MoreExpander" Header="More: game flow, shots, play by play" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="10">
+          <c:HighlightStrip ItemsSource="{Binding Highlights}" IsVisible="{Binding HasHighlights}"/>
+          <Border Classes="panel" Padding="8" IsVisible="{Binding HasFlow}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Game flow" FontWeight="SemiBold" Margin="4,0"/>
+              <c:StatStrip ItemsSource="{Binding FlowChips}" Accent="{DynamicResource HwAccent}"/>
+              <c:GameFlowChart x:Name="FlowChart" Result="{Binding Result}" HomeColor="{Binding FlowHome}" AwayColor="{Binding FlowAway}" Height="190" MinWidth="240"/>
               <StackPanel Spacing="2" IsVisible="{Binding HasRuns}">
                 <TextBlock Text="Runs" Classes="muted" FontSize="11.5"/>
                 <ItemsControl ItemsSource="{Binding RunLines}">
@@ -65,96 +238,21 @@
                 </ItemsControl>
               </StackPanel>
             </StackPanel>
+          </Border>
+          <Grid ColumnDefinitions="*,*" IsVisible="{Binding HasLog}">
+            <Border Classes="panel" Padding="6" Margin="0,0,6,0"><StackPanel><TextBlock Text="{Binding AwayName}" FontWeight="SemiBold" Margin="4,0,0,4"/><c:ShotChart Attempts="{Binding AwayZoneAttempts}" Makes="{Binding AwayZoneMakes}" Height="230"/></StackPanel></Border>
+            <Border Grid.Column="1" Classes="panel" Padding="6" Margin="6,0,0,0"><StackPanel><TextBlock Text="{Binding HomeName}" FontWeight="SemiBold" Margin="4,0,0,4"/><c:ShotChart Attempts="{Binding HomeZoneAttempts}" Makes="{Binding HomeZoneMakes}" Height="230"/></StackPanel></Border>
           </Grid>
+          <TextBlock Text="Play by play" Classes="h2" IsVisible="{Binding HasLog}"/>
+          <Border Classes="panel" IsVisible="{Binding HasLog}" MaxHeight="400">
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Log}">
+                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
         </StackPanel>
-      </Border>
-      <Grid ColumnDefinitions="*,*" IsVisible="{Binding HasLog}">
-        <Border Classes="panel" Padding="6" Margin="0,0,6,0"><StackPanel><TextBlock Text="{Binding AwayName}" FontWeight="SemiBold" Margin="4,0,0,4"/><c:ShotChart Attempts="{Binding AwayZoneAttempts}" Makes="{Binding AwayZoneMakes}" Height="230"/></StackPanel></Border>
-        <Border Grid.Column="1" Classes="panel" Padding="6" Margin="6,0,0,0"><StackPanel><TextBlock Text="{Binding HomeName}" FontWeight="SemiBold" Margin="4,0,0,4"/><c:ShotChart Attempts="{Binding HomeZoneAttempts}" Makes="{Binding HomeZoneMakes}" Height="230"/></StackPanel></Border>
-      </Grid>
-      <Border Classes="panel" Padding="10" IsVisible="{Binding HasHighlights}">
-        <StackPanel Spacing="2" MaxWidth="720" HorizontalAlignment="Stretch">
-          <TextBlock Text="Team stats" FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <Grid ColumnDefinitions="*,*">
-            <TextBlock Text="{Binding AwayName}" FontWeight="SemiBold"/>
-            <TextBlock Grid.Column="1" Text="{Binding HomeName}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-          </Grid>
-          <ItemsControl ItemsSource="{Binding TeamStats}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:TeamStatRow">
-                  <StackPanel Margin="0,3">
-                    <Grid ColumnDefinitions="*,Auto,*">
-                      <TextBlock Text="{Binding AwayText}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="muted" FontSize="11" Margin="8,0" HorizontalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding HomeText}" FontSize="12" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap"/>
-                    </Grid>
-                    <c:CompareBar Away="{Binding Away}" Home="{Binding Home}" AwayColor="{Binding AwayColor}" HomeColor="{Binding HomeColor}" Margin="0,3,0,0"/>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </StackPanel>
-      </Border>
-      <c:TeamLink Team="{Binding AwayTeam}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,6"/>
-      <c:StatStrip ItemsSource="{Binding AwayChips}" Accent="{Binding AwayAccent}"/>
-      <DataGrid ItemsSource="{Binding Away}" Height="300">
-        <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="192">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate x:DataType="vm:BoxLineRow"><c:PlayerLink Player="{Binding Player}" Margin="8,0,0,0"/></DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76"/>
-          <DataGridCheckBoxColumn Header="St" Binding="{Binding Started}" Width="66"/>
-          <DataGridTextColumn Header="MIN" Binding="{Binding Min}" Width="66"/>
-          <DataGridTextColumn Header="PTS" Binding="{Binding Pts}" Width="66"/>
-          <DataGridTextColumn Header="FG" Binding="{Binding FG}" Width="66"/>
-          <DataGridTextColumn Header="3P" Binding="{Binding TP}" Width="66"/>
-          <DataGridTextColumn Header="FT" Binding="{Binding FT}" Width="66"/>
-          <DataGridTextColumn Header="REB" Binding="{Binding Reb}" Width="66"/>
-          <DataGridTextColumn Header="AST" Binding="{Binding Ast}" Width="66"/>
-          <DataGridTextColumn Header="STL" Binding="{Binding Stl}" Width="66"/>
-          <DataGridTextColumn Header="BLK" Binding="{Binding Blk}" Width="66"/>
-          <DataGridTextColumn Header="TO" Binding="{Binding Tov}" Width="66"/>
-          <DataGridTextColumn Header="PF" Binding="{Binding PF}" Width="66"/>
-          <DataGridTextColumn Header="+/-" Binding="{Binding PM}" Width="66"/>
-        </DataGrid.Columns>
-      </DataGrid>
-
-      <c:TeamLink Team="{Binding HomeTeam}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,6"/>
-      <c:StatStrip ItemsSource="{Binding HomeChips}" Accent="{Binding HomeAccent}"/>
-      <DataGrid ItemsSource="{Binding Home}" Height="300">
-        <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="192">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate x:DataType="vm:BoxLineRow"><c:PlayerLink Player="{Binding Player}" Margin="8,0,0,0"/></DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76"/>
-          <DataGridCheckBoxColumn Header="St" Binding="{Binding Started}" Width="66"/>
-          <DataGridTextColumn Header="MIN" Binding="{Binding Min}" Width="66"/>
-          <DataGridTextColumn Header="PTS" Binding="{Binding Pts}" Width="66"/>
-          <DataGridTextColumn Header="FG" Binding="{Binding FG}" Width="66"/>
-          <DataGridTextColumn Header="3P" Binding="{Binding TP}" Width="66"/>
-          <DataGridTextColumn Header="FT" Binding="{Binding FT}" Width="66"/>
-          <DataGridTextColumn Header="REB" Binding="{Binding Reb}" Width="66"/>
-          <DataGridTextColumn Header="AST" Binding="{Binding Ast}" Width="66"/>
-          <DataGridTextColumn Header="STL" Binding="{Binding Stl}" Width="66"/>
-          <DataGridTextColumn Header="BLK" Binding="{Binding Blk}" Width="66"/>
-          <DataGridTextColumn Header="TO" Binding="{Binding Tov}" Width="66"/>
-          <DataGridTextColumn Header="PF" Binding="{Binding PF}" Width="66"/>
-          <DataGridTextColumn Header="+/-" Binding="{Binding PM}" Width="66"/>
-        </DataGrid.Columns>
-      </DataGrid>
-
-      <TextBlock Text="Play by play" Classes="h2" IsVisible="{Binding HasLog}"/>
-      <Border Classes="panel" IsVisible="{Binding HasLog}" MaxHeight="400">
-        <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Log}">
-            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </Border>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
