@@ -131,6 +131,8 @@ public partial class LiveGameView : UserControl
         if (NetworkTag.IsVisible == tight) NetworkTag.IsVisible = !tight;
         if (RunTextBlock.IsVisible == tight) RunTextBlock.IsVisible = !tight;
         CommentaryText.FontSize = tight ? 12 : 15;
+        // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
+        if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
         double panel = tight ? TightPanelWidth : PanelWidth, court = w - panel;
         if (Body.ColumnDefinitions[1].Width.Value != panel) Body.ColumnDefinitions[1].Width = new GridLength(panel);
         bool bars = court - 28 >= BarsFrom;

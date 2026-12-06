@@ -63,7 +63,10 @@ public sealed partial class PreGameViewModel : PageViewModel
     public string DayLine => $"Match day · {_date:ddd, MMM d yyyy}";
 
     // The strip over the hero
-    public string CompMark { get; private set; } = "";
+    /// <summary>Run 357: the competition's mark, and the names the round's, division's or conference's own logo may have.</summary>
+    public Hardwood.Core.Presentation.CompetitionBrand? Brand { get; private set; }
+    public string RoundLogo { get; private set; } = "";
+    public bool HasRoundLogo => CourtLogos.Named(RoundLogo).Image != null;
     public string CompName { get; private set; } = "";
     public string CompSub { get; private set; } = "";
     public string RoundMark { get; private set; } = "";
@@ -199,17 +202,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     }
 
     /// <summary>A league's short mark for the logo box ("NBA", "ACC", "LKL"): a short name as it is, its own capitals, or its initials.</summary>
-    public static string MarkOf(string name)
-    {
-        if (name == "National Basketball Association") return "NBA";
-        if (name.Length <= 6) return name.ToUpperInvariant();
-        var words = name.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
-        if (words.FirstOrDefault(w => w.Length is >= 3 and <= 5 && w.All(char.IsUpper)) is { } caps) return caps;
-        var initials = string.Concat(words.Where(w => char.IsUpper(w[0])).Select(w => w[0]).Take(4));
-        if (initials.Length > 1) return initials;
-        var capitals = string.Concat(name.Where(char.IsUpper).Take(4));   // "EuroLeague" → "EL"
-        return capitals.Length > 1 ? capitals : name[..4].ToUpperInvariant();
-    }
+    public static string MarkOf(string name) => Hardwood.Core.Presentation.CompetitionBrand.MarkOf(name);
 
     private static string CompetitionName(string name) => name == "National Basketball Association" ? "NBA" : name;
 
@@ -217,8 +210,9 @@ public sealed partial class PreGameViewModel : PageViewModel
     {
         bool season = game.Group is ScheduleFilter.Regular or ScheduleFilter.Conference or ScheduleFilter.NonConference;
         string comp = CompetitionName(game.Competition);
-        if (s.InCollege && season) { CompMark = MarkOf(game.Group == ScheduleFilter.Conference ? s.MyConference!.Short : "NCAA"); CompName = game.Group == ScheduleFilter.Conference ? $"{s.MyConference!.Short} · Conference game" : $"College basketball · Non-conference"; }
-        else { CompMark = MarkOf(comp); CompName = game.Stage == game.Competition || s.InCollege && game.Stage == "Regular season" ? comp : $"{comp} · {game.Stage}"; }
+        Brand = s.BrandFor(game); RoundLogo = s.RoundLogoNames(game);
+        if (s.InCollege && season) CompName = game.Group == ScheduleFilter.Conference ? $"{s.MyConference!.Short} · Conference game" : $"College basketball · Non-conference";
+        else CompName = game.Stage == game.Competition || s.InCollege && game.Stage == "Regular season" ? comp : $"{comp} · {game.Stage}";
         var mine = s.MyGames().Where(g => season ? g.Group == game.Group && (s.InCollege || g.Competition == game.Competition) : g.Competition == game.Competition && g.Stage == game.Stage).ToList();
         int n = mine.FindIndex(g => g.Date == game.Date && g.Opponent == game.Opponent) + 1;
         string where = s.InCollege ? s.MyConference?.Name ?? "" : s.InNabl ? $"{s.HumanTeam.Conference}ern Conference, {s.HumanTeam.Division} Division" : "";

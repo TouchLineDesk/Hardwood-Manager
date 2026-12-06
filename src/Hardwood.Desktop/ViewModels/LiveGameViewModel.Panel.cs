@@ -52,7 +52,7 @@ public sealed partial class LiveGameViewModel
     public const int BoxSheet = 0, ShotsSheet = 1, FlowSheet = 2;
     private static readonly string[] SheetNames = { "Box score", "Shot charts", "Game flow" };
     /// <summary>The sheet over the court (the box score, the shot charts, the game flow), or −1.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SheetOpen), nameof(ShowBox), nameof(ShowShots), nameof(ShowFlowSheet), nameof(SheetTitle))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall), nameof(SheetOpen), nameof(ShowBox), nameof(ShowShots), nameof(ShowFlowSheet), nameof(SheetTitle))]
     private int _sheet = -1;
     public bool SheetOpen => Sheet >= 0;
     public bool ShowBox => Sheet == BoxSheet;
@@ -88,6 +88,8 @@ public sealed partial class LiveGameViewModel
     /// <summary>Run 356: who shows tonight's game and why, and its look.</summary>
     public BroadcastNight Night { get; private set; } = null!;
     public BroadcastLook Look { get; private set; } = null!;
+    /// <summary>Run 357: the competition's mark under the channel's bug.</summary>
+    public CompetitionBrand Brand { get; private set; } = null!;
     /// <summary>The slot line over the score ("HSN SATURDAY NIGHT BASKETBALL", "BAY STATE SPORTS · CELTICS LIVE").</summary>
     public string SlotLine => Night.Slot;
     public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : "regional TV")}";

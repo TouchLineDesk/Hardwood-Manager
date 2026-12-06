@@ -48,7 +48,7 @@ public static class LogoPackService
         _pack = null; Matches.Clear();
         GraphicsPackService.Reload();
         foreach (var b in Bitmaps.Values) b?.Dispose();
-        Bitmaps.Clear();
+        Bitmaps.Clear(); Dark.Clear();
         Changed?.Invoke();
     }
 
@@ -68,6 +68,33 @@ public static class LogoPackService
         if (Bitmaps.TryGetValue(file, out var b)) return b;
         try { b = new Bitmap(file); } catch (Exception) { b = null; }
         return Bitmaps[file] = b;
+    }
+
+    private static readonly Dictionary<Bitmap, bool> Dark = new();
+    /// <summary>Run 357: the logo's ink is so dark it would vanish on the game's dark pages (the mean of its solid pixels).</summary>
+    public static bool IsDark(Bitmap b)
+    {
+        if (Dark.TryGetValue(b, out var dark)) return dark;
+        try
+        {
+            const int n = 24;
+            using var small = new WriteableBitmap(new Avalonia.PixelSize(n, n), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+            using var target = new RenderTargetBitmap(new Avalonia.PixelSize(n, n));
+            using (var ctx = target.CreateDrawingContext()) ctx.DrawImage(b, new Avalonia.Rect(b.Size), new Avalonia.Rect(0, 0, n, n));
+            using var fb = small.Lock();
+            target.CopyPixels(fb, Avalonia.Platform.AlphaFormat.Premul);
+            double sum = 0; int count = 0;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    int px = System.Runtime.InteropServices.Marshal.ReadInt32(fb.Address, y * fb.RowBytes + x * 4);
+                    if (((px >> 24) & 255) < 160) continue;
+                    sum += 0.114 * (px & 255) + 0.587 * ((px >> 8) & 255) + 0.299 * ((px >> 16) & 255); count++;
+                }
+            dark = count > 0 && sum / count < 70;
+        }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LogoPackService.IsDark", e); }
+        return Dark[b] = dark;
     }
 
     /// <summary>How many of these clubs have a logo in the pack.</summary>

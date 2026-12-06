@@ -25,6 +25,7 @@
           <Border Background="{Binding Look.Top}" Padding="12,4">
             <WrapPanel>
               <c:NetworkMark Package="{Binding Look.Package}" FontSize="11" Margin="0,2,10,2" ToolTip.Tip="{Binding Look.Name}"/>
+              <c:CompetitionMark x:Name="CompetitionTag" Brand="{Binding Brand}" Size="20" Margin="0,2,10,2" VerticalAlignment="Center" IsVisible="{Binding Brand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
               <TextBlock x:Name="SlotLineText" Text="{Binding SlotLine}" Foreground="{Binding Look.TopInk}" FontWeight="Black" FontSize="11" LetterSpacing="1.2" VerticalAlignment="Center" Margin="0,2,18,2"/>
               <TextBlock x:Name="StageText" Text="{Binding StageLine}" IsVisible="{Binding HasStage}" Foreground="{Binding Look.TopInk}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2"/>
             </WrapPanel>
