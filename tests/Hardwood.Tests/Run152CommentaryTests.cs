@@ -172,6 +172,7 @@ public class Run152CommentaryTests
             void Shot(string name) { if (dir == null) return; Directory.CreateDirectory(dir); using var f = w.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run152-{name}.png")); }
 
             var home = s.HumanTeam; var away = s.League.Teams.First(t => t != home);
+            home.Eye = null;   // run 350: this game's tactics are Auto; keep the pinned game (no assistant's misses)
             // A clutch plan for us (both runs carry it, so the plain game is the same game): the chip shows while it plays.
             Tactic Ours() { var t = new Tactic(); t.Presets.Add(new TacticPreset { Name = "Closer", System = OffensiveSystem.PickAndRoll, Scheme = t.Scheme, Pace = 92 }); t.LateGamePreset = "Closer"; return t; }
             home.Tactic = Ours(); away.Tactic = new Tactic();

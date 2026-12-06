@@ -159,6 +159,7 @@ public sealed partial class GameSession
         // A loaded career (it brings its random state) keeps its tactics as saved: Auto there means you delegated
         // tactics on the Staff page, and the load mustn't switch that off (review #14, the bug finder).
         if (HumanTeam.Tactic.Auto && rngState == null) CoachAi.AssistantSetup(HumanTeam, InCollege);
+        SyncAssistantEye();   // run 350: your assistant plans your games (his Coaching rating decides how often he misreads)
         Jobs.Board.EnsureOwnersAndCoaches(League, seed);
         Jobs.Board.EnsureOwnersAndCoaches(World.Clubs, seed);
         // Club money (decision #88): new careers, and saves from before the money model, get budgets now.
@@ -1243,6 +1244,8 @@ public sealed partial class GameSession
     private void TakeJob(Team team)
     {
         HumanTeam = team;
+        Job.Employed = true;   // run 350: set before the eye is synced (it is set again below, as before)
+        SyncAssistantEye();
         team.Coach = Coach;
         team.CoachName = Coach.Name;
         CarouselFilled(team.Id, Coach.Name); // CS9: a carousel opening you took
@@ -2031,6 +2034,17 @@ public sealed partial class GameSession
         return before - League.FreeAgents.Count;
     }
 
+    /// <summary>Run 350: the team you coach carries your assistant's eye (<see cref="CoachAi.AssistantEye"/>); out of work
+    /// nobody does. Not saved: set at the start, on a load and with every job you take or leave.</summary>
+    internal void SyncAssistantEye()
+    {
+        foreach (var t in League.Teams) if (t != HumanTeam) t.Eye = null;
+        HumanTeam.Eye = Job.Employed ? new CoachAi.AssistantEye(AssistantEyeSeed) : null;
+    }
+
+    /// <summary>Run 350: the seed of your assistant's dice (the career's seed, salted; never the game's own stream).</summary>
+    internal ulong AssistantEyeSeed => Seed ^ 0xA5515A47E7E50000UL;
+
     public static GameSession Load(string path)
     {
         var save = new SaveFile(path);
@@ -2044,6 +2058,7 @@ public sealed partial class GameSession
         var session = save.LoadSession(league, world);
         save.LoadPeople(session);
         save.LoadCareer(session);
+        session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books
         session.ClearCollegeRequests(); // Danny, Nov 22: no college transfers (old saves may carry "thinking of transferring")
         session.CatchUpWorld();

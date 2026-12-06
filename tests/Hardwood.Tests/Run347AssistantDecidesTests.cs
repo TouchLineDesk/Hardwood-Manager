@@ -56,9 +56,10 @@ public class Run347AssistantDecidesTests
         Assert.Equal(ps, t.System); Assert.Equal(pd, t.Scheme);
         Assert.Equal(CoachAi.AssistantPace, t.Pace); Assert.Equal(CoachAi.AssistantPressure, t.DefensiveAggression);
         Assert.Null(t.Levers); Assert.Null(t.Assignments);
-        var (star, dbl) = CoachAi.TheirStar(next.Opponent, next.Date, team);
-        Assert.Equal(dbl, t.DoubleStar);
-        Assert.Equal(star != null ? CoachAi.Stopper(CoachAi.Rotation(team, next.Date))?.Id : null, t.StarStopperId);
+        // Run 350: his star call is his (his Coaching rating can miss it): the same call the page and the tip-off read.
+        var his = CoachAi.HisCall(team, next.Opponent, next.Date);
+        Assert.Equal(his.Double, t.DoubleStar);
+        Assert.Equal(his.Stopper, t.StarStopperId);
 
         // The save keeps your own set-up (JSON round trip), and a second hand-over keeps the first.
         var back = System.Text.Json.JsonSerializer.Deserialize<Tactic>(System.Text.Json.JsonSerializer.Serialize(t))!;

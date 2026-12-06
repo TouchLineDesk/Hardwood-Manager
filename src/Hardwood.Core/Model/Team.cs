@@ -32,6 +32,10 @@ public sealed class Team
 
     /// <summary>Team tactics used by the engine.</summary>
     public Tactic Tactic { get; set; } = new();
+    /// <summary>Run 350: set on the team the human coaches, so its plans are his assistant's (Coaching rating decides how
+    /// often he misreads). Not saved; the session sets it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Engine.CoachAi.AssistantEye? Eye { get; set; }
 
     /// <summary>Human-set rotation. When null or empty the engine picks starters and minutes itself.</summary>
     public DepthChart? DepthChart { get; set; }

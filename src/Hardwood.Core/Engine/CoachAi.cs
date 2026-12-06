@@ -14,18 +14,26 @@ public static class CoachAi
     public static List<Player> Rotation(Team t, DateOnly? on) =>
         t.Roster.Where(p => on == null || p.IsAvailable(on.Value)).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
 
-    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null) =>
+    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null) => RankSystems(rot, against)[0];
+
+    /// <summary>Run 350: every system, best first, by the sum <see cref="BestSystem"/> maximises (the assistant's second-best
+    /// pick is <c>[1]</c>).</summary>
+    public static List<OffensiveSystem> RankSystems(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null) =>
         Enum.GetValues<OffensiveSystem>()
             .OrderByDescending(s => (Systems.Fit(s, rot) - 0.5) * 5 + (against is { } d ? Tactics.Matchup(s, d) * 25 : 0) - (s == OffensiveSystem.Balanced ? 0.25 : 0))
-            .First();
+            .ToList();
 
     /// <param name="college">Run 194: college benches choose from every scheme (<see cref="Tactics.Schemes"/>), fit against
     /// college rotations, and lean further to man-to-man (<see cref="CollegeManLean"/>): most real programs play man.</param>
     public static DefensiveScheme BestScheme(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false) =>
+        RankSchemes(rot, against, college)[0];
+
+    /// <summary>Run 350: every scheme open to the bench, best first, by the sum <see cref="BestScheme"/> maximises.</summary>
+    public static List<DefensiveScheme> RankSchemes(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false) =>
         Tactics.Schemes(college)
             .OrderByDescending(d => (Systems.Fit(d, rot, college) - 0.5) * 5 - (against is { } s ? Tactics.Matchup(s, d) * 25 : 0)
                                     - (d == DefensiveScheme.Man ? 0.25 : 0) + (college ? CollegeLean(d) : 0))
-            .First();
+            .ToList();
 
     /// <summary>Run 194: how far a college bench leans to man-to-man (in the same units as a fit step of 0.2 = 1.0). Tuned
     /// with `hardwood pressbox` so about two programs in three play man, one in six a 2-3 and a handful the 1-3-1 or the
@@ -69,8 +77,11 @@ public static class CoachAi
     }
 
     /// <summary>Best defender to put on a scorer.</summary>
-    public static Player? Stopper(IReadOnlyCollection<Player> rot) =>
-        rot.OrderByDescending(p => p.Attributes[Attr.PerimeterDefense] * 2 + p.Attributes[Attr.Agility] + p.Attributes[Attr.Steal]).FirstOrDefault();
+    public static Player? Stopper(IReadOnlyCollection<Player> rot) => StopperOrder(rot).FirstOrDefault();
+
+    /// <summary>Run 350: the rotation, best man to put on a scorer first (a weak assistant can pick the second).</summary>
+    public static List<Player> StopperOrder(IReadOnlyCollection<Player> rot) =>
+        rot.OrderByDescending(p => p.Attributes[Attr.PerimeterDefense] * 2 + p.Attributes[Attr.Agility] + p.Attributes[Attr.Steal]).ToList();
 
     /// <summary>How many games running a team must use the same system (or scheme) before opponents read it from film.</summary>
     public const int FilmReadGames = 3;
@@ -103,12 +114,31 @@ public static class CoachAi
     }
 
     /// <summary>The game plan an auto coach would use against <paramref name="opp"/>: counter what he expects them to run.</summary>
+    /// <remarks>Run 350: for the human's team the plan is his assistant's (<see cref="AssistantEye"/>): a lower Coaching
+    /// rating can misread them or take a wrong system or scheme. Every other bench plans as before.</remarks>
     public static (OffensiveSystem system, DefensiveScheme scheme) PlanFor(Team team, Team opp, DateOnly? on, bool college = false)
     {
         var rot = Rotation(team, on);
         if (rot.Count == 0) return (team.Tactic.System, team.Tactic.Scheme);
-        var (theirSystem, theirScheme) = Expected(opp, on, college);
-        return (BestSystem(rot, theirScheme), BestScheme(rot, theirSystem, college));
+        var (theirSystem, theirScheme) = TheirPlan(opp, team, on, college);
+        var miss = Misses(team, opp, on);
+        var sys = RankSystems(rot, theirScheme); var sch = RankSchemes(rot, theirSystem, college);
+        return (sys[miss.WrongSystem ? Pick(sys.Count, miss.SystemPick) : 0], sch[miss.WrongScheme ? Pick(sch.Count, miss.SchemePick) : 0]);
+    }
+
+    /// <summary>Run 350: the whole plan a bench writes for a game: <see cref="PlanFor"/>'s system and scheme, the man it puts
+    /// on their go-to scorer and whether it doubles him. For the human's team it is his assistant's call, misses and all
+    /// (the page, the banner, the scouting report and the game all read this one function).</summary>
+    public static (OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double) HisCall(Team team, Team opp, DateOnly? on, bool college = false)
+    {
+        var (sys, sch) = PlanFor(team, opp, on, college);
+        var rot = Rotation(team, on);
+        var (star, dbl) = TheirStar(opp, on, team, college);
+        if (star == null || rot.Count == 0) return (sys, sch, null, false);
+        var miss = Misses(team, opp, on);
+        var stoppers = StopperOrder(rot);
+        int? stopper = stoppers.Count == 0 ? null : stoppers[miss.Stopper ? Pick(stoppers.Count, miss.StopperPick) : 0].Id;
+        return (sys, sch, stopper, dbl ^ miss.Double);   // a missed call: no double on a dominant star, or a double on one who isn't
     }
 
     /// <summary>
@@ -116,7 +146,20 @@ public static class CoachAi
     /// same read every coach makes (<see cref="Expected"/>), so the human's report is no better or worse than the AI's.
     /// The real answer comes at tip-off: the live game and the halftime adjustment see what they actually run.
     /// </summary>
-    public static (OffensiveSystem system, DefensiveScheme scheme) TheirPlan(Team opp, Team us, DateOnly? on, bool college = false) => Expected(opp, on, college);
+    /// <remarks>Run 350: the human's assistant can misread them (<see cref="AssistantEye"/>): with a 3-game film he reads
+    /// their roster instead, and with no film (or a roster read that matches it) he guesses the roster's second choice.</remarks>
+    public static (OffensiveSystem system, DefensiveScheme scheme) TheirPlan(Team opp, Team us, DateOnly? on, bool college = false)
+    {
+        var read = Expected(opp, on, college);
+        var miss = Misses(us, opp, on);
+        if (!miss.Misread) return read;
+        var oppRot = Rotation(opp, on);
+        if (oppRot.Count == 0) return read;
+        var sys = RankSystems(oppRot); var sch = RankSchemes(oppRot, null, college);
+        var roster = (sys[0], sch[0]);
+        if (roster != read) return roster;   // the film said one thing; he went with what their roster suits
+        return (sys[Pick(sys.Count, miss.ReadPick)], sch[Pick(sch.Count, 1 - miss.ReadPick)]);   // a wrong guess
+    }
 
     /// <summary>
     /// The counter to what the other team is actually running (the halftime read, #268): the system and scheme our
@@ -124,6 +167,69 @@ public static class CoachAi
     /// </summary>
     public static (OffensiveSystem system, DefensiveScheme scheme) Counter(IReadOnlyCollection<Player> rot, OffensiveSystem theirSystem, DefensiveScheme theirScheme, bool college = false) =>
         (BestSystem(rot, theirScheme), BestScheme(rot, theirSystem, college));
+
+    // ---- Run 350 (danny-assistant-decides-dec5, item 1): the assistant's Coaching rating drives his decisions. ----
+
+    /// <remarks>Run 350 review: a computer bench that reads your plan (<see cref="TheirStar"/> for its double call) reads the
+    /// plan you will really play, his misses included. That touches only your own games.</remarks>
+    /// <summary>Run 350: marks the human's club team so its plans are his assistant's. Not saved: the session
+    /// sets it on the team you coach (<c>GameSession.SyncAssistantEye</c>). <paramref name="Day"/> pins the dice's day for
+    /// a projection's copies, which play with no date, so they play the plan the page shows.</summary>
+    public sealed record AssistantEye(ulong Seed, DateOnly? Day = null);
+
+    /// <summary>Run 350: the Coaching rating used with no assistant coach hired (Danny's note: "none hired: treat as 8").</summary>
+    public const int NoAssistantCoaching = 8;
+
+    /// <summary>Run 350: the chance per call that an assistant of this Coaching rating gets it wrong: (20 − Coaching) × 3%
+    /// (0 at 20, 15% at 15, 36% at 8, 45% at 5).</summary>
+    public static double MissChance(int coaching) => Math.Clamp((20 - coaching) * 0.03, 0, 1);
+
+    /// <summary>Run 350: the Coaching rating of the man who runs this team's tactics: its best assistant coach, or
+    /// <see cref="NoAssistantCoaching"/> with none (a national team has no staff of its own yet).</summary>
+    public static int AssistantCoaching(Team team) =>
+        team.Staff.Where(x => x.Role == StaffRole.AssistantCoach).Select(x => x.Coaching).DefaultIfEmpty(NoAssistantCoaching).Max();
+
+    /// <summary>Run 350: which calls the human's assistant gets wrong for this game. Each is its own die, seeded from the
+    /// career's seed, the two teams and the day (FNV-1a), so the page, the report and the tip-off all see the same misses
+    /// and the game's own random stream is never touched. A team without an eye (every computer bench) misses nothing.</summary>
+    /// <remarks>A miss is a wrong call, not a near one: the option he takes is any of the others, picked by its own die
+    /// (<see cref="Pick"/>): a 200-game A/B showed the second-best system or scheme costs nothing in this engine.</remarks>
+    public readonly record struct Miss(bool Misread, bool WrongSystem, bool WrongScheme, bool Stopper, bool Double,
+                                       double ReadPick = 0, double SystemPick = 0, double SchemePick = 0, double StopperPick = 0);
+
+    /// <summary>Run 350: which of the options after the best a miss takes (1 … n − 1), from a die in [0, 1).</summary>
+    public static int Pick(int n, double u) => n <= 1 ? 0 : 1 + Math.Min(n - 2, (int)(u * (n - 1)));
+
+    public static Miss Misses(Team team, Team opp, DateOnly? on)
+    {
+        if (team.Eye is not { } eye) return default;
+        double p = MissChance(AssistantCoaching(team));
+        if (p <= 0) return default;
+        int day = (eye.Day ?? on)?.DayNumber ?? 0;
+        bool Roll(int salt) => Die(eye.Seed, team.Id, opp.Id, day, salt) < p;
+        double U(int salt) => Die(eye.Seed, team.Id, opp.Id, day, salt);
+        return new Miss(Roll(1), Roll(2), Roll(3), Roll(4), Roll(5), U(11), U(12), U(13), U(14));
+    }
+
+    /// <summary>A number in [0, 1) from the inputs (FNV-1a over the bytes, then a splitmix finish).</summary>
+    internal static double Die(ulong seed, int team, int opp, int day, int salt)
+    {
+        ulong h = 14695981039346656037UL;
+        void Mix(ulong v) { for (int i = 0; i < 8; i++) { h ^= (v >> (8 * i)) & 0xFF; h *= 1099511628211UL; } }
+        Mix(seed); Mix((ulong)(uint)team); Mix((ulong)(uint)opp); Mix((ulong)(uint)day); Mix((ulong)(uint)salt);
+        h ^= h >> 30; h *= 0xBF58476D1CE4E5B9UL; h ^= h >> 27; h *= 0x94D049BB133111EBUL; h ^= h >> 31;
+        return (h >> 11) * (1.0 / (1UL << 53));
+    }
+
+    /// <summary>Run 350: the Staff card's line for an assistant coach: how well he runs your tactics when you let him.</summary>
+    public static string CoachingWord(int coaching) => coaching switch
+    {
+        >= 20 => "always reads it right",
+        >= 15 => "solid, rarely misreads",
+        >= 12 => "solid, sometimes misreads",
+        >= 8 => "patchy, often misreads",
+        _ => "poor, misreads a lot",
+    };
 
     /// <summary>Set up an AI team's tactics for a game against <paramref name="opp"/>. Leaves human-run teams alone.</summary>
     /// <param name="college">Run 194: college rules (the zones and the press are open to the bench).</param>
@@ -138,9 +244,7 @@ public static class CoachAi
         if (t.Auto) t.FullCourtPress = Presses(rot, college);
         if (t.Auto) t.Roles.Clear();
         t.Matchups = null;   // run 349 review: his matchups are by position, with his stopper on their star (the page shows them so)
-        var (star, dbl) = TheirStar(opp, on, team, college);
-        t.StarStopperId = star != null ? Stopper(rot)?.Id : null;
-        t.DoubleStar = dbl;
+        (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college);   // run 350: the same call the page shows
     }
 
     /// <summary>Put what both teams ran at tip-off on film. Call after both <see cref="Prepare"/> calls.</summary>
@@ -217,12 +321,7 @@ public static class CoachAi
         var rot = Rotation(team, on);
         if (rot.Count == 0) return;
         if (opp != null)
-        {
-            (t.System, t.Scheme) = PlanFor(team, opp, on, college);
-            var (star, dbl) = TheirStar(opp, on, team, college);
-            t.StarStopperId = star != null ? Stopper(rot)?.Id : null;
-            t.DoubleStar = dbl;
-        }
+            (t.System, t.Scheme, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college);
         else
         {
             t.System = BestSystem(rot);
@@ -245,10 +344,10 @@ public static class CoachAi
         var ourRot = Rotation(us, on);
         if (oppRot.Count == 0) return new();
         var (theirSystem, theirScheme) = TheirPlan(opp, us, on, college);
-        var (star, dbl) = TheirStar(opp, on, us, college);
-        var ourScheme = BestScheme(ourRot, theirSystem, college);
-        var ourSystem = BestSystem(ourRot, theirScheme);
-        var stopper = Stopper(ourRot);
+        var (star, _) = TheirStar(opp, on, us, college);
+        // Run 350: the suggestion is his call (PlanFor/HisCall), so a weak assistant's report carries his misses.
+        var (ourSystem, ourScheme, stopperId, dbl) = HisCall(us, opp, on, college);
+        var stopper = stopperId is int sid ? ourRot.FirstOrDefault(p => p.Id == sid) : null;
         var lines = new List<string>
         {
             $"{opp.FullName} will likely run {Systems.Name(theirSystem).ToLower()} and play {Systems.Name(theirScheme).ToLower()} defense against us.",

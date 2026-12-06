@@ -163,18 +163,29 @@ public sealed partial class TacticsViewModel
             if (next == null) return $"{who} He sets the plan before every game; the controls show it, locked.";
             var his = HisPlanForNext(Me);
             string sys = Hardwood.Core.Model.Systems.Name(his?.System ?? Tac.System), sch = Hardwood.Core.Model.Systems.Name(his?.Scheme ?? Tac.Scheme);
-            var (star, dbl) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
+            var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
+            bool dbl = his?.Double ?? false;   // run 350: his double call (a weak assistant can miss it)
             var stopper = his?.Stopper is int id ? Me.Roster.FirstOrDefault(p => p.Id == id) : null;
             string matchup = star == null ? "his matchups"
                 : (stopper != null ? $"{stopper.LastName} on {star.LastName}" : $"{star.LastName}: normal matchups") + (dbl ? ", doubled" : "");
             return $"{who} His plan for {next.Date:ddd, MMM d}: {sys} · {sch} · {matchup}.";
         }
     }
-    public string AssistantBannerTip => Tac.Auto
+    public string AssistantBannerTip => HisRatingLine + (Tac.Auto
         ? "Tactics are delegated on Staff & Training: turn that off there to take control here."
         : Tac.Own == null
             ? "Before each game he sets the system, scheme and star matchup for that opponent. Your roles, pace, pressure and plays stay as you left them (turn him off and on again to hand him those too)."
-            : "He writes his plan into every control below: the system and scheme he picks for the opponent, the system's own plays, normal pace, balanced pressure and his star matchup. Your roles stay yours. Before each game he sets it again for that opponent.";
+            : "He writes his plan into every control below: the system and scheme he picks for the opponent, the system's own plays, normal pace, balanced pressure and his star matchup. Your roles stay yours. Before each game he sets it again for that opponent.");
+    /// <summary>Run 350: his Coaching rating decides how often his calls go wrong (Staff &amp; Training shows it on his card).</summary>
+    private string HisRatingLine
+    {
+        get
+        {
+            int c = CoachAi.AssistantCoaching(Me);
+            bool none = Me.Staff.All(x => x.Role != StaffRole.AssistantCoach);
+            return (none ? $"No assistant coach hired: the plan is made at Coaching {c}" : $"His Coaching {c}") + $" ({CoachAi.CoachingWord(c)}). ";
+        }
+    }
     /// <summary>Run 347: why a locked control is greyed.</summary>
     public string LockedReason => !Session.Employed ? "Out of work: the page shows, it doesn't change"
         : Tac.Auto ? "Delegated to your staff on Staff & Training" : "Your assistant decides: press Take control to change it";
@@ -190,9 +201,7 @@ public sealed partial class TacticsViewModel
         if (!(t.Auto || t.AssistantPlans) || next == null) return null;
         var rot = CoachAi.Rotation(team, next.Date);
         if (rot.Count == 0) return null;
-        var (sys, sch) = CoachAi.PlanFor(team, next.Opponent, next.Date, College);
-        var (star, dbl) = CoachAi.TheirStar(next.Opponent, next.Date, team, College);
-        return (sys, sch, star != null ? CoachAi.Stopper(rot)?.Id : null, dbl);
+        return CoachAi.HisCall(team, next.Opponent, next.Date, College);   // run 350: his call, misses and all
     }
     /// <summary>The switch can be pressed: in work, and tactics not handed to the staff (Auto is turned off on Staff &amp; Training).</summary>
     public bool CanToggleAssistant => Session.Employed && !Tac.Auto;
