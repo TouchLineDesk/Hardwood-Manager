@@ -332,6 +332,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     private Team Me => Shell.ActiveTeam;
     /// <summary>N1: the page is showing your national team.</summary>
     public bool ForNation => !ReferenceEquals(Me, Session.HumanTeam);
+    /// <summary>Run 347 review: the pill beside the title only when the page's own club/nation switch isn't showing the flag.</summary>
+    public bool ShowNationPill => ForNation && !Shell.HasNation;
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Me.Abbreviation : "";
     /// <summary>N1: the club's next game, or (N1b, run 325) the nation's next qualifier, so the matchup parts read it too.
@@ -404,8 +406,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         var team = Me;
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
-        DiagramSystem = Tac.System; DiagramScheme = Tac.Scheme;
-        DefenceNote = PlayBook.DefenceNote(Tac.Scheme);
+        DiagramSystem = ShownSystem; DiagramScheme = ShownScheme;   // run 347 review: the plan he'll play while he decides
+        DefenceNote = PlayBook.DefenceNote(ShownScheme);
         var five = TacticSetups.StartingFive(team, on);
         PlayLabels = five.Select(p => Lineups.Label(p, team.Roster)).ToList();   // H386
         // Run 308 (T2): the starters' rows, as drawn; the bench is the next seven of the squad table. Rebuilt only when
@@ -471,6 +473,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     public void ApplySetup(TacticSetup s)
     {
+        if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         s.ApplyTo(Tac);
         Session.SaveNow();
         Refresh();
@@ -569,9 +572,10 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (!_loading) RefreshOverhaul();
         // Run 306 review: the rotation for the next game's date, as the pickers, the diagram and the board read it.
         var rot = CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today);
-        double sf = Hardwood.Core.Model.Systems.Fit(Tac.System, rot), df = Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rot, College);
+        var (shSys, shSch) = (ShownSystem, ShownScheme);   // run 347 review
+        double sf = Hardwood.Core.Model.Systems.Fit(shSys, rot), df = Hardwood.Core.Model.Systems.Fit(shSch, rot, College);
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
-        FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(Tac.System).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(Tac.Scheme).ToLower()} {StarText(df * 5)}."
+        FitSummary = $"Your rotation fits {Hardwood.Core.Model.Systems.Name(shSys).ToLower()} {StarText(sf * 5)} and {Hardwood.Core.Model.Systems.Name(shSch).ToLower()} {StarText(df * 5)}."
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
         NotifySliderLines();
@@ -733,6 +737,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void AssistantSetup()
     {
+        if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var presets = Tac.Presets; var late = Tac.LateGamePreset;
         string before = PlanKey(true);
         CoachAi.AssistantSetup(Me, College);
@@ -748,6 +753,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void UseSuggestion()
     {
+        if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var next = NextGame;
         // H2 (the run 62 finder, start of the playoffs): with no game scheduled yet, say so instead of nothing.
         if (next == null) { Status = "No game on your schedule yet, so there's no opponent to plan for. Try again once your next game is set."; return; }
@@ -784,6 +790,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void LoadPreset()
     {
+        if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
         if (pr == null) { Status = "Pick a preset to load."; return; }
         pr.ApplyTo(Tac);

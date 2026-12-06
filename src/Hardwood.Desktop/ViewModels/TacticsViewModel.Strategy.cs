@@ -149,7 +149,7 @@ public sealed partial class TacticsViewModel
     /// <summary>Run 347: your own set-up is kept (so "go back to mine" has something to bring back).</summary>
     public bool HasOwnSetup => Tac.AssistantPlans && Tac.Own != null;
     /// <summary>Run 347: the amber banner shows while the assistant (or the delegated staff) decide.</summary>
-    public bool ShowAssistantBanner => AssistantDecides;
+    public bool ShowAssistantBanner => AssistantDecides && Session.Employed;   // review: out of work the old club's Auto isn't yours
     public bool CanTakeControl => Session.Employed && !Tac.Auto;
     /// <summary>Run 347: the banner names his plan: "Your assistant is in charge. His plan for Tue: Pace and space · Switch everything · Smith on Hale".</summary>
     public string AssistantBannerLine
@@ -171,12 +171,14 @@ public sealed partial class TacticsViewModel
     }
     public string AssistantBannerTip => Tac.Auto
         ? "Tactics are delegated on Staff & Training: turn that off there to take control here."
-        : "He writes his plan into every control below: the system and scheme he picks for the opponent, the system's own plays, normal pace, balanced pressure and his star matchup. Your roles stay yours. Before each game he sets it again for that opponent.";
+        : Tac.Own == null
+            ? "Before each game he sets the system, scheme and star matchup for that opponent. Your roles, pace, pressure and plays stay as you left them (turn him off and on again to hand him those too)."
+            : "He writes his plan into every control below: the system and scheme he picks for the opponent, the system's own plays, normal pace, balanced pressure and his star matchup. Your roles stay yours. Before each game he sets it again for that opponent.";
     /// <summary>Run 347: why a locked control is greyed.</summary>
     public string LockedReason => !Session.Employed ? "Out of work: the page shows, it doesn't change"
         : Tac.Auto ? "Delegated to your staff on Staff & Training" : "Your assistant decides: press Take control to change it";
     /// <summary>Run 347: the plan's controls are lightly dimmed (about 85%) while he decides, so his plan stays readable.</summary>
-    public double PlanOpacity => AssistantDecides ? 0.85 : 1.0;
+    public double PlanOpacity => AssistantDecides && Session.Employed ? 0.85 : 1.0;
 
     /// <summary>Run 347: the assistant's plan for the next game (system, scheme, his stopper and double call), as
     /// <see cref="CoachAi.Prepare"/> will write it at tip-off. Null when you decide or with no game ahead.</summary>

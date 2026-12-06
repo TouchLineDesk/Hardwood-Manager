@@ -82,6 +82,10 @@ public class Run347AssistantDecidesTests
         string shown = Key(t);
         CoachAi.Prepare(team, next.Opponent, next.Date);
         Assert.Equal(shown, Key(t));
+
+        // Review: leaving the club takes your kept set-up with you.
+        s.Fire();
+        Assert.False(t.AssistantPlans); Assert.Null(t.Own);
     }
 
     [AvaloniaFact]
@@ -133,6 +137,12 @@ public class Run347AssistantDecidesTests
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(ps), line);
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(pd), line);
                 Assert.NotNull(Part("TakeControlMine")); Assert.NotNull(Part("TakeControlHis"));
+                // Review: the page's other plan buttons are held too (a preset or a setup card can't change his plan).
+                Assert.False(((Button)Part("AssistantButton")!).IsEnabled);
+                var before = Key(tac);
+                t.AssistantSetup();
+                if (t.Setups.Count > 0) t.ApplySetup(t.Setups[0].Setup);
+                Assert.Equal(before, Key(tac));
                 _out.WriteLine($"{team.Name}: {line}");
                 Shots(window, college ? "college-assistant" : "pro-assistant");
 

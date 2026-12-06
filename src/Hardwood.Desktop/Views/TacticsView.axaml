@@ -53,7 +53,7 @@
           </StackPanel>
         </Button>
       </StackPanel>
-      <Border x:Name="NationPill" IsVisible="{Binding ForNation}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
+      <Border x:Name="NationPill" IsVisible="{Binding ShowNationPill}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
               <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
@@ -83,7 +83,7 @@
           <TextBlock Text="Assistant decides" VerticalAlignment="Center"/>
         </StackPanel>
         <Button x:Name="GuideButton" Content="{Binding GuideButton}" Command="{Binding ToggleGuideCommand}" ToolTip.Tip="What each setting does, from the engine's own numbers."/>
-        <Button x:Name="AssistantButton" Classes="primary" Content="Assistant: set up" Command="{Binding AssistantSetupCommand}" ToolTip.Tip="{Binding AssistantPickLine}"/>
+        <Button x:Name="AssistantButton" Classes="primary" Content="Assistant: set up" Command="{Binding AssistantSetupCommand}" IsEnabled="{Binding CanPickPlan}" c:Greyed.Reason="{Binding LockedReason}" c:Greyed.Tip="{Binding AssistantPickLine}"/>
       </StackPanel>
       <!-- Run 347 (danny-assistant-decides-dec5): the amber banner names his plan; the controls below show it, locked. -->
       <Border x:Name="AssistantBanner" Grid.Row="3" Grid.ColumnSpan="3" IsVisible="{Binding ShowAssistantBanner}" Background="#33F2A93B" BorderBrush="#F2A93B" BorderThickness="1"
