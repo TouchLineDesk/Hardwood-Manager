@@ -57,7 +57,7 @@ public class Run344SquadTests
             Assert.Contains(players.Rows, r => r.Squad!.Slot == "B1");
             Assert.All(players.Rows.Where(r => r.Squad!.Slot is "PG" or "SG" or "SF" or "PF" or "C"), r => Assert.StartsWith("Starter", r.Squad!.Role));
             var grid = window.GetVisualDescendants().OfType<DataGrid>().First(g => g.Name == "RosterGrid" && g.IsEffectivelyVisible);
-            Assert.Equal(new[] { "SLOT", "PLAYER", "POS", "AGE", "ABILITY", "MOOD", "STATUS", "MIN", "PTS" },
+            Assert.Equal(new[] { "SLOT", "PLAYER", "POS", "YR", "AGE", "ABILITY", "MOOD", "STATUS", "MIN", "PTS" },
                 grid.Columns.Where(c => c.IsVisible).OrderBy(c => c.DisplayIndex).Select(c => (string)c.Header!));
             _out.WriteLine(string.Join(" · ", players.Header.Tiles.Select(t => $"{t.Key} {t.Value} {t.Sub}")) + $" | {players.Header.Headline}");
             Shots(window, "college-players");

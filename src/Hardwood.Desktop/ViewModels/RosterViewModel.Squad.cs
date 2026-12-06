@@ -204,7 +204,8 @@ public sealed partial class RosterViewModel
     /// <summary>The built-in views (Danny's four). College swaps the wage for the class year.</summary>
     public IReadOnlyDictionary<string, string[]> Presets => new Dictionary<string, string[]>
     {
-        ["Overview"] = new[] { "slot", "name", "pos", "age", "ca", "mood", "status", "min", "pts" },
+        // CS3: a college program's class year sits beside the age.
+        ["Overview"] = ShowClassYear ? new[] { "slot", "name", "pos", "yr", "age", "ca", "mood", "status", "min", "pts" } : new[] { "slot", "name", "pos", "age", "ca", "mood", "status", "min", "pts" },
         ["Stats"] = new[] { "slot", "name", "pos", "gp", "min", "pts", "reb", "ast", "fg" },
         ["Contracts"] = ShowClassYear ? new[] { "name", "yr", "age", "role", "deal", "mood", "ca" } : new[] { "name", "age", "role", "wage", "deal", "mood", "ca" },
         ["Development"] = new[] { "name", "age", "pos", "ca", "pa", "grow", "min", "role" },

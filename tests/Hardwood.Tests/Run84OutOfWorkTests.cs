@@ -39,7 +39,8 @@ public class Run84OutOfWorkTests
             string[] closed = { "Rotation", "Tactics", "Staff & Training", "Transactions" };
 
             // In work: the pages open, Home has its Game plan and Rotation buttons.
-            foreach (var name in closed) Assert.True(vm.Nav.First(n => n.Name == name).IsVisible, name);
+            // Run 344: Rotation is a tab of the Squad page now, never in the sidebar; the rest are.
+            foreach (var name in closed) Assert.Equal(name != "Rotation", vm.Nav.First(n => n.Name == name).IsVisible);
             vm.Navigate("Home"); Settle();
             Assert.True(Assert.IsType<HomeViewModel>(vm.CurrentPage).Coaching);
             vm.Navigate("Rotation"); Settle();
