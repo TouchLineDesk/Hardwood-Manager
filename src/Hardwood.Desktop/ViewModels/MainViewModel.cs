@@ -399,6 +399,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 if (CurrentPage is not PreGameViewModel && PreGameViewModel.Ready(Session))
                 {
                     if (NationActive) DropNation();   // the page is the club's
+                    Session.OpenMatchDay();
                     Open(new PreGameViewModel(this));
                     return;
                 }

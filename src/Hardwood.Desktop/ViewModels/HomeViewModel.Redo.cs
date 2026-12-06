@@ -366,18 +366,24 @@ public sealed partial class HomeViewModel
     }
 
     /// <summary>A club's last <paramref name="n"/> results (true = won), oldest first, from whichever book holds its games.</summary>
-    public static List<bool> RecentForm(GameSession s, Team t, int n)
+    public static List<bool> RecentForm(GameSession s, Team t, int n) => PlayedGames(s, t).TakeLast(n).Select(g => g.Won).ToList();
+
+    /// <summary>A club's played games this season in every competition the game keeps, oldest first (run 353: an opponent's
+    /// playoff, cup and continental games count like yours, so both form rows cover the same stretch).</summary>
+    public static List<(DateOnly Date, bool Won)> PlayedGames(GameSession s, Team t)
     {
-        if (t == s.HumanTeam) return s.MyGames().Where(g => g.Played).TakeLast(n).Select(g => g.Won).ToList();
+        if (t == s.HumanTeam) return s.MyGames().Where(g => g.Played).Select(g => (g.Date, g.Won)).ToList();
+        var list = new List<(DateOnly Date, bool Won)>();
         if (s.InCollege && s.World.College is { } cw)
-            return cw.Season.Games.Where(g => g.HomePts != null && (g.HomeId == t.Id || g.AwayId == t.Id)).OrderBy(g => g.Date).TakeLast(n)
-                .Select(g => (g.HomeId == t.Id) == (g.HomePts > g.AwayPts)).ToList();
-        if (s.InNabl)
-            return s.Schedule.Where(g => (g.Home == t || g.Away == t) && s.Results.ContainsKey(g.Index)).OrderBy(g => g.Index).TakeLast(n)
-                .Select(g => s.Results[g.Index].Winner.Team == t).ToList();
-        if (s.HumanLeague is { } hl && LeagueBook.Get(s, hl.Key) is { } book)
-            return book.Games().Where(g => g.Played && g.Involves(t)).OrderBy(g => g.Date).TakeLast(n).Select(g => (g.Home == t) == (g.HomePts > g.AwayPts)).ToList();
-        return new();
+            list.AddRange(cw.Season.Games.Where(g => g.Played && (g.HomeId == t.Id || g.AwayId == t.Id)).Select(g => (g.Date, g.WinnerId == t.Id)));
+        else
+        {
+            list.AddRange(s.Schedule.Where(g => (g.Home == t || g.Away == t) && s.Results.ContainsKey(g.Index)).Select(g => (g.Date, s.Results[g.Index].Winner.Team == t)));
+            list.AddRange(s.PlayoffSeries.Where(x => x.Higher == t || x.Lower == t).SelectMany(x => x.Games).Where(g => g.Date != null).Select(g => (g.Date!.Value, g.Winner.Team == t)));
+            list.AddRange(s.World.Playing.SelectMany(c => c.Season.Fixtures).Where(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id)).Select(f => (f.Date, f.WinnerId == t.Id)));
+            if (s.Cup is { } cup) list.AddRange(cup.Ties.Where(x => x.Played && (x.HomeId == t.Id || x.AwayId == t.Id)).Select(x => (x.Date, x.WinnerId == t.Id)));
+        }
+        return list.OrderBy(g => g.Date).ToList();
     }
 
     // ---------------------------------------------------------------- Latest Headline News

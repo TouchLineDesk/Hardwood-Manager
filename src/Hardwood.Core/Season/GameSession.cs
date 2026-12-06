@@ -478,6 +478,13 @@ public sealed partial class GameSession
     public Hardwood.Core.World.CompetitionProfile? LiveCompetition => _liveWorld?.comp.Profile;
     private ScheduledGame? _liveScheduled;
 
+    /// <summary>Run 353: what a game day opens with: in college, a Monday's new poll (K35). Continue calls it before the Pre-game
+    /// page too, so the page and the live game show the same ranks; a second call the same day changes nothing.</summary>
+    public void OpenMatchDay()
+    {
+        if (InCollege && World.College is { } pollWorld && pollWorld.Season.PollRelease.Count > 0) pollWorld.ReleasePoll(Today);
+    }
+
     private (GameSimulator.LiveGame? live, List<GameResult> played) BeginDay(bool liveHumanGame)
     {
         var played = new List<GameResult>();
@@ -486,7 +493,7 @@ public sealed partial class GameSession
         if (Phase == SessionPhase.Offseason) return (null, played);
         if (Phase == SessionPhase.Preseason && Today >= OpeningNight) Phase = SessionPhase.RegularSeason;
         // K35 (run 193 review): a Monday's new poll is out before our game tips off, so the live game shows the ranks it is stamped with.
-        if (InCollege && World.College is { } pollWorld && pollWorld.Season.PollRelease.Count > 0) pollWorld.ReleasePoll(Today);
+        OpenMatchDay();
         // I6b (run 215): your nation's qualifier, live when the club is idle today, else your assistant's (own stream).
         var national = BeginNationalGame(liveHumanGame);
         // Review (run 215): with the national game live, no club game is (an out-of-work coach's old club plays on without him).

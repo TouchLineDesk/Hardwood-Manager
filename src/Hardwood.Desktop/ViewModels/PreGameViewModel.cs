@@ -53,19 +53,8 @@ public sealed partial class PreGameViewModel : PageViewModel
     /// <summary>The page can show today's game: your club plays, the nation doesn't have you, and the fixture is known.</summary>
     public static bool Ready(GameSession s) => s.Employed && s.ClubPlaysToday && !(s.MyNationalGameToday is { } f && s.CoachesNation(f)) && TodaysGame(s) != null;
 
-    /// <summary>Your club's game today. The top league's next playoff game isn't in <see cref="GameSession.MyGames"/> until it is
-    /// played (the bracket sets it day by day), so it comes from the series.</summary>
-    public static MyGame? TodaysGame(GameSession s)
-    {
-        if (s.NextMyGame is { } n && n.Date == s.Today) return n;
-        if (s.InNabl && s.Phase == SessionPhase.Postseason && s.Postseason is { Complete: false } ps && ps.Active.FirstOrDefault(x => x.Higher == s.HumanTeam || x.Lower == s.HumanTeam) is { } se)
-        {
-            var (home, away) = ps.NextMatchup(se);
-            return new MyGame(s.Today, home == s.HumanTeam ? away : home, home == s.HumanTeam, s.League.Name, se.Round, null, null, null)
-                { Group = ScheduleFilter.ProGroup(s.League.Name, se.Round, s.League.Name) };
-        }
-        return null;
-    }
+    /// <summary>Your club's game today, or null.</summary>
+    public static MyGame? TodaysGame(GameSession s) => s.NextClubGame is { } n && n.Date == s.Today ? n : null;
     /// <summary>Still this page's match day (the game hasn't been played and you haven't changed jobs).</summary>
     public bool Current => Session.Today == _date && ReferenceEquals(Session.HumanTeam, _club) && !Shell.InLiveGame && Ready(Session);
 
@@ -199,7 +188,8 @@ public sealed partial class PreGameViewModel : PageViewModel
         string ur = game.Home ? show.HomeRecord : show.AwayRecord, tr = game.Home ? show.AwayRecord : show.HomeRecord;
         UsRecord = string.Join(" · ", new[] { ur, Side(game.Home) }.Where(x => x.Length > 0));
         ThemRecord = string.Join(" · ", new[] { tr, Side(!game.Home) }.Where(x => x.Length > 0));
-        When = $"{game.Date:ddd, MMM d} · {show.TipTime}".ToUpperInvariant();
+        // A club abroad has no US tip time.
+        When = (show.Set == StudioSet.International ? $"{game.Date:ddd, MMM d}" : $"{game.Date:ddd, MMM d} · {show.TipTime}").ToUpperInvariant();
         // No attendance figure: the game keeps none, so the line is the arena and its seats (college capacities aren't real).
         var host = game.Home ? us : them;
         bool neutral = game.Neutral || show.Neutral;
@@ -215,7 +205,10 @@ public sealed partial class PreGameViewModel : PageViewModel
         if (name.Length <= 6) return name.ToUpperInvariant();
         var words = name.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries);
         if (words.FirstOrDefault(w => w.Length is >= 3 and <= 5 && w.All(char.IsUpper)) is { } caps) return caps;
-        return string.Concat(words.Where(w => char.IsUpper(w[0])).Select(w => w[0]).Take(4));
+        var initials = string.Concat(words.Where(w => char.IsUpper(w[0])).Select(w => w[0]).Take(4));
+        if (initials.Length > 1) return initials;
+        var capitals = string.Concat(name.Where(char.IsUpper).Take(4));   // "EuroLeague" → "EL"
+        return capitals.Length > 1 ? capitals : name[..4].ToUpperInvariant();
     }
 
     private static string CompetitionName(string name) => name == "National Basketball Association" ? "NBA" : name;
@@ -224,8 +217,8 @@ public sealed partial class PreGameViewModel : PageViewModel
     {
         bool season = game.Group is ScheduleFilter.Regular or ScheduleFilter.Conference or ScheduleFilter.NonConference;
         string comp = CompetitionName(game.Competition);
-        if (s.InCollege && season) { CompMark = MarkOf(game.Group == ScheduleFilter.Conference ? s.MyConference!.Short : "NCAA"); CompName = game.Group == ScheduleFilter.Conference ? $"{s.MyConference!.Short} · Conference game" : $"{(game.Competition == s.HumanLeagueName ? "College basketball" : game.Competition)} · Non-conference"; }
-        else { CompMark = MarkOf(comp); CompName = game.Stage == game.Competition ? comp : $"{comp} · {game.Stage}"; }
+        if (s.InCollege && season) { CompMark = MarkOf(game.Group == ScheduleFilter.Conference ? s.MyConference!.Short : "NCAA"); CompName = game.Group == ScheduleFilter.Conference ? $"{s.MyConference!.Short} · Conference game" : $"College basketball · Non-conference"; }
+        else { CompMark = MarkOf(comp); CompName = game.Stage == game.Competition || s.InCollege && game.Stage == "Regular season" ? comp : $"{comp} · {game.Stage}"; }
         var mine = s.MyGames().Where(g => season ? g.Group == game.Group && (s.InCollege || g.Competition == game.Competition) : g.Competition == game.Competition && g.Stage == game.Stage).ToList();
         int n = mine.FindIndex(g => g.Date == game.Date && g.Opponent == game.Opponent) + 1;
         string where = s.InCollege ? s.MyConference?.Name ?? "" : s.InNabl ? $"{s.HumanTeam.Conference}ern Conference, {s.HumanTeam.Division} Division" : "";
@@ -243,7 +236,7 @@ public sealed partial class PreGameViewModel : PageViewModel
             SeriesText = x.Ours + x.Theirs > 0 ? $"SERIES {x.Ours}-{x.Theirs}" : "";
             Pips = x.Results.Select((won, i) => new SeriesPip(won ? EdgeGreen : EdgeRed, $"Game {i + 1}: {(won ? "won" : "lost")}")).ToList();
             if (!Postseason.IsThirdPlace(x.Round) && !UsaPyramid.IsPromotion(x.Round)) CompName = $"{comp} Playoffs";
-            CompSub = $"{x.Round} · Game {x.Ours + x.Theirs + 1} of a best of {x.Need * 2 - 1}";
+            CompSub = $"{x.Round} · {(x.Need == 1 ? "one game" : $"Game {x.Ours + x.Theirs + 1} of a best of {x.Need * 2 - 1}")}";
             RoundMark = x.Round.ToUpperInvariant();
         }
         else if (s.InCollege && game.Competition == Hardwood.Core.College.CollegeWorld.Madness)
@@ -270,7 +263,8 @@ public sealed partial class PreGameViewModel : PageViewModel
         bool playIn = round.Contains("Play-In", StringComparison.OrdinalIgnoreCase);
         if (playIn) return (true, "PLAY-IN", "ONE GAME");
         bool title = !Postseason.IsThirdPlace(round) && !UsaPyramid.IsPromotion(round);
-        bool finals = title && round is "Finals" or "Final";
+        bool finals = title && round is ("Finals" or "Final" or "Grand Final");
+        if (need == 1) return (true, round.ToUpperInvariant(), finals ? "FOR THE TITLE" : "ONE GAME");   // a Final Four semi-final or bronze game
         bool out_ = theirs == need - 1, through = ours == need - 1;
         string tag = out_ && through ? (finals ? "WINNER TAKES THE TITLE" : title ? "WIN OR GO HOME" : "WINNER TAKES THE SERIES")
             : out_ ? (title ? "WIN OR GO HOME" : "MUST WIN") : through ? (finals ? "ONE WIN FROM THE TITLE" : "ONE WIN FROM THE SERIES") : finals ? "THE FINALS" : "";
@@ -308,36 +302,22 @@ public sealed partial class PreGameViewModel : PageViewModel
         return new(t.Abbreviation, f.Select(w => w ? new PreFormBlock("W", EdgeGreen, B("#06210F")) : new PreFormBlock("L", EdgeRed, Brushes.White)).ToList(), f.Count == 0 ? "No games yet" : "");
     }
 
-    /// <summary>The last day a club played before <paramref name="before"/> (any competition the game keeps), or null.</summary>
-    private static DateOnly? LastPlayed(GameSession s, Team t, DateOnly before)
-    {
-        var days = new List<DateOnly>();
-        if (t == s.HumanTeam) days.AddRange(s.MyGames().Where(g => g.Played).Select(g => g.Date));
-        else if (s.InCollege) days.AddRange(s.World.College!.Season.Games.Where(g => g.Played && (g.HomeId == t.Id || g.AwayId == t.Id)).Select(g => g.Date));
-        else
-        {
-            days.AddRange(s.Schedule.Where(g => (g.Home == t || g.Away == t) && s.Results.ContainsKey(g.Index)).Select(g => g.Date));
-            if (s.Postseason != null) days.AddRange(s.Postseason.Series.Where(x => x.Higher == t || x.Lower == t).SelectMany(x => x.Games).Where(g => g.Date != null).Select(g => g.Date!.Value));
-            days.AddRange(s.World.Playing.SelectMany(c => c.Season.Fixtures).Where(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id)).Select(f => f.Date));
-            if (s.Cup is { } cup) days.AddRange(cup.Ties.Where(x => x.HomeId == t.Id || x.AwayId == t.Id).Select(x => x.Date));
-        }
-        days.RemoveAll(d => d >= before);
-        return days.Count == 0 ? null : days.Max();
-    }
-
     /// <summary>REST: the days off, as facts. The engine has no tired legs from the schedule, so the tile claims no edge.</summary>
     private static BoxTile RestTile(GameSession s, MyGame game)
     {
-        int? Off(Team t) => LastPlayed(s, t, game.Date) is { } d ? game.Date.DayNumber - d.DayNumber - 1 : null;
+        int? Off(Team t) => HomeViewModel.PlayedGames(s, t).LastOrDefault(g => g.Date < game.Date) is { Date: var d } && d != default ? game.Date.DayNumber - d.DayNumber - 1 : null;
         static string Words(int? d) => d switch { null => "first game", 0 => "2nd night running", 1 => "1 day off", > 13 => "2 weeks or more off", _ => $"{d} days off" };
         int? u = Off(s.HumanTeam), t = Off(game.Opponent);
         string value = u == null ? "Season opener" : u == 0 ? "Back-to-back" : Words(u);
         return new("REST", value, Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", EdgeGrey, "Days since each side's last game. Rest doesn't change the odds in this version of the game.");
     }
 
+    /// <summary>Who won't play: with fewer than eight fit the engine dresses the hurt too, so nobody is listed as out.</summary>
+    private static IEnumerable<Player> OutOf(Team t, DateOnly on) => t.Roster.Except(Lineups.Dressed(t, on));
+
     private BoxTile NewsTile(Team us, Team them)
     {
-        List<Player> Out(Team t) => t.Roster.Where(p => !p.IsAvailable(_date)).OrderByDescending(p => p.CurrentAbility).ToList();
+        List<Player> Out(Team t) => OutOf(t, _date).OrderByDescending(p => p.CurrentAbility).ToList();
         var u = Out(us); var t = Out(them);
         string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => p.LastName)) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
         string sub = string.Join(" · ", new[] { u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : $"{them.Abbreviation}: all fit" });
@@ -351,6 +331,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         if (series != null)
         {
             int n = series.Ours + series.Theirs;
+            if (series.Need == 1) return new("SERIES", "One game", Grey, series.Round, EdgeGrey, "A single game, not a series");
             return new("SERIES", n == 0 ? "Game 1" : $"{series.Ours}-{series.Theirs}", series.Ours > series.Theirs ? Green : series.Ours < series.Theirs ? Red : Grey, $"First to {series.Need}",
                 series.Ours > series.Theirs ? EdgeGreen : series.Ours < series.Theirs ? EdgeRed : EdgeGrey, series.Round);
         }
@@ -477,7 +458,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         }
         var start = ours.Select(p => p.Id).ToHashSet();
         var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => new BenchChip(p.LastName, Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
-        bench.AddRange(us.Roster.Where(p => !p.IsAvailable(game.Date)).OrderByDescending(p => p.CurrentAbility).Take(3)
+        bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
             .Select(p => new BenchChip($"{p.LastName} · out", RedBg, Red, $"{p.Name}: {p.OutShort(game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
         Bench = bench;
     }

@@ -29,10 +29,20 @@ public class Run353PreGameTests
     [InlineData("Conference finals", 3, 1, 4, true, "GAME 5", "ONE WIN FROM THE SERIES")]
     [InlineData("Finals", 0, 1, 4, true, "GAME 2", "THE FINALS")]
     [InlineData("Finals", 3, 3, 4, true, "GAME 7", "WINNER TAKES THE TITLE")]
+    [InlineData("Grand Final", 2, 2, 3, true, "GAME 5", "WINNER TAKES THE TITLE")]
+    [InlineData("Semi-finals", 0, 0, 1, true, "SEMI-FINALS", "ONE GAME")]
+    [InlineData("Final", 0, 0, 1, true, "FINAL", "FOR THE TITLE")]
     [InlineData(Postseason.ThirdFinal, 1, 1, 2, true, "GAME 3", "WINNER TAKES THE SERIES")]
     [InlineData(Postseason.ThirdFinal, 0, 1, 2, true, "GAME 2", "MUST WIN")]
     public void A_series_night_says_what_is_at_stake(string round, int ours, int theirs, int need, bool big, string title, string tag) =>
         Assert.Equal((big, title, tag), PreGameViewModel.SeriesNight(round, ours, theirs, need));
+
+    [Theory]
+    [InlineData("National Basketball Association", "NBA")]
+    [InlineData("EuroLeague", "EL")]
+    [InlineData("EuroCup", "EC")]
+    [InlineData("ACC", "ACC")]
+    public void A_competition_has_a_mark(string name, string mark) => Assert.Equal(mark, PreGameViewModel.MarkOf(name));
 
     [AvaloniaFact]
     public async Task A_pro_match_day_opens_on_the_page_and_every_way_into_the_game_works()
@@ -107,6 +117,11 @@ public class Run353PreGameTests
                 Assert.Contains("best of", page.CompSub);
                 Assert.Contains(page.Tiles, t => t.Label == "SERIES");
                 await Check(page, s, window, "playoff");
+                // Change matchups has their five to set against in the playoffs too (review).
+                page.ChangeMatchupsCommand.Execute(null); Settle(window);
+                Assert.Equal(5, Assert.IsType<TacticsViewModel>(vm.CurrentPage).Pairs.Count);
+                await vm.Continue(); Settle(window);
+                page = Assert.IsType<PreGameViewModel>(vm.CurrentPage);
                 // The same page as a Game 7 (the series' wins set by hand, then put back): the title card, and the show first.
                 if (s.InNabl && s.Postseason!.Active.FirstOrDefault(x => x.Higher == s.HumanTeam || x.Lower == s.HumanTeam) is { WinsNeeded: 4 } se)
                 {

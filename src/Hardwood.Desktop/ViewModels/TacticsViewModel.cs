@@ -338,7 +338,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string TeamPill => ForNation ? Me.Abbreviation : "";
     /// <summary>N1: the club's next game, or (N1b, run 325) the nation's next qualifier, so the matchup parts read it too.
     /// Summer tournament games come with N3.</summary>
-    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? Session.MyNationalNextGame : Session.NextMyGame;
+    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? Session.MyNationalNextGame : Session.NextClubGame;   // run 353: the playoffs too
 
     // The overhaul (Danny, #475, D60 A): the play diagram, suggested setups, gauges and the matchup board.
     public ObservableCollection<SetupCard> Setups { get; } = new();
