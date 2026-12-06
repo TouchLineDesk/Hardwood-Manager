@@ -279,7 +279,8 @@ public class BugFinderTests
         if (vm.CurrentPage is not BoxScoreViewModel) bf.Add("dead end", "Live game", $"Continue after the game opened {vm.CurrentPage?.GetType().Name}, not the box score", true);
         else
         {
-            var back = Find(window, "Back");
+            // Run 352: the box score as drawn leaves by its gold "Continue" (Danny's mock-up).
+            var back = Find(window, "Back") ?? window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == "ContinueButton" && b.IsEffectivelyVisible);
             if (back == null) bf.Add("dead end", "Box score", "the box score after a live game has no Back button", true);
         }
         if (vm.InLiveGame) { bf.Add("dead end", "Live game", "still in the live game after Continue (the sidebar stays locked)", true); vm.InLiveGame = false; }
