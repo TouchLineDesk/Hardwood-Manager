@@ -205,7 +205,8 @@ public sealed partial class GameSession
         var panel = new List<StudioAnalyst> { StudioShow.BigMan, StudioShow.Numbers, StudioShow.Guard };
         if (set is StudioSet.Playoffs or StudioSet.Finals or StudioSet.ThirdPlace) panel.Add(StudioShow.Coach);
         else panel.Add(MonthGuest(date)); // run 234 (2c): the month's guest takes the chair on every other night
-        string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena ?? Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
+        string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
+                         Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
 
         var show = new StudioShow
         {

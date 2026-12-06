@@ -316,6 +316,21 @@ public sealed partial class GameSession
     /// <summary>Your next unplayed game (today's included).</summary>
     public MyGame? NextMyGame => MyGames().FirstOrDefault(g => !g.Played && g.Date >= Today);
 
+    /// <summary>Run 353: your next game, the top league's playoffs included. The bracket sets a playoff game day by day, so it isn't
+    /// in <see cref="MyGames"/> until it is played; here it comes from the series. The Pre-game page, Tactics and Rotation read it.</summary>
+    public MyGame? NextClubGame
+    {
+        get
+        {
+            if (NextMyGame is { } n) return n;
+            if (!Employed || !InNabl || Phase != SessionPhase.Postseason || Postseason is not { Complete: false } ps
+                || ps.Active.FirstOrDefault(x => x.Higher == HumanTeam || x.Lower == HumanTeam) is not { } se) return null;
+            var (home, away) = ps.NextMatchup(se);
+            return new MyGame(Today, home == HumanTeam ? away : home, home == HumanTeam, League.Name, se.Round, null, null, null)
+                { Group = ScheduleFilter.ProGroup(League.Name, se.Round, League.Name) };
+        }
+    }
+
     /// <summary>
     /// H258 (run 252): a senior on your college roster whose college career is over (the title is decided, and this was his
     /// final season). He stays on the roster until the summer, but no screen asks you to talk to him about minutes.

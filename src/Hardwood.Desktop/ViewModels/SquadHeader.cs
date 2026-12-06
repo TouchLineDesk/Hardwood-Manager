@@ -63,7 +63,7 @@ public sealed class SquadHeaderModel
             return new SquadHeaderModel { Tabs = tabs, Headline = !s.Employed ? "You aren't coaching a club: the Players tab shows any club's roster." : "" };
 
         var team = s.HumanTeam;
-        var next = s.NextMyGame;
+        var next = s.NextClubGame;
         string day = next == null ? "" : (next.Date.DayNumber - s.Today.DayNumber) switch { 0 => "tonight", 1 => "tomorrow", < 7 => next.Date.ToString("dddd"), _ => next.Date.ToString("MMM d") };
         string headline = problem != null
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {problem.LastName} is hurt and still in your rotation."
@@ -169,7 +169,7 @@ public static class SquadRules
         if (!s.Employed || s.Phase == SessionPhase.Offseason) return null;
         var team = s.HumanTeam;
         if (team.DepthChart is not { } chart) return null;
-        var next = s.NextMyGame;
+        var next = s.NextClubGame;
         if (next == null) return null;
         // Review (run 344): with fewer than eight fit players the engine dresses everyone (Lineups.Dressed), so no rotation
         // could leave the hurt out: nothing to fix, nothing holds.

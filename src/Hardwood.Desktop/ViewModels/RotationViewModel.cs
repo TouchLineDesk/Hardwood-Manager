@@ -227,7 +227,7 @@ public sealed partial class RotationViewModel : PageViewModel
 
         _loading = false;
         Accent = ThemeService.AccentFor(team);
-        var next = ForNation ? null : Session.NextMyGame;
+        var next = ForNation ? null : Session.NextClubGame;
         SuggestText = next == null ? "Suggest rotation" : $"Suggest rotation for {(next.Date == Session.Today ? "tonight" : next.Date.ToString("ddd"))}";
         _display = true;
         try { Recalc(); } finally { _display = false; }
@@ -245,7 +245,7 @@ public sealed partial class RotationViewModel : PageViewModel
     /// <summary>The line over the court: a hurt player left in (red), minutes to balance (amber), or ready (green).</summary>
     [ObservableProperty] private string _rotLine = "";
     [ObservableProperty] private Avalonia.Media.IBrush _rotLineBrush = SquadHeaderModel.SoftGreen;
-    public string StartingTitle => Session.NextMyGame is { } g && !ForNation ? $"STARTING FIVE · {g.Versus(g.Opponent.FullName).ToUpperInvariant()}, {g.Date:ddd MMM d}".ToUpperInvariant() : "STARTING FIVE";
+    public string StartingTitle => Session.NextClubGame is { } g && !ForNation ? $"STARTING FIVE · {g.Versus(g.Opponent.FullName).ToUpperInvariant()}, {g.Date:ddd MMM d}".ToUpperInvariant() : "STARTING FIVE";
     private DepthChart? _resetTo;
     private bool? _resetAuto;
 
@@ -364,7 +364,7 @@ public sealed partial class RotationViewModel : PageViewModel
 
     /// <summary>H397 (run 336): the day an automatic rotation is read for: the side's next game, else today (as the Tactics court).</summary>
     public static DateOnly SuggestDate(Hardwood.Core.Season.GameSession s, Team side) =>
-        (ReferenceEquals(side, s.HumanTeam) ? s.NextMyGame?.Date : s.MyNationalNextGame?.Date) ?? s.Today;
+        (ReferenceEquals(side, s.HumanTeam) ? s.NextClubGame?.Date : s.MyNationalNextGame?.Date) ?? s.Today;
 
     /// <summary>A sensible default rotation: best healthy player per position starts; minutes by quality.</summary>
     public static DepthChart Suggest(Team team, DateOnly? on = null)

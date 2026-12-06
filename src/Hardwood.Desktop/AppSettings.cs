@@ -26,7 +26,8 @@ public sealed class AppSettings
     /// <summary>Player cards show the player in his club's jersey (#351).</summary>
     public bool CardJerseys { get; set; } = true;
 
-    /// <summary>The pre-game studio show before a game you watch (#446); "Skip the show" turns it off.</summary>
+    /// <summary>The pre-game studio show before a game you watch (#446); "Skip the show" turns it off.
+    /// Run 353: it airs first by itself on a big night only; other nights it is a link on the Pre-game page.</summary>
     public bool StudioShow { get; set; } = true;
 
     /// <summary>Let the game draw player card portraits automatically.</summary>
@@ -44,6 +45,11 @@ public sealed class AppSettings
     /// <summary>The live game's court grows into the window's room, the play by play folding under it (run 85,
     /// tracker slice 3). Off: the court keeps its 300 px.</summary>
     public bool LiveBigCourt { get; set; } = true;
+
+    /// <summary>Run 353: how a live game starts, picked on the Pre-game page: the speed (0–3: 1×, 2×, 4×, 8×) and whether it
+    /// stops at the breaks.</summary>
+    public int LiveSpeed { get; set; }
+    public bool LiveStops { get; set; } = true;
 
     /// <summary>M6 (run 153): the live game's crowd sound, on or off, and its volume (0–1). The live view's speaker
     /// button and slider change these too.</summary>

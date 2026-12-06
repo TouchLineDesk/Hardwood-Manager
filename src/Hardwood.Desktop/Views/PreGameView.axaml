@@ -1,0 +1,249 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.PreGameView"
+             x:DataType="vm:PreGameViewModel">
+  <!-- Run 353 (queue item 7): the first screen of a match day, as drawn in Danny's match-night mock-up ("Pre-game" artboard,
+       approved Dec 5): the hero, the tiles, the starting fives face to face, the plans and keys, and the bar that starts the game.
+       The bar is docked at the bottom, so Watch live is on screen at every size. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.cap"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.5"/></Style>
+    <Style Selector="Button.gold"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="4,2"/><Setter Property="Foreground" Value="#E2C172"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="12"/></Style>
+  </UserControl.Styles>
+  <DockPanel MaxWidth="1360">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,10">
+      <Button x:Name="BackButton" Content="← Back" Command="{Binding BackCommand}" ToolTip.Tip="Back to where you were: nothing has been played yet"/>
+      <TextBlock Grid.Column="1" x:Name="DayText" Text="{Binding DayLine}" Foreground="#9AA3B2" VerticalAlignment="Center" Margin="14,0"/>
+    </Grid>
+
+    <!-- The bar that starts the game -->
+    <Border x:Name="GoBar" DockPanel.Dock="Bottom" Background="#171B23" BorderBrush="{Binding HeroEdge}" BorderThickness="1" CornerRadius="10" Padding="14,8,14,2" Margin="0,10,0,0">
+      <WrapPanel>
+        <Button x:Name="WatchButton" Content="{Binding WatchText}" Command="{Binding WatchCommand}" Background="#C9A24A" Foreground="#14110A" FontWeight="ExtraBold" FontSize="15"
+                MinHeight="44" Padding="24,0" VerticalContentAlignment="Center" Margin="0,0,14,6" ToolTip.Tip="Tip off and coach the game live"/>
+        <Button x:Name="SimulateButton" Content="Simulate to the result" Command="{Binding SimulateCommand}" FontWeight="Bold" MinHeight="44" Padding="18,0" VerticalContentAlignment="Center" Margin="0,0,14,6"
+                ToolTip.Tip="Play the game without watching it, then the box score"/>
+        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,14,6" VerticalAlignment="Center">
+          <TextBlock Text="SPEED" Classes="cap" VerticalAlignment="Center"/>
+          <ItemsControl x:Name="SpeedList" ItemsSource="{Binding Speeds}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SpeedChip">
+                <Button Content="{Binding Label}" Command="{Binding Pick}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" Width="42" MinHeight="30" Padding="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" FontSize="12" FontWeight="Bold" ToolTip.Tip="The speed the live game starts at"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <Button x:Name="StopsButton" Content="{Binding StopText}" Command="{Binding ToggleStopsCommand}" Background="{Binding StopBg}" Foreground="{Binding StopFg}" BorderBrush="{Binding StopEdge}" BorderThickness="1"
+                MinHeight="30" FontSize="12" FontWeight="Bold" Margin="0,0,14,6" VerticalAlignment="Center" ToolTip.Tip="Pause the live game at the end of each period"/>
+        <Button x:Name="ShowButton" Classes="gold" Content="Watch the pre-game show" Command="{Binding WatchShowCommand}" IsVisible="{Binding ShowLink}" Margin="0,0,0,6" VerticalAlignment="Center" ToolTip.Tip="The HSN desk first, then tip-off"/>
+        <TextBlock Text="The pre-game show plays first" IsVisible="{Binding ShowFirst}" Foreground="#E2C172" FontSize="12" FontWeight="Bold" Margin="0,0,0,6" VerticalAlignment="Center"/>
+      </WrapPanel>
+    </Border>
+
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+        <!-- The hero -->
+        <Border x:Name="Hero" Background="#171B23" BorderBrush="{Binding HeroEdge}" BorderThickness="1" CornerRadius="10" Padding="20,14">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="52" Height="44" CornerRadius="8" Background="#14243F" BorderBrush="#6B7383" BorderThickness="1" ToolTip.Tip="The competition">
+                <TextBlock Text="{Binding CompMark}" FontWeight="Black" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <StackPanel Grid.Column="1" Margin="12,0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock x:Name="CompText" Text="{Binding CompName}" FontWeight="ExtraBold" FontSize="15" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding CompSub}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+              <Border Grid.Column="2" IsVisible="{Binding HasRoundMark}" Background="#1D222C" BorderBrush="#6B7383" BorderThickness="1" CornerRadius="6" Padding="12,8" VerticalAlignment="Center" MaxWidth="320">
+                <TextBlock Text="{Binding RoundMark}" Foreground="{Binding RoundFg}" FontWeight="ExtraBold" FontSize="12" TextWrapping="Wrap"/>
+              </Border>
+            </Grid>
+            <Border Height="1" Background="#232935"/>
+            <Border x:Name="HolidayBanner" IsVisible="{Binding HasHoliday}" Background="#3A1418" BorderBrush="#1F5F3C" BorderThickness="1" CornerRadius="8" Padding="10,6">
+              <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Holiday}" FontSize="24" FontWeight="Black" LetterSpacing="1.2" Foreground="#F3D892"/>
+                <Border Background="#1F5F3C" CornerRadius="4" Padding="10,4" VerticalAlignment="Center"><TextBlock Text="HOLIDAY GAME" FontWeight="ExtraBold" FontSize="12"/></Border>
+              </StackPanel>
+            </Border>
+            <WrapPanel x:Name="BigCard" IsVisible="{Binding Big}" HorizontalAlignment="Center">
+              <TextBlock x:Name="BigTitleText" Text="{Binding BigTitle}" FontSize="32" FontWeight="Black" LetterSpacing="1.6" Foreground="#E2C172" Margin="0,0,14,0" VerticalAlignment="Center"/>
+              <Border IsVisible="{Binding HasBigTag}" Background="#C62828" CornerRadius="4" Padding="10,4" Margin="0,0,14,0" VerticalAlignment="Center"><TextBlock Text="{Binding BigTag}" Foreground="White" FontWeight="ExtraBold" FontSize="12"/></Border>
+              <TextBlock Text="{Binding BigRound}" Foreground="#C8CDD6" FontWeight="Bold" Margin="0,0,14,0" VerticalAlignment="Center"/>
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding HasSeriesText}">
+                <TextBlock Text="{Binding SeriesText}" Foreground="#9AA3B2" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                <ItemsControl ItemsSource="{Binding Pips}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SeriesPip"><Border Width="12" Height="12" CornerRadius="3" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </WrapPanel>
+            <Grid ColumnDefinitions="*,1.1*,*">
+              <Grid ColumnDefinitions="Auto,*">
+                <c:TeamLogo Team="{Binding UsTeam}" Width="64" Height="64"/>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock x:Name="UsNameText" Text="{Binding UsName}" FontSize="19" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding UsRecord}" Foreground="#9AA3B2"/>
+                </StackPanel>
+              </Grid>
+              <StackPanel Grid.Column="1" Spacing="5" Margin="16,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding When}" Foreground="#9AA3B2" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                <Border x:Name="ChanceBar" CornerRadius="6" ClipToBounds="True" Height="12" MaxWidth="360" Background="#4A5060" ToolTip.Tip="Your chance, from both sides' strength today and the home court">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding UsBar}"/><ColumnDefinition Width="{Binding ThemBar}"/></Grid.ColumnDefinitions>
+                    <Border Background="#22C55E"/>
+                  </Grid>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                  <TextBlock Text="{Binding UsChance}" Foreground="#7FDCA0" FontWeight="Bold"/><TextBlock Text="win chance" Foreground="#9AA3B2"/><TextBlock Text="{Binding ThemChance}" Foreground="#C8CDD6" FontWeight="Bold"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Venue}" IsVisible="{Binding HasVenue}" Foreground="#9AA3B2" FontSize="12" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+              </StackPanel>
+              <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+                <StackPanel Margin="0,0,14,0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock x:Name="ThemNameText" Text="{Binding ThemName}" FontSize="19" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Right"/>
+                  <TextBlock Text="{Binding ThemRecord}" Foreground="#9AA3B2" TextAlignment="Right"/>
+                </StackPanel>
+                <c:TeamLogo Grid.Column="1" Team="{Binding ThemTeam}" Width="64" Height="64"/>
+              </Grid>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- The tiles -->
+        <Grid x:Name="TilesRow" ColumnDefinitions="Auto,*">
+          <Border Classes="panel" Padding="12,10" Margin="0,0,0,8">
+            <StackPanel Spacing="6">
+              <TextBlock Text="FORM · LAST 5" Classes="cap"/>
+              <ItemsControl ItemsSource="{Binding Form}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PreFormRow">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+                      <TextBlock Text="{Binding Team}" MinWidth="38" FontWeight="Bold" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding None}" IsVisible="{Binding HasNone}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/>
+                      <ItemsControl ItemsSource="{Binding Games}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PreFormBlock"><Border Width="20" Height="20" CornerRadius="4" Background="{Binding Bg}"><TextBlock Text="{Binding R}" Foreground="{Binding Fg}" FontSize="11" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <!-- Four across, or two by two on a narrow page (code-behind). -->
+          <ItemsControl x:Name="TileList" Grid.Column="1" ItemsSource="{Binding Tiles}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BoxTile">
+                <Border Classes="panel" BorderBrush="{Binding Edge}" BorderThickness="1,3,1,1" Padding="12,8" Margin="10,0,0,8" MinHeight="84" ToolTip.Tip="{Binding Tip}">
+                  <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding Label}" Classes="cap"/>
+                    <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="16" FontWeight="ExtraBold"/>
+                    <TextBlock Text="{Binding Sub}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap" MaxLines="2"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+
+        <Grid x:Name="Panels" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto">
+          <Border x:Name="FivesPanel" Classes="panel" Padding="12" Margin="0,0,14,0" VerticalAlignment="Top">
+            <StackPanel Spacing="6">
+              <WrapPanel>
+                <TextBlock Text="STARTING FIVES · WHO GUARDS WHOM" Classes="cap" Margin="0,0,16,2"/>
+                <TextBlock x:Name="MismatchText" Text="{Binding MismatchLine}" Foreground="{Binding MismatchFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
+              </WrapPanel>
+              <TextBlock Text="Not enough fit players to name the fives." IsVisible="{Binding NoFives}" Foreground="#9AA3B2"/>
+              <ItemsControl x:Name="FivesList" ItemsSource="{Binding Fives}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FiveRow">
+                    <Border Background="#1A1F28" BorderBrush="#232935" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="30,*,48,96,48,*">
+                        <TextBlock Text="{Binding Slot}" Foreground="#E2C172" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                          <c:PlayerLink Player="{Binding Us}" FontWeight="ExtraBold"/>
+                          <TextBlock Text="{Binding UsSub}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding UsCa}" Foreground="{Binding UsCaFg}" FontWeight="Black" FontSize="15" TextAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Ability, out of 200"/>
+                        <Border Grid.Column="3" Background="{Binding GradeBg}" CornerRadius="4" Padding="0,5" VerticalAlignment="Center" ToolTip.Tip="{Binding GradeTip}"><TextBlock Text="{Binding Grade}" Foreground="{Binding GradeFg}" FontSize="11" FontWeight="ExtraBold" TextAlignment="Center"/></Border>
+                        <TextBlock Grid.Column="4" Text="{Binding ThemCa}" Foreground="{Binding ThemCaFg}" FontWeight="Black" FontSize="15" TextAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Ability, out of 200"/>
+                        <StackPanel Grid.Column="5" VerticalAlignment="Center">
+                          <c:PlayerLink Player="{Binding Them}" FontWeight="ExtraBold" HorizontalAlignment="Right"/>
+                          <TextBlock Text="{Binding ThemSub}" Foreground="#9AA3B2" FontSize="11" TextAlignment="Right" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Vertical" Spacing="4">
+                <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Text="Bench:" Foreground="#9AA3B2" FontSize="12" FontWeight="Bold" Margin="0,3,8,0"/>
+                <ItemsControl x:Name="BenchList" Grid.Column="1" ItemsSource="{Binding Bench}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BenchChip">
+                      <Button Content="{Binding Name}" Command="{Binding Open}" Background="{Binding Bg}" Foreground="{Binding Fg}"
+                              BorderThickness="0" CornerRadius="10" Padding="8,2" FontSize="12" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                  <Button x:Name="RotationLink" Classes="gold" Content="Change rotation" Command="{Binding ChangeRotationCommand}" ToolTip.Tip="Squad › Rotation. Press Continue to come back here"/>
+                  <Button x:Name="MatchupsLink" Classes="gold" Content="Change matchups" Command="{Binding ChangeMatchupsCommand}" ToolTip.Tip="Tactics › Defence. Press Continue to come back here"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <StackPanel x:Name="PlansColumn" Grid.Column="1" Spacing="12">
+            <Border Classes="panel" Padding="12">
+              <StackPanel Spacing="7">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding PlanTitle}" Classes="cap" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <Button Grid.Column="1" x:Name="TacticsLink" Classes="gold" Content="Change tactics" Command="{Binding ChangeTacticsCommand}" ToolTip.Tip="Tactics. Press Continue to come back here"/>
+                </Grid>
+                <ItemsControl x:Name="PlanList" ItemsSource="{Binding Plan}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlanRow">
+                      <Grid ColumnDefinitions="78,*,Auto" Margin="0,0,0,6" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" Foreground="#9AA3B2"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <c:StarRow Grid.Column="2" Value="{Binding Stars}" IsVisible="{Binding HasStars}" StarSize="13" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel" Padding="12">
+              <StackPanel Spacing="7">
+                <TextBlock Text="{Binding TheirTitle}" Classes="cap" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding TheirPlan}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate><Border Background="#262C38" CornerRadius="4" Padding="10,4" Margin="0,0,6,4"><TextBlock Text="{Binding}" FontWeight="Bold"/></Border></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="panel" Padding="12">
+              <StackPanel Spacing="7">
+                <TextBlock Text="KEYS TO THE GAME · YOUR ASSISTANT" Classes="cap" TextWrapping="Wrap"/>
+                <ItemsControl x:Name="KeysList" ItemsSource="{Binding Keys}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BoxStoryLine">
+                      <Grid ColumnDefinitions="18,*" Margin="0,0,0,6"><TextBlock Text="{Binding Icon}" Foreground="{Binding Fg}" FontWeight="ExtraBold"/><TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"/></Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
