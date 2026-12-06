@@ -53,6 +53,14 @@ public sealed partial class StaffRow : ObservableObject
     public Avalonia.Media.IBrush KeyBrush => StaffCards.BandBrush(Key);
     public string KeyLabel => StaffCards.KeyName(Staff.Role);
     public string AgeLine => $"Age {Age} · {Style}";
+    /// <summary>Run 350 (danny-assistant-decides-dec5): an assistant coach's card says how well he runs your tactics when you
+    /// let him decide (his Coaching rating sets how often he gets a call wrong, <see cref="Hardwood.Core.Engine.CoachAi.MissChance"/>).</summary>
+    public bool HasTacticsRead => Staff.Role == StaffRole.AssistantCoach;
+    public string TacticsChip => $"Tactics: {Hardwood.Core.Engine.CoachAi.CoachingWord(Staff.Coaching)}";
+    public string TacticsTip => $"Runs your tactics when you let him: Coaching {Staff.Coaching} = {Hardwood.Core.Engine.CoachAi.CoachingWord(Staff.Coaching)}. "
+        + (Hardwood.Core.Engine.CoachAi.MissChance(Staff.Coaching) is var p && p > 0
+            ? $"Each call (reading their plan, the system, the scheme, the stopper, the double) goes wrong {p * 100:0}% of the time."
+            : "He makes the best call every time.");
     /// <summary>W4 (run 243): a former player's playing past ("Former player · 9 seasons"), or "".</summary>
     public string Past { get; init; } = "";
     public string PastTip { get; init; } = "";

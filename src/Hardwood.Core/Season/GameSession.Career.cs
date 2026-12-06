@@ -281,6 +281,7 @@ public sealed partial class GameSession
         club.Training.SetIntensity(club.Training.Intensity);   // run 288 review: your practice week leaves with you (its lean, its hard days)
         club.Tactic.Auto = true;
         club.Tactic.Levers = null; club.Tactic.Assignments = null; club.Tactic.Matchups = null;   // TX2 review; run 349 review: the matchups too (PR #405): the computer plays at Normal (#TX-a)
+        club.Eye = null;   // run 350: the computer's bench plans as every computer bench does
         club.Tactic.AssistantPlans = false; club.Tactic.Own = null;   // run 347 review: your kept set-up leaves with you
         club.DepthChart = null;
         club.CoachName = successor;

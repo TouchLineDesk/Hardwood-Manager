@@ -170,6 +170,9 @@
                                       <Border Classes="impactChip" Background="{x:Static vm:StaffCards.Neutral}" BorderBrush="{Binding RoleBrush}" BorderThickness="1" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasJob}" ToolTip.Tip="{Binding JobTip}">
                                         <TextBlock Text="{Binding ImpactChip}" Foreground="White" FontWeight="SemiBold" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
                                       </Border>
+                                      <Border Background="{x:Static vm:StaffCards.Neutral}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasTacticsRead}" ToolTip.Tip="{Binding TacticsTip}">
+                                        <TextBlock Text="{Binding TacticsChip}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                      </Border>
                                       <Border Background="{x:Static vm:StaffCards.Neutral}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTagTip}">
                                         <TextBlock Text="{Binding PastTag}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                       </Border>

@@ -63,6 +63,8 @@ public static class TacticProjection
         var a = Copy(us, plan, mine); var b = Copy(opp, opp.Tactic, theirs);
         // Review: the depth charts are copied too, so the games never read a dictionary the Rotation page or the day can write.
         a.DepthChart = CloneChart(us.DepthChart); b.DepthChart = CloneChart(opp.DepthChart);
+        // Run 350: your assistant's dice are pinned to the game's day, so the games (played with no date) play his plan for it.
+        a.Eye = us.Eye is { } e ? e with { Day = on } : null;
         return new Snapshot(a, b, Clone(plan), Clone(opp.Tactic), Seed(us, opp, on));
     }
 
@@ -175,6 +177,7 @@ public static class TacticProjection
             Tactic = Clone(tactic), DepthChart = t.DepthChart, Coach = t.Coach, Owner = t.Owner,
             Chemistry = t.Chemistry, WeeksTogether = t.WeeksTogether, CoachName = t.CoachName, Training = t.Training,
         };
+        c.Eye = t.Eye;   // run 350
         c.Roster.AddRange(roster);
         c.Staff.AddRange(t.Staff);
         foreach (var id in t.CaptainIds) c.CaptainIds.Add(id);

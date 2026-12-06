@@ -760,14 +760,10 @@ public sealed partial class TacticsViewModel : PageViewModel
         var team = Me;
         var opp = next.Opponent;
         var rot = CoachAi.Rotation(team, next.Date);
-        var (theirSystem, theirScheme) = CoachAi.TheirPlan(opp, team, next.Date, College);
         string before = PlanKey(false);
-        Tac.System = CoachAi.BestSystem(rot, theirScheme);
-        Tac.Scheme = CoachAi.BestScheme(rot, theirSystem, College);
+        // Run 350: his suggestion is his call (the scouting report's), so a weak assistant's misses come with it.
+        (Tac.System, Tac.Scheme, Tac.StarStopperId, Tac.DoubleStar) = CoachAi.HisCall(team, opp, next.Date, College);
         if (College) Tac.FullCourtPress = CoachAi.Presses(rot, true);
-        var (star, dbl) = CoachAi.TheirStar(opp, next.Date, team, College);
-        Tac.StarStopperId = star != null ? CoachAi.Stopper(rot)?.Id : null;
-        Tac.DoubleStar = dbl;
         bool same = PlanKey(false) == before;
         Session.SaveNow();
         Refresh();
