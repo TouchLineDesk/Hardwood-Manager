@@ -56,7 +56,10 @@ public static class TacticProjection
     {
         var mine = Lineups.Dressed(us, on).ToList(); var theirs = Lineups.Dressed(opp, on).ToList();
         if (mine.Count < 5 || theirs.Count < 5) return null;
-        return new Snapshot(Copy(us, plan, mine), Copy(opp, opp.Tactic, theirs), Clone(plan), Clone(opp.Tactic), Seed(us, opp, on));
+        var a = Copy(us, plan, mine); var b = Copy(opp, opp.Tactic, theirs);
+        // Review: the depth charts are copied too, so the games never read a dictionary the Rotation page or the day can write.
+        a.DepthChart = CloneChart(us.DepthChart); b.DepthChart = CloneChart(opp.DepthChart);
+        return new Snapshot(a, b, Clone(plan), Clone(opp.Tactic), Seed(us, opp, on));
     }
 
     /// <summary>Take and run on this thread (tests, the CLI).</summary>
@@ -156,6 +159,9 @@ public static class TacticProjection
         foreach (var id in t.CaptainIds) c.CaptainIds.Add(id);
         return c;
     }
+
+    private static DepthChart? CloneChart(DepthChart? c) =>
+        c == null ? null : new DepthChart { Starters = new List<int>(c.Starters), MinutesTargets = new Dictionary<int, double>(c.MinutesTargets) };
 
     /// <summary>A seed from the two teams and the day (FNV-1a; never string.GetHashCode, run 215's lesson).</summary>
     private static ulong Seed(Team us, Team opp, DateOnly? on)

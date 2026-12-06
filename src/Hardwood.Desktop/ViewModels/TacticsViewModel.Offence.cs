@@ -104,22 +104,20 @@ public sealed partial class TacticsViewModel
     public Task ProjectionTask { get; private set; } = Task.CompletedTask;
 
     private TacticProjection.Line? _proj, _dflt;
-    private string _projKey = "";
+    private string _projKey = "", _resultKey = "";
 
     /// <summary>Run 348: a system card was pressed.</summary>
     public void PickSystem(SystemOption o)
     {
         if (!CanPickPlan || o.System == null) return;
-        SelectedSystem = Systems.FirstOrDefault(s => s.System == o.System);
-        RefreshOffence();
+        SelectedSystem = Systems.FirstOrDefault(s => s.System == o.System);   // Changed() refreshes the chain
     }
 
     /// <summary>Run 348: a pace step was pressed.</summary>
     public void PickPace(double value)
     {
         if (!CanPickPlan) return;
-        Pace = value;   // OnPaceChanged applies it (ApplySliders) like the slider did
-        RefreshOffence();
+        Pace = value;   // OnPaceChanged applies it (ApplySliders) and refreshes the chain, like the slider did
     }
 
     /// <summary>The five pace steps (Danny's Crawl/Slow/Normal/Fast/Run), as possessions per 48 on the engine's scale.</summary>
@@ -237,7 +235,7 @@ public sealed partial class TacticsViewModel
         Plays = rows;
 
         // Pace: the five steps, the picked one's lines.
-        int pi = PaceIndex(ShowsHisPlan ? CoachAi.AssistantPace : Pace);
+        int pi = PaceIndex(Tac.Pace);   // review: the pace the engine plays (the hand-over writes Normal; an older hand-over keeps yours)
         PaceSteps = PaceScale.Select((p, i) => new PaceStep(p.Label, p.Value, i == pi, can, this)).ToList();
         StartProjection();
         RefreshPaceLines();
@@ -252,7 +250,7 @@ public sealed partial class TacticsViewModel
     /// fatigue, which come from steals, rebounds and minutes), so the lines say what more or fewer trips do for this matchup.</summary>
     private void RefreshPaceLines()
     {
-        int pi = PaceIndex(ShowsHisPlan ? CoachAi.AssistantPace : Pace);
+        int pi = PaceIndex(Tac.Pace);
         bool better = (_proj?.Net ?? 0) > 0;
         double poss = _proj?.Possessions ?? 0, dposs = _proj != null && _dflt != null ? _proj.Possessions - _dflt.Possessions : 0;
         bool clear = _proj != null && _dflt != null && TacticProjection.Clear(_proj, _dflt, TacticProjection.Stat.Possessions, dposs);
@@ -275,7 +273,7 @@ public sealed partial class TacticsViewModel
     private void StartProjection()
     {
         var next = NextGame;
-        if (next == null) { _proj = _dflt = null; _projKey = ""; Projecting = false; ProjectionNote = "No game ahead to project against."; ApplyProjection(); return; }
+        if (next == null) { _proj = _dflt = null; _projKey = _resultKey = ""; Projecting = false; ProjectionNote = "No game ahead to project against."; ApplyProjection(); return; }
         var plan = TacticProjection.Clone(Tac);
         if (ShowsHisPlan)
         {
@@ -283,22 +281,31 @@ public sealed partial class TacticsViewModel
             plan.System = PlannedSystem; plan.Scheme = PlannedScheme;
         }
         var rules = College ? Rules.College : ForNation ? Hardwood.Core.Season.GameSession.WindowRules : Session.League.Rules;
-        string key = System.Text.Json.JsonSerializer.Serialize(plan) + $"|{next.Opponent.Id}|{next.Date}|{ForNation}";
-        if (key == _projKey && _proj != null) { ApplyProjection(); return; }
+        // Review: the key holds everything the games read: the plan, both depth charts and dressed men, their tactic.
+        string Side(Team t) => System.Text.Json.JsonSerializer.Serialize(t.DepthChart) + ":" + string.Join(",", Lineups.Dressed(t, next.Date).Select(p => p.Id));
+        string key = System.Text.Json.JsonSerializer.Serialize(plan) + $"|{next.Opponent.Id}|{next.Date}|{ForNation}|{Side(Me)}|{Side(next.Opponent)}|"
+                     + System.Text.Json.JsonSerializer.Serialize(next.Opponent.Tactic);
+        if (key == _resultKey) { Projecting = false; ApplyProjection(); return; }   // review: only a result that belongs to this plan is reused
+        if (key == _projKey) return;   // already being played
         _projKey = key;
         var a = TacticProjection.Take(Me, plan, next.Opponent, next.Date);
         var b = TacticProjection.Take(Me, TacticProjection.SystemDefault(plan), next.Opponent, next.Date);
-        if (a == null || b == null) { _proj = _dflt = null; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
+        if (a == null || b == null) { _proj = _dflt = null; _resultKey = ""; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
         Projecting = true; ProjectionNote = "";
-        ProjectionTask = Task.Run(() =>
+        Tiles = BuildTiles();   // review: the net tile says "Projecting…" while the new plan plays, not the old plan's number
+        ProjectionTask = Task.Run(async () =>
         {
+            await Task.Delay(200);   // review: a burst of clicks or a dragged slider plays only the last plan
+            if (Volatile.Read(ref _projKey) != key) return;
             TacticProjection.Line? pa = null, pb = null;
             try { Parallel.Invoke(() => pa = TacticProjection.Run(a, rules), () => pb = TacticProjection.Run(b, rules)); }
-            catch (Exception) { /* a world that changed under the copies: the next refresh projects again */ }
+            catch (Exception) { /* left null: the note below says so, and the next refresh projects again */ }
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 if (key != _projKey) return;   // a newer plan is being projected
                 _proj = pa; _dflt = pb; Projecting = false;
+                _resultKey = pa != null && pb != null ? key : "";
+                if (pa == null || pb == null) { _projKey = ""; ProjectionNote = "Couldn't project this time: change anything to try again."; }
                 ApplyProjection();
             });
         });

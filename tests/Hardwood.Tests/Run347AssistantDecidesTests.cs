@@ -131,7 +131,7 @@ public class Run347AssistantDecidesTests
                 // Run 348: the Offence tab's system cards, plays and pace steps are the locked controls now.
                 Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep" or "PlayPlus" or "PlayMinus"), b => Assert.False(b.IsEnabled));
                 Assert.Equal(t.LockedReason, ToolTip.GetTip(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PaceStep")));
-                Assert.Equal(0.85, Part("OffenceTab")!.Opacity, 3);
+                Assert.Equal(0.85, Part("SystemCards")!.Opacity, 3);
                 Assert.NotNull(Part("AssistantBanner"));
                 var line = ((TextBlock)Part("AssistantBannerText")!).Text!;
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(ps), line);
@@ -164,7 +164,7 @@ public class Run347AssistantDecidesTests
                 Assert.Equal(OffensiveSystem.Isolation, t.SelectedSystem!.System);
                 Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep"), b => Assert.True(b.IsEnabled));
                 Assert.Null(Part("AssistantBanner"));
-                Assert.Equal(1.0, Part("OffenceTab")!.Opacity, 3);
+                Assert.Equal(1.0, Part("SystemCards")!.Opacity, 3);
 
                 // On again, then "keep his": his plan stays, unlocked.
                 t.LetAssistantDecide = true; Settle(window);

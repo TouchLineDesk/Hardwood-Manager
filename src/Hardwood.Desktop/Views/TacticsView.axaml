@@ -145,7 +145,7 @@
     <TabControl x:Name="TacticsTabs" Grid.Row="2" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="Offence">
         <!-- Run 348 (the mock-up's Offence chain): 1 System -> 2 Plays you run -> 3 Where the shots come from -> 4 What it means. -->
-        <StackPanel x:Name="OffenceTab" Spacing="10" Margin="0,6,0,8" Opacity="{Binding PlanOpacity}">
+        <StackPanel x:Name="OffenceTab" Spacing="10" Margin="0,6,0,8">
           <Border x:Name="ChainStrip" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="12,6">
             <WrapPanel>
               <TextBlock Text="How it fits together:" FontSize="12" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
@@ -163,7 +163,7 @@
           <!-- 1 · SYSTEM: a card per system, FM-style stars for the fit, one coloured reason. -->
           <StackPanel Spacing="4">
             <TextBlock Text="1 · SYSTEM · STARS SHOW HOW WELL YOUR PLAYERS FIT IT" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
-            <ItemsControl x:Name="SystemCards" ItemsSource="{Binding SystemCards}">
+            <ItemsControl x:Name="SystemCards" ItemsSource="{Binding SystemCards}" Opacity="{Binding PlanOpacity}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SystemCard">
@@ -190,7 +190,7 @@
               <StackPanel Spacing="5">
                 <TextBlock Text="2 · PLAYS YOU RUN" Classes="muted" FontSize="10.5" FontWeight="Bold"/>
                 <TextBlock Text="{Binding PlaysHint}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
-                <ItemsControl x:Name="PlayRows" ItemsSource="{Binding Plays}">
+                <ItemsControl x:Name="PlayRows" ItemsSource="{Binding Plays}" Opacity="{Binding PlanOpacity}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PlayRow">
                       <Grid Name="PlayLine" ColumnDefinitions="104,62,*,72,Auto" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
@@ -224,7 +224,7 @@
                 </ItemsControl>
                 <TextBlock Text="PACE" Classes="muted" FontSize="10.5" FontWeight="Bold" Margin="0,8,0,0"
                            ToolTip.Tip="Possessions a game. More trips help the better team; fewer help the underdog. (Fast breaks come from steals and rebounds, not pace.)"/>
-                <ItemsControl x:Name="PaceSteps" ItemsSource="{Binding PaceSteps}">
+                <ItemsControl x:Name="PaceSteps" ItemsSource="{Binding PaceSteps}" Opacity="{Binding PlanOpacity}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PaceStep">
