@@ -20,6 +20,11 @@ public static class Tactics
     /// defence better still: `madness` on seed 2026 went to 5 v 12 79% and 1-seed titles 58% (from 69% and 46%).</summary>
     public const double CollegeSchemeFitScale = 0.2;
 
+    /// <summary>Run 351: the same for a college system's fit, against <see cref="EngineConfig.SystemFitLogit"/>. Measured
+    /// on college rotations (<see cref="Systems.Fit(OffensiveSystem, IReadOnlyCollection{Player}, bool)"/>) for the same
+    /// reason as the schemes: a college fit tracks talent, so it counts for less than a pro fit.</summary>
+    public const double CollegeSystemFitScale = 0.2;
+
     /// <summary>A zone of any kind (the 2-3, the 1-3-1, the match-up).</summary>
     public static bool IsZone(DefensiveScheme s) => s is DefensiveScheme.Zone23 or DefensiveScheme.Zone131 or DefensiveScheme.MatchUpZone;
 
@@ -152,7 +157,7 @@ public static class Tactics
     public static double FitLogit(Tactic off, Tactic def, IReadOnlyCollection<Player> offense, IReadOnlyCollection<Player> defense, EngineConfig cfg, bool college = false)
     {
         double l = Matchup(off.System, def.Scheme);
-        if (off.System != OffensiveSystem.Balanced) l += cfg.SystemFitLogit * (Systems.Fit(off.System, offense) - 0.5);
+        if (off.System != OffensiveSystem.Balanced) l += cfg.SystemFitLogit * (college ? CollegeSystemFitScale : 1) * (Systems.Fit(off.System, offense, college) - 0.5);
         if (def.Scheme != DefensiveScheme.Man) l -= cfg.SchemeFitLogit * (college ? CollegeSchemeFitScale : 1) * (Systems.Fit(def.Scheme, defense, college) - 0.5);
         return l;
     }

@@ -144,15 +144,18 @@ public static class Program
         {
             // Run 194: the raw fit scores of every defensive scheme and the press, over top-9 rotations (mean and 4 SD),
             // for the pros' clubs and the college programs, to set Systems.DefCenter/DefSpread and PressCenter/PressSpread.
-            void Row(string name, List<IReadOnlyCollection<Player>> rots)
+            void Row(string name, List<IReadOnlyCollection<Player>> rots, bool college)
             {
                 string Stat(Func<IReadOnlyCollection<Player>, double> f) { var v = rots.Select(f).ToList(); double m = v.Average(); double sd = Math.Sqrt(v.Average(x => (x - m) * (x - m))); return $"{m:0.00}/{4 * sd:0.00}"; }
                 Console.WriteLine($"{name} ({rots.Count}): " + string.Join(" · ", Enum.GetValues<DefensiveScheme>().Where(d => d != DefensiveScheme.Man).Select(d => $"{d} {Stat(r => Systems.Raw(d, r))}"))
                     + $" · press {Stat(Systems.PressRaw)}");
-                Console.WriteLine("   fits now: " + string.Join(" · ", Enum.GetValues<DefensiveScheme>().Select(d => $"{d} {rots.Average(r => Systems.Fit(d, r)):0.00}")) + $" · press {rots.Average(r => Systems.PressFit(r)):0.00}");
+                // Run 351: the offensive systems too (OffCenter/OffSpread, OffCenterCollege/OffSpreadCollege).
+                Console.WriteLine("   systems: " + string.Join(" · ", Enum.GetValues<OffensiveSystem>().Where(o => o != OffensiveSystem.Balanced).Select(o => $"{o} {Stat(r => Systems.Raw(o, r))}")));
+                Console.WriteLine("   system fits now: " + string.Join(" · ", Enum.GetValues<OffensiveSystem>().Select(o => $"{o} {rots.Average(r => Systems.Fit(o, r, college)):0.00}")));
+                Console.WriteLine("   fits now: " + string.Join(" · ", Enum.GetValues<DefensiveScheme>().Select(d => $"{d} {rots.Average(r => Systems.Fit(d, r, college)):0.00}")) + $" · press {rots.Average(r => Systems.PressFit(r)):0.00}");
             }
-            Row("pros", league.Teams.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList());
-            Row("college", gameWorld.College!.Programs.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList());
+            Row("pros", league.Teams.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList(), false);
+            Row("college", gameWorld.College!.Programs.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList(), true);
             return 0;
         }
 

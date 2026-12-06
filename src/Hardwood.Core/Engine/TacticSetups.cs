@@ -71,8 +71,8 @@ public static class TacticSetups
             }
             if (x.Key == "lock")
             {
-                var sys = Enum.GetValues<OffensiveSystem>().Where(sy => !Taken(sy, x.Scheme)).OrderByDescending(sy => Systems.Fit(sy, rot)).Cast<OffensiveSystem?>().FirstOrDefault();
-                if (sys is { } sy2) shown.Add(x with { System = sy2, SystemFit = Systems.Fit(sy2, rot), Edge = edge(sy2, x.Scheme) });
+                var sys = Enum.GetValues<OffensiveSystem>().Where(sy => !Taken(sy, x.Scheme)).OrderByDescending(sy => Systems.Fit(sy, rot, college)).Cast<OffensiveSystem?>().FirstOrDefault();
+                if (sys is { } sy2) shown.Add(x with { System = sy2, SystemFit = Systems.Fit(sy2, rot, college), Edge = edge(sy2, x.Scheme) });
                 continue;
             }
             var sch = Tactics.Schemes(college).Where(sc => !Taken(x.System, sc)).OrderByDescending(sc => Systems.Fit(sc, rot, college)).Cast<DefensiveScheme?>().FirstOrDefault();
@@ -94,17 +94,17 @@ public static class TacticSetups
         double Edge(OffensiveSystem s, DefensiveScheme d) => read?.Edge(s, d) ?? 0;
         // K2: every card is rated on the same rotation and the same model, so the cards, the board and the assistant agree.
         TacticSetup Make(string key, string title, string pitch, OffensiveSystem s, DefensiveScheme d, double pace = 99, int three = 50, int glass = 50, int aggr = 50, int star = 50) =>
-            new(key, title, pitch, s, d, pace, three, glass, aggr, star, Systems.Fit(s, rot), Systems.Fit(d, rot, college), Edge(s, d), false);
+            new(key, title, pitch, s, d, pace, three, glass, aggr, star, Systems.Fit(s, rot, college), Systems.Fit(d, rot, college), Edge(s, d), false);
 
         var list = new List<TacticSetup>();
-        var bestS = CoachAi.BestSystem(rot); var bestD = CoachAi.BestScheme(rot, null, college);
+        var bestS = CoachAi.BestSystem(rot, null, college); var bestD = CoachAi.BestScheme(rot, null, college);
         list.Add(Make("fit", "Best fit", $"What your rotation suits most: {Systems.Name(bestS).ToLower()} and {Systems.Name(bestD).ToLower()}.", bestS, bestD));
         if (opp != null && read != null)
         {
             var (cs, cd) = CoachAi.Counter(rot, read.TheirSystem, read.TheirScheme, college);
             list.Add(Make("plan", $"Game plan: {opp.Name}", read.PlanPitch(cs, cd), cs, cd));
         }
-        var fs = CoachAi.BestSystem(five); var fd = CoachAi.BestScheme(five, null, college);
+        var fs = CoachAi.BestSystem(five, null, college); var fd = CoachAi.BestScheme(five, null, college);
         list.Add(Make("five", "Built on your starting five", $"Suits {string.Join(", ", five.Take(5).Select(p => p.LastName))}.", fs, fd));
         list.Add(Make("threes", "Three-point barrage", "Push the pace and let it fly: spacing, corner threes and drives.", OffensiveSystem.PaceAndSpace, CoachAi.BestScheme(rot, null, college), pace: 104, three: 82, glass: 35));
         list.Add(Make("inside", "Inside power", "Pound it inside, crash the glass and protect the rim.", OffensiveSystem.PostCentric, DefensiveScheme.Drop, pace: 94, three: 28, glass: 75));

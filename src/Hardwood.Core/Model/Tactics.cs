@@ -257,8 +257,9 @@ public static class Systems
     public sealed record FitReason(string Text, double Effect);
 
     /// <summary>Why a system fits or doesn't (the assistant explains "why", roadmap 4): each ingredient against an average rotation, biggest first.</summary>
-    public static List<FitReason> Reasons(OffensiveSystem s, IReadOnlyCollection<Player> players) =>
-        s == OffensiveSystem.Balanced || players.Count == 0 ? new() : Explain(Parts(s, players), OffCenter[(int)s], OffSpread[(int)s]);
+    /// <param name="college">Run 351: measured against college rotations (as run 194 did for the schemes).</param>
+    public static List<FitReason> Reasons(OffensiveSystem s, IReadOnlyCollection<Player> players, bool college = false) =>
+        s == OffensiveSystem.Balanced || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, college), Spread(s, college));
 
     public static List<FitReason> Reasons(DefensiveScheme s, IReadOnlyCollection<Player> players, bool college = false) =>
         s == DefensiveScheme.Man || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, college), Spread(s, college));
@@ -279,20 +280,29 @@ public static class Systems
     /// How well a group of players (the five on the floor, or a rotation) suits a system or scheme: 0 (bad) to 1
     /// (ideal), with 0.5 an average NABL rotation. Centers and spreads measured on generated leagues (Nov 9).
     /// </summary>
-    public static double Fit(OffensiveSystem s, IReadOnlyCollection<Player> players) =>
-        s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - OffCenter[(int)s]) / OffSpread[(int)s], 0, 1);
+    /// <param name="college">Run 351: measured against college rotations. Against the pros' centres every college rotation
+    /// fit every system but Balanced at 0 (as the schemes did before run 194), so every college bench ran Balanced and a
+    /// college coach who picked a system paid the worst fit's price in the engine.</param>
+    public static double Fit(OffensiveSystem s, IReadOnlyCollection<Player> players, bool college = false) =>
+        s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, college)) / Spread(s, college), 0, 1);
     /// <param name="college">Run 194: measured against college rotations. Against the pros' centres every college rotation
     /// fit every scheme at 0 (college players are 4-5 points lower), so every college bench played man-to-man.</param>
     public static double Fit(DefensiveScheme s, IReadOnlyCollection<Player> players, bool college = false) =>
         s == DefensiveScheme.Man ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, college)) / Spread(s, college), 0, 1);
 
     private static double Center(DefensiveScheme s, bool college) => (college ? DefCenterCollege : DefCenter)[(int)s];
+    private static double Center(OffensiveSystem s, bool college) => (college ? OffCenterCollege : OffCenter)[(int)s];
+    private static double Spread(OffensiveSystem s, bool college) => (college ? OffSpreadCollege : OffSpread)[(int)s];
     private static double Spread(DefensiveScheme s, bool college) => (college ? DefSpreadCollege : DefSpread)[(int)s];
 
     // Indexed by enum value (Balanced/Man unused). Center = mean raw score of a top-9 rotation over four generated
     // leagues; spread = 4 standard deviations, so a rotation two SDs above average fits perfectly.
     internal static double[] OffCenter = { 0, 16.26, 12.81, 15.79, 12.85, 15.39 };
     internal static double[] OffSpread = { 1, 3.7, 2.5, 3.9, 3.1, 4.3 };
+    // Run 351 (`hardwood schemefits`, seeds 2026 and 31, top-9 rotations of the 365 college programs; mean / 4 SD, the two
+    // seeds averaged): the systems' college scale. College players are about 6 points lower on the systems' ingredients.
+    internal static double[] OffCenterCollege = { 0, 10.36, 7.76, 10.22, 8.42, 9.89 };
+    internal static double[] OffSpreadCollege = { 1, 4.60, 3.44, 4.76, 3.71, 4.48 };
     // Run 194 (`hardwood schemefits`, seeds 2026 and 31, top-9 rotations): the 1-3-1 and the match-up zone on the pros'
     // clubs (12.9 / 3.0, 12.73 / 3.05), and every scheme on the 365 college programs (mean / 4 SD).
     internal static double[] DefCenter = { 0, 12.01, 14.56, 15.91, 12.90, 12.73 };

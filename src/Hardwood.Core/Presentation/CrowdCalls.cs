@@ -112,7 +112,7 @@ public static class CrowdCalls
         CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, "A rare cheer from the home crowd", "Something for the home fans"),
         CrowdRead.Erupt => PossessionChoreographer.Vary(index, "The building erupts!", "Listen to this place!", "The crowd is on its feet!"),
         CrowdRead.Boo => PossessionChoreographer.Vary(index, "Boos from the stands", "The crowd doesn't like it"),
-        CrowdRead.Oh => PossessionChoreographer.Vary(index, "The crowd groans", "Ohh from the crowd"),
+        CrowdRead.Oh => PossessionChoreographer.Vary(index, "The crowd groans", "Ohh from the crowd", "A groan around the arena"),   // run 351: a third variant, so a game with many misses repeats it less (Run237: no crowd line more than 3×)
         CrowdRead.Silenced => PossessionChoreographer.Vary(index, "The building goes quiet", "That silences the crowd"),
         _ => "The crowd has gone quiet",
     };

@@ -43,7 +43,8 @@ public class Run279TacticsGuideTests
         Assert.Contains($"turns the full-court press on only when your rotation suits it {CoachAi.PressFitToPress * 5:0.#} stars", college);
         Assert.DoesNotContain("Tactics attribute", college);
         Assert.Contains("college rotation", college);
-        Assert.Contains("Offensive systems are rated on the pros' scale", college);   // Systems.Fit(OffensiveSystem) has no college centres
+        Assert.DoesNotContain("pros' scale", college);   // run 351: systems have college centres (Systems.OffCenterCollege)
+        Assert.Contains("average college rotation", college);
     }
 
     [Fact]
