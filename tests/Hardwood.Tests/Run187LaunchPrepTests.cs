@@ -62,7 +62,7 @@ public class Run187LaunchPrepTests
             Assert.Equal(open.Rows.Count, open.Rows.Select(r => r.Label).Distinct().Count());
             // The review of PR #256: an AI side shows the plan it will run tonight, not its last game's (or the default).
             var them = studio.Show.Home == s.HumanTeam ? studio.Show.Away : studio.Show.Home;
-            var plan = Hardwood.Core.Engine.CoachAi.PlanFor(them, s.HumanTeam, s.Today);
+            var plan = Hardwood.Core.Engine.CoachAi.PlanFor(them, s.HumanTeam, s.Today, s.InCollege);   // run 351: college plans on the college scale
             var off = open.Rows.Single(r => r.Label == "Offense");
             Assert.Equal(Hardwood.Core.Model.Systems.Name(plan.system), them == studio.Show.Home ? off.Home : off.Away);
 

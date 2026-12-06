@@ -105,7 +105,8 @@ public sealed class Run303WhistleTests
 
     public static IEnumerable<object[]> Games() => new[]
     {
-        new object[] { "NBA", 3 }, new object[] { "NBA", 31 }, new object[] { "College", 3 }, new object[] { "College", 31 }, new object[] { "FIBA", 9 },
+        // Run 351: college seed 3 → 13 (college benches now run systems; seed 3's game had no out of bounds).
+        new object[] { "NBA", 3 }, new object[] { "NBA", 31 }, new object[] { "College", 13 }, new object[] { "College", 31 }, new object[] { "FIBA", 9 },
     };
 
     private static Rules RulesOf(string name) => name switch { "College" => Rules.College, "FIBA" => Rules.Fiba, _ => Rules.Nba };

@@ -53,8 +53,10 @@ public class Run351CollegeSystemFitTests
         foreach (var t in lg.Teams)
         {
             var rot = CoachAi.Rotation(t, null);
+            // The pros' centres and spreads as they were before run 351 (review L3: checked against the numbers, not the default argument).
+            double[] c0 = { 0, 16.26, 12.81, 15.79, 12.85, 15.39 }, s0 = { 1, 3.7, 2.5, 3.9, 3.1, 4.3 };
             foreach (var s in Enum.GetValues<OffensiveSystem>())
-                Assert.Equal(Systems.Fit(s, rot), Systems.Fit(s, rot, college: false));
+                Assert.Equal(s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Systems.Raw(s, rot) - c0[(int)s]) / s0[(int)s], 0, 1), Systems.Fit(s, rot), 12);
             Assert.Equal(CoachAi.RankSystems(rot), CoachAi.RankSystems(rot, null, college: false));
         }
         var a = lg.Teams[0].Tactic; var b = lg.Teams[1].Tactic;
@@ -121,6 +123,7 @@ public class Run351CollegeSystemFitTests
         var ranked = c.Programs.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).ToList();
         var us = ranked[30]; var them = ranked[60];
         us.Tactic.Auto = false; them.Tactic.Auto = false;
+        us.Tactic.HalftimeAdjust = false; them.Tactic.HalftimeAdjust = false;   // review M2: each arm plays its system all game
         them.Tactic.System = OffensiveSystem.Balanced; them.Tactic.Scheme = DefensiveScheme.Man;
         us.Tactic.Scheme = DefensiveScheme.Man;
         var rot = CoachAi.Rotation(us, null);
@@ -140,6 +143,11 @@ public class Run351CollegeSystemFitTests
         }
         double balanced = Net(OffensiveSystem.Balanced), withBest = Net(best);
         _out.WriteLine($"{us.Name} (fit {Systems.Fit(best, rot, true):0.00} for {best}) v {them.Name}, {games} games: Balanced {balanced:+0.00;-0.00} per 100, {best} {withBest:+0.00;-0.00} per 100");
-        Assert.InRange(withBest - balanced, -1.5, 2.5);
+        Assert.InRange(withBest - balanced, -1.0, 2.0);
+        // The engine's own term: what the pick is worth on every shot now (at most a fifth of the pros' ±0.08 logit, and
+        // positive for a best fit), where before run 351 it was the full −0.08 × 0.5 = −0.04.
+        var five = rot.Take(5).ToList(); var theirs = CoachAi.Rotation(them, null).Take(5).ToList();
+        double term = Tactics.FitLogit(new Tactic { System = best }, them.Tactic, five, theirs, EngineConfig.Default, college: true) - Tactics.Matchup(best, them.Tactic.Scheme);
+        Assert.True(term > -0.004, $"the best system's fit term {term:0.0000}");
     }
 }

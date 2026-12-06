@@ -61,7 +61,7 @@ public class Run149ChoreographyTests
         // At the screen the screener stands next to the ball handler.
         var f = c.Sample(screen.T);
         Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 4.5, $"screener {f.Players[screen.Slot]} handler {f.Players[0]}");
-        Assert.Contains(c.Lines, l => l.Text.Contains(" screen"));   // run 351: the call is varied ("ball screen", "up to screen", …)
+        Assert.Contains(c.Lines, l => l.Text.Contains("ball screen") || l.Text.Contains("up to screen") || l.Text.Contains("sets the screen") || l.Text.Contains("up for the screen") || l.Text.Contains("side screen"));   // run 351: the call is varied
     }
 
     [Fact]
