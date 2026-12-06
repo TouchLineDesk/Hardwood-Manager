@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.Season;
 
 namespace Hardwood.Desktop.ViewModels;
@@ -98,7 +99,10 @@ public sealed partial class BoxScoreViewModel
 
     // ---------------------------------------------------------------- the top bar and the banner
     public string FullTime => Result.Date is { } d ? $"Full time · {d:ddd, MMM d yyyy}" : "Full time";
-    public string Network => StudioShow.Network;
+    /// <summary>Run 356: the banner in the look of the channel that showed it; another club's game keeps the house HSN look.</summary>
+    public BroadcastLook Look { get; private set; } = HouseLook;
+    private static BroadcastLook HouseLook { get; } = new(new BroadcastPackage(BroadcastKind.National, StudioShow.NetworkName, StudioShow.Network, "#0D1B3D", "#E2C172", false,
+        "", "#E2C172", "#0A1430", "#E2C172", "#0D1B3D", "#E2C172", "#0D1B3D", StudioShow.Network));
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
     public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()} · FINAL";
     public string StageLine { get; private set; } = "";
@@ -148,11 +152,13 @@ public sealed partial class BoxScoreViewModel
         var s = Shell.Session;
         var human = s?.HumanTeam;
         _mine = human == null ? null : Result.Home.Team == human ? Result.Home : Result.Away.Team == human ? Result.Away : null;
+        if (GameSession.NationalPackage(Result.Home.Team, Result.Away.Team) is { } feed) Look = new BroadcastLook(feed);
         if (s != null && _mine != null)
         {
             var mine = s.MyGames();
             _myGame = mine.FirstOrDefault(g => ReferenceEquals(g.Result, Result))
                       ?? mine.FirstOrDefault(g => g.Played && g.Date == Result.Date && g.Opponent == Them.Team);
+            if (_myGame != null) Look = new BroadcastLook(s.PackageOf(_myGame));
             var lastPlayed = mine.LastOrDefault(g => g.Played);
             IsLatestMine = _myGame != null && lastPlayed != null && lastPlayed.Date == _myGame.Date && lastPlayed.Opponent == _myGame.Opponent;
             if (_myGame != null)
@@ -299,7 +305,7 @@ public sealed partial class BoxScoreViewModel
             int rest = Result.Date is { } d ? next.Date.DayNumber - d.DayNumber - 1 : -1;
             string restText = rest < 0 ? "" : rest == 0 ? "Back-to-back" : rest == 1 ? "1 day rest" : $"{rest} days rest";
             AfterTiles.Add(new("NEXT", $"{next.Versus(next.Opponent.Abbreviation)}, {next.Date:ddd}", Grey,
-                $"{next.Date:MMM d}" + (restText.Length > 0 ? $" · {restText}" : ""), rest == 0 ? EdgeRed : EdgeGrey,
+                $"{next.Date:MMM d} · {s.BroadcastFor(next).Code}" + (restText.Length > 0 ? $" · {restText}" : ""), rest == 0 ? EdgeRed : EdgeGrey,
                 $"{next.Competition} · {next.Stage}"));
         }
         else AfterTiles.Add(new("NEXT", "No game drawn", Grey, "Nothing on the schedule yet", EdgeGrey, "Your next game"));

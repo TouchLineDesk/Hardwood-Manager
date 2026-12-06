@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="RealWorld/Data/*.json" />
+    <EmbeddedResource Include="Presentation/Data/broadcasters.json" LogicalName="Hardwood.broadcasters.json" />
     <!-- Fight songs B (run 167): the tier 1 note data (public-domain tunes, our own chords). -->
     <EmbeddedResource Include="../../tools/Assets/fightsongs/*.song" LogicalName="Hardwood.FightSongs.%(Filename).song" />
   </ItemGroup>

@@ -134,7 +134,8 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
         UpdateLogoStatus();
         _changed?.Invoke();
         // Review #14 bug #8: say what the press did (a status line that changes even when the folder didn't).
-        LogoNote = $"Rescanned the logo folder at {DateTime.Now:h:mm:ss tt}. {LogoFolderStatus}".Trim();
+        LogoNote = $"Rescanned the logo folder at {DateTime.Now:h:mm:ss tt}. {LogoFolderStatus}".Trim()
+            + (LogoPackService.ChannelsRead switch { true => " Your TV channels are in use.", false => $" {Hardwood.Core.Presentation.Broadcasters.FileName} couldn't be read, so the game's own TV channels are in use.", _ => "" });
     }
 
     /// <summary>Creates the folder if needed and writes the list of club names the game looks for.</summary>
@@ -143,8 +144,9 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
     {
         try
         {
+            bool channels = Hardwood.Core.Presentation.Broadcasters.WriteTo(LogoFolder);
             var path = LogoPack.WriteTeamList(LogoFolder, _leagues());
-            LogoNote = $"Wrote {Path.GetFileName(path)} to the logo folder at {DateTime.Now:h:mm:ss tt}: name each image after a club in it.";
+            LogoNote = $"Wrote {Path.GetFileName(path)} to the logo folder at {DateTime.Now:h:mm:ss tt}: name each image after a club in it." + (channels ? $" {Hardwood.Core.Presentation.Broadcasters.FileName} holds the TV channels: edit it, then Rescan." : "");
         }
         catch (Exception ex) { LogoNote = "Couldn't write the team list: " + ex.Message; }
     }

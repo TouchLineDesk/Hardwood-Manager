@@ -117,6 +117,10 @@ public sealed class LogoPack
             foreach (var t in teams.OrderBy(t => t.FullName))
                 sb.AppendLine($"{t.FullName}.png    (or team-{t.Id}.png, {t.Abbreviation}.png)");
         }
+        // Run 356: the TV channels' bugs, and the file that says who shows which game.
+        sb.AppendLine();
+        sb.AppendLine($"== TV channels (from {Presentation.Broadcasters.FileName} in this folder: edit it to change the channels) ==");
+        foreach (var o in Presentation.Broadcasters.Current.All.OrderBy(o => o.Name, StringComparer.Ordinal)) sb.AppendLine($"{o.Name}.png    (or {o.Code}.png)");
         var path = Path.Combine(folder, ListFile);
         File.WriteAllText(path, sb.ToString());
         return path;

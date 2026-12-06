@@ -85,18 +85,12 @@ public sealed partial class LiveGameViewModel
     [RelayCommand] private void CloseSheet() => Sheet = -1;
 
     // ---------------------------------------------------------------- the score bug
-    public string Network => Hardwood.Core.Season.StudioShow.Network;
-    /// <summary>The slot line over the score: the network and what the night is, from the floor's own dress.</summary>
-    public string SlotLine { get; private set; } = "";
-    private string SlotFor()
-    {
-        var d = FloorDress;
-        // An event floor, a playoff series or a cup night says so on its sideline; a campus floor's sideline is the school's.
-        string night = IsNationalGame || (!CollegeGameNow && d.Sideline.Length > 0) ? (d.Boards.FirstOrDefault() is { Length: > 0 } b && !d.Sideline.Contains(b, StringComparison.Ordinal) ? $"{b} · {d.Sideline}" : d.Sideline)
-            : CollegeGameNow ? (d.Neutral ? (d.CentreText == d.Sideline ? d.CentreText : $"{d.CentreText} · {d.Sideline}") : "COLLEGE BASKETBALL")
-            : d.Marks.Split('|')[0].ToUpperInvariant();
-        return night.Length == 0 ? Network : $"{Network} · {night}";
-    }
+    /// <summary>Run 356: who shows tonight's game and why, and its look.</summary>
+    public BroadcastNight Night { get; private set; } = null!;
+    public BroadcastLook Look { get; private set; } = null!;
+    /// <summary>The slot line over the score ("HSN SATURDAY NIGHT BASKETBALL", "BAY STATE SPORTS · CELTICS LIVE").</summary>
+    public string SlotLine => Night.Slot;
+    public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : "regional TV")}";
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
     public IBrush AwayInk => new SolidColorBrush(Bright(Color.Parse(AwayTeam.PrimaryColor)));
 
