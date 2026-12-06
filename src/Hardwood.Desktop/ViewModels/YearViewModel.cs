@@ -67,7 +67,7 @@ public sealed partial class YearViewModel : PageViewModel
     public void FitTo(double available)
     {
         double w = Math.Clamp(Math.Floor(available), MinTimelineWidth, MaxTimelineWidth);
-        if (Math.Abs(w - TimelineWidth) < 1) return;
+        if (Math.Abs(w - TimelineWidth) < 8) return;   // review: no redraw for every pixel of a drag
         TimelineWidth = w;
         if (IsOpen && Events.Count > 0) Draw();
     }
@@ -78,6 +78,11 @@ public sealed partial class YearViewModel : PageViewModel
     public sealed record YearEvent(string Id, string Lane, string Name, DateOnly Start, DateOnly? End, string Text, RoadEvent? Road = null, int ClassOf = 0)
     {
         public DateOnly Last => End ?? Start;
+        /// <summary>Over already, whatever its date says (the season review once the summer has begun).</summary>
+        public bool Done { get; init; }
+        /// <summary>Its date is the game's estimate ("about").</summary>
+        public bool About { get; init; }
+        public bool Past(DateOnly today) => Done || Last < today;
     }
 
     [ObservableProperty] private bool _isOpen;
@@ -145,7 +150,7 @@ public sealed partial class YearViewModel : PageViewModel
     /// <summary>The event the page opens on: the first open choice, else the next event, else the last one.</summary>
     private string DefaultPick(GameSession s) =>
         (Events.Where(e => Waiting(s, e)).OrderBy(e => e.Start).FirstOrDefault()
-         ?? Events.Where(e => e.Last >= s.Today).OrderBy(e => e.Start).FirstOrDefault()
+         ?? Events.Where(e => !e.Past(s.Today)).OrderBy(e => e.Start).FirstOrDefault()
          ?? Events.LastOrDefault())?.Id ?? "";
 
     /// <summary>The year's events from the game's own calendar rules.</summary>
@@ -160,8 +165,9 @@ public sealed partial class YearViewModel : PageViewModel
         var mine = thisSeason ? cw.GamesOf(me.Id).ToList() : new List<CollegeGame>();
 
         // SEASON
+        bool sameNight = CollegeWorld.VisitFriday(y) == CollegeWorld.MadnessFriday(y);
         list.Add(new("madness", "season", "Midnight Madness", CollegeWorld.MadnessFriday(y), null,
-            "The season opens on campus: the first practice and the crowd. The official-visit weekend is the same night."));
+            "The season opens on campus: the first practice and the crowd." + (sameNight ? " The official-visit weekend is the same night." : $" The official-visit weekend follows on {CollegeWorld.VisitFriday(y):MMM d}.")));
         if (thisSeason && cw.FirstGameDay is { } first)
             list.Add(new("opener", "season", "Season opens", first, null, "Non-conference games: the schedule you planned in the summer."));
         foreach (var g in mine.Where(g => g.Stage is "Invitational" or "Showcase").GroupBy(g => g.Event ?? g.Stage).Take(3))
@@ -178,7 +184,7 @@ public sealed partial class YearViewModel : PageViewModel
         var ct = MarchCalendar.ConferenceTournament(y, weekdays);
         list.Add(new("ctourn", "season", $"{confShort} tournament", ct[0], ct[^1],
             "The top eight play it. Win it and you're in March Madness, whatever the seed lines say."));
-        list.Add(new("ssun", "season", "Selection Sunday", MarchCalendar.SelectionSunday(y), null, "The field of 68 is revealed on the Selection Show."));
+        list.Add(new("ssun", "season", "Selection Sunday", weekdays ? MarchCalendar.SelectionSunday(y) : ct[^1], null, "The field of 68 is revealed on the Selection Show."));
         var mm = MarchCalendar.Madness(y, weekdays);
         list.Add(new("ncaa", "season", "March Madness", mm[0], mm[^1],
             $"The First Four, then the Round of 64 through the Final Four ({mm[5]:MMM d}) and the final ({mm[6]:MMM d})."));
@@ -209,12 +215,17 @@ public sealed partial class YearViewModel : PageViewModel
         list.Add(new("sgr", "school", "Spring grades", Academics.SpringGrades(y), null, $"Below {Academics.PassMark:0.0}: out until {Academics.SpringBack(y):MMM d}."));
 
         // PROGRAM: the season review comes when every season has ended (the pros' playoffs, in mid-May); the summer is July 1.
-        list.Add(new("review", "program", "AD review · carousel", new DateOnly(y + 1, 5, 10), null,
-            "When the season ends (the pros' playoffs finish in mid-May): the AD judges your season against his goals, and programs change coaches. A big season brings calls."));
+        // Review: the season review runs the day every season has ended (after the pros' playoffs, about mid-May) and the summer
+        // then holds the date, so once the summer has begun it is done, on the held day.
+        bool summer = s.Phase == SessionPhase.Offseason && CollegeWorld.SchoolYear(s.Today) == y;
+        list.Add(new("review", "program", "AD review · carousel", summer ? s.Today : new DateOnly(y + 1, 5, 10), null,
+            summer ? "Done: the AD judged your season against his goals, and programs changed coaches (the inbox and the Program page have his verdict)."
+                   : "When every season has ended (after the pros' playoffs, about mid-May): the AD judges your season against his goals, and programs change coaches. A big season brings calls.")
+            { Done = summer, About = !summer });
         list.Add(new("grads", "program", "Seniors graduate", CollegeWorld.SummerAfter(y), null,
             "Your seniors finish their four years and turn pro (the draft follows). Everyone else stays: no early entry, no one-and-dones."));
         double prestige = cw.Prestige.GetValueOrDefault(me.Id, 50);
-        long gift = ProgramBuilding.Gift(prestige, s.MyProgramBooks.Boosters);
+        long gift = ProgramBuilding.Gift(prestige, ProgramBuilding.BoostersOf(me, prestige));   // review: read, never seed
         list.Add(new("gift", "program", "Boosters' gift", CollegeWorld.SummerAfter(y).AddDays(1), null,
             $"About {ProgramBuilding.Money(gift)} at today's prestige and booster mood; a facility you started opens."));
         return list.OrderBy(e => e.Start).ToList();
@@ -241,9 +252,13 @@ public sealed partial class YearViewModel : PageViewModel
     /// <summary>A chip's width: its label (10 px extra-bold, about 6.4 px a letter) or its range, whichever is wider.</summary>
     public static double LabelWidth(string label) => Math.Ceiling(label.Length * 6.4) + 16;
 
+    /// <summary>Today's bracketology, worked out once per drawing (review: it scans every conference).</summary>
+    private BracketProjection? _bp;
+
     private void Draw()
     {
         var s = Session; var today = s.Today;
+        _bp = null;
         TodayX = Pct(today) * TimelineWidth;
         TodayShown = today >= From && today < From.AddYears(1);
         string[] mon = { "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul" };
@@ -269,7 +284,7 @@ public sealed partial class YearViewModel : PageViewModel
                 int row = rows.FindIndex(r => r + 4 <= x);
                 if (row < 0) { rows.Add(0); row = rows.Count - 1; }
                 rows[row] = x + w;
-                bool picked = e.Id == SelectedId, past = e.Last < today, wait = Waiting(s, e);
+                bool picked = e.Id == SelectedId, past = e.Past(today), wait = Waiting(s, e);
                 string id = e.Id;
                 chips.Add(new YearChip(e.Id, e.Name, x, w, 4 + row * RowStep, picked ? col : bg, picked ? B("#0F1218") : fg,
                     wait ? ChooseLine : picked ? col : ChipLine, past ? 0.45 : 1, $"{e.Name} · {When(e)}", new RelayCommand(() => Pick(id))));
@@ -280,7 +295,7 @@ public sealed partial class YearViewModel : PageViewModel
         Legend = $"Gold line: today ({today:MMM d}). Faded: done. Amber outline: you have a choice to make. Click any event.";
 
         // Coming up: the next seven events (one under way counts), soonest first.
-        var ups = Events.Where(e => e.Last >= today).OrderBy(e => e.Start < today ? today : e.Start).ThenBy(e => e.Start).Take(UpcomingCount).ToList();
+        var ups = Events.Where(e => !e.Past(today)).OrderBy(e => e.Start < today ? today : e.Start).ThenBy(e => e.Start).Take(UpcomingCount).ToList();
         Upcoming = ups.Select(e =>
         {
             var (_, col, _, _) = Lanes[e.Lane];
@@ -309,16 +324,17 @@ public sealed partial class YearViewModel : PageViewModel
     public string When(YearEvent e)
     {
         var today = Session.Today;
-        string range = e.End is { } end ? $"{e.Start:MMM d} to {end:MMM d}" : $"{e.Start:ddd, MMM d}";
+        string range = e.About ? $"about {e.Start:MMM d}" : e.End is { } end ? $"{e.Start:MMM d} to {end:MMM d}" : $"{e.Start:ddd, MMM d}";
         int days = e.Start.DayNumber - today.DayNumber;
-        string rel = e.Last < today ? "done" : e.Start <= today ? (e.End != null ? "on now" : "today") : days == 1 ? "tomorrow" : $"in {days} days";
+        string rel = e.Past(today) ? "done" : e.Start <= today ? (e.End != null ? "on now" : "today") : days == 1 ? "tomorrow" : $"in {days} days";
         return $"{range} · {rel}";
     }
 
     /// <summary>The one-line note of what the event means for you, from today's data.</summary>
-    private static string Sub(GameSession s, YearEvent e)
+    private string Sub(GameSession s, YearEvent e)
     {
         var cw = s.World.College!; var me = s.HumanTeam;
+        BracketProjection bracket() => _bp ??= cw.Bracketology();
         try
         {
             switch (e.Id)
@@ -334,7 +350,7 @@ public sealed partial class YearViewModel : PageViewModel
                 case "ssun":
                 case "ncaa":
                 {
-                    var bp = cw.Bracketology();
+                    var bp = bracket();
                     if (bp.Seeds.TryGetValue(me.Id, out var seed)) return bp.Final ? $"In: the No. {seed} seed" : $"Projected {seed} seed today";
                     return bp.FirstFourOut.Contains(me.Id) ? "First four out today" : bp.NextFourOut.Contains(me.Id) ? "Next four out today" : "Outside the field today";
                 }

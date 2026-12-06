@@ -58,7 +58,11 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
     [ObservableProperty] private string _closedText = "";
     [ObservableProperty] private bool _isConference = true;
     public bool IsPoll => !IsConference;
-    partial void OnIsConferenceChanged(bool value) => OnPropertyChanged(nameof(IsPoll));
+    /// <summary>Review: the two views show only while the page is open.</summary>
+    public bool ConferenceShown => IsOpen && IsConference;
+    public bool PollShown => IsOpen && !IsConference;
+    partial void OnIsConferenceChanged(bool value) { OnPropertyChanged(nameof(IsPoll)); OnPropertyChanged(nameof(ConferenceShown)); OnPropertyChanged(nameof(PollShown)); }
+    partial void OnIsOpenChanged(bool value) { OnPropertyChanged(nameof(ConferenceShown)); OnPropertyChanged(nameof(PollShown)); }
     [ObservableProperty] private IReadOnlyList<ViewTab> _views = Array.Empty<ViewTab>();
     [ObservableProperty] private string _badge = "";
     [ObservableProperty] private string _heading = "";
@@ -91,8 +95,8 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
     public override void Refresh()
     {
         var s = Session;
-        IsOpen = s.InCollege && s.World.College != null && s.MyConference != null;
-        if (!IsOpen) { ClosedText = "Standings for college conferences and the Top 25 show for a college coach."; return; }
+        IsOpen = s.Employed && s.InCollege && s.World.College != null && s.MyConference != null;
+        if (!IsOpen) { ClosedText = s.Employed ? "Conference standings and the Top 25 show for a college coach: the Standings page has your league." : "You aren't coaching a program: the Standings page has every league."; Views = Array.Empty<ViewTab>(); return; }
         var cw = s.World.College!;
         if (ConfKey.Length == 0 || cw.Active.All(c => c.Key != ConfKey)) ConfKey = s.MyConference!.Key;
         Views = new[]

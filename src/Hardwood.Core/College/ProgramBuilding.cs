@@ -88,11 +88,17 @@ public static class ProgramBuilding
         f.Practice.Level = level; f.Arena.Level = level;
         f.Practice.Edge = 0; f.Arena.Edge = 0;
         b.GymBase = level; b.ArenaBase = level;
-        b.Boosters = Math.Clamp(40 + (prestige - 50) * 0.5, 15, 85);
+        b.Boosters = SeedBoosters(prestige);
         b.Fund = 2 * Gift(prestige, b.Boosters);
         b.Ready = true;
         return b;
     }
+
+    /// <summary>The boosters' mood a program's books start at (40 at a 50 program).</summary>
+    public static double SeedBoosters(double prestige) => Math.Clamp(40 + (prestige - 50) * 0.5, 15, 85);
+
+    /// <summary>Run 346 (review): the boosters' mood without seeding the books (a page that only reads mustn't set them up).</summary>
+    public static double BoostersOf(Team t, double prestige) => t.Money.Program.Ready ? t.Money.Program.Boosters : SeedBoosters(prestige);
 
     /// <summary>Levels built past the seeded ones.</summary>
     public static int Built(Team t, FacilityKind k) =>

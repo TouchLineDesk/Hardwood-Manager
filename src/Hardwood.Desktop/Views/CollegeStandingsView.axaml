@@ -31,7 +31,7 @@
       <TextBlock Text="{Binding ClosedText}" IsVisible="{Binding !IsOpen}" Classes="muted" TextWrapping="Wrap"/>
 
       <!-- CONFERENCE -->
-      <StackPanel x:Name="CsConference" Spacing="10" IsVisible="{Binding IsConference}">
+      <StackPanel x:Name="CsConference" Spacing="10" IsVisible="{Binding ConferenceShown}">
         <WrapPanel>
           <ItemsControl x:Name="CsPills" ItemsSource="{Binding Pills}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -116,7 +116,7 @@
       </StackPanel>
 
       <!-- TOP 25 -->
-      <StackPanel x:Name="CsPoll" Spacing="10" IsVisible="{Binding IsPoll}">
+      <StackPanel x:Name="CsPoll" Spacing="10" IsVisible="{Binding PollShown}">
         <c:CardGrid MinItemWidth="240" MaxColumns="3">
           <Border Classes="recruitCard" BorderBrush="#C9A24A" BorderThickness="1" Margin="0,0,10,10" Padding="12,10">
             <Grid ColumnDefinitions="Auto,*">
