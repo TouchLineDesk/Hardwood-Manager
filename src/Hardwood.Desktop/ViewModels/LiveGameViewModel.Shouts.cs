@@ -65,6 +65,7 @@ public sealed partial class LiveGameViewModel
         var t = Us.Tactic;
         var before = TacticSnapshot.Of(t);
         bool on = Shouts.Toggle(t, _shouts, s);
+        _lastShout = s; NotifyShoutLines();
         // Review (run 150): a shout that moved nothing (its lever already at the limit) isn't announced.
         bool moved = _shouts.FirstOrDefault(a => a.Shout == s) is { } act && (act.Moved != 0 || act.WasDoubling == false);
         if (on && moved) _newShouts.Add(s); else _newShouts.Remove(s);

@@ -74,7 +74,7 @@ public class Run116TopBarTests
             Assert.True(vm.Guide.Expanded);
             AppSettings.Current.UiScale = 1.0;
             vm.InLiveGame = true;
-            Assert.True(vm.Guide.Expanded);              // normal text: the panel stays open in a live game
+            Assert.False(vm.Guide.Expanded);             // run 355: it folds for a live game at every text size (one right panel)
             vm.InLiveGame = false;
         }
         finally

@@ -118,7 +118,7 @@ public class Run86LineupSyncTests
             var withCard = LayoutCheck.Scan(window);
             Assert.True(withCard.Count == 0, "Live game final with the break card:\n" + string.Join("\n", withCard));
             // M1 (run 148): the box score is a drawer over the court; opening it puts the card away, and "Break card" brings it back.
-            page.OpenDrawerCommand.Execute("0"); Settle();
+            page.Open("box"); Settle();
             var box = view.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Name == "LiveBox");
             Assert.True(box.IsEffectivelyVisible && !card.IsEffectivelyVisible);
             Assert.True(box.Bounds.Height >= 80, $"the box score has only {box.Bounds.Height:0} px");
@@ -127,7 +127,7 @@ public class Run86LineupSyncTests
             var problems = LayoutCheck.Scan(window);
             Assert.True(problems.Count == 0, $"Live game final, box score at 1480x900:\n" + string.Join("\n", problems));
             page.ReopenBreakCommand.Execute(null); Settle();
-            Assert.True(card.IsEffectivelyVisible && !page.DrawerOpen);
+            Assert.True(card.IsEffectivelyVisible && !page.SheetOpen);
         }
         finally
         {

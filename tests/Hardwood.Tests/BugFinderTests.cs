@@ -250,25 +250,17 @@ public class BugFinderTests
         }
         // The live page's controls, each pressed once mid-game.
         live.Refresh();
-        foreach (var label in new[] { "Game flow", "On the floor", "Double their best scorer", "Stop at breaks", "Apply lineup" })
+        // Run 355: one right panel. Each control sits on a tab (opened first), the double under DEFENCE's "› Change".
+        foreach (var (tab, label) in new[] { ("Stats", "Game flow"), ("Stats", "Close"), ("Stats", "Shot charts"), ("Stats", "Close"), ("Plays", "Plays"), ("Calls", "Double their best scorer"), ("Calls", "Stop at breaks"), ("Subs", "Apply lineup") })
         {
-            // Bug list H4: the double-team box lives on the live game's Tactics tab, so open that tab first and go
-            // back to the first tab after.
-            // Run 158 (K23): since M1 these live in the right-hand drawers, so press the drawer's tab first (the tabs now
-            // stay up beside an open drawer).
-            if ((label switch { "Double their best scorer" => "Tactics", "Apply lineup" => "Subs", _ => null }) is { } drawerTab
-                && Find(window, drawerTab) is { } dt && !(live.DrawerOpen && live.DrawerTitle.StartsWith(drawerTab))) { Click(dt); bf.Settle(); }
-            var tabs = label == "Double their best scorer" ? OpenTab(window, "Tactics") : null;
-            // Run 309 (T5): the drawer is the rail's boxes; the double is under DEFENCE's "› Change".
-            var change = tabs != null ? window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(x => x.Name == "LiveChangeDefence" && x.IsEffectivelyVisible) : null;
-            if (change != null && !live.LiveDefenceOpen) { Click(change); bf.Settle(); }
+            if (Find(window, tab) is { } t) { Click(t); bf.Settle(); } else bf.Add("dead end", "Live game", $"no \"{tab}\" tab mid-game", true);
+            string? first = label switch { "Double their best scorer" => "LiveChangeDefence", "Apply lineup" => "PickersToggle", _ => null };
+            var opener = first == null ? null : window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(x => x.Name == first && x.IsEffectivelyVisible);
+            if (opener != null) { Click(opener); bf.Settle(); }
             var b = Find(window, label);
-            if (tabs != null) { if (b != null) { try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); } }
-                else bf.Add("dead end", "Live game", $"no \"{label}\" box on the live game's Tactics tab");
-                if (live.LiveDefenceOpen) { live.EditLiveDefenceCommand.Execute(null); bf.Settle(); }
-                tabs.SelectedIndex = 0; bf.Settle(); continue; }
             if (b == null) { bf.Add("dead end", "Live game", $"no \"{label}\" button mid-game"); continue; }
             try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); }
+            if (opener != null) { Click(opener); bf.Settle(); }
         }
         // The 2D tracker and the live box score (v0.98.0): step into the game, then look at the court and the box tab.
         LiveTracker(live, window, bf, 60, "mid-game");
@@ -309,7 +301,8 @@ public class BugFinderTests
             bf.Tour("Live game court", $"live game {when}");
             // Run 158: at the final the HSN desk (or the break card) is up over the court; put it away first, as a player would.
             if (live.ShowBreak && Find(window, "Hide") is { } hide) { Click(hide); bf.Settle(); }
-            var boxTab = Find(window, "Box score");
+            if (Find(window, "Stats") is { } stats) { Click(stats); bf.Settle(); }
+            var boxTab = Find(window, "Full box score");
             if (boxTab == null) { bf.Add("dead end", "Live game", $"no Box score tab beside the court ({when})", true); return; }
             Click(boxTab); bf.Settle();
             if (!live.ShowBox) { bf.Add("no feedback", "Live game", $"the Box score tab didn't open the box score ({when})", true); return; }
@@ -325,7 +318,7 @@ public class BugFinderTests
             }
             bf.Scan("Live game box score", $"live game {when}");
             bf.Tour("Live game box score", $"live game {when}");
-            if (Find(window, "Play by play") is { } log) { Click(log); bf.Settle(); }
+            if (Find(window, "Close") is { } close) { Click(close); bf.Settle(); }
         }
         catch (Exception ex) { bf.Add("crash", "Live game", $"tracker / box score ({when}): {(ex.InnerException ?? ex).Message}", true); }
     }

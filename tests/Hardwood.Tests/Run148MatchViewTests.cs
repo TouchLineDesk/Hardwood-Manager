@@ -202,15 +202,15 @@ public class Run148MatchViewTests
             var ms = court.FrameMs.OrderBy(x => x).ToList();
             _out.WriteLine($"court render p50 {ms[ms.Count / 2]:0.00} ms, p95 {ms[(int)(ms.Count * 0.95)]:0.00} ms over {ms.Count} frames");
             // The drawers open over the court.
-            page.OpenDrawerCommand.Execute("0"); Settle();
-            Assert.True(view.FindControl<Border>("Drawer")!.IsVisible);
-            Assert.True(view.FindControl<Border>("LogPanel")!.IsEffectivelyVisible);
+            page.Open("box"); Settle();
+            Assert.True(view.FindControl<Border>("SheetPanel")!.IsVisible);
+            Assert.True(view.FindControl<ScrollViewer>("LiveBox")!.IsEffectivelyVisible);
             Shot("drawer-box");
             Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString()));
-            page.OpenDrawerCommand.Execute("2"); Settle();
-            Assert.True(view.FindControl<TabControl>("SideTabs")!.IsEffectivelyVisible);
+            page.Open("box"); page.Open("calls"); Settle();
+            Assert.True(view.FindControl<ScrollViewer>("CallsPage")!.IsEffectivelyVisible);
             Shot("drawer-tactics");
-            page.CloseDrawerCommand.Execute(null);
+            page.CloseSheetCommand.Execute(null);
 
             // The rest of the game at 8×, frame by frame (breaks don't stop PlayThrough).
             page.SetSpeedCommand.Execute("8");

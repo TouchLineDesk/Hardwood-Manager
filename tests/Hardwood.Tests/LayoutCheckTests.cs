@@ -48,12 +48,14 @@ public class LayoutCheckTests
     private static IEnumerable<(string name, Action<MainViewModel> open)> Pages(MainViewModel vm, LiveGameViewModel? live = null, StudioShowViewModel? studio = null)
     {
         if (studio != null) yield return ("Studio show", v => { v.CurrentPage = studio; });
-        if (live != null) yield return ("Live game", v => { v.CurrentPage = live; live.Drawer = -1; live.Refresh(); live.ShowBreakCard(final: false); });
-        // M1 (run 148): the live page is the court; its panels are drawers over it.
-        if (live != null) yield return ("Live stats", v => { v.CurrentPage = live; live.HideBreakCommand.Execute(null); live.Drawer = 5; live.Refresh(); });
-        if (live != null) yield return ("Live box", v => { v.CurrentPage = live; live.Drawer = 0; live.Refresh(); });
-        if (live != null) yield return ("Live tactics", v => { v.CurrentPage = live; live.Drawer = 2; live.Refresh(); });
-        if (live != null) yield return ("Live flow", v => { v.CurrentPage = live; live.Drawer = 6; live.Refresh(); });
+        if (live != null) yield return ("Live game", v => { v.CurrentPage = live; live.Sheet = -1; live.Refresh(); live.ShowBreakCard(final: false); });
+        // Run 355: one right panel (four tabs), and sheets over the court.
+        if (live != null) yield return ("Live stats", v => { v.CurrentPage = live; live.HideBreakCommand.Execute(null); live.Sheet = -1; live.Open("stats"); live.Refresh(); });
+        if (live != null) yield return ("Live subs", v => { v.CurrentPage = live; live.Open("subs"); live.PickersOpen = true; live.Refresh(); });
+        if (live != null) yield return ("Live plays", v => { v.CurrentPage = live; live.Open("plays"); live.Refresh(); });
+        if (live != null) yield return ("Live box", v => { v.CurrentPage = live; live.Sheet = LiveGameViewModel.BoxSheet; live.Refresh(); });
+        if (live != null) yield return ("Live tactics", v => { v.CurrentPage = live; live.Sheet = -1; live.Open("calls"); live.Refresh(); });
+        if (live != null) yield return ("Live flow", v => { v.CurrentPage = live; live.Sheet = LiveGameViewModel.FlowSheet; live.Refresh(); });
         foreach (var nav in vm.Nav.ToList())
             // The page keeps its view between visits (run 72): each size checks the tiles here and the table below.
             yield return (nav.Name, v =>
@@ -445,16 +447,16 @@ public class LayoutCheckTests
                 {
                     // HW_LAYOUT_ONLY=Tactics,Squad checks just those pages (a quick local run; CI checks them all).
                     if (Environment.GetEnvironmentVariable("HW_LAYOUT_ONLY") is { Length: > 0 } only && !only.Split(',').Contains(name)) continue;
+                    vm.InLiveGame = name.StartsWith("Live ");   // run 355: as in play, the sidebar and the assistant fold for a live game
                     open(vm);
                     try { Settle(window); }
                     catch (InvalidOperationException e) { throw new InvalidOperationException($"{name} at {width}px {(guide ? "with" : "without")} the assistant, {scale:P0}: {e.Message}", e); }
-                    // Pages behind a tab: the live screen's Stats tab (match day part 2), History's records book (roadmap 4).
-                    if (name is "Live stats" or "Records book")
+                    // Pages behind a tab: History's records book (roadmap 4).
+                    if (name is "Records book")
                     {
                         var tabs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TabControl>()
-                            .First(t => name == "Live stats" ? Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<LiveGameView>(t) != null
-                                                             : Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<HistoryView>(t) != null);
-                        tabs.SelectedIndex = name == "Live stats" ? 2 : 1;
+                            .First(t => Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<HistoryView>(t) != null);
+                        tabs.SelectedIndex = 1;
                         Settle(window);
                     }
                     if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)

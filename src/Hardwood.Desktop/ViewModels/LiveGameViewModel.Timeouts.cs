@@ -31,7 +31,7 @@ public sealed partial class LiveGameViewModel
     private void RaiseTimeoutProps()
     {
         OnPropertyChanged(nameof(TimeoutButtonText)); OnPropertyChanged(nameof(CanCallTimeout));
-        OnPropertyChanged(nameof(TimeoutsLine));
+        OnPropertyChanged(nameof(TimeoutsLine)); OnPropertyChanged(nameof(TimeoutsText)); OnPropertyChanged(nameof(TimeoutPips));
     }
 
     /// <summary>The commentary for timeouts the engine took in the step just played ("TIMEOUT, DUKE: to stop a 9-0 run · 3 left").</summary>

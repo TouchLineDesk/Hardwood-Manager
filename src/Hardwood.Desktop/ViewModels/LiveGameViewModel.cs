@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 
 namespace Hardwood.Desktop.ViewModels;
 
@@ -111,12 +112,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     }
     [RelayCommand] private void ToggleBigCourt() => BigCourt = !BigCourt;
 
-    // Beside the court (run 83): the play by play or a compact live box score, one tab at a time.
-    [ObservableProperty] private bool _showBox;
-    public bool ShowLog => !ShowBox;
-    partial void OnShowBoxChanged(bool value) { OnPropertyChanged(nameof(ShowLog)); if (value) UpdateBox(); }
-    [RelayCommand] private void ToLog() => ShowBox = false;
-    [RelayCommand] private void ToBox() => ShowBox = true;
+    // Run 83: the compact live box score (since run 355 a sheet over the court).
     [ObservableProperty] private IReadOnlyList<LiveBoxRow> _awayBox = Array.Empty<LiveBoxRow>();
     [ObservableProperty] private IReadOnlyList<LiveBoxRow> _homeBox = Array.Empty<LiveBoxRow>();
     public string AwayBoxTitle => $"{Nick(AwayTeam)} (away)";
@@ -152,7 +148,6 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
-        OnPropertyChanged(nameof(ShowDrawerTabs));
         OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak));
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
@@ -185,13 +180,13 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public string DeskButtonTip => PostgameDesk ? "Back to the HSN postgame show: the final, the player of the game, how it was won and what it means"
         : "Back to the HSN desk: the half's story, the stat that decided it and the pick";
     public string CardTip => PostgameDesk ? "The final's numbers and highlights" : "The numbers and the assistant's halftime read";
-    [RelayCommand] private void ToDesk() { if (HalftimeReel != null) { Drawer = -1; DeskShown = true; ShowBreak = true; } }
-    [RelayCommand] private void ToCard() { Drawer = -1; DeskShown = false; ShowBreak = true; }
+    [RelayCommand] private void ToDesk() { if (HalftimeReel != null) { Sheet = -1; DeskShown = true; ShowBreak = true; } }
+    [RelayCommand] private void ToCard() { Sheet = -1; DeskShown = false; ShowBreak = true; }
     // The card of the current break or the final, put away with Hide / On the floor / Game flow, comes back with "Break card"
     // until play goes on (code review, run 86).
     private bool _breakCardUp;
     public bool CanReopenBreak => _breakCardUp && !ShowBreak;
-    [RelayCommand] private void ReopenBreak() { if (_breakCardUp) { Drawer = -1; ShowBreak = true; } }
+    [RelayCommand] private void ReopenBreak() { if (_breakCardUp) { Sheet = -1; ShowBreak = true; } }
     private void EndBreakCard() { if (_breakCardUp) _audio?.FadeBand(); _breakCardUp = false; ShowBreak = false; DeskShown = false; HalftimeReel = null; OnPropertyChanged(nameof(CanReopenBreak)); }
     public Avalonia.Media.Color HomeDot => Bright(Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor));
     public Avalonia.Media.Color AwayDot => Bright(Distinct(AwayTeam, Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor)));
@@ -506,7 +501,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         SyncRead();
         UpdateRead();
         _breakCardUp = true;
-        Drawer = -1;
+        Sheet = -1;
         ShowBreak = true;
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
     }
@@ -645,6 +640,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         string? breakText = _live.Complete ? (_live.Result.Overtimes == 0 ? "FINAL" : _live.Result.Overtimes == 1 ? "FINAL/OT" : $"FINAL/{_live.Result.Overtimes}OT")
             : BetweenPeriods ? ((_live.Period - 1) * 2 == _live.Result.Periods ? "HALFTIME" : "BREAK") : null;
         Clock = breakText ?? $"{_live.PeriodText}  {_live.ClockText}";
+        foreach (var n in PanelBugProps) OnPropertyChanged(n);
         foreach (var n in BugProps) OnPropertyChanged(n);   // M1: the score bar on every game reads these
         OnPropertyChanged(nameof(TimeoutButtonText)); OnPropertyChanged(nameof(CanCallTimeout));
         Shell.Guide.LiveTick();
@@ -704,6 +700,9 @@ public sealed partial class LiveGameViewModel : PageViewModel
             if (key != _lastRunKey) { _lastRunKey = key; Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {RunAlert}"); }
         }
         while (Log.Count > 300) Log.RemoveAt(Log.Count - 1);
+        UpdateMomentum();
+        UpdatePanel();
+        if (IsCalls && _lastShout == Shout.FeedStar) NotifyShoutLines();   // his shooting so far
     }
 
     // What the pickers last showed from the floor (or the five last applied): a picker that differs is the user's edit.
@@ -764,10 +763,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
         var ourBox = _live.Result.Home.Team == Us ? _live.Result.Home : _live.Result.Away;
         var out_ = five.Where(p => ourBox.LineFor(p!).FouledOut).ToList();
         if (out_.Count > 0) { Status = $"{string.Join(", ", out_.Select(p => p!.LastName))} fouled out: pick someone else."; return; }
-        _live.RequestLineup(Us, five!);
-        for (int i = 0; i < 5; i++) _lastSynced[i] = Lineup[i].Selected;
+        AskFor(five!);
         Status = Running ? "Lineup goes in at the next dead ball." : "Lineup set; it goes in at the next dead ball once you press Play.";
-        UpdateSubChip();
     }
 
     [RelayCommand]

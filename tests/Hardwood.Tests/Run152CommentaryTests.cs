@@ -102,7 +102,7 @@ public class Run152CommentaryTests
         Assert.Empty(calls.For(new[] { new PlayEvent(2, 90, PlayKind.Foul, false, a, h, ShotZone.Rim, false, 40, 50) }, hb, ab, 40, 50, "Home", "Away", 2, 5));
         Assert.Equal("an", GameCalls.Article(11)); Assert.Equal("a", GameCalls.Article(12)); Assert.Equal("an", GameCalls.Article(83));
         // The drawer and speed keys (code-behind, so a focused picker keeps its letters).
-        Assert.Equal("drawer:7", LiveGameView.KeyAction(Avalonia.Input.Key.O));
+        Assert.Equal("open:subs", LiveGameView.KeyAction(Avalonia.Input.Key.S));
         Assert.Equal("speed:8", LiveGameView.KeyAction(Avalonia.Input.Key.D4));
         Assert.Null(LiveGameView.KeyAction(Avalonia.Input.Key.Z));
         Assert.Equal("21st", GameCalls.Ordinal(21)); Assert.Equal("12th", GameCalls.Ordinal(12)); Assert.Equal("3rd", GameCalls.Ordinal(3));
@@ -196,15 +196,15 @@ public class Run152CommentaryTests
             Assert.True(ms.Count >= 250);
 
             // The On the floor drawer: the jumbotron's rows, momentum and both fives.
-            page.OpenDrawerCommand.Execute("7"); Settle();
-            Assert.True(view.FindControl<ScrollViewer>("FloorDrawer")!.IsEffectivelyVisible);
+            page.Open("subs"); Settle();
+            Assert.True(view.FindControl<ScrollViewer>("SubsPage")!.IsEffectivelyVisible);
             Assert.Equal(5, page.HomeFloor.Count);
             Assert.Equal(5, page.AwayFloor.Count);
             Assert.NotEmpty(page.JumboRows);
-            Assert.Equal("On the floor", page.DrawerTitle);
+            Assert.Equal(5, page.OurFive.Count); Assert.Equal(5, page.TheirFive.Count);   // run 355: the fives with their energy are in Subs
             Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString()));
             Shot("drawer-on-the-floor");
-            page.CloseDrawerCommand.Execute(null);
+            page.Open("calls");
 
             // The rest of the game at 2×, frame by frame, gathering what the bar says.
             page.SetSpeedCommand.Execute("2");
