@@ -137,7 +137,7 @@ public class Run79CollegeSummerTests
             Assert.Empty(page.Expiring);
 
             var view = window.GetVisualDescendants().OfType<OffseasonView>().First(v => v.DataContext == page && v.Bounds.Width > 0);
-            var tabs = view.GetVisualDescendants().OfType<TabItem>().Where(t => t.IsEffectivelyVisible).Select(t => t.Header as string).ToList();
+            var tabs = view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => (b.DataContext as SummerTab)?.Label).ToList();
             Assert.DoesNotContain("Contracts up", tabs);
             Assert.DoesNotContain("Free agents", tabs);
             Assert.Contains("Your roster", tabs);
@@ -159,12 +159,8 @@ public class Run79CollegeSummerTests
                 {
                     Assert.Contains("College programs don't pick", page.DraftText);
                     Assert.DoesNotContain("your board", page.DraftNote);
-                    Assert.DoesNotContain("Press Draft", page.DraftHint);
-                    if (page.DraftCards.Count > 1)
-                    {
-                        page.PickProspect(page.DraftCards[1]);
-                        Assert.Contains("on the pros' board", page.DraftHint);   // a press says something (bug finder)
-                    }
+                    Assert.All(page.DraftPool, r => Assert.False(r.CanMove));
+                    Assert.Equal("College programs don't pick.", page.DraftWhy);
                 }
             }
         }

@@ -1493,6 +1493,7 @@ public sealed partial class GameSession
         Phase = SessionPhase.Offseason;
         MarkFacilityDecider();
         Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments };
+        DraftBoard.Clear();   // run 365: a new class, a new board
         int firstNewStaff = League.NextStaffId;
         Offseason.Begin();
         SecondCareersSummer(Offseason.Season + 1, firstNewStaff); // W4 (run 243): retirees join the book; some new staff candidates are former players
@@ -1668,6 +1669,7 @@ public sealed partial class GameSession
         if (Offseason == null) return;
         LeaveLiveGame();   // K65 (run 354): a tournament game left unfinished gives the plan back
         Offseason.HumanTeamId ??= ControlledTeamId; // a restored summer (a save made mid-draft) didn't carry it
+        Offseason.BoardPick = ScoutsPick;
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
         // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
         if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }
@@ -1694,6 +1696,12 @@ public sealed partial class GameSession
                 else Post("You're on the clock", $"Pick {Offseason.NextPickIndex + 1} (round {Offseason.CurrentRound}). {Offseason.Prospects.Count} prospects remain.", "Draft");
                 break;
             case OffseasonPhase.Draft when Offseason.CollegeDraftOn:
+                // Run 365 (review): a new job taken mid-draft whose pick is still to come: the draft stops at it first.
+                if (Employed && Offseason.OnTheClock != HumanTeam && Offseason.PickOwners.Skip(Offseason.NextPickIndex).Contains(HumanTeam))
+                {
+                    Offseason.AutoDraftUntil(HumanTeam.Id);
+                    break;
+                }
                 Offseason.AdvanceToFreeAgency(); // your scouts make any pick you haven't
                 AnnounceDraft();
                 // Run 338: the real world's college draft (D40) took this path, which skipped K1's start-of-free-agency choice,

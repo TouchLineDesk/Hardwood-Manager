@@ -21,7 +21,9 @@ public sealed partial class TalkViewModel : ViewModelBase
     [ObservableProperty] private string _title = "Contract talks";
     [ObservableProperty] private string _askText = "Select a player to talk to.";
     [ObservableProperty] private decimal? _wage;
+    partial void OnWageChanged(decimal? value) => Draw();
     [ObservableProperty] private decimal? _years = 3;
+    partial void OnYearsChanged(decimal? value) => Draw();
     [ObservableProperty] private string _reply = "";
     [ObservableProperty] private bool _canTalk;
     /// <summary>H253 (run 260): a narrow side panel (Transactions at 1280 px and 130%) leaves out the player card, which the
@@ -51,7 +53,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         {
             // H1: the renewal flag used to survive a cleared panel, leaving a Release button that did nothing.
             CanTalk = false; IsRenewal = false; CanRelease = false;
-            AskText = "Select a player to talk to."; Title = "Contract talks"; return;
+            AskText = "Select a player to talk to."; Title = "Contract talks"; Draw(); return;
         }
         var s = Session;
         IsRenewal = s.MyExpiring.Contains(p);
@@ -61,21 +63,23 @@ public sealed partial class TalkViewModel : ViewModelBase
         var why = s.CannotTalk(p);
         CanTalk = why == null;
         var d = s.PeekDemand(p);
+        _askNow = d;
         _lead = why;
         _withContext = why == null;
         if (why == null) _lead = $"His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}."
             + (s.AskingFloorNote(p) is { } floor ? " " + floor : "")   // H61 (run 110): why a star asks more than your league pays
             + (s.ReleaseClauseNote(p) is { } clause ? " " + clause : "");   // K1 (run 111)
         RefreshBudget();
-        Wage = BoxWage(s, d.Wage);
+        Wage = BoxWage(d.Wage);
         Years = d.Years;
+        Draw();
     }
 
     /// <summary>His ask as the wage box shows it ($M, two places). H280 (the review of #337): a minimum ask that fills a short
     /// roster is rounded up, so a $168,000 minimum goes in as 0.17 and the deal still counts as the minimum (rounded to 0.17 or
     /// down to 0.07 it was refused by the owner or met with "Close, but not there yet").</summary>
-    private static decimal BoxWage(GameSession s, long wage) =>
-        SummerCards.FillsAtMinimum(s, wage) ? Math.Ceiling(wage / 10_000m) / 100m : Math.Round((decimal)(wage / 1e6), 2);
+    private static decimal BoxWage(long wage) =>
+        Math.Ceiling(wage / 10_000m) / 100m;   // run 365 (review): every ask, so the box never opens under it (Turkey's $144K minimum went in as 0.14 and was turned down)
 
     /// <summary>The panel's first sentence (his ask, why you can't talk, or the deal he signed) and whether the budget line follows.</summary>
     private string? _lead;
@@ -90,6 +94,7 @@ public sealed partial class TalkViewModel : ViewModelBase
     {
         if (Player is not { } p) return;
         AskText = (_lead ?? "") + (_withContext ? Context(p) : "");
+        Draw();
     }
 
     /// <summary>Money as the Offseason header writes it: whole millions from $10M up, one decimal below.</summary>
@@ -154,7 +159,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         {
             var d = Session.PeekDemand(p);
             Reply = $"Enter a wage and years first. His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}, so the boxes are back at his ask: press Make offer to offer that, or change it.";
-            if (Wage is not > 0) Wage = BoxWage(Session, d.Wage);
+            if (Wage is not > 0) Wage = BoxWage(d.Wage);
             if (Years is not >= 1) Years = d.Years;
             return;
         }
@@ -162,6 +167,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         _offers++;
         Reply = NumberedReply(_offers, r.Text, _lastReply);
         _lastReply = r.Text;
+        _askNow = r.Ask;
         Signed = r.Accepted;
         if (r.Accepted || r.WalkedAway) CanTalk = false;
         if (r.Accepted)
@@ -173,7 +179,7 @@ public sealed partial class TalkViewModel : ViewModelBase
             _lead = $"Signed · ${pay / 1e6:F2}M × {yrs} year{(yrs == 1 ? "" : "s")}.";
             _withContext = true;
         }
-        else if (!r.Accepted) { Wage = Math.Round((decimal)(r.Ask.Wage / 1e6), 2); }
+        else if (!r.Accepted) { Wage = BoxWage(r.Ask.Wage); }
         _shell.AfterTick();
         _after();
         RefreshBudget();
@@ -208,6 +214,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         CanTalk = false;
         CanRelease = false;
         ReleaseTip = $"{p.Name} has already been released";
+        _lead = $"{p.Name} is a free agent now."; _withContext = false;
         _shell.AfterTick();
         _after();
     }

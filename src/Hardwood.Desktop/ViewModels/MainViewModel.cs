@@ -673,7 +673,10 @@ public sealed partial class MainViewModel : ViewModelBase
             // H269 (run 263): a third-placed club is in the third-place tournament, not the playoffs.
             SessionPhase.Postseason when ThirdPlaceLine(s) is { } third => third,
             SessionPhase.Postseason => outText != null ? $"Playoffs · {outText}" : $"Playoffs · {s.Postseason?.Stage}",
-            SessionPhase.Offseason => $"Offseason · {s.Offseason?.Phase}",
+            SessionPhase.Offseason => "Summer" + s.Offseason?.Phase switch   // run 365: words, not the step's code name ("ReSigning")
+            {
+                OffseasonPhase.ReSigning when s.Employed && s.InNabl => " · contract decisions", OffseasonPhase.Draft => " · draft night", OffseasonPhase.FreeAgency => " · free agency", _ => "",
+            },
             _ => "",
         };
         ContinueText = s.Phase == SessionPhase.Offseason
@@ -681,8 +684,12 @@ public sealed partial class MainViewModel : ViewModelBase
             {
                 // H15b (run 93): out of work there's no draft or free agency of yours to continue to.
                 OffseasonPhase.ReSigning or OffseasonPhase.Draft when !s.Employed => "Continue the summer",
+                // H431 (run 365): nor has a club outside the NBA with no pick a draft to go to.
+                OffseasonPhase.ReSigning when !s.InCollege && !s.InNabl && !s.Offseason!.PickOwners.Contains(s.HumanTeam) => "Continue the summer",
                 OffseasonPhase.ReSigning => s.League.Finance.OpenMarket && s.Offseason?.CollegeDraftOn != true ? "Continue to free agency"
                     : s.InCollege ? "Continue to draft night" : "Continue to the draft",   // B3 (run 142): your seniors' draft night
+                OffseasonPhase.Draft when !s.InCollege && s.Offseason is { CollegeDraftOn: true } d && d.OnTheClock == s.HumanTeam => "Continue · scouts pick",   // run 365, as drawn
+                OffseasonPhase.Draft when s.Employed && !s.InCollege && s.Offseason is { CollegeDraftOn: true } q && q.PickOwners.Skip(q.NextPickIndex).Contains(s.HumanTeam) => "Continue to your pick",
                 OffseasonPhase.Draft => "Continue to free agency",
                 // N3a (run 326): with a national job in a tournament summer, the next step may be your nation's tournament.
                 OffseasonPhase.FreeAgency when s.NationalJobState.Code != null && TournamentSummer((s.NationalJobState.SummerHeldOn ?? s.Today).Year) => "Close the summer",

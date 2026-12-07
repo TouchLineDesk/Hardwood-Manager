@@ -74,14 +74,10 @@ public class Run262ContractsDoneTests
             vm.Navigate("Offseason"); Settle();
             var off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
             var view = window.GetVisualDescendants().OfType<OffseasonView>().Single(v => v.IsEffectivelyVisible);
-            TabItem TabNamed(string header) => view.GetVisualDescendants().OfType<TabItem>().Single(t => t.Header as string == header);
 
-            // The re-signing step: the greyed Free agents tab says why (ShowOnDisabled), and Contracts up is open.
+            // The re-signing step (run 365): Free agents is a preview, its offers greyed with the reason.
             Assert.False(off.ShowFreeAgency);
-            Assert.False(TabNamed("Free agents").IsEnabled);
-            Assert.StartsWith("Free agency opens after the contract decisions and the draft", ToolTip.GetTip(TabNamed("Free agents")) as string);
-            Assert.True(ToolTip.GetShowOnDisabled(TabNamed("Free agents")));
-            Assert.True(TabNamed("Contracts up").IsEnabled);
+            Assert.All(off.FreeAgentCards, c => Assert.Equal(GameSession.FreeAgencyShut, c.Shut));
             _out.WriteLine($"ReSigning: {off.Expiring.Count} up; done line \"{off.ContractsDoneText}\"");
             Assert.Equal(off.Expiring.Count == 0, off.HasContractsDone);
 
@@ -107,7 +103,6 @@ public class Run262ContractsDoneTests
             Assert.True(off.ShowTalkPanel);
 
             // H267: Contracts up is open (not greyed with no reason) and says what happened and what's next.
-            Assert.True(TabNamed("Contracts up").IsEnabled);
             off.Tab = OffseasonViewModel.ContractsTab; Settle();
             Assert.Equal(OffseasonViewModel.ContractsTab, off.Tab);
             _out.WriteLine(off.ContractsDoneText);
@@ -121,7 +116,7 @@ public class Run262ContractsDoneTests
             Assert.DoesNotContain(view.GetVisualDescendants().OfType<TalkView>(), t => t.IsEffectivelyVisible);
             Snap("run262-contracts-done-1480.png");
 
-            // The way on, pressed with the mouse in both views (review, PR #332: the empty cards and table drawn over the
+            // The way on, pressed with the mouse (review, PR #332: the empty cards and table drawn over the
             // panel took its clicks, and the table's opaque background hid the line).
             var go = Named<Button>("GoToFreeAgentsButton");
             void Press()
@@ -145,12 +140,6 @@ public class Run262ContractsDoneTests
             Press();
             Assert.Equal(OffseasonViewModel.FreeAgentsTab, off.Tab);
             Assert.True(off.ShowTalkPanel);
-            off.View = "Full table"; off.Tab = OffseasonViewModel.ContractsTab; Settle();
-            Assert.False(Named<DataGrid>("ExpiringGrid").IsEffectivelyVisible);
-            Assert.True(Named<Border>("ContractsDonePanel").IsEffectivelyVisible);
-            Press();
-            Assert.Equal(OffseasonViewModel.FreeAgentsTab, off.Tab);
-            off.View = "Cards"; Settle();
 
             // The season-start hold is named on the page (the roster cut short by hand: 8 left, as the Aces had).
             Assert.Equal(s.SeasonStartHold() is { } h0 ? "Start new season is held: " + h0 : "", off.SeasonHoldText);
@@ -166,6 +155,7 @@ public class Run262ContractsDoneTests
             // At 1280 px and 130% the done line and its button are on screen, uncut.
             window.Width = 1280; window.Height = 800; window.ApplyScale(1.3);
             off.Tab = OffseasonViewModel.ContractsTab; Settle();
+            go.BringIntoView(); Settle();   // run 365: the path and the tiles come first on a short window
             var panel = Named<Border>("ContractsDonePanel");
             var at = Avalonia.VisualExtensions.TranslatePoint(go, new Avalonia.Point(0, 0), window);
             Assert.NotNull(at);

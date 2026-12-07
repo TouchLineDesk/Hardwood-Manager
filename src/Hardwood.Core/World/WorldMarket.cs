@@ -5,8 +5,9 @@ using Hardwood.Core.Season;
 namespace Hardwood.Core.World;
 
 /// <summary>What it would take to buy a player out of his overseas contract.</summary>
-/// <remarks><see cref="Short"/> is the table's one- or two-word answer (H125/H126, run 261); <see cref="Note"/> is the full reason.</remarks>
-public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note, string Short = "");
+/// <remarks><see cref="Short"/> is the table's one- or two-word answer (H125/H126, run 261); <see cref="Note"/> is the full reason.
+/// <see cref="HePays"/> is the player's side alone (run 365): whether he'd pay his share, whatever else stands in the way.</remarks>
+public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note, string Short = "", bool HePays = true);
 
 /// <summary>
 /// Player movement between the NABL and the rest of the world, during the NABL offseason only (decision #54).
@@ -54,13 +55,13 @@ public static class WorldMarket
         long buyout = p.Contract?.Buyout ?? 0;
         long teamPays = Math.Min(buyout, Allowance(fin));
         long playerPays = buyout - teamPays;
+        bool hePays = playerPays <= 0 || playerPays <= nablSalary * PlayerShareLimit && nablSalary >= (p.Contract?.Salary ?? 0) * 1.5;
         if (ClubOf(world, p) == null) return new(false, 0, 0, 0, nablSalary, "He isn't under contract overseas.", "Not abroad");
-        if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held");
-        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, "You can't fit his salary (no cap room, exception or minimum deal).", "No cap room");
-        if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full");
-        long overseasSalary = p.Contract?.Salary ?? 0;
-        if (playerPays > 0 && (playerPays > nablSalary * PlayerShareLimit || nablSalary < overseasSalary * 1.5))
-            return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.", "Won't pay");
+        if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held", hePays);
+        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, fin.OpenMarket ? $"His {Budgets.Money(nablSalary)} a year doesn't fit your wage budget." : "You can't fit his salary (no cap room, exception or minimum deal).", fin.OpenMarket ? "No wage room" : "No cap room", hePays);
+        if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full", hePays);
+        if (!hePays)
+            return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.", "Won't pay", false);
         return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
     }
 

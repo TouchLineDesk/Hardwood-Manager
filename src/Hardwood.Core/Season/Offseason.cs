@@ -471,7 +471,15 @@ public sealed class Offseason
     }
 
     public double AiBoardScore(Team team, Player prospect) =>
-        ContractMarket.Value(prospect, Date) + PositionNeed(team, prospect) * 4;
+        ContractMarket.Value(prospect, Date) + PositionNeed(team, prospect) * NeedWeight;
+    internal const double NeedWeight = 4, PickNoise = 6;
+    internal static int NeedFor(int count) => count <= 1 ? 2 : count == 2 ? 1 : 0;
+
+    /// <summary>Run 365: everyone in this summer's draft, taken or not.</summary>
+    public IEnumerable<Player> Pool() => Prospects.Concat(Report.Draft.Select(d => d.Player)).DistinctBy(p => p.Id);
+
+    /// <summary>Run 365: the player a club's own board takes when its pick is made for it (the human's; null for the computer clubs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<Team, Player?>? BoardPick { get; set; }
 
     /// <summary>Make the current pick for the team on the clock.</summary>
     public DraftPick MakePick(Player prospect)
@@ -531,8 +539,9 @@ public sealed class Offseason
     public DraftPick AutoPick()
     {
         var team = OnTheClock ?? throw new InvalidOperationException("Draft complete");
-        var best = Prospects.OrderByDescending(p => AiBoardScore(team, p) + _rng.NextGaussian(0, 6)).First();
-        return MakePick(best);
+        var best = Prospects.OrderByDescending(p => AiBoardScore(team, p) + _rng.NextGaussian(0, PickNoise)).First();
+        // Run 365: your scouts take the top of your board, as the Draft page says (the draws above are made either way).
+        return MakePick(BoardPick?.Invoke(team) is { } mine && Prospects.Contains(mine) ? mine : best);
     }
 
     /// <summary>Run AI picks until the given team is on the clock (or the draft ends). Null = run everything.</summary>
@@ -1074,7 +1083,6 @@ public sealed class Offseason
 
     private static int PositionNeed(Team team, Player p)
     {
-        int count = team.Roster.Count(x => x.PrimaryPosition == p.PrimaryPosition);
-        return count <= 1 ? 2 : count == 2 ? 1 : 0;
+        return NeedFor(team.Roster.Count(x => x.PrimaryPosition == p.PrimaryPosition));
     }
 }

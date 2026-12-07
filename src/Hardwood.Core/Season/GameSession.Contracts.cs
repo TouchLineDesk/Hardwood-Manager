@@ -324,6 +324,11 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>Run 365: the NBA's summer before free agency (the contract decisions and, since this run, the draft too: on the
+    /// clock you could sign free agents from Transactions before any other club).</summary>
+    public bool FreeAgencyToCome => InNabl && Phase == SessionPhase.Offseason && Offseason?.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft;
+    public const string FreeAgencyShut = "Free agency opens after your contract decisions and the draft.";
+
     /// <summary>Why you can't talk to this player right now, or null if you can.</summary>
     public string? CannotTalk(Player p) => CannotTalk(p, ignoreRoster: false);
 
@@ -347,8 +352,7 @@ public sealed partial class GameSession
         // for the NBA).
         if (AimsHigher(p) is { } higher) return higher;
         if (WaitsForTopOffers(p) is { } waits) return waits;
-        if (Phase == SessionPhase.Offseason && Offseason?.Phase == OffseasonPhase.ReSigning && InNabl)
-            return "Free agency opens after the re-signing period. Continue to free agency first.";
+        if (FreeAgencyToCome) return FreeAgencyShut;
         if (!ignoreRoster && RosterFullReason is { } full) return full;
         return null;
     }
@@ -512,7 +516,7 @@ public sealed partial class GameSession
 
     /// <summary>Run 341's review: an NBA renewal is also bound by the summer's own rule (<see cref="Offseason.CanAfford"/>),
     /// which <see cref="Offseason.ReSign"/> applies; an offer it would refuse must not read as accepted.</summary>
-    private bool RenewalUnaffordable(Player p, long wage) =>
+    public bool RenewalUnaffordable(Player p, long wage) =>
         InNabl && MyExpiring.Contains(p) && Offseason is { } o && !o.CanAfford(HumanTeam, wage, p);
 
     /// <summary>H323: re-sign him on exactly what he asks (wage and years): an offer at his opening ask, which he accepts.</summary>

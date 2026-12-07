@@ -33,7 +33,16 @@ public sealed partial class ExpiringRow : ObservableObject
     public string FitTip { get; init; } = "";
     /// <summary>H111 (run 117): the fit chip shows only when the cards differ (every card read "Fits on its own").</summary>
     [ObservableProperty] private bool _showFit = true;
-    public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, 1);
+    // Run 365: the row as drawn.
+    public string Sub { get; init; } = "";
+    public string Staff { get; init; } = "";
+    /// <summary>"Let go" was pressed: the row asks first (it can't be undone).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NotAsking))] private bool _asking;
+    public bool NotAsking => !Asking;
+    public Avalonia.Media.IBrush ChipBg => Fits == "Fits on its own" ? Drawn.GreenBg : Fits == "Owner stretches" ? Drawn.AmberBg : RedBg;
+    public Avalonia.Media.IBrush ChipFg => Fits == "Fits on its own" ? Drawn.Green : Fits == "Owner stretches" ? Drawn.Amber : Drawn.Red;
+    public string Chip => Fits switch { "Fits on its own" => "Fits", "Owner stretches" => "Owner stretch", _ => Fits };
+    internal static readonly Avalonia.Media.IBrush RedBg = Drawn.B("#3A2020");
 }
 
 public sealed partial class ProspectRow : ObservableObject
@@ -41,11 +50,32 @@ public sealed partial class ProspectRow : ObservableObject
     public required Player Player { get; init; }
     public int Rank { get; init; }
     [ObservableProperty] private bool _picked;
-    /// <summary>Run 67: the draft board's card.</summary>
-    public string CardLine => $"{Pos} · {Age} · {Height}";
-    public string RankText => $"#{Rank}";
-    public IReadOnlyList<SkillBar> Bars => SummerCards.Bars(Player, Knowledge);
-    public string PaTip => "Current ability / potential as your scouts see him, each in the colour of its tier";
+    // Run 365: the board's row and the scouting report as drawn.
+    public string School { get; init; } = "";
+    /// <summary>His pick, once he's been taken.</summary>
+    public DraftPick? Taken { get; init; }
+    public bool Mine { get; init; }
+    /// <summary>The player Continue drafts for you.</summary>
+    public bool Top { get; init; }
+    public string Tag { get; init; } = "";
+    public Avalonia.Media.IBrush TagBg => Mine ? Drawn.GreenBg : Taken != null ? Drawn.Track : ClockBlue;
+    public Avalonia.Media.IBrush TagFg => Mine ? Drawn.Green : Taken != null ? Drawn.Muted : Drawn.Blue;
+    private static readonly Avalonia.Media.IBrush ClockBlue = Drawn.B("#14243F"), PickedBg = Drawn.B("#222A38"), TopBg = Drawn.B("#1F1C14");
+    public string Fit { get; init; } = "";
+    public Avalonia.Media.IBrush FitFg { get; init; } = Drawn.Muted;
+    public bool Gone => Taken != null && !Mine;
+    public double Fade => Gone ? 0.5 : 1;
+    public bool CanMove { get; init; }
+    public Avalonia.Media.IBrush RankFg => Top ? Drawn.Gold : Gone ? Drawn.Muted : Drawn.Grey;
+    public Avalonia.Media.IBrush RowBg => Picked ? PickedBg : Top ? TopBg : Avalonia.Media.Brushes.Transparent;
+    public Avalonia.Media.IBrush RowEdge => Picked ? Drawn.Gold : Avalonia.Media.Brushes.Transparent;
+    partial void OnPickedChanged(bool value) { OnPropertyChanged(nameof(RowBg)); OnPropertyChanged(nameof(RowEdge)); }
+    public string ReportSub => $"{Pos} · {Height} · {Age} · {School}";
+    public string RangeHead => Taken != null ? "WENT" : "SCOUTS' RANGE";
+    public string RangeText { get; init; } = "";
+    public string Story { get; init; } = "";
+    public bool HasStory => Story.Length > 0;
+    public IReadOnlyList<ReportLine> Lines { get; init; } = Array.Empty<ReportLine>();
     public string Name => Player.Name;
     public string Pos => PosText.Of(Player);
     public int Age { get; init; }
@@ -57,27 +87,11 @@ public sealed partial class ProspectRow : ObservableObject
     /// <summary>CP3 (run 132, H119's college half): in a college career the graduates' ability is a scouting range (potential is exact since run 289).</summary>
     public string? PaText { get; init; }
     public string PA => PaText ?? Scouting.Potential(Player, Knowledge).ToString();
-    public string Sho => Scouting.GroupAverage(Player, AttrGroup.Shooting, Knowledge);
-    public string Ply => Scouting.GroupAverage(Player, AttrGroup.Playmaking, Knowledge);
-    public string Def => Scouting.GroupAverage(Player, AttrGroup.Defense, Knowledge);
-    public string Phy => Scouting.GroupAverage(Player, AttrGroup.Physical, Knowledge);
-    public string Need { get; init; } = "";
     /// <summary>H18 (run 100): the side panel's scouting card on the Draft tab.</summary>
     public int Of { get; init; }
     public string BoardLine => $"No. {Rank} of {Of} on your scouts' board · {Pos} · age {Age} · {Height}";
     public string ScoutLine => Knowledge >= 0.999 ? "Your scouts know him well: these are his true ratings."
         : $"Your scouts' read ({Knowledge * 100:0}% known): ratings are ranges until they see more of him.";
-}
-
-public sealed class PickRow
-{
-    public required DraftPick Pick { get; init; }
-    public string Where => $"R{Pick.Round} #{Pick.Pick}";
-    public string Team => Pick.Team.Abbreviation + (Pick.OriginalTeam != null && Pick.OriginalTeam != Pick.Team ? $" (via {Pick.OriginalTeam.Abbreviation})" : "");
-    public string Player => Pick.Player.Name;
-    public string Pos => PosText.Of(Pick.Player);
-    public string Ability => $"{Pick.Player.CurrentAbility}/{Pick.Player.PotentialAbility}";
-    public bool Ours { get; init; }
 }
 
 /// <summary>A player under contract overseas whom an NABL team could buy out (decision #53).</summary>
@@ -111,21 +125,20 @@ public sealed class OverseasRow
     public string YouPay => Money(Deal.TeamPays);
     public string HePays => Money(Deal.PlayerPays);
     public string NablSalary => $"{Money(Deal.NablSalary)} a year";
-    public string CardLine => $"{Pos} · {Age} · CA {CA} · PA {PA}";
+    // Run 365: the card as drawn.
+    public string Sub => $"{Pos} · {Age} · {Club} ({League}) · {Salary}";
+    public Hardwood.Core.Model.Team? Team { get; init; }
+    /// <summary>Why his card's button is greyed, or null.</summary>
+    public string? Blocked { get; init; }
+    public bool CanPress => Blocked == null;
+    /// <summary>The player's side of it: he'd pay his share.</summary>
+    public bool WouldPay => Deal.HePays;
+    public string Will => !WouldPay ? $"He won't pay {HePays} himself." : Deal.PlayerPays > 0 ? $"He'd pay his {HePays}." : "You cover it all.";
+    public Avalonia.Media.IBrush WillFg => WouldPay ? Drawn.Green : Drawn.Red;
+    public IReadOnlyList<Hardwood.Desktop.Controls.BarPart> Parts => new Hardwood.Desktop.Controls.BarPart[] { new(Deal.TeamPays, Avalonia.Media.Color.Parse("#C9A24A")), new(Deal.PlayerPays, Avalonia.Media.Color.Parse("#6B7383")) };
+    public double Whole => Math.Max(1, Deal.Buyout);
+    public string Button => $"Buy him out (you pay {YouPay})";
     internal static string Money(long v) => Hardwood.Core.Season.Budgets.Money(v);
-}
-
-/// <summary>A draft pick this team holds the rights to: this year's picks (which can be stashed) and players stashed abroad.</summary>
-public sealed class RightsRow
-{
-    public required Player Player { get; init; }
-    public string Name => Player.Name;
-    public string Pos => PosText.Of(Player);
-    public int Age { get; init; }
-    public string Ability => $"{Player.CurrentAbility}/{Player.PotentialAbility}";
-    public string Where { get; init; } = "";
-    public string Next { get; init; } = "";
-    public bool Abroad { get; init; }
 }
 
 /// <summary>
@@ -142,10 +155,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [ObservableProperty] private string _instructions = "";
     [ObservableProperty] private bool _inOffseason;
     [ObservableProperty] private bool _showContracts;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FreeAgentsTabTip))] private bool _showFreeAgency;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowBuyoutPanel), nameof(ShowTalkPanel))] private bool _showBuyouts;
+    [ObservableProperty] private bool _showFreeAgency;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalkPanel))] private bool _showBuyouts;
     /// <summary>Danny's college draft (D40, real careers): the pool and the order, from the lottery until free agency.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel))] private bool _showDraft;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalkPanel))] private bool _showDraft;
     [ObservableProperty] private bool _onTheClock;
     [ObservableProperty] private string _draftText = "";
     public ObservableCollection<ProspectRow> DraftPool { get; } = new();
@@ -159,7 +172,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public bool HasRelegationText => RelegationText.Length > 0;
     /// <summary>H112: the relegation cut in full, behind the banner's "How it works".</summary>
     [ObservableProperty] private string _relegationDetail = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private int _tab;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalkPanel))] private int _tab;
     /// <summary>The Contracts up tab's index in the summer's tabs.</summary>
     public const int ContractsTab = 0;
     /// <summary>The Free agents tab's index in the summer's tabs.</summary>
@@ -169,22 +182,16 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [ObservableProperty] private bool _contractsTabOpen;
     /// <summary>H267: what an empty Contracts up says: the decisions made this summer and where to go next (empty while
     /// contracts are still up, or outside a pro summer).</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasContractsDone), nameof(ShowTalkPanel), nameof(ShowExpiringCards), nameof(ShowExpiringTable))] private string _contractsDoneText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasContractsDone), nameof(ShowTalkPanel))] private string _contractsDoneText = "";
     public bool HasContractsDone => ContractsDoneText.Length > 0;
-    /// <summary>The empty cards and table step aside for the done line (review, PR #332: drawn over it, they took its clicks).</summary>
-    public bool ShowExpiringCards => ShowCards && !HasContractsDone;
-    public bool ShowExpiringTable => ShowTable && !HasContractsDone;
     /// <summary>H267: the way on from an empty Contracts up, while free agency is open.</summary>
     [RelayCommand] private void GoToFreeAgents() { if (ShowFreeAgency) Tab = FreeAgentsTab; }
-    /// <summary>Why the Free agents tab is greyed (the NBA's re-signing step and draft come first).</summary>
-    public string FreeAgentsTabTip => ShowFreeAgency ? "Players without a contract: make them offers"
-        : "Free agency opens after the contract decisions and the draft: press Continue to move the summer on.";
     /// <summary>H267's review: "Start new season" is the shell's primary button even while it's held for a short roster; the
     /// page says why beside the boards, not only in the inbox after the press (empty when nothing holds it).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSeasonHold))] private string _seasonHoldText = "";
     public bool HasSeasonHold => SeasonHoldText.Length > 0;
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowProspectPanel), nameof(ShowTalkPanel), nameof(ShowBuyoutPanel))] private bool _collegeSummer;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowTalkPanel))] private bool _collegeSummer;
     public bool ShowTalk => !CollegeSummer;
     /// <summary>The Draft tab's index in the summer's tabs.</summary>
     public const int DraftTab = 4;
@@ -201,12 +208,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public bool HasRosterFullNote => RosterFullNote.Length > 0;
     /// <summary>H263: the way out of a full roster: the Your roster tab, where Release is.</summary>
     [RelayCommand] private void GoToRoster() => Tab = RosterTab;
-    /// <summary>H18 (run 100): on the Draft tab the side panel is the picked graduate's scouting card, not the last
-    /// contract talk ("Sign Luka Garza" while you were on the clock).</summary>
-    public bool ShowProspectPanel => ShowTalk && ShowDraft && Tab == DraftTab;
     /// <summary>H267 (run 262): an empty Contracts up has nobody to talk to, so the side panel (a free agent's talks from the
     /// other tab, "Sign Pau Munoz") steps aside for the page's "all decisions made" line.</summary>
-    public bool ShowTalkPanel => ShowTalk && !ShowProspectPanel && !ShowBuyoutPanel && Tab != DraftNightTab
+    public bool ShowTalkPanel => ShowTalk && ShowDealLists && Session.Employed && !(IsFreeAgents && Session.FreeAgencyToCome)
                                  && !(Tab == ContractsTab && HasContractsDone);
     /// <summary>The side panel a college coach sees in place of contract talks.</summary>
     [ObservableProperty] private string _collegeSummerText = "";
@@ -226,17 +230,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>The talks panel on the right.</summary>
     public TalkViewModel Talk { get; }
 
-    // Run 67 (review #13 rank 6, Danny's #464): the boards open on player cards; the full tables are one click away.
-    public string[] Views { get; } = { "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable), nameof(ShowExpiringCards), nameof(ShowExpiringTable))] private string _view = "Cards";
-    public bool ShowCards => View == "Cards";
-    public bool ShowTable => !ShowCards;
     public ObservableCollection<FreeAgentRow> FreeAgentCards { get; } = new();
-    public ObservableCollection<ProspectRow> DraftCards { get; } = new();
     [ObservableProperty] private string _freeAgentNote = "";
     [ObservableProperty] private string _draftNote = "";
-    /// <summary>What the picked graduate means for you: press Draft now, or he's on your board until your turn.</summary>
-    [ObservableProperty] private string _draftHint = "";
     [ObservableProperty] private string _draftButton = "Draft selected";
 
     partial void OnSelectedExpiringChanged(ExpiringRow? oldValue, ExpiringRow? newValue)
@@ -252,6 +248,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>Light the card of the man in talks, on both boards (abroad, Contracts up and Free agents are open at once).</summary>
     private void MarkTalk()
     {
+        if (Talk.Player is { } now) { if (Talk.IsRenewal) _lastRenewal = now; else _lastFree = now; }
         foreach (var r in Expiring) r.Picked = r.Player == Talk.Player;
         foreach (var r in FreeAgents) r.Picked = r.Player == Talk.Player;
         // H280 (run 267): cards from past the table's 250 (the minimum askers a short roster can sign) are their own rows.
@@ -266,7 +263,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     {
         if (newValue != null) _boardPick = newValue.Player;
         foreach (var r in DraftPool) r.Picked = newValue != null && r.Player == newValue.Player;
-        UpdateDraftHint();
+        UpdateDraftButton();
+        DrawClock();
     }
 
     /// <summary>A card press (run 67).</summary>
@@ -282,23 +280,11 @@ public sealed partial class OffseasonViewModel : PageViewModel
     }
     public void PickProspect(ProspectRow row) => SelectedProspect = row;
 
-    private void UpdateDraftHint()
+    private void UpdateDraftButton()
     {
         var p = SelectedProspect?.Player;
         var o = Session.Offseason;
-        DraftButton = DraftButtonText(p?.Name, OnTheClock, CollegeSummer, o == null ? null : MyPicksLeft(o));
-        if (p == null || o == null || !ShowDraft) { DraftHint = ""; return; }
-        if (CollegeSummer)
-        {
-            // A program doesn't pick; a press still says who he is on the pros' board (the bug finder's "no feedback").
-            var row = DraftPool.FirstOrDefault(r => r.Player == p);
-            DraftHint = row == null ? "" : $"{p.Name}: No. {row.Rank} of {DraftPool.Count} on the pros' board ({row.Pos}, potential {row.PA}).";
-            return;
-        }
-        var mine = MyPicksLeft(o);
-        DraftHint = OnTheClock ? $"Press Draft to take {p.Name} with pick {o.NextPickIndex + 1}."
-            : mine.Count > 0 ? $"{p.Name} is top of your board. You pick #{mine[0]}; if he's still there, take him then."
-            : $"You have no pick left this year, so {p.Name} will go to another club.";
+        DraftButton = SelectedProspect is { Mine: true, Taken: { } won } ? $"✓ Drafted at #{won.Pick}" : DraftButtonText(p == null || o == null ? null : $"{p.LastName} at #{o.NextPickIndex + 1}", OnTheClock, CollegeSummer, o == null ? null : MyPicksLeft(o));
     }
 
     /// <summary>Your picks still to come this draft (1-based).</summary>
@@ -324,11 +310,14 @@ public sealed partial class OffseasonViewModel : PageViewModel
         var s = Session; var o = s.Offseason;
         InOffseason = s.Phase == SessionPhase.Offseason && o != null;
         Expiring.Clear(); FreeAgents.Clear(); Roster.Clear(); Overseas.Clear(); DraftPool.Clear(); DraftSlots.Clear();
-        FreeAgentCards.Clear(); DraftCards.Clear(); FreeAgentNote = DraftNote = DraftHint = RosterFullNote = "";
+        FreeAgentCards.Clear(); FreeAgentNote = DraftNote = RosterFullNote = "";
         // B3 (run 142): a college coach's draft is over in one press, so his Draft tabs stay open through free agency to
         // watch it (draft night) and see where his graduates went.
         ShowDraft = InOffseason && o!.CollegeDraftOn && (o.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft
-            || (s.Employed && s.InCollege && o.Phase == OffseasonPhase.FreeAgency && o.Report.Draft.Count > 0));
+            // Run 365: a pro club's Draft tab stays too, with who went where and what its scouts did.
+            || (s.Employed && o.Phase == OffseasonPhase.FreeAgency && o.Report.Draft.Count > 0))
+            // H431 (run 365): a club outside the NBA with no pick has no draft in its summer.
+            && (!s.Employed || s.InCollege || s.InNabl || o!.PickOwners.Contains(s.HumanTeam));
         ShowDraftNight = false;
         OnTheClock = false; DraftText = "";
         CollegeSummer = false; CollegeSummerText = "";
@@ -345,15 +334,18 @@ public sealed partial class OffseasonViewModel : PageViewModel
             ContractsDoneText = SeasonHoldText = "";
             CapText = ""; RelegationText = ""; RelegationDetail = "";
             if (Tab == DraftNightTab) { StopNightAutorun(); Tab = 3; }   // review (run 142): no hidden draft night
+            DrawSummer();
             return;
         }
         var team = s.HumanTeam; var fin = s.League.Finance;
-        if (s.InCollege) { RelegationText = ""; RelegationDetail = ""; RefreshCollegeSummer(s, o!, team); return; }
+        // Run 365: a new step of the summer starts clean: no old answer, and on the clock the report opens on the top of your board.
+        if (_talkPhase != null && _talkPhase != o!.Phase) { Status = ""; if (_boardPick != null && !o.Prospects.Contains(_boardPick) && o.Phase == OffseasonPhase.Draft) _boardPick = s.InCollege ? null : s.TopOfMyBoard(); }
+        if (s.InCollege) { RelegationText = ""; RelegationDetail = ""; RefreshCollegeSummer(s, o!, team); DrawSummer(); return; }
         bool renewing = s.InNabl ? o!.Phase == OffseasonPhase.ReSigning : true;
-        bool freeAgency = s.Abroad || o!.Phase == OffseasonPhase.FreeAgency;
+        bool freeAgency = (s.Abroad && !SummerClosed) || o!.Phase == OffseasonPhase.FreeAgency;
         ShowContracts = s.MyExpiring.Count > 0 || (s.InNabl && renewing);
         ShowFreeAgency = freeAgency;
-        ShowBuyouts = s.InNabl && freeAgency;
+        ShowBuyouts = s.InNabl && !SummerClosed;   // run 365: seen all summer; the buttons open with free agency
         ContractsTabOpen = true;
         SeasonHoldText = s.SeasonStartHold() is { } hold ? "Start new season is held: " + hold : "";
         long committed = s.MyCommittedWages, budget = s.MySummerBudget;
@@ -373,7 +365,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
         }
         else { RelegationText = ""; RelegationDetail = ""; }
         Headline = $"Summer {o!.Season + 1} · {team.FullName}";
-        Instructions = o.Phase == OffseasonPhase.Draft && o.CollegeDraftOn
+        Instructions = SummerClosed ? "The clubs' summer business is done. Continue plays your nation's tournament; the new season follows."
+            : o.Phase == OffseasonPhase.Draft && o.CollegeDraftOn
             ? "The college draft: one round, in the lottery's order. When you're on the clock, pick a graduate on the Draft tab; press Continue and your scouts pick for you. Free agency opens when the draft ends."
             // H95 (run 109): by phase, not by league: a club outside the NBA (a lower tier or abroad) renews and signs free agents at
             // once, so while its contracts are up in the re-signing step it reads both, the contract decisions first.
@@ -382,7 +375,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // H232 (run 232): outside the NBA with no deal up, the re-signing step read only "Free agency: make offers…" under a
             // "Continue to the draft" button. Free agency is open at once there (H95), so it says so and what Continue does.
             : !s.InNabl && o.Phase == OffseasonPhase.ReSigning
-                ? "No contract decisions are left this summer. Free agency is already open in your league: make offers to free agents, including this year's college graduates (age 22); the owner won't let you go over the wage budget. Continue moves the summer on to the draft."
+                ? "No contract decisions are left this summer. Free agency is already open in your league: make offers to free agents, including this year's college graduates (age 22); the owner won't let you go over the wage budget. Continue moves the summer on."
             : (s.InNabl && renewing
                 ? "Contract decisions: talk to each player whose deal is up (offer a wage and years; he accepts, counters or walks), or release him. Then continue to free agency."
                 : "Free agency: make offers to free agents, including this year's college graduates (age 22). Players ask more to join a weaker team, and the owner won't let you go over the wage budget.")
@@ -395,8 +388,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // H40 (run 79): each ask is checked on its own against the room left, so say so: five asks can each fit and not all together.
             // H122 (run 122): the owner stretches the budget for your own young star; the card says so.
             long stretch = s.MyStretchFor(p);
-            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.MyCommittedWages + d.Wage <= s.MySummerBudget ? "Fits on its own"
-                     : stretch > 0 && s.CanKeep(p, d.Wage) ? "Owner stretches" : "Over budget";
+            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.CannotTalk(p) != null ? "Talks over" : s.ReSignAtAskBlocked(p) != null ? "Over budget"   // run 365 (review): the owner's own rule, as the offer is judged
+                     : stretch > 0 && d.Wage > s.MyWageRoom && !SummerCards.FillsAtMinimum(s, d.Wage) ? "Owner stretches" : "Fits on its own";
             Expiring.Add(new ExpiringRow
             {
                 Player = p, Age = p.Age(s.Today), Team = team,   // H38: today's age, as on every other page
@@ -407,11 +400,12 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 FitTip = fits switch
                 {
                     "Won't stay" => $"{p.Name} is too unhappy here to sign a new deal",
+                    "Talks over" => s.CannotTalk(p) ?? "",
                     "Owner stretches" => s.KeepsByMeans
                         // D81 (run 159): no salary cap in the NBA; the club keeps its own players up to what its finances carry.
                         ? $"His ask is over your wage budget, but there's no salary cap in the NBA: the owner will go up to {M(stretch)} over the budget to keep your own players, as far as the club's revenue and savings carry, and raises the budget to cover it."
                         : $"His ask is over your wage budget, but he's your own young star (CA {ContractRules.YoungStarAbility}+, under {ContractRules.YoungStarMaxAge + 1}): the owner will go up to {M(stretch)} over the budget to keep him, and raises the budget to cover it.",
-                    "Fits on its own" => $"His ask fits your wage budget with the deals you have now ({M(Math.Max(0, s.MySummerBudget - s.MyCommittedWages))} to spend). Each card is checked on its own: keeping several takes the room of all of them.",
+                    "Fits on its own" => $"His ask fits your wage budget with the deals you have now ({M(Math.Max(0, s.MyWageRoom))} of wage room). Each card is checked on its own: keeping several takes the room of all of them.",
                     _ => stretch > 0
                         ? s.KeepsByMeans
                             ? $"His ask is more than the club's finances can carry, even with the {M(stretch)} past the budget the owner allows to keep your own players"
@@ -419,6 +413,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                         : "His ask would take you over the wage budget; the owner won't allow it",
                 },
                 Picked = Talk.Player == p,
+                Sub = $"{PosText.Of(p)} · {p.Age(s.Today)} · {StaffAdvice(s, p).Role}", Staff = StaffAdvice(s, p).Text,
             });
         }
         // Review (PR #332): only the NBA's renewals are in the summer's report; elsewhere the line has no counts.
@@ -428,13 +423,14 @@ public sealed partial class OffseasonViewModel : PageViewModel
         {
             foreach (var x in Expiring) x.ShowFit = false;
             // Review of #181: the hidden chips carried H40's caveat, so the page says it once, with the sum.
-            long room = Math.Max(0, s.MySummerBudget - s.MyCommittedWages);
+            long room = Math.Max(0, s.MyWageRoom);
             long all = s.MyExpiring.Where(p => !Offseason.WontReSign(p)).Sum(p => s.PeekDemand(p).Wage);
             Instructions += all <= room
                 ? $" Every ask fits your wage room ({M(room)}), all of them together too ({M(all)})."
                 : $" Each ask fits your wage room ({M(room)}) on its own, but keeping them all would take {M(all)}.";
         }
-        if (freeAgency)
+        // Run 365: before the NBA's free agency the list is a preview: shortlist now, offers later.
+        if (!SummerClosed)
         {
             long room = s.MyWageRoom;
             foreach (var p in s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(250))
@@ -452,24 +448,31 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 .Select(p => { var r = SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room); r.Picked = Talk.Player == p; return r; });
             foreach (var r in SummerCards.WithinReach(FreeAgents.Concat(beyond))) FreeAgentCards.Add(r);
             string cardsNote = SummerCards.CardsNote(FreeAgentCards, s.League.FreeAgents.Count, room, s.MyRosterShort);
-            RosterFullNote = s.RosterFullReason ?? "";   // H263 (run 259)
+            RosterFullNote = freeAgency ? s.RosterFullReason ?? "" : "";   // H263 (run 259)
             // Bid from the table on someone further down: his card is added after the best, not ahead of them (H18, run 100:
             // a CA 118 player you'd talked to sat first, before the 149s), and the note says why he's there.
             FreeAgentRow? extra = null;
             if (Talk.Player is { } tp && !FreeAgentCards.Any(r => r.Player == tp) && FreeAgents.FirstOrDefault(r => r.Player == tp) is { } further)
                 FreeAgentCards.Add(extra = further);
+            // Run 365: everyone you shortlisted is on the list.
+            var shown = FreeAgentCards.Select(r => r.Player.Id).ToHashSet();
+            foreach (var p in s.League.FreeAgents.Where(p => s.TransferTargets.Contains(p.Id) && !shown.Contains(p.Id)).OrderByDescending(p => p.CurrentAbility).ToList())
+                FreeAgentCards.Add(FreeAgents.FirstOrDefault(r => r.Player == p) ?? SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
+            var squad = new TransferFit(team, s.MyRosterMax, s.Today);
+            var last = LastClubNames(s);
+            foreach (var r in FreeAgentCards.Concat(FreeAgents).Distinct()) { r.Fit = squad.For(r.Player); r.Was = last.GetValueOrDefault(r.Player.Id, ""); }
             int all = s.League.FreeAgents.Count;
             FreeAgentNote = all == 0 ? "No free agents are left."
-                : cardsNote + (RosterFullNote.Length > 0 ? " Pick a card to see his ask;" : " Pick a card to talk to him;") + $" the full table lists the best {Math.Min(all, 250)} by ability."
+                : cardsNote + " The finder has everyone."
                   + (extra != null ? $" {extra.Player.Name}, whom you're talking to, is last." : "");
+            if (!freeAgency && all > 0) FreeAgentNote = "A preview: shortlist now, offer once free agency opens. The other clubs sign first, so some of these will be gone.";
         }
         foreach (var p in team.Roster.OrderByDescending(p => p.CurrentAbility)) Roster.Add(PlayerRow.From(p, s, team.Abbreviation));
         if (ShowBuyouts) FillOverseas(s, o, team);
         if (ShowDraft) { FillDraft(s, o, team); FillDraftNight(s, o, team); }
-        if (Tab == 0 && !ShowContracts && (ShowDraft || ShowFreeAgency)) Tab = ShowDraft ? DraftTab : FreeAgentsTab;
-        // Review (PR #332): a greyed tab is never the one shown (the NBA's draft without the college draft landed on Free agents).
-        if (Tab == FreeAgentsTab && !ShowFreeAgency) Tab = ShowDraft ? DraftTab : ContractsTab;
-        if (Tab is DraftTab or DraftNightTab && !ShowDraft) Tab = 1;
+        // The page opens where the work is: your pick, then free agency once nothing is up.
+        if (OnTheClock && _talkPhase != o.Phase) Tab = DraftTab;
+        else if (Tab == ContractsTab && !ShowContracts && ShowFreeAgency) Tab = FreeAgentsTab;
         if (Talk.Player == null || (!s.MyExpiring.Contains(Talk.Player) && !s.League.FreeAgents.Contains(Talk.Player) && !Talk.Signed))
             // H280 (run 267): with the roster short, the panel opens on the first card who'd sign (not Jimmy Butler's $20.69M ask).
             Talk.Show(Expiring.FirstOrDefault()?.Player
@@ -478,11 +481,21 @@ public sealed partial class OffseasonViewModel : PageViewModel
         // H28 (run 75): a renewal panel left open into free agency read "New deal for …" with Release for a player
         // who had already gone to the pool. When the summer moves on and he is no longer yours to renew, the panel
         // reopens on him as he now is: "Sign …" for a free agent, without Release. (A Release press keeps its answer.)
-        else if (o != null && o.Phase != _talkPhase && Talk.IsRenewal && !s.MyExpiring.Contains(Talk.Player))
+        else if (o != null && o.Phase != _talkPhase && !Talk.Signed && !s.MyExpiring.Contains(Talk.Player))   // run 365 (review): the preview's free agent too
             Talk.Show(Talk.Player);
         _talkPhase = o?.Phase;
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget follows the header after a signing
+        TalkOnTab(changed: false);
         MarkTalk();
+        DrawSummer();
+    }
+
+    /// <summary>The club each free agent last played for, as far as the season's records know ("Utah").</summary>
+    private static Dictionary<int, string> LastClubNames(GameSession s)
+    {
+        var names = s.World.LeftClub.GroupBy(x => x.player.Id).ToDictionary(g => g.Key, g => g.Last().from.FullName);
+        foreach (var (id, club) in s.LastClubs()) if (s.FindTeam(club) is { } t) names[id] = t == s.HumanTeam ? "yours" : t.FullName;
+        return names;
     }
 
     /// <summary>H267 (run 262): the empty Contracts up's line: what was decided this summer (from the summer's report, so a
@@ -532,16 +545,15 @@ public sealed partial class OffseasonViewModel : PageViewModel
         }
         if (s.Inbox.Any(m => m.Title == "Graduation and enrollment" && m.Date.Year == o.Season + 1))
             lines.Add("Who left and who joined is in your inbox (\"Graduation and enrollment\").");
-        if (ShowDraft) lines.Add("Watch the pros' lottery and draft on the Draft night tab: your graduates are flagged when they're picked. College programs don't draft.");
+        if (ShowDraft) lines.Add("Watch the pros' lottery and draft on the Watch draft night tab: your graduates are flagged when they're picked. College programs don't draft.");
         CollegeSummerText = string.Join("\n\n", lines);
         if (ShowDraft)
         {
             FillDraft(s, o, team);
             FillDraftNight(s, o, team);
             DraftText = o.Phase == OffseasonPhase.Draft ? "The pros' draft is under way. College programs don't pick; your graduates can be taken."
-                      : o.Phase == OffseasonPhase.FreeAgency ? "The pros' draft is over: the order below shows who went where. Watch it pick by pick on the Draft night tab."
+                      : o.Phase == OffseasonPhase.FreeAgency ? "The pros' draft is over: the order below shows who went where. Watch it pick by pick on the Watch draft night tab."
                                                         : "The pros' draft follows their contract decisions. College programs don't pick; your graduates can be taken.";
-            DraftNote = DraftPool.Count == 0 ? "Every graduate has been drafted." : $"The best {DraftPool.Count} graduates, in the pros' scouts' order (potential first). Pick a card to see where he stands.";
         }
         // B3 (run 142): the summer opens on draft night while there is one to watch.
         if (Tab is 0 or 1 or 2) Tab = ShowDraftNight ? DraftNightTab : 3;
@@ -565,17 +577,38 @@ public sealed partial class OffseasonViewModel : PageViewModel
         DraftText += " College players turn pro after four years, at 22, so the prospects are 22" + (o.Prospects.Any(p => p.Age(DraftAgeDay(s.Today)) > Hardwood.Core.College.CollegeWorld.GraduateAge) ? " (this summer also the last class from five-year college, at 23)." : ".");
         int rank = 1;
         var keep = _boardPick;
-        // A college coach sees the graduates' potential (exact since run 289), ordered by it.
+        DraftPool.Clear(); DraftSlots.Clear();
+        // Run 365: everyone in the draft, taken or not, in your board's order; the first one still there is what Continue picks.
         bool college = s.InCollege;
-        Scouting.Range Pa(Player p) => college ? s.CollegePotentialOf(p) ?? Scouting.CollegePotential(p, Scouting.Knowledge(team, p)) : Scouting.Potential(p, Scouting.Knowledge(team, p));
-        foreach (var p in o.Prospects.OrderByDescending(p => Pa(p).Mid).ThenByDescending(p => p.CurrentAbility))
-            DraftPool.Add(new ProspectRow { Player = p, Rank = rank++, Of = o.Prospects.Count, Age = p.Age(DraftAgeDay(Session.Today)), Knowledge = Scouting.Knowledge(team, p), PaText = college ? Pa(p).ToString() : null,
-                CaText = college ? s.CollegeAbilityOf(p)?.ToString() : null });
-        foreach (var r in DraftPool.Take(SummerCards.DraftCount)) DraftCards.Add(r);
-        if (keep != null && !DraftCards.Any(r => r.Player == keep) && DraftPool.FirstOrDefault(r => r.Player == keep) is { } further) DraftCards.Add(further);
-        DraftNote = DraftPool.Count == 0 ? "Every graduate has been drafted."
-            : DraftPool.Count <= SummerCards.DraftCount ? $"All {DraftPool.Count} graduates, in your scouts' order (potential first). Pick a card to put him top of your board."
-            : $"Your scouts' top {SummerCards.DraftCount} of {DraftPool.Count} graduates, potential first. Pick a card to put him top of your board; the full table lists them all.";
+        var board = s.MyDraftBoard();
+        var went = o.Report.Draft.GroupBy(d => d.Player.Id).ToDictionary(g => g.Key, g => g.First());
+        var ranges = DraftProjection.Of(o);
+        var squad = new TransferFit(team, college ? 15 : s.MyRosterMax, s.Today);
+        var top = college || mine.Count == 0 ? null : s.TopOfMyBoard();
+        int next = MyPicksLeft(o).FirstOrDefault();
+        var grads = MyGraduates(s, o);
+        bool moves = !college && next > 0;
+        foreach (var p in board)
+        {
+            var d = went.GetValueOrDefault(p.Id);
+            bool ours = !college && d?.Team == team;
+            var range = ranges.GetValueOrDefault(p.Id);
+            string seen = range?.ToString() ?? "May go undrafted";
+            var fit = college || d != null ? null : squad.For(p);
+            var report = Report(s, o, p, SchoolOf(s, p));
+            DraftPool.Add(new ProspectRow
+            {
+                Player = p, Rank = rank++, Of = board.Count, Age = p.Age(DraftAgeDay(s.Today)), Knowledge = Scouting.Knowledge(team, p),
+                CaText = college ? s.CollegeAbilityOf(p)?.ToString() : null, School = SchoolOf(s, p),
+                Taken = d, Mine = ours, Top = p == top, CanMove = moves && d == null,
+                Tag = ours ? $"✓ Yours at #{d!.Pick}" : d != null ? $"Taken #{d.Pick} · {d.Team.Abbreviation}"
+                    : range == null || next == 0 ? seen : OnTheClock && range.High < next ? seen + " · slipped to you" : !OnTheClock && range.Low > next ? seen + " · there for you" : seen,
+                RangeText = d != null ? $"#{d.Pick} · {d.Team.Abbreviation}" : seen,
+                Fit = grads?.Contains(p.Id) == true ? "Your graduate" : fit?.Text ?? "", FitFg = grads?.Contains(p.Id) == true ? Drawn.Gold : fit is { Kind: not (FitKind.Depth or FitKind.Below) } ? Drawn.Green : Drawn.Muted,
+                Story = report.Story, Lines = report.Lines,
+            });
+        }
+        DraftNote = college ? "" : moves ? "▲▼ reorder your board" : "";
         var made = o.Report.Draft.ToDictionary(d => d.Pick);
         for (int i = 0; i < o.PickOwners.Count; i++)
         {
@@ -589,22 +622,22 @@ public sealed partial class OffseasonViewModel : PageViewModel
             });
         }
         // Keep your pick across a refresh (the rows are rebuilt); he may have gone to another club meanwhile.
-        SelectedProspect = DraftPool.FirstOrDefault(r => r.Player == keep) ?? DraftPool.FirstOrDefault();
-        UpdateDraftHint();
+        SelectedProspect = DraftPool.FirstOrDefault(r => r.Player == keep) ?? DraftPool.FirstOrDefault(r => r.Mine) ?? DraftPool.FirstOrDefault(r => r.Taken == null) ?? DraftPool.FirstOrDefault();
+        UpdateDraftButton();
     }
 
     [RelayCommand]
     public void Draft()
     {
         var p = SelectedProspect?.Player;
-        if (p == null || !OnTheClock) return;
+        if (p == null || !OnTheClock || !Session.Offseason!.Prospects.Contains(p)) return;
         var pick = Session.MakePick(p);
-        Status = $"You drafted {p.Name} with pick {pick.Pick}: ${p.Contract!.Salary / 1e6:F2}M a year for {p.Contract.Years} years."
+        string drafted = $"You drafted {p.Name} with pick {pick.Pick}: ${p.Contract!.Salary / 1e6:F2}M a year for {p.Contract.Years} years."
             + (Session.League.Finance.OpenMarket ? " A pick is compulsory, so the owner adds his wage to your budget." : "");   // H89 (run 106)
-        _boardPick = null;
-        SelectedProspect = null;
+        _boardPick = p;
         Shell.AfterTick();
         Refresh();
+        Status = drafted;
     }
 
     /// <summary>The Overseas (buyouts) tab's index in the summer's tabs.</summary>
@@ -614,20 +647,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public string[] BuyoutWheres { get; } = { AbroadWhere, HomeWhere };
     public const string AbroadWhere = "Clubs abroad", HomeWhere = "US lower tiers";
     [ObservableProperty] private string _buyoutWhere = AbroadWhere;
-    partial void OnBuyoutWhereChanged(string value) { if (InOffseason && ShowBuyouts && !_filling) Refresh(); }
+    partial void OnBuyoutWhereChanged(string value) { _buyoutsShown = BuyoutPage; if (InOffseason && ShowBuyouts && !_filling) Refresh(); }
     private bool _filling;
-    /// <summary>On the buyouts tab the side panel is the selected player's buyout, not the last contract talk (H126:
-    /// "Sign Jared Hubbard", a free agent from another tab, sat beside the overseas list).</summary>
-    public bool ShowBuyoutPanel => ShowTalk && ShowBuyouts && Tab == BuyoutsTab;
-    /// <summary>Buy out selected works only for a player you can sign; <see cref="BuyOutHint"/> says why not.</summary>
-    public bool CanBuyOut => SelectedOverseas?.Possible == true;
-    public string BuyOutHint => SelectedOverseas is not { } r
-        ? (Overseas.Count == 0 ? "Nobody here is good enough to interest you." : "Pick a player in the list to see what his buyout would cost.")
-        : r.Possible ? $"Buy out {r.Name}: you pay {r.YouPay}" + (r.Deal.PlayerPays > 0 ? $", he pays {r.HePays}" : "") + "."
-        : $"{r.Name} can't come: {r.Deal.Note}";
     partial void OnSelectedOverseasChanged(OverseasRow? value)
     {
-        OnPropertyChanged(nameof(CanBuyOut)); OnPropertyChanged(nameof(BuyOutHint));
         // Only your own pick is remembered: the fill's fallback to the best row must not overwrite it (review, PR #331).
         if (value != null) { if (!_filling) _overseasPick = value.Player; return; }
         // The table pushes a null selection when it's first drawn (the tab opening, the view switching to the table): put the
@@ -656,18 +679,19 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 var comp = s.World.LeagueOf(club) ?? s.World.HomeOf(club);
                 bool pyramid = UsaPyramid.IsPyramid(comp.Key);
                 if (pyramid != home) continue;
+                var terms = WorldMarket.Terms(s.World, o, team, p);
                 Overseas.Add(new OverseasRow
                 {
                     Player = p, Age = p.Age(s.Today), Knowledge = Scouting.Knowledge(team, p),
                     Club = club.FullName, League = comp.Profile.Short, LeagueName = comp.Profile.Name, Home = pyramid,
-                    Deal = WorldMarket.Terms(s.World, o, team, p),
+                    Deal = terms, Team = club,
+                    Blocked = !terms.HePays ? $"He would have to pay {OverseasRow.Money(terms.PlayerPays)} himself; the move isn't worth it to him." : s.FreeAgencyToCome ? "Buyouts open with free agency." : terms.Possible ? null : terms.Note,
                 });
             }
             // The picked player stays picked; otherwise the best one is, so the panel and the button always have someone.
             SelectedOverseas = Overseas.FirstOrDefault(r => r.Player == _overseasPick) ?? Overseas.FirstOrDefault();
         }
         finally { _filling = false; }
-        OnPropertyChanged(nameof(BuyOutHint));
     }
 
     [RelayCommand]
@@ -675,6 +699,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     {
         var p = SelectedOverseas?.Player;
         if (p == null) return;
+        if (SelectedOverseas!.Blocked is { } shut) { Status = shut; return; }
         var why = Session.BuyOut(p);
         Status = why == null ? $"{p.Name} is bought out and signed: ${p.Contract!.Salary / 1e6:F1}M × {p.Contract.Years}." : why;
         Shell.AfterTick();
@@ -763,9 +788,19 @@ public sealed partial class FreeAgentRow : ObservableObject
     public bool Graduate { get; init; }
     public string CA => Scouting.Ability(Player, Knowledge).ToString();
     public string PA => Scouting.Potential(Player, Knowledge).ToString();
-    public string Sho => Scouting.GroupAverage(Player, AttrGroup.Shooting, Knowledge);
-    public string Ply => Scouting.GroupAverage(Player, AttrGroup.Playmaking, Knowledge);
-    public string Def => Scouting.GroupAverage(Player, AttrGroup.Defense, Knowledge);
-    public string Phy => Scouting.GroupAverage(Player, AttrGroup.Physical, Knowledge);
     public string Asks => $"${Ask.Wage / 1e6:F2}M × {Ask.Years}";
+    // Run 365: the row as drawn.
+    public FitInfo? Fit { get; set; }
+    public string Was { get; set; } = "";
+    public string Sub => $"{Pos} · {Age}" + (Graduate ? " · graduate" : Was.Length > 0 ? Was == "yours" ? " · was yours" : $" · was {Was}" : "");
+    public Avalonia.Media.IBrush ReachFg => Reach == 0 ? Drawn.Green : Reach == 1 ? Drawn.Amber : Drawn.Muted;
+    public Avalonia.Media.IBrush SquadFg => Fit is { Kind: not (FitKind.Depth or FitKind.Below) } ? Drawn.Green : Drawn.Muted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ListText), nameof(ListFg))] private bool _listed;
+    public string ListText => Listed ? "★ Shortlisted" : "☆ Shortlist";
+    public Avalonia.Media.IBrush ListFg => Listed ? Drawn.Gold : Drawn.Grey;
+    /// <summary>Why "Offer a contract" is greyed, or null.</summary>
+    public string? Shut { get; init; }
+    public bool CanOffer => Shut == null;
+    public Avalonia.Media.IBrush Edge => Picked ? Drawn.Gold : Avalonia.Media.Brushes.Transparent;
+    partial void OnPickedChanged(bool value) => OnPropertyChanged(nameof(Edge));
 }

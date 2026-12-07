@@ -64,39 +64,25 @@ public class Run261BuyoutsTests
             vm.Navigate("Offseason"); Settle();
             var off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
             Assert.True(off.ShowBuyouts);
-            off.View = "Full table";
             off.Tab = OffseasonViewModel.BuyoutsTab; Settle();
             var view = window.GetVisualDescendants().OfType<OffseasonView>().Single(v => v.IsEffectivelyVisible);
             T Named<T>(string name) where T : Control => view.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
             // H126: the side panel is the picked player's buyout, not the contract talk from another tab.
-            Assert.True(off.ShowBuyoutPanel);
             Assert.False(off.ShowTalkPanel);
-            Assert.True(Named<ScrollViewer>("BuyoutPanel").IsEffectivelyVisible);
             Assert.NotEmpty(off.Overseas);
             var first = Assert.IsType<OverseasRow>(off.SelectedOverseas);   // the best player is picked as the tab opens
             Assert.Equal(off.Overseas[0], first);
             _out.WriteLine($"{first.Name} ({first.Club}, {first.League}): {first.Salary}, buyout {first.Buyout}, you {first.YouPay}, he {first.HePays}; {first.CanSign}: {first.Terms}");
-            _out.WriteLine(off.BuyOutHint);
 
-            // The button says why: greyed only with a reason that names him, enabled exactly when the terms allow it.
-            Assert.Equal(first.Possible, off.CanBuyOut);
-            Assert.Contains(first.Name, off.BuyOutHint);
-            if (!first.Possible) Assert.Contains(first.Deal.Note, off.BuyOutHint);
-            Assert.Equal(off.BuyOutHint, Named<TextBlock>("BuyOutHint").Text);
-            Assert.Equal(off.CanBuyOut, Named<Button>("BuyOutButton").IsEnabled);
+            // Run 365: each card's button is open exactly when the terms allow it, and a greyed one says why.
+            Assert.All(off.BuyoutCards, r => Assert.Equal(r.Possible, r.CanPress));
+            Assert.All(off.BuyoutCards.Where(r => !r.CanPress), r => Assert.Equal(r.Deal.Note, r.Blocked));
+            Assert.Equal(off.Overseas.Any(r => r.Possible), off.BuyoutCards[0].Possible);   // the ones you can sign come first
             Assert.All(off.Overseas, r => Assert.False(string.IsNullOrEmpty(r.CanSign)));
             Assert.All(off.Overseas, r => Assert.Equal(r.Possible, r.CanSign == "Yes"));
             foreach (var g in off.Overseas.GroupBy(r => r.CanSign)) _out.WriteLine($"  {g.Key}: {g.Count()}");
 
-            // A player who can't come says why, in the hint and in the panel.
-            if (off.Overseas.FirstOrDefault(r => !r.Possible) is { } no)
-            {
-                off.SelectedOverseas = no; Settle();
-                Assert.False(off.CanBuyOut);
-                Assert.StartsWith($"{no.Name} can't come: ", off.BuyOutHint);
-                Assert.False(Named<Button>("BuyOutButton").IsEnabled);
-            }
             // Your own pick: a row further down (review, PR #331: the pick must survive the other list's fill).
             var mine = off.Overseas[Math.Min(4, off.Overseas.Count - 1)];
             off.SelectedOverseas = mine; Settle();
@@ -116,37 +102,17 @@ public class Run261BuyoutsTests
             Assert.Equal(mine.Player, off.SelectedOverseas!.Player);   // your pick survives the other list and the rebuild
             off.SelectedOverseas = off.Overseas.First(r => r.Player == first.Player); Settle();
 
-            // H125: at 1280 px and 130% the columns fit; the name, CA, buyout and the answer always show, and the club is in the
-            // side panel when its column steps aside.
-            window.Width = 1280; window.Height = 800; window.ApplyScale(1.3);
-            vm.Navigate("Home"); Settle();
-            vm.Navigate("Offseason"); Settle();
-            off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
-            off.Tab = OffseasonViewModel.BuyoutsTab; Settle();
-            view = window.GetVisualDescendants().OfType<OffseasonView>().Single(v => v.IsEffectivelyVisible);
-            var grid = Named<DataGrid>("OverseasGrid");
-            var picker = view.GetVisualDescendants().OfType<ColumnPicker>().Single(p => p.Key == "buyouts");
-            double Used() => grid.Columns.Where(c => c.IsVisible).Sum(ColumnPicker.WidthOf);
-            _out.WriteLine($"grid {grid.Bounds.Width:F0}, used {Used():F0}, hidden {string.Join(",", picker.FitHidden)}");
-            Assert.True(Used() <= grid.Bounds.Width + 0.5, $"{Used()} > {grid.Bounds.Width}");
-            foreach (var key in new[] { "Player", "CA", "Buyout", "Can sign?" })
-                Assert.True(grid.Columns.Single(c => c.Header as string == key).IsVisible, key);
-            Assert.Equal(new[] { "PA", "Age", "Pos", "Contract", "Club", "League" }.Take(picker.FitHidden.Count), picker.FitHidden);
-            Assert.True(Named<TextBlock>("BuyoutClub").IsEffectivelyVisible);
-            var figures = Named<Grid>("BuyoutFigures");
-            Assert.True(figures.IsEffectivelyVisible);
-            var panel = Named<ScrollViewer>("BuyoutPanel");
-            var at = Avalonia.VisualExtensions.TranslatePoint(figures, new Avalonia.Point(0, 0), panel);
-            Assert.NotNull(at);
-            Assert.True(at!.Value.X + figures.Bounds.Width <= panel.Bounds.Width + 0.5, "the figures are cut");
+            // At 1280 px and 130% nothing on the cards is cut.
+            window.Width = 1280; window.Height = 800; window.ApplyScale(1.3); Settle();
+            var cut = LayoutCheck.Scan(window);
+            Assert.True(cut.Count == 0, string.Join("\n", cut));
             Snap("run261-buyouts-1280-130.png");
 
             // A buyout that goes through leaves the list and the next best is picked.
             if (off.Overseas.FirstOrDefault(r => r.Possible) is { } yes)
             {
                 off.SelectedOverseas = yes; Settle();
-                Assert.True(off.CanBuyOut);
-                off.BuyOutCommand.Execute(null); Settle();
+                off.BuyOutRowCommand.Execute(yes); Settle();
                 _out.WriteLine(off.Status);
                 Assert.Contains(yes.Player, s.HumanTeam.Roster);
                 Assert.DoesNotContain(off.Overseas, r => r.Player == yes.Player);
@@ -155,7 +121,6 @@ public class Run261BuyoutsTests
 
             // Another tab: the talks panel comes back.
             off.Tab = 1; Settle();
-            Assert.False(off.ShowBuyoutPanel);
             Assert.True(off.ShowTalkPanel);
             window.ApplyScale(1.0);
             window.Close();
