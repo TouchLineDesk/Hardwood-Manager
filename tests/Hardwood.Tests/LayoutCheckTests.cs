@@ -86,6 +86,23 @@ public class LayoutCheckTests
         {
             v.ShowTeam(v.Session!.League.Teams.First(t => t != v.Session.HumanTeam));
             ((TeamViewModel)v.CurrentPage!).SelectedTab = 1;
+            ((TeamViewModel)v.CurrentPage!).RosterView = "Cards";
+        });
+        // Run 362 (queue item 11): the roster as drawn, the rafters and the club's identity, on the longest-named club.
+        yield return ("Team roster as drawn", v =>
+        {
+            v.ShowTeam(v.Session!.League.Teams.OrderByDescending(t => t.FullName.Length).First(t => t != v.Session.HumanTeam));
+            ((TeamViewModel)v.CurrentPage!).SelectedTab = 1;
+        });
+        yield return ("Team legacy", v =>
+        {
+            v.ShowTeam(v.Session!.HumanTeam);
+            ((TeamViewModel)v.CurrentPage!).SelectedTab = 2;
+        });
+        yield return ("Team club identity", v =>
+        {
+            v.ShowTeam(v.Session!.League.Teams.OrderByDescending(t => t.FullName.Length).First(t => t != v.Session.HumanTeam));
+            ((TeamViewModel)v.CurrentPage!).SelectedTab = 3;
         });
         yield return ("Team overview abroad", v =>
         {

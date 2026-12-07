@@ -64,7 +64,10 @@ public class Run70TeamCardTests
             var page = Assert.IsType<TeamViewModel>(vm.CurrentPage);
             Assert.Equal(0, page.SelectedTab);   // O1 (run 328): the Overview comes first; the roster is one tab along
             page.SelectedTab = 1; Settle();
-            Assert.Equal("Cards", page.RosterView);
+            // Run 362: the roster opens on Danny's drawn table; run 70's cards are one pick away.
+            Assert.Equal("As drawn", page.RosterView);
+            Assert.True(page.ShowRosterDrawn);
+            page.RosterView = "Cards"; Settle();
             Assert.True(page.ShowRosterCards);
             Assert.Equal(other.Roster.Count, page.Players.Count);
             Assert.All(page.Players, r => Assert.Same(other, r.Club));
@@ -91,7 +94,7 @@ public class Run70TeamCardTests
             Assert.Same(second.Player, playerPage.Player);
             vm.GoBack(); Settle();
             page = Assert.IsType<TeamViewModel>(vm.CurrentPage);
-            page.SelectedTab = 1; Settle();
+            page.SelectedTab = 1; page.RosterView = "Cards"; Settle();
 
             // The full table is one click away, with its column views.
             page.RosterView = "Full table"; Settle();
@@ -112,6 +115,7 @@ public class Run70TeamCardTests
             {
                 vm.ShowTeam(program); Settle();
                 var cp = Assert.IsType<TeamViewModel>(vm.CurrentPage);
+                cp.RosterView = "Cards"; Settle();
                 Assert.True(cp.ShowRosterCards);
                 Assert.Equal(program.Roster.Count, cp.Players.Count);
                 Assert.All(cp.Players, r => Assert.Same(program, r.Club));
