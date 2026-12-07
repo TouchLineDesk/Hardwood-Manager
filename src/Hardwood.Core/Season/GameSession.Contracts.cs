@@ -324,6 +324,11 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>Run 365: the NBA's summer before free agency (the contract decisions and, since this run, the draft too: on the
+    /// clock you could sign free agents from Transactions before any other club).</summary>
+    public bool FreeAgencyToCome => InNabl && Phase == SessionPhase.Offseason && Offseason?.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft;
+    public const string FreeAgencyShut = "Free agency opens after your contract decisions and the draft.";
+
     /// <summary>Why you can't talk to this player right now, or null if you can.</summary>
     public string? CannotTalk(Player p) => CannotTalk(p, ignoreRoster: false);
 
@@ -347,8 +352,7 @@ public sealed partial class GameSession
         // for the NBA).
         if (AimsHigher(p) is { } higher) return higher;
         if (WaitsForTopOffers(p) is { } waits) return waits;
-        if (Phase == SessionPhase.Offseason && Offseason?.Phase == OffseasonPhase.ReSigning && InNabl)
-            return "Free agency opens after the re-signing period. Continue to free agency first.";
+        if (FreeAgencyToCome) return FreeAgencyShut;
         if (!ignoreRoster && RosterFullReason is { } full) return full;
         return null;
     }

@@ -111,27 +111,18 @@ public class Run318ShortItemsTests
                 return (box.Bounds.Width, p.Y);
             }
 
-            // 1480 at 100%: the full talks, as before (#1316): the card and one row of terms.
-            Assert.False(off.Talk.Compact);
-            Assert.True(off.Talk.ShowCard);
+            // Run 365: the deal panel sits beside the list at 1480, and under it at 1280/130%, where opening a deal scrolls to it.
             var wide = Measure();
-            _out.WriteLine($"1480/100%: panel {view.FindControl<ScrollViewer>("TalkPanel")!.Bounds.Width:0}, wage box {wide.width:0} wide, bottom {wide.bottom:0} of 900");
+            Assert.True(wide.width >= 100 && wide.bottom <= 900, $"{wide}");
             Snap("run318-summer-talks-1480.png");
-
-            // 1280 at 130%: the old layout's wage box, for the record (H290's evidence), then the compact one.
             window.Width = 1280; window.Height = 800; window.ApplyScale(1.3); Settle();
-            double panel = view.FindControl<ScrollViewer>("TalkPanel")!.Bounds.Width;
-            Assert.True(panel < OffseasonView.TalksCompactBelow, $"panel {panel:0}");
-            Assert.True(off.Talk.Compact);
-            Assert.False(off.Talk.ShowCard);
-            off.Talk.Compact = false; Settle();
-            var before = Measure();
-            off.Talk.Compact = true; Settle();
+            off.OpenDealCommand.Execute(off.Expiring[0]); Settle();
+            WageBox().BringIntoView(); Settle();
             var after = Measure();
-            _out.WriteLine($"1280/130%: panel {panel:0}; wage box before {before.width:0} wide, bottom {before.bottom:0}; after {after.width:0} wide, bottom {after.bottom:0} of 800");
             Assert.True(after.width >= 100, $"wage box {after.width:0}");
             Assert.True(after.bottom <= 800, $"wage box bottom {after.bottom:0}");
             var offer = talk.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Make offer");
+            offer.BringIntoView(); Settle();
             Assert.True(offer.TranslatePoint(new Avalonia.Point(0, offer.Bounds.Height), window)!.Value.Y <= 800);
             Snap("run318-summer-talks-1280-130.png");
             // Review: the summer's top bar ("Continue to free agency") stays on one row at 1280/130% too.
@@ -139,9 +130,6 @@ public class Run318ShortItemsTests
             _out.WriteLine($"summer top bar: \"{vm.ContinueShort}\", {window.TopBarWidths}");
             Assert.False(window.TopBarStacked, $"summer top bar {window.TopBarWidths}");
 
-            // Back to 1480: the full talks again.
-            window.Width = 1480; window.Height = 900; window.ApplyScale(1.0); Settle();
-            Assert.False(off.Talk.Compact);
             window.Close();
         }
         finally

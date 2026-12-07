@@ -4,39 +4,71 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.TalkView"
              x:DataType="vm:TalkViewModel">
-  <Border Classes="panel">
-    <StackPanel Spacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <c:Icon Kind="Handshake" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/>
-        <TextBlock Text="{Binding Title}" Classes="h2" Margin="0"/>
-      </StackPanel>
-      <c:PlayerCard Player="{Binding Player}" Team="{Binding PlayerTeam}" Width="170" Height="246" HorizontalAlignment="Left" IsVisible="{Binding ShowCard}"/>
-      <TextBlock Text="{Binding AskText}" TextWrapping="Wrap"/>
-      <Panel IsVisible="{Binding CanTalk}">
-        <Grid ColumnDefinitions="Auto,*,Auto,112" RowDefinitions="Auto" IsVisible="{Binding !Compact}">
-          <TextBlock Text="Wage $M/yr" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
-          <NumericUpDown Grid.Column="1" Value="{Binding Wage}" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00"/>
-          <TextBlock Grid.Column="2" Text="Years" Classes="muted" VerticalAlignment="Center" Margin="12,0,8,0"/>
-          <NumericUpDown Grid.Column="3" Value="{Binding Years}" Increment="1" Minimum="1" Maximum="5" FormatString="0"/>
+  <!-- Run 365 (`danny-summer-mockup-approved-dec5`): the deal panel as drawn, on the summer page and the Transactions deal desk. -->
+  <Border Classes="recruitCard" Padding="14">
+    <StackPanel Spacing="12">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="TalkTitle" Text="{Binding Title}" Classes="drawnHead" VerticalAlignment="Center"/>
+        <Border Grid.Column="1" Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="9" Width="20" Height="20" Margin="8,0,0,0" VerticalAlignment="Top" ToolTip.Tip="{Binding AskText}"><TextBlock Text="?" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+      </Grid>
+      <StackPanel Spacing="12" IsVisible="{Binding ShowCard}">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <c:Avatar Player="{Binding Player}" Team="{Binding PlayerTeam}" Width="52" Height="52" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="2">
+            <c:PlayerLink Wrap="True" Player="{Binding Player}" FontSize="17" FontWeight="Bold" HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+          </StackPanel>
+          <c:AbilityBadge Grid.Column="2" Ca="{Binding Ca}" Pa="{Binding Pa}" FontSize="20" VerticalAlignment="Center"/>
         </Grid>
-        <!-- H253 (run 260): the narrow panel puts Years under the wage. -->
-        <Grid x:Name="CompactTerms" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding Compact}">
-          <TextBlock Text="Wage $M/yr" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0"/>
-          <NumericUpDown Grid.Column="1" Value="{Binding Wage}" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00"/>
-          <TextBlock Grid.Row="1" Text="Years" Classes="muted" VerticalAlignment="Center" Margin="0,6,8,0"/>
-          <NumericUpDown Grid.Row="1" Grid.Column="1" Margin="0,6,0,0" Value="{Binding Years}" Increment="1" Minimum="1" Maximum="5" FormatString="0"/>
-        </Grid>
-      </Panel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Classes="primary" Content="Make offer" Command="{Binding OfferCommand}" IsEnabled="{Binding CanTalk}"/>
-        <Button Content="Release" Command="{Binding ReleaseCommand}" IsVisible="{Binding IsRenewal}" IsEnabled="{Binding CanRelease}" ToolTip.Tip="{Binding ReleaseTip}" ToolTip.ShowOnDisabled="True"/>
+        <ItemsControl x:Name="DealAreas" ItemsSource="{Binding Areas}" Margin="0,0,-6,-6">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="118" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:AreaChip">
+            <Border Background="#1D222C" CornerRadius="5" Padding="8,5" Margin="0,0,6,6"><Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Name}" FontSize="12" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+              <Border Grid.Column="1" Background="{Binding Bg}" CornerRadius="4" MinWidth="24" Padding="4,1"><TextBlock Text="{Binding Value}" Foreground="#0F1218" FontSize="13" FontWeight="ExtraBold" HorizontalAlignment="Center"/></Border>
+            </Grid></Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
-      <!-- H24: Release asks before it lets him go. -->
+      <TextBlock x:Name="TalkNote" Text="{Binding Note}" TextWrapping="Wrap" FontSize="12" Foreground="#C8CDD6" IsVisible="{Binding HasNote}"/>
+      <StackPanel Spacing="12" IsVisible="{Binding CanTalk}">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="YOUR OFFER" Classes="drawnHead"/><TextBlock Grid.Column="1" Text="{Binding AskLine}" FontSize="12" FontWeight="Bold"/></Grid>
+          <TextBlock Text="Wage a year, $M" FontSize="12" Foreground="#C8CDD6"/>
+          <Grid ColumnDefinitions="36,*,36">
+            <Button x:Name="WageDown" Content="−" Command="{Binding WageDownCommand}" Height="36" Padding="0" FontSize="18" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Lower the wage"/>
+            <NumericUpDown x:Name="WageBox" Grid.Column="1" Value="{Binding Wage}" ShowButtonSpinner="False" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00" FontSize="18" FontWeight="ExtraBold" HorizontalContentAlignment="Center" Margin="6,0"/>
+            <Button x:Name="WageUp" Grid.Column="2" Content="+" Command="{Binding WageUpCommand}" Height="36" Padding="0" FontSize="18" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Raise the wage"/>
+          </Grid>
+          <TextBlock Text="Years" FontSize="12" Foreground="#C8CDD6"/>
+          <ItemsControl x:Name="YearPicks" ItemsSource="{Binding YearPicks}" Margin="0,0,-4,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+              <Button Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Height="36" Padding="0" Margin="0,0,4,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold"/></Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Spacing="5">
+          <TextBlock Text="Wages after this deal" FontSize="12" Foreground="#C8CDD6"/>
+          <TextBlock x:Name="WagesText" Text="{Binding WagesText}" Foreground="{Binding WagesFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
+          <c:SplitBar Height="16" Thickness="12" Parts="{Binding WageParts}" Lines="{Binding WageLines}" Maximum="{Binding WageMax}" ToolTip.Tip="Grey: signed or kept back. Coloured: this deal. White line: the wage budget. Dashed: the most the owner would go to for your own player."/>
+          <TextBlock Text="{Binding WageLegend}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="5">
+          <WrapPanel><TextBlock Text="Will he accept?" FontSize="12" Foreground="#C8CDD6" Margin="0,0,8,0"/><TextBlock x:Name="AcceptText" Text="{Binding AcceptText}" Foreground="{Binding AcceptFg}" FontSize="12" FontWeight="Bold"/></WrapPanel>
+          <ProgressBar MinWidth="0" Maximum="100" Value="{Binding AcceptFill}" Foreground="{Binding AcceptFg}" Height="8"/>
+        </StackPanel>
+      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto">
+        <Button Classes="primary" Content="Make offer" Command="{Binding OfferCommand}" IsEnabled="{Binding CanTalk}" c:Greyed.Reason="{Binding Note}" MinHeight="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+        <Button Grid.Column="1" Content="Let him go" Command="{Binding ReleaseCommand}" IsVisible="{Binding IsRenewal}" IsEnabled="{Binding CanRelease}" ToolTip.Tip="{Binding ReleaseTip}" ToolTip.ShowOnDisabled="True" MinHeight="40" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
+      </Grid>
+      <!-- H24: it asks before it lets him go. -->
       <StackPanel x:Name="ReleaseConfirm" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ConfirmingRelease}">
         <Button Content="Keep talking" Command="{Binding CancelReleaseCommand}"/>
         <Button Classes="primary" Content="Release him" Command="{Binding ConfirmReleaseCommand}"/>
       </StackPanel>
-      <TextBlock Text="{Binding Reply}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource HwAccentBrush}"/>
+      <TextBlock x:Name="TalkReply" Text="{Binding Reply}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#F0C56A" IsVisible="{Binding Reply, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
   </Border>
 </UserControl>

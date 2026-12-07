@@ -56,7 +56,7 @@ public static class WorldMarket
         long playerPays = buyout - teamPays;
         if (ClubOf(world, p) == null) return new(false, 0, 0, 0, nablSalary, "He isn't under contract overseas.", "Not abroad");
         if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held");
-        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, "You can't fit his salary (no cap room, exception or minimum deal).", "No cap room");
+        if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, fin.OpenMarket ? $"His {Budgets.Money(nablSalary)} a year doesn't fit your wage budget." : "You can't fit his salary (no cap room, exception or minimum deal).", fin.OpenMarket ? "No wage room" : "No cap room");
         if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full");
         long overseasSalary = p.Contract?.Salary ?? 0;
         if (playerPays > 0 && (playerPays > nablSalary * PlayerShareLimit || nablSalary < overseasSalary * 1.5))

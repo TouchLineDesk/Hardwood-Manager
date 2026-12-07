@@ -4,238 +4,255 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.OffseasonView"
-             x:DataType="vm:OffseasonViewModel">
+             x:DataType="vm:OffseasonViewModel"
+             x:Name="Summer">
+  <!-- Run 365 (`danny-summer-mockup-dec5`, `danny-summer-mockup-approved-dec5`): the summer page as drawn. -->
+  <UserControl.Styles>
+    <Style Selector="Button.sumRow"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="8,5"/><Setter Property="CornerRadius" Value="6"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Margin" Value="0,3,0,0"/></Style>
+    <Style Selector="Button.sumRow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#1D222C"/></Style>
+    <Style Selector="Button.sumMove"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="4,3"/><Setter Property="MinHeight" Value="0"/></Style>
+    <Style Selector="Button.sumAct"><Setter Property="MinHeight" Value="34"/><Setter Property="Padding" Value="12,0"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Margin" Value="0,2,6,2"/></Style>
+  </UserControl.Styles>
   <Panel>
   <DockPanel IsVisible="{Binding !ShowSummerStop}">
-    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="2">
-      <TextBlock Text="{Binding Headline}" Classes="h1" Margin="0"/>
-      <TextBlock Text="{Binding Instructions}" Classes="muted" TextWrapping="Wrap"/>
-      <TextBlock Text="{Binding CapText}" IsVisible="{Binding InOffseason}" FontWeight="SemiBold"/>
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,8,10" Spacing="6">
+      <WrapPanel>
+        <TextBlock Text="The summer" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="SummerLine" Text="{Binding Line}" Foreground="{Binding LineFg}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <Border x:Name="HowItWorks" IsVisible="{Binding InOffseason}" Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="12" Padding="10,3" VerticalAlignment="Center" ToolTip.Tip="{Binding Instructions}"><TextBlock Text="? How it works" FontSize="12" Foreground="#C8CDD6"/></Border>
+      </WrapPanel>
+      <ItemsControl x:Name="SummerTabs" ItemsSource="{Binding Tabs}" Classes="drawnTabs" HorizontalAlignment="Left">
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerTab">
+          <Button Command="{Binding Go}" Height="30" Padding="12,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+              <Border Background="{Binding BadgeBg}" CornerRadius="8" Padding="6,0" IsVisible="{Binding HasBadge}" VerticalAlignment="Center"><TextBlock Text="{Binding Badge}" Foreground="#14110A" FontSize="10" FontWeight="ExtraBold"/></Border>
+            </StackPanel>
+          </Button>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
       <!-- H112 (run 118): a one-line banner; how the cut works is behind "How it works". -->
-      <Grid x:Name="RelegationBanner" ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left" IsVisible="{Binding HasRelegationText}" ToolTip.Tip="{Binding RelegationDetail}" Background="Transparent">
-        <TextBlock Text="{Binding RelegationText}" Classes="bad" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <Grid x:Name="RelegationBanner" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" IsVisible="{Binding HasRelegationText}" ToolTip.Tip="{Binding RelegationDetail}" Background="Transparent">
+        <TextBlock Text="{Binding RelegationText}" Classes="bad" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
         <TextBlock Grid.Column="1" Text="How it works" Classes="muted" TextDecorations="Underline" Margin="10,0,0,0" VerticalAlignment="Center"/>
       </Grid>
-      <!-- H267's review (run 262): why "Start new season" won't go ahead yet, on the page itself. -->
       <TextBlock x:Name="SeasonHoldLine" Text="{Binding SeasonHoldText}" Classes="bad" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SeasonHoldText}" IsVisible="{Binding HasSeasonHold}"/>
-      <TextBlock Text="{Binding Status}" Classes="accent"/>
-      <!-- Run 67 (review #13 rank 6, Danny's #464): the summer boards as player cards; the full tables one click away. -->
-      <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" Margin="0,4,0,0" IsVisible="{Binding InOffseason}" ToolTip.Tip="Player cards, or the full tables with every rating"/>
+      <TextBlock x:Name="SummerStatus" Text="{Binding Status}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
+    <Panel>
+    <ScrollViewer x:Name="SummerScroll" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False" IsVisible="{Binding IsPage}">
+      <StackPanel Spacing="12" Margin="0,0,8,12">
+        <Border Classes="recruitCard" Padding="14" IsVisible="{Binding !InOffseason}" HorizontalAlignment="Left" MaxWidth="720">
+          <StackPanel Spacing="6"><TextBlock Text="{Binding Headline}" FontWeight="Bold"/><TextBlock x:Name="ClosedText" Text="{Binding Instructions}" TextWrapping="Wrap"/></StackPanel>
+        </Border>
+        <Border x:Name="SummerPath" Classes="recruitCard" Padding="14,12,4,6" IsVisible="{Binding Path.Count}">
+          <ItemsControl ItemsSource="{Binding Path}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerStep">
+              <StackPanel Spacing="4" Margin="0,0,8,6"><Border Height="5" CornerRadius="3" Background="{Binding Bar}"/><TextBlock Text="{Binding When}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Label}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
 
-    <Grid ColumnDefinitions="3*,2*" IsVisible="{Binding InOffseason}">
-      <TabControl SelectedIndex="{Binding Tab}" Grid.ColumnSpan="{Binding TabSpan}">
-        <TabItem Header="Contracts up" IsEnabled="{Binding ContractsTabOpen}" IsVisible="{Binding ShowTalk}">
-          <Panel>
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowExpiringCards}">
-            <ItemsControl x:Name="ExpiringCards" ItemsSource="{Binding Expiring}" VerticalAlignment="Top">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:ExpiringRow">
-                  <Button Classes="marketCard summerCard" Classes.picked="{Binding Picked}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          Click="OnExpiringClick" ToolTip.Tip="Pick him to talk about a new deal">
-                    <Border BorderBrush="{Binding Team, Converter={x:Static c:Converters.TeamAccentBrush}}" BorderThickness="4,0,0,0" CornerRadius="3" Padding="8,6">
-                      <StackPanel Spacing="5">
-                        <Grid ColumnDefinitions="56,*,Auto">
-                          <c:Avatar Player="{Binding Player}" Team="{Binding Team}" Width="52" Height="52" VerticalAlignment="Center"/>
-                          <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                            <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding LastSeason}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip.Tip="Last season, per game"/>
-                          </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential: each number in the colour of its tier"/>
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding Bars}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:SkillBar">
-                                <Grid ColumnDefinitions="28,*,Auto" Height="15" Margin="0,0,8,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                  <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
-                                  <c:RatingBar Grid.Column="1" Value="{Binding Value}" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                  <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="11" Margin="5,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                </Grid>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        <WrapPanel>
-                          <Border Background="#2A3440" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" ToolTip.Tip="What his agent asks: wage a season × years">
-                            <TextBlock Text="{Binding AskChip}" FontWeight="SemiBold" FontSize="11"/>
-                          </Border>
-                          <Border Background="{Binding FitBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" ToolTip.Tip="{Binding FitTip}" IsVisible="{Binding ShowFit}">
-                            <TextBlock Text="{Binding Fits}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                          </Border>
-                        </WrapPanel>
-                      </StackPanel>
-                    </Border>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-          <DataGrid x:Name="ExpiringGrid" ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsVisible="{Binding ShowExpiringTable}">
-            <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:ExpiringRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64"/>
-              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="60"/>
-              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="64"/>
-              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="64"/>
-              <DataGridTextColumn Header="Last season" Binding="{Binding LastSeason}" Width="*"/>
-              <DataGridTextColumn Header="Asks" Binding="{Binding Ask}" Width="110"/>
-              <DataGridTextColumn Header="" Binding="{Binding Fits}" Width="100"/>
-            </DataGrid.Columns>
-          </DataGrid>
-          <!-- H267 (run 262): an empty Contracts up says the decisions are made and where to go next. -->
-          <Border x:Name="ContractsDonePanel" Classes="panel" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="560" Margin="0,6,0,0" IsVisible="{Binding HasContractsDone}">
+        <!-- DRAFT -->
+        <c:SplitPanel x:Name="DraftSplit" Ratio="2.6" StackBelow="1090" IsVisible="{Binding IsDraft}">
+          <Border Classes="recruitCard" Padding="12">
             <StackPanel Spacing="8">
-              <TextBlock Text="{Binding ContractsDoneText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-              <Button x:Name="GoToFreeAgentsButton" Classes="primary" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}" HorizontalAlignment="Left"/>
+              <WrapPanel><TextBlock Text="{Binding DraftHead}" Classes="drawnHead" Margin="0,0,12,0"/><TextBlock Text="{Binding DraftNote}" Classes="muted" FontSize="11"/></WrapPanel>
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <StackPanel MinWidth="656">
+                  <Grid ColumnDefinitions="50,*,32,44,86,166,140" Margin="9,0,9,2">
+                    <TextBlock Text="BOARD" Classes="drawnHead"/><TextBlock Grid.Column="1" Text="PLAYER" Classes="drawnHead"/><TextBlock Grid.Column="2" Text="POS" Classes="drawnHead"/><TextBlock Grid.Column="3" Text="HT" Classes="drawnHead"/>
+                    <TextBlock Grid.Column="4" Text="ABILITY / POT" Classes="drawnHead"/><TextBlock Grid.Column="5" Text="SCOUTS SAY" Classes="drawnHead" ToolTip.Tip="The draft played out 200 times by the other clubs' own rules: he goes in this range eight times in ten"/><TextBlock Grid.Column="6" Text="FITS YOU?" Classes="drawnHead" IsVisible="{Binding ShowTalk}"/>
+                  </Grid>
+                  <ItemsControl x:Name="DraftBoard" ItemsSource="{Binding DraftPool}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ProspectRow">
+                      <Button Classes="sumRow" Click="OnProspectClick" Background="{Binding RowBg}" BorderBrush="{Binding RowEdge}" Opacity="{Binding Fade}">
+                        <Grid ColumnDefinitions="50,*,32,44,86,166,140">
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <StackPanel Width="18" VerticalAlignment="Center">
+                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.DataContext.BoardUpCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move up your board"><Path Data="M0,5 L4,0 L8,5 Z" Fill="#C8CDD6"/></Button>
+                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.DataContext.BoardDownCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move down your board"><Path Data="M0,0 L4,5 L8,0 Z" Fill="#C8CDD6"/></Button>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Rank}" Foreground="{Binding RankFg}" FontWeight="Black" VerticalAlignment="Center"/>
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Panel HorizontalAlignment="Left"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold" HorizontalAlignment="Left"/><Border Height="1" Background="#E8EBF0" VerticalAlignment="Center" IsVisible="{Binding Gone}" IsHitTestVisible="False"/></Panel>
+                            <TextBlock Text="{Binding School}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding Player.PrimaryPosition}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Height}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+                          <c:AbilityBadge Grid.Column="4" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="13" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                          <Border Grid.Column="5" Background="{Binding TagBg}" CornerRadius="4" Padding="7,3" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Tag}" Foreground="{Binding TagFg}" FontSize="11" FontWeight="Bold"/></Border>
+                          <TextBlock Grid.Column="6" Text="{Binding Fit}" Foreground="{Binding FitFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Button>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ScrollViewer>
             </StackPanel>
           </Border>
-          </Panel>
-        </TabItem>
-        <TabItem Header="Free agents" IsEnabled="{Binding ShowFreeAgency}" IsVisible="{Binding ShowTalk}" ToolTip.Tip="{Binding FreeAgentsTabTip}" ToolTip.ShowOnDisabled="True">
-          <DockPanel>
-          <!-- H263 (run 259): a full roster says so, with the way out. -->
-            <Border x:Name="RosterFullBanner" DockPanel.Dock="Top" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding HasRosterFullNote}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <c:Icon Kind="TriangleAlert" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Grid.Column="1" Text="{Binding RosterFullNote}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Button Grid.Column="2" Content="Go to Your roster" Command="{Binding GoToRosterCommand}" ToolTip.Tip="Release a player there to free a place" Margin="10,0,0,0" VerticalAlignment="Center"/>
-              </Grid>
+          <StackPanel Spacing="12">
+            <Border x:Name="ClockPanel" Background="{Binding ClockBg}" BorderBrush="{Binding ClockEdge}" BorderThickness="1" CornerRadius="8" Padding="14">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding ClockKicker}" Foreground="{Binding ClockFg}" FontSize="11" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding ClockTitle}" FontSize="20" FontWeight="Black" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding ClockText}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+                <Button x:Name="DraftToFreeAgents" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}"/>
+              </StackPanel>
             </Border>
-          <Panel>
-          <DockPanel IsVisible="{Binding ShowCards}">
-            <TextBlock DockPanel.Dock="Top" Text="{Binding FreeAgentNote}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"/>
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="FreeAgentCards" ItemsSource="{Binding FreeAgentCards}" VerticalAlignment="Top">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FreeAgentRow">
-                  <Button Classes="marketCard summerCard" Classes.picked="{Binding Picked}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          Click="OnFreeAgentClick" ToolTip.Tip="Pick him to see his ask and make an offer">
-                    <Border BorderBrush="{Binding FitBrush}" BorderThickness="4,0,0,0" CornerRadius="3" Padding="8,6">
-                      <StackPanel Spacing="5">
-                        <Grid ColumnDefinitions="56,*,Auto">
-                          <c:Avatar Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
-                          <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CardName}"/>
-                            <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                          </StackPanel>
-                          <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="Current ability / potential as your scouts see him, each in the colour of its tier"/>
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding Bars}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:SkillBar">
-                                <Grid ColumnDefinitions="28,*,Auto" Height="15" Margin="0,0,8,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                  <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
-                                  <c:RatingBar Grid.Column="1" Value="{Binding Value}" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                  <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="11" Margin="5,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                </Grid>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        <WrapPanel>
-                          <Border Background="#2A3440" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" ToolTip.Tip="{Binding AskTip}">
-                            <TextBlock Text="{Binding AskChip}" FontWeight="SemiBold" FontSize="11"/>
-                          </Border>
-                          <Border Background="{Binding FitBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" ToolTip.Tip="{Binding FitTip}">
-                            <TextBlock Text="{Binding FitText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                          </Border>
-                          <Border Background="{x:Static vm:SummerCards.GraduateBrush}" CornerRadius="4" Padding="7,1" Margin="0,0,5,3" IsVisible="{Binding Graduate}" ToolTip.Tip="This year's college graduate, undrafted">
-                            <TextBlock Text="Graduate" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                          </Border>
+            <Border x:Name="ProspectPanel" Classes="recruitCard" Padding="14">
+              <StackPanel Spacing="10">
+                <TextBlock Text="SCOUTING REPORT" Classes="drawnHead"/>
+                <ContentControl x:Name="ProspectCard" Content="{Binding SelectedProspect}">
+                  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:ProspectRow">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <c:Avatar Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"><c:PlayerLink x:Name="ProspectName" Wrap="True" Player="{Binding Player}" FontSize="16" FontWeight="ExtraBold" HorizontalAlignment="Left"/><TextBlock Text="{Binding ReportSub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/></StackPanel>
+                      </Grid>
+                      <Grid ColumnDefinitions="*,8,*">
+                        <Border Background="#1D222C" CornerRadius="6" Padding="8,7"><StackPanel Spacing="2"><TextBlock Text="ABILITY / POTENTIAL" Classes="drawnHead" FontSize="10"/><c:AbilityBadge Ca="{Binding CA}" Pa="{Binding PA}" FontSize="15" HorizontalAlignment="Left"/></StackPanel></Border>
+                        <Border Grid.Column="2" Background="#1D222C" CornerRadius="6" Padding="8,7"><StackPanel Spacing="2"><TextBlock Text="{Binding RangeHead}" Classes="drawnHead" FontSize="10"/><TextBlock Text="{Binding RangeText}" Foreground="#9CC4FF" FontSize="13" FontWeight="ExtraBold" TextWrapping="Wrap"/></StackPanel></Border>
+                      </Grid>
+                      <TextBlock Text="{Binding Story}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStory}"/>
+                      <ItemsControl ItemsSource="{Binding Lines}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ReportLine"><StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,3"><TextBlock Text="{Binding Mark}" Foreground="{Binding Fg}" FontWeight="Black" Width="12"/><TextBlock Text="{Binding Text}" Foreground="#C8CDD6" FontSize="12"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    </StackPanel>
+                  </DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+                <Button x:Name="DraftButton" Classes="primary" Command="{Binding DraftCommand}" IsEnabled="{Binding CanDraftPick}" IsVisible="{Binding ShowTalk}" c:Greyed.Reason="{Binding DraftWhy}" MinHeight="38" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"><TextBlock Text="{Binding DraftButton}" TextWrapping="Wrap" TextAlignment="Center"/></Button>
+                <TextBlock x:Name="ProspectHint" Text="{Binding DraftWhy}" Foreground="{Binding DraftWhyFg}" FontSize="11" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </c:SplitPanel>
+
+        <!-- CONTRACTS UP and FREE AGENTS: the list, and the deal beside it -->
+        <ItemsControl x:Name="SummerTiles" ItemsSource="{Binding Tiles}" Margin="0,0,-10,-10" IsVisible="{Binding IsContracts}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="160" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerTile">
+            <Border Classes="recruitCard" Padding="14,12" Margin="0,0,10,10" ToolTip.Tip="{Binding Tip}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Label}" Classes="drawnHead"/>
+                <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="22" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <ProgressBar MinWidth="0" Maximum="100" Value="{Binding Fill}" Foreground="#C9A24A" Height="6" IsVisible="{Binding HasBar}"/>
+                <ItemsControl ItemsSource="{Binding Slots}" IsVisible="{Binding HasSlots}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate x:DataType="IBrush"><Border Height="6" CornerRadius="2" Background="{Binding}" Margin="0,0,3,0"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <c:SplitPanel x:Name="DealSplit" Ratio="1.9" StackBelow="900" IsVisible="{Binding ShowDealLists}">
+          <Panel x:Name="DealLists">
+            <StackPanel Spacing="10" IsVisible="{Binding IsContracts}">
+              <ItemsControl x:Name="ExpiringRows" ItemsSource="{Binding Expiring}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ExpiringRow">
+                  <Border Classes="recruitCard" Padding="14,10" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                      <c:Avatar Player="{Binding Player}" Team="{Binding Team}" Width="44" Height="44" VerticalAlignment="Center"/>
+                      <WrapPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Width="160" Margin="0,0,10,0"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" FontSize="14" FontWeight="ExtraBold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                        <Panel Width="84" VerticalAlignment="Center" Margin="0,0,6,0"><c:AbilityBadge Ca="{Binding CA, StringFormat={}{0}}" Pa="{Binding PA, StringFormat={}{0}}" FontSize="15" HorizontalAlignment="Left"/></Panel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="LAST SEASON" Classes="drawnHead" FontSize="10"/><TextBlock Text="{Binding LastSeason}" FontSize="12" FontWeight="Bold"/></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="HE ASKS" Classes="drawnHead" FontSize="10"/><TextBlock Text="{Binding Ask}" FontSize="12" FontWeight="ExtraBold"/></StackPanel>
+                        <Border Background="{Binding ChipBg}" CornerRadius="10" Padding="8,3" VerticalAlignment="Center" ToolTip.Tip="{Binding FitTip}"><TextBlock Text="{Binding Chip}" Foreground="{Binding ChipFg}" FontSize="11" FontWeight="Bold"/></Border>
+                      </WrapPanel>
+                      <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Background="#1D2433" BorderBrush="#9CC4FF" BorderThickness="3,0,0,0" CornerRadius="4" Padding="9,6"><Grid ColumnDefinitions="Auto,*"><TextBlock Text="STAFF" Foreground="#9CC4FF" FontSize="11" FontWeight="ExtraBold" Margin="0,1,8,0"/><TextBlock Grid.Column="1" Text="{Binding Staff}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid></Border>
+                      <Panel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                        <WrapPanel IsVisible="{Binding NotAsking}">
+                          <Button Classes="sumAct" Content="Re-sign" Foreground="#7FDCA0" Command="{Binding #Summer.DataContext.OpenDealCommand}" CommandParameter="{Binding}" ToolTip.Tip="Open his contract talks"/>
+                          <Button Classes="sumAct" Content="Let go" Foreground="#F3A0A0" Command="{Binding #Summer.DataContext.AskLetGoCommand}" CommandParameter="{Binding}" ToolTip.Tip="He becomes a free agent"/>
                         </WrapPanel>
-                      </StackPanel>
-                    </Border>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            </ScrollViewer>
-          </DockPanel>
-          <DataGrid x:Name="SummerFreeAgentGrid" ItemsSource="{Binding FreeAgents}" SelectedItem="{Binding SelectedFreeAgent}" IsVisible="{Binding ShowTable}">
-            <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="190">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:FreeAgentRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
-              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="56"/>
-              <DataGridTextColumn Header="Asks" Binding="{Binding Asks}" Width="112"/>
-              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="84"/>
-              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="84"/>
-              <DataGridTextColumn Header="Sho" Binding="{Binding Sho}" Width="84"/>
-              <DataGridTextColumn Header="Ply" Binding="{Binding Ply}" Width="84"/>
-              <DataGridTextColumn Header="Def" Binding="{Binding Def}" Width="84"/>
-              <DataGridTextColumn Header="Phy" Binding="{Binding Phy}" Width="*"/>
-            </DataGrid.Columns>
-          </DataGrid>
-          </Panel>
-          </DockPanel>
-        </TabItem>
-        <TabItem Header="Overseas (buyouts)" IsVisible="{Binding ShowBuyouts}">
-          <!-- H125/H126 (run 261): the best player is picked as the tab opens, the button says why it's greyed, the side panel
-               is his buyout (not the last contract talk), the columns fit at 1280 px and 130%, and the US lower tiers are
-               their own list rather than "abroad". -->
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,6">
-              <WrapPanel Orientation="Horizontal">
-                <Button x:Name="BuyOutButton" Classes="primary" Content="Buy out selected" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}"
-                        ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True" Margin="0,0,10,4"/>
-                <ComboBox x:Name="BuyoutWhere" ItemsSource="{Binding BuyoutWheres}" SelectedItem="{Binding BuyoutWhere}" MinWidth="150" Margin="0,0,10,4"
-                          ToolTip.Tip="Players at clubs abroad, or at clubs in the US lower tiers (their contracts carry the same clause)" VerticalAlignment="Center"/>
-              </WrapPanel>
-              <TextBlock x:Name="BuyOutHint" Text="{Binding BuyOutHint}" TextWrapping="Wrap" FontWeight="SemiBold"
-                         Classes.good="{Binding CanBuyOut}" Classes.muted="{Binding !CanBuyOut}"/>
-              <TextBlock TextWrapping="Wrap" Opacity="0.75"
-                         Text="Every contract outside the NBA has a buyout clause. You pay up to the league's buyout allowance; the player pays the rest himself, but only if the move is worth it to him."/>
+                        <WrapPanel IsVisible="{Binding Asking}">
+                          <TextBlock Text="He leaves at once, and you can't undo it." FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                          <Button Classes="sumAct" Content="Keep him" Command="{Binding #Summer.DataContext.KeepHimCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="sumAct" Content="Release him now" Foreground="#F3A0A0" Command="{Binding #Summer.DataContext.LetGoCommand}" CommandParameter="{Binding}"/>
+                        </WrapPanel>
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <!-- H267 (run 262): an empty Contracts up says the decisions are made and where to go next. -->
+              <Border x:Name="ContractsDonePanel" Classes="recruitCard" Padding="14" HorizontalAlignment="Left" MaxWidth="560" IsVisible="{Binding HasContractsDone}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="{Binding ContractsDoneText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                  <Button x:Name="GoToFreeAgentsButton" Classes="primary" Content="Go to Free agents" Command="{Binding GoToFreeAgentsCommand}" IsVisible="{Binding ShowFreeAgency}" HorizontalAlignment="Left"/>
+                </StackPanel>
+              </Border>
             </StackPanel>
-            <c:ColumnPicker DockPanel.Dock="Top" Key="buyouts" Target="{Binding #OverseasGrid}" FitDrop="PA,Age,Pos,Contract,Club,League"/>
-            <DataGrid x:Name="OverseasGrid" ItemsSource="{Binding Overseas}" SelectedItem="{Binding SelectedOverseas}">
-              <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Player" Width="140">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:OverseasRow">
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center" Margin="12,0,4,0"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="SizeToCells" MinWidth="50"/>
-                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="46"/>
-                <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="SizeToCells" MinWidth="48"/>
-                <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="SizeToCells" MinWidth="48"/>
-                <DataGridTemplateColumn Header="Club" Width="140">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:OverseasRow">
-                      <TextBlock Text="{Binding Club}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Club}" VerticalAlignment="Center" Margin="12,0,4,0"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="League" Binding="{Binding League}" Width="SizeToCells" MinWidth="60"/>
-                <DataGridTextColumn Header="Contract" Binding="{Binding Salary}" Width="SizeToCells" MinWidth="80"/>
-                <DataGridTextColumn Header="Buyout" Binding="{Binding Buyout}" Width="SizeToCells" MinWidth="64"/>
-                <DataGridTemplateColumn Header="Can sign?" Width="SizeToCells" MinWidth="84">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:OverseasRow">
-                      <TextBlock Text="{Binding CanSign}" ToolTip.Tip="{Binding Terms}" Classes.good="{Binding Possible}" VerticalAlignment="Center" Margin="12,0,8,0"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </DockPanel>
-        </TabItem>
-        <TabItem Header="Your roster">
-          <Grid RowDefinitions="Auto,Auto,*">
-            <Button Content="Release selected" IsVisible="{Binding CanReleaseFromRoster}" Command="{Binding WaivePlayerCommand}" IsEnabled="{Binding SelectedRosterPlayer, Converter={x:Static ObjectConverters.IsNotNull}}" c:Greyed.Reason="Pick a player in the list first" Margin="0,0,0,6"/>
+            <StackPanel Spacing="8" IsVisible="{Binding IsFreeAgents}">
+              <!-- H263 (run 259): a full roster says so, with the way out. -->
+              <Border x:Name="RosterFullBanner" Classes="panel" IsVisible="{Binding HasRosterFullNote}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <c:Icon Kind="TriangleAlert" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Grid.Column="1" Text="{Binding RosterFullNote}" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  <Button Grid.Column="2" Content="Go to Your roster" Command="{Binding GoToRosterCommand}" ToolTip.Tip="Release a player there to free a place" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="FreeAgentNote" Text="{Binding FreeAgentNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button x:Name="OpenFinder" Grid.Column="1" Content="Open the finder" Command="{Binding OpenFinderCommand}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Transactions, set to free agents: everyone, with filters"/>
+              </Grid>
+              <ItemsControl x:Name="FreeAgentRows" ItemsSource="{Binding FreeAgentCards}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FreeAgentRow">
+                  <Border Background="#1D222C" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,5">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <WrapPanel VerticalAlignment="Center">
+                        <StackPanel Width="190" Margin="0,0,10,0"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" FontWeight="Bold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                        <Panel Width="84" VerticalAlignment="Center"><c:AbilityBadge Ca="{Binding CA}" Pa="{Binding PA}" FontSize="13" HorizontalAlignment="Left"/></Panel>
+                        <StackPanel Width="150" VerticalAlignment="Center" ToolTip.Tip="{Binding FitTip}" Background="Transparent"><TextBlock Text="{Binding Asks}" FontWeight="Bold"/><TextBlock Text="{Binding FitText}" Foreground="{Binding ReachFg}" FontSize="11"/></StackPanel>
+                        <TextBlock Width="190" Text="{Binding Fit.Text}" Foreground="{Binding SquadFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </WrapPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <Button Command="{Binding #Summer.DataContext.OpenOfferCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanOffer}" c:Greyed.Reason="{Binding Shut}" Content="Offer a contract" FontSize="12" FontWeight="Bold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                        <Button Command="{Binding #Summer.DataContext.ShortlistRowCommand}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding ListText}" Foreground="{Binding ListFg}" FontSize="12" FontWeight="Bold"/></Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Panel>
+          <ContentControl x:Name="TalkPanel" Content="{Binding Talk}" IsVisible="{Binding ShowTalkPanel}" VerticalAlignment="Top"/>
+        </c:SplitPanel>
+
+        <!-- OVERSEAS BUYOUTS -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsBuyouts}">
+          <Border Background="#1D2433" BorderBrush="#9CC4FF" BorderThickness="3,0,0,0" CornerRadius="6" Padding="12,9"><Grid ColumnDefinitions="Auto,*"><TextBlock Text="HOW IT WORKS" Foreground="#9CC4FF" FontSize="12" FontWeight="ExtraBold" Margin="0,0,10,0"/><TextBlock x:Name="BuyoutHow" Grid.Column="1" Text="{Binding BuyoutHow}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid></Border>
+          <ItemsControl x:Name="BuyoutWhere" ItemsSource="{Binding WherePills}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="12,5" Margin="0,0,6,0"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold"/></Button></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl x:Name="BuyoutCards" ItemsSource="{Binding BuyoutCards}" Margin="0,0,-10,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="300" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:OverseasRow">
+              <Border Classes="recruitCard" Padding="12" Margin="0,0,10,10">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <c:TeamLogo Team="{Binding Team}" Width="26" Height="26" ShowText="False" ShowRank="False" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Margin="8,0"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" FontWeight="ExtraBold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                    <c:AbilityBadge Grid.Column="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="14" VerticalAlignment="Top"/>
+                  </Grid>
+                  <c:SplitBar Height="10" Thickness="10" Parts="{Binding Parts}" Maximum="{Binding Whole}" ToolTip.Tip="Gold: what you pay. Grey: what he pays."/>
+                  <WrapPanel><TextBlock Text="{Binding YouPay, StringFormat=You pay {0}}" Foreground="#E2C172" FontSize="11" FontWeight="Bold" Margin="0,0,12,0"/><TextBlock Text="{Binding HePays, StringFormat=He pays {0}}" Foreground="#C8CDD6" FontSize="11" Margin="0,0,12,0"/><TextBlock Text="{Binding Buyout, StringFormat=Buyout {0}}" Classes="muted" FontSize="11"/></WrapPanel>
+                  <TextBlock Text="{Binding Will}" Foreground="{Binding WillFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding NablSalary, StringFormat=He would sign for {0}.}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <Button Classes="primary" Command="{Binding #Summer.DataContext.BuyOutRowCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanPress}" c:Greyed.Reason="{Binding Blocked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding Button}" TextWrapping="Wrap" TextAlignment="Center"/></Button>
+                  <TextBlock Text="{Binding Blocked}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !CanPress}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="MoreBuyouts" Content="Show more" Command="{Binding ShowMoreBuyoutsCommand}" IsVisible="{Binding MoreBuyouts}" HorizontalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- YOUR ROSTER -->
+        <c:SplitPanel x:Name="RosterSplit" Ratio="1.9" StackBelow="820" IsVisible="{Binding IsRoster}">
+          <StackPanel Spacing="8">
+            <Button Content="Release selected" IsVisible="{Binding CanReleaseFromRoster}" Command="{Binding WaivePlayerCommand}" IsEnabled="{Binding SelectedRosterPlayer, Converter={x:Static ObjectConverters.IsNotNull}}" c:Greyed.Reason="Pick a player in the list first"/>
             <!-- H24: Release asks before it cuts anyone. -->
-            <Border x:Name="ReleaseConfirm" Grid.Row="1" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding ConfirmingRelease}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
+            <Border x:Name="ReleaseConfirm" Classes="panel" IsVisible="{Binding ConfirmingRelease}" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="1">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <c:Icon Kind="TriangleAlert" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBlock Grid.Column="1" Text="{Binding ReleaseQuestion}" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -245,7 +262,7 @@
                 </StackPanel>
               </Grid>
             </Border>
-            <DataGrid x:Name="SummerRosterGrid" Grid.Row="2" ItemsSource="{Binding Roster}" SelectedItem="{Binding SelectedRosterPlayer}">
+            <DataGrid x:Name="SummerRosterGrid" ItemsSource="{Binding Roster}" SelectedItem="{Binding SelectedRosterPlayer}" MaxHeight="620">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
                   <DataGridTemplateColumn.CellTemplate>
@@ -259,177 +276,9 @@
                 <DataGridTextColumn Header="Yrs" Binding="{Binding Years}" Width="*"/>
               </DataGrid.Columns>
             </DataGrid>
-          </Grid>
-        </TabItem>
-        <TabItem Header="Draft" IsVisible="{Binding ShowDraft}">
-          <Grid RowDefinitions="Auto,Auto,2*,Auto,*">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="primary" Content="{Binding DraftButton}" Command="{Binding DraftCommand}" IsEnabled="{Binding OnTheClock}" IsVisible="{Binding ShowTalk}" c:Greyed.Reason="Your turn comes in the lottery's order"/>
-              <TextBlock Text="College draft" Classes="h2" Margin="0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <StackPanel Grid.Row="1" Margin="0,4,0,6" Spacing="2">
-              <TextBlock Text="{Binding DraftText}" TextWrapping="Wrap" Opacity="0.8"/>
-              <TextBlock Text="{Binding DraftHint}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource HwAccentBrush}" IsVisible="{Binding DraftHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-              <TextBlock Text="{Binding DraftNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ShowCards}"/>
-            </StackPanel>
-            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowCards}">
-              <ItemsControl x:Name="DraftCards" ItemsSource="{Binding DraftCards}" VerticalAlignment="Top">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ProspectRow">
-                    <Button Classes="marketCard summerCard" Classes.picked="{Binding Picked}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                            Click="OnProspectClick" ToolTip.Tip="Put him top of your board">
-                      <Border BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="4,0,0,0" CornerRadius="3" Padding="8,6">
-                        <StackPanel Spacing="5">
-                          <Grid ColumnDefinitions="Auto,56,*,Auto">
-                            <TextBlock Text="{Binding RankText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip.Tip="Your scouts' rank: potential first"/>
-                            <c:Avatar Grid.Column="1" Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="1">
-                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                              <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                            <c:AbilityBadge Grid.Column="3" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
-                          </Grid>
-                          <ItemsControl ItemsSource="{Binding Bars}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:SkillBar">
-                                <Grid ColumnDefinitions="28,*,Auto" Height="15" Margin="0,0,8,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                  <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
-                                  <c:RatingBar Grid.Column="1" Value="{Binding Value}" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                                  <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="11" Margin="5,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                </Grid>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
-                      </Border>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </ScrollViewer>
-            <DataGrid x:Name="DraftGrid" Grid.Row="2" ItemsSource="{Binding DraftPool}" SelectedItem="{Binding SelectedProspect}" IsVisible="{Binding ShowTable}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="48"/>
-                <DataGridTemplateColumn Header="Graduate" SortMemberPath="Name" Width="200">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:ProspectRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
-                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="56"/>
-                <DataGridTextColumn Header="Height" Binding="{Binding Height}" Width="76"/>
-                <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="84"/>
-                <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="84"/>
-                <DataGridTextColumn Header="Sho" Binding="{Binding Sho}" Width="84"/>
-                <DataGridTextColumn Header="Def" Binding="{Binding Def}" Width="*"/>
-              </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Grid.Row="3" Text="The order (an equal-odds lottery)" Classes="h2" Margin="0,10,0,4"/>
-            <DataGrid Grid.Row="4" ItemsSource="{Binding DraftSlots}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Pick" Binding="{Binding Pick}" Width="60"/>
-                <DataGridTextColumn Header="" Binding="{Binding Mark}" Width="56"/>
-                <DataGridTextColumn Header="Club" Binding="{Binding Team}" Width="*"/>
-                <DataGridTextColumn Header="Selection" Binding="{Binding Player}" Width="240"/>
-              </DataGrid.Columns>
-            </DataGrid>
-          </Grid>
-        </TabItem>
-        <!-- B3 (run 142): draft night on the HSN stage, the page's full width. -->
-        <TabItem Header="Draft night" IsVisible="{Binding ShowDraftNight}">
-          <v:DraftNightView x:Name="DraftNight" Margin="0,6,0,0"/>
-        </TabItem>
-      </TabControl>
-      <!-- H290 (run 318): a narrow panel (1280 px at 130%) gets the compact talks: no card, Years under the wage. -->
-      <ScrollViewer x:Name="TalkPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowTalkPanel}">
-        <ContentControl Content="{Binding Talk}"/>
-      </ScrollViewer>
-      <!-- H126 (run 261): on the buyouts tab, the picked player's buyout in place of the last contract talk. -->
-      <ScrollViewer x:Name="BuyoutPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowBuyoutPanel}">
-        <Border Classes="panel" VerticalAlignment="Top">
-          <StackPanel Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="Plane" Width="20" Height="20" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-              <TextBlock Text="Buyout" Classes="h2" Margin="0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock Text="{Binding BuyOutHint}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNull}}"/>
-            <!-- The row is this part's DataContext, so an empty pick (a refresh) leaves it blank instead of failing every binding. -->
-            <StackPanel Spacing="6" DataContext="{Binding SelectedOverseas}" x:DataType="vm:OverseasRow" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <Grid ColumnDefinitions="56,*">
-                <c:Avatar Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="1">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                  <TextBlock Text="{Binding CardLine}" Classes="muted" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </Grid>
-              <TextBlock x:Name="BuyoutClub" TextWrapping="Wrap">
-                <Run Text="{Binding Club}" FontWeight="SemiBold"/><Run Text=" · "/><Run Text="{Binding LeagueName}"/>
-              </TextBlock>
-              <Grid x:Name="BuyoutFigures" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-                <TextBlock Text="Contract there" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Column="1" Text="{Binding Salary}" HorizontalAlignment="Right"/>
-                <TextBlock Grid.Row="1" Text="Buyout clause" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Buyout}" HorizontalAlignment="Right"/>
-                <TextBlock Grid.Row="2" Text="You pay" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="Up to the league's buyout allowance"/>
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding YouPay}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                <TextBlock Grid.Row="3" Text="He pays" Classes="muted" Margin="0,0,12,2" ToolTip.Tip="The rest of the clause, from his own pocket"/>
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding HePays}" HorizontalAlignment="Right"/>
-                <TextBlock Grid.Row="4" Text="He'd sign for" Classes="muted" Margin="0,0,12,2"/>
-                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding NablSalary}" HorizontalAlignment="Right"/>
-              </Grid>
-              <TextBlock Text="{Binding Terms}" TextWrapping="Wrap" FontWeight="SemiBold" Classes.good="{Binding Possible}" Classes.bad="{Binding !Possible}"/>
-            </StackPanel>
-            <Button Classes="primary" Content="Buy out" Command="{Binding BuyOutCommand}" IsEnabled="{Binding CanBuyOut}" HorizontalAlignment="Left"
-                    IsVisible="{Binding SelectedOverseas, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding BuyOutHint}" ToolTip.ShowOnDisabled="True"/>
           </StackPanel>
-        </Border>
-      </ScrollViewer>
-      <!-- H18 (run 100): on the Draft tab, the picked graduate's scouting card in place of the last contract talk. -->
-      <ScrollViewer x:Name="ProspectPanel" Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding ShowProspectPanel}">
-        <Border Classes="panel" VerticalAlignment="Top">
-          <StackPanel Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="GraduationCap" Width="20" Height="20" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-              <TextBlock Text="Scouting report" Classes="h2" Margin="0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock Text="Pick a graduate on the board to see your scouts' report." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasProspect}"/>
-            <ContentControl x:Name="ProspectCard" Content="{Binding SelectedProspect}">
-              <ContentControl.ContentTemplate>
-                <DataTemplate x:DataType="vm:ProspectRow">
-            <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="56,*,Auto,Auto">
-                <c:Avatar Player="{Binding Player}" Width="52" Height="52" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center" Spacing="1">
-                  <TextBlock x:Name="ProspectName" Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding BoardLine}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-                </StackPanel>
-                <c:AbilityBadge Grid.Column="2" Grid.ColumnSpan="2" Ca="{Binding CA}" Pa="{Binding PA}" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Right" Note="{Binding PaTip}"/>
-              </Grid>
-              <ItemsControl ItemsSource="{Binding Bars}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SkillBar">
-                    <Grid ColumnDefinitions="28,*,Auto" Height="16" Margin="0,0,8,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                      <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
-                      <c:RatingBar Grid.Column="1" Value="{Binding Value}" Fill="{Binding Brush}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding Text}" FontSize="11" Margin="5,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Text="{Binding ScoutLine}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
-            </StackPanel>
-                </DataTemplate>
-              </ContentControl.ContentTemplate>
-            </ContentControl>
-            <TextBlock x:Name="ProspectHint" Text="{Binding DraftHint}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource HwAccentBrush}" IsVisible="{Binding DraftHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          </StackPanel>
-        </Border>
-      </ScrollViewer>
       <!-- H37 (run 79): a college coach's summer in place of contract talks. -->
-      <Border x:Name="CollegeSummerPanel" Grid.Column="1" Margin="12,0,0,0" Classes="panel" VerticalAlignment="Top" IsVisible="{Binding ShowCollegePanel}">
+      <Border x:Name="CollegeSummerPanel" Classes="recruitCard" Padding="14" VerticalAlignment="Top" IsVisible="{Binding ShowCollegePanel}">
         <StackPanel Spacing="8">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Kind="GraduationCap" Width="20" Height="20" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
@@ -438,7 +287,12 @@
           <TextBlock Text="{Binding CollegeSummerText}" TextWrapping="Wrap"/>
         </StackPanel>
       </Border>
-    </Grid>
+        </c:SplitPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- B3 (run 142): draft night on the HSN stage, the page's full width. -->
+    <v:DraftNightView x:Name="DraftNight" IsVisible="{Binding IsDraftNight}"/>
+    </Panel>
   </DockPanel>
   <!-- H323 (run 341): the summer stop, as Danny's approved mock-up draws it ("Before free agency"). Continue opens it while any
        deal is undecided; the way on stays locked until each one is decided. -->

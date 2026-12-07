@@ -4,6 +4,7 @@ using Avalonia.VisualTree;
 using Hardwood.Core.Model;
 using Hardwood.Core.Season;
 using Hardwood.Desktop;
+using Hardwood.Desktop.Controls;
 using Hardwood.Desktop.ViewModels;
 using Hardwood.Desktop.Views;
 using Xunit;
@@ -125,18 +126,16 @@ public class Run67SummerCardTests
             vm.Navigate("Offseason"); Settle();
             var off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
             Assert.True(off.InOffseason);
-            Assert.Equal("Cards", off.View);
 
             // Contracts up: one card per expiring player, with his ask and whether it fits.
             if (off.Expiring.Count > 0)
             {
                 off.Tab = 0; Settle();
-                Assert.True(Named<ItemsControl>("ExpiringCards").IsEffectivelyVisible);
-                Assert.False(Named<DataGrid>("ExpiringGrid").IsEffectivelyVisible);
+                Assert.True(Named<ItemsControl>("ExpiringRows").IsEffectivelyVisible);
                 Assert.All(off.Expiring, r => { Assert.StartsWith("Asks $", r.AskChip); Assert.False(string.IsNullOrEmpty(r.FitTip)); });
                 var last = off.Expiring[^1];
-                var ec = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("summerCard") && b.DataContext == last);
-                ec.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+                var ec = window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Re-sign" && b.DataContext == last);
+                ec.Command!.Execute(ec.CommandParameter); Settle();
                 Assert.Same(last.Player, off.Talk.Player);
                 Assert.Single(off.Expiring, r => r.Picked);
                 Snap("offseason-contracts-cards.png");
@@ -145,7 +144,6 @@ public class Run67SummerCardTests
                 // H18 (run 100): the talk says, by name, that he goes if nothing is agreed.
                 if (off.Talk.CanTalk) Assert.Contains($"{last.Player.Name} leaves as a free agent if he's unsigned when contract decisions end", off.Talk.AskText);
                 Assert.True(off.ShowTalkPanel);
-                Assert.False(off.ShowProspectPanel);
             }
             foreach (var p in s.MyExpiring.ToList()) s.ReleaseExpiring(p);
             s.AdvanceOffseason(); vm.AfterTick(); off.Refresh(); Settle();
@@ -155,26 +153,19 @@ public class Run67SummerCardTests
             {
                 off.Tab = 4; Settle();
                 // H18 (run 100): the side panel is the picked graduate's scouting card, not the last contract talk.
-                Assert.True(off.ShowProspectPanel);
                 Assert.False(off.ShowTalkPanel);
-                Assert.True(Named<ScrollViewer>("ProspectPanel").IsEffectivelyVisible);
-                Assert.Equal(off.SelectedProspect!.Name, Named<TextBlock>("ProspectName").Text);
-                Assert.True(Named<ItemsControl>("DraftCards").IsEffectivelyVisible);
-                Assert.False(Named<DataGrid>("DraftGrid").IsEffectivelyVisible);
-                Assert.Equal(off.DraftPool.Take(off.DraftCards.Count), off.DraftCards);
-                Assert.True(off.DraftCards.Count <= SummerCards.DraftCount + 1);
-                Assert.Equal(Enumerable.Range(1, off.DraftCards.Count).Select(i => $"#{i}"), off.DraftCards.Select(c => c.RankText));
-                Assert.Contains("top of your board", off.DraftNote);
-                var second = off.DraftCards[1];
-                var dc = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("summerCard") && b.DataContext == second);
+                Assert.True(Named<Border>("ProspectPanel").IsEffectivelyVisible);
+                Assert.Same(off.SelectedProspect!.Player, Named<PlayerLink>("ProspectName").Player);
+                // Run 365: the whole board, taken or not, in your order.
+                Assert.True(Named<ItemsControl>("DraftBoard").IsEffectivelyVisible);
+                Assert.Equal(s.MyDraftBoard(), off.DraftPool.Select(r => r.Player));
+                var second = off.DraftPool.Where(r => r.Taken == null).ElementAt(1);
+                var dc = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("sumRow") && b.DataContext == second);
                 dc.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
                 Assert.Same(second, off.SelectedProspect);
-                Assert.True(second.Picked);
                 Assert.Single(off.DraftPool, r => r.Picked);
-                Assert.Contains(second.Player.Name, off.DraftHint);
-                Assert.Equal(second.Name, Named<TextBlock>("ProspectName").Text);
-                Assert.StartsWith($"No. 2 of {s.Offseason.Prospects.Count}", second.BoardLine);
-                Assert.Equal(off.DraftHint, Named<TextBlock>("ProspectHint").Text);
+                Assert.Same(second.Player, Named<PlayerLink>("ProspectName").Player);
+                Assert.Equal(off.DraftWhy, Named<TextBlock>("ProspectHint").Text);
                 // Others pick until you're on the clock (or the draft ends); the pick survives refreshes while he's there.
                 while (!s.Offseason.DraftComplete && s.Offseason.OnTheClock != s.HumanTeam)
                     s.MakePick(s.Offseason.Prospects.First(p => p != second.Player));
@@ -182,15 +173,11 @@ public class Run67SummerCardTests
                 if (off.OnTheClock)
                 {
                     Assert.Same(second.Player, off.SelectedProspect!.Player);
-                    Assert.Equal($"Draft {second.Player.Name}", off.DraftButton);
-                    Assert.StartsWith("Press Draft to take", off.DraftHint);
+                    Assert.Equal($"Draft {second.Player.LastName} at #{s.Offseason.NextPickIndex + 1}", off.DraftButton);
                     Snap("offseason-draft-cards.png");
                     off.DraftCommand.Execute(null); Settle();
                     Assert.Contains(second.Player, s.HumanTeam.Roster);
                 }
-                off.View = "Full table"; Settle();
-                if (!s.Offseason.DraftComplete) Assert.True(Named<DataGrid>("DraftGrid").IsEffectivelyVisible);
-                off.View = "Cards";
                 while (s.Offseason.Phase == OffseasonPhase.Draft && !s.Offseason.DraftComplete) s.MakePick(s.Offseason.Prospects.First());
                 vm.AfterTick(); off.Refresh();
             }
@@ -199,11 +186,10 @@ public class Run67SummerCardTests
             if (!off.ShowFreeAgency) { s.AdvanceOffseason(); vm.AfterTick(); off.Refresh(); }
             Assert.True(off.ShowFreeAgency);
             off.Tab = 1; Settle();
-            Assert.True(Named<ItemsControl>("FreeAgentCards").IsEffectivelyVisible);
-            Assert.False(Named<DataGrid>("SummerFreeAgentGrid").IsEffectivelyVisible);
+            Assert.True(Named<ItemsControl>("FreeAgentRows").IsEffectivelyVisible);
             Assert.NotEmpty(off.FreeAgentCards);
             Assert.True(off.FreeAgentCards.Count <= SummerCards.FreeAgentCount);
-            Assert.Contains("by ability", off.FreeAgentNote);   // H242: the note says how the cards were chosen
+            Assert.Contains("The finder has everyone", off.FreeAgentNote);   // H242: the note says how the cards were chosen
             var grad = off.FreeAgents.FirstOrDefault(f => f.Graduate);
             if (grad != null) Assert.EndsWith("(graduate)", grad.Name);
             // H18 (run 100): a man you're talking to from further down goes after the best, not ahead of them.
@@ -219,14 +205,10 @@ public class Run67SummerCardTests
                 Assert.EndsWith($"{low.Player.Name}, whom you're talking to, is last.", off.FreeAgentNote);
             }
             var fa = off.FreeAgentCards[0];
-            var fc = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("summerCard") && b.DataContext == fa);
-            fc.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+            off.OpenOfferCommand.Execute(fa); Settle();
             Assert.Same(fa.Player, off.Talk.Player);
             Assert.True(fa.Picked);
             Snap("offseason-fa-cards.png");
-            off.View = "Full table"; Settle();
-            Assert.True(Named<DataGrid>("SummerFreeAgentGrid").IsEffectivelyVisible);
-            Snap("offseason-fa-table.png");
         }
         finally
         {

@@ -1493,6 +1493,7 @@ public sealed partial class GameSession
         Phase = SessionPhase.Offseason;
         MarkFacilityDecider();
         Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments };
+        DraftBoard.Clear();   // run 365: a new class, a new board
         int firstNewStaff = League.NextStaffId;
         Offseason.Begin();
         SecondCareersSummer(Offseason.Season + 1, firstNewStaff); // W4 (run 243): retirees join the book; some new staff candidates are former players
@@ -1668,6 +1669,7 @@ public sealed partial class GameSession
         if (Offseason == null) return;
         LeaveLiveGame();   // K65 (run 354): a tournament game left unfinished gives the plan back
         Offseason.HumanTeamId ??= ControlledTeamId; // a restored summer (a save made mid-draft) didn't carry it
+        Offseason.BoardPick = ScoutsPick;
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
         // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
         if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }

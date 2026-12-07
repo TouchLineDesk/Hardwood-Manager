@@ -21,7 +21,9 @@ public sealed partial class TalkViewModel : ViewModelBase
     [ObservableProperty] private string _title = "Contract talks";
     [ObservableProperty] private string _askText = "Select a player to talk to.";
     [ObservableProperty] private decimal? _wage;
+    partial void OnWageChanged(decimal? value) => Draw();
     [ObservableProperty] private decimal? _years = 3;
+    partial void OnYearsChanged(decimal? value) => Draw();
     [ObservableProperty] private string _reply = "";
     [ObservableProperty] private bool _canTalk;
     /// <summary>H253 (run 260): a narrow side panel (Transactions at 1280 px and 130%) leaves out the player card, which the
@@ -51,7 +53,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         {
             // H1: the renewal flag used to survive a cleared panel, leaving a Release button that did nothing.
             CanTalk = false; IsRenewal = false; CanRelease = false;
-            AskText = "Select a player to talk to."; Title = "Contract talks"; return;
+            AskText = "Select a player to talk to."; Title = "Contract talks"; Draw(); return;
         }
         var s = Session;
         IsRenewal = s.MyExpiring.Contains(p);
@@ -61,6 +63,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         var why = s.CannotTalk(p);
         CanTalk = why == null;
         var d = s.PeekDemand(p);
+        _askNow = d;
         _lead = why;
         _withContext = why == null;
         if (why == null) _lead = $"His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}."
@@ -69,6 +72,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         RefreshBudget();
         Wage = BoxWage(s, d.Wage);
         Years = d.Years;
+        Draw();
     }
 
     /// <summary>His ask as the wage box shows it ($M, two places). H280 (the review of #337): a minimum ask that fills a short
@@ -90,6 +94,7 @@ public sealed partial class TalkViewModel : ViewModelBase
     {
         if (Player is not { } p) return;
         AskText = (_lead ?? "") + (_withContext ? Context(p) : "");
+        Draw();
     }
 
     /// <summary>Money as the Offseason header writes it: whole millions from $10M up, one decimal below.</summary>
@@ -162,6 +167,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         _offers++;
         Reply = NumberedReply(_offers, r.Text, _lastReply);
         _lastReply = r.Text;
+        _askNow = r.Ask;
         Signed = r.Accepted;
         if (r.Accepted || r.WalkedAway) CanTalk = false;
         if (r.Accepted)
@@ -208,6 +214,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         CanTalk = false;
         CanRelease = false;
         ReleaseTip = $"{p.Name} has already been released";
+        _lead = $"{p.Name} is a free agent now."; _withContext = false;
         _shell.AfterTick();
         _after();
     }

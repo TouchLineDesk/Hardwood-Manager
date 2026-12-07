@@ -86,7 +86,8 @@ public static class SummerCards
     {
         var d = s.PeekDemand(p);
         var know = Scouting.Knowledge(s.HumanTeam, p);
-        var why = s.CannotTalk(p);
+        var shut = s.CannotTalk(p);
+        var why = shut == GameSession.FreeAgencyShut ? null : shut;   // run 365: before free agency the rows are a preview, judged as if it were open
         // H263 (run 259): with a full roster every card read "Roster full" and was sorted as if nobody would come. A card is
         // now judged as if you had a free place (would he talk, does his ask fit), so the list still leads with the players
         // worth making room for; the chip says "Roster full" and its hover line says what freeing a place would get you.
@@ -108,6 +109,7 @@ public static class SummerCards
             Reach = why != null && !rosterBlocked ? 2 : d.Wage <= room || fillsAtMinimum ? 0 : 1,
             FillsAtMinimum = fillsAtMinimum,
             RosterBlocked = rosterBlocked,
+            Shut = shut, Listed = s.TransferTargets.Contains(p.Id),
         };
     }
 

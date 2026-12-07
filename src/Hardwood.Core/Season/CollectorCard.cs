@@ -83,6 +83,9 @@ public static class CollectorCard
             .OrderByDescending(x => x.v).ThenBy(x => x.i).Take(count)
             .Select(x => (x.Name, (int)Math.Round(x.v))).ToList();
 
+    /// <summary>Run 365: all eight areas with their 1–20 value, best first (the scouting report's pluses and minuses, the deal panel's grid).</summary>
+    public static IReadOnlyList<(string Name, int Value)> AllAreas(Player p, double knowledge) => Strengths(p, knowledge, Areas.Length);
+
     /// <summary>The frame's metal, from the ability your scouts see: his current tier's colour (run 302: the portrait tiers,
     /// NBA 2K's ladder since Dec 3, so the frame agrees with the CA number in the card's "CA / PA" badge; it was a four-band ice/gold/silver/
     /// bronze scale of its own). Colours only; the card never names a tier.</summary>
