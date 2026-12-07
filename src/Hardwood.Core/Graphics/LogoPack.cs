@@ -128,6 +128,7 @@ public sealed class LogoPack
                 sb.AppendLine($"{alt[0]}.png" + (alt.Length > 1 ? $"    (or {string.Join(", ", alt.Skip(1).Select(a => a + ".png"))})" : ""));
             }
         }
+        sb.AppendLine("Rounds elsewhere: the competition, then the round as the game shows it (\"EuroLeague Quarter-finals.png\", \"NIT Final.png\").");
         sb.AppendLine("Any other event goes by the name the Schedule shows (\"Island Classic.png\"). A year on the end wins for that year (\"March Madness 2027.png\").");
         // Run 356: the TV channels' bugs, and the file that says who shows which game.
         sb.AppendLine();

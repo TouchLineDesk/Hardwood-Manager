@@ -794,6 +794,6 @@ public sealed partial class LiveGameViewModel : PageViewModel
         ReleaseAudio();  // M6: the crowd goes home
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();
-        Shell.ShowBoxScore(_live.Result);
+        Shell.ShowBoxScore(_live.Result, Brand);
     }
 }

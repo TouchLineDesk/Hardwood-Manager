@@ -298,13 +298,15 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Any team's page: NABL, a club abroad, or a college program.</summary>
     public void ShowTeam(Team team) => Open(new TeamViewModel(this, team));
 
-    public void ShowBoxScore(Core.Engine.GameResult result)
+    public void ShowBoxScore(Core.Engine.GameResult result, Core.Presentation.CompetitionBrand? brand = null)
     {
         InLiveGame = false;
         // K69 (run 332): the game is over, so the assistant leaves its live mode whichever way the game was opened (a live
         // page opened without the shell's flag never flipped it, and kept "This game against …" and the in-game empty text).
         Guide?.LiveGame(false, UiScale.Current);
-        Open(new BoxScoreViewModel(this, result));
+        var box = new BoxScoreViewModel(this, result);
+        if (brand != null) box.Brand = brand;   // run 357: a national game's tournament is known only to the live page
+        Open(box);
     }
 
     private static bool TournamentSummer(int y) =>
@@ -568,7 +570,8 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         on = on && HasNation;
         if (on == NationActive) return;
-        Session?.SaveNow(); // the side being left keeps its edits
+        // Run 357 review: not during a live game, where the plan holds this game's shouts and switches (nothing on those pages can be edited then).
+        if (!InLiveGame) Session?.SaveNow(); // the side being left keeps its edits
         NationActive = on;
         foreach (var name in FollowSwitch) _pages.Remove(name);
         if (CurrentPage is PageViewModel cp && FollowSwitch.Contains(cp.Title) && !InLiveGame) Navigate(cp.Title);

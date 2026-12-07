@@ -110,7 +110,7 @@ public class Run357BrandingTests
         Assert.Null(LiveGameViewModel.FindSwitch(new[] { yes, yes, yes }, plan, DefensiveScheme.Zone23, us, them, null));
     }
 
-    /// <summary>Games watched with nobody pressing anything are the games Continue plays, his calls included; a call pressed
+    /// <summary>The marks agree from page to page. A call pressed
     /// puts the new man on him, and the tactics are yours again after the game.</summary>
     [AvaloniaTheory]
     [InlineData(false)]

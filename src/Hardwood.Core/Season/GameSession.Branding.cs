@@ -42,6 +42,11 @@ public sealed partial class GameSession
     /// or conference your club plays in; "" when there's none, or when it would repeat <see cref="BrandFor"/>.</summary>
     public string RoundLogoNames(MyGame g)
     {
+        var shown = BrandFor(g).Names.Split('|');
+        return string.Join("|", RoundNamesOf(g).Split('|').Where(n => !shown.Contains(n, StringComparer.OrdinalIgnoreCase)));   // review: the Finals' logo showed twice
+    }
+    private string RoundNamesOf(MyGame g)
+    {
         if (InCollege)
             return g.Group == ScheduleFilter.Conference ? "" : g.Group == ScheduleFilter.NonConference ? MyConference is { } c ? CompetitionBrand.Conference(c).Names : ""
                 : g.Stage == ScheduleFilter.Regular ? "" : CompetitionBrand.RoundNames(g.Competition, g.Stage);

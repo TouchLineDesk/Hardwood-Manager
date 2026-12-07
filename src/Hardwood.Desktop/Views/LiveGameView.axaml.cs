@@ -128,7 +128,7 @@ public partial class LiveGameView : UserControl
         bool stacked = w < OneRowFrom, tight = w < TightBelow;
         Place(BugInfo, tight ? 1 : 0, tight ? 0 : 1, tight ? 4 : 1, new Avalonia.Thickness(tight ? 0 : 12, tight ? 5 : 0, 0, 0));
         Place(ScoreButtons, tight ? 2 : stacked ? 1 : 0, stacked ? 0 : 3, stacked ? 4 : 1, new Avalonia.Thickness(0, stacked ? 5 : 0, 0, 0));
-        if (NetworkTag.IsVisible == tight) NetworkTag.IsVisible = !tight;
+        if (NetworkBug.IsVisible == tight) NetworkBug.IsVisible = !tight;   // the competition's mark stays
         if (RunTextBlock.IsVisible == tight) RunTextBlock.IsVisible = !tight;
         CommentaryText.FontSize = tight ? 12 : 15;
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).

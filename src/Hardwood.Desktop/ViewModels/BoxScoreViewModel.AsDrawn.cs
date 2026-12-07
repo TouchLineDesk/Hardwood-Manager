@@ -106,7 +106,7 @@ public sealed partial class BoxScoreViewModel
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
     public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()} · FINAL";
     /// <summary>Run 357: the competition's mark (your club's games, and your nation's).</summary>
-    public CompetitionBrand? Brand { get; private set; }
+    public CompetitionBrand? Brand { get; set; }
     public string StageLine { get; private set; } = "";
     public bool HasStage => StageLine.Length > 0;
     public string AwayAbbr => Result.Away.Team.Abbreviation;

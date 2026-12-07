@@ -137,13 +137,13 @@
         <Border x:Name="CallCard" IsVisible="{Binding HasCall}" HorizontalAlignment="Left" VerticalAlignment="Bottom" MaxWidth="330" Margin="14,0,14,10" Background="#F2171B23" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,10">
           <StackPanel Spacing="6">
             <TextBlock x:Name="CallHead" Text="YOUR ASSISTANT" Classes="cap" Foreground="#E2C172"/>
-            <TextBlock x:Name="CallText" Text="{Binding Call.Text, FallbackValue=''}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
+            <TextBlock x:Name="CallText" Text="{Binding CallText}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
             <Grid x:Name="CallWhy" ColumnDefinitions="14,*" RowDefinitions="Auto,Auto">
-              <TextBlock Text="+" Foreground="#7FDCA0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding Call.Plus, FallbackValue=''}" FontSize="12" TextWrapping="Wrap"/>
-              <TextBlock Grid.Row="1" Text="−" Foreground="#F3A0A0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Call.Minus, FallbackValue=''}" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock Text="+" Foreground="#7FDCA0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding CallPlus}" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock Grid.Row="1" Text="−" Foreground="#F3A0A0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CallMinus}" FontSize="12" TextWrapping="Wrap"/>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button x:Name="DoCallButton" Classes="lv gold" Content="Do it" Command="{Binding DoCallCommand}" ToolTip.Tip="{Binding Call.Tip, FallbackValue=''}"/>
+              <Button x:Name="DoCallButton" Classes="lv gold" Content="Do it" Command="{Binding DoCallCommand}" ToolTip.Tip="{Binding CallTip}"/>
               <Button x:Name="LeaveCallButton" Classes="lv" Content="Leave it" Command="{Binding LeaveCallCommand}" ToolTip.Tip="Keep the matchups as they are"/>
             </StackPanel>
           </StackPanel>

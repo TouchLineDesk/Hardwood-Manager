@@ -28,7 +28,11 @@ public sealed partial class LiveGameViewModel
     /// <summary>How much better the new defender's number must be.</summary>
     public const int BetterBy = 2;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall))] private SwitchCall? _call;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall), nameof(CallText), nameof(CallPlus), nameof(CallMinus), nameof(CallTip))] private SwitchCall? _call;
+    public string CallText => Call?.Text ?? "";
+    public string CallPlus => Call?.Plus ?? "";
+    public string CallMinus => Call?.Minus ?? "";
+    public string CallTip => Call?.Tip ?? "";
     public bool HasCall => Call != null && !ShowBreak && !SheetOpen && !Complete;
     private int _callAt = -CallGap;
     private readonly HashSet<(int Hot, int Out)> _offered = new();
@@ -79,13 +83,20 @@ public sealed partial class LiveGameViewModel
         return (us.ToList(), them.ToList(), them.MaxBy(p => GameSimulator.GoToWeight(p, Them.Tactic)));
     }
 
+    /// <summary>The call no longer holds: one of the four has gone off, he has missed on his man, or he is now their go-to man and
+    /// your stopper takes him first.</summary>
+    private bool Stale(SwitchCall c, List<Player> us, List<Player> them, Player? star) =>
+        !us.Contains(c.Out) || !us.Contains(c.In) || !them.Contains(c.Hot) || !them.Contains(c.Other)
+        || (_script == null && StraightOn(_live.Result.Plays, c.Hot, c.Out) < HotStreak)   // never ahead of the picture
+        || c.Hot == star && Us.Tactic.StarStopperId is { } id && id != c.Out.Id && us.Any(p => p.Id == id);
+
     /// <summary>As a possession ends on screen: take down a call that's gone stale, and look for a new one.</summary>
     private void UpdateCall()
     {
         var (us, them, star) = Floor();
         if (Call is { } c)
         {
-            if (Complete || _live.Complete || _possIndex - _callAt >= CallStays || !us.Contains(c.Out) || !us.Contains(c.In) || !them.Contains(c.Hot) || !them.Contains(c.Other)) Call = null;
+            if (Complete || _live.Complete || _possIndex - _callAt >= CallStays || Stale(c, us, them, star)) Call = null;
             return;
         }
         if (Complete || _live.Complete || _possIndex - _callAt < CallGap) return;
@@ -101,10 +112,12 @@ public sealed partial class LiveGameViewModel
         Call = null;
         var (us, them, star) = Floor();
         var t = Us.Tactic;
-        if (!us.Contains(c.Out) || !us.Contains(c.In) || !them.Contains(c.Hot) || !them.Contains(c.Other)) { Status = "Too late: the five changed."; return; }
+        if (Stale(c, us, them, star)) { Status = "Too late: the matchups have changed."; return; }
         _ownMatchups ??= (t.Matchups is { } own ? new Dictionary<int, int>(own) : null, t.StarStopperId);
         var m = t.Matchups is { } now ? new Dictionary<int, int>(now) : new Dictionary<int, int>();
-        // With matchups already set, keep the whole five paired; with none, only these two men change.
+        // With matchups already set, keep the whole five paired and drop their bench's (review: a sub coming back must not bring
+        // a second man for a defender); with none, only these two men change.
+        foreach (var p in Them.Roster) if (!them.Contains(p)) m.Remove(p.Id);
         if (t.Matchups != null) foreach (var kv in FloorPairing(t, us, them, star)) m[kv.Key] = kv.Value.Id;
         m[c.Hot.Id] = c.In.Id; m[c.Other.Id] = c.Out.Id;
         t.Matchups = m;
