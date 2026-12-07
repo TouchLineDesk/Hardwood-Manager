@@ -1696,6 +1696,12 @@ public sealed partial class GameSession
                 else Post("You're on the clock", $"Pick {Offseason.NextPickIndex + 1} (round {Offseason.CurrentRound}). {Offseason.Prospects.Count} prospects remain.", "Draft");
                 break;
             case OffseasonPhase.Draft when Offseason.CollegeDraftOn:
+                // Run 365 (review): a new job taken mid-draft whose pick is still to come: the draft stops at it first.
+                if (Employed && Offseason.OnTheClock != HumanTeam && Offseason.PickOwners.Skip(Offseason.NextPickIndex).Contains(HumanTeam))
+                {
+                    Offseason.AutoDraftUntil(HumanTeam.Id);
+                    break;
+                }
                 Offseason.AdvanceToFreeAgency(); // your scouts make any pick you haven't
                 AnnounceDraft();
                 // Run 338: the real world's college draft (D40) took this path, which skipped K1's start-of-free-agency choice,

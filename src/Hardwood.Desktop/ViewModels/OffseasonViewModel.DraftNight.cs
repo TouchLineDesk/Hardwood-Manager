@@ -81,7 +81,7 @@ public sealed partial class OffseasonViewModel
     public bool ShowCollegePanel => CollegeSummer && Tab != DraftNightTab;
     partial void OnTabChanged(int value)
     {
-        OnPropertyChanged(nameof(TabSpan)); OnPropertyChanged(nameof(ShowCollegePanel)); DrawTabs(); TabFlags();
+        OnPropertyChanged(nameof(TabSpan)); OnPropertyChanged(nameof(ShowCollegePanel)); DrawTabs(); TalkOnTab(); TabFlags();
         if (value != DraftNightTab) StopNightAutorun();
     }
     partial void OnCollegeSummerChanged(bool value) => OnPropertyChanged(nameof(ShowCollegePanel));

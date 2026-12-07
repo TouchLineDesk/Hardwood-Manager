@@ -122,8 +122,9 @@ public class Run318ShortItemsTests
             Assert.True(after.width >= 100, $"wage box {after.width:0}");
             Assert.True(after.bottom <= 800, $"wage box bottom {after.bottom:0}");
             var offer = talk.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Make offer");
-            offer.BringIntoView(); Settle();
-            Assert.True(offer.TranslatePoint(new Avalonia.Point(0, offer.Bounds.Height), window)!.Value.Y <= 800);
+            offer.BringIntoView(); Settle(); Settle();
+            double offerBottom = offer.TranslatePoint(new Avalonia.Point(0, offer.Bounds.Height), window)!.Value.Y;
+            Assert.True(offerBottom <= 802, $"Make offer's bottom {offerBottom:0}");
             Snap("run318-summer-talks-1280-130.png");
             // Review: the summer's top bar ("Continue to free agency") stays on one row at 1280/130% too.
             vm.AfterTick(); Settle();

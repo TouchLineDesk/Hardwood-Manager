@@ -132,7 +132,7 @@ public sealed class OverseasRow
     public string? Blocked { get; init; }
     public bool CanPress => Blocked == null;
     /// <summary>The player's side of it: he'd pay his share.</summary>
-    public bool WouldPay => Deal.Short != "Won't pay";
+    public bool WouldPay => Deal.HePays;
     public string Will => !WouldPay ? $"He won't pay {HePays} himself." : Deal.PlayerPays > 0 ? $"He'd pay his {HePays}." : "You cover it all.";
     public Avalonia.Media.IBrush WillFg => WouldPay ? Drawn.Green : Drawn.Red;
     public IReadOnlyList<Hardwood.Desktop.Controls.BarPart> Parts => new Hardwood.Desktop.Controls.BarPart[] { new(Deal.TeamPays, Avalonia.Media.Color.Parse("#C9A24A")), new(Deal.PlayerPays, Avalonia.Media.Color.Parse("#6B7383")) };
@@ -210,7 +210,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [RelayCommand] private void GoToRoster() => Tab = RosterTab;
     /// <summary>H267 (run 262): an empty Contracts up has nobody to talk to, so the side panel (a free agent's talks from the
     /// other tab, "Sign Pau Munoz") steps aside for the page's "all decisions made" line.</summary>
-    public bool ShowTalkPanel => ShowTalk && ShowDealLists && Session.Employed
+    public bool ShowTalkPanel => ShowTalk && ShowDealLists && Session.Employed && !(IsFreeAgents && Session.FreeAgencyToCome)
                                  && !(Tab == ContractsTab && HasContractsDone);
     /// <summary>The side panel a college coach sees in place of contract talks.</summary>
     [ObservableProperty] private string _collegeSummerText = "";
@@ -364,7 +364,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
         }
         else { RelegationText = ""; RelegationDetail = ""; }
         Headline = $"Summer {o!.Season + 1} · {team.FullName}";
-        Instructions = o.Phase == OffseasonPhase.Draft && o.CollegeDraftOn
+        Instructions = SummerClosed ? "The clubs' summer business is done. Continue plays your nation's tournament; the new season follows."
+            : o.Phase == OffseasonPhase.Draft && o.CollegeDraftOn
             ? "The college draft: one round, in the lottery's order. When you're on the clock, pick a graduate on the Draft tab; press Continue and your scouts pick for you. Free agency opens when the draft ends."
             // H95 (run 109): by phase, not by league: a club outside the NBA (a lower tier or abroad) renews and signs free agents at
             // once, so while its contracts are up in the re-signing step it reads both, the contract decisions first.
@@ -373,7 +374,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // H232 (run 232): outside the NBA with no deal up, the re-signing step read only "Free agency: make offers…" under a
             // "Continue to the draft" button. Free agency is open at once there (H95), so it says so and what Continue does.
             : !s.InNabl && o.Phase == OffseasonPhase.ReSigning
-                ? "No contract decisions are left this summer. Free agency is already open in your league: make offers to free agents, including this year's college graduates (age 22); the owner won't let you go over the wage budget. Continue moves the summer on to the draft."
+                ? "No contract decisions are left this summer. Free agency is already open in your league: make offers to free agents, including this year's college graduates (age 22); the owner won't let you go over the wage budget. Continue moves the summer on."
             : (s.InNabl && renewing
                 ? "Contract decisions: talk to each player whose deal is up (offer a wage and years; he accepts, counters or walks), or release him. Then continue to free agency."
                 : "Free agency: make offers to free agents, including this year's college graduates (age 22). Players ask more to join a weaker team, and the owner won't let you go over the wage budget.")
@@ -386,8 +387,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // H40 (run 79): each ask is checked on its own against the room left, so say so: five asks can each fit and not all together.
             // H122 (run 122): the owner stretches the budget for your own young star; the card says so.
             long stretch = s.MyStretchFor(p);
-            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.MyCommittedWages + d.Wage <= s.MySummerBudget ? "Fits on its own"
-                     : stretch > 0 && s.CanKeep(p, d.Wage) ? "Owner stretches" : "Over budget";
+            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.ReSignAtAskBlocked(p) != null ? "Over budget"   // run 365 (review): the owner's own rule, as the offer is judged
+                     : stretch > 0 && d.Wage > s.MyWageRoom && !SummerCards.FillsAtMinimum(s, d.Wage) ? "Owner stretches" : "Fits on its own";
             Expiring.Add(new ExpiringRow
             {
                 Player = p, Age = p.Age(s.Today), Team = team,   // H38: today's age, as on every other page
@@ -402,7 +403,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                         // D81 (run 159): no salary cap in the NBA; the club keeps its own players up to what its finances carry.
                         ? $"His ask is over your wage budget, but there's no salary cap in the NBA: the owner will go up to {M(stretch)} over the budget to keep your own players, as far as the club's revenue and savings carry, and raises the budget to cover it."
                         : $"His ask is over your wage budget, but he's your own young star (CA {ContractRules.YoungStarAbility}+, under {ContractRules.YoungStarMaxAge + 1}): the owner will go up to {M(stretch)} over the budget to keep him, and raises the budget to cover it.",
-                    "Fits on its own" => $"His ask fits your wage budget with the deals you have now ({M(Math.Max(0, s.MySummerBudget - s.MyCommittedWages))} to spend). Each card is checked on its own: keeping several takes the room of all of them.",
+                    "Fits on its own" => $"His ask fits your wage budget with the deals you have now ({M(Math.Max(0, s.MyWageRoom))} of wage room). Each card is checked on its own: keeping several takes the room of all of them.",
                     _ => stretch > 0
                         ? s.KeepsByMeans
                             ? $"His ask is more than the club's finances can carry, even with the {M(stretch)} past the budget the owner allows to keep your own players"
@@ -420,7 +421,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         {
             foreach (var x in Expiring) x.ShowFit = false;
             // Review of #181: the hidden chips carried H40's caveat, so the page says it once, with the sum.
-            long room = Math.Max(0, s.MySummerBudget - s.MyCommittedWages);
+            long room = Math.Max(0, s.MyWageRoom);
             long all = s.MyExpiring.Where(p => !Offseason.WontReSign(p)).Sum(p => s.PeekDemand(p).Wage);
             Instructions += all <= room
                 ? $" Every ask fits your wage room ({M(room)}), all of them together too ({M(all)})."
@@ -452,7 +453,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
             if (Talk.Player is { } tp && !FreeAgentCards.Any(r => r.Player == tp) && FreeAgents.FirstOrDefault(r => r.Player == tp) is { } further)
                 FreeAgentCards.Add(extra = further);
             // Run 365: everyone you shortlisted is on the list.
-            foreach (var r in FreeAgents.Where(r => r.Listed && !FreeAgentCards.Contains(r)).ToList()) FreeAgentCards.Add(r);
+            var shown = FreeAgentCards.Select(r => r.Player.Id).ToHashSet();
+            foreach (var p in s.League.FreeAgents.Where(p => s.TransferTargets.Contains(p.Id) && !shown.Contains(p.Id)).OrderByDescending(p => p.CurrentAbility).ToList())
+                FreeAgentCards.Add(FreeAgents.FirstOrDefault(r => r.Player == p) ?? SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
             var squad = new TransferFit(team, s.MyRosterMax, s.Today);
             var last = LastClubNames(s);
             foreach (var r in FreeAgentCards.Concat(FreeAgents).Distinct()) { r.Fit = squad.For(r.Player); r.Was = last.GetValueOrDefault(r.Player.Id, ""); }
@@ -476,7 +479,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         // H28 (run 75): a renewal panel left open into free agency read "New deal for …" with Release for a player
         // who had already gone to the pool. When the summer moves on and he is no longer yours to renew, the panel
         // reopens on him as he now is: "Sign …" for a free agent, without Release. (A Release press keeps its answer.)
-        else if (o != null && o.Phase != _talkPhase && Talk.IsRenewal && !s.MyExpiring.Contains(Talk.Player))
+        else if (o != null && o.Phase != _talkPhase && !Talk.Signed && !s.MyExpiring.Contains(Talk.Player))   // run 365 (review): the preview's free agent too
             Talk.Show(Talk.Player);
         _talkPhase = o?.Phase;
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget follows the header after a signing
@@ -539,14 +542,14 @@ public sealed partial class OffseasonViewModel : PageViewModel
         }
         if (s.Inbox.Any(m => m.Title == "Graduation and enrollment" && m.Date.Year == o.Season + 1))
             lines.Add("Who left and who joined is in your inbox (\"Graduation and enrollment\").");
-        if (ShowDraft) lines.Add("Watch the pros' lottery and draft on the Draft night tab: your graduates are flagged when they're picked. College programs don't draft.");
+        if (ShowDraft) lines.Add("Watch the pros' lottery and draft on the Watch draft night tab: your graduates are flagged when they're picked. College programs don't draft.");
         CollegeSummerText = string.Join("\n\n", lines);
         if (ShowDraft)
         {
             FillDraft(s, o, team);
             FillDraftNight(s, o, team);
             DraftText = o.Phase == OffseasonPhase.Draft ? "The pros' draft is under way. College programs don't pick; your graduates can be taken."
-                      : o.Phase == OffseasonPhase.FreeAgency ? "The pros' draft is over: the order below shows who went where. Watch it pick by pick on the Draft night tab."
+                      : o.Phase == OffseasonPhase.FreeAgency ? "The pros' draft is over: the order below shows who went where. Watch it pick by pick on the Watch draft night tab."
                                                         : "The pros' draft follows their contract decisions. College programs don't pick; your graduates can be taken.";
         }
         // B3 (run 142): the summer opens on draft night while there is one to watch.

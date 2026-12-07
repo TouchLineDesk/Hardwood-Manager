@@ -516,7 +516,7 @@ public sealed partial class GameSession
 
     /// <summary>Run 341's review: an NBA renewal is also bound by the summer's own rule (<see cref="Offseason.CanAfford"/>),
     /// which <see cref="Offseason.ReSign"/> applies; an offer it would refuse must not read as accepted.</summary>
-    private bool RenewalUnaffordable(Player p, long wage) =>
+    public bool RenewalUnaffordable(Player p, long wage) =>
         InNabl && MyExpiring.Contains(p) && Offseason is { } o && !o.CanAfford(HumanTeam, wage, p);
 
     /// <summary>H323: re-sign him on exactly what he asks (wage and years): an offer at his opening ask, which he accepts.</summary>

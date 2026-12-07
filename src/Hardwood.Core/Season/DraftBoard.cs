@@ -17,14 +17,15 @@ public sealed record PickRange(int Low, int High)
 public static class DraftProjection
 {
     public const int Runs = 200;
-    private static readonly ConditionalWeakTable<Offseason, StrongBox<(OffseasonPhase Phase, Dictionary<int, PickRange> Ranges)>> Kept = new();
+    private static readonly ConditionalWeakTable<Offseason, StrongBox<((OffseasonPhase, int) Key, Dictionary<int, PickRange> Ranges)>> Kept = new();
 
-    /// <summary>Each graduate's range, by player id. Worked out once per step of the summer.</summary>
+    /// <summary>Each graduate's range, by player id. Worked out again when the summer moves on or a drafting club's roster changes size, so a reload reads the same.</summary>
     public static IReadOnlyDictionary<int, PickRange> Of(Offseason o)
     {
-        if (Kept.TryGetValue(o, out var kept) && kept.Value.Phase == o.Phase) return kept.Value.Ranges;
+        var key = (o.Phase, o.PickOwners.Distinct().Sum(t => t.Roster.Count) - o.Report.Draft.Count);
+        if (Kept.TryGetValue(o, out var kept) && kept.Value.Key == key) return kept.Value.Ranges;
         var ranges = Play(o);
-        Kept.AddOrUpdate(o, new((o.Phase, ranges)));
+        Kept.AddOrUpdate(o, new((key, ranges)));
         return ranges;
     }
 
@@ -96,8 +97,7 @@ public sealed partial class GameSession
         if (by == 0 || j < 0 || j >= left.Count) return false;
         board.Remove(p);
         board.Insert(board.IndexOf(left[j]) + (by > 0 ? 1 : 0), p);
-        DraftBoard.Clear(); DraftBoard.AddRange(board.Select(x => x.Id));
-        SaveNow();
+        DraftBoard.Clear(); DraftBoard.AddRange(board.Select(x => x.Id));   // saved with the game (Continue, or leaving it): a save on every press would stutter
         return true;
     }
 

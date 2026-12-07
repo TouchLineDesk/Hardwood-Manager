@@ -71,9 +71,9 @@ public sealed partial class TalkViewModel
         // The owner's rule (GameSession.OwnerAllows): what is signed or kept back, plus this deal, against the budget and his stretch.
         long wage = (long)Math.Round((Wage ?? 0) * 1_000_000m / 10_000m) * 10_000;
         long signed = s.MyCommittedWages + s.MyReservedWages + s.MyRosterFillReserve, budget = s.MySummerBudget, stretch = s.MyStretchFor(p);
-        bool allowed = s.OwnerAllows(p, wage), fills = allowed && signed + wage > budget + stretch;
+        bool allowed = s.OwnerAllows(p, wage) && !s.RenewalUnaffordable(p, wage), fills = allowed && signed + wage > budget + stretch;
         long total = signed + wage, over = total - budget;
-        WagesText = !allowed ? $"{M(over)} over: the owner says no" : fills ? "Fills the roster: always allowed" : over > 0 ? $"{M(total)} · {M(over)} over, the owner stretches" : $"{M(total)} · fits";
+        WagesText = !allowed ? (over > 0 ? $"{M(over)} over: the owner says no" : "The owner says no") : fills ? "Fills the roster: always allowed" : over > 0 ? $"{M(total)} · {M(over)} over, the owner stretches" : $"{M(total)} · fits";
         WagesFg = !allowed ? Drawn.Red : over > 0 && !fills ? Drawn.Amber : Drawn.Green;
         WageParts = new BarPart[] { new(signed, Signed_), new(wage, !allowed ? Over : over > 0 && !fills ? Stretch : Fits) };
         WageMax = Math.Max(1, Math.Max(budget + stretch, total) * 1.04);
@@ -84,8 +84,7 @@ public sealed partial class TalkViewModel
         // Read against the ask he has told you, so the bar never gives away how far he would really come down.
         double share = ask.Wage <= 0 ? 1 : wage / (double)ask.Wage;
         bool yearsOk = Math.Abs(years - ask.Years) <= 1;
-        // The box holds his ask to two places, so half a step under it is still his ask.
-        bool atAsk = wage + 5_000 >= ask.Wage;
+        bool atAsk = wage >= ask.Wage;
         (AcceptText, AcceptFill, AcceptFg) =
             !yearsOk ? ($"No: he wants about {Drawn.Plural(ask.Years, "year")}", 15, Drawn.Red)
             : atAsk ? ("Yes: it's what he asks", 100, Drawn.Green)

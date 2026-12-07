@@ -77,6 +77,16 @@ public sealed partial class OffseasonViewModel
         foreach (var n in new[] { nameof(IsContracts), nameof(IsFreeAgents), nameof(IsBuyouts), nameof(IsRoster), nameof(IsDraft), nameof(IsDraftNight), nameof(IsPage), nameof(ShowDealLists), nameof(ShowTalkPanel) }) OnPropertyChanged(n);
     }
 
+    /// <summary>H311 (run 365): the deal beside a list is one of that list's players, not the other tab's.</summary>
+    private void TalkOnTab()
+    {
+        if (!ShowDealLists || Talk.Signed) return;
+        if (IsFreeAgents && Talk.IsRenewal && FreeAgentCards.Count > 0) Talk.Show(FreeAgentCards[0].Player);
+        else if (IsContracts && !Talk.IsRenewal && Expiring.Count > 0) Talk.Show(Expiring[0].Player);
+        else return;
+        MarkTalk();
+    }
+
     /// <summary>The tabs this career has at this point of the summer, in the order drawn.</summary>
     private IEnumerable<(int Index, string Label)> OpenTabs()
     {
@@ -157,7 +167,7 @@ public sealed partial class OffseasonViewModel
             {
                 if (draft && mine.Count > 0) { steps.Add(Step(-1, "Draft lottery", drew)); steps.Add(Step(at == 0 ? 1 : S(1), "Draft night", night)); }
                 steps.Add(Step(at < 3 ? 0 : -1, "Free agents and renewals", "Open all summer."));
-                steps.Add(Step(at < 2 ? 0 : -1, "The NBA's summer", at < 2 ? "Its clubs sign before the best listen to you." : "Its free agency has opened."));
+                steps.Add(Step(at < 3 ? 0 : -1, "The NBA's summer", "The best free agents wait for its offers."));
                 steps.Add(Stop(at == 2 ? 0 : at > 2 ? -1 : 1));
             }
         }
@@ -174,7 +184,8 @@ public sealed partial class OffseasonViewModel
             : OnTheClock ? ($"Draft night: you're on the clock at pick {o.NextPickIndex + 1}.", Drawn.Amber)
             : open > 0 ? ($"{Drawn.Plural(open, "contract")} to decide " + (s.InNabl ? "before the draft." : "before the summer ends."), Drawn.Amber)
             : o.Phase == OffseasonPhase.ReSigning && s.InNabl ? ("Contracts decided. Continue to " + (o.CollegeDraftOn ? "the draft." : "free agency."), Drawn.Green)
-            : s.MyRosterShort > 0 ? ($"Sign {Drawn.Plural(s.MyRosterShort, "more player", "more players")} before the season can start.", Drawn.Amber)
+            : o.Phase == OffseasonPhase.Draft ? ("The draft is under way.", Drawn.Amber)
+            : s.MyRosterShort > 0 && s.SeasonStartHold() != null ? ($"Sign {Drawn.Plural(s.MyRosterShort, "more player", "more players")} before the season can start.", Drawn.Amber)
             : took.Count > 0 ? ($"Drafted {string.Join(" and ", took.Select(d => $"{d.Player.Name} at #{d.Pick}"))}. Free agency is open.", Drawn.Green)
             : ("Free agency is open.", Drawn.Green);
     }
@@ -292,7 +303,7 @@ public sealed partial class OffseasonViewModel
             (bg, edge, fg) = (Drawn.B("#15241B"), Drawn.GreenBar, Drawn.Green);
         }
         else if (left.Count > 0)
-            (ClockKicker, ClockTitle, ClockText) = ("DRAFT NIGHT COMES NEXT", $"You pick {string.Join(" and ", left.Select(i => "#" + i))} of {picks}", "Order your board now. The draft follows your contract decisions.");
+            (ClockKicker, ClockTitle, ClockText) = ("DRAFT NIGHT COMES NEXT", $"You pick {string.Join(" and ", left.Select(i => "#" + i))} of {picks}", "Order your board now. " + (o.Phase == OffseasonPhase.Draft ? "Continue brings your turn." : "The draft follows your contract decisions."));
         else
             (ClockKicker, ClockTitle, ClockText) = (o.DraftComplete ? "THE DRAFT IS OVER" : "DRAFT NIGHT COMES NEXT", "No pick for you this year", s.InNabl ? GameSession.NoPickReason : GameSession.NoPickReasonOutsideNba);
         (ClockBg, ClockEdge, ClockFg) = (bg, edge, fg);

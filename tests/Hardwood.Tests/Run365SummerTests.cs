@@ -103,8 +103,13 @@ public class Run365SummerTests
         off.ShortlistRowCommand.Execute(star);
         Assert.Contains(star.Player.Id, s.TransferTargets);
 
+        // H311: no other tab's deal beside the preview.
+        off.Tab = OffseasonViewModel.FreeAgentsTab;
+        Assert.False(off.ShowTalkPanel);
+
         // The deal panel: the meter reads against his ask, the owner's rule decides the wages line.
         off.Tab = OffseasonViewModel.ContractsTab;
+        Assert.True(off.Talk.IsRenewal);
         var row = off.Expiring.First(r => s.ReSignAtAskBlocked(r.Player) == null);
         off.OpenDealCommand.Execute(row); settle();
         Assert.StartsWith("Yes", off.Talk.AcceptText);
