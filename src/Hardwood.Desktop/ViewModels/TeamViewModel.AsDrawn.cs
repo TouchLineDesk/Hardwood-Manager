@@ -226,7 +226,9 @@ public sealed partial class TeamViewModel
         {
             var other = rank == 1 ? group[1] : group[0];
             double gb = ((other.W - mine.W) + (mine.L - other.L)) / 2.0;
-            gap = Math.Abs(gb) < 0.01 ? " · level" : rank == 1 ? $" · {-gb:0.#} games clear" : $" · {gb:0.#} games behind";
+            double by = Math.Abs(gb);
+            string games = Math.Abs(by - 1) < 0.01 ? "game" : "games";
+            gap = by < 0.01 ? " · level" : rank == 1 ? $" · {by:0.#} {games} clear" : $" · {by:0.#} {games} behind";
         }
         return ($"{Drawn.Ord(rank)} in the {what}{gap}", rank == 1 ? Drawn.Green : rank <= Math.Max(1, group.Count / 2) ? Drawn.Grey : Drawn.Amber);
     }
@@ -397,7 +399,7 @@ public sealed partial class TeamViewModel
         {
             var past = cw.PastOf(t);
             foreach (var y in past.TitleYears.OrderByDescending(x => x))
-                banners.Add(new(Season(y - 1), (cw.IsReal ? "NATIONAL" : "") + " CHAMPIONS", CompetitionBrand.CollegeEvent(CollegeWorld.Madness, y), true));
+                banners.Add(new(Season(y - 1), cw.IsReal ? "NATIONAL CHAMPIONS" : "CHAMPIONS", CompetitionBrand.CollegeEvent(CollegeWorld.Madness, y), true));
             RaftersNote = $"Banners from the program's record in this game · {Drawn.Plural(past.Appearances, "tournament")}, {Drawn.Plural(past.FinalFours, "Final Four")}";
             EmptySlot = "A senior's jersey hangs here when his honours, his teams' runs and his totals add up on the night of his last national final.";
         }
