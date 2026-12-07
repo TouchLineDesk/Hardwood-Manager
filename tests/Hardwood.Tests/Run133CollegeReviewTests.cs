@@ -39,7 +39,8 @@ public class Run133CollegeReviewTests
         // 10 games, 26 threes taken, 17 made (65%): 1.7 made a game is under the NCAA's 2.5.
         var few = new StandingsLeadersLine(p, 10, 26, 17.0 / 26);
         Assert.Equal(0, StandingsViewModelKey("3P%", college: true)(few.Line));
-        Assert.True(StandingsViewModelKey("3P%", college: false)(few.Line) > 0); // the pros' minimum is one made a game
+        Assert.Equal(0, StandingsViewModelKey("3P%", college: false)(few.Line)); // run 363: the pros need 3 attempts a game
+        Assert.True(StandingsViewModelKey("3P%", college: false)(new StandingsLeadersLine(p, 10, 30, 0.4).Line) > 0);
         var many = new StandingsLeadersLine(p, 10, 70, 30.0 / 70);
         Assert.True(StandingsViewModelKey("3P%", college: true)(many.Line) > 0);
     }

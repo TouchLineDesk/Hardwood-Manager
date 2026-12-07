@@ -103,6 +103,7 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         {
             new ViewTab("Conference", IsConference, new RelayCommand(() => { IsConference = true; Refresh(); })),
             new ViewTab("Top 25", !IsConference, new RelayCommand(() => { IsConference = false; Refresh(); })),
+            new ViewTab("Leaders", false, new RelayCommand(() => Shell.Navigate(MainViewModel.LeadersPage))),   // run 363
         };
         MyTeam = s.HumanTeam;
         if (IsConference) BuildConference(s, cw); else BuildPoll(s, cw);

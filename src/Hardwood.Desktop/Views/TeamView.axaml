@@ -8,7 +8,7 @@
        drawn: the banner, Overview, Roster, Legacy and Club identity. View only (O1, #1485). Stats and Schedule & results keep
        their own tabs. -->
   <UserControl.Styles>
-    <Style Selector="Border.pennant">
+    <Style Selector="Grid.pennant">
       <Setter Property="Width" Value="128"/>
       <Setter Property="Margin" Value="0,0,14,10"/>
     </Style>
@@ -200,7 +200,7 @@
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="52"/>
               <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="52"/>
-              <DataGridTemplateColumn Header="Nat" Width="150" SortMemberPath="Nat">
+              <DataGridTemplateColumn Header="Nat" Width="178" SortMemberPath="Nat">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:TeamPlayerRow">
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="6,0" VerticalAlignment="Center">
@@ -217,7 +217,7 @@
               <DataGridTextColumn Header="PPG" Binding="{Binding Ppg}" Width="56"/>
               <DataGridTextColumn Header="RPG" Binding="{Binding Rpg}" Width="56"/>
               <DataGridTextColumn Header="APG" Binding="{Binding Apg}" Width="56"/>
-              <DataGridTextColumn Header="" Binding="{Binding Status}" Width="*" MinWidth="60"/>
+              <DataGridTextColumn Header="" Binding="{Binding Status}" Width="*" MinWidth="130"/>
             </DataGrid.Columns>
           </DataGrid>
         </Panel>

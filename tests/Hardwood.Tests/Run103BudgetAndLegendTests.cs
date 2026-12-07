@@ -121,15 +121,9 @@ public class Run103BudgetAndLegendTests
         vm.Navigate("Standings");
         var st = Assert.IsType<StandingsViewModel>(vm.CurrentPage);
         st.Refresh();
-        Assert.True(st.ShowPromotion);
-        Assert.Equal(StandingRow.PromotionPlayoffKey, st.PromotionLabel);
-        Assert.Contains("best of 3", st.PromotionLabel);
-        Assert.DoesNotContain("promoted", st.PromotionLabel);
-        Assert.Contains(StandingRow.LevelRecords, st.Note);
-        Assert.DoesNotContain("point difference", st.RelegationLabel);
-        var winners = st.East.Where(r => r.Zone == "Promotion").ToList();
+        var winners = st.Groups.SelectMany(g => g.Rows).Where(r => r.Place == 1).ToList();
         Assert.NotEmpty(winners);
-        Assert.All(winners, r => Assert.Equal(StandingRow.PromotionPlayoffKey, r.ZoneTip));
+        Assert.All(winners, r => { Assert.Equal("Promotion playoff", r.Zone.Text); Assert.Contains("Best of three", r.Zone.Rule); Assert.Contains("Level records", r.Zone.Rule); });
         // Rules & format says the same.
         var rules = LeagueBook.Get(s, UsaPyramid.Tier2)!.Rules;
         Assert.Contains(rules, r => r.Item1 == "Level" && r.Item2.Contains("best of 3") && !r.Item2.Contains("goes up to the same division"));
@@ -142,14 +136,9 @@ public class Run103BudgetAndLegendTests
         vm2.AfterTick();
         vm2.Navigate("Standings");
         var ns = Assert.IsType<StandingsViewModel>(vm2.CurrentPage);
-        ns.View = "By division";
-        ns.Refresh();
-        Assert.True(ns.ShowRelegation);
-        Assert.Equal(StandingRow.StayUpKey, ns.RelegationLabel);
-        Assert.Contains("to stay up", ns.Note);
-        var last = ns.East.Concat(ns.West).Where(r => r.Zone == "Relegation").ToList();
+        var last = ns.Groups.SelectMany(g => g.Rows).Where(r => r.Place == 4 && r.W + r.L > 0).ToList();
         Assert.NotEmpty(last);
-        Assert.All(last, r => Assert.Equal(StandingRow.StayUpTip(StandingRow.Tier2Name(nba)), r.ZoneTip));
+        Assert.All(last, r => { Assert.Equal("Promotion playoff", r.Zone.Text); Assert.Contains("Lose and you go down", r.Zone.Rule); });
         Assert.True(UsaPyramid.PlaysPromotion(nba.World, nba.League));
         // Leagues → NBA and tier 2: the chips' tooltips agree with the keys (review).
         vm2.Navigate("Leagues");

@@ -68,8 +68,7 @@ public class Run362TeamPageTests
                     for (int tab = 0; tab < 4; tab++) { page.SelectedTab = tab; Shot($"{when}-{(t == mine ? "mine" : "other")}-tab{tab}"); }
                     // Run 70's cards and the full table are still one pick away.
                     page.SelectedTab = 1;
-                    // The full table is the old DataGrid, which the layout gate's own step covers (its rows trim text: H141).
-                    foreach (var v in page.RosterViews.Where(v => v != "Full table")) { page.RosterView = v; Shot($"{when}-{(t == mine ? "mine" : "other")}-roster-{v.Replace(' ', '-')}"); }
+                    foreach (var v in page.RosterViews) { page.RosterView = v; Shot($"{when}-{(t == mine ? "mine" : "other")}-roster-{v.Replace(' ', '-')}"); }
                     page.RosterView = "Full table";
                     page.RosterView = page.RosterViews[0];
                     page.SelectedTab = 0;

@@ -321,12 +321,10 @@ public class LayoutCheckTests
             v.Navigate("Leagues");
             ((WorldViewModel)v.CurrentPage!).Tab = 2;
         });
-        // The conference tables with the playoff seeds (the division cards open first since D55).
-        yield return ("Standings by conference", v =>
-        {
-            v.Navigate("Standings");
-            ((StandingsViewModel)v.CurrentPage!).View = "By conference";
-        });
+        // Run 363: the drawn table opens by division; the league view has the longest chips. Then the leaders' totals and top 40.
+        yield return ("Standings by league", v => { v.Navigate("Standings"); ((StandingsViewModel)v.CurrentPage!).ShowView(StandingsViewModel.ByLeague); });
+        yield return ("Leaders totals", v => { v.Navigate("League Leaders"); var l = (LeadersViewModel)v.CurrentPage!; l.View = "Cards"; l.Totals = true; });
+        yield return ("Leaders table", v => { v.Navigate("League Leaders"); ((LeadersViewModel)v.CurrentPage!).ShowFull("Points"); });
         // Review #13: the vote tables cut "Giannis Antetokounmpo" and the stat lines at 1480 px. The longest real names.
         yield return ("Awards", v =>
         {

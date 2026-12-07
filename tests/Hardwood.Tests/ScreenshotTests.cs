@@ -265,7 +265,7 @@ public class ScreenshotTests
                 leagues.Selected = leagues.Competitions.FirstOrDefault(c => c.Key == Hardwood.Core.Season.LeagueBook.NablKey) ?? leagues.Selected;
             }
             vm.Navigate("Standings");
-            ((StandingsViewModel)vm.CurrentPage!).View = "By division";
+            ((StandingsViewModel)vm.CurrentPage!).ShowView(StandingsViewModel.ByDivision);
             Snap(window, Path.Combine(dir, $"{n++:00}-standings-divisions.png"));
             if (!session.InCollege)
             {
@@ -325,7 +325,7 @@ public class ScreenshotTests
                 vm.Navigate("Schedule & Results");
                 Snap(window, Path.Combine(dir, $"{n++:00}-playoffs-series.png"));
                 vm.Navigate("Standings");
-                ((StandingsViewModel)vm.CurrentPage!).View = "By conference";
+                ((StandingsViewModel)vm.CurrentPage!).ShowView(StandingsViewModel.ByConference);
                 Snap(window, Path.Combine(dir, $"{n++:00}-standings-playoff-places.png"));
                 vm.Navigate("Leagues");
                 var lp = (WorldViewModel)vm.CurrentPage!;

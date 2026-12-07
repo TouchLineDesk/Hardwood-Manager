@@ -72,7 +72,7 @@ public sealed partial class GuideViewModel : ObservableObject
     [ObservableProperty] private bool _hasLastGame;
     // Pages with wide tables fold the panel to its strip unless you open it there (critic review #2: the transfer
     // market hid its CA, age and price columns behind the panel).
-    private static readonly HashSet<string> WidePages = new() { "Transactions", "Roster", "Leagues", "League Leaders", "Tactics", "Offseason" };
+    private static readonly HashSet<string> WidePages = new() { "Transactions", "Roster", "Leagues", "League Leaders", "Standings", "Awards race", "Tactics", "Offseason" };
     private bool _wide, _openedHere;
     /// <summary>H97 (run 116) folded the panel to its strip for a live game at big text. Run 355 (the live court as drawn: one
     /// right panel, no second menu): it folds at every text size; one click opens it, as on the wide pages.</summary>

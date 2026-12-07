@@ -4,52 +4,164 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.StandingsView"
              x:DataType="vm:StandingsViewModel">
-  <!-- Side by side when there's room for both tables in full; otherwise one above the other (roadmap 1: the two
-       tables used to squeeze the team names out entirely at 1480 px with the assistant open). -->
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-  <StackPanel Spacing="0">
+  <!-- Run 363 (queue item 12, `danny-pro-standings-mockup-dec5`): the pros' table as drawn. A college coach who follows a link here
+       gets his conference and the Top 25 side by side; the sidebar opens run 346's drawn page. -->
+  <Panel>
+  <ScrollViewer x:Name="ProScroll" IsVisible="{Binding IsPro}" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+    <StackPanel Spacing="12" Margin="0,0,8,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <c:CompetitionMark Brand="{Binding Brand}" Size="40" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="Standings" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="StHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineFg}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <Border x:Name="StTabs" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+          <ItemsControl ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ViewTab">
+              <Button Command="{Binding Go}" Height="30" Padding="14,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </Grid>
+      <WrapPanel>
+        <ItemsControl x:Name="StTiers" ItemsSource="{Binding Tiers}" VerticalAlignment="Center" Margin="0,0,12,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+            <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,6,6" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}">
+              <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border x:Name="StViews" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" IsVisible="{Binding HasViews}" VerticalAlignment="Center" Margin="0,0,12,6">
+          <ItemsControl ItemsSource="{Binding Views}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ViewTab">
+              <Button Command="{Binding Go}" Height="30" Padding="14,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <ItemsControl x:Name="StConfs" ItemsSource="{Binding Conferences}" VerticalAlignment="Center" IsVisible="{Binding HasConferences}" Margin="0,0,12,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+            <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,6,6" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}">
+              <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl x:Name="StLegend" ItemsSource="{Binding Ends}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:EndZone">
+            <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,12,6">
+              <Border Width="10" Height="10" CornerRadius="2" Background="{Binding Edge}" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Legend}" Foreground="#C8CDD6" FontSize="11" VerticalAlignment="Center"/>
+            </StackPanel>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </WrapPanel>
+      <Border x:Name="StTable" Classes="recruitCard" Padding="0" ClipToBounds="True">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <StackPanel MinWidth="1066">
+            <Grid Height="34" Background="#13161D" ColumnDefinitions="44,240,40,40,54,48,58,58,114,52,54,54,60,150">
+              <Grid.Styles><Style Selector="TextBlock"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.5"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Center"/></Style></Grid.Styles>
+                <TextBlock Text="#"/>
+                <TextBlock Grid.Column="1" Text="TEAM" HorizontalAlignment="Left"/>
+                <TextBlock Grid.Column="2" Text="W"/>
+                <TextBlock Grid.Column="3" Text="L"/>
+                <TextBlock Grid.Column="4" Text="PCT"/>
+                <TextBlock Grid.Column="5" Text="GB"/>
+                <TextBlock Grid.Column="6" Text="HOME"/>
+                <TextBlock Grid.Column="7" Text="AWAY"/>
+                <TextBlock Grid.Column="8" Text="LAST 5"/>
+                <TextBlock Grid.Column="9" Text="STRK"/>
+                <TextBlock Grid.Column="10" Text="PPG"/>
+                <TextBlock Grid.Column="11" Text="OPP"/>
+                <TextBlock Grid.Column="12" Text="DIFF"/>
+                <TextBlock Grid.Column="13" Text="WHERE IT ENDS"/>
+            </Grid>
+            <ItemsControl x:Name="StGroups" ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ProGroup">
+                <StackPanel>
+                  <Border Height="30" Padding="12,0" Background="#1A1F28" BorderBrush="#262C38" BorderThickness="0,1,0,0" IsVisible="{Binding HasHead}">
+                    <TextBlock Text="{Binding Head}" Classes="muted" FontSize="11" FontWeight="ExtraBold" LetterSpacing="0.6" VerticalAlignment="Center"/>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ProRow">
+                      <Border Background="{Binding RowBg}" BorderBrush="#20252F" BorderThickness="0,0,0,1">
+                        <Grid Height="40" ColumnDefinitions="4,40,240,40,40,54,48,58,58,114,52,54,54,60,150">
+                          <Border Background="{Binding Zone.Edge}" ToolTip.Tip="{Binding Zone.Rule}"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Pos}" Foreground="{Binding Zone.Fg}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <Grid Grid.Column="2" ColumnDefinitions="Auto,*" Margin="0,0,6,0">
+                            <c:TeamLogo Team="{Binding Team}" Width="26" Height="26" ShowText="False" Margin="0,0,8,0"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <c:TeamLink Team="{Binding Team}" ShowRank="False" FontSize="{Binding NameSize}" FontWeight="{Binding NameWeight}" Foreground="{Binding NameFg}"/>
+                              <TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" Classes="muted" FontSize="10"/>
+                            </StackPanel>
+                          </Grid>
+                          <TextBlock Grid.Column="3" Text="{Binding W}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Text="{Binding L}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="5" Text="{Binding Pct}" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="6" Text="{Binding Gb}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="7" Text="{Binding Home}" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="8" Text="{Binding Away}" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <ItemsControl Grid.Column="9" ItemsSource="{Binding Last5}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FormBlock">
+                              <Border Width="18" Height="18" CornerRadius="3" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}">
+                                <TextBlock Text="{Binding R}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                              </Border>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Grid.Column="10" Text="{Binding Streak}" Foreground="{Binding StreakFg}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="11" Text="{Binding Ppg}"  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="12" Text="{Binding Opp}"  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="13" Text="{Binding Diff}" Foreground="{Binding DiffFg}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <Border Grid.Column="14" Background="{Binding Zone.Bg}" CornerRadius="4" Padding="7,3" Margin="4,0" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding Zone.Rule}">
+                            <TextBlock Text="{Binding Chip}" Foreground="{Binding Zone.Fg}" FontSize="10" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Center"/>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+      <Border x:Name="StEnds" Classes="recruitCard" Padding="12">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding EndsTitle}" Classes="drawnHead" TextWrapping="Wrap"/>
+          <ItemsControl ItemsSource="{Binding Ends}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="230" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:EndZone">
+              <Border Background="#1A1F28" BorderBrush="{Binding Edge}" BorderThickness="4,0,0,0" CornerRadius="6" Padding="10,8" Margin="0,0,10,6">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Title}" Foreground="{Binding Fg}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Rule}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="recruitCard" Padding="12" IsVisible="{Binding HasRace}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="YOUR CONFERENCE · GAMES ABOVE .500 BY WEEK" Classes="drawnHead"/>
+          <c:LineChart Series="{Binding Race}" XLabels="{Binding RaceLabels}" ZeroLine="True" Height="220"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+  <ScrollViewer IsVisible="{Binding IsCollege}" HorizontalScrollBarVisibility="Disabled">
+  <StackPanel>
     <TextBlock Text="Standings" Classes="h1"/>
-    <!-- The note on its own line, so it wraps when narrow (a WrapPanel gives it all the width it asks for). -->
-    <TextBlock Text="{Binding Note}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,4"/>
-    <WrapPanel Margin="0,0,0,8">
-      <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowPromotion}" Margin="0,0,12,0">
-        <Border Background="{x:Static vm:StandingRow.PromotionBrush}" CornerRadius="3" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
-        <TextBlock Text="{Binding PromotionLabel}" Classes="muted" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
-        <Border Background="{x:Static vm:StandingRow.PlayoffBrush}" CornerRadius="3" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
-        <TextBlock Text="{Binding PlayoffLabel}" Classes="muted" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowPlayIn}" Margin="0,0,12,0">
-        <Border Background="{x:Static vm:StandingRow.PlayInBrush}" CornerRadius="3" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
-        <TextBlock Text="{Binding PlayInLabel}" Classes="muted" VerticalAlignment="Center"/>
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowRelegation}" Margin="0,0,12,0">
-        <Border Background="{x:Static vm:StandingRow.RelegationBrush}" CornerRadius="3" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0"/>
-        <TextBlock Text="{Binding RelegationLabel}" Classes="muted" VerticalAlignment="Center"/>
-      </StackPanel>
-      <ComboBox ItemsSource="{Binding Views}" SelectedItem="{Binding View}" MinWidth="150" IsVisible="{Binding CanDivide}" VerticalAlignment="Center"/>
-    </WrapPanel>
-    <!-- Danny, #448 / D55: one small table per four-team division, East beside West (stacked when narrow). -->
-    <Grid x:Name="Cards" ColumnDefinitions="*,*" IsVisible="{Binding ShowCards}">
-      <StackPanel x:Name="LeftCardsPanel" Margin="0,0,8,0">
-        <TextBlock Text="{Binding LeftTitle}" Classes="h2" Margin="0,0,0,6"/>
-        <ItemsControl ItemsSource="{Binding LeftCards}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DivisionCard"><c:DivisionCardView/></DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-      <StackPanel x:Name="RightCardsPanel" Grid.Column="1">
-        <TextBlock Text="{Binding RightTitle}" Classes="h2" Margin="0,0,0,6"/>
-        <ItemsControl ItemsSource="{Binding RightCards}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:DivisionCard"><c:DivisionCardView/></DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </Grid>
-    <Grid x:Name="Tables" ColumnDefinitions="*,*" IsVisible="{Binding ShowTables}">
+    <TextBlock Text="{Binding Note}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <Grid x:Name="Tables" ColumnDefinitions="*,*">
       <DockPanel x:Name="LeftTable" Margin="0,0,8,12">
         <TextBlock DockPanel.Dock="Top" Text="{Binding LeftTitle}" Classes="h2" Margin="0,0,0,6"/>
         <DataGrid x:Name="EastGrid" ItemsSource="{Binding East}" CanUserSortColumns="False" RowHeight="28">
@@ -73,14 +185,12 @@
                 <DataTemplate x:DataType="vm:StandingRow"><c:TeamLink Team="{Binding Team}" Text="{Binding Label}" ShowRank="{Binding ShowRank}" Margin="4,0"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Div" Binding="{Binding Div}" Width="140"/>
             <DataGridTextColumn Header="W" Binding="{Binding W}" Width="38"/>
             <DataGridTextColumn Header="L" Binding="{Binding L}" Width="38"/>
             <DataGridTextColumn Header="Pct" Binding="{Binding Pct}" Width="54"/>
             <DataGridTextColumn Header="GB" Binding="{Binding GB}" Width="48"/>
             <DataGridTextColumn Header="Diff" Binding="{Binding Diff}" Width="58"/>
             <DataGridTextColumn Header="Home" Binding="{Binding Home}" Width="58"/>
-            <DataGridTextColumn Header="L10" Binding="{Binding Last10}" Width="48"/>
           </DataGrid.Columns>
         </DataGrid>
       </DockPanel>
@@ -107,22 +217,17 @@
                 <DataTemplate x:DataType="vm:StandingRow"><c:TeamLink Team="{Binding Team}" Text="{Binding Label}" ShowRank="{Binding ShowRank}" Margin="4,0"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Div" Binding="{Binding Div}" Width="140"/>
             <DataGridTextColumn Header="W" Binding="{Binding W}" Width="38"/>
             <DataGridTextColumn Header="L" Binding="{Binding L}" Width="38"/>
             <DataGridTextColumn Header="Pct" Binding="{Binding Pct}" Width="54"/>
             <DataGridTextColumn Header="GB" Binding="{Binding GB}" Width="48"/>
             <DataGridTextColumn Header="Diff" Binding="{Binding Diff}" Width="58"/>
             <DataGridTextColumn Header="Home" Binding="{Binding Home}" Width="58"/>
-            <DataGridTextColumn Header="L10" Binding="{Binding Last10}" Width="48"/>
           </DataGrid.Columns>
         </DataGrid>
       </DockPanel>
     </Grid>
-    <StackPanel IsVisible="{Binding HasRace}" Margin="0,4,0,0">
-      <TextBlock Text="Conference race: games above .500 by week (your team highlighted)" Classes="h2" Margin="0,0,0,6"/>
-      <Border Classes="panel" Padding="6"><c:LineChart Series="{Binding Race}" XLabels="{Binding RaceLabels}" ZeroLine="True" Height="220"/></Border>
-    </StackPanel>
   </StackPanel>
   </ScrollViewer>
+  </Panel>
 </UserControl>

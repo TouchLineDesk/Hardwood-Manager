@@ -328,14 +328,14 @@ public sealed partial class WorldViewModel : PageViewModel
         "FG%" => x => x.FgPct, "3P%" => x => x.TpPct, _ => x => x.Ppg,
     };
 
-    /// <summary>Players with 40% of the games; shooting needs enough attempts.</summary>
-    private static IEnumerable<BookStat> Qualified(IReadOnlyList<BookStat> stats, string category)
+    /// <summary>Run 363: League Leaders' own rule (70% of his club's games; enough shots for a percentage), so the two pages name the same leaders.</summary>
+    private static IEnumerable<BookStat> Qualified(LeagueBook b, IReadOnlyList<BookStat> stats, string category)
     {
-        int maxG = stats.Select(x => x.G).DefaultIfEmpty(0).Max();
-        var q = stats.Where(x => x.G >= Math.Max(1, maxG * 0.4));
-        if (category == "FG%") q = q.Where(x => x.Fga >= x.G * 4);
-        if (category == "3P%") q = q.Where(x => x.Tpa >= x.G * 2);
-        return q;
+        var games = b.Table().GroupBy(r => r.Team.Id).ToDictionary(g => g.Key, g => g.First().G);
+        int most = games.Values.DefaultIfEmpty(0).Max();
+        bool college = b.Key == LeagueBook.CollegeKey;
+        return stats.Where(x => LeaderCards.Plays(x.G, games.GetValueOrDefault(x.TeamId, most))
+            && (category != "FG%" || LeaderCards.Shoots(x.G, x.Fga, x.Fgm, college, false)) && (category != "3P%" || LeaderCards.Shoots(x.G, x.Tpa, x.Tpm, college, true)));
     }
 
     private void FillLeaders()
@@ -347,7 +347,7 @@ public sealed partial class WorldViewModel : PageViewModel
         var s = Session;
         var key = StatKey(Category);
         int k = 0;
-        foreach (var x in Qualified(stats, Category).OrderByDescending(key).Take(50))
+        foreach (var x in Qualified(b, stats, Category).OrderByDescending(key).Take(50))
         {
             var p = FindPlayer(x.PlayerId);
             Leaders.Add(new WorldLeaderRow
@@ -361,7 +361,7 @@ public sealed partial class WorldViewModel : PageViewModel
         {
             var ck = StatKey(cat);
             int rank = 0;
-            var entries = Qualified(stats, cat).Where(x => ck(x) > 0).OrderByDescending(ck).Take(LeaderCards.PerCard).Select(x =>
+            var entries = Qualified(b, stats, cat).Where(x => ck(x) > 0).OrderByDescending(ck).Take(LeaderCards.PerCard).Select(x =>
             {
                 var p = FindPlayer(x.PlayerId);
                 return new LeaderEntry
