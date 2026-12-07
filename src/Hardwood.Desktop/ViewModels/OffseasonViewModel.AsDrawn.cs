@@ -77,15 +77,18 @@ public sealed partial class OffseasonViewModel
         foreach (var n in new[] { nameof(IsContracts), nameof(IsFreeAgents), nameof(IsBuyouts), nameof(IsRoster), nameof(IsDraft), nameof(IsDraftNight), nameof(IsPage), nameof(ShowDealLists), nameof(ShowTalkPanel) }) OnPropertyChanged(n);
     }
 
-    /// <summary>H311 (run 365): the deal beside a list is one of that list's players, not the other tab's.</summary>
-    private void TalkOnTab()
+    /// <summary>H311 (run 365): the deal beside a list is one of that list's players, not the other tab's.
+    /// A man who has just signed stays until you change tabs; coming back opens the player you left.</summary>
+    private void TalkOnTab(bool changed)
     {
-        if (!ShowDealLists || Talk.Signed) return;
-        if (IsFreeAgents && Talk.IsRenewal && FreeAgentCards.Count > 0) Talk.Show(FreeAgentCards[0].Player);
-        else if (IsContracts && !Talk.IsRenewal && Expiring.Count > 0) Talk.Show(Expiring[0].Player);
+        if (!ShowDealLists || (Talk.Signed && !changed)) return;
+        if (IsFreeAgents && Talk.IsRenewal && FreeAgentCards.Count > 0) Talk.Show((FreeAgentCards.FirstOrDefault(r => r.Player == _lastFree) ?? FreeAgentCards[0]).Player);
+        else if (IsContracts && !Talk.IsRenewal && Expiring.Count > 0) Talk.Show((Expiring.FirstOrDefault(r => r.Player == _lastRenewal) ?? Expiring[0]).Player);
         else return;
         MarkTalk();
     }
+
+    private Player? _lastRenewal, _lastFree;
 
     /// <summary>The tabs this career has at this point of the summer, in the order drawn.</summary>
     private IEnumerable<(int Index, string Label)> OpenTabs()
@@ -219,6 +222,7 @@ public sealed partial class OffseasonViewModel
         bool stretch = fits && d.Wage > s.MyWageRoom;
         string who = starter ? $"He starts for you" : plays ? $"He's {role}" : later ? $"Bench now, but he could reach {p.PotentialAbility}" : $"He's {role}";
         if (Offseason.WontReSign(p)) return ("Let go. He's too unhappy to sign.", role);
+        if (s.CannotTalk(p) != null) return ("Let go. His agent has ended the talks.", role);
         if (plays) return (!fits ? $"Keep him if you can. {who}; his ask is over what the owner allows." : $"Re-sign. {who}" + (stretch ? "; the owner would stretch." : "."), role);
         if (later) return (fits ? $"Re-sign. {who}." : $"{who}. His ask is over what the owner allows.", role);
         return (cheap ? $"Your call. {who}, at about the minimum." : $"Let go. {who}; a minimum deal fills that place.", role);

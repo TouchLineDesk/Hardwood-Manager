@@ -248,6 +248,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>Light the card of the man in talks, on both boards (abroad, Contracts up and Free agents are open at once).</summary>
     private void MarkTalk()
     {
+        if (Talk.Player is { } now) { if (Talk.IsRenewal) _lastRenewal = now; else _lastFree = now; }
         foreach (var r in Expiring) r.Picked = r.Player == Talk.Player;
         foreach (var r in FreeAgents) r.Picked = r.Player == Talk.Player;
         // H280 (run 267): cards from past the table's 250 (the minimum askers a short roster can sign) are their own rows.
@@ -387,7 +388,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             // H40 (run 79): each ask is checked on its own against the room left, so say so: five asks can each fit and not all together.
             // H122 (run 122): the owner stretches the budget for your own young star; the card says so.
             long stretch = s.MyStretchFor(p);
-            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.ReSignAtAskBlocked(p) != null ? "Over budget"   // run 365 (review): the owner's own rule, as the offer is judged
+            var fits = Offseason.WontReSign(p) ? "Won't stay" : s.CannotTalk(p) != null ? "Talks over" : s.ReSignAtAskBlocked(p) != null ? "Over budget"   // run 365 (review): the owner's own rule, as the offer is judged
                      : stretch > 0 && d.Wage > s.MyWageRoom && !SummerCards.FillsAtMinimum(s, d.Wage) ? "Owner stretches" : "Fits on its own";
             Expiring.Add(new ExpiringRow
             {
@@ -399,6 +400,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 FitTip = fits switch
                 {
                     "Won't stay" => $"{p.Name} is too unhappy here to sign a new deal",
+                    "Talks over" => s.CannotTalk(p) ?? "",
                     "Owner stretches" => s.KeepsByMeans
                         // D81 (run 159): no salary cap in the NBA; the club keeps its own players up to what its finances carry.
                         ? $"His ask is over your wage budget, but there's no salary cap in the NBA: the owner will go up to {M(stretch)} over the budget to keep your own players, as far as the club's revenue and savings carry, and raises the budget to cover it."
@@ -483,6 +485,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             Talk.Show(Talk.Player);
         _talkPhase = o?.Phase;
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget follows the header after a signing
+        TalkOnTab(changed: false);
         MarkTalk();
         DrawSummer();
     }
@@ -682,7 +685,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                     Player = p, Age = p.Age(s.Today), Knowledge = Scouting.Knowledge(team, p),
                     Club = club.FullName, League = comp.Profile.Short, LeagueName = comp.Profile.Name, Home = pyramid,
                     Deal = terms, Team = club,
-                    Blocked = terms.Short == "Won't pay" ? terms.Note : s.FreeAgencyToCome ? "Buyouts open with free agency." : terms.Possible ? null : terms.Note,
+                    Blocked = !terms.HePays ? $"He would have to pay {OverseasRow.Money(terms.PlayerPays)} himself; the move isn't worth it to him." : s.FreeAgencyToCome ? "Buyouts open with free agency." : terms.Possible ? null : terms.Note,
                 });
             }
             // The picked player stays picked; otherwise the best one is, so the panel and the button always have someone.

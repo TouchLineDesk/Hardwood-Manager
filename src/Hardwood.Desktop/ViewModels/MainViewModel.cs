@@ -689,6 +689,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 OffseasonPhase.ReSigning => s.League.Finance.OpenMarket && s.Offseason?.CollegeDraftOn != true ? "Continue to free agency"
                     : s.InCollege ? "Continue to draft night" : "Continue to the draft",   // B3 (run 142): your seniors' draft night
                 OffseasonPhase.Draft when !s.InCollege && s.Offseason is { CollegeDraftOn: true } d && d.OnTheClock == s.HumanTeam => "Continue · scouts pick",   // run 365, as drawn
+                OffseasonPhase.Draft when s.Employed && !s.InCollege && s.Offseason is { CollegeDraftOn: true } q && q.PickOwners.Skip(q.NextPickIndex).Contains(s.HumanTeam) => "Continue to your pick",
                 OffseasonPhase.Draft => "Continue to free agency",
                 // N3a (run 326): with a national job in a tournament summer, the next step may be your nation's tournament.
                 OffseasonPhase.FreeAgency when s.NationalJobState.Code != null && TournamentSummer((s.NationalJobState.SummerHeldOn ?? s.Today).Year) => "Close the summer",
