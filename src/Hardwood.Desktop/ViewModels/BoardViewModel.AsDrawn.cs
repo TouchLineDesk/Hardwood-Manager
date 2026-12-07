@@ -1,0 +1,191 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Jobs;
+using Hardwood.Core.Model;
+using Hardwood.Core.Season;
+using Hardwood.Desktop.Controls;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Run 360: a chip of the confidence sum (the sign before it, the words and its points).</summary>
+public sealed record SumChip(string Sign, string Text, string Points, IBrush Bg, IBrush Fg, string Tip);
+
+/// <summary>Run 360: a legend entry under a bar.</summary>
+public sealed record BarKey(IBrush Color, string Text, string Tip);
+
+/// <summary>
+/// Run 360 (queue item 9 of `danny-build-the-mockups-first-dec5`; `danny-board-mockup-approved-dec5`,
+/// https://claude.ai/artifact/PVy8bWokSVp8AzSqAgUZDJ): a pro club's Board as drawn. One line on where you stand, four tiles, the
+/// confidence bar on the real lines (<see cref="Board.SackLine"/>, <see cref="Board.Mood"/>) with the sum behind where it's
+/// heading (<see cref="Board.Outlook"/>), the season goal as wins, pace and target, the owner, and the season's money. The job
+/// market, facilities and match-day prices stay below it; a college coach has the Program page.
+/// </summary>
+public sealed partial class BoardViewModel
+{
+    private static Color C(string hex) => Color.Parse(hex);
+    private static IBrush Ink(string hex) => new SolidColorBrush(C(hex));
+    private static readonly IBrush ChipBg = Ink("#1D222C"), ChipGood = Ink("#1E3A2A"), ChipBad = Ink("#3A1F1F"), ChipWarn = Ink("#3A2E14");
+
+    /// <summary>A pro club's coach gets the drawn page; a college coach or a coach out of work keeps the older panels.</summary>
+    [ObservableProperty] private bool _asDrawn;
+    [ObservableProperty] private bool _olderPanels;
+    [ObservableProperty] private string _boardLine = "";
+    [ObservableProperty] private IBrush _boardLineBrush = SquadHeaderModel.Muted;
+    [ObservableProperty] private bool _showHow;
+    [RelayCommand] private void ToggleHow() => ShowHow = !ShowHow;
+    [ObservableProperty] private bool _showChart;
+    public string ChartToggleText => ShowChart ? "Hide the weekly chart" : "Weekly chart";
+    partial void OnShowChartChanged(bool value) => OnPropertyChanged(nameof(ChartToggleText));
+    [RelayCommand] private void ToggleChart() => ShowChart = !ShowChart;
+    [ObservableProperty] private IReadOnlyList<RecruitTile> _boardTiles = Array.Empty<RecruitTile>();
+    [ObservableProperty] private string _confidenceOf = "";
+    [ObservableProperty] private IReadOnlyList<BarPart> _zoneParts = Array.Empty<BarPart>();
+    [ObservableProperty] private IReadOnlyList<BarLine> _zoneLines = Array.Empty<BarLine>();
+    [ObservableProperty] private IReadOnlyList<BarKey> _zoneKeys = Array.Empty<BarKey>();
+    [ObservableProperty] private IReadOnlyList<SumChip> _sum = Array.Empty<SumChip>();
+    [ObservableProperty] private string _goalTitle = "";
+    [ObservableProperty] private string _goalTarget = "";
+    [ObservableProperty] private double _goalMax = 82;
+    [ObservableProperty] private IReadOnlyList<BarPart> _goalParts = Array.Empty<BarPart>();
+    [ObservableProperty] private IReadOnlyList<BarLine> _goalLines = Array.Empty<BarLine>();
+    [ObservableProperty] private IReadOnlyList<BarKey> _goalKeys = Array.Empty<BarKey>();
+    [ObservableProperty] private bool _hasDemands;
+    [ObservableProperty] private string _patienceShort = "";
+    [ObservableProperty] private string _ambitionShort = "";
+    [ObservableProperty] private string _patienceTip = "";
+    [ObservableProperty] private string _ambitionTip = "";
+    [ObservableProperty] private string _moneyTitle = "Money this season";
+    [ObservableProperty] private string _revenueText = "";
+    [ObservableProperty] private double _moneyMax = 1;
+    [ObservableProperty] private IReadOnlyList<BarPart> _moneyParts = Array.Empty<BarPart>();
+    [ObservableProperty] private IReadOnlyList<BarKey> _moneyKeys = Array.Empty<BarKey>();
+    [ObservableProperty] private string _budgetText = "";
+    [ObservableProperty] private double _budgetMax = 1;
+    [ObservableProperty] private IReadOnlyList<BarPart> _budgetParts = Array.Empty<BarPart>();
+    [ObservableProperty] private IReadOnlyList<BarKey> _budgetKeys = Array.Empty<BarKey>();
+    [ObservableProperty] private IReadOnlyList<RecruitTile> _moneyTiles = Array.Empty<RecruitTile>();
+
+    private static string Signed(double v) => Math.Round(v) switch { > 0 and var p => $"+{p:0}", 0 => "0", var n => $"−{-n:0}" };
+
+    private void FillAsDrawn(BoardOutlook? outlook, bool reviewed, bool hiredAfter, bool over)
+    {
+        var s = Session; var job = s.Job; var t = s.HumanTeam; var o = t.Owner; var m = t.Money; var e = job.Current; var ctx = s.ContextOf(t); var rec = s.MyBoardRecord;
+        static string M(long v) => Budgets.Money(v);
+        IBrush good = SquadHeaderModel.SoftGreen, warn = SquadHeaderModel.SoftAmber, bad = SquadHeaderModel.SoftRed, plain = SquadHeaderModel.Ink;
+        var (mood, _) = Board.Mood(job.Confidence, WinningForMood(s));
+        double sack = Board.SackLine(o);
+        IBrush Tone(double c) => c >= 50 ? good : c >= sack ? warn : bad;
+        IBrush Edge(IBrush b) => b == good ? SquadHeaderModel.Green : b == warn ? SquadHeaderModel.Amber : b == bad ? SquadHeaderModel.Red : SquadHeaderModel.Line;
+
+        // Confidence. After the review the tile says what the review did (H446), not the weeks before it.
+        double lastWeek = job.History.Count > 0 ? job.History[^1].Confidence : job.Confidence;
+        int back = Math.Min(3, job.History.Count - 1);
+        double moved = back > 0 ? job.History[^1].Confidence - job.History[^(1 + back)].Confidence : 0;
+        string move = reviewed ? $"Season review: {Signed(job.Confidence - lastWeek)}"
+            : back <= 0 ? "No weekly review yet" : Math.Abs(moved) < 0.5 ? $"Steady for {back} week{(back == 1 ? "" : "s")}" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} in {back} week{(back == 1 ? "" : "s")}";
+        if (outlook != null) move += $" · heading to {outlook.Level:0}";
+        var tone = Tone(job.Confidence);
+
+        // The goal.
+        int games = rec.Games, full = ctx.SeasonGames, target = e?.TargetWins ?? 0;
+        bool done = over || games >= full;
+        double pace = games == 0 ? 0 : done ? rec.Wins : (double)rec.Wins / games * full;
+        double gap = Math.Round(pace) - target;
+        bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
+        string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? "The season hasn't started"
+            : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses} · goal {(ok ? "met" : "missed")}"
+            : done ? $"Finished with {rec.Wins} wins vs {target}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
+        var paceTone = hiredAfter || games == 0 ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
+        string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
+
+        // The wages, as the older chips count them (H45: in the summer the deals that are up aren't spent).
+        long wages = s.MyExpiring.Count > 0 ? s.MyCommittedWages : ContractMarket.Payroll(t);
+        long room = m.WageBudget - wages;
+        BoardTiles = new List<RecruitTile>
+        {
+            new("CONFIDENCE", $"{job.Confidence:0} {mood}", tone, move, Edge(tone), "How sure the board is of you, out of 100"),
+            new("SEASON GOAL", goal, plain, paceText, Edge(paceTone), "The regular season's wins against the target"),
+            new("WAGE ROOM", room < 0 ? $"−{M(-room)}" : M(room), room < 0 ? bad : plain, $"{M(wages)} of {M(m.WageBudget)} budget" + (s.MyExpiring.Count > 0 ? $" · {s.MyExpiring.Count} expiring not counted" : ""), Edge(room < 0 ? bad : plain), "What's left of the wage budget"),
+            new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
+        };
+        bool unmet = Demands.Any(d => !d.Met);
+        string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "Nothing needs you.";
+        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || games < 5 ? $"Owner {o.Name} starts judging the season after five games."
+            : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
+        BoardLineBrush = met == false || paceTone == bad ? bad : HasProposals || unmet || paceTone == warn ? warn : SquadHeaderModel.Muted;
+
+        // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
+        ConfidenceOf = $"{job.Confidence:0} / 100";
+        ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(50 - sack, C("#5A4520")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };
+        var lines = new List<BarLine>();
+        if (outlook != null) lines.Add(new(outlook.Level, C("#7FDCA0"), 2, true));
+        lines.Add(new(job.Confidence, C("#E8EBF0"), 4));
+        ZoneLines = lines;
+        ZoneKeys = new BarKey[]
+        {
+            new(Ink("#5A2626"), $"0–{sack:0} Sack zone", $"Below {sack:0} after a losing season that missed the goal, this owner can sack you (a patient owner's line is lower)"),
+            new(Ink("#5A4520"), $"{sack:0}–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
+        };
+        var sum = new List<SumChip>();
+        if (outlook != null)
+        {
+            sum.Add(new("", "Start", $"{Board.BaseLevel:0}", ChipBg, plain, "Where confidence settles on target with every demand met"));
+            var demands = outlook.Drivers.Where(d => d.Label == "Owner's demand").ToList();
+            foreach (var d in outlook.Drivers.Except(demands).Where(d => d.Label == "Pace")) sum.Add(Chip(d.Label, d.Points, d.Text));
+            if (demands.Count > 0) sum.Add(Chip("Demands", demands.Sum(d => d.Points), string.Join("\n", demands.Select(d => d.Text))));
+            foreach (var d in outlook.Drivers.Except(demands).Where(d => d.Label != "Pace"))
+                sum.Add(d.Label == "Final warning" ? new("·", d.Label, "", ChipBad, bad, d.Text) : Chip(d.Label, d.Points, d.Text));
+            var to = Tone(outlook.Level);
+            sum.Add(new("→", "Heading to", $"{outlook.Level:0}", to == good ? ChipGood : to == warn ? ChipWarn : ChipBad, to, $"Each week confidence closes {outlook.Rate * 100:0}% of the gap. The scale stops at 0 and 100."));
+        }
+        Sum = sum;
+        SumChip Chip(string label, double pts, string tip) => new(pts < -0.5 ? "−" : "+", label, $"{Math.Abs(pts):0}", pts >= 0.5 ? ChipGood : pts <= -0.5 ? ChipBad : ChipBg, pts >= 0.5 ? good : pts <= -0.5 ? bad : plain, tip);
+
+        GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(goal)}"; GoalTarget = e == null ? "" : $"around {target} wins";
+        GoalMax = Math.Max(1, full);
+        bool mine = !hiredAfter;
+        GoalParts = mine ? new BarPart[] { new(rec.Wins, C("#C9A24A")), new(done ? 0 : Math.Max(0, pace - rec.Wins), C("#40C9A24A")) } : Array.Empty<BarPart>();
+        GoalLines = e == null ? Array.Empty<BarLine>() : new BarLine[] { new(target, C("#E8EBF0")) };
+        var keys = new List<BarKey>();
+        if (mine) keys.Add(new(Ink("#C9A24A"), $"{rec.Wins} win{(rec.Wins == 1 ? "" : "s")}{(done ? "" : " so far")}", $"{rec.Wins}-{rec.Losses}"));
+        if (mine && games > 0 && !done) keys.Add(new(Ink("#40C9A24A"), $"on pace for {pace:0}", "Your win rate over the whole season"));
+        if (e != null) keys.Add(new(Ink("#E8EBF0"), $"target {target}", "What the owner expects"));
+        keys.Add(new(Brushes.Transparent, $"of {full} games", "The regular season"));
+        GoalKeys = keys;
+        HasDemands = Demands.Count > 0;
+        PatienceShort = $"{o.Patience}/20"; AmbitionShort = $"{o.Ambition}/20";
+        PatienceTip = $"How fast confidence moves, and how low it can go before a sacking (this owner's line is {sack:0})";
+        AmbitionTip = "Sets the share of revenue the owner gives you for wages (55–74%)";
+
+        // The season's money, as the summer's books will close it at today's wages. Once they have closed, it's next season's,
+        // without the deals that are up.
+        bool closed = m.Business.BooksClosed;
+        MoneyTitle = closed ? "Money next season" : "Money this season";
+        long income = m.Income, pay = closed ? wages : ContractMarket.Payroll(t), staff = t.Staff.Sum(x => x.Salary), run = HasFacilities ? Franchise.Upkeep(m.Facilities, s.MyLeagueRevenue) : 0, left = income - pay - staff - run;
+        RevenueText = M(income);
+        MoneyMax = Math.Max(1, Math.Max(income, pay + staff + run));
+        MoneyParts = new BarPart[] { new(pay, C("#C9A24A")), new(staff, C("#8A6FD1")), new(run, C("#5B6475")), new(Math.Max(0, left), C("#3F8F5F")) };
+        MoneyKeys = new List<BarKey>
+        {
+            new(Ink("#C9A24A"), $"player wages {M(pay)}", closed ? "Next season's wages on the deals signed so far" : "The wages you pay this season"), new(Ink("#8A6FD1"), $"staff {M(staff)}", "Your coaches and staff"),
+            new(Ink("#5B6475"), $"running costs {M(run)}", "What the facilities cost to run"),
+            left >= 0 ? new(Ink("#3F8F5F"), $"to the bank {M(left)}", "What's left at the end of the season") : new(Ink("#EF4444"), $"from the bank {M(-left)}", "More goes out than comes in: the bank pays the difference"),
+        };
+        if (m.Parachute > 0) MoneyKeys = MoneyKeys.Append(new(Brushes.Transparent, $"includes {M(m.Parachute)} parachute", ParachuteNote(m))).ToList();
+        double share = Budgets.WageShare(o);
+        long own = Math.Min(m.WageBudget, (long)(income * share)), extra = m.WageBudget - own;
+        BudgetText = M(m.WageBudget); BudgetMax = Math.Max(1, m.WageBudget);
+        BudgetParts = new BarPart[] { new(own, C("#4A7BD1")), new(extra, C("#704A7BD1")) };
+        bool topped = extra > m.WageBudget * 0.01;
+        BudgetKeys = topped
+            ? new BarKey[] { new(Ink("#4A7BD1"), $"owner's share, {share * 100:0}% of revenue: {M(own)}", "From the owner's ambition"), new(Ink("#704A7BD1"), $"topped up {M(extra)}", "Raised above the owner's share, mostly to cover deals already signed") }
+            : new BarKey[] { new(Ink("#4A7BD1"), $"{(income == 0 ? 0 : 100.0 * m.WageBudget / income):0}% of revenue", $"The owner's usual share is {share * 100:0}%, from ambition; debt cuts it") };
+        MoneyTiles = new List<RecruitTile>
+        {
+            new("FAN BASE", $"{m.FanBase:0}", m.FanBase >= 70 ? good : m.FanBase < 35 ? warn : plain, "of 100 · moves each summer", SquadHeaderModel.Line, "Moves with winning, titles and ticket prices"),
+            new("TRANSFER BUDGET", M(m.TransferBudget), plain, "for fees", SquadHeaderModel.Line, "Transfer fees only; wages come from the wage budget"),
+            new("ARENA", t.ArenaCapacity.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), plain, HasBusiness ? $"seats · tickets {Ticket.ToLowerInvariant()}" : "seats", SquadHeaderModel.Line, Hardwood.Core.World.RealClubs.ArenaOf(t) ?? "Your home floor"),
+        };
+    }
+}

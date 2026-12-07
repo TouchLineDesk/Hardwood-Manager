@@ -11,9 +11,19 @@ public partial class CollegeView : UserControl
     /// <summary>Run 282: the avatar and his profile lines before the header's summary drops underneath.</summary>
     public const double RecruitProfileNeed = 400;
 
+    /// <summary>Run 360: the region bracket's four columns, and the scenario rows, before their side column drops underneath.</summary>
+    public const double RegionNeed = 620, MarchMovesNeed = 420, LadderNeed = 900;
+
     public CollegeView()
     {
         InitializeComponent();
+        // Run 360: the March page's side columns drop under when the page is narrow (1280 px at 130%).
+        var moves = Controls.Reflow.Watch(MarchMovesGrid, MarchMoves, MarchBubble, gap: 12, leftNeed: () => MarchMovesNeed);
+        moves.Stacking += stacked => { Grid.SetColumnSpan(MarchMoves, stacked ? 2 : 1); MarchBubble.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch; };
+        SeedLadder.SizeChanged += (_, e) => { if (SeedLadder.ItemsPanelRoot is Avalonia.Controls.Primitives.UniformGrid g) { g.Rows = 0; g.Columns = e.NewSize.Width < LadderNeed ? 8 : 16; } };
+        RegionBracket.SizeChanged += (_, e) => RegionBracket.Classes.Set("narrow", e.NewSize.Width < RegionNeed - 20);
+        var region = Controls.Reflow.Watch(RegionGrid, RegionBracket, RegionSide, gap: 12, leftNeed: () => RegionNeed);
+        region.Stacking += stacked => { RegionSide.Width = stacked ? double.NaN : 290; RegionSide.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch; };
         // The recruiting panel drops under the board when the board needs the width (nothing scrolled out of view).
         Controls.Reflow.Watch(RecruitRowGrid, RecruitBoard, RecruitPanel, gap: 10, leftNeed: () => Controls.Reflow.TableWidth(RecruitGrid));
         // Run 282: the prospect panel became his own recruiting screen; its right column drops under the schools when narrow.

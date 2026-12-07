@@ -109,9 +109,104 @@
         <!-- The bracket (college depth part 2): a region's four rounds as columns, or the Final Four. -->
         <ScrollViewer>
           <StackPanel Spacing="6">
-            <TextBlock Text="{Binding BracketNote}" Classes="muted" TextWrapping="Wrap"/>
+            <!-- Run 360 (`danny-march-mockup-dec5`): the page as drawn. The tournament's mark, the title and where you stand. -->
+            <WrapPanel x:Name="MarchHeader">
+              <c:CompetitionMark Brand="{Binding MarchBrand}" Size="30" Margin="0,0,12,6" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding MarchTitle}" FontSize="20" FontWeight="Bold" Margin="0,0,12,6" VerticalAlignment="Center" ToolTip.Tip="{Binding BracketNote}"/>
+              <TextBlock x:Name="MarchHeadline" Text="{Binding MarchHeadline}" Foreground="{Binding MarchHeadlineBrush}" FontWeight="SemiBold" Margin="0,0,0,6" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </WrapPanel>
+            <TextBlock Text="{Binding BracketNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !MarchCoach}"/>
+            <StackPanel x:Name="MyOlogy" Spacing="10" IsVisible="{Binding ShowMyOlogy}">
+              <ItemsControl ItemsSource="{Binding MarchTiles}" Margin="0,0,-10,-10">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="165" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RecruitTile">
+                    <Border Classes="recruitCard" BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Padding="12,9" ToolTip.Tip="{Binding Tip}">
+                      <StackPanel Spacing="3">
+                        <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Classes="recruitCard" Padding="12">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="YOUR PROJECTED SEED" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                  <ItemsControl x:Name="SeedLadder" ItemsSource="{Binding SeedLadder}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SeedBox">
+                        <Border Height="46" CornerRadius="4" Margin="0,0,3,3" Background="{Binding Bg}" BorderBrush="{Binding Border}" BorderThickness="2" ToolTip.Tip="{Binding Tip}">
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Seed}" FontWeight="Black" Foreground="{Binding Fg}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Tag}" FontSize="8.5" FontWeight="ExtraBold" Foreground="{Binding Fg}" HorizontalAlignment="Center"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <WrapPanel>
+                    <TextBlock Text="Week by week: " Classes="muted" FontSize="12" IsVisible="{Binding SeedTrend, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock x:Name="SeedTrendText" Text="{Binding SeedTrend}" Foreground="{Binding SeedTrendBrush}" FontSize="12" FontWeight="Bold" Margin="0,0,14,0" IsVisible="{Binding SeedTrend, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="Green: at-large lines · Amber: the bubble (the last four in play in Dayton) · Grey: automatic bids" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Grid x:Name="MarchMovesGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                <Border x:Name="MarchMoves" Classes="recruitCard" Padding="12" VerticalAlignment="Top">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding MovesTitle}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding MarchRows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MarchRow">
+                          <Border Background="#1A1F28" CornerRadius="6" Padding="8,6" Margin="0,0,0,6">
+                            <Grid ColumnDefinitions="104,*,Auto">
+                              <TextBlock Text="{Binding If}" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Then}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                              <Border Grid.Column="2" Background="{Binding Bg}" CornerRadius="4" Padding="7,2" VerticalAlignment="Center"><TextBlock Text="{Binding Tag}" Foreground="{Binding Fg}" FontSize="11" FontWeight="ExtraBold"/></Border>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding MovesNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding MovesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="MarchBubble" Grid.Column="1" Classes="recruitCard" Padding="12" Margin="12,0,0,0" VerticalAlignment="Top">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="BUBBLE WATCH" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding BubbleWatch}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BubbleGroup">
+                          <StackPanel Spacing="4" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="ExtraBold" Foreground="{Binding Fg}"/>
+                            <ItemsControl ItemsSource="{Binding Teams}">
+                              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BubbleChip">
+                                  <Border Background="#1D222C" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="14" Padding="8,4" Margin="0,0,6,6" ToolTip.Tip="{Binding Tip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                      <c:TeamLogo Team="{Binding Team}" Width="18" Height="18"/>
+                                      <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                      <TextBlock Text="{Binding Record}" FontSize="11" Classes="muted" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <Button x:Name="FieldToggle" Content="{Binding FieldToggleText}" Command="{Binding ToggleFieldCommand}"/>
+            </StackPanel>
             <!-- Bracketology (C4 part 1): the projected field by seed line, then the bubble, until Selection Sunday. -->
-            <StackPanel Spacing="6" IsVisible="{Binding HasBracketology}">
+            <StackPanel x:Name="ProjectedField" Spacing="6" IsVisible="{Binding ShowProjectedField}">
               <c:StatStrip ItemsSource="{Binding BracketologyChips}" Accent="{DynamicResource HwAccent}"/>
               <ItemsControl ItemsSource="{Binding Bubble}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -167,7 +262,20 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-            <c:StatStrip ItemsSource="{Binding MadnessChips}" Accent="{DynamicResource HwAccent}" IsVisible="{Binding FieldPicked}"/>
+            <!-- Run 360: your next game in the tournament. -->
+            <Border x:Name="MarchNext" Classes="recruitCard" BorderBrush="#C9A24A" Padding="14,10,14,4" IsVisible="{Binding HasMarchNext}">
+              <WrapPanel>
+                <TextBlock Text="{Binding MarchNextRound}" FontSize="11" FontWeight="Black" LetterSpacing="1" Foreground="#E2C172" VerticalAlignment="Center" Margin="0,0,14,6"/>
+                <TextBlock Text="{Binding MarchNextTeams}" FontSize="16" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="0,0,14,6" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding MarchNextWhen}" Classes="muted" VerticalAlignment="Center" Margin="0,0,14,6" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,6">
+                  <TextBlock Text="Win chance " VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding MarchNextChance}" Foreground="{Binding MarchNextChanceBrush}" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button x:Name="MarchPreGame" Classes="primary" Content="Go to the pre-game" Command="{Binding GoToPreGameCommand}" IsEnabled="{Binding CanOpenPreGame}" c:Greyed.Reason="{Binding PreGameReason}" Margin="0,0,0,6"/>
+              </WrapPanel>
+            </Border>
+            <c:StatStrip ItemsSource="{Binding MadnessChips}" Accent="{DynamicResource HwAccent}" IsVisible="{Binding ShowMadnessChips}"/>
             <!-- Run 190 (the bracket redesign): the views as tabs (the whole field, each region, the reveal, the weekend), not a drop-down. -->
             <ListBox x:Name="BracketTabs" ItemsSource="{Binding BracketViews}" SelectedItem="{Binding BracketView}" IsVisible="{Binding FieldPicked}"
                      Background="Transparent" SelectionMode="AlwaysSelected">
@@ -175,7 +283,21 @@
               <ListBox.Styles>
                 <Style Selector="ListBoxItem"><Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="0,0,4,0"/><Setter Property="CornerRadius" Value="4"/></Style>
               </ListBox.Styles>
-              <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontWeight="SemiBold"/></DataTemplate></ListBox.ItemTemplate>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding}" FontWeight="SemiBold"/>
+                    <TextBlock Text=" · yours" FontWeight="SemiBold">
+                      <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static vm:CollegeViewModel.SameText}">
+                          <ReflectionBinding Path="DataContext.MyRegionName" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                          <Binding/>
+                        </MultiBinding>
+                      </TextBlock.IsVisible>
+                    </TextBlock>
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
             </ListBox>
             <!-- Selection Sunday as a reveal (C4 part 2): the regions one at a time, then the bubble. -->
             <!-- The Selection Show (B1, run 139): the reveal on the HSN set, game by game, until Advance. -->
@@ -329,6 +451,98 @@
                 </ItemsControl>
               </StackPanel>
             </StackPanel>
+            <!-- Run 360 (`danny-march-mockup-dec5`): a region's bracket as cards, with the tournament around it. -->
+            <Grid x:Name="RegionGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowRegion}">
+              <Border x:Name="RegionBracket" Classes="recruitCard" Padding="12" VerticalAlignment="Top">
+                <!-- Too narrow for the schools' names (1280 px at 130%): their codes, as a scoreboard has them. -->
+                <Border.Styles>
+                  <Style Selector="TextBlock.short"><Setter Property="IsVisible" Value="False"/></Style>
+                  <Style Selector="Border.narrow TextBlock.short"><Setter Property="IsVisible" Value="True"/></Style>
+                  <Style Selector="Border.narrow TextBlock.full"><Setter Property="IsVisible" Value="False"/></Style>
+                </Border.Styles>
+                <ItemsControl ItemsSource="{Binding RegionRounds}" Margin="0,0,-8,0">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RegionRound">
+                      <DockPanel Margin="0,0,8,0">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Label}" Classes="muted" FontSize="10" FontWeight="ExtraBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Games}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RegionGame">
+                              <Border Background="#1A1F28" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Center" Margin="0,4">
+                                <StackPanel>
+                                  <Border Background="{Binding A.Bg}" MinHeight="26" Padding="5,0" ToolTip.Tip="{Binding A.Tip}">
+                                        <Grid ColumnDefinitions="17,Auto,*,Auto">
+                                          <TextBlock Text="{Binding A.Seed}" FontSize="10" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
+                                          <c:TeamLogo Grid.Column="1" Team="{Binding A.Team}" Width="18" Height="18" Margin="0,0,5,0" IsVisible="{Binding A.HasTeam}"/>
+                                          <TextBlock Classes="full" Grid.Column="2" Text="{Binding A.Name}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding A.Short}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Grid.Column="3" Text="{Binding A.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding A.Fg}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                        </Grid>
+                                      </Border>
+                                  <Border Background="{Binding B.Bg}" MinHeight="26" Padding="5,0" ToolTip.Tip="{Binding B.Tip}">
+                                        <Grid ColumnDefinitions="17,Auto,*,Auto">
+                                          <TextBlock Text="{Binding B.Seed}" FontSize="10" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
+                                          <c:TeamLogo Grid.Column="1" Team="{Binding B.Team}" Width="18" Height="18" Margin="0,0,5,0" IsVisible="{Binding B.HasTeam}"/>
+                                          <TextBlock Classes="full" Grid.Column="2" Text="{Binding B.Name}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding B.Short}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Grid.Column="3" Text="{Binding B.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding B.Fg}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                        </Grid>
+                                      </Border>
+                                  <Border Background="#3A2E14" IsVisible="{Binding HasTag}"><TextBlock Text="{Binding Tag}" FontSize="9" FontWeight="Black" Foreground="#F0C56A" HorizontalAlignment="Center"/></Border>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <StackPanel x:Name="RegionSide" Grid.Column="1" Spacing="12" Width="290" Margin="12,0,0,0">
+                <Border Classes="recruitCard" Padding="12">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding FinalFourTitle}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding FinalFourLines}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FinalFourLine">
+                          <Border Background="#1A1F28" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6">
+                            <Grid ColumnDefinitions="66,*">
+                              <TextBlock Text="{Binding Region}" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{Binding Fg}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+                <Border Classes="recruitCard" Padding="12">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="UPSETS AND CINDERELLAS" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding MarchUpsets}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MarchNote">
+                          <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                            <Border Background="{Binding Bg}" CornerRadius="4" Padding="6,2" VerticalAlignment="Top"><TextBlock Text="{Binding Tag}" Foreground="{Binding Fg}" FontSize="10" FontWeight="Black"/></Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="MarchWorth" Classes="recruitCard" Padding="12" IsVisible="{Binding HasWorth}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="WHAT THIS RUN IS WORTH" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding WorthNow}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding WorthNowBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding WorthNext}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding WorthNext, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Grid>
             <!-- Run 190 (Danny, Nov 24, claude/bracket-redesign.md): the bracket as the TV graphic draws it: the whole field of 64
                  on one dark screen (or one region bigger), team-colour bars, elbow lines, our own emblem. It shrinks to fit, never grows. -->
             <Border x:Name="MadnessField" IsVisible="{Binding ShowField}" Background="#14171C" BorderBrush="#E8731C" BorderThickness="2" CornerRadius="8" Padding="12">

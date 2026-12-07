@@ -16,6 +16,10 @@ public sealed class BracketProjection
     public List<int> LastFourIn { get; init; } = new();
     public List<int> FirstFourOut { get; init; } = new();
     public List<int> NextFourOut { get; init; } = new();
+    /// <summary>Run 360: the at-large teams in the field, best first (empty once the real field is picked).</summary>
+    public List<int> AtLarge { get; init; } = new();
+    /// <summary>Run 360: the teams outside the field in the committee's order (empty once the real field is picked).</summary>
+    public List<int> Waiting { get; init; } = new();
     /// <summary>True once the real field is picked (the projection is then the bracket).</summary>
     public bool Final { get; init; }
     /// <summary>Conferences whose tournament champion (the automatic bid) is decided.</summary>
@@ -42,8 +46,10 @@ public sealed partial class CollegeWorld
     public const int FieldSize = 68;
 
     /// <summary>A conference's automatic bid today: its tournament champion once decided, otherwise its regular-season leader.</summary>
-    public int AutoBidHolder(ConferenceInfo conf) =>
-        Season.EventWinners.TryGetValue($"{conf.Short} tournament", out var w) ? w : ConferenceTable(conf.Key)[0].TeamId;
+    public int AutoBidHolder(ConferenceInfo conf) => AutoBidHolder(conf, Season);
+
+    private int AutoBidHolder(ConferenceInfo conf, CollegeSeason s) =>
+        s.EventWinners.TryGetValue($"{conf.Short} tournament", out var w) ? w : ConferenceTable(conf.Key, s)[0].TeamId;
 
     /// <summary>
     /// The field from these automatic bids: the best-rated at-large teams fill it to 68, lines 1-15 hold four teams each
@@ -53,17 +59,18 @@ public sealed partial class CollegeWorld
     /// <summary>How much of its conference's strength a real world's selection rating carries (R3).</summary>
     public static double ScheduleWeight = 0.5;
 
-    private BracketProjection Project(IReadOnlyDictionary<int, string> auto, bool final, int decided)
+    private BracketProjection Project(IReadOnlyDictionary<int, string> auto, bool final, int decided, CollegeSeason? season = null)
     {
         // R3: with 32 real conferences, a champion of a weak one runs up its rating against weak opponents. The committee
         // weighs the schedule: a real world's rating counts half the gap between the program's conference and the average,
         // so weak-conference champions seed 13-16 and the strong at-large teams fill lines 10-12, as in the real bracket.
         // Run 193: this rating is the NET (SelectionRating), which the bubble's quadrants rank by.
-        var Rating = SelectionRating();
+        var Rating = SelectionRating(season ?? Season);
         var autoIds = auto.Keys.ToHashSet();
         // H130 (run 133): the committee doesn't take an at-large team at .500 or worse (Cincinnati went in at 14-14 as an
         // 8-seed). Before any game, everyone is eligible (the preseason projection).
-        bool Winning(int id) { var (w, l) = Record(id); return w + l == 0 || w > l; }
+        var records = Records(season ?? Season);   // run 360: one pass over the games (the March page projects a dozen fields)
+        bool Winning(int id) { var (w, l) = records.GetValueOrDefault(id); return w + l == 0 || w > l; }
         var others = Programs.Select(t => t.Id).Where(i => !autoIds.Contains(i))
             .OrderByDescending(Winning).ThenByDescending(Rating).ToList();
         int atLargeCount = FieldSize - autoIds.Count;
@@ -91,6 +98,7 @@ public sealed partial class CollegeWorld
             LastFourIn = lastFour,
             FirstFourOut = others.Skip(atLargeCount).Take(4).ToList(),
             NextFourOut = others.Skip(atLargeCount + 4).Take(4).ToList(),
+            AtLarge = atLarge, Waiting = others.Skip(atLargeCount).ToList(),
         };
     }
 
@@ -118,17 +126,18 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>The field if it were picked today, ignoring any real selection (tests compare it with Selection Sunday's).</summary>
-    public BracketProjection ProjectNow()
+    public BracketProjection ProjectNow() => ProjectNow(Season);
+
+    private BracketProjection ProjectNow(CollegeSeason s)
     {
-        var s = Season;
         var auto = new Dictionary<int, string>();
         int decided = 0;
         foreach (var conf in Active)
         {
             if (s.EventWinners.ContainsKey($"{conf.Short} tournament")) decided++;
-            auto.TryAdd(AutoBidHolder(conf), conf.Short);
+            auto.TryAdd(AutoBidHolder(conf, s), conf.Short);
         }
-        return Project(auto, final: false, decided);
+        return Project(auto, final: false, decided, s);
     }
 
     /// <summary>The region (0-3, see <see cref="MadnessBracket.Regions"/>) a team plays in, or -1.</summary>

@@ -12,6 +12,9 @@ public sealed class DemandRow
 {
     public string Text { get; init; } = "";
     public bool Met { get; init; }
+    /// <summary>Run 360: the drawn Board pairs the colour with a tick and a word (H344).</summary>
+    public string Tick => Met ? "✓" : "!";
+    public string State => Met ? "Being done" : "Not yet";
     public string Icon => Met ? "Smile" : "TriangleAlert";
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
@@ -361,6 +364,8 @@ public sealed partial class BoardViewModel : PageViewModel
             RefreshBusiness();
             RefreshProgram();
             RefreshAcademics();
+            AsDrawn = !s.InCollege;   // run 360
+            if (AsDrawn) FillAsDrawn(outlook, reviewed, hiredAfter || HiredAfterSeason(s), over);
             HasTrend = job.History.Count >= 2;
             var (trend, caption) = TrendFor(job, s.Today);
             (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);
@@ -368,7 +373,8 @@ public sealed partial class BoardViewModel : PageViewModel
             ConfidenceTrendCaption = HasTrend ? caption : "";
         }
 
-        else { HasFacilities = false; HasBusiness = false; HasProgram = false; }
+        else { HasFacilities = false; HasBusiness = false; HasProgram = false; AsDrawn = false; }
+        OlderPanels = Employed && !AsDrawn;
         CoachName = coach.Name;
         Reputation = coach.Reputation;
         ProfileLink = s.InCollege ? "Your record, honours, coaching tree and rival coaches are on your Profile page." : "Your record, honours and job history are on your Profile page.";

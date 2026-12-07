@@ -111,17 +111,17 @@ public class Run190BracketTests
             vm.AfterTick();
             Check("weekend", 64 + 32 + 16 + 8, false);
 
-            // One region, bigger: its sixteen, eight and four, and its First Four.
+            // One region.
             vm.Navigate("College");
             var cv = (CollegeViewModel)vm.CurrentPage!;
             cv.Tab = 2;
             cv.BracketView = "South";
             Settle(window);
-            Assert.True(cv.ShowField);
-            Assert.Equal(2, cv.MadnessField!.Region);
-            var region = window.GetVisualDescendants().OfType<MadnessBracketView>().Single();
-            int ff = s.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round == 0 && g.Slot / 16 == 2);
-            Assert.Equal(16 + 8 + 4 + 2 * ff, region.Names.Count);
+            // Run 360 (Danny's March mock-up): a region is its own page of cards, with the Sweet 16 filled.
+            Assert.False(cv.ShowField);
+            Assert.True(cv.ShowRegion);
+            Assert.Equal(new[] { 8, 4, 2, 1 }, cv.RegionRounds.Select(r => r.Games.Count));
+            Assert.All(cv.RegionRounds[2].Games, g => Assert.True(g.A.HasTeam && g.B.HasTeam));
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"region | {p}");
             if (shots is { Length: > 0 }) { using var frame = window.CaptureRenderedFrame(); frame?.Save(Path.Combine(shots, "190-region-south-1480.png")); }
             // The weekend page is still its own view.
