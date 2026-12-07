@@ -189,7 +189,6 @@ public sealed partial class StaffViewModel
         if (_loading || !Session.Employed || !TrainingManual || !cell.Paintable) return;
         var pick = Brush ?? SessionChoices.First(c => c.Picked);
         var plan = Session.HumanTeam.Training;
-        _cycled.Clear();
         if (plan.Sessions()[cell.Slot] == pick.Session) return;   // review: no change, so the ready week and its intensity stay
         plan.Set(cell.Slot, pick.Session);
         AfterWeekChanged();

@@ -104,6 +104,45 @@ public class Run367StaffPlayerTests
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void Extending_empty_posts_retired_and_out_of_work()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        try
+        {
+            var s = Club("BOS");
+            var vm = new MainViewModel(); vm.AttachSession(s);
+            vm.Navigate("Staff & Training");
+            var st = (StaffViewModel)vm.CurrentPage!;
+            var man = st.Ours.First(r => s.StaffRenewal(r.Staff).Willing || r.Staff.ContractYears == 1);
+            st.PickOurs(man); Assert.True(st.CanExtend);
+            Assert.Equal("Ends this summer", st.Lines.Single(l => l.Name == man.Name).Contract);
+            st.Extend();
+            // The greyed button's reason is today's answer, not the offer he just signed.
+            Assert.False(st.CanExtend);
+            Assert.Contains("years left", st.RenewalTip);
+            Assert.StartsWith("to ", st.Lines.Single(l => l.Name == man.Name).Contract);
+
+            var old = s.HumanTeam.Roster[^1];
+            s.HumanTeam.Roster.Remove(old); old.TeamId = null; old.Contract = null; s.League.Retired.Add(old);
+            var page = new PlayerViewModel(vm, old);
+            string word = old.Age(s.Today) >= 28 ? "Retired" : "Out of pro basketball";
+            Assert.EndsWith(word, page.Headline);
+            Assert.Equal("Final", Assert.Single(page.AbilityColumns).Season);
+            Assert.False(page.CanTalk);
+            s.Fire();
+            Assert.False(new PlayerViewModel(vm, s.HumanTeam.Roster[0]).CanTalk);
+
+            var abroad = Career("abroad");
+            abroad.FireStaff(abroad.HumanTeam.Staff.First(x => x.Role == StaffRole.DevelopmentCoach));
+            vm = new MainViewModel(); vm.AttachSession(abroad); vm.Navigate("Staff & Training");
+            Assert.Contains("either way", Assert.Single(((StaffViewModel)vm.CurrentPage!).Lines, l => l.Vacant).Effect);
+        }
+        finally { AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
     public void A_click_on_a_practice_day_cycles_it_and_comes_back()
     {
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
@@ -133,6 +172,19 @@ public class Run367StaffPlayerTests
             Assert.Null(plan.Week);
             Assert.Equal(intensity, plan.Intensity);
             Assert.Equal(before, plan.Sessions());
+            // Your own week reset in between: going round ends on the ready day, not the old one.
+            st.PickSessionCommand.Execute(st.SessionChoices.Single(c => c.Session == PracticeSession.Conditioning));
+            st.PaintCommand.Execute(st.WeekCells.First(c => c.Paintable && c.Day == day && plan.Sessions()[c.Slot] != PracticeSession.Conditioning));
+            var own = plan.Sessions(); var ownWeek = plan.Week;
+            for (int i = 0; i < 5; i++) st.CycleDayCommand.Execute(day);
+            Assert.Equal(ownWeek, plan.Week);   // a custom day comes back too
+            Assert.Equal(own, plan.Sessions());
+            st.CycleDayCommand.Execute(day);
+            st.ResetWeekCommand.Execute(null);
+            var ready = plan.Sessions();
+            for (int i = 0; i < 5; i++) st.CycleDayCommand.Execute(day);
+            Assert.Null(plan.Week);
+            Assert.Equal(ready, plan.Sessions());
             // Handed over, the days don't move.
             st.DelegateTraining = true;
             var held = plan.Sessions();
@@ -161,8 +213,12 @@ public class Run367StaffPlayerTests
             Assert.Equal(1, deal.ContractYears);
             Assert.Equal(2028, s.StaffDealEnds(deal));
             Assert.False(s.StaffDealEnding(deal));
+            // June: the computer clubs' posts stand empty until the summer ends; they don't count against the average.
+            foreach (var role in Enum.GetValues<StaffRole>())
+                if (StaffRanks.Post(s.HumanTeam, s.League.Teams, role) is { } r) Assert.InRange(r.Average, 8, 15);
             s.SaveNow();
             var again = GameSession.Load(path);
+            Assert.Equal(2028, again.StaffDealEnds(again.HumanTeam.Staff.Single(x => x.Id == deal.Id)));
             Assert.Equal(kept, again.AbilityBySeason(again.AnyPlayer(p.Id)!));
         }
         finally { try { File.Delete(path); } catch { } }

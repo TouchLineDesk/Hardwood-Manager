@@ -98,17 +98,18 @@ public sealed partial class StaffViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             string title = Staff.RoleName(role, college), key = StaffCards.KeyName(role);
+            bool growthOnly = role == StaffRole.DevelopmentCoach && !StaffTrainsHere;   // his rating changes nothing here
             var find = new RelayCommand(() => FindFor(role));
             if (Ours.FirstOrDefault(r => r.Staff.Role == role) is not { } row)
             {
                 empty.Add(role);
-                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), Drawn.Red, "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
+                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), growthOnly ? Drawn.Grey : Drawn.Red, growthOnly ? "In this league your staff don't change growth." : "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
                 continue;
             }
             var st = row.Staff;
             var rank = s.InNabl ? StaffRanks.Post(t, league, role) : null;
             // A weak post: a Weak or Poor rating, or the bottom quarter of the league.
-            bool isWeak = st.KeyAttribute < 10 || rank is { } r0 && r0.Rank > r0.Of * 0.75;
+            bool isWeak = !growthOnly && (st.KeyAttribute < 10 || rank is { } r0 && r0.Rank > r0.Of * 0.75);
             if (isWeak) weak.Add((role, rank is { } r1 ? -r1.Rank : st.KeyAttribute));
             // "Find better" is a promise: somebody better is on the market and would come.
             bool better = isWeak && s.League.FreeStaff.Any(x => x.Role == role && x.KeyAttribute > st.KeyAttribute && s.Interview(x).Willing);
@@ -174,9 +175,10 @@ public sealed partial class StaffViewModel
     };
 
     /// <summary>The day as it was before the first click, and the plan before any click (so going all the way round puts back the
-    /// ready week and its exact intensity). Any other change to the week forgets them.</summary>
+    /// ready week and its exact intensity). A plan that isn't the one the last click left (painted, reset, the slider, handed over)
+    /// forgets them.</summary>
     private readonly Dictionary<int, PracticeSession[]> _cycled = new();
-    private (TrainingPlan Plan, string? Week, int Intensity) _before;
+    private (TrainingPlan Plan, string? Week, int Intensity) _before, _left;
 
     private static PracticeSession[] DayOf(PracticeSession[] week, int day) => week[(day * PracticeWeek.Parts)..((day + 1) * PracticeWeek.Parts)];
     private static int ReadyIndex(PracticeSession[] day) => Array.FindIndex(ReadyDays, r => r.Day.SequenceEqual(day));
@@ -187,13 +189,14 @@ public sealed partial class StaffViewModel
         if (_loading || !Session.Employed || !TrainingManual) return;
         var plan = Session.HumanTeam.Training;
         var now = DayOf(plan.Sessions(), day);
-        if (_cycled.Count == 0 || _before.Plan != plan) { _cycled.Clear(); _before = (plan, plan.Week, plan.Intensity); }
+        if (_left != (plan, plan.Week, plan.Intensity)) { _cycled.Clear(); _before = (plan, plan.Week, plan.Intensity); }
         int at = ReadyIndex(now);
         if (!_cycled.TryGetValue(day, out var own)) _cycled[day] = own = now;
         var next = at < 0 ? ReadyDays[0].Day : at + 1 < ReadyDays.Length ? ReadyDays[at + 1].Day : ReadyIndex(own) < 0 ? own : ReadyDays[0].Day;
         for (int part = 0; part < PracticeWeek.Parts; part++) plan.Set(day * PracticeWeek.Parts + part, next[part]);
         var original = PracticeWeek.Decode(_before.Week) ?? PracticeWeek.Template(_before.Intensity);
         if (plan.Sessions().SequenceEqual(original)) (plan.Week, plan.Intensity) = (_before.Week, _before.Intensity);
+        _left = (plan, plan.Week, plan.Intensity);
         AfterWeekChanged();
     }
 

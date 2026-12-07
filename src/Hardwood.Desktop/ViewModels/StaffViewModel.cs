@@ -285,7 +285,6 @@ public sealed partial class StaffViewModel : PageViewModel
     partial void OnRoleFilterChanged(string value) => FillMarket();
     partial void OnIntensityChanged(double value)
     {
-        if (!_loading) _cycled.Clear();
         OnPropertyChanged(nameof(IntensityWord));   // run 313
         if (_loading || !Session.Employed) return;   // H52 (run 84)
         Session.HumanTeam.Training.SetIntensity((int)value);   // run 287 (S2): the calendar goes back to the ready week
@@ -449,13 +448,15 @@ public sealed partial class StaffViewModel : PageViewModel
                 $"{key} {him.KeyAttribute} against {yours.Name}'s {yours.KeyAttribute}");
     }
 
-    private static string VacancyText(StaffRole r) => r switch
+    private string VacancyText(StaffRole r) => r switch
     {
-        StaffRole.AssistantCoach => "Nobody helps with tactics or the training ground.",
-        StaffRole.DevelopmentCoach => "Young players grow slower without him.",
-        StaffRole.StrengthCoach => "Injury risk is higher without him.",
-        StaffRole.Physio => "Injuries last longer without him.",
-        _ => "You see less of other players' ratings.",
+        StaffRole.AssistantCoach when !StaffTrainsHere => "Nobody to hand your game plans or the press to",
+        StaffRole.DevelopmentCoach when !StaffTrainsHere => "Players grow at the league's standard rate either way",
+        StaffRole.AssistantCoach => "Nobody helps with tactics or the training ground",
+        StaffRole.DevelopmentCoach => "Young players grow slower without him",
+        StaffRole.StrengthCoach => "Injury risk is higher without him",
+        StaffRole.Physio => "Injuries last longer without him",
+        _ => "You see less of other players' ratings",
     };
 
     /// <summary>Run 66: pressing a card picks him (your staff or the market).</summary>
@@ -515,7 +516,6 @@ public sealed partial class StaffViewModel : PageViewModel
         if (value == null) { Renewal = ""; return; }
         var a = Session.StaffRenewal(value.Staff);
         CanExtend = a.Willing;
-        if (_loading) return;   // Refresh re-picking the same man keeps the page's line as it was
         (Renewal, RenewalTip) = RenewalLine(value.Staff, a);
         CanExtend = a.Willing;
     }
@@ -523,7 +523,7 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Staff F3 (run 311): the picked man's renewal as one short line; his answer in full is its tooltip.</summary>
     public static (string Line, string Tip) RenewalLine(Staff st, Hardwood.Core.Season.StaffAnswer a) =>
         (a.Willing ? $"{st.Name} · {a.Years} more yr{(a.Years == 1 ? "" : "s")} at ${a.Wage / 1e6:F2}M › Extend"
-            : a.Text.Contains(" stays: ") ? $"{st.Name} · no end date"
+            : a.NoEnd ? $"{st.Name} · no end date"
             : st.ContractYears > 1 ? $"{st.Name} · {st.ContractYears} yrs left"
             : $"{st.Name} · won't extend", a.Text);
 

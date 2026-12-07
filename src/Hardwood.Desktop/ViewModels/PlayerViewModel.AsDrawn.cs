@@ -55,7 +55,7 @@ public sealed partial class PlayerViewModel
     public string MoodNote { get; private set; } = "";
     public bool HasSeasons => Seasons.Count > 0;
     public bool NoSeasons => !HasSeasons;
-    public string TalkReason => "He isn't your player";
+    public string TalkReason => Session.Employed ? "He isn't your player" : "You aren't coaching a club";
 
     /// <summary>The mock-up's short attribute names, in the order of <see cref="Attr"/>.</summary>
     private static readonly string[] ShortNames =
@@ -85,10 +85,12 @@ public sealed partial class PlayerViewModel
             .Select(x => new PlayerBar(x.Label, x.V, Drawn.Bar, x.V.ToString(), $"{x.Label}: {x.V} of 100, how often he looks for it")).ToList();
 
         var kept = s.AbilityBySeason(p).TakeLast(8).ToList();
+        bool done = s.League.Retired.Contains(p);
+        if (done && kept.Count > 1) kept.RemoveAt(kept.Count - 1);   // his last season, not this one
         int low = Math.Max(0, kept.Min(x => x.Ability) - 20), high = Math.Max(low + 40, kept.Max(x => x.Ability));
-        AbilityColumns = kept.Select((x, i) => new AbilityColumn($"{x.Season % 100:00}-{(x.Season + 1) % 100:00}", x.Ability, 80.0 * (x.Ability - low) / (high - low),
-            i == kept.Count - 1 ? Drawn.B("#5FD08A") : Drawn.B("#4A7BD1"), i == kept.Count - 1 ? $"Ability {x.Ability} of 200 now" : $"Ability {x.Ability} of 200 at the end of the season")).ToList();
-        AbilityNote = kept.Count > 1 ? "" : "Adds a column after each season in the NBA or with you";
+        AbilityColumns = kept.Select((x, i) => new AbilityColumn(done && kept.Count == 1 ? "Final" : $"{x.Season % 100:00}-{(x.Season + 1) % 100:00}", x.Ability, 80.0 * (x.Ability - low) / (high - low),
+            i == kept.Count - 1 ? Drawn.B("#5FD08A") : Drawn.B("#4A7BD1"), i == kept.Count - 1 && !done ? $"Ability {x.Ability} of 200 now" : $"Ability {x.Ability} of 200 at the end of the season")).ToList();
+        AbilityNote = kept.Count > 1 || done ? "" : "Adds a column after each season in the NBA or with you";
 
         var mood = FillMood(p);
         Tiles = BuildTiles(p, k, mood);
@@ -110,6 +112,11 @@ public sealed partial class PlayerViewModel
         if (MoodFactors.Count == 0) { MoodNote = "Nothing is moving his mood right now."; return null; }
         return (MoodFactors[0].Reason.Split(" (")[0].ToLowerInvariant(), MoodFactors[0].Positive);
     }
+
+    /// <summary>A man with no club: retired (out of the pros if he left young, as College → Your pros says it), a free agent, or a
+    /// recruit or draft prospect who hasn't had one yet.</summary>
+    private string ClubLess(Player p) => Session.League.Retired.Contains(p) ? (p.Age(Session.Today) >= 28 ? "Retired" : "Out of pro basketball")
+        : Session.League.FreeAgents.Contains(p) ? "Free agent" : "No club yet";
 
     private bool WantsOut(Player p) => p.TradeRequested && !InCollegeProgram(Session, p);
 
@@ -145,7 +152,7 @@ public sealed partial class PlayerViewModel
         }
         // CS3 (run 127): a college player isn't a free agent; he's on a scholarship (or walks on) until he turns pro.
         else if (InCollegeNow) contract = s.World.College!.WalkOnIds.Contains(p.Id) ? new("ROSTER SPOT", "Walk-on", Drawn.Ink, "no scholarship", Drawn.Muted) : new("ROSTER SPOT", "1 of 13", Drawn.Ink, "on scholarship", Drawn.Muted);
-        else contract = new("CONTRACT", "None", Drawn.Amber, p.TeamId == null && !s.League.FreeAgents.Contains(p) ? "not with a club yet" : "free agent", Drawn.Amber);
+        else contract = new("CONTRACT", "None", Drawn.Amber, p.TeamId == null ? ClubLess(p).ToLowerInvariant() : "no deal", Drawn.Amber);
 
         var moodFg = WantsOut(p) || p.Morale < 35 ? Drawn.Red : p.Morale < 50 ? Drawn.Amber : Drawn.Green;
         var moodTile = p.TeamId == null ? new PlayerTile("MOOD", "–", Drawn.Muted, "no club", Drawn.Muted)

@@ -61,7 +61,7 @@ public sealed partial class PlayerViewModel : PageViewModel
     [RelayCommand] public void Back() => Shell.GoBack();
 
     /// <summary>Your own player: open the Squad page with him selected, ready to talk (roadmap 1; it used to be a text hint).</summary>
-    public bool CanTalk => TeamObj != null && TeamObj == Session.HumanTeam;
+    public bool CanTalk => Session.Employed && TeamObj != null && TeamObj == Session.HumanTeam;
     [RelayCommand]
     public void TalkToHim()
     {
@@ -80,7 +80,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         var p = Player; var s = Session;
         // H160 (run 155): a college program's Top 25 rank goes before its name here ("#3 Duke Blue Devils"), not onto the
         // "Open team page" link, where it read "Duke Blue Devils #3 Open team page".
-        var team = p.TeamId is { } id && s.FindTeam(id) is { } club ? Hardwood.Desktop.Controls.CollegeRank.Prefix(club, club.FullName) : s.League.FreeAgents.Contains(p) ? "Free agent" : "No club yet";
+        var team = p.TeamId is { } id && s.FindTeam(id) is { } club ? Hardwood.Desktop.Controls.CollegeRank.Prefix(club, club.FullName) : ClubLess(p);
         Headline = $"{p.PrimaryPosition}{(p.SecondaryPosition is { } sp ? "/" + sp : "")} · {team}";
         Nationality = p.Nationality;
         double k = Scouting.Knowledge(s.HumanTeam, p);

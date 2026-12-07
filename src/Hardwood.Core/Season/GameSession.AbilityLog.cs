@@ -29,6 +29,7 @@ public sealed partial class GameSession
     /// <summary>His deal ends with the season being played (or its coming summer).</summary>
     public bool StaffDealEnding(Staff st) => StaffDealEnds(st) == League.Season + 1;
 
-    /// <summary>This summer's staff contracts have already been counted down.</summary>
-    private bool StaffSummerDone => Phase == SessionPhase.Offseason && Offseason is { } o && o.Season == League.Season;
+    /// <summary>This summer's staff contracts have been counted down and the new season's year hasn't begun (it begins when the
+    /// summer completes, also in a summer held by your nation's tournament).</summary>
+    private bool StaffSummerDone => Phase == SessionPhase.Offseason && Offseason is { Phase: not OffseasonPhase.Complete };
 }

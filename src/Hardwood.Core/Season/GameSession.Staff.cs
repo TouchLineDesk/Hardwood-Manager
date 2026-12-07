@@ -3,7 +3,8 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.Season;
 
 /// <summary>A staff candidate's answer in an interview: will he come, and on what terms.</summary>
-public sealed record StaffAnswer(bool Willing, long Wage, int Years, string Text);
+/// <param name="NoEnd">Run 367: his deal doesn't run out in this league, so there is nothing to extend.</param>
+public sealed record StaffAnswer(bool Willing, long Wage, int Years, string Text, bool NoEnd = false);
 
 /// <summary>What you hand to your staff (roadmap 12, delegation). Saved with the league; older saves delegate nothing.</summary>
 public sealed class Delegation
@@ -75,7 +76,7 @@ public sealed partial class GameSession
     {
         if (!Employed) return new StaffAnswer(false, 0, 0, "You aren't coaching a club right now.");   // run 81 (code review)
         if (st.TeamId != HumanTeam.Id) return new StaffAnswer(false, 0, 0, $"{st.Name} doesn't work for you.");
-        if (!InNabl) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} stays: staff contracts don't run out in this league.");   // run 367
+        if (!InNabl) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} stays: staff contracts don't run out in this league.", NoEnd: true);   // run 367
         if (st.ContractYears > 1) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} has {st.ContractYears} years left; talk again in his final year.");
         double gap = Standing(st) - ClubPull;
         double winPct = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
@@ -93,7 +94,7 @@ public sealed partial class GameSession
         if (!a.Willing) return a.Text;
         st.Salary = a.Wage;
         st.ContractYears += a.Years;
-        Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {League.Season + st.ContractYears}: ${a.Wage / 1e6:F2}M a year.", "Staff");
+        Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {StaffDealEnds(st)}: ${a.Wage / 1e6:F2}M a year.", "Staff");
         SaveNow();
         return $"Done: {st.Name} stays {a.Years} more year{(a.Years == 1 ? "" : "s")} at ${a.Wage / 1e6:F2}M.";
     }
