@@ -285,6 +285,14 @@ public class Run364TransactionsTests
             Assert.False(s.AgreedFees.ContainsKey(picks[2].Id));
             Assert.Equal(MyBidStatus.FellThrough, s.MyBids.Single(b => b.PlayerId == picks[2].Id).Status);
 
+            // Let go and signed by a third club before the next save: the old fee doesn't follow him there.
+            var gone = s.Market().Select(x => x.player).First(p => !picks.Contains(p) && s.WontCome(p) == null && p.Contract is { Buyout: 0 } && s.AskingPrice(p) is > 500_000 and < 9_000_000 && s.WageFit(p).Fits && s.AskingPrice(p) <= s.TransferBudgetLeft());
+            Assert.Equal(BidAnswer.Accepted, s.Bid(gone, s.AskingPrice(gone)).Answer);
+            var third = s.League.Teams.First(t => t != s.HumanTeam && t.Id != gone.TeamId);
+            s.FindTeam(gone.TeamId!.Value)!.Roster.Remove(gone); gone.TeamId = third.Id; third.Roster.Add(gone);
+            Assert.False(s.Offer(gone, 50_000_000, 1).Accepted);
+            Assert.False(s.AgreedFees.ContainsKey(gone.Id));
+
             // The summer: a player whose deal is up, released here, leaves the summer's list and can't "re-sign" from the pool.
             while (s.Phase != SessionPhase.Offseason) s.AdvanceDay();
             var up = s.MyExpiring.OrderBy(p => p.CurrentAbility).First();

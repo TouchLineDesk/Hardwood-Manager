@@ -139,7 +139,7 @@ public sealed partial class TransactionsViewModel
             checks.Add(BidMoney > budget ? new(0, "Fee over your transfer budget", $"You have {Budgets.Money(budget)} left for fees. The owner won't fund more.")
                 : new(2, $"Fee fits: {Money2(BidMoney)} of your {Budgets.Money(budget)}", "Fees come from the owner's transfer budget."));
         checks.Add(wages != null ? new(0, $"Wages won't fit: he asks {Budgets.Money(w.Ask)} a year", $"Your wage room is {Budgets.Money(room)}. Sell or release someone first.")
-            : w.FillsRoster && w.Ask > w.Room ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} a year", "Your roster is short: the owner covers a minimum deal that fills it.")
+            : w.FillsRoster && w.Fits && w.Ask > w.Room ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} a year", "Your roster is short: the owner covers a minimum deal that fills it.")
             : w.Fits ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} of your {Budgets.Money(room)} room", r.Free ? "A free agent needs wage room only." : "His ask of your club, checked before you pay a fee.")
             : new(1, $"Wages are tight: he asks {Budgets.Money(w.Ask)} a year", $"Your room is {Budgets.Money(room)}. Talks could bring him down to {Budgets.Money(w.Least)}."));
         checks.Add(new(r.Fit.Improves ? 2 : 1, $"Fits you? {r.Fit.Text}", "By ability against your squad as it is today."));

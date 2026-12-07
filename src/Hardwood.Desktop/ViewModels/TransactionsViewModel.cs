@@ -92,7 +92,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
     }
 
     /// <summary>What waits for you on this page: fees agreed, counters and bids for your players (the sidebar's badge).</summary>
-    public static int Waiting(GameSession s) => s.RosterMovesClosed != null || !s.WindowOpen ? 0 : s.IncomingBids.Count + s.BidsToShow().Count(b => b.Open);
+    public static int Waiting(GameSession s) => s.RosterMovesClosed != null || !s.WindowOpen ? 0 : s.IncomingBids.Count(b => s.HumanTeam.Roster.Any(p => p.Id == b.PlayerId)) + s.BidsToShow().Count(b => b.Open);
 
     private void BuildHeadline()
     {

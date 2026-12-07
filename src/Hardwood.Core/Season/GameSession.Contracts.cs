@@ -394,6 +394,7 @@ public sealed partial class GameSession
     /// </summary>
     public TalkReply Offer(Player p, long wage, int years)
     {
+        SettleFreedBids();   // run 364: an agreed fee is only good while he's still at that club
         var demand = DemandOf(p);
         if (CannotTalk(p) is { } why) return new TalkReply(false, false, demand, why);
         years = Math.Clamp(years, 1, 5);

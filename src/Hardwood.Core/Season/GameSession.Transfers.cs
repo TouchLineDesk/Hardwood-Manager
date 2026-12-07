@@ -114,13 +114,14 @@ public sealed partial class GameSession
     /// <summary>His agent has ended the talks for this window.</summary>
     public bool TalksAreOver(Player p) => _talksOver.Contains(p.Id);
 
-    /// <summary>Run 364 (review): a player you've bid for whose club lets him go costs no fee: the bid ends and he's a free agent.</summary>
+    /// <summary>Run 364 (review): a bid is for a player at that club. Once he isn't there (let go, or
+    /// signed elsewhere) the bid ends and no fee is owed.</summary>
     private void SettleFreedBids()
     {
         if (!MyBids.Any(b => b.Open)) return;
-        foreach (var b in MyBids.Where(b => b.Open && League.FreeAgents.Any(p => p.Id == b.PlayerId)))
+        foreach (var b in MyBids.Where(b => b.Open && FindTeam(b.ClubId)?.Roster.Any(p => p.Id == b.PlayerId) != true))
         {
-            b.Status = MyBidStatus.FellThrough; b.Note = "His club let him go: he's a free agent now, with no fee to pay."; b.Answered = Today;
+            b.Status = MyBidStatus.FellThrough; b.Note = League.FreeAgents.Any(p => p.Id == b.PlayerId) ? "His club let him go: he's a free agent now, with no fee to pay." : $"He left {b.Club}."; b.Answered = Today;
             AgreedFees.Remove(b.PlayerId);
         }
     }
