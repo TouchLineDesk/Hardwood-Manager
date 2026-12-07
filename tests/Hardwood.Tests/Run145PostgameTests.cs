@@ -175,7 +175,7 @@ public class Run145PostgameTests
             Assert.StartsWith("FINAL", live.Clock);   // the top scoreboard read "H2 0:00" at the final
             Assert.True(live.DeskUp, "the postgame show comes on at the final");
             Assert.True(live.PostgameDesk);
-            Assert.Equal("HSN postgame show", live.DeskName);
+            Assert.EndsWith("POSTGAME LIVE", live.DeskName);   // run 359: the program's own channel
             Assert.Equal("Postgame show", live.DeskButton);
             var desk = live.HalftimeReel!;
             Assert.Equal("POSTGAME", desk.Plate);
@@ -193,9 +193,8 @@ public class Run145PostgameTests
             string rec = $"{before.Wins + (won ? 1 : 0)}-{before.Losses + (won ? 0 : 1)}";
             Assert.Equal(rec, us == box.Home.Team ? meaning.Rows.Single(x => x.Label == "Record").Home : meaning.Rows.Single(x => x.Label == "Record").Away);
             Assert.Contains(rec, meaning.Line!.Text);
-            // K29 (run 181): the turning point is part of the full show (a ranked, rivalry or postseason game) only.
-            if (session.DeskContextFor(box, final: true).Full) Assert.Contains(desk.Beats, b => b.Kicker == "TURNING POINT");
-            else Assert.DoesNotContain(desk.Beats, b => b.Kicker == "TURNING POINT");
+            // Run 359: every postgame show has the turning point, as drawn.
+            Assert.Contains(desk.Beats, b => b.Kicker == "TURNING POINT");
             foreach (var w in Words(desk.Beats)) foreach (var n in RealNetworks) Assert.DoesNotContain(n, w);
             foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
             {

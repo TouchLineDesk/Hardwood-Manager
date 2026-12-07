@@ -26,8 +26,8 @@ public partial class LiveGameView : UserControl
     public const double PanelWidth = 320, TightPanelWidth = 286;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
     public const double BarsFrom = 820;
-    /// <summary>Below this court width the HSN desk takes the panel's room too (it carries Play on and Continue).</summary>
-    public const double DeskBesidePanel = 900;
+
+    private static readonly Avalonia.Media.IBrush DeskBack = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xFF0F1318), CardBack = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xF20F1318);
 
     private ViewModels.LiveGameViewModel? _vm;
 
@@ -137,9 +137,9 @@ public partial class LiveGameView : UserControl
         if (Body.ColumnDefinitions[1].Width.Value != panel) Body.ColumnDefinitions[1].Width = new GridLength(panel);
         bool bars = court - 28 >= BarsFrom;
         if (MomentumBlock.IsVisible != bars) MomentumBlock.IsVisible = bars;
-        // The HSN desk covers the strip, and on a small page the panel and the controls' row too (it carries Play on and
-        // Continue itself): what's under it is hidden, not drawn behind it.
-        bool deskUp = _vm?.DeskUp == true, wide = deskUp && court < DeskBesidePanel;
+        // Run 359: the studio desk takes the whole page below the score bug, as drawn (it carries Back to the game and Continue
+        // itself): what's under it is hidden, not drawn behind it.
+        bool deskUp = _vm?.DeskUp == true, wide = deskUp;
         int span = wide ? 2 : 1;
         if (Grid.GetColumnSpan(BreakOverlay) != span) Grid.SetColumnSpan(BreakOverlay, span);
         if (BenchPanel.IsVisible == wide) BenchPanel.IsVisible = !wide;
@@ -147,16 +147,21 @@ public partial class LiveGameView : UserControl
         bool buttons = !(wide && stacked);
         if (ScoreButtons.IsVisible != buttons) ScoreButtons.IsVisible = buttons;
         double strip = deskUp ? 8 : StripHeight + 14;
-        var margin = new Avalonia.Thickness(8, 8, 8, strip);
+        var margin = deskUp ? default : new Avalonia.Thickness(8, 8, 8, strip);
         if (BreakOverlay.Margin != margin) BreakOverlay.Margin = margin;
         double bodyH = Math.Max(120, h - ScoreBar.Bounds.Height), bodyW = wide ? w : court;
         double room = bodyH - 8 - strip - 12 - 40;   // the margins, the overlay's padding and the desk's title row
-        double desk = Math.Min(DeskWidthFor(room), Math.Min(BreakWidth, bodyW - 16) - 16);
-        if (Math.Abs(HalftimeSet.MaxWidth - desk) > 1) HalftimeSet.MaxWidth = desk;
+        double most = deskUp ? double.PositiveInfinity : BreakWidth;
+        if (BreakOverlay.MaxWidth != most) BreakOverlay.MaxWidth = most;
+        // The desk's page is opaque from edge to edge: no court or stands behind it.
+        BreakOverlay.HorizontalAlignment = deskUp ? Avalonia.Layout.HorizontalAlignment.Stretch : Avalonia.Layout.HorizontalAlignment.Center;
+        BreakOverlay.VerticalAlignment = deskUp ? Avalonia.Layout.VerticalAlignment.Stretch : Avalonia.Layout.VerticalAlignment.Center;
+        BreakOverlay.Background = deskUp ? DeskBack : CardBack;
+        double desk = Math.Max(300, bodyW - 16 - 24);
+        desk = Math.Min(desk, StudioDeskView.PictureFor(room, false) + StudioDeskView.Gap + StudioDeskView.RailWidth);
+        if (Math.Abs(HalftimeSet.Room - room) > 1) HalftimeSet.Room = room;
+        if (!(Math.Abs(HalftimeSet.Width - desk) <= 1)) HalftimeSet.Width = desk;
         double card = Math.Max(120, bodyH - 8 - strip - 16);
         if (Math.Abs(BreakCard.MaxHeight - card) > 1) BreakCard.MaxHeight = card;
     }
-
-    /// <summary>The desk's width for the height it may take: its 16:9 stage over about 130 px of controls (as run 143 sized it).</summary>
-    public static double DeskWidthFor(double height) => Math.Clamp((height - 150) * 16 / 9, 300, 760);
 }

@@ -183,7 +183,7 @@
                 <TextBlock Text="{Binding LikelyText}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip.Tip="{Binding NextTip}"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
                   <Button Content="Game plan" Command="{Binding GamePlanCommand}" MinHeight="36" ToolTip.Tip="Tactics: the scouting report and your assistant's plan"/>
-                  <Button Content="Pre-game show" Command="{Binding StudioCommand}" IsVisible="{Binding HasOpponent}" MinHeight="36" ToolTip.Tip="The HSN desk previews the game"/>
+                  <Button Content="Pre-game show" Command="{Binding StudioCommand}" IsVisible="{Binding HasOpponent}" MinHeight="36" ToolTip.Tip="The desk previews the game"/>
                 </StackPanel>
               </Grid>
             </StackPanel>

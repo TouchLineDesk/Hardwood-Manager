@@ -9,14 +9,21 @@ using Hardwood.Desktop.Audio;
 
 namespace Hardwood.Desktop.ViewModels;
 
-/// <summary>A row of the studio's big screen, ready to draw.</summary>
-public sealed record DeskRowView(string Label, string Away, string Home, IBrush AwayBrush, IBrush HomeBrush, FontWeight AwayWeight, FontWeight HomeWeight, IBrush Fill, double Size = 22)
+/// <summary>A row of the studio's numbers, ready to draw: the away and home sides either side of the label, a table's row
+/// (place, name, value), or a line of its own across the whole width.</summary>
+public sealed record DeskRowView(string Label, string Away, string Home, IBrush AwayBrush, IBrush HomeBrush, FontWeight AwayWeight, FontWeight HomeWeight, IBrush Fill, bool Table)
 {
-    public double LabelSize => Size - 3;
+    public bool Whole => Label == "" && Home == "";
+    public bool Sides => !Table && !Whole;
+    public bool Listed => Table && !Whole;
     public bool HasLabel => Label != "";
-    /// <summary>A line of its own (around college): it takes the screen's whole width.</summary>
-    public int Span => Label == "" && Home == "" ? 3 : 1;
 }
+
+/// <summary>Run 359: a segment of the run-down. Pressing it jumps to its first line.</summary>
+public sealed record RunDownRow(string Mark, string Kicker, string Title, IBrush Dot, IBrush DotInk, IBrush KickerInk, IBrush Fill, IRelayCommand Pick);
+public sealed record DeskPerson(string Name, string Role, string Bio, IBrush Colour);
+public enum StudioCamera { Auto, Wide, Close, Graphic }
+public sealed record CameraChip(string Label, IBrush Bg, IBrush Fg, IBrush Edge, IRelayCommand Pick);
 
 /// <summary>
 /// A show on the HSN studio set (B4a, run 143): the pre-game show and the halftime desk play their beats one at a time on
@@ -50,9 +57,14 @@ public sealed partial class DeskReelViewModel : ObservableObject
     /// <summary>Autorun: a beat with no line (or no voice) stays up this long.</summary>
     public static readonly TimeSpan BeatTime = TimeSpan.FromSeconds(3.5);
 
-    public DeskReelViewModel(IReadOnlyList<DeskBeat> beats, Team away, Team home, string plate, string accent = "#7C5CFF", IStudioSpeech? speech = null)
+    /// <summary>Run 359: a show as it airs, on its own set.</summary>
+    public DeskReelViewModel(StudioProgram program, Team away, Team home, string plate, IStudioSpeech? speech = null) : this(program.Beats, away, home, plate, program.Look.Accent, speech, program) { }
+
+    public DeskReelViewModel(IReadOnlyList<DeskBeat> beats, Team away, Team home, string plate, string accent = "#7C5CFF", IStudioSpeech? speech = null, StudioProgram? program = null)
     {
         Beats = beats.Count > 0 ? beats : new[] { new DeskBeat("HSN", plate, Array.Empty<DeskRow>(), null) };
+        Program = program ?? new StudioProgram(StudioLook.For(BoxScoreViewModel.HouseLook.Package, null, false, home), plate.ToUpperInvariant(), StudioShow.Network, "",
+            Beats.Where(b => b.Line != null).Select(b => b.Line!.Speaker).DistinctBy(a => (a.Key, a.Name)).ToList(), Beats, StudioShow.Network, Array.Empty<string>());
         Away = away; Home = home; Plate = plate.ToUpperInvariant(); Accent = B(accent);
         _speech = speech;
         _speed = StudioSpeech.Speed;
@@ -130,31 +142,88 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public bool Left => _left;
 
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
-    private static readonly IBrush Plain = B("#E6EDF3"), Good = B("#3FB950"), None = B("#00000000"), KeyFill = B("#33F0A33A");
+    private static readonly IBrush Plain = B("#E6EDF3"), Good = B("#7FDCA0"), Bad = B("#F3A0A0"), None = B("#00000000"), KeyFill = B("#33F0A33A");
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Current), nameof(Kicker), nameof(Title), nameof(Rows), nameof(HasLine), nameof(Speaker),
-        nameof(SpeakerBrush), nameof(Text), nameof(BubbleLeft), nameof(Progress), nameof(CanNext), nameof(Note), nameof(HasNote), nameof(RowSize), nameof(LabelSize))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Current), nameof(Kicker), nameof(Title), nameof(Rows), nameof(HasRows), nameof(HasSides), nameof(HasLine), nameof(Speaker), nameof(SpeakerRole),
+        nameof(SpeakerAt), nameof(Text), nameof(Progress), nameof(CanNext), nameof(CanBack), nameof(Note), nameof(HasNote), nameof(RunDown), nameof(OnScreen), nameof(Shot), nameof(ShotLabel))]
     private int _index;
 
+    /// <summary>Run 359: the set, the cast, the ticker and the series box.</summary>
+    public StudioProgram Program { get; }
+    public StudioLook Look => Program.Look;
     public DeskBeat Current => Beats[Index];
     public string Kicker => Current.Kicker;
     public string Title => Current.Title;
     public string Note => Current.Note;
     public bool HasNote => Current.Note != "";
-    public IReadOnlyList<DeskRowView> Rows => Current.Rows.Select(r => new DeskRowView(r.Label, r.Away, r.Home,
-        r.Edge < 0 ? Good : Plain, r.Edge > 0 ? Good : Plain,
-        r.Edge < 0 ? FontWeight.Bold : FontWeight.Normal, r.Edge > 0 ? FontWeight.Bold : FontWeight.Normal,
-        r.Key ? KeyFill : None, RowSize)).ToList();
-    /// <summary>Bigger type when the screen has room (a short beat); the nine-row tale of the tape keeps 22.</summary>
-    public double RowSize => Current.Rows.Count <= 6 ? 28 : 22;
-    public double LabelSize => RowSize - 3;
+    /// <summary>The clubs' names are the table's heading, so the old big screen's name row is left out.</summary>
+    public IReadOnlyList<DeskRowView> Rows => Current.Rows.Where(r => r.Label != "" || r.Away != Away.FullName || r.Home != Home.FullName).Select(r => new DeskRowView(r.Label, r.Away, r.Home,
+        !Current.List && r.Edge < 0 ? Good : Plain, r.Edge > 0 ? Good : Current.List && r.Edge < 0 ? Bad : Plain,
+        !Current.List && r.Edge < 0 || Current.List && r.Key ? FontWeight.Bold : FontWeight.Normal, r.Edge > 0 ? FontWeight.Bold : FontWeight.Normal,
+        r.Key ? KeyFill : None, Current.List)).ToList();
+    public bool HasRows => Current.Rows.Count > 0;
+    /// <summary>The numbers are the two sides', so the graphic heads them with the clubs' names.</summary>
+    public bool HasSides => !Current.List && Current.Rows.Any(r => r.Label != "" || r.Home != "");
     public bool HasLine => Current.Line != null;
-    public string Speaker => Current.Line?.Speaker.Name ?? "";
-    public IBrush SpeakerBrush => Current.Line is { } l ? B(l.Speaker.Colour == "#E6EDF3" ? "#7C5CFF" : l.Speaker.Colour) : Accent;
+    public string Speaker => Current.Line?.Speaker.Name ?? Program.ShowName;
+    public string SpeakerRole => Current.Line?.Speaker.Role ?? Program.Look.Package.Name;
+    public int SpeakerAt => Current.Line is { } l ? Program.Cast.ToList().FindIndex(a => a.Key == l.Speaker.Key && a.Name == l.Speaker.Name) : -1;
     public string Text => Current.Line?.Text ?? "";
-    /// <summary>The host stands on the left of the set; every analyst speaks from the right.</summary>
-    public bool BubbleLeft => Current.Line?.Speaker.Key is null or "host";
-    public string Progress => $"{Index + 1} of {Beats.Count} · {Kicker.ToLowerInvariant()}";
+
+    // ---------------------------------------------------------------- the page round the picture
+    public string ShowName => Program.ShowName;
+    public string OnScreen => $"{Kicker} · ON SCREEN";
+    public IBrush PanelEdge => B(Look.Frame);
+    public string Length => $"{Segments.Count} segments · about {Program.Minutes} min";
+    public bool HasSeries => Program.SeriesTitle != "";
+    public bool Snowing => Look is { Stage: StudioStage.Holiday, Motif: "snow" };
+    public IReadOnlyList<DeskPerson> People => Program.Cast.Select(a => new DeskPerson(a.Name, a.Role, a.Bio, B(a.Colour))).ToList();
+    /// <summary>The city, or the whole name when both clubs share one (Belgrade, Istanbul, Los Angeles).</summary>
+    public static string Head(Team t, Team other) => t.City.Length == 0 || t.City == other.City ? t.FullName : t.City;
+    public string AwayHead => Head(Away, Home).ToUpperInvariant();
+    public string HomeHead => Head(Home, Away).ToUpperInvariant();
+
+    private List<(int From, int To)>? _segments;
+    /// <summary>The run-down's segments: the beats in a row with the same kicker.</summary>
+    public IReadOnlyList<(int From, int To)> Segments
+    {
+        get
+        {
+            if (_segments != null) return _segments;
+            _segments = new();
+            for (int i = 0; i < Beats.Count; i++)
+                if (i > 0 && Beats[i].Kicker == Beats[i - 1].Kicker) _segments[^1] = (_segments[^1].From, i); else _segments.Add((i, i));
+            return _segments;
+        }
+    }
+    private static readonly IBrush Dim = B("#9AA3B2"), DotBg = B("#262C38"), DoneBg = B("#1E3A2A"), DoneInk = B("#7FDCA0"), DarkInk = B("#0F1218"), Here = B("#1D222C");
+    public IReadOnlyList<RunDownRow> RunDown => Segments.Select((s, i) =>
+    {
+        bool now = Index >= s.From && Index <= s.To, done = Index > s.To;
+        return new RunDownRow((i + 1).ToString(), Beats[s.From].Kicker, Beats[s.From].Title, done ? DoneBg : now ? Accent : DotBg, done ? DoneInk : now ? DarkInk : Dim, now ? Accent : Dim, now ? Here : None,
+            new RelayCommand(() => { _left = false; Index = s.From; }));
+    }).ToList();
+
+    // ---------------------------------------------------------------- the camera
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Shot), nameof(ShotLabel), nameof(Cameras))] private StudioCamera _camera;
+    /// <summary>The shot on air. The director opens a segment wide, or on its numbers full screen when there are three or more that
+    /// haven't been up yet; each line after that is a close-up of the speaker.</summary>
+    public StudioCamera Shot
+    {
+        get
+        {
+            if (Camera != StudioCamera.Auto) return Camera == StudioCamera.Close && SpeakerAt < 0 ? StudioCamera.Wide : Camera;
+            if (Index == 0) return StudioCamera.Wide;
+            if (Beats[Index - 1].Kicker == Current.Kicker) return SpeakerAt < 0 ? StudioCamera.Graphic : StudioCamera.Close;
+            return Current.Rows.Count >= 3 && !ReferenceEquals(Current.Rows, Beats[0].Rows) ? StudioCamera.Graphic : StudioCamera.Wide;
+        }
+    }
+    public string ShotLabel => (Camera == StudioCamera.Auto ? "Director: " : "") + (Shot switch { StudioCamera.Close => $"close-up on {Speaker}", StudioCamera.Graphic => "full-screen graphic", _ => "wide shot of the desk" });
+    public IReadOnlyList<CameraChip> Cameras => new[] { (StudioCamera.Auto, "Auto"), (StudioCamera.Wide, "Wide"), (StudioCamera.Close, "Close-up"), (StudioCamera.Graphic, "Graphic") }
+        .Select(c => new CameraChip(c.Item2, Camera == c.Item1 ? DotBg : None, Camera == c.Item1 ? Plain : Dim, B(Camera == c.Item1 ? "#6B7383" : "#2C3340"), new RelayCommand(() => Camera = c.Item1))).ToList();
+
+    public string Progress => $"Line {Index + 1} of {Beats.Count}";
+    public bool CanBack => Index > 0;
     public bool CanNext => Index < Beats.Count - 1;
 
     [ObservableProperty] private bool _autorunning;

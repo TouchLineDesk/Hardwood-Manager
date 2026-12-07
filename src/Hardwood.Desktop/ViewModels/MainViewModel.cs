@@ -431,8 +431,8 @@ public sealed partial class MainViewModel : ViewModelBase
         if (show && s.LiveNational == null) CurrentPage = new StudioShowViewModel(this, live, played);
         else
         {
-            // The panel's picks stay on the record (the postgame show grades them) though the show wasn't watched.
-            if (AppSettings.Current.StudioShow && s.LiveNational == null) s.LockStudioPicks(s.BuildStudioShow(live.Result.Home.Team, live.Result.Away.Team));
+            // The national panel's picks stay on the record (the postgame show grades them) though the show wasn't watched.
+            if (AppSettings.Current.StudioShow && s.LiveNational == null && s.NationalDeskOn(live.Result.Home.Team, live.Result.Away.Team, s.Today)) s.LockStudioPicks(s.BuildStudioShow(live.Result.Home.Team, live.Result.Away.Team));
             CurrentPage = new LiveGameViewModel(this, live, played);
         }
         foreach (var n in Nav) n.IsActive = false;

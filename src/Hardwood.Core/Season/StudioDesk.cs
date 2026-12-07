@@ -7,8 +7,9 @@ namespace Hardwood.Core.Season;
 /// Edge: −1 the away side is better, +1 the home side, 0 even or not compared. Key marks the row the desk is talking about.</summary>
 public sealed record DeskRow(string Label, string Away, string Home, int Edge = 0, bool Key = false);
 
-/// <summary>One beat of a show on the HSN set (B4a, run 143): what the big screen shows and who speaks over it.</summary>
-public sealed record DeskBeat(string Kicker, string Title, IReadOnlyList<DeskRow> Rows, StudioLine? Line, string Note = "");
+/// <summary>One beat of a show on the HSN set (B4a, run 143): what the big screen shows and who speaks over it. List (run 359): the rows are a
+/// table (place, name, value), not the away and home sides.</summary>
+public sealed record DeskBeat(string Kicker, string Title, IReadOnlyList<DeskRow> Rows, StudioLine? Line, string Note = "", bool List = false);
 
 /// <summary>
 /// The pre-game show on the studio set (B4a, run 143): every segment of <see cref="StudioShow"/> as big-screen beats with the

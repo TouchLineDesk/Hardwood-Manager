@@ -101,7 +101,7 @@ public sealed partial class BoxScoreViewModel
     public string FullTime => Result.Date is { } d ? $"Full time · {d:ddd, MMM d yyyy}" : "Full time";
     /// <summary>Run 356: the banner in the look of the channel that showed it; another club's game keeps the house HSN look.</summary>
     public BroadcastLook Look { get; private set; } = HouseLook;
-    private static BroadcastLook HouseLook { get; } = new(new BroadcastPackage(BroadcastKind.National, StudioShow.NetworkName, StudioShow.Network, "#0D1B3D", "#E2C172", false,
+    internal static BroadcastLook HouseLook { get; } = new(new BroadcastPackage(BroadcastKind.National, StudioShow.NetworkName, StudioShow.Network, "#0D1B3D", "#E2C172", false,
         "", "#E2C172", "#0A1430", "#E2C172", "#0D1B3D", "#E2C172", "#0D1B3D", StudioShow.Network));
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
     public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()} · FINAL";

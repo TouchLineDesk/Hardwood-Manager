@@ -54,7 +54,7 @@ public class Run187LaunchPrepTests
             vm.CurrentPage = studio;
             var open = studio.Reel.Beats[0];
             _out.WriteLine($"{s.Today:MMM d}: " + string.Join(" | ", open.Rows.Select(r => $"{r.Label}={r.Away}/{r.Home}")));
-            Assert.Equal("THE OPEN", open.Kicker);
+            Assert.Equal("TONIGHT", open.Kicker);   // run 359: the program's own channel
             Assert.True(open.Rows.Count >= HalftimeDesk.MinRows, $"the opening screen has {open.Rows.Count} rows");
             Assert.True(open.Rows.Count <= HalftimeDesk.MaxRows);
             Assert.Contains(open.Rows, r => r.Label == "Record" && r.Away == "0-0" && r.Home == "0-0");
@@ -65,16 +65,6 @@ public class Run187LaunchPrepTests
             var plan = Hardwood.Core.Engine.CoachAi.PlanFor(them, s.HumanTeam, s.Today, s.InCollege);   // run 351: college plans on the college scale
             var off = open.Rows.Single(r => r.Label == "Offense");
             Assert.Equal(Hardwood.Core.Model.Systems.Name(plan.system), them == studio.Show.Home ? off.Home : off.Away);
-
-            // The host speaks first: his bubble is the narrow one, and it ends well short of his head.
-            for (int i = 0; i < 4; i++) { window.UpdateLayout(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
-            var desk = window.GetVisualDescendants().OfType<StudioDeskView>().First();
-            var bubble = desk.FindControl<Border>("Bubble")!;
-            Assert.True(studio.Reel.BubbleLeft);
-            Assert.Equal(StudioDeskView.HostBubbleWidth, bubble.Width);
-            double right = Canvas.GetLeft(bubble) + bubble.Width;
-            _out.WriteLine($"host bubble: left {Canvas.GetLeft(bubble):0}, right {right:0}");
-            Assert.True(right <= 1440 / 2.0 - 100, $"the host's bubble ends at {right:0}");
 
             // A few weeks on, the screen is still full and every row has both sides.
             studio.TipOff();

@@ -512,21 +512,21 @@
         </DockPanel>
       </Border>
 
-      <!-- The break: the HSN desk at halftime and the final, or the break card, over the court (the desk takes the whole page
-           below the score bug when the court is small). -->
+      <!-- The break: the studio desk at halftime and the final (over the whole page below the score bug, run 359), or the break card
+           over the court. -->
       <Border x:Name="BreakOverlay" Classes="hud" Background="#F20F1318" IsVisible="{Binding ShowBreak}" HorizontalAlignment="Center" VerticalAlignment="Center"
-              MaxWidth="{x:Static v:LiveGameView.BreakWidth}" Margin="8" Padding="6">
+              Margin="8" Padding="6">
       <StackPanel>
-          <StackPanel x:Name="HalftimeDesk" IsVisible="{Binding DeskUp}" Spacing="4" Margin="4,0,4,4">
+          <StackPanel x:Name="HalftimeDesk" IsVisible="{Binding DeskUp}" Spacing="4" Margin="4,0,4,4" HorizontalAlignment="Center">
             <WrapPanel>
               <TextBlock Text="{Binding DeskName}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center" Margin="0,0,12,2"/>
               <Button Content="Break card" Command="{Binding ToCardCommand}" Padding="8,1" Margin="0,0,6,2" ToolTip.Tip="{Binding CardTip}"/>
               <Button Content="Hide" Command="{Binding HideBreakCommand}" Padding="8,1" Margin="0,0,0,2" ToolTip.Tip="Put the desk away and see the court again; Break card brings it back"/>
               <!-- M1 (run 148): the desk takes the controls' corner, so it carries the way on. -->
-              <Button Classes="primary" Content="Play on" Command="{Binding PlayPauseCommand}" IsVisible="{Binding !Complete}" Padding="10,1" Margin="6,0,0,2" ToolTip.Tip="Put the desk away and play the next period"/>
+              <Button Classes="primary" Content="Back to the game" Command="{Binding PlayPauseCommand}" IsVisible="{Binding !Complete}" Padding="10,1" Margin="6,0,0,2" ToolTip.Tip="Put the desk away and play the next period"/>
               <Button Classes="primary" Content="Continue" Command="{Binding ContinueCommand}" IsVisible="{Binding Complete}" Padding="10,1" Margin="6,0,0,2" ToolTip.Tip="Record the result and move on"/>
             </WrapPanel>
-            <v:StudioDeskView x:Name="HalftimeSet" DataContext="{Binding HalftimeReel}" HorizontalAlignment="Left" NextIsPrimary="False"/>
+            <v:StudioDeskView x:Name="HalftimeSet" DataContext="{Binding HalftimeReel}" InGame="True"/>
           </StackPanel>
           <ScrollViewer x:Name="BreakCard" IsVisible="{Binding CardUp}" MaxHeight="{x:Static v:LiveGameView.BreakCardMax}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <Border Background="#141920" BorderBrush="{DynamicResource HwAccentBrush}" BorderThickness="0,3,0,0"
