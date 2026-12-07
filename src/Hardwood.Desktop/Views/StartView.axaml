@@ -335,7 +335,7 @@
                       <Grid ColumnDefinitions="80,*"><Border Background="#1E3A2A" CornerRadius="4" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Top"><TextBlock Text="REAL" Foreground="#7FDCA0" FontSize="11" FontWeight="ExtraBold"/></Border><TextBlock Grid.Column="1" Text="NBA teams, players, contracts and history since 1947; all 365 Division I programs; the leagues and clubs abroad." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid>
                       <Grid ColumnDefinitions="80,*"><Border Background="#262C38" CornerRadius="4" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Top"><TextBlock Text="MADE UP" Foreground="#C8CDD6" FontSize="11" FontWeight="ExtraBold"/></Border><TextBlock Grid.Column="1" Text="The clubs in the lower USA leagues, every college player and the players abroad." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid>
                       <Grid ColumnDefinitions="*,8,Auto">
-                        <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="WORLD SEED"/><TextBox x:Name="SeedBox" Text="{Binding SeedText, UpdateSourceTrigger=LostFocus}" FontWeight="ExtraBold" AutomationProperties.Name="World seed"/></StackPanel>
+                        <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="WORLD SEED"/><TextBox x:Name="SeedBox" Text="{Binding SeedTyped}" LostFocus="SeedLeft" KeyDown="SeedKey" FontWeight="ExtraBold" AutomationProperties.Name="World seed"/></StackPanel>
                         <Button Grid.Column="2" Classes="plain" Content="New seed" Command="{Binding RandomSeedCommand}" Foreground="#E2C172" CornerRadius="6" VerticalAlignment="Bottom"/>
                       </Grid>
                       <TextBlock Text="The same seed always builds the same made-up players and clubs." Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
@@ -361,7 +361,7 @@
                       <StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock Text="{Binding CoachFullName}" FontSize="18" FontWeight="Black" TextWrapping="Wrap"/><TextBlock Text="{Binding HeadCoachOf}" Foreground="#E3CDB9" TextWrapping="Wrap"/></StackPanel>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Summary}" ItemTemplate="{StaticResource FactT}"/>
-                    <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="SAVE FILE"/><TextBox x:Name="SaveBox" Text="{Binding SaveName, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Save file name"/></StackPanel>
+                    <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="SAVE FILE"/><TextBox x:Name="SaveBox" Text="{Binding SaveName}" AutomationProperties.Name="Save file name"/></StackPanel>
                     <Button x:Name="StartCareer" Classes="goldPick" Content="{Binding StartLabel}" Command="{Binding StartCareerCommand}" Height="50" CornerRadius="8" FontSize="16" FontWeight="Black" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" c:Greyed.Reason="{Binding NotReady}"/>
                     <TextBlock x:Name="ReadyLine" Text="{Binding ReadyText}" Foreground="{Binding ReadyFg}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Status}" Foreground="#F3A0A0" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

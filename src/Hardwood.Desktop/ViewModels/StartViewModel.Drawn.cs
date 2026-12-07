@@ -108,7 +108,10 @@ public sealed partial class StartViewModel
                 var offers = SaveBackups.Offers(f.Path);
                 // A save that can't be read shows its backup's club.
                 var shown = card ?? (offers.Count > 0 ? SaveCard.Read(offers[0].Path) : null);
-                return new SavedCareer(f.Path, f.Saved, card, shown?.Club(), offers, new RelayCommand(() => Open(f.Path, card == null && !System.IO.File.Exists(f.Path + "-journal"))));
+                Team? club = null;
+                try { club = shown?.Club(); _ = club?.FullName; _ = club != null ? ThemeService.AccentFor(club) : default; }
+                catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.Club", e); club = null; }   // one odd card never hides the others
+                return new SavedCareer(f.Path, f.Saved, card, club, offers, new RelayCommand(() => Open(f.Path, card == null && !System.IO.File.Exists(f.Path + "-journal"))));
             }).ToList();
         }
         catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.RefreshCareers", e); Careers = Array.Empty<SavedCareer>(); }
@@ -120,6 +123,16 @@ public sealed partial class StartViewModel
     private void Open(string path, bool damaged)
     {
         LoadPath = path;
+        if (damaged)
+        {
+            // In use, or not on this PC yet (OneDrive): that isn't damage, so nothing is replaced.
+            try { using var probe = System.IO.File.OpenRead(path); probe.ReadByte(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Status = $"{System.IO.Path.GetFileName(path)} can't be opened right now: another program may be using it, or it isn't on this PC yet. Try again in a moment.";
+                return;
+            }
+        }
         LoadGame();
         if (damaged && _shell.Session == null && Backups.Count > 0) Backups[0].LoadCommand.Execute(null);
         if (_shell.Session == null) RefreshCareers();
@@ -155,10 +168,17 @@ public sealed partial class StartViewModel
             {
                 P("Logo pack", Graphics.LogoPackService.Pack.FileCount > 0 || !Graphics.GraphicsPackService.Pack.IsEmpty),
                 P("Face pack", Hardwood.Core.Portraits.FaceLibrary.LooksLikePack(AppSettings.Current.FaceFolder)),
-                P("Voice pack", Directory.Exists(Audio.StudioSpeech.PackFolder)),
+                P("Voice pack", VoiceReady),
             };
         }
     }
+
+    /// <summary>The voice pack is there and, once it has been checked, works.</summary>
+    public static bool VoiceReady => Audio.StudioSpeech.StatusIfReady != null ? Audio.StudioSpeech.Installed : Directory.Exists(Audio.StudioSpeech.PackFolder);
+
+    /// <summary>The name pack the preview's clubs were named from; another one means building it again.</summary>
+    private string? _names;
+    private static string NamesNow() => $"{AppSettings.Current.NamePackFile}|{Graphics.NamePackService.File()}";
 
     [ObservableProperty] private SettingsViewModel? _settings;
     [RelayCommand]
@@ -206,6 +226,7 @@ public sealed partial class StartViewModel
     public void OpenNew()
     {
         Status = ""; Step = 1;
+        if (_preview != null && _names != NamesNow()) _previewTried = false;
         Screen = NewScreen;
         if (PlayLeague is "" || !_startChosen) { PlayLeague = CollegeChoice; _startChosen = true; }
         EnsurePreview();
@@ -394,18 +415,18 @@ public sealed partial class StartViewModel
     [ObservableProperty] private bool _starting;
     partial void OnStartingChanged(bool value) => ReadyDrawn();
     public string CoachFullName => $"{(string.IsNullOrWhiteSpace(CoachFirst) ? "Alex" : CoachFirst.Trim())} {(string.IsNullOrWhiteSpace(CoachLast) ? "Morgan" : CoachLast.Trim())}";
-    public string CoachInitials => string.Concat(CoachFullName.Split(' ').Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    public string CoachInitials => string.Concat(CoachFullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     public string HeadCoachOf => SelectedTeam is { } t ? $"Head coach of {t.Team.FullName}" : "";
 
-    private string? _suggested;
+    private bool _nameTyped;
     /// <summary>Each career gets its own file, named after the team and the coach, until you type a name yourself.</summary>
     private void SuggestName()
     {
-        if (Screen != NewScreen || SelectedTeam == null || _suggested != null && SavePath != _suggested) return;
+        if (Screen != NewScreen || SelectedTeam == null || _nameTyped) return;
         string stem = Slug($"{SelectedTeam.Team.City} {CoachFullName.Split(' ')[^1]}");
         string path = Path.Combine(CareersFolder, stem + ".hwsave");
         for (int n = 2; Taken(path); n++) path = Path.Combine(CareersFolder, $"{stem}-{n}.hwsave");
-        SavePath = _suggested = path;
+        SavePath = path; _saveName = Path.GetFileName(path);
         OnPropertyChanged(nameof(SaveName));
     }
     private static bool Taken(string path) => System.IO.File.Exists(path) || SaveBackups.Offers(path).Count > 0;
@@ -416,18 +437,40 @@ public sealed partial class StartViewModel
         return slug.Length > 0 ? slug : "career";
     }
 
-    /// <summary>The save's file name (in the careers folder).</summary>
+    private string _saveName = "";
+    /// <summary>The save's file name as typed (in the careers folder; ".hwsave" is added when it's left off).</summary>
     public string SaveName
     {
-        get => Path.GetFileName(SavePath);
+        get => _saveName;
         set
         {
-            var name = (value ?? "").Trim();
-            if (name == SaveName) return;
-            SavePath = Path.Combine(CareersFolder, name.Length == 0 || name.EndsWith(".hwsave", StringComparison.OrdinalIgnoreCase) ? name : name + ".hwsave");
+            if (value == null || value == _saveName) return;
+            _saveName = value; _nameTyped = true;
+            if (NameProblem(value).Length == 0)
+            {
+                var name = value.Trim();
+                SavePath = Path.Combine(CareersFolder, name.EndsWith(".hwsave", StringComparison.OrdinalIgnoreCase) ? name : name + ".hwsave");
+            }
             ReadyDrawn();
         }
     }
+
+    private static readonly HashSet<string> Devices = new(StringComparer.OrdinalIgnoreCase) { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
+    /// <summary>What's wrong with a typed file name ("" when it can be one, on Windows too).</summary>
+    public static string NameProblem(string typed)
+    {
+        var name = typed.Trim();
+        var stem = name.EndsWith(".hwsave", StringComparison.OrdinalIgnoreCase) ? name[..^7] : name;
+        if (stem.Trim('.', ' ').Length == 0) return "Greyed out: give the save file a name.";
+        if (name.Any(c => c < ' ' || "/\\<>:\"|?*".Contains(c)) || Devices.Contains(stem.Split('.')[0].Trim())) return "Greyed out: that can't be a file name. Use letters, numbers, spaces and dashes.";
+        if (stem.EndsWith(".bak1", StringComparison.OrdinalIgnoreCase) || stem.EndsWith(".bak2", StringComparison.OrdinalIgnoreCase) || stem.EndsWith(".damaged", StringComparison.OrdinalIgnoreCase)) return "Greyed out: that name is kept for backups. Choose another.";
+        return "";
+    }
+
+    /// <summary>The seed as typed; the world is built from it when the box is left, on Enter, or at the start.</summary>
+    [ObservableProperty] private string _seedTyped = "2026";
+    partial void OnSeedTypedChanged(string value) => ReadyDrawn();
+    public void CommitSeed() { if (SeedTyped != SeedText && ulong.TryParse(SeedTyped, out _)) SeedText = SeedTyped; }
 
     /// <summary>Why the career can't start yet ("" when it can).</summary>
     public string NotReady
@@ -435,13 +478,11 @@ public sealed partial class StartViewModel
         get
         {
             if (Starting) return "Building the world…";
-            if (!ulong.TryParse(SeedText, out _)) return "Greyed out: the world seed must be a number.";
+            if (!ulong.TryParse(SeedTyped, out _)) return "Greyed out: the world seed must be a number.";
             if (SelectedTeam == null) return "Greyed out: pick a team first (step 2).";
             if (PointsLeft > 0) return $"Greyed out: spend your {Drawn.Plural(PointsLeft, "coaching point")} first (step 3).";
             if (PointsLeft < 0) return $"Greyed out: you are {Drawn.Plural(-PointsLeft, "point")} over (step 3).";
-            string name = Path.GetFileNameWithoutExtension(SavePath);
-            if (name.Length == 0 || SaveName == ".hwsave" || Path.GetFileName(SavePath).IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || SaveName.IndexOfAny("<>:\"|?*".ToCharArray()) >= 0) return "Greyed out: give the save file a name.";
-            if (SaveBackups.IsBackup(SavePath) || name.EndsWith(".damaged", StringComparison.OrdinalIgnoreCase)) return "Greyed out: that name is kept for backups. Choose another.";
+            if (NameProblem(SaveName) is { Length: > 0 } name) return name;
             if (Taken(SavePath)) return "Greyed out: another career has that file name. Choose another.";
             return "";
         }
@@ -461,7 +502,7 @@ public sealed partial class StartViewModel
             new(InCollege ? "The AD's goal" : "The owner's goal", TeamGoal, Drawn.Amber),
             new("Background", $"{(CoachBackground == CoachBackground.None ? "No playing career" : BackgroundName(CoachBackground))} · {LicenceName(CoachLicence)}", Drawn.Ink),
             new("Reputation", $"{ReputationText} · {ReputationWord}", Drawn.Ink),
-            new("Seed", SeedText, Drawn.Muted),
+            new("Seed", SeedTyped, Drawn.Muted),
         };
         foreach (var p in new[] { nameof(CoachFullName), nameof(CoachInitials), nameof(HeadCoachOf), nameof(SaveName), nameof(NotReady), nameof(ReadyText), nameof(ReadyFg), nameof(StartLabel) }) OnPropertyChanged(p);
         OnPropertyChanged(nameof(CanStart)); StartCareerCommand.NotifyCanExecuteChanged();
@@ -473,6 +514,6 @@ public sealed partial class StartViewModel
     {
         if (!CanStart) return;
         Starting = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => { NewGame(); Starting = false; }, Avalonia.Threading.DispatcherPriority.Background);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { CommitSeed(); NewGame(); Starting = false; }, Avalonia.Threading.DispatcherPriority.Background);
     }
 }

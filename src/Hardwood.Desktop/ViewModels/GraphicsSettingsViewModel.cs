@@ -86,9 +86,9 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
 
     public void UpdateNameStatus()
     {
-        NamePackService.Current(out var status);
+        var names = NamePackService.Current(out var status);
         var applied = _session?.Invoke()?.NamePackApplied;
-        NameTag = NamePackService.File() != null ? PackTag.InUse : PackTag.Default;
+        NameTag = names != null ? PackTag.InUse : PackTag.Default;
         NamePackStatus = status + (applied != null ? $" This career wears {applied}." : "");
     }
 

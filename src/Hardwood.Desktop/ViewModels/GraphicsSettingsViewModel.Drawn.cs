@@ -28,8 +28,8 @@ public sealed partial class GraphicsSettingsViewModel
     [ObservableProperty] private IReadOnlyList<PackBar> _logoBars = Array.Empty<PackBar>();
     [ObservableProperty] private IReadOnlyList<PackBar> _faceBars = Array.Empty<PackBar>();
     [ObservableProperty] private string _faceNote = "";
-    public PackTag VoiceTag => Directory.Exists(Audio.StudioSpeech.PackFolder) ? PackTag.InUse : PackTag.Missing;
-    public string VoiceText => Directory.Exists(Audio.StudioSpeech.PackFolder) ? "Speaks the studio shows. Its switch is under Sound." : "Optional: speaks the studio shows.";
+    public PackTag VoiceTag => StartViewModel.VoiceReady ? PackTag.InUse : PackTag.Missing;
+    public string VoiceText => StartViewModel.VoiceReady ? "Speaks the studio shows. Its switch is under Sound." : "Optional: speaks the studio shows.";
 
     private void LogosDrawn(List<(string league, List<Team> teams)> leagues)
     {

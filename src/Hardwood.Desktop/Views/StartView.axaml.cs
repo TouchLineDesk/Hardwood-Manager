@@ -18,6 +18,9 @@ public partial class StartView : UserControl
         };
     }
 
+    private void SeedLeft(object? sender, RoutedEventArgs e) => (DataContext as StartViewModel)?.CommitSeed();
+    private void SeedKey(object? sender, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Enter) (DataContext as StartViewModel)?.CommitSeed(); }
+
     /// <summary>"Load from a file…": pick a save anywhere on the PC.</summary>
     private async void BrowseSave(object? sender, RoutedEventArgs e)
     {

@@ -105,9 +105,9 @@
                 </Grid>
                 <Grid ColumnDefinitions="70,28,10,*,10,28,48" Opacity="{Binding SoundOpacity}" IsEnabled="{Binding SoundOn}">
                   <TextBlock Classes="small" Text="Volume" VerticalAlignment="Center"/>
-                  <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding QuieterCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Quieter"/>
-                  <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding SoundVolume}" Foreground="#C9A24A" VerticalAlignment="Center" AutomationProperties.Name="Crowd volume"/>
-                  <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding LouderCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Louder"/>
+                  <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding QuieterCommand}" c:Greyed.Reason="Greyed out: turn the crowd on first" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Quieter"/>
+                  <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding SoundVolume}" Foreground="#C9A24A" VerticalAlignment="Center" AutomationProperties.Name="Crowd volume" c:Greyed.Reason="Greyed out: turn the crowd on first"/>
+                  <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding LouderCommand}" c:Greyed.Reason="Greyed out: turn the crowd on first" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Louder"/>
                   <TextBlock Grid.Column="6" Text="{Binding SoundVolumeText}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
                 <TextBlock Classes="small" Text="At 4× and 8× only the biggest moments play. On the live game, M mutes it."/>
@@ -137,12 +137,12 @@
                 <StackPanel Spacing="8" IsVisible="{Binding VoicesInstalled}">
                   <Grid ColumnDefinitions="70,28,10,*,10,28,48" IsEnabled="{Binding StudioVoices}">
                     <TextBlock Classes="small" Text="Volume" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding VoiceQuieterCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices quieter"/>
-                    <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding StudioVoiceVolume}" VerticalAlignment="Center" AutomationProperties.Name="Voice volume"/>
-                    <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding VoiceLouderCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices louder"/>
+                    <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding VoiceQuieterCommand}" c:Greyed.Reason="Greyed out: turn the voices on first" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices quieter"/>
+                    <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding StudioVoiceVolume}" VerticalAlignment="Center" AutomationProperties.Name="Voice volume" c:Greyed.Reason="Greyed out: turn the voices on first"/>
+                    <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding VoiceLouderCommand}" c:Greyed.Reason="Greyed out: turn the voices on first" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices louder"/>
                     <TextBlock Grid.Column="6" Text="{Binding StudioVoiceVolumeText}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   </Grid>
-                  <CheckBox Content="Speak a little quicker (1.15×)" IsChecked="{Binding StudioVoiceFast}" IsEnabled="{Binding StudioVoices}"/>
+                  <CheckBox Content="Speak a little quicker (1.15×)" c:Greyed.Reason="Greyed out: turn the voices on first" IsChecked="{Binding StudioVoiceFast}" IsEnabled="{Binding StudioVoices}"/>
                 </StackPanel>
                 <TextBlock Text="{Binding VoicePackStatus}" FontSize="12" Foreground="#F0C56A" TextWrapping="Wrap"/>
                 <StackPanel Spacing="4" IsVisible="{Binding VoicesMissing}">

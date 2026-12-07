@@ -164,6 +164,7 @@ public sealed partial class StartViewModel : ViewModelBase
     {
         _previewTried = false;
         Status = "";
+        SeedTyped = value;
         if (Screen == NewScreen) EnsurePreview();
         ReadyDrawn();
     }
@@ -188,6 +189,7 @@ public sealed partial class StartViewModel : ViewModelBase
     private void Preview()
     {
         if (!ulong.TryParse(SeedText, out var seed)) return;
+        _names = NamesNow();
         // The world is built from the same seed as the career's, so club ids match.
         (_preview, _previewWorld) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026, GameSession.DefaultFullSim);
         // Run 369: the owners and athletic directors, as a new career draws them (the goal on the team step).
@@ -216,7 +218,7 @@ public sealed partial class StartViewModel : ViewModelBase
     {
         if (_preview == null) return;
         // Run 369: a team you picked yourself stays picked when the seed changes (its players don't).
-        int? keep = _teamPicked ? SelectedTeam?.Team.Id : null;
+        int? keep = _teamPicked || IsNew ? SelectedTeam?.Team.Id : null;
         _teams.Clear();
         if (PlayLeague == CollegeChoice) FillPrograms(); else FillClubs();
         foreach (var c in _teams) c.Pick = new RelayCommand(() => PickTeam(c));
@@ -345,9 +347,15 @@ public sealed partial class StartViewModel : ViewModelBase
     /// <summary>The player chose a backup: keep the damaged file aside, put the backup in its place and load it.</summary>
     public void LoadBackup(string path, Hardwood.Core.Persistence.SaveBackups.Offer offer)
     {
+        try { Hardwood.Core.Persistence.SaveBackups.Restore(path, offer); }
+        catch (Exception ex)
+        {
+            Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadBackup", ex);
+            Status = $"The backup couldn't be put in place, so your files are as they were: {ex.Message}";
+            return;
+        }
         try
         {
-            Hardwood.Core.Persistence.SaveBackups.Restore(path, offer);
             var session = GameSession.Load(path);
             Backups.Clear(); OnPropertyChanged(nameof(HasBackups));
             Status = "";

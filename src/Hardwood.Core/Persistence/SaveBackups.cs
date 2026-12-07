@@ -125,16 +125,31 @@ public static class SaveBackups
     /// <summary>
     /// The player chose a backup: the damaged main file is kept as <c>career.damaged.hwsave</c> (replacing an older one),
     /// the backup is copied over the main file, and the main file's path is returned to load. The backups stay as they are.
-    /// If that load fails, <see cref="PutBack"/> undoes this, so a second choice starts from the same damaged file.
+    /// When this throws, the main file is as it was. If the load after it fails, <see cref="PutBack"/> undoes this, so a second choice starts from the same damaged file.
     /// </summary>
     public static string Restore(string savePath, Offer offer)
     {
         using (var c = new SqliteConnection($"Data Source={savePath}")) SqliteConnection.ClearPool(c);
         var damaged = DamagedPathOf(savePath);
-        if (File.Exists(savePath)) File.Copy(savePath, damaged, overwrite: true);
+        // Run 369 (review, High): until the player's file is safely kept, nothing else is touched. A copy that fails here (the
+        // file is in use, not on this PC yet, or the disk is full) used to be "undone" by deleting that very file.
+        BeforeStep?.Invoke("keep");
+        if (File.Exists(savePath))
+        {
+            // To a temporary name first, so a copy that fails half-way leaves an older kept file whole.
+            string tmp = damaged + ".tmp";
+            try { File.Copy(savePath, tmp, overwrite: true); File.Move(tmp, damaged, overwrite: true); }
+            finally { TryDelete(tmp); }
+        }
         else TryDelete(damaged); // a missing main file: no stale damaged copy to put back later
-        if (File.Exists(savePath + "-journal")) File.Move(savePath + "-journal", damaged + "-journal", overwrite: true);
-        File.Copy(offer.Path, savePath, overwrite: true);
+        if (!File.Exists(savePath + "-journal")) TryDelete(damaged + "-journal"); // an older incident's journal never joins this file
+        try
+        {
+            if (File.Exists(savePath + "-journal")) File.Move(savePath + "-journal", damaged + "-journal", overwrite: true);
+            BeforeStep?.Invoke("restore");
+            File.Copy(offer.Path, savePath, overwrite: true);
+        }
+        catch (Exception) { PutBack(savePath); throw; }
         return savePath;
     }
 

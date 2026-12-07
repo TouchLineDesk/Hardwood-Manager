@@ -159,7 +159,11 @@ public class Run369StartSettingsTests
         Assert.True(start.CanStart, start.NotReady);
         File.WriteAllText(Path.Combine(d.Dir, "taken.hwsave"), "x");
         start.SaveName = "taken"; Assert.Contains("another career has that file name", start.NotReady);
-        start.SaveName = "my career"; Assert.True(start.CanStart, start.NotReady); Assert.Equal("my career.hwsave", start.SaveName);
+        start.SaveName = "my career"; Assert.True(start.CanStart, start.NotReady); Assert.Equal("my career.hwsave", Path.GetFileName(start.SavePath));
+        foreach (var bad in new[] { "", "  ", ".hwsave", "..\\x", "../x", "a:b", "nul", "x.bak1", "x.damaged" }) { start.SaveName = bad; Assert.False(start.CanStart, bad); }
+        start.SaveName = "my career";
+        start.SeedTyped = "abc"; Assert.Contains("must be a number", start.NotReady); Assert.Equal("77", start.SeedText); start.SeedTyped = "77"; Assert.True(start.CanStart, start.NotReady);
+        start.CoachFirst = "Mary  Ann"; Assert.Equal("MA", start.CoachInitials); start.CoachFirst = "Danny";
         d.Sizes("step4");
         Assert.True(d.Problems.Count == 0, string.Join("\n", d.Problems));
         string goal = start.TeamGoal;
@@ -168,6 +172,28 @@ public class Run369StartSettingsTests
         Assert.Equal("Danny Garrett", vm.Session!.Coach.Name);
         Assert.Equal("my career.hwsave", Path.GetFileName(vm.Session.Save!.Path));
         Assert.Contains($"Around {vm.Session.Job.Current!.TargetWins} ", goal);
+    }
+
+    /// <summary>The review's High: a restore that can't even keep the player's file leaves that file alone.</summary>
+    [Theory]
+    [InlineData("keep", false)]
+    [InlineData("keep", true)]
+    [InlineData("restore", false)]
+    [InlineData("restore", true)]
+    public void A_restore_that_fails_leaves_the_save_as_it_was(string step, bool olderIncident)
+    {
+        var dir = Directory.CreateTempSubdirectory("hw-369-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "a.hwsave");
+            File.WriteAllText(path, "mine"); File.WriteAllText(SaveBackups.PathOf(path, 1), "backup");
+            if (olderIncident) { File.WriteAllText(SaveBackups.DamagedPathOf(path), "old"); File.WriteAllText(SaveBackups.DamagedPathOf(path) + "-journal", "old"); }
+            SaveBackups.BeforeStep = s => { if (s == step) throw new IOException("in use"); };
+            Assert.Throws<IOException>(() => SaveBackups.Restore(path, new SaveBackups.Offer(1, SaveBackups.PathOf(path, 1), default)));
+            Assert.Equal("mine", File.ReadAllText(path));
+            Assert.False(File.Exists(path + "-journal"));
+        }
+        finally { SaveBackups.BeforeStep = null; Directory.Delete(dir, true); }
     }
 
     /// <summary>The launch fixture (v0.194.0) has no card: its club and date are still right, and reading it changes nothing.</summary>
