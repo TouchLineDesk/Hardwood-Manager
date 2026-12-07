@@ -139,7 +139,7 @@ public sealed partial class InternationalViewModel
         if (_builtFor != key)
         {
             _builtFor = key;
-            var day = cu?.FitFor(s.Today) ?? s.Today;
+            var day = cu == null ? s.Today : s.CallUpDay(cu, s.Today);
             var places = new Dictionary<Team, (bool Home, string Region)>();
             (bool Home, string Region) Place(NationalPick x)
             {

@@ -146,6 +146,28 @@ public class Run366InternationalTests
     }
 
     [Fact]
+    public void After_the_nations_last_game_nobody_is_asked_again()
+    {
+        // A four-window cycle, as every one after 2027's: this window gives a four-team group one game.
+        var s = Spurs("FRA", "France");
+        while (s.MyCallUp == null) s.AdvanceDay();
+        s.World.International.Cycles.Single().FirstWindow = "2025-11";
+        s.AdvanceDay();
+        var game = Assert.Single(s.MyNationalWindowGames, g => g.Fixture.Key == "2026-11").Fixture.Day;
+        Assert.Equal((game, game), s.MyWindowDays(November, NationalTeams.Ranked(s)));
+        var c = s.MyCallUp!;
+        Assert.Null(s.AssistantCallUp());
+        Assert.Null(s.ConfirmCallUp());
+        while (s.Today <= game) s.AdvanceDay();
+        Assert.True(c.Final);
+        Hurt(s, c.Twelve[0], November.End.AddDays(9));
+        s.AdvanceDay();
+        Assert.True(c.Final);
+        Assert.False(s.CallUpStopDue);
+        Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("replace "));
+    }
+
+    [Fact]
     public void An_older_saves_sixteen_holds_then_cuts_four()
     {
         var s = Spurs("FRA", "France");
@@ -198,7 +220,7 @@ public class Run366InternationalTests
             Assert.Equal(4, page.Tiles.Count);
             Assert.Equal("0 / 12", page.Tiles[2].Value);
             Assert.Equal(new[] { "Call-up opens", "Pick twelve", "Camp", "Games", "Back to club" }, page.Road.Select(r => r.Label));
-            Assert.Equal("Nov 26–30", page.Road[3].When);
+            Assert.Equal(code == "USA" ? "Nov 28–30" : "Nov 26–30", page.Road[3].When); // the USA have a bye on the first game day
             Assert.NotEmpty(page.Group);
             page.ToggleHowCommand.Execute(null);
             Check(window, problems, $"{code}-main");

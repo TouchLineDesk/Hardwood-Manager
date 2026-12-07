@@ -120,8 +120,10 @@ public sealed partial class InternationalViewModel
                 x.Mine ? MineBg : Brushes.Transparent, PlacesTip));
     }
 
+    private static string Span(DateOnly a, DateOnly b) => a == b ? D(a) : a.Month == b.Month ? $"{D(a)}–{b.Day}" : $"{D(a)} – {D(b)}";
+
     /// <summary>"by Nov 22", "before Aug 27"; once the deadline has gone (a pick dropped out in camp or between games) the next game day.</summary>
-    internal static string Due(GameSession s, NationalCallUp cu) => cu.Summer || s.Today > cu.Deadline ? $"before {D(cu.FitFor(s.Today))}" : $"by {D(cu.Deadline)}";
+    internal static string Due(GameSession s, NationalCallUp cu) => cu.Summer || s.Today > cu.Deadline ? $"before {D(s.CallUpDay(cu, s.Today))}" : $"by {D(cu.Deadline)}";
 
     private const string PlacesTip = "Each zone's places go to its group winners first, then the runners-up, and so on.";
     private static readonly IBrush OutBg = Drawn.B("#3A1F1F"), MineBg = Drawn.B("#1F2531");
@@ -152,11 +154,11 @@ public sealed partial class InternationalViewModel
         if (w == null) return;
         RoadTitle = $"Road to {CallUps.WindowName(w)}";
         var opens = cu?.Named ?? w.Start.AddDays(-CallUps.WindowNotice);
-        var first = w.Start.AddDays(3); var last = w.End.AddDays(-1);
+        var (first, last) = s.MyWindowDays(w, _teams);
         Step("Call-up opens", D(opens), cu != null, false);
         Step("Pick twelve", $"by {D(w.Start.AddDays(-1))}", ready, cu != null && !ready);
-        Step("Camp", $"{D(w.Start)}–{first.AddDays(-1).Day}", today >= first, today >= w.Start && today < first);
-        Step("Games", first.Month == last.Month ? $"{D(first)}–{last.Day}" : $"{D(first)} – {D(last)}", today > last, today >= first && today <= last);
+        Step("Camp", Span(w.Start, first.AddDays(-1)), today >= first, today >= w.Start && today < first);
+        Step("Games", Span(first, last), today > last, today >= first && today <= last);
         Step("Back to club", D(w.End), false, today > last);
     }
 

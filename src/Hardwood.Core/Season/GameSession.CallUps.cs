@@ -40,7 +40,7 @@ public sealed partial class GameSession
         }
         // Run 366: a confirmed pick who can't play the next game comes back to you, up to the window's last game day: the call-up
         // reopens with a message and the buttons wait. Read after the day's games, for tomorrow on.
-        if (job.CallUp is { Confirmed: true, Summer: false } named && Today < named.Ends.AddDays(-1) && PoolFor(named, Today.AddDays(1)) is { } tomorrow
+        if (job.CallUp is { Confirmed: true, Summer: false } named && NextCallUpGame(named, Today.AddDays(1)) != null && PoolFor(named, Today.AddDays(1)) is { } tomorrow
             && named.Twelve.Any(id => tomorrow.All(x => x.Player.Id != id)))
         {
             named.Final = named.Confirmed = false;
@@ -96,8 +96,25 @@ public sealed partial class GameSession
         return pool;
     }
 
+    /// <summary>Run 366 (second review): your nation's next game of the call-up's window from a day on (later cycles give it one or
+    /// two games a window, not three), or null.</summary>
+    private DateOnly? NextCallUpGame(NationalCallUp c, DateOnly from) =>
+        MyNationalWindowGames.Where(g => g.Fixture.Key == c.Key && g.Fixture.Day >= from).Select(g => (DateOnly?)g.Fixture.Day).Min();
+
+    /// <summary>Run 366: the day the picks must be fit for, seen from a day: the next game.</summary>
+    public DateOnly CallUpDay(NationalCallUp c, DateOnly from) =>
+        c.Summer ? (c.Deadline > from ? c.Deadline : from) : NextCallUpGame(c, from) ?? (c.FirstGame > from ? c.FirstGame : from);
+
+    /// <summary>Run 366: your nation's first and last game days in a window (the window's own when it has none).</summary>
+    public (DateOnly First, DateOnly Last) MyWindowDays(FibaEvent w, IReadOnlyList<NationalTeam> ranked)
+    {
+        var days = Qualifying.FixturesOf(Qualifying.CycleFor(World.International, w, ranked, keep: false), w)
+            .Where(f => f.Home == NationalJobState.Code || f.Away == NationalJobState.Code).Select(f => f.Day).ToList();
+        return days.Count == 0 ? (w.Start.AddDays(3), w.End.AddDays(-1)) : (days.Min(), days.Max());
+    }
+
     private IReadOnlyList<NationalPick>? PoolFor(NationalCallUp c, DateOnly from) =>
-        NationalTeams.For(this, c.FitFor(from), window: !c.Summer).FirstOrDefault(t => t.Nation.Code == NationalJobState.Code)?.Pool;
+        NationalTeams.For(this, CallUpDay(c, from), window: !c.Summer).FirstOrDefault(t => t.Nation.Code == NationalJobState.Code)?.Pool;
 
     /// <summary>Run 366: a game day reached with the call-up unsettled (a career driven without the buttons): the assistant settles it.</summary>
     private void SettleCallUp() { if (MyCallUp is { Final: false, Summer: false } c) FixCallUp(PoolFor(c, Today)); }
@@ -109,7 +126,7 @@ public sealed partial class GameSession
     /// <summary>Run 366: the twelve is due and isn't settled: the game's buttons wait (the summer stop's style). Core's own
     /// <see cref="AdvanceDay"/> never waits.</summary>
     public bool CallUpStopDue => MyCallUp is { Final: false } c
-        && (c.Summer ? InSummerTournament && SummerNextGameDay != null : Today >= c.Deadline && Today < c.Ends && Phase != SessionPhase.Offseason)
+        && (c.Summer ? InSummerTournament && SummerNextGameDay != null : Today >= c.Deadline && Phase != SessionPhase.Offseason && NextCallUpGame(c, Today) != null)
         && !CallUpReady && CallUpPool() is { Count: >= NationalTeams.SquadSize };
 
     /// <summary>Run 366: why a player can't be named for the open call-up ("Kept by Spurs", "Out until Dec 4"), or null.</summary>
@@ -119,7 +136,7 @@ public sealed partial class GameSession
         _callUpIds = ReferenceEquals(_callUpIds.Pool, pool) ? _callUpIds : (pool, pool.Select(x => x.Player.Id).ToHashSet());
         if (_callUpIds.Ids.Contains(p.Id)) return null;
         if (!c.Summer && NationalTeams.HeldForWindows(this, club)) return $"Kept by {(club!.Name == "" ? club.City : club.Name)}";
-        return WhyOut(p, c.FitFor(Today));
+        return WhyOut(p, CallUpDay(c, Today));
     }
     private (IReadOnlyList<NationalPick>? Pool, HashSet<int> Ids) _callUpIds = (null, new());
 
@@ -131,7 +148,7 @@ public sealed partial class GameSession
     {
         var ids = pool.Select(x => x.Player.Id).ToHashSet();
         var people = InternationalPeople();
-        string Reason(Player p) => WhyOut(p, c.FitFor(Today.AddDays(1))) is var why && why.StartsWith("Out", StringComparison.Ordinal) ? "out" + why[3..] : "no longer available";
+        string Reason(Player p) => WhyOut(p, CallUpDay(c, Today.AddDays(1))) is var why && why.StartsWith("Out", StringComparison.Ordinal) ? "out" + why[3..] : "no longer available";
         var gone = c.Twelve.Where(id => !ids.Contains(id)).Select(id => people.TryGetValue(id, out var p) ? $"{p.Name} ({Reason(p)})" : "A player").ToList();
         Post($"{NationalJobState.Name}: replace {gone.Count} of your twelve", $"Can't go to {c.Event}: {string.Join(", ", gone)}. Pick who comes in on the International page.", "World");
     }
@@ -163,6 +180,7 @@ public sealed partial class GameSession
         c.Withdrawn = withdrawn;
         c.Cut = c.Provisional.Where(id => !twelve.Contains(id) && withdrawn.All(w => w.PlayerId != id)).ToList();
         c.Final = true;
+        c.Provisional.Clear(); // an older save's sixteen is cut once
         // The summer's twelve are your picks from now on, with a withdrawn pick kept in place of the man who stood in for him.
         if (c.Summer)
         {
@@ -175,7 +193,7 @@ public sealed partial class GameSession
             job.CallUpLines.Add(new CallUpLine(id, $"Cut from {job.Name}'s twelve for {c.Event}", CallUps.CutHit, Today, c.Ends.AddDays(CallUps.CutDays)));
         // Run 366: the lift comes with a place in the twelve (a reopened call-up starts its lines again).
         string called = $"Called up by {job.Name} for {c.Event}";
-        job.CallUpLines.RemoveAll(l => l.Reason == called);
+        job.CallUpLines.RemoveAll(l => l.Reason == called || l.Effect < 0 && twelve.Contains(l.PlayerId));
         _callUpPool = null;
         foreach (var id in twelve) job.CallUpLines.Add(new CallUpLine(id, called, CallUps.CalledUpLift, Today, c.Summer ? CareerYearStart() : c.Ends));
         if (!c.Summer) job.LastTwelve = twelve.ToList();

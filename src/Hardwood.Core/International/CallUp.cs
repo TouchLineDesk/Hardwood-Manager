@@ -38,11 +38,7 @@ public sealed class NationalCallUp
     /// career driven without the buttons) settles it.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Asked { get; set; }
-    /// <summary>Run 366: the day the picks must be fit for, seen from <paramref name="from"/>: the first game day, then the window's
-    /// next one (its 4th, 6th and 8th days).</summary>
-    public DateOnly FitFor(DateOnly from) => from <= FirstGame ? FirstGame : Summer ? from : from <= FirstGame.AddDays(2) ? FirstGame.AddDays(2)
-        : from <= FirstGame.AddDays(4) ? FirstGame.AddDays(4) : from;
-    /// <summary>Run 366: the first day a pick must be fit for: a window's first game day (its 4th day), or the tournament's first game.</summary>
+    /// <summary>Run 366: the event's first game day (a window's 4th day; your nation may open later, <see cref="Season.GameSession.CallUpDay"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore] public DateOnly FirstGame => Summer ? Deadline : Ends.AddDays(-5);
     public List<int> Cut { get; set; } = new();
     public List<CallUpWithdrawal> Withdrawn { get; set; } = new();
