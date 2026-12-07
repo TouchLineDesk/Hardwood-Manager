@@ -305,6 +305,7 @@ public sealed partial class HomeViewModel
         "Staff & Training" => "Staff",
         "College" => "Recruiting",
         "Offseason" => "Summer",
+        "International" => "Pick twelve",
         "Roster" => "Roster",
         null => "OK",
         _ => page,

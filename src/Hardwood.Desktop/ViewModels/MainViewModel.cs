@@ -344,6 +344,17 @@ public sealed partial class MainViewModel : ViewModelBase
         return true;
     }
 
+    /// <summary>Run 366 (`danny-international-mockup-approved-dec5`): your nation's twelve is due and isn't confirmed, or a confirmed
+    /// pick can't play: the game waits on the call-up page (the summer stop's style).</summary>
+    public bool HoldForCallUp()
+    {
+        if (Session == null || InLiveGame || IsBusy || !Session.CallUpStopDue) return false;
+        Session.ReopenCallUp();
+        Navigate("International");
+        if (CurrentPage is InternationalViewModel page) page.OpenPicker();
+        return true;
+    }
+
     /// <summary>Run 343: the Inbox, on the message that carries a question (Home's Needs you "Answer").</summary>
     public void OpenQuestion(int messageId)
     {
@@ -353,16 +364,18 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Run 343: questions holding the game (0: none). The top bar's Sim week and Next game say so in their tooltips.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private int _questionsWaiting;
-    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : "Sim a week";
-    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : "Sim to your next game";
+    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : "Sim a week";
+    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : "Sim to your next game";
     /// <summary>Run 344: why the rotation holds the game ("" when it doesn't).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private string _rotationFix = "";
+    /// <summary>Run 366: the call-up that holds the game ("" when it doesn't).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private string _callUpFix = "";
 
     [RelayCommand]
     public async Task Continue()
     {
         if (Session == null || IsBusy) return;
-        if (HoldForQuestions() || HoldForRotation()) return;
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try
         {
@@ -370,7 +383,7 @@ public sealed partial class MainViewModel : ViewModelBase
             {
                 // H77 (run 107): nothing to coach until the summer, so play the days through in one go.
                 var s = Session;
-                await Task.Run(() => { for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && CollegeSpring(s) && InboxRules.Waiting(s) == 0; i++) s.AdvanceDay(); });   // review (run 343): a question stops the run
+                await Task.Run(() => { for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && CollegeSpring(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++) s.AdvanceDay(); });   // review (run 343): a question stops the run
                 if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
             }
             else if (Session.Phase == SessionPhase.Offseason && Session.SummerStopDue)
@@ -445,7 +458,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task StartMatch(bool show)
     {
         if (Session == null || IsBusy || InLiveGame) return;
-        if (HoldForQuestions() || HoldForRotation()) return;
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try { if (!await BeginMatch(show)) AfterTick(); }
         finally { IsBusy = false; RequestPortraits(); }
@@ -455,7 +468,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimulateMatch()
     {
         if (Session == null || IsBusy || InLiveGame) return;
-        if (HoldForQuestions() || HoldForRotation()) return;
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try
         {
@@ -473,7 +486,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimToNextGame()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions() || HoldForRotation()) return;
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try
         {
@@ -487,7 +500,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 {
                     var day = s.AdvanceDay();
                     if (day.Any(r => r.Home.Team == s.HumanTeam || r.Away.Team == s.HumanTeam)) break;
-                    if (InboxRules.Waiting(s) > 0) break;
+                    if (InboxRules.Waiting(s) > 0 || s.CallUpStopDue) break;
                 }
             });
             if (Session.Phase == SessionPhase.Offseason) Navigate("Offseason");
@@ -500,11 +513,11 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimWeek()
     {
         if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions() || HoldForRotation()) return;
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try
         {
-            await Task.Run(() => { for (int i = 0; i < 7 && Session.Phase != SessionPhase.Offseason && InboxRules.Waiting(Session) == 0; i++) Session.AdvanceDay(); });   // review (run 343): a question stops the week
+            await Task.Run(() => { for (int i = 0; i < 7 && Session.Phase != SessionPhase.Offseason && InboxRules.Waiting(Session) == 0 && !Session.CallUpStopDue; i++) Session.AdvanceDay(); });   // review (run 343): a question stops the week
             if (Session.Phase == SessionPhase.Offseason) Navigate("Offseason");
             AfterTick();
         }
@@ -707,6 +720,10 @@ public sealed partial class MainViewModel : ViewModelBase
         var hurtIn = SquadRules.InjuredInRotation(s);
         RotationFix = hurtIn == null ? "" : $"Fix your rotation first: {hurtIn.Name} is out for the next game";
         if (hurtIn != null && QuestionsWaiting == 0) ContinueText = "Fix rotation first";
+        // Run 366: so does a call-up that's due.
+        CallUpFix = s.CallUpStopDue ? $"Confirm {s.NationalJobState.Name}'s twelve first" : "";
+        if (CallUpFix != "" && QuestionsWaiting == 0 && hurtIn == null) ContinueText = "Pick twelve first";
+        if (Nav.FirstOrDefault(n => n.Name == "International") is { } intl) intl.Badge = s.MyCallUp is { Final: false, Confirmed: false } || s.NationalJobState.Offers.Count > 0 ? "1" : "";
         var next = s.NextMyGame;
         NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
             ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.Score}"

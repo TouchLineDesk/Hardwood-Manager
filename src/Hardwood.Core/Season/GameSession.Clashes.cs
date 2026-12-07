@@ -10,6 +10,8 @@ public sealed record NationalWindowGame(NationalFixture Fixture, string Opponent
     /// <summary>Your club or program plays the same day.</summary>
     public bool Clash => Club != null;
     public string Id => GameSession.ClashId(Fixture);
+    /// <summary>Run 366: you have chosen (an undecided clash is the club's).</summary>
+    public bool Decided { get; init; }
 }
 
 /// <summary>
@@ -62,7 +64,8 @@ public sealed partial class GameSession
                     string opp = f.Home == code ? f.Away : f.Home;
                     var cg = club.GetValueOrDefault(f.Day);
                     list.Add(new NationalWindowGame(f, ranked.FirstOrDefault(t => t.Nation.Code == opp)?.Name ?? opp, f.Home == code, cg,
-                        cg != null && job.CoachNation.Contains(ClashId(f))));
+                        cg != null && job.CoachNation.Contains(ClashId(f)))
+                        { Decided = job.CoachNation.Contains(ClashId(f)) || job.CoachClub?.Contains(ClashId(f)) == true });
                 }
                 break;
             }
@@ -89,7 +92,8 @@ public sealed partial class GameSession
         if (!g.Clash) return $"Your club doesn't play on {f.Day:MMM d}: you coach {job.Name} that day.";
         string id = ClashId(f);
         job.CoachNation.Remove(id);
-        if (nation) job.CoachNation.Add(id);
+        job.CoachClub?.Remove(id);
+        if (nation) job.CoachNation.Add(id); else (job.CoachClub ??= new()).Add(id);
         _windowGamesCache = null;
         string club = Employed ? HumanTeam.City : "the club"; // review: as the page's rows name it
         return nation

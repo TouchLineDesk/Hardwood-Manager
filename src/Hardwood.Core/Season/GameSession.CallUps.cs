@@ -4,12 +4,12 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.Season;
 
 /// <summary>
-/// N2 (run 334, <c>claude/national-team-manager-plan.md</c>): call-ups as an event. Two weeks before a qualifying window your nation
-/// plays, the federation names a provisional squad of sixteen (your picks among the available, then the best of the rest); you
-/// choose the twelve from it until the day before the window opens, when the twelve are fixed. A summer tournament names its
-/// sixteen when the tournament opens and fixes the twelve on your first game day. A pick who is hurt on the deadline withdraws and
-/// the best of the standby players takes his place. Being called up lifts a player for the event; being cut stings for a few
-/// weeks. Nothing here draws: the AI's picks for every other nation, and every stream, are unchanged.
+/// N2 (run 334), reworked in run 366 (`danny-international-mockup-approved-dec5`: "pick my 12 from EVERY available player"). Four
+/// weeks before a qualifying window your nation plays, the call-up opens empty; you name the twelve from every eligible player
+/// and confirm it by the day before the window. A summer tournament's call-up opens with the tournament and is due before your
+/// first game. If the twelve isn't confirmed on the deadline, or a confirmed pick can't play, <see cref="CallUpStopDue"/> holds
+/// the game's buttons until you've settled it. A career driven without the buttons gets the assistant's twelve, as before. The
+/// twelve feel a lift for the event. Nothing here draws: other nations' picks, and every stream, are unchanged.
 /// </summary>
 public sealed partial class GameSession
 {
@@ -36,11 +36,18 @@ public sealed partial class GameSession
             // the clash choices name are the games played (the draw reads the ranking; before, it was kept on the first game day).
             var drawTeams = NationalTeams.For(this, w.Start);
             Qualifying.CycleFor(h, w, FibaRanking.Apply(drawTeams, FibaRanking.Current(h, drawTeams)), keep: true);
-            var pool = NationalTeams.For(this, Today, window: true).FirstOrDefault(t => t.Nation.Code == code)?.Pool;
-            if (pool != null) OpenCallUp(Qualifying.KeyOf(w), CallUps.WindowName(w), summer: false, w.Start.AddDays(-1), w.End, pool);
+            OpenCallUp(Qualifying.KeyOf(w), CallUps.WindowName(w), summer: false, w.Start.AddDays(-1), w.End);
         }
-        if (job.CallUp is { Final: false, Summer: false } c && Today >= c.Deadline)
-            FixCallUp(NationalTeams.For(this, Today, window: true).FirstOrDefault(t => t.Nation.Code == code)?.Pool);
+        // Run 366: a confirmed pick hurt on the deadline or in camp reopens the call-up, so you choose who replaces him. The eve
+        // of the first game is the last word.
+        if (job.CallUp is { Final: true, Confirmed: true, Summer: false } named && Today < named.FirstGame.AddDays(-1) && !PicksFit(named))
+        {
+            named.Final = false;
+            PostWithdrawals(named);
+        }
+        if (job.CallUp is { Final: false, Summer: false } c && Today >= c.Deadline
+            && (!c.Confirmed || Today >= c.FirstGame.AddDays(-1) || PicksFit(c)))
+            FixCallUp(CallUpPool());
         else if (pruned > 0) RefreshInternationalMoods();
     }
 
@@ -58,31 +65,82 @@ public sealed partial class GameSession
 
     private string? _noCallUp;
 
-    /// <summary>N2: the federation names the provisional squad (best first) with your twelve marked.</summary>
-    private void OpenCallUp(string key, string name, bool summer, DateOnly deadline, DateOnly ends, IReadOnlyList<NationalPick> bestFirst)
+    /// <summary>The call-up opens: nobody is picked yet (run 366; until then your last twelve, or the federation's, stands in).</summary>
+    private void OpenCallUp(string key, string name, bool summer, DateOnly deadline, DateOnly ends)
     {
         var job = NationalJobState;
-        var (prov, twelve) = CallUps.Name(bestFirst, job.Picks);
-        if (prov.Count == 0) return;
-        var c = new NationalCallUp
+        job.CallUp = new NationalCallUp
         {
             Key = key, Event = name, Summer = summer, Named = Today, Deadline = deadline < Today ? Today : deadline, Ends = ends,
-            Provisional = prov, Twelve = twelve,
         };
-        job.CallUp = c;
-        var byId = bestFirst.ToDictionary(x => x.Player.Id);
-        foreach (var id in prov)
-            job.CallUpLines.Add(new CallUpLine(id, $"Called up by {job.Name} for {name}", CallUps.CalledUpLift, Today, summer ? CareerYearStart() : ends));
-        string Row(int id) => byId.TryGetValue(id, out var x)
-            ? $"• {x.Player.Name}, {x.Player.PrimaryPosition} ({(x.Club == null ? "free agent" : x.Club.FullName)})" + (twelve.Contains(id) ? "" : " · standby")
-            : "";
-        string when = c.Deadline == Today ? "today" : $"by {c.Deadline:MMM d}";
-        Post($"{job.Name}: {prov.Count} called up for {name}",
-            $"The federation has named your provisional squad. Twelve go: choose them on the International page {when}.\n\n"
-            + string.Join("\n", prov.Select(Row).Where(r => r != "")) + (summer ? "" : ClashLines()), "World");
-        RefreshInternationalMoods();
         _nationalSideQuick = "";
-        if (Today >= c.Deadline && !summer) FixCallUp(bestFirst);
+        if (CallUpPool() is not { Count: >= NationalTeams.SquadSize } pool) { job.CallUp = null; return; }
+        Post($"{job.Name}: the call-up for {name} is open",
+            $"Pick your twelve on the International page {(summer ? $"before the first game ({deadline:MMM d})" : $"by {job.CallUp.Deadline:MMM d}")}. "
+            + $"{pool.Count:N0} players can be called up; your assistant can name a twelve for you." + (summer ? "" : ClashLines()), "World");
+        if (!summer && Today >= job.CallUp.FirstGame.AddDays(-1)) FixCallUp(pool);
+    }
+
+    private (string Key, IReadOnlyList<NationalPick>? Pool)? _callUpPool;
+
+    /// <summary>Run 366: who can be named for the open call-up, best first: fit for its first game, and for a window not kept by an
+    /// NBA club (K42). Null with no call-up. Worked out once a day (a world-wide pass).</summary>
+    public IReadOnlyList<NationalPick>? CallUpPool()
+    {
+        if (MyCallUp is not { } c || NationalJobState.Code is not { } code) return null;
+        string key = $"{code}|{c.Key}|{Today.DayNumber}|{Phase}|{(Employed ? HumanTeam.Id + ":" + string.Join(",", HumanTeam.Roster.Select(p => p.Id)) : "")}";
+        if (_callUpPool is { } k && k.Key == key) return k.Pool;
+        var day = c.FirstGame > Today ? c.FirstGame : Today;
+        var pool = NationalTeams.For(this, day, window: !c.Summer).FirstOrDefault(t => t.Nation.Code == code)?.Pool;
+        _callUpPool = (key, pool);
+        return pool;
+    }
+
+    /// <summary>Run 366: every pick can play.</summary>
+    private bool PicksFit(NationalCallUp c)
+    {
+        _callUpPool = null; // the day's injuries are in
+        return CallUpPool() is { } pool && pool.Select(x => x.Player.Id).ToHashSet() is var ids && c.Twelve.All(ids.Contains);
+    }
+
+    /// <summary>Run 366: the twelve is confirmed and all of them can play.</summary>
+    public bool CallUpReady => MyCallUp is { } c && (c.Final || c.Confirmed && c.Twelve.Count == NationalTeams.SquadSize
+        && CallUpPool() is { } pool && pool.Select(x => x.Player.Id).ToHashSet() is var ids && c.Twelve.All(ids.Contains));
+
+    /// <summary>Run 366: the twelve is due and isn't settled: the game's buttons wait (the summer stop's style). Core's own
+    /// <see cref="AdvanceDay"/> never waits.</summary>
+    public bool CallUpStopDue => MyCallUp is { Final: false } c
+        && (c.Summer ? InSummerTournament && SummerNextGameDay != null : Today >= c.Deadline && Today < c.Ends && Phase != SessionPhase.Offseason)
+        && !CallUpReady && CallUpPool() is { Count: >= NationalTeams.SquadSize };
+
+    /// <summary>Run 366: why a player can't be named for the open call-up ("Kept by Spurs", "Out until Dec 4"), or null.</summary>
+    public string? CallUpBlocked(Player p, Team? club)
+    {
+        if (MyCallUp is not { } c || CallUpPool() is not { } pool) return null;
+        _callUpIds = ReferenceEquals(_callUpIds.Pool, pool) ? _callUpIds : (pool, pool.Select(x => x.Player.Id).ToHashSet());
+        if (_callUpIds.Ids.Contains(p.Id)) return null;
+        if (!c.Summer && NationalTeams.HeldForWindows(this, club)) return $"Kept by {(club!.Name == "" ? club.City : club.Name)}";
+        return WhyOut(p, c.FirstGame > Today ? c.FirstGame : Today);
+    }
+    private (IReadOnlyList<NationalPick>? Pool, HashSet<int> Ids) _callUpIds = (null, new());
+
+    private static string WhyOut(Player p, DateOnly day) => p.IsHurt(day) && p.Injury is { } inj ? $"Out until {inj.ReturnDate:MMM d}"
+        : p.IsIneligible(day) ? "Ineligible" : "Not available";
+
+    /// <summary>Run 366: tell the coach a confirmed pick can't go, and that the choice is his.</summary>
+    private void PostWithdrawals(NationalCallUp c)
+    {
+        var ids = (CallUpPool() ?? Array.Empty<NationalPick>()).Select(x => x.Player.Id).ToHashSet();
+        var people = InternationalPeople();
+        var gone = c.Twelve.Where(id => !ids.Contains(id)).Select(id => people.TryGetValue(id, out var p) ? $"{p.Name} ({WhyOut(p, c.FirstGame).ToLowerInvariant()})" : "A player").ToList();
+        Post($"{NationalJobState.Name}: replace {gone.Count} of your twelve", $"Can't go to {c.Event}: {string.Join(", ", gone)}. Pick who comes in on the International page.", "World");
+    }
+
+    /// <summary>Run 366: caps under you, from a game's box.</summary>
+    private void CountCaps(Engine.TeamBox box)
+    {
+        var caps = NationalJobState.Caps ??= new();
+        foreach (var l in box.Lines.Where(l => l.Seconds > 0)) caps[l.Player.Id] = caps.GetValueOrDefault(l.Player.Id) + 1;
     }
 
     /// <summary>N2: the deadline: the twelve are fixed from the players available today; a hurt pick withdraws.</summary>
@@ -98,6 +156,8 @@ public sealed partial class GameSession
                 : p.IsIneligible(Today) ? "academically ineligible" : "no longer available";
             return (p.Name, why);
         }
+        // Run 366: nothing picked (a career driven without the page): your standing picks among the available, then the best.
+        if (c.Twelve.Count == 0) c.Twelve = CallUps.Name(availableBestFirst, job.Picks).Twelve;
         var (twelve, withdrawn) = CallUps.Fix(c, availableBestFirst, Describe);
         c.Twelve = twelve;
         c.Withdrawn = withdrawn;
@@ -113,8 +173,11 @@ public sealed partial class GameSession
         job.CallUpLines.RemoveAll(l => cutSet.Contains(l.PlayerId) && l.Effect > 0);
         foreach (var id in c.Cut)
             job.CallUpLines.Add(new CallUpLine(id, $"Cut from {job.Name}'s twelve for {c.Event}", CallUps.CutHit, Today, c.Ends.AddDays(CallUps.CutDays)));
-        foreach (var x in withdrawn) if (x.ReplacedBy is { } r && !c.Provisional.Contains(r))
-            job.CallUpLines.Add(new CallUpLine(r, $"Called up by {job.Name} for {c.Event}", CallUps.CalledUpLift, Today, c.Summer ? CareerYearStart() : c.Ends));
+        // Run 366: the lift comes with a place in the twelve (a reopened call-up starts its lines again).
+        string called = $"Called up by {job.Name} for {c.Event}";
+        job.CallUpLines.RemoveAll(l => l.Reason == called);
+        foreach (var id in twelve) job.CallUpLines.Add(new CallUpLine(id, called, CallUps.CalledUpLift, Today, c.Summer ? CareerYearStart() : c.Ends));
+        if (!c.Summer) job.LastTwelve = twelve.ToList();
         string Name(int id) => people.TryGetValue(id, out var p) ? p.Name : "?";
         var body = new List<string> { $"The twelve for {c.Event}:", string.Join(", ", twelve.Select(Name)) + "." };
         if (withdrawn.Count > 0)
@@ -129,66 +192,70 @@ public sealed partial class GameSession
     private void OpenSummerCallUp(string key, string title, DateOnly firstGame)
     {
         var job = NationalJobState;
-        if (job.Code is not { } code || job.CallUp is { } existing && existing.Key == key) return;
-        var pool = NationalTeams.For(this, Today).FirstOrDefault(t => t.Nation.Code == code)?.Pool;
-        if (pool == null) return;
-        OpenCallUp(key, $"the {title}", summer: true, firstGame, CareerYearStart(), pool); // the summer's call-up lasts to the jump
+        if (job.Code == null || job.CallUp is { } existing && existing.Key == key) return;
+        OpenCallUp(key, $"the {title}", summer: true, firstGame, CareerYearStart()); // the summer's call-up lasts to the jump
     }
 
     /// <summary>N2: the summer tournament's deadline (your first game day): fix the twelve before the game.</summary>
     private bool FixSummerCallUp()
     {
         var job = NationalJobState;
-        if (job.Code is not { } code || job.CallUp is not { Summer: true, Final: false } c || Today < c.Deadline) return false;
-        FixCallUp(NationalTeams.For(this, Today).FirstOrDefault(t => t.Nation.Code == code)?.Pool);
+        if (job.Code == null || job.CallUp is not { Summer: true, Final: false } c || Today < c.Deadline) return false;
+        FixCallUp(CallUpPool());
         return true;
     }
 
-    /// <summary>N2: put a player in the call-up's twelve or take him out (he stays in the sixteen), call up a seventeenth when
-    /// there's room, or say why not. Null when done.</summary>
+    /// <summary>Put a player in the call-up's twelve or take him out. Null when done, otherwise why not.</summary>
     public string? ToggleCallUpPick(int playerId)
     {
-        var job = NationalJobState;
-        if (job.CallUp is not { } c) return "No call-up is open.";
+        if (MyCallUp is not { } c) return "No call-up is open.";
         if (c.Final) return $"The twelve for {c.Event} are named.";
-        if (c.Twelve.Remove(playerId)) { _nationalSideQuick = ""; return null; }
-        if (c.Provisional.Contains(playerId))
-        {
-            if (c.Twelve.Count >= NationalTeams.SquadSize) return "Your twelve is full: drop someone first.";
-            if (AnyPlayer(playerId) is { } who && !who.IsAvailable(Today)) return $"{who.Name} can't play now.";
-            c.Twelve.Add(playerId); _nationalSideQuick = ""; return null;
-        }
-        if (c.Provisional.Count >= NationalCallUp.Max) return $"{NationalCallUp.Max} are called up: release a standby player first.";
-        if (MyNationNow is not { } team || team.Pool.All(x => x.Player.Id != playerId)) return "He isn't available for this call-up.";
-        c.Provisional.Add(playerId);
-        if (c.Twelve.Count < NationalTeams.SquadSize) c.Twelve.Add(playerId);
-        job.CallUpLines.Add(new CallUpLine(playerId, $"Called up by {job.Name} for {c.Event}", CallUps.CalledUpLift, Today, c.Summer ? CareerYearStart() : c.Ends));
-        RefreshInternationalMoods();
+        if (c.Confirmed) return "Your twelve is confirmed: press Change the twelve first.";
+        _nationalSideQuick = "";
+        if (c.Twelve.Remove(playerId)) return null;
+        if (c.Twelve.Count >= NationalTeams.SquadSize) return "Your twelve is full: drop someone first.";
+        if (CallUpPool() is not { } pool || pool.All(x => x.Player.Id != playerId)) return "He isn't available for this call-up.";
+        c.Twelve.Add(playerId);
+        return null;
+    }
+
+    /// <summary>Run 366: "Assistant's twelve": the best available, with enough guards and bigs.</summary>
+    public string? AssistantCallUp()
+    {
+        if (MyCallUp is not { Final: false, Confirmed: false } c || CallUpPool() is not { } pool) return "No call-up is open.";
+        c.Twelve = NationalTeams.PickTwelve(pool).Select(x => x.Player.Id).ToList();
         _nationalSideQuick = "";
         return null;
     }
 
-    /// <summary>N2: send a standby player (in the sixteen, not the twelve) home before the deadline.</summary>
-    public string? ReleaseFromCallUp(int playerId)
+    /// <summary>Run 366: the twelve you had last time (the last window, or the last summer), as far as they can play now.</summary>
+    public IReadOnlyList<int> LastCallUp => MyCallUp is not { } c ? Array.Empty<int>()
+        : (IReadOnlyList<int>?)(c.Summer ? NationalJobState.Picks : NationalJobState.LastTwelve) ?? Array.Empty<int>();
+
+    public string? RepeatCallUp()
     {
-        var job = NationalJobState;
-        if (job.CallUp is not { Final: false } c) return "No call-up is open.";
-        if (c.Twelve.Contains(playerId)) return "Drop him from the twelve first.";
-        if (!c.Provisional.Remove(playerId)) return "He isn't called up.";
-        job.CallUpLines.RemoveAll(l => l.PlayerId == playerId && l.Effect > 0);
-        RefreshInternationalMoods();
+        if (MyCallUp is not { Final: false, Confirmed: false } c || CallUpPool() is not { } pool) return "No call-up is open.";
+        c.Twelve = LastCallUp.Where(id => pool.Any(x => x.Player.Id == id)).Take(NationalTeams.SquadSize).ToList();
+        _nationalSideQuick = "";
         return null;
     }
 
-    /// <summary>N2: the call-up's twelve back to the federation's best of the sixteen.</summary>
-    private void ResetCallUp()
+    /// <summary>Run 366: confirm the twelve (all twelve picked and able to play), or say why not.</summary>
+    public string? ConfirmCallUp()
     {
-        var job = NationalJobState;
-        if (job.CallUp is not { Final: false } c || MyNationNow is not { } team) return;
-        var prov = c.Provisional.ToHashSet();
-        c.Twelve = NationalTeams.PickTwelve(team.Pool.Where(x => prov.Contains(x.Player.Id)).ToList()).Select(x => x.Player.Id).ToList();
-        _nationalSideQuick = "";
+        if (MyCallUp is not { Final: false } c || CallUpPool() is not { } pool) return "No call-up is open.";
+        if (c.Twelve.Count < NationalTeams.SquadSize) return $"Pick {NationalTeams.SquadSize - c.Twelve.Count} more to confirm.";
+        int gone = c.Twelve.Count(id => pool.All(x => x.Player.Id != id));
+        if (gone > 0) return gone == 1 ? "One of your twelve can't play: replace him first." : $"{gone} of your twelve can't play: replace them first.";
+        c.Confirmed = true;
+        return null;
     }
+
+    /// <summary>Run 366: "Change the twelve", until it is named.</summary>
+    public void ReopenCallUp() { if (MyCallUp is { Final: false } c) c.Confirmed = false; }
+
+    /// <summary>The call-up's twelve back to the assistant's best.</summary>
+    private void ResetCallUp() { ReopenCallUp(); AssistantCallUp(); }
 
     /// <summary>N2 review: the job is over: the call-up goes, and so do its "called up" lifts.</summary>
     private void EndCallUp()
@@ -202,8 +269,8 @@ public sealed partial class GameSession
     private void FixSummerCallUpAtJump()
     {
         var job = NationalJobState;
-        if (job.Code is { } code && job.CallUp is { Summer: true, Final: false })
-            FixCallUp(NationalTeams.For(this, Today).FirstOrDefault(t => t.Nation.Code == code)?.Pool);
+        if (job.Code != null && job.CallUp is { Summer: true, Final: false })
+            FixCallUp(CallUpPool());
     }
 
     /// <summary>N2: a call-up's morale line for this player, active today, or null.</summary>

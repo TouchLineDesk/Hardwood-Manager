@@ -56,6 +56,7 @@ public class Run326SummerTournamentUiTests
                 vm.ContinueCommand.Execute(null);
                 Settle(window);
                 Assert.IsType<InboxViewModel>(vm.CurrentPage);
+                BugFinderTests.AnswerQuestions(vm); // run 366: the opener's call-up waits for your twelve
                 var next = s.MyTournamentNext!.Next!;
                 _out.WriteLine($"{vm.PhaseText} | {vm.ContinueText} | {s.Inbox[0].Title}");
                 Assert.Equal($"World Cup 2027 · {nation.Code}", vm.PhaseText);

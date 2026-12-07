@@ -75,33 +75,6 @@ public sealed class NationalOfferRow
     public required IRelayCommand Decline { get; init; }
 }
 
-/// <summary>I6a (run 214): one player in your nation's pool, with the button that puts him in your twelve or takes him out.</summary>
-public sealed class NationPoolRow
-{
-    public required Player Player { get; init; }
-    public Team? Club { get; init; }
-    public bool HasClub => Club != null;
-    public string Line { get; init; } = "";
-    public string Ability { get; init; } = "";
-    public bool Picked { get; init; }
-    public bool CanPick { get; init; }
-    /// <summary>N2 (run 334): the row's place in an open call-up: "12" (in the twelve), "16" (standby) or "" (not called up).</summary>
-    public string Tag { get; init; } = "";
-    public bool HasTag => Tag != "";
-    public string TagTip => Tag == "12" ? "In your twelve" : "Called up (standby): in the sixteen, not the twelve";
-    /// <summary>N2: the call-up's own button words and tip (null outside a call-up).</summary>
-    public string? CallUpText { get; init; }
-    public string? CallUpTip { get; init; }
-    public bool? CallUpEnabled { get; init; }
-    public string ButtonText => CallUpText ?? (Picked ? "Drop" : "Pick");
-    public string ButtonTip => CallUpTip ?? (Picked ? "Take him out of your twelve" : CanPick ? "Put him in your twelve" : "Your twelve is full: drop someone first");
-    public bool ButtonEnabled => CallUpEnabled ?? (Picked || CanPick);
-    public required IRelayCommand Toggle { get; init; }
-    /// <summary>N2: send a standby player home (shown only for a standby row before the deadline).</summary>
-    public IRelayCommand? Release { get; init; }
-    public bool CanRelease => Release != null;
-}
-
 public sealed class FibaEventRow
 {
     public required FibaEvent Event { get; init; }
@@ -154,11 +127,16 @@ public sealed class WindowGameRow
     public bool Clash { get; init; }
     public bool NoClash => !Clash;
     public bool NationPicked { get; init; }
-    public bool ClubPicked => Clash && !NationPicked;
+    /// <summary>Run 366: you chose (undecided, the club is yours and neither button is gold).</summary>
+    public bool Decided { get; init; }
+    public bool ClubPicked => Clash && Decided && !NationPicked;
     public string NationName { get; init; } = "";
     public string ClubName { get; init; } = "";
+    /// <summary>Run 366: the button's word (a long country by its code).</summary>
+    public string NationShort => NationName.Length <= 12 ? NationName : Mine;
+    public string Mine { get; init; } = "";
     public string Tip => Clash
-        ? $"Same day as your club. You coach {(NationPicked ? NationName : ClubName)}; your assistant coaches {(NationPicked ? ClubName : NationName)}."
+        ? $"Same day as your club. You coach {(NationPicked ? NationName : ClubName)}; your assistant coaches {(NationPicked ? ClubName : NationName)}." + (Decided ? "" : " You haven't chosen yet: the club stays yours until you do.")
         : "Your club is idle: you coach this one (Watch games on).";
     public RelayCommand? PickNation { get; init; }
     public RelayCommand? PickClub { get; init; }
@@ -225,14 +203,10 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private string _jobStatus = "";
     [ObservableProperty] private bool _coachingNation;
     [ObservableProperty] private bool _editingMine;
-    [ObservableProperty] private string _poolNote = "";
     public ObservableCollection<NationalOfferRow> Offers { get; } = new();
-    public ObservableCollection<NationPoolRow> Pool { get; } = new();
     /// <summary>N4 (run 335): your nation's games in its next window, clash days first-class.</summary>
     public ObservableCollection<WindowGameRow> WindowGames { get; } = new();
     [ObservableProperty] private string _windowTitle = "";
-    /// <summary>How many of the pool the picker lists (the best by ability, plus every pick).</summary>
-    public const int PoolShown = 30;
 
     private IReadOnlyList<NationalTeam> _teams = Array.Empty<NationalTeam>();
 
@@ -271,6 +245,8 @@ public sealed partial class InternationalViewModel : PageViewModel
                    ?? Nations.FirstOrDefault(n => n.Name == keep)
                    ?? Nations.FirstOrDefault(n => n.Code == s.NationalJobState.Code)
                    ?? Nations.FirstOrDefault(n => n.Mine) ?? Nations.FirstOrDefault();
+        BuildDrawn();
+        if (Picking) BuildPicker();
     }
 
     /// <summary>
@@ -353,9 +329,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             string next = s.MyNationalGameToday is { } f ? $" · today: {(f.Home == job.Code ? "v" : "at")} {(f.Home == job.Code ? f.Away : f.Home)} ({f.Group}), live when you press Continue" : "";
             string earned = job.ReputationEarned == 0 ? "" : $" · national results have {(job.ReputationEarned > 0 ? "added" : "cost")} {Math.Abs(job.ReputationEarned):0.0} reputation";
             string verdict = job.Verdicts.Count > 0 ? $"\nLast verdict: {job.Verdicts[^1]}." : "";
-            JobNote = $"Since {job.Since:MMM d, yyyy} · {rank}, alongside your club job{next}{earned}. "
-                      + "Your twelve play the windows' qualifiers and the summer tournaments. A tournament far below the seeding can cost you the job."
-                      + verdict;
+            JobNote = $"Head coach since {job.Since:MMM d, yyyy}{next}{earned}." + verdict;
             return;
         }
         foreach (var o in job.Offers)
@@ -372,6 +346,7 @@ public sealed partial class InternationalViewModel : PageViewModel
                     JobStatus = took ? $"You're the head coach of {o.Name}." : "That offer is no longer open.";
                     if (took) _selectCode = code; // K45 (run 216): open on your new nation, not the row you had selected
                     Refresh();
+                    Shell.RefreshHeader();
                 }),
                 Decline = new RelayCommand(() => { s.DeclineNationalOffer(code); JobStatus = $"You turned down {o.Name}."; Refresh(); }),
             });
@@ -396,7 +371,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         string nation = s.NationalJobState.Name;
         string club = s.Employed ? s.HumanTeam.City : "Club";
         int clashes = games.Count(g => g.Clash);
-        WindowTitle = $"{games[0].Fixture.Group} · next window" + (clashes > 0 ? $" · {clashes} same day as {club}" : "");
+        WindowTitle = $"{games[0].Fixture.Group}" + (clashes > 0 ? $" · {clashes} same day as {club}" : "");
         foreach (var g in games)
         {
             var f = g.Fixture;
@@ -405,7 +380,7 @@ public sealed partial class InternationalViewModel : PageViewModel
                 Day = f.Day.ToString("ddd MMM d"), Code = g.Home ? f.Away : f.Home,
                 Opponent = $"{(g.Home ? "v" : "at")} {g.Opponent}",
                 Club = g.Club is { } c ? $"{club} {(c.Home ? "v" : "at")} {c.Opponent.Abbreviation}" : "",
-                Clash = g.Clash, NationPicked = g.CoachNation, NationName = nation, ClubName = club,
+                Mine = s.NationalJobState.Code!, Clash = g.Clash, NationPicked = g.CoachNation, Decided = g.Decided, NationName = nation, ClubName = ClubShort(s),
                 PickNation = g.Clash ? new RelayCommand(() => { JobStatus = s.ChooseClash(f, nation: true); Refresh(); }) : null,
                 PickClub = g.Clash ? new RelayCommand(() => { JobStatus = s.ChooseClash(f, nation: false); Refresh(); }) : null,
             });
@@ -418,14 +393,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         string name = Session.NationalJobState.Name;
         if (Session.ResignNationalJob()) JobStatus = $"You stepped down as head coach of {name}.";
         Refresh();
-    }
-
-    [RelayCommand]
-    private void ResetPicks()
-    {
-        Session.ResetNationalPicks();
-        JobStatus = "Your twelve is the federation's best twelve again.";
-        Refresh();
+        Shell.RefreshHeader(); // the flag and the call-up's hold go with the job
     }
 
     /// <summary>K45 (run 216): the nation to select on the next refresh (set when you accept a job).</summary>
@@ -453,7 +421,7 @@ public sealed partial class InternationalViewModel : PageViewModel
     partial void OnSelectedChanged(NationRow? value)
     {
         Squad.Clear();
-        FillPool(value);
+        EditingMine = value != null && value.Code == Session.NationalJobState.Code;
         if (value == null) { SquadTitle = ""; SquadNote = ""; SquadCode = null; return; }
         var s = Session;
         var t = value.Team;
@@ -479,104 +447,6 @@ public sealed partial class InternationalViewModel : PageViewModel
         SquadNote = (t.CoachPicked ? $"Your twelve (you're the head coach) from {t.Pool.Count} eligible players" : $"The federation's best twelve from {t.Pool.Count} eligible players")
                     + (colleges > 0 ? $" ({colleges} in college)" : "")
                     + (abroad > 0 ? $" · {abroad} play abroad" : "") + $" · strength {t.Strength:F1}" + CupLine(t.Nation.Code) + " · ability as your scouts believe";
-    }
-
-    /// <summary>I6a (run 214): when the selected nation is yours, its pool (the best <see cref="PoolShown"/> and every pick) with
-    /// Pick and Drop buttons.</summary>
-    private void FillPool(NationRow? value)
-    {
-        Pool.Clear();
-        var s = Session;
-        var job = s.NationalJobState;
-        EditingMine = value != null && job.Code != null && value.Code == job.Code;
-        if (!EditingMine) { PoolNote = ""; PoolTitle = "Pick your twelve"; return; }
-        if (s.MyCallUp is { } cu) { FillCallUp(cu); return; }
-        PoolTitle = "Pick your twelve";
-        var t = value!.Team;
-        var picks = job.Picks.ToHashSet();
-        bool employed = s.Employed;
-        int inPool = t.Pool.Count(x => picks.Contains(x.Player.Id));
-        foreach (var x in t.Pool.Where((x, i) => i < PoolShown || picks.Contains(x.Player.Id)))
-        {
-            double k = employed ? Scouting.Knowledge(s.HumanTeam, x.Player, prospect: x.College) : 1.0;
-            int id = x.Player.Id;
-            string club = x.Club == null ? "Free agent" : x.College ? $"{x.Club.FullName}, college" : x.Club.FullName;
-            Pool.Add(new NationPoolRow
-            {
-                Player = x.Player, Club = x.Club, Picked = picks.Contains(id), CanPick = inPool < NationalTeams.SquadSize,
-                Line = $"{club} · {x.Player.PrimaryPosition} · {x.Age}" + (NationalTeams.HeldForWindows(s, x.Club) ? " · summers only" : "") + (x.Player.Injury is { } inj && inj.ReturnDate > s.Today ? $" · injured until {inj.ReturnDate:MMM d}" : ""),
-                Ability = Scouting.Ability(x.Player, k).ToString(),
-                Toggle = new RelayCommand(() => { JobStatus = ""; s.ToggleNationalPick(id); Refresh(); }),
-            });
-        }
-        int gone = job.Picks.Count - inPool;
-        int held = t.Pool.Count(x => picks.Contains(x.Player.Id) && NationalTeams.HeldForWindows(s, x.Club));
-        PoolNote = $"{inPool} of {NationalTeams.SquadSize} picked"
-                   + (inPool < NationalTeams.SquadSize ? " · the federation's next best fill the empty places" : "")
-                   + (gone > 0 ? $" · {gone} of your picks {(gone == 1 ? "is" : "are")} no longer eligible (their places are open)" : "")
-                   + (held > 0 ? $" · {held} of your picks play in the NBA, whose clubs don't release players for the qualifying windows: the federation's next best take their places then" : "")
-                   + " · the best " + Math.Min(PoolShown, t.Pool.Count) + $" of {t.Pool.Count} shown, ability as your scouts believe";
-    }
-
-    [ObservableProperty] private string _poolTitle = "Pick your twelve";
-
-    /// <summary>N2 (run 334): an open call-up: the sixteen first (the twelve marked), then the best of the rest of the pool.</summary>
-    private void FillCallUp(NationalCallUp cu)
-    {
-        var s = Session;
-        var team = s.MyNationNow ?? s.MyNation;
-        if (team == null) { PoolNote = ""; return; }
-        bool employed = s.Employed;
-        var prov = cu.Provisional.ToHashSet();
-        var twelve = cu.Twelve.ToHashSet();
-        bool open = !cu.Final;
-        PoolTitle = $"Call-up: {Cap(cu.Event)}";
-        var rows = team.Pool.Where(x => prov.Contains(x.Player.Id))
-            .Concat(team.Pool.Where(x => !prov.Contains(x.Player.Id)).Take(open ? PoolShown - prov.Count : 0)).ToList();
-        foreach (var x in rows)
-        {
-            double k = employed ? Scouting.Knowledge(s.HumanTeam, x.Player, prospect: x.College) : 1.0;
-            int id = x.Player.Id;
-            bool inTwelve = twelve.Contains(id), inSixteen = prov.Contains(id);
-            string club = x.Club == null ? "Free agent" : x.College ? $"{x.Club.FullName}, college" : x.Club.FullName;
-            string text, tip; bool enabled;
-            if (!open) { text = inTwelve ? "In" : inSixteen ? "Cut" : "–"; tip = $"The twelve for {cu.Event} are named"; enabled = false; }
-            else if (inTwelve) { text = "Drop"; tip = "Out of the twelve (he stays on standby)"; enabled = true; }
-            else if (inSixteen) { enabled = twelve.Count < NationalTeams.SquadSize; text = "Pick"; tip = enabled ? "Into the twelve" : "Your twelve is full: drop someone first"; }
-            else { enabled = prov.Count < NationalCallUp.Max; text = "Call up"; tip = enabled ? "Add him to the sixteen" : $"{NationalCallUp.Max} are called up: release a standby player first"; }
-            Pool.Add(new NationPoolRow
-            {
-                Player = x.Player, Club = x.Club, Picked = inTwelve, CanPick = enabled,
-                Tag = inTwelve ? "12" : inSixteen ? "16" : "",
-                CallUpText = text, CallUpTip = tip, CallUpEnabled = enabled,
-                Line = $"{club} · {x.Player.PrimaryPosition} · {x.Age}" + (x.Player.Injury is { } inj && inj.ReturnDate > s.Today ? $" · injured until {inj.ReturnDate:MMM d}" : ""),
-                Ability = Scouting.Ability(x.Player, k).ToString(),
-                Toggle = new RelayCommand(() => { JobStatus = s.ToggleCallUpPick(id) ?? ""; Refresh(); }),
-                Release = open && inSixteen && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
-            });
-        }
-        // N2 review (run 334): a called-up player who can't play now (hurt, gone) isn't in today's pool: list him so he can be
-        // dropped or sent home before the deadline.
-        var shown = rows.Select(x => x.Player.Id).ToHashSet();
-        foreach (var id in cu.Provisional.Concat(cu.Twelve).Distinct().Where(id => !shown.Contains(id)))
-        {
-            if (s.AnyPlayer(id) is not { } p) continue;
-            bool inTwelve = twelve.Contains(id);
-            Pool.Add(new NationPoolRow
-            {
-                Player = p, Club = null, Picked = inTwelve, Tag = inTwelve ? "12" : "16",
-                CallUpText = !open ? (inTwelve ? "In" : "Cut") : inTwelve ? "Drop" : "Pick",
-                CallUpTip = !open ? $"The twelve for {cu.Event} are named" : inTwelve ? "Out of the twelve (he stays on standby)" : "He can't play now",
-                CallUpEnabled = open && inTwelve,
-                Line = (p.OutShort(s.Today) is { Length: > 0 } why ? why : "Not available") + " · " + p.PrimaryPosition,
-                Ability = "–",
-                Toggle = new RelayCommand(() => { JobStatus = s.ToggleCallUpPick(id) ?? ""; Refresh(); }),
-                Release = open && !inTwelve ? new RelayCommand(() => { JobStatus = s.ReleaseFromCallUp(id) ?? ""; Refresh(); }) : null,
-            });
-        }
-        PoolNote = open
-            ? $"{twelve.Count}/{NationalTeams.SquadSize} picked · {prov.Count}/{NationalCallUp.Max} called up · deadline {cu.Deadline:MMM d}"
-            : $"Twelve named {cu.Deadline:MMM d}" + (cu.Withdrawn.Count > 0 ? $" · {cu.Withdrawn.Count} withdrawn" : "") + (cu.Cut.Count > 0 ? $" · {cu.Cut.Count} cut" : "");
     }
 
     private static string Cap(string t) => t.Length > 0 && char.IsLower(t[0]) ? char.ToUpperInvariant(t[0]) + t[1..] : t;

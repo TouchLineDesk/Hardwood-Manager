@@ -8,9 +8,8 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>
-/// N2 (run 334, `claude/national-team-manager-plan.md`): call-ups as an event. Two weeks before a window your nation plays, the
-/// federation names sixteen; you choose the twelve until the day before it opens; a hurt pick withdraws and a standby player
-/// takes his place; being called up lifts a player, being cut stings. A window's call-up never touches the summer twelve.
+/// N2 (run 334): the call-up's pure rules (an older save's open sixteen still works by them) and its reload. Since run 366 you name
+/// the twelve from every eligible player: <see cref="Run366InternationalTests"/>.
 /// </summary>
 public class Run334CallUpTests
 {
@@ -68,87 +67,6 @@ public class Run334CallUpTests
     }
 
     [Fact]
-    public void A_window_call_up_opens_two_weeks_before_and_fixes_the_twelve_on_the_deadline()
-    {
-        var s = SpursWithFrance();
-        var job = s.NationalJobState;
-        var summerPicks = job.Picks.ToList();
-        var wemby = s.HumanTeam.Roster.First(p => p.Name.Contains("Wembanyama"));
-        Assert.Contains(wemby.Id, summerPicks);
-        var window = FibaCalendar.InYear(2026).First(e => e.Kind == FibaEventKind.Window && e.Start.Month == 11);
-        var named = window.Start.AddDays(-CallUps.WindowNotice);
-
-        while (s.Today < named.AddDays(-1)) s.AdvanceDay();
-        Assert.Null(s.MyCallUp);
-        while (s.Today < named) s.AdvanceDay();
-        // The day's end opens it (the hook runs after the day is played): step once more if it isn't open yet.
-        if (s.MyCallUp == null) s.AdvanceDay();
-        var c = s.MyCallUp!;
-        _out.WriteLine($"{s.Today}: {s.Inbox[0].Title}\n{s.Inbox[0].Body}");
-        Assert.False(c.Summer);
-        Assert.Equal("the November window", c.Event);
-        Assert.Equal(window.Start.AddDays(-1), c.Deadline);
-        Assert.Equal(NationalCallUp.Max, c.Provisional.Count);
-        Assert.Equal(NationalTeams.SquadSize, c.Twelve.Count);
-        Assert.DoesNotContain(wemby.Id, c.Provisional); // NBA clubs keep their players for the windows
-        Assert.StartsWith("France: 16 called up for the November window", s.Inbox.First(m => m.Title.Contains("called up")).Title);
-        // The pages show the call-up's twelve; the summer twelve is untouched.
-        Assert.Equal(c.Twelve.OrderBy(i => i), s.NationalSide!.Roster.Select(p => p.Id).OrderBy(i => i));
-        Assert.Equal(summerPicks, job.Picks);
-        Assert.Contains(s.MyNationHeld, x => x.Player == wemby);
-
-        // Called up: a lift.
-        var people = s.World.Clubs.SelectMany(t => t.Roster).Concat(s.League.Teams.SelectMany(t => t.Roster)).ToDictionary(p => p.Id);
-        var standby = c.Provisional.First(id => !c.Twelve.Contains(id));
-        Assert.Equal(CallUps.CalledUpLift, people[standby].International!.Effect);
-        Assert.StartsWith("Called up by France", people[standby].International!.Reason);
-
-        // Choose: drop one of the twelve, pick the standby; a full twelve refuses another; release a standby player.
-        var dropped = c.Twelve[^1];
-        Assert.Equal("Your twelve is full: drop someone first.", s.ToggleCallUpPick(standby));
-        Assert.Null(s.ToggleCallUpPick(dropped));
-        Assert.Null(s.ToggleCallUpPick(standby));
-        Assert.Contains(standby, c.Twelve);
-        Assert.DoesNotContain(dropped, c.Twelve);
-        Assert.Contains(dropped, c.Provisional);
-        Assert.Equal("Drop him from the twelve first.", s.ReleaseFromCallUp(standby));
-        var released = c.Provisional.First(id => !c.Twelve.Contains(id) && id != dropped);
-        Assert.Null(s.ReleaseFromCallUp(released));
-        Assert.Equal(NationalCallUp.Max - 1, c.Provisional.Count);
-        Assert.Equal(summerPicks, job.Picks);
-
-        // A pick is hurt before the deadline: he withdraws, a standby player goes.
-        var hurt = c.Twelve.First(id => people.ContainsKey(id));
-        people[hurt].Injury = new Injury { Name = "Hamstring strain", Severity = InjurySeverity.Moderate, Occurred = s.Today, ReturnDate = window.End.AddDays(10) };
-        while (s.Today < c.Deadline) s.AdvanceDay();
-        if (!c.Final) s.AdvanceDay();
-        Assert.True(c.Final);
-        var final = s.Inbox.First(m => m.Title == "France's twelve for the November window");
-        _out.WriteLine($"{final.Date}: {final.Title}\n{final.Body}");
-        Assert.Equal(NationalTeams.SquadSize, c.Twelve.Count);
-        Assert.DoesNotContain(hurt, c.Twelve);
-        var w = Assert.Single(c.Withdrawn, x => x.PlayerId == hurt);
-        Assert.Contains("hamstring strain", final.Body);
-        Assert.Contains($"{w.ReplacedName} takes his place", final.Body);
-        Assert.NotEmpty(c.Cut);
-        Assert.Contains("Cut: ", final.Body);
-        Assert.Equal(CallUps.CutHit, people[c.Cut[0]].International!.Effect);
-        // Fixed: no more changes until it's over.
-        Assert.Equal("The twelve for the November window are named.", s.ToggleCallUpPick(c.Twelve[0]));
-
-        // The window is played with the twelve; then the call-up is over and the summer twelve still stands.
-        var twelve = c.Twelve.ToList();
-        while (s.Today <= window.End) s.AdvanceDay();
-        Assert.Null(s.MyCallUp);
-        Assert.Equal(summerPicks, job.Picks);
-        var played = s.Inbox.Where(m => m.Title.StartsWith("France beat") || m.Title.StartsWith("France lost")).ToList();
-        _out.WriteLine(string.Join("\n", played.Select(m => m.Title)));
-        Assert.NotEmpty(played);
-        var rec = s.World.International.Windows.Last();
-        Assert.Contains(rec.Games, g => g.Home == "FRA" || g.Away == "FRA");
-    }
-
-    [Fact]
     public void An_open_call_up_survives_a_reload()
     {
         var dir = Path.Combine(Path.GetTempPath(), "hw-run334-" + Guid.NewGuid().ToString("N"));
@@ -160,9 +78,10 @@ public class Run334CallUpTests
             var window = FibaCalendar.InYear(2026).First(e => e.Kind == FibaEventKind.Window && e.Start.Month == 11);
             while (s.MyCallUp == null && s.Today < window.Start) s.AdvanceDay();
             var c = s.MyCallUp!;
-            var standby = c.Provisional.First(id => !c.Twelve.Contains(id));
+            Assert.Null(s.AssistantCallUp());
             Assert.Null(s.ToggleCallUpPick(c.Twelve[^1]));
-            Assert.Null(s.ToggleCallUpPick(standby));
+            Assert.Null(s.ToggleCallUpPick(s.CallUpPool()![40].Player.Id));
+            Assert.Null(s.ConfirmCallUp());
             s.SaveNow();
             SqliteConnection.ClearAllPools();
             var copy = Path.Combine(dir, "copy.hwsave");
@@ -170,12 +89,11 @@ public class Run334CallUpTests
             var back = GameSession.Load(copy);
             var b = back.MyCallUp!;
             Assert.Equal(c.Key, b.Key);
-            Assert.Equal(c.Provisional, b.Provisional);
+            Assert.True(b.Confirmed);
+            Assert.True(back.CallUpReady);
             Assert.Equal(c.Twelve, b.Twelve);
             Assert.Equal(c.Deadline, b.Deadline);
             Assert.Equal(s.NationalJobState.CallUpLines, back.NationalJobState.CallUpLines);
-            var p = back.World.Clubs.SelectMany(t => t.Roster).Concat(back.League.Teams.SelectMany(t => t.Roster)).First(x => x.Id == standby);
-            Assert.StartsWith("Called up by France", p.International!.Reason);
         }
         finally
         {
