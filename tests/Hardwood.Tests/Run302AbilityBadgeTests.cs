@@ -117,29 +117,17 @@ public class Run302AbilityBadgeTests
 
             vm.Navigate("Transactions"); Settle();
             var tx = (TransactionsViewModel)vm.CurrentPage!;
-            tx.Tab = 0; tx.MarketView = "Cards"; Settle();
-            var badges = w.GetVisualDescendants().OfType<AbilityBadge>().Where(x => x.IsEffectivelyVisible && x.DataContext is MarketRow).ToList();
+            tx.ClearAllCommand.Execute(null); Settle();
+            var badges = w.GetVisualDescendants().OfType<AbilityBadge>().Where(x => x.IsEffectivelyVisible && x.DataContext is TargetRow).ToList();
             Assert.NotEmpty(badges);
             foreach (var bd in badges)
             {
-                var row = (MarketRow)bd.DataContext!;
+                var row = (TargetRow)bd.DataContext!;
                 Assert.Equal(row.CA, bd.Ca);
                 Assert.Equal(row.PA, bd.Pa);
-                Assert.DoesNotContain("PA", row.CardLine);
-                Assert.True(bd.Bounds.Width > 20 && bd.Bounds.Height > 15, "the badge has room");
+                Assert.True(bd.Bounds.Width > 20 && bd.Bounds.Height > 12, "the badge has room");
             }
-            if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run302-market-cards.png"));
-
-            tx.Tab = 3; tx.FaView = "Cards"; Settle();
-            var fa = w.GetVisualDescendants().OfType<AbilityBadge>().Where(x => x.IsEffectivelyVisible && x.DataContext is FreeAgentRow).ToList();
-            Assert.NotEmpty(fa);
-            foreach (var bd in fa)
-            {
-                var row = (FreeAgentRow)bd.DataContext!;
-                Assert.Equal(row.CA, bd.Ca); Assert.Equal(row.PA, bd.Pa);
-                Assert.DoesNotContain("PA", row.CardLine);
-            }
-            if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run302-free-agent-cards.png"));
+            if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run302-finder.png"));
 
             vm.Navigate("Roster"); Settle();
             if (!string.IsNullOrEmpty(dir)) Shot(w, Path.Combine(dir, "run302-roster-cards.png"));

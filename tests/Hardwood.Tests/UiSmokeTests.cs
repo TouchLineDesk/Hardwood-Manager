@@ -166,12 +166,8 @@ public class UiSmokeTests
 
             vm.Navigate("Transactions");
             var tx = (TransactionsViewModel)vm.CurrentPage!;
-            Assert.False(tx.TradesOpen); // the open market has no trades
-            if (tx.FreeAgents.Count > 0)
-            {
-                tx.SelectedFreeAgent = tx.FreeAgents.First();
-                Assert.Same(tx.FreeAgents.First().Player, tx.Talk.Player);
-            }
+            Assert.True(tx.Open);
+            Assert.DoesNotContain(tx.Tabs, t => t.Label.Contains("rade"));   // no trades (Danny, Dec 5)
             window.UpdateLayout();
 
             // Run to the summer: contract talks, releases, free agency (no draft on the open market).

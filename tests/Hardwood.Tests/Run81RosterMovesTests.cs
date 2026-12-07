@@ -115,11 +115,11 @@ public class Run81RosterMovesTests
             Assert.Contains("aren't coaching", tx.ClosedText);
             Assert.Contains("Board page", tx.ClosedText);
             Assert.Empty(tx.Ours);
-            Assert.Equal("", tx.CapText);
+            Assert.Empty(tx.Tiles);
             var view = window.GetVisualDescendants().OfType<TransactionsView>().First(v => v.DataContext == tx && v.Bounds.Width > 0);
-            Assert.False(view.GetVisualDescendants().OfType<TabControl>().First().IsEffectivelyVisible);
+            Assert.False(view.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "OpenPanel").IsEffectivelyVisible);
             Assert.True(view.GetVisualDescendants().OfType<Border>().First(b => b.Name == "ClosedPanel").IsEffectivelyVisible);
-            Assert.DoesNotContain(view.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (b.Content as string) == "Waive");
+            Assert.DoesNotContain(view.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (b.Content as string) == "Release");
             var problems = LayoutCheck.Scan(window);
             Assert.True(problems.Count == 0, "Transactions out of work:\n" + string.Join("\n", problems));
             Snap(window, Settle, "run81-transactions-out-of-work.png");
@@ -164,7 +164,7 @@ public class Run81RosterMovesTests
 
             var freshman = s.HumanTeam.Roster.OrderBy(p => p.Age(s.Today)).First();
             int faBefore = s.League.FreeAgents.Count;
-            Assert.StartsWith("A college program doesn't sign, waive or trade professionals", s.Waive(freshman));
+            Assert.StartsWith("A college program doesn't sign, release or sell professionals", s.Waive(freshman));
             Assert.Contains(freshman, s.HumanTeam.Roster);
             Assert.DoesNotContain(freshman, s.League.FreeAgents);
             Assert.Equal(faBefore, s.League.FreeAgents.Count);
@@ -176,7 +176,7 @@ public class Run81RosterMovesTests
             Assert.True(tx.Closed);
             Assert.Contains("Recruiting", tx.ClosedText);
             Assert.DoesNotContain("Board page", tx.ClosedText);
-            Assert.DoesNotContain("$0.0M", tx.CapText);
+            Assert.Empty(tx.Tiles);
             var problems = LayoutCheck.Scan(window);
             Assert.True(problems.Count == 0, "Transactions, college:\n" + string.Join("\n", problems));
             Snap(window, Settle, "run81-transactions-college.png");

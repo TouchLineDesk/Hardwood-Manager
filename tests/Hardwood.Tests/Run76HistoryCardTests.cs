@@ -173,14 +173,18 @@ public class Run76HistoryCardTests
             }
             int count = team.Roster.Count;
 
-            // Transactions → Waive: the first press asks; Keep him leaves him; Waive him cuts him.
+            // Transactions → Release: the first press asks; Keep him leaves him; Release him cuts him. A starter is locked (run 364).
             vm.Navigate("Transactions"); settle();
             var tx = (TransactionsViewModel)vm.CurrentPage!;
-            var star = tx.Ours[0];
+            Assert.Equal(5, tx.Ours.Count(r => r.Locked != null));
+            tx.Waive(tx.Ours[^1]);
+            Assert.False(tx.ConfirmingWaive);
+            Assert.StartsWith("He's your starting", tx.WaiveStatus);
+            var star = tx.Ours[1];
             tx.Waive(star); settle();
             Assert.True(tx.ConfirmingWaive);
             Assert.Contains(star.Name, tx.WaiveQuestion);
-            tx.Tab = 4;   // the Waive tab
+            tx.Tab = TransactionsViewModel.ReleaseTab;
             Snap(window, settle, "run76-waive-confirm.png");
             Clean("Waive confirm", window);
             Assert.Contains(star.Player, team.Roster);
@@ -197,7 +201,7 @@ public class Run76HistoryCardTests
             tx.ConfirmWaive();
             Assert.Contains(star.Player, team.Roster);
 
-            var cut = tx.Ours[^1];
+            var cut = tx.Ours[0];
             tx.Waive(cut);
             tx.ConfirmWaive(); settle();
             Assert.False(tx.ConfirmingWaive);

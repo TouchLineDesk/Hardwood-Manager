@@ -1401,7 +1401,7 @@ public sealed partial class GameSession
         {
             string title = e.Kind switch
             {
-                People.PeopleEventKind.TradeRequest => $"{e.Player.Name} requests a trade",
+                People.PeopleEventKind.TradeRequest => $"{e.Player.Name} asks to leave",
                 People.PeopleEventKind.WantsTalk => $"{e.Player.Name} wants a word",
                 People.PeopleEventKind.PromiseKept => $"Promise kept: {e.Player.Name}",
                 People.PeopleEventKind.PromiseBroken => $"Promise broken: {e.Player.Name}",
@@ -1447,7 +1447,7 @@ public sealed partial class GameSession
     /// </summary>
     public static string CollegeWording(People.PeopleEvent e) => e.Kind switch
     {
-        People.PeopleEventKind.Settled when e.Text.Contains("trade request") =>
+        People.PeopleEventKind.Settled when (e.Text.Contains("trade request") || e.Text.Contains("request to leave")) =>
             $"{e.Player.Name} has settled down and will see out the season.",
         _ => e.Text,
     };

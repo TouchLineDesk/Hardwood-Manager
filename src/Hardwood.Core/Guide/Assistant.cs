@@ -342,7 +342,7 @@ public static class Assistant
         ("Board", "What the owner expects this season, how confident they are in you, and the club's money."),
         ("Squad", "Morale and chemistry: who's happy, who isn't, and why."),
         ("Staff & Training", "Your coaches, physio and scouts, and the training plan."),
-        ("Transactions", "Signing free agents, transfer bids and trades."),
+        ("Transactions", NoTradesFirstStep),
         ("Schedule & Results", "The fixture list and every result, with box scores."),
     };
 
@@ -551,7 +551,7 @@ public static class Assistant
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
         ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks."),
         ["League Leaders"] = ("The best players in the league by points, rebounds, assists and more.", "Spot breakout players before their value rises."),
-        ["Transactions"] = ("Sign free agents, bid for players at other clubs, answer bids for yours, and propose trades. Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
+        ["Transactions"] = ("Sign free agents, bid for players at other clubs, and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
                             "Bid when the window is open; players with a year left are cheaper. Mind the wage budget."),
         ["Offseason"] = ("The summer, in steps: re-sign or release expiring players, then free agency. Continue moves to the next step.",
                          "Decide on every expiring player, then fill the roster before the season starts."),

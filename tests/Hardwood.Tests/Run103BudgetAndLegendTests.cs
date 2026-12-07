@@ -71,9 +71,9 @@ public class Run103BudgetAndLegendTests
 
             vm.Navigate("Transactions"); Settle();
             var tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
-            tx.Tab = 3; Settle();
-            var pick = tx.FreeAgentCards.Last();
-            tx.PickFreeAgentCard(pick); Settle();
+            tx.ClearAllCommand.Execute(null); tx.Filter = TransactionsViewModel.FreeAgentsOnly;
+            var pick = tx.Found.Last(r => r.WontCome == null);
+            tx.PickTarget(pick); tx.OpenTalks(pick.Player); Settle();
             Assert.True(tx.Talk.CanTalk, tx.Talk.AskText);
             string Header() => Budgets.Money(s.HumanTeam.Money.WageBudget - s.MyCommittedWages);
             Assert.Contains($"You have {Header()} of wage budget to spend", tx.Talk.AskText);

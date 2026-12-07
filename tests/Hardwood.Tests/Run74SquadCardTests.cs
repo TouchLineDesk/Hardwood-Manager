@@ -77,7 +77,7 @@ public class Run74SquadCardTests
             Assert.Contains(sq.Lanes[0].Rows, r => r.Player == roster[1]);
             Assert.Contains(sq.Lanes[1].Rows, r => r.Player == roster[2]);
             Assert.Contains(sq.Lanes[2].Rows, r => r.Player == roster[3]);
-            Assert.Equal("Wants a trade", sq.Lanes[0].Rows[0].Status);
+            Assert.Equal("Wants to leave", sq.Lanes[0].Rows[0].Status);
             Assert.Contains("Average morale", sq.MoraleSummary);
 
             // One chip per player (run 344: the mock-up's chips), each a real button.

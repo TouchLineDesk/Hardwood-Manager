@@ -241,39 +241,17 @@ public class LayoutCheckTests
             var sched = (ScheduleViewModel)v.CurrentPage!;
             sched.OpenBox(sched.Games.First(g => g.Played));
         });
-        // Roadmap 2b: the transfer market with a player selected, so the deal chips are on screen.
-        yield return ("Transfer deal", v =>
+        // Run 364: the finder as it opens, with every kind of condition and the longest names, his contract talks, and Release.
+        yield return ("Find players", v => { v.Navigate("Transactions"); ((TransactionsViewModel)v.CurrentPage!).Tab = TransactionsViewModel.FindTab; });
+        yield return ("Find players, every condition", v =>
         {
             v.Navigate("Transactions");
             var tx = (TransactionsViewModel)v.CurrentPage!;
-            tx.Tab = 0; tx.MarketView = "Full table";   // cards first since run 65; this page checks the table's deal columns
-            // Among the rows on screen without scrolling: since H68 (run 100) a pick further down scrolls the table to him,
-            // which half-hides the top row under the header (the scan reads that as an overlap).
-            tx.SelectedMarket = tx.Market.Take(8).FirstOrDefault(r => r.Player.Contract is { Buyout: > 0 }) ?? tx.Market.First();
+            tx.Tab = TransactionsViewModel.FindTab; tx.ClearAllCommand.Execute(null);
+            foreach (var f in FinderCondition.AllFields) { var c = tx.AddCondition(f); if (c.IsNumber) { c.Op = FinderCondition.Between; c.A = 0; c.B = 300; } if (c.IsChoice) c.On = false; }
+            tx.PickTarget(tx.Rows.OrderByDescending(r => r.Name.Length + (r.Club?.FullName.Length ?? 0)).First());
         });
-        // Run 65 (review #13 rank 4): the market as player cards, the longest names picked.
-        yield return ("Transfer cards", v =>
-        {
-            v.Navigate("Transactions");
-            var tx = (TransactionsViewModel)v.CurrentPage!;
-            tx.Tab = 0; tx.MarketView = "Cards";
-            tx.SelectedMarket = tx.MarketCards.OrderByDescending(r => r.Name.Length + r.ClubName.Length).First();
-        });
-        // Run 67 (review #13 rank 6, H9): free agents as cards with ask chips, the longest name picked; and the table,
-        // whose rating columns used to cut a scouts' range ("15.8-1").
-        yield return ("Free agent cards", v =>
-        {
-            v.Navigate("Transactions");
-            var tx = (TransactionsViewModel)v.CurrentPage!;
-            tx.Tab = 3; tx.FaView = "Cards";
-            if (tx.FreeAgentCards.Count > 0) tx.PickFreeAgentCard(tx.FreeAgentCards.OrderByDescending(r => r.CardName.Length).First());
-        });
-        yield return ("Free agent table", v =>
-        {
-            v.Navigate("Transactions");
-            var tx = (TransactionsViewModel)v.CurrentPage!;
-            tx.Tab = 3; tx.FaView = "Full table";
-        });
+        yield return ("Release", v => { v.Navigate("Transactions"); var tx = (TransactionsViewModel)v.CurrentPage!; tx.ClearAllCommand.Execute(null); tx.Tab = TransactionsViewModel.ReleaseTab; tx.Waive(tx.Ours.First()); });
         // Run 66 (review #13 rank 5): staff cards with a vacant role and "Fills a vacancy" chips; the longest name picked.
         yield return ("Staff cards", v =>
         {
@@ -362,21 +340,6 @@ public class LayoutCheckTests
                 Counter = 14_750_000, Reaction = reactions[i], Answered = s.Today, Wage = 9_870_000, Years = 4,
                 Note = i == 5 ? "The window shut before he agreed terms." : "",
             });
-    }
-
-    /// <summary>Market columns whose right edge lies past the visible part of the table (they'd need a sideways scroll).</summary>
-    private static IEnumerable<string> DealColumnsOffScreen(MainWindow window, string[] headers)
-    {
-        var grid = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<DataGrid>()
-            .First(g => g.Columns.Any(c => c.Header as string == "Club stance"));
-        var cells = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(grid).OfType<Avalonia.Controls.DataGridColumnHeader>().ToList();
-        foreach (var name in headers)
-        {
-            var h = cells.FirstOrDefault(c => c.Content as string == name);
-            if (h == null) { yield return $"market column '{name}' missing"; continue; }
-            var right = Avalonia.VisualExtensions.TranslatePoint(h, new Avalonia.Point(h.Bounds.Width, 0), grid);
-            if (right is not { } r || r.X > grid.Bounds.Width + 0.5) yield return $"market column '{name}' ends at {right?.X:0}, past the table's {grid.Bounds.Width:0}px";
-        }
     }
 
     /// <summary>Tables size their columns over several layout passes; let them finish before looking.</summary>
@@ -478,11 +441,6 @@ public class LayoutCheckTests
                         using var frame = window.CaptureRenderedFrame();
                         frame?.Save(Path.Combine(shots, $"{width}-{(guide ? "a" : "n")}-{scale * 100:0}-{name.Replace(" & ", "-").Replace(' ', '-').ToLower()}.png"));
                     }
-                    // Critic review #6: the market's deal columns must be on screen, not scrolled off the table's edge.
-                    // H68 (run 100): at every size and text scale, since the least-needed columns now step aside to fit.
-                    if (name == "Transfer deal")
-                        foreach (var line in DealColumnsOffScreen(window, width >= 1480 && scale == 1.0 ? new[] { "Joins?", "Club stance", "Likely fee", "Club" } : new[] { "Joins?", "Club stance", "Likely fee" }))
-                            gate.Add($"{width}px {(guide ? "assistant" : "no-assist")} {scale:P0} | {name,-20} | {line}");
                     if (window.TopBarOverlap() is > 1 and var overlap)
                     {
                         string line = $"{width}px {(guide ? "assistant" : "no-assist")} {scale:P0} | {name,-20} | top bar overlaps itself by {overlap:0}px";

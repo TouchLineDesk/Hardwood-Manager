@@ -147,7 +147,7 @@ public sealed partial class GameSession
         else if (Postseason.UsesDivisions(League))
             lines.Add($"Relegation: the last club in each division drops to the {tier2}, and its division winner comes up.");
         if (League.Finance.OpenMarket)
-            lines.Add($"No trades: players move between clubs for a transfer fee (Transactions › Transfer market) while the window is open, in the summer and in January. Free agents can be signed in season too.");
+            lines.Add($"No trades: players move between clubs for a transfer fee (Transactions › Find players) while the window is open, in the summer and in January. Free agents can be signed in season too.");
         return lines;
     }
 

@@ -260,7 +260,7 @@ public sealed partial class GameSession
     /// </summary>
     public string? RosterMovesClosed =>
         !Employed ? "You aren't coaching a club right now."
-        : InCollege ? "A college program doesn't sign, waive or trade professionals: your roster is your scholarship players and walk-ons, and it changes through recruiting (College → Recruiting)."
+        : InCollege ? "A college program doesn't sign, release or sell professionals: your roster is your scholarship players and walk-ons, and it changes through recruiting (College → Recruiting)."
         : null;
 
     /// <summary>
@@ -460,6 +460,7 @@ public sealed partial class GameSession
             Post($"{p.Name} re-signs", $"{p.Name} agrees a new deal: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
             return;
         }
+        TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         League.FreeAgents.RemoveAll(x => x.Id == p.Id);   // H28: every entry, never one of two
         p.Contract = InNabl ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(team) }
                             : GameWorld.ContractAt(p, wage, years, ContractDate, ContractStart);

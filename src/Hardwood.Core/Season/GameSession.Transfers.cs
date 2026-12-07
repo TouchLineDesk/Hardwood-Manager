@@ -13,7 +13,7 @@ public sealed class IncomingBid
 }
 
 /// <summary>Where one of your bids stands (Danny, #447: "i cant tell who ive given bids to and for how much").</summary>
-public enum MyBidStatus { FeeAgreed, Signed, Countered, Rejected, FellThrough, TermsFailed }
+public enum MyBidStatus { FeeAgreed, Signed, Countered, Rejected, FellThrough, TermsFailed, Withdrawn }
 
 /// <summary>
 /// One player you've bid for this window: your latest offer, the club's answer and reaction, and what happened next
@@ -61,6 +61,28 @@ public sealed partial class GameSession
     public Dictionary<int, long> AgreedFees { get; } = new();
     /// <summary>Your bids this window and the last (D54), newest first.</summary>
     public List<MyBid> MyBids { get; } = new();
+
+    /// <summary>Run 364: the players on your transfer shortlist (Transactions › Find players › Your shortlist), by id.</summary>
+    public List<int> TransferTargets { get; } = new();
+
+    /// <summary>Put a player on your transfer shortlist or take him off; true when he's on it now.</summary>
+    public bool ToggleTarget(Player p)
+    {
+        bool on = !TransferTargets.Remove(p.Id);
+        if (on) TransferTargets.Add(p.Id);
+        SaveNow();
+        return on;
+    }
+
+    /// <summary>Run 364: walk away from a club's counter. Nothing was agreed, so nothing is owed; you can bid again this window.</summary>
+    public void WithdrawBid(MyBid bid)
+    {
+        if (bid.Status != MyBidStatus.Countered) return;
+        bid.Status = MyBidStatus.Withdrawn;
+        bid.Note = "You walked away.";
+        bid.Answered = Today;
+        SaveNow();
+    }
 
     /// <summary>The window's name for the My bids list.</summary>
     public string WindowName => Phase == SessionPhase.Offseason ? $"Summer {Today.Year}" : $"January {Today.Year}";
@@ -250,6 +272,7 @@ public sealed partial class GameSession
         p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
                                                  : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
         p.TeamId = to.Id;
+        if (to == HumanTeam) TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         p.DraftRightsTeamId = null;
         to.Roster.Add(p);
         from.DepthChart = null; to.DepthChart = null;
@@ -260,7 +283,7 @@ public sealed partial class GameSession
         from.Money.TransferBudget += fee / 2;
         AgreedFees.Remove(p.Id);
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
-        foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed)))
+        foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed or MyBidStatus.Withdrawn)))
         {
             if (to == HumanTeam) { b.Status = MyBidStatus.Signed; b.Wage = wage; b.Years = years; b.Fee = fee; b.Note = ""; }
             else { b.Status = MyBidStatus.FellThrough; b.Note = $"He joined {to.FullName}."; }

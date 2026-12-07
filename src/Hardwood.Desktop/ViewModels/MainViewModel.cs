@@ -705,6 +705,8 @@ public sealed partial class MainViewModel : ViewModelBase
             : "";
         var inbox = Nav.FirstOrDefault(n => n.Name == "Inbox");
         if (inbox != null) { int unread = s.Inbox.Count(m => !m.Read); inbox.Badge = unread > 0 ? unread.ToString() : ""; }
+        // Run 364: what waits on the Transactions page (fees agreed, counters, bids for your players).
+        if (Nav.FirstOrDefault(n => n.Name == "Transactions") is { } tx) { int open = TransactionsViewModel.Waiting(s); tx.Badge = open > 0 ? open.ToString() : ""; }
         bool college = s.Employed && s.InCollege;
         foreach (var item in Nav.Where(n => n.Name is "Transactions" or "Offseason")) item.IsVisible = !college;
         // Run 345 (`danny-recruiting-mockup-dec5`): Recruiting is its own sidebar entry for a college coach who recruits.
