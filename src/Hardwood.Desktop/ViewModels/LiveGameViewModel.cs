@@ -427,7 +427,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
 
     // Match day part 3: the break card (end of a period, halftime, final).
     [ObservableProperty] private bool _pauseAtBreaks = true;
-    [ObservableProperty] private bool _showBreak;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall))] private bool _showBreak;
     /// <summary>H57 (run 86): put the break card away to see the court again.</summary>
     [RelayCommand] private void HideBreak() => ShowBreak = false;
     [ObservableProperty] private string _breakTitle = "";
@@ -794,6 +794,6 @@ public sealed partial class LiveGameViewModel : PageViewModel
         ReleaseAudio();  // M6: the crowd goes home
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();
-        Shell.ShowBoxScore(_live.Result);
+        Shell.ShowBoxScore(_live.Result, Brand);
     }
 }

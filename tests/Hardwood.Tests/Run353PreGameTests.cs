@@ -177,7 +177,7 @@ public class Run353PreGameTests
         Assert.Equal(4, page.Plan.Count); Assert.InRange(page.Keys.Count, 1, 3);
         for (int i = 0; i < 300 && page.Tiles[^1].Value == "Projecting…"; i++) { await Task.Delay(50); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
         Assert.Matches(@"^([+-]\d+\.\d net|About even)$", page.Tiles[^1].Value);
-        _out.WriteLine($"{tag}: {page.CompMark} | {page.CompName} | {page.CompSub} | {page.RoundMark} | big {page.Big} {page.BigTitle} {page.BigTag} {page.Holiday}");
+        _out.WriteLine($"{tag}: {page.Brand!.Text} | {page.CompName} | {page.CompSub} | {page.RoundMark} | big {page.Big} {page.BigTitle} {page.BigTag} {page.Holiday}");
         _out.WriteLine($"{tag}: {page.UsName} ({page.UsRecord}) {page.UsChance} v {page.ThemChance} {page.ThemName} ({page.ThemRecord}) | {page.When} | {page.Venue}");
         _out.WriteLine($"{tag}: {string.Join(" | ", page.Tiles.Select(t => $"{t.Label} {t.Value} ({t.Sub})"))} | {page.MismatchLine} | {page.TheirTitle}: {string.Join(", ", page.TheirPlan)}");
         _out.WriteLine($"{tag}: {string.Join(" | ", page.Keys.Select(k => k.Icon + k.Text))}");

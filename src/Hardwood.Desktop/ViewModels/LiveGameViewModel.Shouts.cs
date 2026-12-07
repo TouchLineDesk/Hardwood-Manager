@@ -129,6 +129,7 @@ public sealed partial class LiveGameViewModel
     public void ClearShouts()
     {
         Shouts.ClearAll(Us.Tactic, _shouts);
+        RestoreMatchups();   // run 357: his switches are for this game too
         _newShouts.Clear();
         foreach (var row in ShoutRows) row.IsOn = false;
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));

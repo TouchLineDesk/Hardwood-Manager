@@ -102,6 +102,7 @@ public sealed partial class LiveGameViewModel
         Night = Session.BroadcastTonight(HomeTeam, AwayTeam);
         Look = new BroadcastLook(Session.PackageFor(Night, bare, HomeTeam));
         FloorDress = BroadcastPackage.Dress(bare, Look.Package);
+        Brand = Session.BrandTonight(HomeTeam, AwayTeam);
         Markings = _live.Result.Periods == 2 ? CourtMarkings.College : _live.MinutesPerPeriod == 10 ? CourtMarkings.Fiba : CourtMarkings.Nba;
         BarAwayScore = _live.AwayScore; BarHomeScore = _live.HomeScore;
         BarClock = BugClock; BarPeriod = BugPeriod;
@@ -336,6 +337,7 @@ public sealed partial class LiveGameViewModel
         _finalCalls = new();
         if (IsPlays) UpdatePlays();   // review: with this possession's calls
         AfterStep(periodEnded);
+        UpdateCall();   // run 357: his pop-up, never ahead of the picture
     }
 
     private void ShowFrame()

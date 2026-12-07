@@ -54,7 +54,11 @@
     <Border x:Name="ScoreBar" Background="#12151C" BorderBrush="#222834" BorderThickness="0,0,0,1" Padding="14,6">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <c:NetworkMark x:Name="NetworkTag" Package="{Binding Look.Package}" Height="38" VerticalAlignment="Center" ToolTip.Tip="{Binding NetworkTip}"/>
+          <!-- Run 357: the channel over the competition, so the header is no wider. -->
+          <StackPanel x:Name="NetworkTag" Spacing="3" VerticalAlignment="Center">
+            <c:NetworkMark x:Name="NetworkBug" Package="{Binding Look.Package}" Height="36" ToolTip.Tip="{Binding NetworkTip}"/>
+            <c:CompetitionMark x:Name="CompetitionTag" Brand="{Binding Brand}" Size="20" HorizontalAlignment="Center"/>
+          </StackPanel>
           <Border x:Name="ScoreBug" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" ClipToBounds="True" Background="{Binding Look.Clock}" MinWidth="350" MaxWidth="440">
             <StackPanel>
               <Border Background="{Binding Look.Top}" Padding="8,2"><TextBlock x:Name="SlotText" Text="{Binding SlotLine}" Foreground="{Binding Look.TopInk}" FontSize="10" FontWeight="Black" LetterSpacing="1" TextAlignment="Center" TextWrapping="Wrap"/></Border>
@@ -129,6 +133,21 @@
         <c:MatchCourt x:Name="Match" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
                       Numbers="{Binding Numbers}" Reserve="{x:Static v:LiveGameView.Stands}"/>
+        <!-- Run 357: the assistant's call, in the stands' corner of the court; the game plays on behind it. -->
+        <Border x:Name="CallCard" IsVisible="{Binding HasCall}" HorizontalAlignment="Left" VerticalAlignment="Bottom" MaxWidth="330" Margin="14,0,14,10" Background="#F2171B23" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,10">
+          <StackPanel Spacing="6">
+            <TextBlock x:Name="CallHead" Text="YOUR ASSISTANT" Classes="cap" Foreground="#E2C172"/>
+            <TextBlock x:Name="CallText" Text="{Binding CallText}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
+            <Grid x:Name="CallWhy" ColumnDefinitions="14,*" RowDefinitions="Auto,Auto">
+              <TextBlock Text="+" Foreground="#7FDCA0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding CallPlus}" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock Grid.Row="1" Text="−" Foreground="#F3A0A0" FontWeight="ExtraBold" FontSize="12"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CallMinus}" FontSize="12" TextWrapping="Wrap"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="DoCallButton" Classes="lv gold" Content="Do it" Command="{Binding DoCallCommand}" ToolTip.Tip="{Binding CallTip}"/>
+              <Button x:Name="LeaveCallButton" Classes="lv" Content="Leave it" Command="{Binding LeaveCallCommand}" ToolTip.Tip="Keep the matchups as they are"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
         <!-- A sheet over the court: the full box score, the shot charts or the game flow (opened from Stats). -->
         <Border x:Name="SheetPanel" VerticalAlignment="Center" Background="#141920" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="10" Margin="14,10" Padding="10" MaxWidth="760" IsVisible="{Binding SheetOpen}">
           <DockPanel>

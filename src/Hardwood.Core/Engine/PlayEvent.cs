@@ -30,6 +30,9 @@ public enum PlayKind
 public sealed record PlayEvent(int Period, double Clock, PlayKind Kind, bool Home, Player? Actor, Player? Other,
                                ShotZone Zone, bool Made, int HomeScore, int AwayScore)
 {
+    /// <summary>Run 357: who guarded a shot from the field (recorded only: the engine had already picked him), or null.</summary>
+    public Player? Defender { get; init; }
+
     /// <summary>The side with the ball when the play happened: the actor's side for a shot, free throw, turnover or
     /// offensive rebound; the other side for a steal, defensive rebound or foul (the actor defended).</summary>
     public bool HomeOffense => Kind is PlayKind.Steal or PlayKind.DefensiveRebound or PlayKind.Foul ? !Home : Home;

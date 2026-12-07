@@ -97,6 +97,8 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty] private Team? _opponent;
     partial void OnOpponentChanged(Team? value) => OnPropertyChanged(nameof(HasOpponent));
     [ObservableProperty] private string _nextGame = "";
+    /// <summary>Run 357: the next game's competition.</summary>
+    [ObservableProperty] private Hardwood.Core.Presentation.CompetitionBrand? _nextBrand;
     [ObservableProperty] private string _nextDetail = "";
     [ObservableProperty] private string _scouting = "";
     [ObservableProperty] private string _chemistryText = "";
@@ -265,6 +267,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
         var next = s.NextMyGame;
         GameTag = ""; CourtLine = ""; StyleLine = "";
+        NextBrand = s.NextClubGame is { } ng ? s.BrandFor(ng) : null;
         if (next != null)
         {
             var opp = next.Opponent;

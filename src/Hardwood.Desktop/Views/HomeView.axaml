@@ -147,9 +147,10 @@
 
           <Border x:Name="NextPanel" Classes="panel" Padding="16" IsVisible="{Binding ShowNext}">
             <StackPanel Spacing="12">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding NextTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" ToolTip.Tip="{Binding NextTip}"/>
-                <TextBlock Grid.Column="1" Text="{Binding WinChanceText}" Foreground="{Binding WinChanceBrush}" FontWeight="Bold" Margin="10,0,0,0"
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:CompetitionMark x:Name="NextMark" Brand="{Binding NextBrand}" Size="20" Margin="0,0,10,0" VerticalAlignment="Center" IsVisible="{Binding NextBrand, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock Grid.Column="1" Text="{Binding NextTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" ToolTip.Tip="{Binding NextTip}"/>
+                <TextBlock Grid.Column="2" Text="{Binding WinChanceText}" Foreground="{Binding WinChanceBrush}" FontWeight="Bold" Margin="10,0,0,0"
                            ToolTip.Tip="The studio desk's number: both sides' strength on the day, and where it's played"/>
               </Grid>
               <TextBlock x:Name="GameTag" Text="{Binding GameTag}" Foreground="{DynamicResource HwAccentBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"

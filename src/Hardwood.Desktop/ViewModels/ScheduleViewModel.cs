@@ -14,6 +14,8 @@ public sealed class GameRow
     public string Opponent { get; init; } = "";
     public Hardwood.Core.Model.Team? OpponentTeam { get; init; }
     public string Competition { get; init; } = "";
+    /// <summary>Run 357: the competition's mark on the tile and in the table.</summary>
+    public Hardwood.Core.Presentation.CompetitionBrand? Brand { get; init; }
     public string Score { get; init; } = "";
     public string Outcome { get; init; } = "";
     public string ResultText => Outcome.Length > 0 ? $"{Outcome} {Score}" : Score;
@@ -253,7 +255,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             string kind = g.Played ? (g.Won ? "W" : "L") : nextGame == g ? "next" : "later";
             Games.Add(new GameRow
             {
-                Game = g, Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
+                Game = g, Brand = s.BrandFor(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
                 Competition = comp, Score = score, Outcome = outcome, Record = g.Played ? $"{w}-{l}" : "", TopPerformer = top,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
             });

@@ -105,6 +105,8 @@ public sealed partial class BoxScoreViewModel
         "", "#E2C172", "#0A1430", "#E2C172", "#0D1B3D", "#E2C172", "#0D1B3D", StudioShow.Network));
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
     public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()} · FINAL";
+    /// <summary>Run 357: the competition's mark (your club's games, and your nation's).</summary>
+    public CompetitionBrand? Brand { get; set; }
     public string StageLine { get; private set; } = "";
     public bool HasStage => StageLine.Length > 0;
     public string AwayAbbr => Result.Away.Team.Abbreviation;
@@ -152,13 +154,13 @@ public sealed partial class BoxScoreViewModel
         var s = Shell.Session;
         var human = s?.HumanTeam;
         _mine = human == null ? null : Result.Home.Team == human ? Result.Home : Result.Away.Team == human ? Result.Away : null;
-        if (GameSession.NationalPackage(Result.Home.Team, Result.Away.Team) is { } feed) Look = new BroadcastLook(feed);
+        if (GameSession.NationalPackage(Result.Home.Team, Result.Away.Team) is { } feed) { Look = new BroadcastLook(feed); Brand = CompetitionBrand.National("FIBA"); }
         if (s != null && _mine != null)
         {
             var mine = s.MyGames();
             _myGame = mine.FirstOrDefault(g => ReferenceEquals(g.Result, Result))
                       ?? mine.FirstOrDefault(g => g.Played && g.Date == Result.Date && g.Opponent == Them.Team);
-            if (_myGame != null) Look = new BroadcastLook(s.PackageOf(_myGame));
+            if (_myGame != null) { Look = new BroadcastLook(s.PackageOf(_myGame)); Brand = s.BrandFor(_myGame); }
             var lastPlayed = mine.LastOrDefault(g => g.Played);
             IsLatestMine = _myGame != null && lastPlayed != null && lastPlayed.Date == _myGame.Date && lastPlayed.Opponent == _myGame.Opponent;
             if (_myGame != null)
