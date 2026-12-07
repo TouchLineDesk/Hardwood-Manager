@@ -12,6 +12,8 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnCardKeys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         ApplyScale(UiScale.Current);
         UiScale.Changed += ApplyScale;
+        // Run 369: 150% and 175% need a wide window; a narrower one shows the biggest size that fits.
+        SizeChanged += (_, e) => { if (e.WidthChanged && _asked > UiScale.Always) ApplyScale(_asked); };
         // The top bar's buttons drop to a second row when they'd otherwise cover the team name (roadmap 1).
         _topReflow = Controls.Reflow.Watch(TopBar, TopLeft, TopRight);
         PageScroll.PropertyChanged += (_, e) =>
@@ -66,6 +68,8 @@ public partial class MainWindow : Window
     /// <summary>The text and interface size from Settings, applied to everything in the window.</summary>
     public void ApplyScale(double scale)
     {
+        _asked = scale;
+        scale = UiScale.Fit(scale, Bounds.Width > 0 ? Bounds.Width : Width);
         ScaleRoot.LayoutTransform = UiScale.Transform(scale);
         bool big = UiScale.Clamp(scale) >= BigTextScale;
         ScaleRoot.Classes.Set("bigText", big);   // H60: smaller tab headers at big text
@@ -89,6 +93,8 @@ public partial class MainWindow : Window
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);
     }
+
+    private double _asked = 1;
 
     /// <summary>From this text size the tab headers shrink so they stay on one row (H60).</summary>
     public const double BigTextScale = 1.15;

@@ -21,6 +21,14 @@ public sealed partial class GameSession
     /// <summary>Days between press conferences, and between locker-room moments.</summary>
     public const int PressGapDays = 13, LockerGapDays = 20, AnswerDays = 7;
 
+    /// <summary>Run 343's rule, here since run 369 (the save's card counts them too): the open questions that hold the game. Only one
+    /// whose message is still in the Inbox counts; any other lapses with your assistant's safe answer.</summary>
+    public List<PendingDecision> WaitingQuestions()
+    {
+        if (!Employed) return new();
+        var ids = Inbox.Select(m => m.Id).ToHashSet();
+        return OpenDecisions.Where(d => d.Options.Count > 0 && d.MessageId != 0 && ids.Contains(d.MessageId)).ToList();
+    }
     public List<PendingDecision> OpenDecisions => Employed ? Media.OpenFor(HumanTeam.Id).OrderBy(d => d.Expires).ToList() : new();
 
     /// <summary>Recent answered moments (yours and your assistant's), newest first.</summary>

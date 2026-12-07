@@ -1,83 +1,189 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.SettingsView"
-             x:DataType="vm:SettingsViewModel">
-  <ScrollViewer>
-    <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="16">
-      <Border Classes="panel" Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Saving" Classes="h2"/>
-          <TextBlock Text="{Binding SaveNote}" TextWrapping="Wrap" Classes="muted"/>
-          <Button Content="Save now" Command="{Binding SaveCareerCommand}" IsEnabled="{Binding CanSave}" HorizontalAlignment="Left"/>
-        </StackPanel>
+             x:DataType="vm:SettingsViewModel" Foreground="#E8EBF0">
+  <!-- Run 369 (queue item 17, `danny-start-settings-mockup-dec5`): Settings as drawn. -->
+  <UserControl.Styles>
+    <Style Selector="Button.plain">
+      <Setter Property="Background" Value="#1D222C"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Foreground" Value="#E8EBF0"/><Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Black"/></Style>
+    <Style Selector="TextBlock.small"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="ToggleSwitch"><Setter Property="OnContent" Value="{x:Null}"/><Setter Property="OffContent" Value="{x:Null}"/><Setter Property="MinWidth" Value="0"/><Setter Property="Margin" Value="0,0,12,0"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasBack}">
+        <Button x:Name="SettingsBack" Classes="plain" Content="‹ Back" Command="{Binding BackCommand}" Padding="12,7"/>
+        <TextBlock Text="SETTINGS" FontSize="16" FontWeight="Black" VerticalAlignment="Center"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Text="Changes apply at once and are kept for every career" Foreground="#7FDCA0" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"/>
+    </Grid>
+    <Grid x:Name="Body" Grid.Row="1" ColumnDefinitions="190,18,*" RowDefinitions="Auto,*">
+      <Border x:Name="Menu" Grid.RowSpan="2" Background="#13161D" BorderBrush="#222834" BorderThickness="1" CornerRadius="8" Padding="8" VerticalAlignment="Top">
+        <ItemsControl x:Name="SectionList" ItemsSource="{Binding Sections}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="168" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingsSection">
+              <Button Command="{Binding Go}" Background="{Binding Bg}" BorderThickness="0" CornerRadius="6" Padding="12,9" Margin="0,1" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Label}">
+                <StackPanel Spacing="2"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold"/><TextBlock Text="{Binding Sub}" Foreground="#8B93A3" FontSize="11"/></StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </Border>
-      <Border Classes="panel" Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Text and interface size" Classes="h2"/>
-          <TextBlock Text="Makes all text, tables and charts bigger or smaller. Pages reflow to fit, so nothing is cut off; at larger sizes some tables scroll sideways."
-                     TextWrapping="Wrap" Classes="muted"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="Size" VerticalAlignment="Center"/>
-            <ComboBox ItemsSource="{Binding SizeChoices}" SelectedItem="{Binding Size}" MinWidth="180"/>
+      <ScrollViewer x:Name="Pane" Grid.Column="2" Grid.RowSpan="2">
+        <Grid Margin="0,0,14,14"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="980"/></Grid.ColumnDefinitions>
+          <!-- Display -->
+          <StackPanel IsVisible="{Binding IsDisplay}" Spacing="14">
+            <TextBlock Classes="title" Text="Display"/>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Text and interface size" FontWeight="ExtraBold"/><TextBlock Grid.Column="1" Text="{Binding SizeText}" Foreground="#E2C172" FontWeight="Black" TextWrapping="Wrap"/></Grid>
+                <ItemsControl x:Name="SizeList" ItemsSource="{Binding Sizes}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SizeChoice"><Button Content="{Binding Label}" Command="{Binding Go}" IsEnabled="{Binding Enabled}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" MinWidth="64" Padding="10,8" Margin="0,0,6,6" FontWeight="ExtraBold" HorizontalContentAlignment="Center" c:Greyed.Reason="{Binding Why}"/></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Background="#13161D" BorderBrush="#3A4250" BorderThickness="1" CornerRadius="8" Padding="14">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="drawnHead" Text="PREVIEW"/>
+                    <TextBlock Text="Home 78 – 71 Visitors" FontSize="18" FontWeight="ExtraBold"/>
+                    <TextBlock Text="27 points, 8 assists. Pages reflow to fit, so nothing is cut off." Foreground="#C8CDD6" FontSize="13" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="small" Text="At the larger sizes, some tables scroll sideways. 150% and 175% need a wide window."/>
+              </StackPanel>
+            </Border>
           </StackPanel>
-        </StackPanel>
-      </Border>
-      <Border Classes="panel" Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Your assistant" Classes="h2"/>
-          <TextBlock Text="A panel on the right of every page: what to do next, what the page you're on is for, and strategy for your team. 'Grows with me' starts with the basics and moves on to strategy as you play."
-                     TextWrapping="Wrap" Classes="muted"/>
-          <CheckBox Content="Show the assistant" IsChecked="{Binding Guide.On}"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="How much it explains" VerticalAlignment="Center"/>
-            <ComboBox ItemsSource="{Binding Guide.LevelChoices}" SelectedItem="{Binding Guide.Level}" MinWidth="180"/>
+
+          <!-- Your assistant -->
+          <StackPanel IsVisible="{Binding IsAssistant}" Spacing="14">
+            <TextBlock Classes="title" Text="Your assistant"/>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,*">
+                  <ToggleSwitch IsChecked="{Binding AssistantOn}" AutomationProperties.Name="Show the assistant"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Show the assistant" FontWeight="ExtraBold"/><TextBlock Classes="small" Text="A panel on the right of every page: what to do next, what the page is for, strategy for your team."/></StackPanel>
+                </Grid>
+                <StackPanel Spacing="8" Opacity="{Binding LevelsOpacity}" IsEnabled="{Binding AssistantOn}">
+                  <TextBlock Classes="drawnHead" Text="HOW MUCH IT EXPLAINS"/>
+                  <ItemsControl x:Name="LevelList" ItemsSource="{Binding Levels}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CoachOption">
+                        <Button Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Top" c:Greyed.Reason="Greyed out: show the assistant first">
+                          <StackPanel Spacing="4"><TextBlock Text="{Binding Label}" Foreground="#E8EBF0" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Classes="small" Text="{Binding Gain}"/></StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="{Binding AssistantNote}" Foreground="#F0C56A" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding AssistantNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <Border BorderBrush="#1F2530" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                  <Grid ColumnDefinitions="*,10,Auto">
+                    <WrapPanel VerticalAlignment="Center"><TextBlock Text="Tips you've hidden: " Foreground="#C8CDD6"/><TextBlock Text="{Binding HiddenTips}" FontWeight="Black"/></WrapPanel>
+                    <Button Grid.Column="2" Classes="plain" Content="Show hidden tips again" Command="{Binding ShowTipsCommand}"/>
+                  </Grid>
+                </Border>
+                <TextBlock Classes="small" Text="{Binding Guide.ResetNote}" IsVisible="{Binding Guide.ResetNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
-          <Button Content="Show hidden tips again" Command="{Binding Guide.ResetDismissedCommand}" HorizontalAlignment="Left"/>
-          <TextBlock Text="{Binding Guide.ResetNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Guide.ResetNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        </StackPanel>
-      </Border>
-      <Border Classes="panel" Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Sound" Classes="h2"/>
-          <TextBlock Text="The crowd in live games: it swells with big crowds, runs and close finishes, cheers the home side's baskets and groans at the visitors'. The referee's whistle and the buzzer too. At 4× and 8× only the biggest moments play. The speaker button on the live game (or M) mutes it there."
-                     TextWrapping="Wrap" Classes="muted"/>
-          <CheckBox Content="Play the crowd's sound in live games" IsChecked="{Binding SoundOn}"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="Volume" VerticalAlignment="Center"/>
-            <Slider Minimum="0" Maximum="100" Value="{Binding SoundVolume}" IsEnabled="{Binding SoundOn}" Width="240"/>
-            <TextBlock Text="{Binding SoundVolumeText}" VerticalAlignment="Center" Classes="muted"/>
+
+          <!-- Sound -->
+          <StackPanel IsVisible="{Binding IsSound}" Spacing="14">
+            <TextBlock Classes="title" Text="Sound"/>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*">
+                  <ToggleSwitch IsChecked="{Binding SoundOn}" AutomationProperties.Name="The crowd in live games"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="The crowd in live games" FontWeight="ExtraBold"/><TextBlock Classes="small" Text="Swells with big crowds, runs and close finishes; the whistle and the buzzer too."/></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="70,28,10,*,10,28,48" Opacity="{Binding SoundOpacity}" IsEnabled="{Binding SoundOn}">
+                  <TextBlock Classes="small" Text="Volume" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding QuieterCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Quieter"/>
+                  <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding SoundVolume}" Foreground="#C9A24A" VerticalAlignment="Center" AutomationProperties.Name="Crowd volume"/>
+                  <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding LouderCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Louder"/>
+                  <TextBlock Grid.Column="6" Text="{Binding SoundVolumeText}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Classes="small" Text="At 4× and 8× only the biggest moments play. On the live game, M mutes it."/>
+              </StackPanel>
+            </Border>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,10,Auto">
+                  <StackPanel><TextBlock Text="Fight songs (college)" FontWeight="ExtraBold"/><TextBlock Classes="small" Text="The home band plays its school's song before the tip, at halftime, after a home run of 8-0 or more and on a home win." ToolTip.Tip="{Binding RealFightSongsText}"/></StackPanel>
+                  <Border Grid.Column="2" Background="{Binding SongsTagBg}" CornerRadius="4" Padding="8,2" VerticalAlignment="Top"><TextBlock Text="{Binding SongsTag}" Foreground="{Binding SongsTagFg}" FontSize="11" FontWeight="ExtraBold"/></Border>
+                </Grid>
+                <TextBlock Classes="small" Text="{Binding SongsNote}"/>
+                <Grid ColumnDefinitions="*,10,Auto" RowDefinitions="Auto,6,Auto">
+                  <TextBlock Text="{Binding FightSongsText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <Button Grid.Column="2" Classes="plain" Content="Open folder" Command="{Binding OpenFightSongsCommand}" ToolTip.Tip="{Binding FightSongsFolder}"/>
+                  <TextBlock Grid.Row="2" Text="{Binding BandText}" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip.Tip="{Binding BandTip}"/>
+                  <Button Grid.Row="2" Grid.Column="2" Classes="plain" Content="Open folder" Command="{Binding OpenBandCommand}" ToolTip.Tip="{Binding BandTip}"/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="Auto,*">
+                  <ToggleSwitch x:Name="VoiceSwitch" IsChecked="{Binding StudioVoices}" IsEnabled="{Binding VoicesInstalled}" Opacity="{Binding VoicesOpacity}" AutomationProperties.Name="Speak the studio shows" c:Greyed.Reason="{x:Static vm:SettingsViewModel.VoiceWhy}"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Speak the studio shows" FontWeight="ExtraBold"/><TextBlock Classes="small" Text="The pre-game, halftime and postgame shows, each voice its own."/></StackPanel>
+                </Grid>
+                <StackPanel Spacing="8" IsVisible="{Binding VoicesInstalled}">
+                  <Grid ColumnDefinitions="70,28,10,*,10,28,48" IsEnabled="{Binding StudioVoices}">
+                    <TextBlock Classes="small" Text="Volume" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="plain" Content="−" Command="{Binding VoiceQuieterCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices quieter"/>
+                    <Slider Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding StudioVoiceVolume}" VerticalAlignment="Center" AutomationProperties.Name="Voice volume"/>
+                    <Button Grid.Column="5" Classes="plain" Content="+" Command="{Binding VoiceLouderCommand}" Width="28" Height="28" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Voices louder"/>
+                    <TextBlock Grid.Column="6" Text="{Binding StudioVoiceVolumeText}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                  <CheckBox Content="Speak a little quicker (1.15×)" IsChecked="{Binding StudioVoiceFast}" IsEnabled="{Binding StudioVoices}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding VoicePackStatus}" FontSize="12" Foreground="#F0C56A" TextWrapping="Wrap"/>
+                <StackPanel Spacing="4" IsVisible="{Binding VoicesMissing}">
+                  <TextBlock Classes="small" Text="{x:Static vm:SettingsViewModel.VoiceSteps}"/>
+                  <SelectableTextBlock Text="{x:Static vm:SettingsViewModel.VoicePackUrl}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
-          <TextBlock Text="Fight songs: at a college game the home band plays its school's song before the tip, at halftime, after a home run of 8-0 or more and when the home side wins. A school whose real fight song was published in 1930 or earlier (so its music is public domain) plays that song, newly arranged; every other program has its own original song. To use your own recording instead, put it in the fight-songs folder named after the school (for example &quot;Duke.ogg&quot; or &quot;miami-fl.mp3&quot;; .ogg, .wav or .mp3)."
-                     TextWrapping="Wrap" Classes="muted"/>
-          <TextBlock Text="{Binding RealFightSongsText}" TextWrapping="Wrap" Classes="muted"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="{Binding FightSongsText}" VerticalAlignment="Center"/>
-            <Button Content="Open folder" Command="{Binding OpenFightSongsCommand}" ToolTip.Tip="{Binding FightSongsFolder}"/>
+
+          <!-- Saving -->
+          <StackPanel IsVisible="{Binding IsSaving}" Spacing="14">
+            <TextBlock Classes="title" Text="Saving"/>
+            <Border Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,10,Auto,8,Auto">
+                  <StackPanel><TextBlock Text="{Binding SaveFileName}" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Classes="small" Text="{Binding SaveFolder}"/><TextBlock Classes="small" Text="{Binding SavedAgo}" Foreground="#7FDCA0" IsVisible="{Binding SavedAgo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{Binding SaveNote}"/></StackPanel>
+                  <Button Grid.Column="2" Classes="goldPick" Content="Save now" Command="{Binding SaveCareerCommand}" IsEnabled="{Binding CanSave}" Padding="16,9" CornerRadius="6" FontWeight="Black" VerticalAlignment="Top" c:Greyed.Reason="{Binding SaveWhy}"/>
+                  <Button Grid.Column="4" Classes="plain" Content="Open folder" Command="{Binding OpenSavesCommand}" Padding="14,9" VerticalAlignment="Top"/>
+                </Grid>
+                <TextBlock Classes="drawnHead" Text="BACKUPS · KEPT AUTOMATICALLY"/>
+                <ItemsControl ItemsSource="{Binding Backups}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DrawnFact">
+                      <Border Background="#1D222C" CornerRadius="6" Padding="10,8" Margin="0,0,0,6"><Grid ColumnDefinitions="24,*,10,Auto"><TextBlock Text="✓" Foreground="#7FDCA0" FontWeight="Black"/><TextBlock Grid.Column="1" Text="{Binding Key}" TextWrapping="Wrap"/><TextBlock Grid.Column="3" Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="12"/></Grid></Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="small" Text="{Binding NoBackups}" IsVisible="{Binding NoBackups, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock Classes="small" Text="The game saves as you play and keeps the two previous saves. If a save won't load, the start screen offers its backup."/>
+              </StackPanel>
+            </Border>
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="{Binding BandText}" VerticalAlignment="Center" ToolTip.Tip="{Binding BandTip}"/>
-            <Button Content="Open folder" Command="{Binding OpenBandCommand}" ToolTip.Tip="{Binding BandTip}"/>
+
+          <!-- Graphics and packs -->
+          <StackPanel IsVisible="{Binding IsPacks}" Spacing="14">
+            <TextBlock Classes="title" Text="Graphics and packs"/>
+            <ContentControl Content="{Binding OpenPacks}"/>
           </StackPanel>
-        </StackPanel>
-      </Border>
-      <Border Classes="panel" Padding="16">
-        <StackPanel Spacing="8">
-          <TextBlock Text="Studio voices" Classes="h2"/>
-          <TextBlock Text="With the optional voice pack installed, the pre-game, halftime and postgame shows are spoken: the host and each analyst in his own voice, line by line with the screen. Autorun waits for each line; Skip and Continue stop the voice at once, and the crowd drops under it at halftime. The live play-by-play isn't spoken. To install, download HardwoodManager-VoicePack-v1-win-x64.zip from the voicepack-v1 release and unzip it into the game's folder (it adds a &quot;voice&quot; folder)."
-                     TextWrapping="Wrap" Classes="muted"/>
-          <TextBlock Text="{Binding VoicePackStatus}" TextWrapping="Wrap"/>
-          <CheckBox Content="Speak the studio shows" IsChecked="{Binding StudioVoices}"/>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <TextBlock Text="Voice volume" VerticalAlignment="Center"/>
-            <Slider Minimum="0" Maximum="100" Value="{Binding StudioVoiceVolume}" IsEnabled="{Binding StudioVoices}" Width="240"/>
-            <TextBlock Text="{Binding StudioVoiceVolumeText}" VerticalAlignment="Center" Classes="muted"/>
-          </StackPanel>
-          <CheckBox Content="Speak a little quicker (1.15×)" IsChecked="{Binding StudioVoiceFast}" IsEnabled="{Binding StudioVoices}"/>
-          <TextBlock Text="{x:Static vm:SettingsViewModel.VoicePackUrl}" Classes="muted" TextWrapping="Wrap"/>
-        </StackPanel>
-      </Border>
-      <ContentControl Content="{Binding Graphics}"/>
-    </StackPanel>
-  </ScrollViewer>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
 </UserControl>

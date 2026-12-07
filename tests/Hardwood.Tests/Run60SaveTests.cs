@@ -113,6 +113,7 @@ public class Run60SaveTests
             // Settings' Save now.
             vm.Navigate("Settings"); Settle();
             var settings = (SettingsViewModel)vm.CurrentPage!;
+            settings.Section = SettingsViewModel.SavingSection; Settle();   // run 369: Settings opens on Display
             Assert.True(settings.CanSave);
             Assert.Contains("every 7 days", settings.SaveNote);
             var save = window.GetVisualDescendantsOf<Avalonia.Controls.Button>().First(b => b.IsEffectivelyVisible && (b.Content as string) == "Save now");

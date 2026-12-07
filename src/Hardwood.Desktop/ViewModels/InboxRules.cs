@@ -17,12 +17,7 @@ public static class InboxRules
     /// <remarks>Review (run 343): only a question whose message is still in the Inbox holds the game. One whose message is
     /// gone (the inbox's 400-message trim, an old club's question, an old save) can't be answered on screen, so it is left
     /// to lapse with your assistant's safe answer, as before, rather than holding the game for ever.</remarks>
-    public static List<PendingDecision> Questions(GameSession s)
-    {
-        if (!s.Employed) return new();
-        var ids = s.Inbox.Select(m => m.Id).ToHashSet();
-        return s.OpenDecisions.Where(d => d.Options.Count > 0 && d.MessageId != 0 && ids.Contains(d.MessageId)).ToList();
-    }
+    public static List<PendingDecision> Questions(GameSession s) => s.WaitingQuestions();
 
     /// <summary>How many questions hold the game (the Continue button reads "Answer N first").</summary>
     public static int Waiting(GameSession s) => Questions(s).Count;

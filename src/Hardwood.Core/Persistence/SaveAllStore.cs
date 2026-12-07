@@ -32,6 +32,7 @@ public static class SaveAllStore
         PeopleStore.WritePeople(conn, s);
         file.AfterStoreWrite?.Invoke("people");
         CareerStore.WriteCareer(conn, s);
+        SaveCard.Write(conn, s);   // run 369: the start screen's card of this career
         file.AfterStoreWrite?.Invoke("career");
         tx.Commit(); // disposing an uncommitted transaction rolls it back
     }

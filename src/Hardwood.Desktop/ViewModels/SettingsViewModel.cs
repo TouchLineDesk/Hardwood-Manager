@@ -6,12 +6,22 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed partial class SettingsViewModel : PageViewModel
 {
     public override string Title => "Settings";
-    public GraphicsSettingsViewModel Graphics { get; }
+    private readonly Func<IEnumerable<(string league, IEnumerable<Core.Model.Team> teams)>>? _clubs;
+    private readonly Action? _back;
+    private GraphicsSettingsViewModel? _graphics;
+    /// <summary>The packs. Built when its section is first opened: on the start screen it needs a world's clubs to match against.</summary>
+    public GraphicsSettingsViewModel Graphics => _graphics ??= _clubs != null ? new GraphicsSettingsViewModel(_clubs)
+        : new GraphicsSettingsViewModel(() => Leagues(Shell), () => Shell.RequestPortraits(), () => Shell.Session, () => Shell.AfterTick());
     /// <summary>The assistant's switch and level (decisions #115-118).</summary>
     public GuideViewModel Guide => Shell.Guide;
 
-    public SettingsViewModel(MainViewModel shell) : base(shell) =>
-        Graphics = new GraphicsSettingsViewModel(() => Leagues(shell), () => shell.RequestPortraits(), () => shell.Session, () => shell.AfterTick());
+    /// <param name="clubs">On the start screen: the clubs a new career would have (in a career, the career's own).</param>
+    /// <param name="back">On the start screen: back to it.</param>
+    public SettingsViewModel(MainViewModel shell, Func<IEnumerable<(string league, IEnumerable<Core.Model.Team> teams)>>? clubs = null, Action? back = null) : base(shell)
+    {
+        _clubs = clubs; _back = back;
+        SectionsDrawn(); RefreshDrawn();
+    }
 
     /// <summary>Save now (D74 B, #635): the game also saves every 7 days, at phase changes and on quit.</summary>
     public bool CanSave => Shell.Session?.Save != null && !Shell.IsBusy;
@@ -33,6 +43,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         Shell.Session!.SaveNow();
         OnPropertyChanged(nameof(SaveNote));
         Shell.RefreshHeader();
+        RefreshDrawn();
     }
 
     /// <summary>M6 (run 153): the master switch and volume for the live game's crowd (the live view's speaker button
@@ -40,7 +51,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool SoundOn
     {
         get => AppSettings.Current.SoundOn;
-        set { if (AppSettings.Current.SoundOn == value) return; AppSettings.Current.SoundOn = value; AppSettings.Current.Save(); OnPropertyChanged(); }
+        set { if (AppSettings.Current.SoundOn == value) return; AppSettings.Current.SoundOn = value; AppSettings.Current.Save(); OnPropertyChanged(); SoundDrawn(); }
     }
     public double SoundVolume
     {
@@ -88,7 +99,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             if (_voicePackStatus != null) return _voicePackStatus;
             if (Hardwood.Desktop.Audio.StudioSpeech.StatusIfReady is { } now) return _voicePackStatus = now;
             _ = Hardwood.Desktop.Audio.StudioSpeech.StatusAsync().ContinueWith(t =>
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => { _voicePackStatus = t.Result; OnPropertyChanged(nameof(VoicePackStatus)); }));
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { _voicePackStatus = t.Result; OnPropertyChanged(nameof(VoicePackStatus)); SoundDrawn(); }));
             return "Checking the voice pack…";
         }
     }
@@ -145,26 +156,6 @@ public sealed partial class SettingsViewModel : PageViewModel
         OnPropertyChanged(nameof(FightSongsText));
     }
 
-    /// <summary>Text and interface size (roadmap 1): 90-130% of the standard size.</summary>
-    public IReadOnlyList<string> SizeChoices { get; } = UiScale.Percents.Select(UiScale.Label).ToList();
-
-    public string Size
-    {
-        get
-        {
-            int pct = (int)Math.Round(UiScale.Current * 100);
-            int nearest = UiScale.Percents.OrderBy(p => Math.Abs(p - pct)).First();
-            return UiScale.Label(nearest);
-        }
-        set
-        {
-            int i = SizeChoices.ToList().IndexOf(value);
-            if (i < 0) return;
-            UiScale.Set(UiScale.Percents[i] / 100.0);
-            OnPropertyChanged();
-        }
-    }
-
     /// <summary>The top league and every competition in the world, for logo matching and the team list.</summary>
     public static IEnumerable<(string league, IEnumerable<Core.Model.Team> teams)> Leagues(MainViewModel shell)
     {
@@ -172,12 +163,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         yield return (Hardwood.Core.Names.Brand.Top, s.League.Teams);
         foreach (var c in s.World.Competitions.Where(c => c.Profile.Kind != Core.World.CompetitionKind.Continental))
             yield return (c.Profile.Name, c.Clubs);
+        if (s.World.College is { } cw) yield return (StartViewModel.CollegeChoice, cw.Programs);
     }
 
     public override void Refresh()
     {
         OnPropertyChanged(nameof(SaveNote));
         OnPropertyChanged(nameof(CanSave));
+        RefreshDrawn();
+        if (_graphics == null) return;
         Graphics.UpdateFaceStatus();
         Graphics.UpdateLogoStatus();
         Graphics.UpdateNameStatus();

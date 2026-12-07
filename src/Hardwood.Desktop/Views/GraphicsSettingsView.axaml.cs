@@ -26,4 +26,9 @@ public partial class GraphicsSettingsView : UserControl
     {
         if (DataContext is GraphicsSettingsViewModel vm && await Pick(vm.LogoFolder, "Choose your logo pack folder") is { } path) vm.LogoFolder = path;
     }
+
+    private async void BrowseNames(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphicsSettingsViewModel vm && await Pick(vm.NamePackFile, "Choose the folder with your names file") is { } path) vm.NamePackFile = path;
+    }
 }
