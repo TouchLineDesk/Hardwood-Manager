@@ -62,6 +62,7 @@ public class Run200RivalCoachesUiTests
             Assert.True(board.RivalCoachRows.Count > rivals);
             Assert.All(board.RivalCoachRows.Take(rivals), r => Assert.Equal("Rival", r.Tag));
             Assert.All(board.RivalCoachRows, r => Assert.Contains("Reputation", r.Detail));
+            board.View = 2; // run 361: their own tab
             Settle(window);
             Settle(window);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Profile rival coaches | {p}");

@@ -71,6 +71,10 @@ public class Run201CoachingLegacyUiTests
             Assert.True(board.HasMyTree);
             Assert.StartsWith($"{bench.Name}: head coach at ", board.MyCareerTree[0]);
 
+            board.View = 1; // run 361: the career tab, as drawn
+            Assert.Equal(new[] { "2026-27", "2025-26", "2024-25" }, board.CareerRows.Select(r => r.Season));
+            Assert.Equal("Final Four · 3 seed", board.CareerRows[1].Result);
+            Assert.Contains(board.TreeCards, t => t.Name == bench.Name);
             Settle(window);
             var panel = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "MyCareerPanel");
             ScrollTo(panel);

@@ -69,6 +69,13 @@ public sealed class EraCard
     public string Span => Era.Span;
     public IReadOnlyList<string> Lines => Era.Lines;
     public bool HasCrest => Club != null;
+    // Run 361: the era as drawn: one line, and its years as chips (a title starred).
+    public IBrush Banner => Drawn.Banner(Club);
+    public IBrush Edge => Mine ? Drawn.Gold : Drawn.Line;
+    public string Line => Era.Lines[0];
+    public IReadOnlyList<string> More => Era.Lines.Skip(1).ToList();
+    public IReadOnlyList<DrawnFact> Years => (Era.College ? Era.FinalYears : Era.TitleYears).Select(y => Era.TitleYears.Contains(y)
+        ? new DrawnFact($"{y} ★", "", Drawn.Gold, $"Champions {y}") : new DrawnFact($"{y} F4", "", Drawn.Grey, $"Final Four {y}")).ToList();
 }
 
 /// <summary>W6: a decade's two all-decade teams as text lines ("G  Shai Gilgeous-Alexander (OKC) · 3 MVPs …").</summary>
@@ -117,6 +124,8 @@ public sealed record RecordTable(string Title, IReadOnlyList<RecordRow> Rows)
     public Player? Leader { get; init; }
     public Team? LeaderClub { get; init; }
     public IBrush Stripe { get; init; } = new SolidColorBrush(Color.Parse("#2A323D"));
+    /// <summary>Run 361: your club's best in this column ("" when none is kept).</summary>
+    public string OurBest { get; init; } = "";
     public RecordRow? Top => Rows.Count > 0 ? Rows[0] : null;
     public bool HasTop => Rows.Count > 0;
     public IReadOnlyList<RecordRow> Rest => Rows.Skip(1).ToList();
@@ -287,14 +296,14 @@ public sealed partial class HistoryViewModel : PageViewModel
     [ObservableProperty] private bool _isCollege;
     public string MvpHeader => IsCollege ? "Player of the Year" : "MVP";
     public string FinalsMvpHeader => IsCollege ? "Most Outstanding" : "Finals MVP";
-    partial void OnIsCollegeChanged(bool value) { OnPropertyChanged(nameof(MvpHeader)); OnPropertyChanged(nameof(FinalsMvpHeader)); OnPropertyChanged(nameof(ShowProTabs)); }
+    partial void OnIsCollegeChanged(bool value) { OnPropertyChanged(nameof(MvpHeader)); OnPropertyChanged(nameof(FinalsMvpHeader)); OnPropertyChanged(nameof(ShowProTabs)); OnPropertyChanged(nameof(EraRule)); }
     public bool ShowProTabs => !IsCollege;
 
     private void RefreshCollege()
     {
         var s = Session; var cw = s.World.College!;
         IsReal = false; RealPastCards = new(); RealPastTitle = "";
-        if (Tab is not (0 or 4 or 5 or 6)) Tab = 0; // the pro tabs are hidden; Seasons (0), College records (4), the Almanac (5) and Eras (6) stay
+        if (Tab is 2 or 3) Tab = 0; // the real NBA's records and the pros' milestones are hidden
         var cards = new List<SeasonCard>();
         int us = s.HumanTeam.Id;
         foreach (var h in cw.History.OrderByDescending(h => h.Year))
@@ -482,7 +491,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         Rows.Clear();
         var s = Session;
         IsCollege = s.CollegeWords && s.World.College != null;
-        if (IsCollege) { RefreshCollege(); BuildAlmanacs(); BuildEras(); return; }
+        if (IsCollege) { RefreshCollege(); BuildAlmanacs(); BuildEras(); BuildDrawn(Eras.PlayersOf(s)); return; }
         // H64 (run 88): award winners and record holders who moved abroad are still named (they were "-" once they left).
         var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World?.Players ?? Enumerable.Empty<Player>())
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
@@ -519,6 +528,7 @@ public sealed partial class HistoryViewModel : PageViewModel
         BuildReal(all);
         BuildAlmanacs();
         BuildEras();
+        BuildDrawn(all);
         int titles = s.League.History.Count(h => h.ChampionTeamId == s.HumanTeam.Id);
         Summary = s.League.History.Count == 0 ? "No completed seasons yet." : $"{s.League.History.Count} season{(s.League.History.Count == 1 ? "" : "s")} played · {titles} title{(titles == 1 ? "" : "s")} for {s.HumanTeam.FullName}";
         SeasonsNote = s.League.History.Count > 0 ? ""
@@ -545,6 +555,8 @@ public sealed partial class HistoryViewModel : PageViewModel
                 var table = new RecordTable(c.Label, top.Select((e, i) => new RecordRow(i + 1, $"{e.Value:0}",
                     e.PlayerId != null ? $"{e.PlayerName} ({e.Team})" : e.Team,
                     $"vs {e.Opponent}, {(e.Date is { } d ? d.ToString("MMM d, yyyy") : SeasonText(e.Season))}", e.TeamId == us)).ToList());
+                var ours = book.Top(c.Key).FirstOrDefault(e => e.TeamId == us);
+                table = table with { OurBest = ours == null ? $"not in the top {RecordBook.Keep} kept" : $"{ours.Value:0}" + (ours.PlayerId != null ? $" · {ours.PlayerName}" : $" vs {ours.Opponent}") };
                 return top.Count == 0 ? table : Lead(table, P(top[0].PlayerId), s.FindTeam(top[0].TeamId));
             })
             .ToList();
@@ -557,7 +569,9 @@ public sealed partial class HistoryViewModel : PageViewModel
             var leaders = RecordBook.SeasonLeaders(seasons, of, min).ToList();
             var table = new RecordTable(title, leaders.Select((x, i) => new RecordRow(i + 1, x.Value.ToString(fmt),
                 $"{(players.TryGetValue(x.Stats.PlayerId, out var p) ? p.Name : "Unknown")} ({Abbr(x.Stats.TeamId)})",
-                SeasonText(x.Stats.Season) + (x.Stats.Season == s.League.Season ? " (so far)" : ""), x.Stats.TeamId == us)).ToList());
+                SeasonText(x.Stats.Season) + (x.Stats.Season == s.League.Season && s.Phase != SessionPhase.Offseason ? " (so far)" : ""), x.Stats.TeamId == us)).ToList());
+            var ours = RecordBook.SeasonLeaders(seasons.Where(x => x.TeamId == us), of, min).FirstOrDefault();
+            if (ours.Stats != null) table = table with { OurBest = $"{ours.Value.ToString(fmt)} · {P(ours.Stats.PlayerId)?.Name ?? "Unknown"}, {SeasonText(ours.Stats.Season)}" };
             return leaders.Count == 0 ? table : Lead(table, P(leaders[0].Stats.PlayerId), s.FindTeam(leaders[0].Stats.TeamId));
         }
         SeasonRecords = new()
@@ -570,7 +584,8 @@ public sealed partial class HistoryViewModel : PageViewModel
             Season("Blocks in a season", x => x.Blocks, "N0", 1),
         };
 
-        var careers = RecordBook.CareerWithCurrent(s.League.Careers, s.Stats);
+        // Run 361: the summer has already added the season to every career (LeBron gained it twice: 1,732 games for 1,677).
+        var careers = s.Phase == SessionPhase.Offseason ? s.League.Careers : RecordBook.CareerWithCurrent(s.League.Careers, s.Stats);
         RecordTable Career(string title, Func<CareerTotals, double> of)
         {
             var leaders = RecordBook.CareerLeaders(careers, of).ToList();
@@ -578,6 +593,8 @@ public sealed partial class HistoryViewModel : PageViewModel
                 players.TryGetValue(c.PlayerId, out var p) ? p.Name + (p.TeamId is { } t ? $" ({Abbr(t)})" : s.League.Retired.Contains(p) ? " (retired)" : "") : "Unknown",
                 $"{c.Games:N0} games", players.TryGetValue(c.PlayerId, out var q) && q.TeamId == us)).ToList());
             if (leaders.Count == 0) return table;
+            var ours = RecordBook.CareerLeaders(careers.Where(kv => P(kv.Key)?.TeamId == us).ToDictionary(kv => kv.Key, kv => kv.Value), of).FirstOrDefault();
+            if (ours != null) table = table with { OurBest = $"{of(ours):N0} · {P(ours.PlayerId)!.Name}" };
             // The holder's club: where he plays now, or where he played most.
             var leader = P(leaders[0].PlayerId);
             var club = leader?.TeamId is { } tid ? s.FindTeam(tid)

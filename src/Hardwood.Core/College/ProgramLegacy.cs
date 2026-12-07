@@ -38,6 +38,10 @@ public sealed class LegacySeason
     public int Ast { get; init; }
 }
 
+/// <summary>Run 361: a program's best single game in a column, from the games played in full (your program's, and others' on the
+/// full engine: the quick sim keeps no box).</summary>
+public sealed record LegacyGame(int Value, int PlayerId, string Name, int OpponentId, DateOnly Date);
+
 /// <summary>A member of a program's Hall of Fame, inducted the night his last season ends.</summary>
 public sealed class LegacyInductee
 {
@@ -95,6 +99,8 @@ public sealed class ProgramLegacy
     public List<LegacyCareer> Careers { get; set; } = new();
     public List<LegacySeason> Seasons { get; set; } = new();
     public List<LegacyInductee> Hall { get; set; } = new();
+    /// <summary>Run 361: the best single games by column ("pts", "reb", "ast", "blk"); empty before v0.348.0.</summary>
+    public Dictionary<string, LegacyGame> Highs { get; set; } = new();
 
     [JsonIgnore] public IEnumerable<LegacyInductee> Rafters => Hall.Where(h => h.Jersey != null).OrderBy(h => h.Class).ThenBy(h => h.Jersey);
     [JsonIgnore] public bool Empty => Careers.Count == 0 && Hall.Count == 0;
@@ -137,6 +143,22 @@ public sealed partial class CollegeWorld
 
     /// <summary>A program's legacy book (an empty one if it has none yet; not added).</summary>
     public ProgramLegacy LegacyOf(int teamId) => Legacy.FirstOrDefault(l => l.TeamId == teamId) ?? new ProgramLegacy { TeamId = teamId };
+
+    /// <summary>Run 361: a game played in full joins both programs' single-game bests (an equal mark doesn't replace the first).</summary>
+    private void NoteGameHighs(CollegeGame g, Hardwood.Core.Engine.GameResult r)
+    {
+        foreach (var (box, opp) in new[] { (r.Home, g.AwayId), (r.Away, g.HomeId) })
+        {
+            if (Program(box.Team.Id) == null) continue;
+            var highs = LegacyBook(box.Team.Id).Highs;
+            foreach (var l in box.Lines.Where(l => l.Seconds > 0))
+                foreach (var (key, v) in new[] { ("pts", l.Points), ("reb", l.Rebounds), ("ast", l.Assists), ("blk", l.Blocks) })
+                    if (v > 0 && (!highs.TryGetValue(key, out var best) || v > best.Value)) highs[key] = new LegacyGame(v, l.Player.Id, l.Player.Name, opp, g.Date);
+        }
+    }
+
+    /// <summary>The last season a program's book counted (0: none).</summary>
+    public int LegacyOfYear(int teamId) => Legacy.FirstOrDefault(l => l.TeamId == teamId)?.LastYear ?? 0;
 
     private ProgramLegacy LegacyBook(int teamId)
     {

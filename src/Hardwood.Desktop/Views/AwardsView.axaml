@@ -4,143 +4,85 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.AwardsView"
              x:DataType="vm:AwardsViewModel">
+  <!-- Run 361 (`danny-history-awards-mockup-dec5`): the Awards page as drawn, for a college and a pro career. -->
   <UserControl.Resources>
-    <DataTemplate x:Key="HonourChipTemplate" x:DataType="vm:HonourChip">
-      <Border Classes="honourChip" Classes.mine="{Binding Mine}" Margin="0,0,6,6" ToolTip.Tip="{Binding Name}">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="26" Height="26" VerticalAlignment="Center"/>
-          <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <TextBlock Text="{Binding Team}" Classes="muted" FontSize="11" VerticalAlignment="Center"/>
-          <c:Icon Kind="Star" Width="13" Height="13" Foreground="{DynamicResource HwAccentBrush}" IsVisible="{Binding Star}" VerticalAlignment="Center" ToolTip.Tip="{Binding StarTip}"/>
-        </StackPanel>
-      </Border>
-    </DataTemplate>
+    <DataTemplate x:Key="HonourChipTemplate" x:DataType="vm:HonourChip"><Border Classes="honourChip" Classes.mine="{Binding Mine}" Margin="0,0,5,5"><StackPanel Orientation="Horizontal" Spacing="6"><c:PlayerLink Wrap="True" Player="{Binding Player}" Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"/><TextBlock Text="{Binding Team}" Classes="muted" FontSize="11" VerticalAlignment="Center"/><c:Icon Kind="Star" Width="13" Height="13" Foreground="#C9A24A" IsVisible="{Binding Star}" VerticalAlignment="Center" ToolTip.Tip="{Binding StarTip}"/></StackPanel></Border></DataTemplate>
   </UserControl.Resources>
   <ScrollViewer>
-    <StackPanel Spacing="10">
-      <Grid ColumnDefinitions="Auto,*,Auto">
-        <c:CompetitionBadge Kind="Finals" Width="48" Height="48" Margin="0,0,12,0"/>
-        <StackPanel Grid.Column="1">
-          <TextBlock Text="{Binding Headline}" Classes="h1" Margin="0"/>
-          <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap"/>
-        </StackPanel>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-          <ComboBox x:Name="Views" ItemsSource="{Binding Views}" SelectedItem="{Binding View}" Width="120" IsVisible="{Binding HasSeason}" ToolTip.Tip="The winners as cards, or the full vote tables"/>
-          <ComboBox ItemsSource="{Binding Seasons}" SelectedItem="{Binding Season}" Width="200"/>
-        </StackPanel>
+    <StackPanel Spacing="12" Margin="0,0,12,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <WrapPanel VerticalAlignment="Center">
+          <TextBlock Text="Awards" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <ItemsControl x:Name="YearPills" ItemsSource="{Binding Years}" IsVisible="{Binding ShowSeasonTab}" VerticalAlignment="Center"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+          <Panel IsVisible="{Binding ShowSeasonTab}"><ComboBox x:Name="AllYears" ItemsSource="{Binding Seasons}" SelectedItem="{Binding Season}" IsVisible="{Binding MoreYears}" MinWidth="120" Height="28" ToolTip.Tip="Every season"/></Panel>
+        </WrapPanel>
+        <ItemsControl Grid.Column="1" x:Name="AwardTabs" Classes="drawnTabs" ItemsSource="{Binding Tabs}" VerticalAlignment="Top" Margin="12,0,0,0"/>
       </Grid>
 
-      <Border Classes="panel" IsVisible="{Binding HasEmptyNote}">
-        <Grid ColumnDefinitions="Auto,*">
-          <c:Icon Kind="History" Width="20" Height="20" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,0,10,0"/>
-          <TextBlock x:Name="EmptyNote" Grid.Column="1" Text="{Binding EmptyNote}" TextWrapping="Wrap"/>
-        </Grid>
-      </Border>
-
-      <!-- Run 75 (review #13 rank 12): the winners as trophy cards, each vote as a ladder of bars, the teams as chips. -->
-      <StackPanel x:Name="CardsView" Spacing="10" IsVisible="{Binding ShowCards}">
-        <ItemsControl x:Name="WinnerCards" ItemsSource="{Binding Winners}" IsVisible="{Binding HasWinners}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:WinnerCard">
-              <Border Classes="panel" Classes.mine="{Binding Mine}" Width="268" MinHeight="150" Margin="0,0,10,10" Padding="0" ToolTip.Tip="{Binding Tip}">
-                <Border BorderBrush="{Binding Stripe}" BorderThickness="0,5,0,0" CornerRadius="5" Padding="12,8,12,10">
-                  <StackPanel Spacing="6">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <c:Icon Kind="{Binding Icon}" Width="16" Height="16" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding Award}" Classes="accent" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <Grid ColumnDefinitions="64,*">
-                      <Panel Width="60" Height="60" VerticalAlignment="Top">
-                        <c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="60" Height="60" IsVisible="{Binding HasPortrait}"/>
-                        <c:TeamLogo Team="{Binding Club}" ShowText="False" Width="56" Height="56" IsVisible="{Binding IsCoach}"/>
-                      </Panel>
-                      <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding TeamLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-                      </StackPanel>
-                    </Grid>
-                    <TextBlock Text="{Binding StatLine}" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Vote}" FontSize="12" FontWeight="SemiBold" IsVisible="{Binding HasVote}"/>
-                  </StackPanel>
-                </Border>
+      <StackPanel x:Name="SeasonTab" Spacing="12" IsVisible="{Binding ShowSeasonTab}">
+        <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasWinners}"/>
+        <Border Classes="recruitCard" Padding="12" IsVisible="{Binding HasEmptyNote}"><TextBlock x:Name="EmptyNote" Text="{Binding EmptyNote}" TextWrapping="Wrap"/></Border>
+        <StackPanel x:Name="CardsView" Spacing="12" IsVisible="{Binding ShowCards}">
+          <ItemsControl x:Name="WinnerCards" ItemsSource="{Binding Winners}" IsVisible="{Binding HasWinners}" Margin="0,0,-10,-10">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="215" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WinnerCard">
+              <Border Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,10,10" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="5">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <c:Icon Kind="{Binding Icon}" Width="30" Height="30" Foreground="#C9A24A" VerticalAlignment="Center"/>
+                    <Panel Grid.Column="1" Width="46" Height="46" HorizontalAlignment="Right"><c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="46" Height="46" IsVisible="{Binding HasPortrait}"/><c:TeamLogo Team="{Binding Club}" ShowText="False" ShowRank="False" IsVisible="{Binding IsCoach}"/></Panel>
+                  </Grid>
+                  <TextBlock Text="{Binding Heading}" Classes="drawnHead"/>
+                  <c:PlayerLink Wrap="True" Player="{Binding Player}" Text="{Binding Name}" FontSize="16" FontWeight="Black" IsVisible="{Binding HasPortrait}"/>
+                  <TextBlock Text="{Binding Name}" Foreground="{Binding NameFg}" FontSize="16" FontWeight="Black" TextWrapping="Wrap" IsVisible="{Binding !HasPortrait}"/>
+                  <TextBlock Text="{Binding TeamLine}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Line}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
               </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <StackPanel Spacing="4" IsVisible="{Binding HasLadders}">
-          <TextBlock Text="The vote" Classes="h2" Margin="0"/>
-          <ItemsControl x:Name="LadderCards" ItemsSource="{Binding Ladders}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:LadderCard">
-                <Border Classes="panel" Width="420" Margin="0,0,10,10">
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding Award}" FontWeight="SemiBold"/>
-                    <ItemsControl ItemsSource="{Binding Rows}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:LadderRow">
-                          <Grid ColumnDefinitions="22,*,46,126,40" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                            <TextBlock Text="{Binding Rank}" Classes="muted" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Winner, Converter={x:Static c:Converters.BoldIf}}" Classes.accent="{Binding Mine}"
-                                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Grid.Column="2" Text="{Binding Team}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
-                            <Border Grid.Column="3" Height="10" CornerRadius="5" Background="#2A333D" VerticalAlignment="Center" Width="120" HorizontalAlignment="Left">
-                              <Border Height="10" CornerRadius="5" HorizontalAlignment="Left" Width="{Binding BarWidth}" Background="{DynamicResource HwAccentBrush}"
-                                      Opacity="{Binding BarOpacity}"/>
-                            </Border>
-                            <TextBlock Grid.Column="4" Text="{Binding Share}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding More}" Classes="muted" FontSize="11" IsVisible="{Binding HasMore}"/>
-                  </StackPanel>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
+            </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
+          <c:SplitPanel Ratio="1.6">
+            <Border x:Name="VotePanel" Classes="recruitCard" Padding="12" IsVisible="{Binding HasLadders}">
+              <StackPanel Spacing="4">
+                <WrapPanel><TextBlock Text="THE VOTE" Classes="drawnHead" Margin="0,0,14,4" VerticalAlignment="Center"/><ItemsControl x:Name="VotePills" ItemsSource="{Binding VoteAwards}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></WrapPanel>
+                <ItemsControl x:Name="VoteRows" ItemsSource="{Binding Vote}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:VoteBar">
+                    <Border Background="{Binding Bg}" CornerRadius="6" Padding="8,6">
+                      <Grid ColumnDefinitions="24,3*,2*,46,62">
+                        <TextBlock Text="{Binding Rank}" Classes="muted" FontWeight="Black" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0"><c:PlayerLink Wrap="True" Player="{Binding Player}" Text="{Binding Name}"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                        <ProgressBar Grid.Column="2" MinWidth="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding BarBrush}" Height="10" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Share}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="{Binding Points}" Classes="muted" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border x:Name="TeamsPanel" Classes="recruitCard" Padding="12" IsVisible="{Binding HasAllLeague}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding TeamsTitle}" Classes="drawnHead"/>
+                <ItemsControl x:Name="AllLeagueLines" ItemsSource="{Binding AllLeagueTeams}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HonourLine"><StackPanel Spacing="4" Margin="0,0,0,6"><TextBlock Text="{Binding Title}" Classes="drawnHead" Foreground="#C8CDD6"/>
+                  <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource HonourChipTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <StackPanel Spacing="4" IsVisible="{Binding HasConfFacts}">
+                  <TextBlock Text="{Binding ConfTitle}" Classes="drawnHead"/>
+                  <ItemsControl x:Name="ConfFacts" ItemsSource="{Binding ConfFacts}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HonourFact">
+                    <Grid ColumnDefinitions="*,*" Margin="0,2"><TextBlock Text="{Binding Label}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/><c:PlayerLink Wrap="True" Grid.Column="1" Player="{Binding Player}" Text="{Binding Value}" FontSize="12" IsVisible="{Binding HasLink}" HorizontalAlignment="Right"/><TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Right" IsVisible="{Binding !HasLink}"/></Grid>
+                  </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </c:SplitPanel>
+          <Border Classes="recruitCard" Padding="12" IsVisible="{Binding HasAllStarPanel}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding AllStarTitle}" Classes="drawnHead"/>
+              <TextBlock Text="{Binding AllStarLine}" FontSize="12" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="AllStarLines" ItemsSource="{Binding AllStarTeams}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HonourLine"><StackPanel Spacing="4" Margin="0,0,0,6"><TextBlock Text="{Binding Title}" Classes="drawnHead" Foreground="#C8CDD6"/>
+                  <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource HonourChipTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </StackPanel>
+          </Border>
         </StackPanel>
-
-        <Border Classes="panel" IsVisible="{Binding HasAllLeague}">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Award" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="{Binding AllLeagueTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
-            <ItemsControl x:Name="AllLeagueLines" ItemsSource="{Binding AllLeagueTeams}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HonourLine">
-                  <Grid ColumnDefinitions="100,*" Margin="0,2">
-                    <TextBlock Text="{Binding Title}" Classes="muted" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Players}" ItemTemplate="{StaticResource HonourChipTemplate}">
-                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-
-        <Border Classes="panel" IsVisible="{Binding HasAllStarPanel}">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:CompetitionBadge Kind="AllStar" Width="22" Height="22"/><TextBlock Text="{Binding AllStarTitle}" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
-            <TextBlock Text="{Binding AllStarLine}" TextWrapping="Wrap"/>
-            <ItemsControl x:Name="AllStarLines" ItemsSource="{Binding AllStarTeams}" IsVisible="{Binding HasAllStars}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HonourLine">
-                  <Grid ColumnDefinitions="100,*" Margin="0,2">
-                    <TextBlock Text="{Binding Title}" Classes="muted" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Players}" ItemTemplate="{StaticResource HonourChipTemplate}">
-                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-
       <!-- One column (review #13): side by side, real names and stat lines were cut off at 1480 px. -->
       <StackPanel x:Name="TableView" Spacing="10" IsVisible="{Binding ShowTable}">
       <Grid RowDefinitions="Auto,Auto">
@@ -200,37 +142,56 @@
       </Border>
       </StackPanel>
 
-      <StackPanel Spacing="10" IsVisible="{Binding ShowHall}">
-      <TextBlock Text="Hall of Fame" Classes="h2"/>
-      <TextBlock Text="{Binding HallNote}" Classes="muted"/>
-      <ItemsControl x:Name="HallCards" ItemsSource="{Binding Hall}" IsVisible="{Binding ShowCards}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:HallRow">
-            <Border Classes="panel" Width="320" Margin="0,0,10,10">
-              <Grid ColumnDefinitions="52,*">
-                <c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="48" Height="48" VerticalAlignment="Top"/>
-                <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="2">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding Inducted}" Classes="accent" FontSize="12"/>
-                  <TextBlock Text="{Binding Career}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding Honours}" FontSize="12" TextWrapping="Wrap"/>
-                </StackPanel>
-              </Grid>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <DataGrid x:Name="HallTable" ItemsSource="{Binding Hall}" MaxHeight="300" IsVisible="{Binding ShowTable}">
-        <DataGrid.Columns>
-          <DataGridTextColumn Header="Inducted" Binding="{Binding Year}" Width="92"/>
-          <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="240"/>
-          <DataGridTextColumn Header="Career" Binding="{Binding Career}" Width="260"/>
-          <DataGridTextColumn Header="Honours" Binding="{Binding Honours}" Width="*"/>
-          <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="76"/>
-        </DataGrid.Columns>
-      </DataGrid>
+        <Button x:Name="TableButton" Content="{Binding TableToggle}" Command="{Binding ToggleTableCommand}" IsVisible="{Binding HasSeason}"/>
       </StackPanel>
+
+      <c:SplitPanel x:Name="HallTab" Ratio="0.6" StackBelow="900" IsVisible="{Binding HallShown}">
+        <Border x:Name="HallPath" Background="#1D1B18" BorderBrush="#5A4520" BorderThickness="1" CornerRadius="10" Padding="14" IsVisible="{Binding HasRoutes}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding RoutesTitle}" Classes="drawnHead" Foreground="#F0C56A"/>
+            <TextBlock Text="{Binding RoutesRule}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Routes}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HallRoute">
+              <Border Background="#1D222C" BorderBrush="#3A2E14" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8"><StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,*"><TextBlock Text="{Binding Label}" FontWeight="ExtraBold"/><TextBlock Grid.Column="1" Text="{Binding Verdict}" Foreground="{Binding Fg}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Right" Margin="10,0,0,0"/></Grid>
+                <ItemsControl ItemsSource="{Binding Steps}"/>
+              </StackPanel></Border>
+            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+        </Border>
+        <StackPanel Spacing="12">
+          <Border Classes="recruitCard" Padding="12"><StackPanel Spacing="6">
+                <TextBlock Text="{Binding HallTitle}" Classes="drawnHead"/>
+                <TextBlock Text="{Binding HallEmpty}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HallEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl x:Name="HallRows" ItemsSource="{Binding HallLines}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HallLine">
+                    <Border Background="{Binding Bg}" CornerRadius="8" Padding="10,9" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="56,4*,5*,Auto">
+                        <Border Width="44" Height="44" CornerRadius="22" BorderBrush="{Binding Ring}" BorderThickness="2" Background="#262C38" HorizontalAlignment="Left"><Panel><TextBlock Text="{Binding Initials}" Foreground="#C8CDD6" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasLink}"/><c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="40" Height="40" IsVisible="{Binding HasLink}"/></Panel></Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0"><c:PlayerLink Wrap="True" Player="{Binding Player}" IsVisible="{Binding HasLink}"/><TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap" IsVisible="{Binding !HasLink}"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding Career}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Year}" Foreground="#E2C172" FontSize="12" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+          </StackPanel></Border>
+          <Border Classes="recruitCard" Padding="12" IsVisible="{Binding HasNext}"><StackPanel Spacing="6">
+                <TextBlock Text="{Binding NextTitle}" Classes="drawnHead"/>
+                <ItemsControl x:Name="NextRows" ItemsSource="{Binding NextLines}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HallLine">
+                    <Border Background="{Binding Bg}" CornerRadius="8" Padding="10,9" Margin="0,0,0,6">
+                      <Grid ColumnDefinitions="56,4*,5*,Auto">
+                        <Border Width="44" Height="44" CornerRadius="22" BorderBrush="{Binding Ring}" BorderThickness="2" Background="#262C38" HorizontalAlignment="Left"><Panel><TextBlock Text="{Binding Initials}" Foreground="#C8CDD6" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasLink}"/><c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="40" Height="40" IsVisible="{Binding HasLink}"/></Panel></Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0"><c:PlayerLink Wrap="True" Player="{Binding Player}" IsVisible="{Binding HasLink}"/><TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap" IsVisible="{Binding !HasLink}"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding Career}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Year}" Foreground="#E2C172" FontSize="12" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+          </StackPanel></Border>
+        </StackPanel>
+      </c:SplitPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

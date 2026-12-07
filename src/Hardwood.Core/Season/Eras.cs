@@ -21,6 +21,9 @@ public sealed record Era(string Key, string Club, int? TeamId, int First, int La
     public string Kind => (College ? Titles >= 3 : Titles >= 5) ? "Dynasty" : "Era";
 }
 
+/// <summary>Run 361: a club's live run toward an era (empty when none is going).</summary>
+public sealed record EraPath(IReadOnlyList<int> Titles, IReadOnlyList<int> Fours, int? KeepBy);
+
 /// <summary>One all-decade selection: the player, his position slot, the club he was with then and his decade in a line.</summary>
 public sealed record DecadePick(int PlayerId, string Name, string Club, string Slot, double Score, string Line);
 
@@ -92,7 +95,7 @@ public static class Eras
 
     public static Dictionary<int, Player> PlayersOf(GameSession s) =>
         s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World?.Players ?? Enumerable.Empty<Player>())
-            .Concat(s.World?.College?.Players ?? Enumerable.Empty<Player>())
+            .Concat(s.World?.College?.Players ?? Enumerable.Empty<Player>()).Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>())
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
 
     /// <summary>Every pro era, newest first: three titles or more by one franchise, none more than <see cref="ProGap"/>
@@ -219,6 +222,19 @@ public static class Eras
                     College: true, ongoing, run.Any(f => f.Save), lines));
             }
         return eras.OrderByDescending(e => e.Last).ThenByDescending(e => e.Titles).ThenBy(e => e.Key, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Run 361: the run your club is on now, toward an era: its title years and (college) Final Four years, as long as
+    /// one more next season would still join it. <see cref="EraPath.KeepBy"/> is the last year that keeps it alive.</summary>
+    public static EraPath PathOf(GameSession s, Team club, bool college)
+    {
+        int gap = college ? CollegeGap : ProGap;
+        var marks = college ? CollegeTimeline(s).Where(f => f.School == club.City).Select(f => (f.Year, Title: f.Champion)).ToList()
+            : ProTimeline(s).Where(t => t.TeamId == club.Id).Select(t => (t.Year, Title: true)).ToList();
+        int latest = (college ? CollegeTimeline(s).Select(f => f.Year) : ProTimeline(s).Select(t => t.Year)).DefaultIfEmpty(0).Max();
+        var run = Runs(marks.OrderBy(m => m.Year).ToList(), m => m.Year, gap).LastOrDefault();
+        if (run == null || latest + 1 - run[^1].Year > gap) return new(Array.Empty<int>(), Array.Empty<int>(), null);
+        return new(run.Where(m => m.Title).Select(m => m.Year).ToList(), college ? run.Select(m => m.Year).ToList() : Array.Empty<int>(), run[^1].Year + gap);
     }
 
     // ------------------------------------------------------------------------------------------

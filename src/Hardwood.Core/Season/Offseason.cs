@@ -945,7 +945,8 @@ public sealed class Offseason
         foreach (var p in champ.Roster) Bump(p.Id, c => c.Titles++);
     }
 
-    public double HallOfFameThreshold { get; set; } = 60;
+    public const double HallLine = 60;
+    public double HallOfFameThreshold { get; set; } = HallLine;
 
     /// <summary>Staff contracts tick down; AI teams re-sign good staff or hire from the market; retirements and new faces.</summary>
     private void StaffOffseason()

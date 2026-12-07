@@ -63,6 +63,8 @@ public sealed class PlayerLink : Button
 
     public Player? Player { get => GetValue(PlayerProperty); set => SetValue(PlayerProperty, value); }
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    /// <summary>Run 361: a long name takes a second line instead of being cut (cards).</summary>
+    public bool Wrap { get => _label.TextWrapping == TextWrapping.Wrap; set => _label.TextWrapping = value ? TextWrapping.Wrap : TextWrapping.NoWrap; }
 
     /// <summary>The link's gold (the mock-up's #F3D892) and its dotted underline.</summary>
     public static readonly IBrush Gold = new ImmutableSolidColorBrush(Color.Parse("#F3D892"));

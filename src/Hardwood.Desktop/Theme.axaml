@@ -157,6 +157,7 @@
     <Setter Property="Foreground" Value="#FFE9B0"/>
   </Style>
   <Style Selector="Button.playerLink:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="{StaticResource HwMutedBrush}"/>
   </Style>
   <!-- Schedule & Results filter chips (#529): a pill with the filter's name and record; the chosen one in the accent colour. -->
@@ -215,6 +216,17 @@
     <Setter Property="BorderBrush" Value="#262C38"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <!-- Run 361: the Profile, History and Awards pages' small heads, column heads and view tabs. -->
+  <Style Selector="TextBlock.drawnHead">
+    <Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.4"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="ItemsControl.drawnTabs">
+    <Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></Setter>
+    <Setter Property="Background" Value="#171B23"/><Setter Property="BorderBrush" Value="#262C38"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style Selector="Grid.drawnCols > TextBlock">
+    <Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/>
   </Style>
   <Style Selector="Button.recruitRow">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
