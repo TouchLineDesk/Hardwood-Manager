@@ -113,7 +113,7 @@ public sealed partial class StandingsViewModel : PageViewModel
     {
         var s = Session;
         Tabs = LeagueTabs.For(Shell, LeagueTabs.Table);
-        IsCollege = s.InCollege && s.World.College != null;
+        IsCollege = s.Employed && s.InCollege && s.World.College != null;
         Race = Array.Empty<Hardwood.Desktop.Controls.LineSeries>(); RaceLabels = Array.Empty<string>();
         if (IsCollege) BuildCollege(s, s.World.College!); else BuildDrawn();
         OnPropertyChanged(nameof(Race)); OnPropertyChanged(nameof(RaceLabels)); OnPropertyChanged(nameof(HasRace));

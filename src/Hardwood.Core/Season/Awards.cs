@@ -66,7 +66,9 @@ public sealed class AwardsEngine
     public AwardsEngine(League league, Standings standings, Dictionary<int, PlayerSeasonStats> stats, Rng rng)
     {
         _league = league; _standings = standings; _stats = stats; _rng = rng;
-        _players = league.AllActivePlayers.Concat(league.FreeAgents).ToDictionary(p => p.Id);
+        // Run 363 review: the race builds this on any day, before a duplicate (H28) is healed at the next save: the first entry wins.
+        _players = new Dictionary<int, Player>();
+        foreach (var p in league.AllActivePlayers.Concat(league.FreeAgents)) _players.TryAdd(p.Id, p);
     }
 
     /// <summary>Run 363: the awards race reads a season that isn't over, so games and wins count at their full-season pace. The

@@ -1001,6 +1001,9 @@ public sealed partial class GameSession
     public bool GoingDown()
     {
         if (InCollege) return false;
+        // Run 363 (a crash): in a summer held by your nation's tournament the clubs have already moved, and last season's table doesn't
+        // know the promoted club in your division. Your club is in the league it will play in: nothing is still to come.
+        if (ShowsLastSeason) return false;
         if (InNabl)
         {
             if (!Postseason.UsesDivisions(League) || World.Competitions.All(c => c.Key != UsaPyramid.Tier2)) return false;

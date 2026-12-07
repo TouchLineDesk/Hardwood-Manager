@@ -69,7 +69,7 @@
               <ItemsControl ItemsSource="{Binding Rest}" IsVisible="{Binding HasAny}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LeaderEntry">
                   <Border Background="{Binding Bg}" CornerRadius="4" Padding="4,2" MinHeight="26">
-                    <Grid ColumnDefinitions="16,22,3*,2*,Auto">
+                    <Grid ColumnDefinitions="16,22,*,56,42" UseLayoutRounding="False">
                       <TextBlock Text="{Binding Rank}" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                       <c:TeamLogo Grid.Column="1" Team="{Binding Team}" Width="16" Height="16" ShowText="False" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                       <c:PlayerLink Grid.Column="2" Player="{Binding Player}" Text="{Binding Name}" Wrap="True" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -104,7 +104,7 @@
                   <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceRow">
                     <Border Background="{Binding Bg}" CornerRadius="4" Padding="4,3" ToolTip.Tip="{Binding Reason}">
                       <StackPanel>
-                      <Grid ColumnDefinitions="18,22,3*,2*,Auto">
+                      <Grid ColumnDefinitions="18,22,*,60,Auto" UseLayoutRounding="False">
                         <TextBlock Text="{Binding Rank}" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                         <c:TeamLogo Grid.Column="1" Team="{Binding Team}" Width="16" Height="16" ShowText="False" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         <c:PlayerLink Grid.Column="2" Player="{Binding Player}" Text="{Binding Name}" Wrap="True" IsVisible="{Binding HasLink}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>

@@ -79,12 +79,14 @@ public sealed partial class LeadersViewModel
     public bool ShowStrip => ShowCards && Strip.Count > 0;
     partial void OnStripChanged(IReadOnlyList<RaceCard> value) => OnPropertyChanged(nameof(ShowStrip));
     partial void OnTotalsChanged(bool value) { BuildModes(); FillCards(); }
+    private bool _playoffs;
     private void BuildModes()
     {
         Modes = new[] { new DrawnPill("Per game", !Totals, new RelayCommand(() => Totals = false), true), new DrawnPill("Totals", Totals, new RelayCommand(() => Totals = true), true) };
         string shots = LeagueKey == LeagueBook.CollegeKey ? "percentages need 5 field goals or 2.5 threes made a game" : $"percentages need {LeaderCards.AttemptsAGame} attempts a game";
         string games = $"{LeaderCards.GamesShare * 100:0}% of games played";
         Qualifiers = Totals ? $"Totals count every player · {shots} and {games}" : $"Qualifiers: {games} · {shots}";
+        if (_playoffs) Qualifiers += " · playoff games count";   // a world league keeps one line for both
     }
 
     public override void Refresh()
@@ -93,7 +95,7 @@ public sealed partial class LeadersViewModel
         // A job move changes your league (code review): the page is cached, so rebuild the list when it does.
         if (LeagueName == null || !LeagueNames.Contains(LeagueName) || LeagueBook.HomeOf(s, s.HumanTeam)?.Key != _homeKey) FillLeagues();
         Tabs = LeagueTabs.For(Shell, LeagueTabs.Leaders);
-        var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players)
+        var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players).Concat(s.League.Retired)
             .Concat(s.World.College?.Players ?? Enumerable.Empty<Player>())
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         var book = LeagueBook.Get(s, LeagueKey)!;
@@ -107,19 +109,22 @@ public sealed partial class LeadersViewModel
                 if (new[] { l.Points, l.Rebounds, l.Assists, l.Steals, l.Blocks }.Count(x => x >= 10) >= 2) doubles[l.Player.Id] = doubles.GetValueOrDefault(l.Player.Id) + 1;
         var games = book.Table().GroupBy(r => r.Team.Id).ToDictionary(g => g.Key, g => g.First().G);
         int most = games.Values.DefaultIfEmpty(0).Max();
-        _all = book.Stats().Where(x => x.G > 0 && players.ContainsKey(x.PlayerId)).Select(x => new Line(players[x.PlayerId], x.TeamId, x.G, x.Mpg, x.Ppg, x.Rpg, x.Apg, x.Spg, x.Bpg, x.FgPct, x.TpPct, x.Fga, x.Tpa)
+        // Review: a player who moved in season belongs to his new club.
+        var clubs = top ? s.LastClubs() : new Dictionary<int, int>();
+        _all = book.Stats().Select(x => clubs.TryGetValue(x.PlayerId, out int c) ? x with { TeamId = c } : x).Where(x => x.G > 0 && players.ContainsKey(x.PlayerId)).Select(x => new Line(players[x.PlayerId], x.TeamId, x.G, x.Mpg, x.Ppg, x.Rpg, x.Apg, x.Spg, x.Bpg, x.FgPct, x.TpPct, x.Fga, x.Tpa)
         {
             Pts = x.Pts, Reb = x.Reb, Ast = x.Ast, Stl = x.Stl, Blk = x.Blk, Doubles = doubles.GetValueOrDefault(x.PlayerId), Qualifies = LeaderCards.Plays(x.G, games.GetValueOrDefault(x.TeamId, most)),
         }).ToList();
         _qualified = _all.Where(x => x.Qualifies).ToList();
         YoursHere = s.Employed && book.Teams.Contains(s.HumanTeam);
+        _playoffs = profile != null && book.Games().Any(g => g.Played && g.Stage != Hardwood.Core.World.CompetitionSeason.RegularSeason);
         BuildModes();
         FillCards();
         FillTable();
         var race = top ? s.AwardsRaceNow() : null;
         Strip = race == null ? Array.Empty<RaceCard>() : RaceCard.From(s, race).Take(4).Select(c => c.Short()).ToList();
         StripWhen = race == null ? "" : RaceCard.When(race);
-        StripTitle = race is { Final: true } ? "AWARDS · THE VOTE" : "AWARDS RACE · SHARE OF THE VOTE IF THE SEASON ENDED TODAY";
+        StripTitle = race is { Final: true } ? "AWARDS · THE VOTE" : "AWARDS RACE · IF THE SEASON ENDED TODAY · % = SHARE OF THE VOTE";
     }
 
     /// <summary>The drawn eight; a league without box scores for every game shows minutes in place of double-doubles.</summary>

@@ -155,7 +155,7 @@ public sealed partial class StandingsViewModel
         HasConferences = split && view != ByLeague;
         Conferences = HasConferences ? confs.Select(c => new DrawnPill(c, c == _conf, new RelayCommand(() => { _conf = c; Refresh(); }))).ToList() : Array.Empty<DrawnPill>();
 
-        EndZone ZoneOf((BookTableRow r, int place, bool started) x) => !x.started ? NotYet : Settled(s, x.r.Team) ?? zones.GetValueOrDefault(x.r.Zone) ?? zones.GetValueOrDefault("") ?? NotYet;
+        EndZone ZoneOf((BookTableRow r, int place, bool started) x) => !x.started || x.r.G == 0 ? NotYet : Settled(s, x.r) ?? zones.GetValueOrDefault(x.r.Zone) ?? zones.GetValueOrDefault("") ?? NotYet;
         ProRow Row((BookTableRow r, int place, bool started) x, int pos, BookTableRow lead, bool overall)
         {
             var r = x.r; var games = log[r.Team]; var zone = ZoneOf(x);
@@ -209,7 +209,7 @@ public sealed partial class StandingsViewModel
         }
         var lead = places.First(x => x.r.Group == my.r.Group).r;
         double gb = ((lead.W - my.r.W) + (my.r.L - lead.L)) / 2.0;
-        string where = split ? $" in the {my.r.Team.Division}" : grouped ? cup ? $" in {my.r.Group}" : " in your division" : "";
+        string where = split ? $" in the {my.r.Group.Split(" · ", 2)[1]}" : grouped ? cup ? $" in {my.r.Group}" : " in your division" : "";
         string back = my.place == 1 ? "" : gb <= 0 ? ", level with the leaders" : $", {gb:0.#} {(gb == 1 ? "game" : "games")} back";
         Headline = $"{(left ? "" : "Finished ")}{Drawn.Ord(my.place)}{where}{back}: {Means(zone)}.";
         HeadlineFg = zone.Fg;
@@ -229,8 +229,12 @@ public sealed partial class StandingsViewModel
     }
 
     /// <summary>H463: once a promotion playoff is over, the chip says how it ended, not that it's to come.</summary>
-    private static EndZone? Settled(GameSession s, Team t)
+    private static EndZone? Settled(GameSession s, BookTableRow row)
     {
+        var t = row.Team;
+        // A summer held by your nation's tournament: the series are gone with tier 2's old season, but the league has its new clubs.
+        if (s.ShowsLastSeason && row.Zone == "Relegation" && s.Standings.Has(t))
+            return s.League.Teams.Contains(t) ? Green("Stayed up", "", "", "In this league again next season") : Red("Relegated", "", "", "In the league below next season");
         if (UsaPyramid.PromotionSeriesOf(s.World, t.Id) is not { Complete: true } x) return null;
         bool topClub = s.Standings.Has(t), won = x.WinnerId == t.Id;
         string rule = $"The promotion playoff is over: {Math.Max(x.HighWins, x.LowWins)}-{Math.Min(x.HighWins, x.LowWins)}";
@@ -270,7 +274,7 @@ public sealed partial class StandingsViewModel
             bool full = p.DivisionPlayoffs && table.Count == UsaPyramid.ProSize, tier2 = p.Key == UsaPyramid.Tier2;
             int tier = UsaPyramid.Level(p.Key);
             string up = tier switch { 2 => $"the {topName}", 3 => Name(UsaPyramid.Tier2), 4 => Name(UsaPyramid.Tier3), _ => Name(UsaPyramid.Tier4) }, down = tier switch { 2 => Name(UsaPyramid.Tier3), 3 => Name(UsaPyramid.Tier4), _ => Name(UsaPyramid.Tier5) };
-            if (!UsaPyramid.IsNational(p.Key)) z["Promotion"] = Green("Promoted", "1st", "The champions go up", $"The best record in the league is promoted.{level}");
+            if (!UsaPyramid.IsNational(p.Key)) z["Promotion"] = Green("Promoted", "Best record", "The best record goes up", $"Across the whole league, not each division.{level}");
             else if (tier2 && playoff) z["Promotion"] = Green("Promotion playoff", "1st", "1st: the promotion playoff", $"Best of three against the {topName}'s last in the same division, the division winner's floor in Games 1 and 3. Win and you're in the {topName}.{level}");
             else z["Promotion"] = Green("Promoted", "1st", "Division winners go up", $"To the same division of {up}{(full ? ", after this league's playoffs" : "")}.{level}");
             if (full)

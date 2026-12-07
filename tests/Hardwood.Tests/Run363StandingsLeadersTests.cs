@@ -5,6 +5,7 @@ using Hardwood.Core.Model;
 using Hardwood.Core;
 using Hardwood.Core.Season;
 using Hardwood.Core.World;
+using Hardwood.Core.International;
 using Hardwood.Desktop;
 using Hardwood.Desktop.ViewModels;
 using Hardwood.Desktop.Views;
@@ -193,6 +194,59 @@ public class Run363StandingsLeadersTests
             Assert.Equal(vote.DpoyVoting, race.DpoyVoting);
             Assert.Equal(vote.SixthManVoting, race.SixthManVoting);
             Assert.Equal(vote.CoachOfYearTeamId, race.CoachOfYearTeamId);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    /// <summary>Review: a summer held by your nation's tournament shows last season's table over next season's league. The vote
+    /// stays the season's own, and the promotion playoffs read as finished. Then out of work: the pros' pages, with their tabs.</summary>
+    [AvaloniaFact]
+    public void A_held_summer_and_an_out_of_work_coach()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hw-run363c-{Guid.NewGuid():N}.save");
+        try
+        {
+            var s = GameSession.NewGame(31, 1, path);
+            int guard = 0;
+            while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+            var vm = new MainViewModel();
+            vm.AttachSession(s);
+            var mvp = s.AwardsRaceNow()!;
+            Assert.True(mvp.Final);
+            // Whose player: the club of his last game, whatever his season line's first club.
+            var last = s.LastClubs();
+            int moved = s.Stats.Values.Count(x => last.TryGetValue(x.PlayerId, out int c) && c != x.TeamId);
+            vm.Navigate("League Leaders");
+            Assert.All(((LeadersViewModel)vm.CurrentPage!).Cards.SelectMany(c => c.Entries), e => Assert.Equal(last[e.Player!.Id], e.Team!.Id));
+            while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 1200) s.AdvanceOffseason();
+            var field = WorldCup.Play(s, 2027)!;
+            var job = s.NationalJobState;
+            job.Code = field.Teams[3].Code; job.Name = field.Teams[3].Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
+            s.AdvanceOffseason();
+            Assert.True(s.InSummerTournament);
+            Assert.True(s.ShowsLastSeason);
+            Assert.Equal(mvp.Awards.MvpVoting, s.AwardsRaceNow()!.Awards.MvpVoting);
+            // Every NBA coach can open every page in it (it crashed for a club with a promoted neighbour), and none is still going down.
+            foreach (var nav in vm.Nav.Where(n => n.IsVisible).ToList()) vm.Navigate(nav.Name);
+            Assert.False(s.GoingDown());
+            vm.Navigate("Standings");
+            var st = (StandingsViewModel)vm.CurrentPage!;
+            st.ShowLeague(LeagueBook.NablKey); st.ShowView(StandingsViewModel.ByLeague);
+            var fourth = st.Groups.SelectMany(g => g.Rows).Where(r => r.Place == 4).ToList();
+            Assert.Equal(8, fourth.Count);
+            Assert.All(fourth, r => Assert.Equal(s.League.Teams.Contains(r.Team) ? "Stayed up" : "Relegated", r.Zone.Text));
+            _out.WriteLine($"moved in season: {moved}; {string.Join(", ", fourth.Select(r => $"{r.Team.Abbreviation} {r.Zone.Text}"))}");
+
+            var probe = GameSession.NewGame(31, 1, null);
+            var college = GameSession.NewGame(31, probe.World.College!.Programs[0].Id, null);
+            college.Fire();
+            vm.AttachSession(college);
+            vm.Nav.First(n => n.Name == "Standings").Command!.Execute(null);
+            var pro = Assert.IsType<StandingsViewModel>(vm.CurrentPage);
+            Assert.True(pro.IsPro);
+            Assert.Equal(new[] { "Table", "Leaders", "Awards race" }, pro.Tabs.Select(t => t.Label));
+            Assert.DoesNotContain(pro.Groups.SelectMany(g => g.Rows), r => r.Mine);
+            foreach (var tab in pro.Tabs) tab.Go.Execute(null);
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }
