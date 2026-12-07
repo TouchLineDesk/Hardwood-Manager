@@ -53,6 +53,32 @@ public class Run361ProfileHistoryAwardsTests
         Assert.Equal(Coach.MaxAttr, s.Coach[CoachAttr.Motivation]);
     }
 
+    /// <summary>Review: a club's season is written down as yours only when your own games can be told from your predecessor's, and an
+    /// older save says which seasons its record covers.</summary>
+    [AvaloniaFact]
+    public void An_older_career_never_passes_a_part_off_as_the_whole()
+    {
+        var s = GameSession.NewGame(361, 5, null);
+        s.Coach.SeasonLogFromStart = false;
+        s.Job.HiredSeason = s.League.Season - 3;
+        var vm = new MainViewModel(); vm.AttachSession(s);
+        var p = (ProfileViewModel)vm.Page("Profile"); p.Refresh();
+        Assert.Equal("4", p.Facts[0].Value);
+        Assert.Equal("RECORD, LISTED SEASONS", p.Facts[1].Key);
+        Assert.Contains("in 1 listed season", p.JobRows[0].Sub);
+        Assert.NotEqual("", p.CareerNote);
+        // A playoff run past the first round is still the first playoffs; second place in a table league isn't a final.
+        s.Coach.SeasonLogFromStart = true;
+        CoachLogSeason Log(int year, SeasonGoal g, bool playoffs) => new(year, 5, "Club", false, "L", 40, 42, 3, "T", g, "reached the conference finals", 30, playoffs);
+        s.Coach.SeasonLog.Add(Log(2023, SeasonGoal.Finals, false)); s.Coach.SeasonLog.Add(Log(2024, SeasonGoal.ConferenceFinals, true));
+        p.Refresh();
+        Assert.Contains(p.MilestoneRows, m => m.When == "2024-25" && m.Text.StartsWith("First playoffs"));
+        Assert.DoesNotContain(p.MilestoneRows, m => m.Text.StartsWith("First final"));
+        // A college tab doesn't follow you to the pros.
+        var h = (HistoryViewModel)vm.Page("History"); h.Tab = 4; h.Refresh();
+        Assert.Equal(0, h.Tab);
+    }
+
     [AvaloniaTheory]
     [InlineData("College basketball", "Duke")]
     [InlineData("College basketball", "Wofford")]

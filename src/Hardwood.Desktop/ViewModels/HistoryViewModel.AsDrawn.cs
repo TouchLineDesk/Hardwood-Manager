@@ -112,6 +112,7 @@ public sealed partial class HistoryViewModel
     private void BuildDrawn(Dictionary<int, Player> players)
     {
         _players = players;
+        if (!IsCollege && (Tab == 4 || Tab == 2 && !IsReal)) Tab = 0; // review: a college tab doesn't follow you to the pros
         BuildTabs();
         if (IsCollege) CollegeChampionsDrawn(); else ProChampionsDrawn();
         ShowFiltered();
@@ -151,9 +152,9 @@ public sealed partial class HistoryViewModel
             Team? champ = cw.Program(h.ChampionId), runner = cw.Program(h.RunnerUpId);
             var fours = a?.Records.Where(kv => kv.Value.Length >= 3 && kv.Value[2] == 5).Select(kv => cw.Program(kv.Key)?.City ?? "-").OrderBy(x => x).ToList() ?? new();
             int? mineId = coached.Where(x => x.Season == h.Year && cw.Program(x.TeamId) != null).Select(x => (int?)x.TeamId).FirstOrDefault();
-            int reach = mineId is { } m && a?.Records.GetValueOrDefault(m) is { Length: >= 3 } r ? r[2] : -1;
+            int reach = mineId is { } m && a?.Records.GetValueOrDefault(m) is { Length: >= 3 } r ? r[2] : -2; // -2: that season kept no record
             bool mine = mineId != null && (mineId == h.ChampionId || mineId == h.RunnerUpId);
-            string you = mineId == null ? "" : mineId == h.ChampionId ? "CHAMPIONS" : mineId == h.RunnerUpId ? "RUNNER-UP" : ProfileViewModel.Reach(reach);
+            string you = mineId == null ? "" : mineId == h.ChampionId ? "CHAMPIONS" : mineId == h.RunnerUpId ? "RUNNER-UP" : reach == -2 ? "" : ProfileViewModel.Reach(reach);
             _allChampions.Add((new ChampionLine((h.Year + 1).ToString(), champ, champ?.City ?? h.Champion, runner, runner?.City ?? h.RunnerUp, fours.Count > 0 ? string.Join(", ", fours) : "–", null, you, true, mine), Near(champ, runner)));
             if (HasLatest) continue;
             var final = cw.Season.Year == h.Year ? cw.Season.Games.Where(g => g.Event == CollegeWorld.Madness && g.Played).OrderByDescending(g => g.Round).FirstOrDefault(g => g.WinnerId == h.ChampionId && g.Round >= 6) : null;
@@ -283,7 +284,7 @@ public sealed partial class HistoryViewModel
         RecordTiles = tables.Where(t => !t.Empty).Select(t =>
         {
             var top = t.Top!;
-            return new RecordTile(t.Title, top.Value, top.Who, t.Leader, top.When, top.Ours, yours.Length > 0 || t.OurBest.Length == 0 ? "–" : t.OurBest,
+            return new RecordTile(t.Title, top.Value, top.Who, t.Leader, top.When, top.Ours && s.Employed, yours.Length > 0 || !s.InNabl || t.OurBest.Length == 0 ? "–" : t.OurBest,
                 string.Join("\n", t.Rows.Select(r => $"{r.Rank}. {r.Value}  {r.Who} · {r.When}")));
         }).ToList();
         RecordsToSet = ToSet(tables);

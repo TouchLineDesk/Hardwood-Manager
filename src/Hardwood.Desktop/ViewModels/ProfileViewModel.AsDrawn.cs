@@ -143,7 +143,7 @@ public sealed partial class ProfileViewModel
             bool waiting = from > s.League.Season;
             // H316: every season of the job you hold, not only this one.
             jobs.Add(new JobRow(s.HumanTeam, $"{s.HumanTeam.FullName} · {(waiting ? "from " + JobRecords.Season(from) : JobRecords.Season(from) + " to now")}",
-                (waiting ? "starts with the new season" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));
+                (waiting ? "starts with the new season" : mine.Count == 0 ? "current job" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)}{(mine.Count < s.League.Season - from + 1 ? $" in {Drawn.Plural(mine.Count, "listed season")}" : "")} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));
         }
         foreach (var h in coach.History.AsEnumerable().Reverse())
             jobs.Add(new JobRow(s.FindTeam(h.TeamId) ?? s.World.College?.Program(h.TeamId), $"{h.TeamName} · {JobRecords.Seasons(h)}", $"{h.Ended} · {h.Wins}-{h.Losses} in {JobRecords.Season(h.ToSeason)}"));
@@ -175,7 +175,7 @@ public sealed partial class ProfileViewModel
             var got = s.Phase == SessionPhase.Offseason ? c.Gains.Where(g => g.Year == s.League.Season + 1).ToList() : new();
             GrowthTitle = got.Count > 0 ? "GROWTH THIS SUMMER" : "GROWTH";
             Growth = got.Select(g => new GrowthRow($"{Coach.Label(g.Attr)}: +1", $"{c[g.Attr] - 1} → {c[g.Attr]}", true)).ToList();
-            GrowthNote = !s.Employed ? "You grow as a coach while you have a job." : got.Count > 0 ? "The next season starts a new count." : "Nothing grew this summer. The next season starts a new count.";
+            GrowthNote = !s.Employed ? "You grow as a coach while you have a job." : got.Count > 0 || !c.SeasonLog.Any(x => x.Season == s.League.Season) ? "The next season starts a new count." : "Nothing grew this summer. The next season starts a new count.";
             return;
         }
         GrowthTitle = $"GROWTH THIS SEASON · UP TO {(GameSession.GrowthPoints == 2 ? "TWO" : GameSession.GrowthPoints)} POINTS AT THE END";
@@ -203,14 +203,14 @@ public sealed partial class ProfileViewModel
         string March(CoachSeason x) => x.Seed == 0 ? "No NCAA bid" : x.Reached >= 7 ? "NATIONAL CHAMPIONS" : x.Reached == 6 ? "NATIONAL FINAL" : $"{Reach(x.Reached)} · {x.Seed} seed";
         var seen = new HashSet<(int, int)>();
         bool done = c.SeasonLog.Any(x => x.Season == s.League.Season && x.TeamId == s.HumanTeam.Id) || book.Seasons.Any(x => x.Year == s.League.Season && x.ProgramId == s.HumanTeam.Id);
-        if (s.Employed && !done && !(s.Job.HiredSeason > s.League.Season) && s.CoachedSeasons().Contains((s.HumanTeam.Id, s.League.Season)))
+        if (s.Employed && !done && !(s.Job.HiredSeason > s.League.Season) && s.OwnSeasonKnown() && (s.Phase != SessionPhase.Offseason || s.MyRecord.Games > 0))
         {
             var rec = s.MyRecord; bool mid = s.Job.HiredSeason == s.League.Season;
             int w = Math.Max(0, rec.Wins - (mid ? s.Job.HiredWins ?? 0 : 0)), l = Math.Max(0, rec.Losses - (mid ? s.Job.HiredLosses ?? 0 : 0));
-            string result = "in progress";
+            string result = s.Phase == SessionPhase.Offseason ? "season over" : "in progress";
             if (s.InCollege && cw != null && rec.Games > 0)
                 result = cw.Season.Selected ? (cw.MadnessReached(s.HumanTeam.Id) is >= 0 and var m ? Reach(m) : "No NCAA bid") : cw.ProjectNow().Seeds.GetValueOrDefault(s.HumanTeam.Id) is > 0 and var seed ? $"Projected {seed} seed" : "Not in the projected field";
-            Add(s.League.Season, s.HumanTeam.Id, "", w, l, rec.Games > 0 && s.MyRank > 0 ? Drawn.Ord(s.MyRank) : "–", result, c.Reputation.ToString("0"), now: true, order: 1);
+            Add(s.League.Season, s.HumanTeam.Id, "", w, l, rec.Games > 0 && s.MyRank > 0 ? Drawn.Ord(s.MyRank) : "–", result, c.Reputation.ToString("0"), now: s.Phase != SessionPhase.Offseason, order: 1);
             seen.Add((s.HumanTeam.Id, s.League.Season));
         }
         foreach (var x in c.SeasonLog)
@@ -223,26 +223,29 @@ public sealed partial class ProfileViewModel
         foreach (var x in book.Seasons.Where(x => !seen.Contains((x.ProgramId, x.Year))))
         {
             seen.Add((x.ProgramId, x.Year));
-            Add(x.Year, x.ProgramId, x.Program, x.Wins, x.Losses, "–", March(x), "–", big: x.Reached >= 6);
+            // Gone before the review (sacked or resigned in January): how it ended, not a March he wasn't there for.
+            var left = x.Seed == 0 ? c.History.FirstOrDefault(h => h.TeamId == x.ProgramId && h.ToSeason == x.Year) : null;
+            Add(x.Year, x.ProgramId, x.Program, x.Wins, x.Losses, "–", left?.Ended ?? March(x), "–", big: x.Reached >= 6);
         }
         foreach (var h in c.History.Where(h => h.Wins + h.Losses > 0 && seen.Add((h.TeamId, h.ToSeason))))
             Add(h.ToSeason, h.TeamId, h.TeamName, h.Wins, h.Losses, "–", h.Ended, "–");
         rows = rows.OrderByDescending(x => x.Season).ThenByDescending(x => x.Order).ToList();
         CareerRows = rows.Select(x => x.Row).ToList();
         int tw = rows.Sum(x => x.W), tl = rows.Sum(x => x.L), seasons = s.SeasonsCoached();
+        bool whole = rows.Select(x => x.Season).Distinct().Count() >= seasons; // an older save doesn't hold every season's record
         bool college = s.InCollege || (!s.Employed && book.Seasons.Count > 0);
         CareerTitle = college && !c.SeasonLog.Any(x => !x.College) ? "YOUR COLLEGE COACHING CAREER" : "YOUR COACHING CAREER";
         CareerNote = rows.Count == 0 ? "Your first season is still to come." : c.SeasonLogFromStart ? "" : "This save kept no season log before v0.348.0, so earlier places, reputations and some seasons aren't listed.";
         var honours = s.CoachHonours();
-        int playoffs = c.SeasonLog.Count(x => !x.College && x.Achieved >= SeasonGoal.Playoffs), finals = c.SeasonLog.Count(x => !x.College && x.Achieved >= SeasonGoal.Finals);
+        int playoffs = c.SeasonLog.Count(x => !x.College && x.HadPlayoffs && x.Achieved >= SeasonGoal.Playoffs), finals = c.SeasonLog.Count(x => !x.College && x.HadPlayoffs && x.Achieved >= SeasonGoal.Finals);
         int lateBid = cw != null && s.CoachingThisCollegeSeason && !book.Seasons.Any(x => x.Year == s.League.Season) && cw.SeedOf(s.HumanTeam.Id) > 0 ? 1 : 0;
         int nationalFinals = book.Seasons.Count(x => x.Reached >= 6);
         Facts = new()
         {
             new("SEASONS", seasons.ToString(), Drawn.Ink, "Counting this one."),
-            new("RECORD", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, "Every season in the list on the next tab, this one included."),
+            new(whole ? "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
-                    : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs (the top half where a league has none) and finals, counted at each review."),
+                    : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),
             new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, finals and Coach of the Year awards."),
         };
 
@@ -255,8 +258,8 @@ public sealed partial class ProfileViewModel
                 if (pro.FirstOrDefault(when) is { } x) miles.Add((new DateOnly(x.Season + 1, 6, 1), new MilestoneRow(JobRecords.Season(x.Season), $"{text} ({x.Team}).")));
             }
             First(x => x.Wins > x.Losses, "First winning season as a pro coach");
-            First(x => x.Achieved >= SeasonGoal.Playoffs && x.Result.Contains("playoff") || x.Achieved >= SeasonGoal.Finals, "First playoffs");
-            First(x => x.Achieved >= SeasonGoal.Finals, "First final");
+            First(x => x.HadPlayoffs && x.Achieved >= SeasonGoal.Playoffs, "First playoffs");
+            First(x => x.HadPlayoffs && x.Achieved >= SeasonGoal.Finals, "First final");
             First(x => x.Achieved == SeasonGoal.Title, "First title");
             int sum = 0;
             foreach (var x in pro) { int before = sum; sum += x.Wins; foreach (int m in CoachingLegacy.WinMarks.Where(m => m > 1 && before < m && sum >= m)) miles.Add((new DateOnly(x.Season + 1, 6, 1), new MilestoneRow(JobRecords.Season(x.Season), $"{m} wins as a pro head coach."))); }
@@ -300,6 +303,8 @@ public sealed partial class ProfileViewModel
         (string, int, int) Series(Team t)
         {
             var h = s.HeadToHeadBook.Of(s.HumanTeam.Id, t.Id);
+            // The book is the club's. Only a first job's meetings are all yours; after a move they can be your predecessor's.
+            if (h.Games > 0 && s.Coach.History.Count > 0) return ($"{s.HumanTeam.Abbreviation} {h.Wins}-{h.Losses}" + (h.Wins == h.Losses ? " · even" : ""), h.Wins, h.Losses);
             return (h.Games == 0 ? "Not met yet" : $"You {h.Wins}-{h.Losses}" + (h.Wins < h.Losses ? " · they have your number" : h.Wins == h.Losses ? " · even" : ""), h.Wins, h.Losses);
         }
         var rows = new List<RivalRow>();

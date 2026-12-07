@@ -84,14 +84,21 @@ public sealed partial class GameSession
     /// <summary>Run 361: the season begins: your reputation now is the one "this season" is counted from.</summary>
     private void MarkSeasonStart() { Coach.SeasonStartYear = League.Season; Coach.SeasonStartReputation = Coach.Reputation; }
 
+    /// <summary>Run 361 (review): this season counts as yours and its record can be told from your predecessor's. A coach hired once
+    /// the regular season was over has no kept "record when you came", so the club's whole season isn't written down as his.</summary>
+    public bool OwnSeasonKnown() => Employed && CoachedSeasons().Contains((HumanTeam.Id, League.Season))
+        && !(Job.HiredSeason == League.Season && Job.HiredWins is null && MyGames().Any(g => g.Played && g.NotCoached));
+
     /// <summary>Run 361: your season as the review judged it, with your own games only (a mid-season hire's, H225).</summary>
-    private Jobs.CoachLogSeason LogSeason(Jobs.SeasonGoal achieved, bool wonDivision)
+    private Jobs.CoachLogSeason? LogSeason(Jobs.SeasonGoal achieved, bool wonDivision)
     {
+        if (!OwnSeasonKnown()) return null;
+        var ctx = ContextOf(HumanTeam);
         var rec = MyRecord;
         bool mid = Job.HiredSeason == League.Season;
-        string result = Jobs.Board.DescribeResult(achieved, ContextOf(HumanTeam), GoingDown(), wonDivision, InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1, GoingUp());
+        string result = Jobs.Board.DescribeResult(achieved, ctx, GoingDown(), wonDivision, InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1, GoingUp());
         return new(League.Season, HumanTeam.Id, HumanTeam.FullName, InCollege, InCollege ? "" : HumanLeagueName,
             Math.Max(0, rec.Wins - (mid ? Job.HiredWins ?? 0 : 0)), Math.Max(0, rec.Losses - (mid ? Job.HiredLosses ?? 0 : 0)),
-            MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0);
+            MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1);
     }
 }

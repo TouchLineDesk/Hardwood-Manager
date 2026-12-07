@@ -91,7 +91,7 @@ public sealed partial class AwardsViewModel
             var facts = new List<HonourFact>();
             if (aw.ConferencePlayer.TryGetValue(conf.Key, out int poy)) facts.Add(new($"{conf.Short} Player of the Year", $"{aw.NameOf(poy)} · {City(poy)}", P(poy), Mine(poy)));
             var ours = five.Where(Mine).ToList();
-            facts.Add(new($"All-{conf.Short} first team", ours.Count == 0 ? "None of yours" : $"{ours.Count} of yours: {string.Join(", ", ours.Select(id => aw.NameOf(id).Split(' ')[^1]))}", null, ours.Count > 0));
+            facts.Add(new($"All-{conf.Short} first team", ours.Count == 0 ? "None of yours" : $"{ours.Count} of yours: {string.Join(", ", ours.Select(id => aw.NameOf(id)))}", null, ours.Count > 0));
             ConfFacts = facts;
         }
         HasConfFacts = ConfFacts.Count > 0;

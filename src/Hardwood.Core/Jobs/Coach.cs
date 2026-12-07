@@ -81,9 +81,9 @@ public sealed class Coach
 }
 
 /// <summary>Run 361: one of your seasons the day it was reviewed. <paramref name="Season"/> is its start year, <paramref name="Place"/>
-/// your place in <paramref name="Table"/> (0: none), <paramref name="Reputation"/> yours after the review.</summary>
+/// your place in <paramref name="Table"/> (0: none), <paramref name="Reputation"/> yours after the review; <paramref name="HadPlayoffs"/> is false where the table alone decides.</summary>
 public sealed record CoachLogSeason(int Season, int TeamId, string Team, bool College, string League, int Wins, int Losses, int Place, string Table,
-    SeasonGoal Achieved, string Result, double Reputation);
+    SeasonGoal Achieved, string Result, double Reputation, bool HadPlayoffs = true);
 
 /// <summary>Run 361: a point gained in an attribute in the summer of <paramref name="Year"/>.</summary>
 public sealed record CoachGain(CoachAttr Attr, int Year);
