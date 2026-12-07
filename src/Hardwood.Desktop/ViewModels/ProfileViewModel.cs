@@ -117,6 +117,7 @@ public sealed partial class ProfileViewModel : PageViewModel
 
         RefreshMyCareer();
         RefreshRivalCoaches();
+        RefreshDrawn();
     }
 
     /// <summary>The word for a reputation (0-100) on the Profile page.</summary>

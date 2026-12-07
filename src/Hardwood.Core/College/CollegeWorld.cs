@@ -982,6 +982,7 @@ public sealed partial class CollegeWorld
         }
         UpdateElo(g);
         NoteRivalry(g);
+        NoteGameHighs(g, r);
     }
 
     /// <summary>The round a program reached in this season's March Madness (-1 = not in the field; 0 = lost in the First Four ... 7 = champion).</summary>

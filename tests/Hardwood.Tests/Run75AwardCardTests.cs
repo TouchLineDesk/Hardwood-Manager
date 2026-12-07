@@ -111,10 +111,16 @@ public class Run75AwardCardTests
             Assert.Equal("58-24, up 17 wins", coy.StatLine);
             Assert.Equal("Christopher Kensington-Whitaker", coy.Name);                       // H58 (run 88): the coach, not the club
             Assert.Equal($"Head coach, {s.FindTeam(summary.Awards!.CoachOfYearTeamId!.Value)!.FullName}", coy.TeamLine);
-            var cards = view.FindControl<ItemsControl>("WinnerCards")!.GetVisualDescendants().OfType<Border>().Where(b => b.DataContext is WinnerCard && b.Classes.Contains("panel")).ToList();
+            var cards = view.FindControl<ItemsControl>("WinnerCards")!.GetVisualDescendants().OfType<Border>().Where(b => b.DataContext is WinnerCard && b.CornerRadius.TopLeft == 10).ToList();
             Assert.Equal(6, cards.Count);
             Assert.All(cards, c => Assert.True(c.Bounds.Width > 200 && c.Bounds.Height > 100, $"{c.Bounds}"));
-            Assert.True(cards[0].Classes.Contains("mine"));
+            Assert.Same(mvpCard.Stripe, cards[0].BorderBrush);   // run 361: yours in your club's colour
+            // Run 361: one vote at a time, every candidate, yours in gold.
+            Assert.Equal(new[] { "MVP", "Defensive", "Rookie", "Sixth Man" }, aw.VoteAwards.Select(v => v.Label));
+            Assert.Equal(7, aw.Vote.Count);
+            Assert.True(aw.Vote[0].Mine);
+            aw.VoteAwards[2].Go.Execute(null);
+            Assert.Equal(2, aw.Vote.Count);
 
             // The ladders: one per vote, the top five as bars scaled to 100% of the vote, the rest counted.
             Assert.Equal(4, aw.Ladders.Count);

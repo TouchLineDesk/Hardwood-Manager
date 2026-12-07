@@ -27,6 +27,17 @@ public sealed class Coach
     public int SeasonTalks { get; set; }
     public int SeasonAnswers { get; set; }
 
+    // Run 361 (the Profile page as drawn): kept from v0.348.0, so an older save's earlier seasons simply aren't listed.
+    /// <summary>Your seasons as they were reviewed, oldest first.</summary>
+    public List<CoachLogSeason> SeasonLog { get; set; } = new();
+    /// <summary>The log began with the career, so its "firsts" are really firsts.</summary>
+    public bool SeasonLogFromStart { get; set; }
+    /// <summary>Your reputation when the season <see cref="SeasonStartYear"/> began (0: not kept yet).</summary>
+    public double SeasonStartReputation { get; set; }
+    public int SeasonStartYear { get; set; }
+    /// <summary>The attribute points you've gained, oldest first.</summary>
+    public List<CoachGain> Gains { get; set; } = new();
+
     public int this[CoachAttr a] => Attributes.TryGetValue(a, out var v) ? v : 10;
     public int Age(DateOnly on) => on.Year - BirthDate.Year - (on < BirthDate.AddYears(on.Year - BirthDate.Year) ? 1 : 0);
 
@@ -68,6 +79,14 @@ public sealed class Coach
     public double FoulMultiplier => 1 - (this[CoachAttr.Discipline] - 10) * 0.01;
     public double ChemistryBonus => (this[CoachAttr.Discipline] - 10) * 0.3;
 }
+
+/// <summary>Run 361: one of your seasons the day it was reviewed. <paramref name="Season"/> is its start year, <paramref name="Place"/>
+/// your place in <paramref name="Table"/> (0: none), <paramref name="Reputation"/> yours after the review; <paramref name="HadPlayoffs"/> is false where the table alone decides.</summary>
+public sealed record CoachLogSeason(int Season, int TeamId, string Team, bool College, string League, int Wins, int Losses, int Place, string Table,
+    SeasonGoal Achieved, string Result, double Reputation, bool HadPlayoffs = true);
+
+/// <summary>Run 361: a point gained in an attribute in the summer of <paramref name="Year"/>.</summary>
+public sealed record CoachGain(CoachAttr Attr, int Year);
 
 /// <param name="HiredWins">H225 (run 228): the club's record when you arrived mid-season (0-0 otherwise and in older saves);
 /// <paramref name="Wins"/> and <paramref name="Losses"/> are then your own games there.</param>

@@ -197,6 +197,7 @@ public sealed partial class GameSession
         var session = new GameSession(league, team, seed, savePath != null ? new SaveFile(savePath) : null, world: world);
         if (coach != null) { session.Coach = coach; session.HumanTeam.Coach = coach; }
         session.HumanTeam.CoachName = session.Coach.Name;
+        session.Coach.SeasonLogFromStart = true; session.MarkSeasonStart();
         session.Today = session.CareerYearStart();
         if (names != null) session.NamePackApplied = $"{names.Name} (applied {session.Today:MMM d, yyyy})";
         session.Job.HiredOn = session.Today;
@@ -940,6 +941,7 @@ public sealed partial class GameSession
             bool sacked = false;
             // Slice 10 (run 201): your season goes in your coaching book before the review (a sacked coach's counts too).
             if (!hiredForNext) RecordMyCollegeSeason();
+            var log = hiredForNext ? null : LogSeason(achieved, wonDivision); // run 361: read before a sacking changes your club
             if (!hiredForNext)
             {
                 (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
@@ -956,6 +958,7 @@ public sealed partial class GameSession
                 Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {World[UsaPyramid.Tier2].Profile.Name} at the end of the summer.", "Board");
             if (sacked) { Fire(); _sackedAtReview = true; }
             else if (!hiredForNext) overachieved = Job.Current is { } e && Overachieved(e, achieved, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
+            if (log != null) Coach.SeasonLog.Add(log with { Reputation = Coach.Reputation });
         }
         foreach (var t in Jobs.Board.AiSeasonChanges(League, Standings, _rng, ControlledTeamId)) CoachLeaves(t, "parted ways with");
         WorldCoachingChanges();
@@ -1899,6 +1902,7 @@ public sealed partial class GameSession
         SyncHeadToHead(); // last season's meetings are counted before its schedule goes (#529)
         FoldRivalries(); // W5 (run 246): once per season; a no-op when the offseason already counted it
         NewWindow();
+        MarkSeasonStart();
         AgreedFees.Clear(); IncomingBids.Clear(); BidsWindowShut(); // the summer window shuts
         Phase = SessionPhase.Preseason;
         World.EndSummer(League.Season, _sim, League.FreeAgents); // normally already run at the end of free agency

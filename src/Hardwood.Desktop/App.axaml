@@ -1,9 +1,28 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Hardwood.Desktop"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
              x:Class="Hardwood.Desktop.App"
              RequestedThemeVariant="Dark">
   <Application.DataTemplates>
+    <!-- Run 361: the Profile, History and Awards pages' shared pieces. -->
+    <DataTemplate DataType="vm:ViewTab">
+      <Button Command="{Binding Go}" Height="30" Padding="14,0" Margin="2,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
+    </DataTemplate>
+    <DataTemplate DataType="vm:DrawnPill">
+      <Button Command="{Binding Go}" Height="28" Padding="11,0" Margin="0,0,6,4" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/></Button>
+    </DataTemplate>
+    <DataTemplate DataType="vm:DrawnFact">
+      <Border Background="#4D000000" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6" ToolTip.Tip="{Binding Tip}"><StackPanel><TextBlock Text="{Binding Key}" Foreground="#C8CDD6" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="15" FontWeight="Black"/></StackPanel></Border>
+    </DataTemplate>
+    <DataTemplate DataType="vm:DrawnStep">
+      <Grid ColumnDefinitions="24,112,*,64" Margin="0,3">
+        <Border Width="16" Height="16" CornerRadius="8" Background="{Binding DotBg}" HorizontalAlignment="Left"><TextBlock Text="{Binding Mark}" Foreground="#7FDCA0" FontSize="10" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <ProgressBar Grid.Column="2" MinWidth="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding BarBrush}" Height="6" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="3" Text="{Binding Value}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+      </Grid>
+    </DataTemplate>
     <local:ViewLocator/>
   </Application.DataTemplates>
   <Application.Styles>

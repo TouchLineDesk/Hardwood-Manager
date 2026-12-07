@@ -137,6 +137,7 @@ public class Run278CoachProfilePageTests
             Assert.True(p.HasMyCareer);
             Assert.True(p.HasRivalCoaches);
             Assert.DoesNotContain("licence", p.CoachBio);
+            p.View = 2; Settle(); // run 361: rival coaches are the third tab
             Assert.Contains(w.GetVisualDescendants().OfType<Border>(), b => b.Name == "RivalCoachesPanel" && b.IsEffectivelyVisible);
             Check(w, "college 1480", problems); Snap(w, "run278-profile-college-1480");
             w.Width = 1280; w.Height = 800; Settle();

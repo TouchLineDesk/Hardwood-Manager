@@ -24,7 +24,7 @@ public class Run199LegacyTests
         var sim = new GameSimulator();
         c.PlayThrough(new DateOnly(2027, 3, 20), sim, rng);
         Assert.Null(c.Season.ChampionId);
-        Assert.Empty(c.Legacy);
+        Assert.All(c.Legacy, b => Assert.True(b.Empty)); // run 361: a full game notes its single-game bests
         c.PlayThrough(new DateOnly(2027, 4, 20), sim, rng);
         Assert.NotNull(c.Season.ChampionId);
 

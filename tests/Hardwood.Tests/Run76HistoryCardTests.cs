@@ -75,10 +75,11 @@ public class Run76HistoryCardTests
             Assert.True(h.RealPastCards.Zip(h.RealPastCards.Skip(1)).All(x => string.CompareOrdinal(x.First.Season, x.Second.Season) > 0));
             // Boston's real 2023-24 title is marked as yours.
             Assert.Contains(h.RealPastCards, c => c.Mine && c.Champion == s.HumanTeam);
-            Assert.True(view.FindControl<ItemsControl>("RealPastCards")!.IsEffectivelyVisible);
-            var crests = view.FindControl<ItemsControl>("RealPastCards")!.GetVisualDescendants().OfType<TeamLogo>().Count(l => l.IsEffectivelyVisible);
-            var ic = view.FindControl<ItemsControl>("RealPastCards")!;
-            Assert.True(crests == 10, $"crests {crests}; logos {ic.GetVisualDescendants().OfType<TeamLogo>().Count()}; borders {ic.GetVisualDescendants().OfType<Border>().Count()}; bounds {ic.Bounds}; items {ic.ItemCount}; vis {string.Join(",", ic.GetVisualDescendants().OfType<TeamLogo>().Take(3).Select(l => $"{l.IsVisible}/{l.Team?.Abbreviation}"))}");
+            // Run 361: the page draws them as the champions list, every real season, with the latest on the banner.
+            Assert.Equal(lastReal.Label, h.ChampionLines[0].Year);
+            Assert.All(h.ChampionLines, c => Assert.False(c.Career));
+            Assert.Contains(lastReal.Champion, h.LatestLine);
+            Assert.True(view.FindControl<ItemsControl>("ChampionRows")!.GetVisualDescendants().OfType<TeamLogo>().Count(l => l.IsEffectivelyVisible) > 10);
             Snap(window, settle, "run76-history-new-career.png");
             Clean("Seasons, new real career", window);
 
@@ -101,19 +102,15 @@ public class Run76HistoryCardTests
             Assert.False(h.HasSeasonsNote);
             Assert.Equal(10, h.RealPastCards.Count);   // the real past stays below, before this career's first season
             Assert.True(h.RealPastCards.All(c => string.CompareOrdinal(c.Season, mine.Season) < 0));
-            var card = view.FindControl<ItemsControl>("SeasonCards")!.GetVisualDescendants().OfType<Border>().First(b => b.DataContext is SeasonCard && b.Classes.Contains("panel"));
-            Assert.True(card.Classes.Contains("mine"));
-            Assert.True(card.Bounds.Width > 250 && card.Bounds.Height > 100, $"{card.Bounds}");
+            Assert.Equal(("CHAMPIONS", true, true), (h.ChampionLines[0].You, h.ChampionLines[0].Mine, h.ChampionLines[0].Career));
+            Assert.Equal(s.HumanTeam, h.LatestTeam);
+            var bar = h.TitleBars.Single(b => b.Ours);
+            Assert.Equal((Hardwood.Core.RealWorld.RealWorldData.Titles("BOS"), 1), (bar.Before, bar.Career));
+            h.ChampionFilters[1].Go.Execute(null); settle();
+            Assert.Single(h.ChampionLines);
+            h.ChampionFilters[0].Go.Execute(null); settle();
             Snap(window, settle, "run76-history-cards.png");
             Clean("Seasons cards", window);
-
-            h.View = "Full table"; settle();
-            Assert.True(view.FindControl<DataGrid>("SeasonsTable")!.IsEffectivelyVisible);
-            Assert.False(view.FindControl<ScrollViewer>("SeasonCardsView")!.IsEffectivelyVisible);
-            Assert.Single(h.Rows);
-            Snap(window, settle, "run76-history-table.png");
-            Clean("Seasons table", window);
-            h.View = "Cards"; settle();
 
             // The records book: each record with a holder leads with his photo or his club's crest, in its colour.
             h.Tab = 1; settle();

@@ -4,125 +4,215 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.ProfileView"
              x:DataType="vm:ProfileViewModel">
-  <!-- Run 278 (Danny's `-coach-profile` note): you, the coach. Side by side when wide; one column at big text sizes. -->
+  <!-- Run 361 (`danny-profile-mockup-dec5`): you, the coach, as drawn. Colours and wording follow the mock-up; every number is the career's. -->
   <ScrollViewer>
-    <Grid x:Name="Columns" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto">
-      <StackPanel x:Name="RecordColumn" Spacing="12" Margin="0,0,12,0">
-        <Border x:Name="YouPanel" Classes="panel">
+    <StackPanel Spacing="12" Margin="0,0,12,12">
+      <Border x:Name="YouPanel" Background="{Binding Banner}" BorderBrush="{Binding Ring}" BorderThickness="1" CornerRadius="10" Padding="20,16">
+        <c:SplitPanel Ratio="1.7" StackBelow="860" Gap="18">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="86" Height="86" CornerRadius="43" BorderBrush="{Binding Ring}" BorderThickness="3" Background="#262C38" Margin="0,0,18,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Initials}" FontSize="26" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+              <TextBlock x:Name="ProfileName" Text="{Binding CoachName}" FontSize="26" FontWeight="Black" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding CurrentJob}" Foreground="#E3DCD2" TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="Auto,*">
+                <c:FlagMark Nation="{Binding CoachNationality}" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding CoachBio}" Foreground="#E3DCD2" TextWrapping="Wrap"/>
+              </Grid>
+              <ItemsControl x:Name="ProfileFacts" ItemsSource="{Binding Facts}" Margin="0,6,0,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+            </StackPanel>
+          </Grid>
+          <Border x:Name="ReputationCard" Background="#47000000" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="14,12" ToolTip.Tip="{Binding ReputationNote}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,Auto,*">
+                <TextBlock Text="REPUTATION" Classes="drawnHead" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding RepNumber}" FontSize="30" FontWeight="Black" Margin="12,0,10,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding RepWord}" Foreground="{Binding RepBrush}" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+              <c:SplitBar x:Name="RepGauge" Height="20" Thickness="10" Parts="{Binding RepParts}" Lines="{Binding RepLines}" Maximum="100"/>
+              <UniformGrid Rows="1">
+                <UniformGrid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="9.5"/><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="TextWrapping" Value="Wrap"/></Style></UniformGrid.Styles>
+                <TextBlock Text="unknown"/><TextBlock Grid.Column="1" Text="little known"/><TextBlock Grid.Column="2" Text="known"/>
+                <TextBlock Grid.Column="3" Text="respected"/><TextBlock Grid.Column="4" Text="highly resp."/><TextBlock Text="world class" TextAlignment="Right"/>
+              </UniformGrid>
+              <TextBlock x:Name="RepNextText" Text="{Binding RepNext}" FontSize="11" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </c:SplitPanel>
+      </Border>
+
+      <ItemsControl Classes="drawnTabs" x:Name="ProfileTabs" ItemsSource="{Binding Tabs}" HorizontalAlignment="Right"/>
+
+      <c:SplitPanel x:Name="CoachTab" IsVisible="{Binding IsCoach}">
+        <Border x:Name="AttributesPanel" Classes="recruitCard" Padding="12">
           <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Your profile" Classes="h2" Margin="0"/></StackPanel>
-            <TextBlock x:Name="ProfileName" Text="{Binding CoachName}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <Grid ColumnDefinitions="Auto,*">
-              <c:FlagMark Nation="{Binding CoachNationality}" VerticalAlignment="Top" Margin="0,2,8,0"/>
-              <TextBlock Grid.Column="1" Text="{Binding CoachBio}" Classes="muted" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="COACHING ATTRIBUTES · 1 TO 20 · 10 IS NEUTRAL" Classes="drawnHead" ToolTip.Tip="The effects are small on purpose: a great coach tilts games, he doesn't win them alone."/>
+              <TextBlock Grid.Column="1" Text="Click one to see how it grows" Classes="muted" FontSize="11" Margin="8,0,0,0"/>
             </Grid>
-            <TextBlock Text="{Binding CurrentJob}" TextWrapping="Wrap"/>
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,0">
-              <TextBlock Text="Reputation" FontWeight="SemiBold" Margin="0,0,12,0"/>
-              <ProgressBar Grid.Column="1" MinWidth="0" Value="{Binding Reputation}" Maximum="100" Height="8" VerticalAlignment="Center"/>
-              <TextBlock Grid.Column="2" Text="{Binding ReputationText}" Margin="12,0,0,0"/>
-            </Grid>
-            <TextBlock Text="{Binding ReputationNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
-            <c:StatStrip ItemsSource="{Binding SummaryChips}" Accent="{Binding Accent}" Margin="0,6,0,0"/>
-          </StackPanel>
-        </Border>
-
-        <Border x:Name="HonoursPanel" Classes="panel">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Award" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Honours" Classes="h2" Margin="0"/></StackPanel>
-            <TextBlock Text="{Binding HonoursNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding Honours}" IsVisible="{Binding HasHonours}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding}" FontSize="12.5" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-
-        <!-- Slice 10 (run 201), moved from the Board page: your coaching legacy and coaching tree -->
-        <Border x:Name="MyCareerPanel" Classes="panel" IsVisible="{Binding HasMyCareer}">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="GraduationCap" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Your college coaching career" Classes="h2" Margin="0" TextWrapping="Wrap"/></StackPanel>
-            <TextBlock Text="{Binding MyCareerHeadline}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding MyCareerSeasons}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="Milestones" FontWeight="SemiBold" Margin="0,6,0,0" IsVisible="{Binding HasMyMilestones}"/>
-            <ItemsControl ItemsSource="{Binding MyCareerMilestones}" IsVisible="{Binding HasMyMilestones}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="Your coaching tree" FontWeight="SemiBold" Margin="0,6,0,0" IsVisible="{Binding HasMyTree}"/>
-            <ItemsControl ItemsSource="{Binding MyCareerTree}" IsVisible="{Binding HasMyTree}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="{Binding MyCareerNote}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-          </StackPanel>
-        </Border>
-
-        <Border x:Name="JobsPanel" Classes="panel">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="History" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Jobs held" Classes="h2" Margin="0"/></StackPanel>
-            <ItemsControl ItemsSource="{Binding Jobs}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate><TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,1"/></DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
-      </StackPanel>
-
-      <StackPanel x:Name="SideColumn" Grid.Column="1" Spacing="12">
-        <Border x:Name="AttributesPanel" Classes="panel">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="ClipboardList" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Coaching attributes" Classes="h2" Margin="0"/></StackPanel>
-            <ItemsControl ItemsSource="{Binding CoachAttrs}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:ProfileAttrRow">
-                  <StackPanel Margin="0,2">
-                    <Grid ColumnDefinitions="132,*,30">
-                      <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
-                      <ProgressBar Grid.Column="1" MinWidth="0" Value="{Binding Value}" Maximum="20" Height="6" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding Value}" HorizontalAlignment="Right"/>
+            <ItemsControl x:Name="AttrRows" ItemsSource="{Binding AttrLines}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CoachAttrLine">
+                <Button Command="{Binding Pick}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="128,*,34,84">
+                      <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                      <c:GoalBar Grid.Column="1" Fill="{Binding Fill}" Mark="50" Bar="{Binding BarBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="15" FontWeight="Black" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Trend}" Foreground="#7FDCA0" FontSize="11" FontWeight="ExtraBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Text="{Binding What}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="{Binding AttrNote}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
-          </StackPanel>
-        </Border>
-
-        <!-- Slice 9 (run 200), moved from the Board page: rival coaches as characters -->
-        <Border x:Name="RivalCoachesPanel" Classes="panel" IsVisible="{Binding HasRivalCoaches}">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Flame" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Rival coaches" Classes="h2" Margin="0"/></StackPanel>
-            <TextBlock Text="{Binding RivalCoachesNote}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-            <ItemsControl ItemsSource="{Binding RivalCoachRows}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:CarouselRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
-                    <c:TeamLogo Team="{Binding Team}" Width="30" Height="30" Margin="0,0,8,0" VerticalAlignment="Top"/>
-                    <StackPanel Grid.Column="1">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                    <Border Grid.Column="2" IsVisible="{Binding HasTag}" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Top">
-                      <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding What}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                    <Border IsVisible="{Binding Open}" Background="#1D2433" BorderBrush="#9CC4FF" BorderThickness="3,0,0,0" CornerRadius="6" Padding="9,7">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Text="HOW IT GROWS" Foreground="#9CC4FF" FontSize="11" FontWeight="ExtraBold" Margin="0,1,8,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Grow}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                      </Grid>
                     </Border>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
+                  </StackPanel>
+                </Button>
+              </DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
         </Border>
-      </StackPanel>
-    </Grid>
+        <StackPanel Spacing="12">
+          <Border x:Name="GrowthPanel" Classes="recruitCard" BorderBrush="#5A4520" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding GrowthTitle}" Classes="drawnHead" Foreground="#F0C56A"/>
+              <ItemsControl ItemsSource="{Binding Growth}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:GrowthRow">
+                  <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                    <Border Width="18" Height="18" CornerRadius="9" Background="{Binding DotBg}" VerticalAlignment="Top" Margin="0,0,8,0"><TextBlock Text="{Binding Mark}" Foreground="{Binding DotFg}" FontSize="11" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Head}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Text}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding GrowthNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <Border x:Name="HonoursPanel" Classes="recruitCard" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="HONOURS" Classes="drawnHead"/>
+              <TextBlock Text="None yet: titles, finals and Coach of the Year awards." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasHonours}"/>
+              <ItemsControl ItemsSource="{Binding HonourRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HonourRow">
+                  <Border Background="#1D222C" CornerRadius="6" Padding="9,7" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <c:Icon Kind="{Binding Icon}" Width="22" Height="22" Foreground="{Binding Fg}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                      <StackPanel Grid.Column="1"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="JobsPanel" Classes="recruitCard" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="JOBS HELD" Classes="drawnHead"/>
+              <ItemsControl ItemsSource="{Binding JobRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:JobRow">
+                  <Grid ColumnDefinitions="40,*" Margin="0,0,0,8">
+                    <c:TeamLogo Team="{Binding Team}" Width="30" Height="30" ShowText="False" ShowRank="False" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1"><TextBlock Text="{Binding Title}" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="Clubs and programs look at your reputation when you apply. Open jobs are on the Board page." Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </c:SplitPanel>
+
+      <c:SplitPanel x:Name="CareerTab" IsVisible="{Binding IsCareer}">
+        <Border x:Name="MyCareerPanel" Classes="recruitCard" Padding="12">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{Binding CareerTitle}" Classes="drawnHead"/>
+            <Grid ColumnDefinitions="64,80,56,*,96,2*,34" Margin="8,6" Classes="drawnCols">
+              <TextBlock Text="SEASON"/><TextBlock Grid.Column="1" Text="TEAM"/><TextBlock Grid.Column="2" Text="RECORD"/><TextBlock Grid.Column="4" Text="PLACE"/><TextBlock Grid.Column="5" Text="RESULT"/><TextBlock Grid.Column="6" Text="REP" HorizontalAlignment="Right" ToolTip.Tip="Your reputation after that season's review"/>
+            </Grid>
+            <ItemsControl x:Name="CareerRowsList" ItemsSource="{Binding CareerRows}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CareerRow">
+                <Border Background="{Binding Bg}" CornerRadius="6" Padding="8,7" Margin="0,0,0,2">
+                  <Grid ColumnDefinitions="64,80,56,*,96,2*,34">
+                    <TextBlock Text="{Binding Season}" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"><c:TeamLogo Team="{Binding Team}" Width="20" Height="20" ShowText="False" ShowRank="False"/><TextBlock Text="{Binding TeamName}" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Record}" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <ProgressBar Grid.Column="3" MinWidth="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding BarBrush}" Height="6" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="4" Text="{Binding Place}" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding Result}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="6" Text="{Binding Rep}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding CareerNote}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding CareerNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+        <StackPanel Spacing="12">
+          <Border x:Name="MilestonesPanel" Classes="recruitCard" Padding="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="MILESTONES" Classes="drawnHead"/>
+              <TextBlock Text="Your firsts and your win marks are listed here as they come." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasMilestoneRows}"/>
+              <ItemsControl ItemsSource="{Binding MilestoneRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:MilestoneRow">
+                  <Border BorderBrush="#1F2530" BorderThickness="0,0,0,1" Padding="0,6"><Grid ColumnDefinitions="88,*"><TextBlock Text="{Binding When}" Classes="muted" FontSize="11" FontWeight="Bold"/><TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"/></Grid></Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="TreePanel" Classes="recruitCard" Padding="12" IsVisible="{Binding HasTree}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="YOUR COACHING TREE" Classes="drawnHead"/>
+              <StackPanel HorizontalAlignment="Center">
+                <Border Background="{Binding Banner}" BorderBrush="{Binding Ring}" BorderThickness="1" CornerRadius="6" Padding="12,6" HorizontalAlignment="Center"><TextBlock Text="{Binding TreeRoot}" FontWeight="ExtraBold" TextWrapping="Wrap"/></Border>
+                <Border Width="2" Height="14" Background="#3A4250" HorizontalAlignment="Center"/>
+                <ItemsControl ItemsSource="{Binding TreeCards}" HorizontalAlignment="Center">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TreeCard">
+                    <Border Background="#1D222C" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,8,8" Width="172">
+                      <StackPanel Spacing="2"><TextBlock Text="{Binding Name}" Foreground="{Binding Fg}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Center"/><TextBlock Text="{Binding Job}" Foreground="#C8CDD6" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"/><TextBlock Text="{Binding Record}" Classes="muted" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"/></StackPanel>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <TextBlock Text="{Binding TreeNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </c:SplitPanel>
+
+      <Border x:Name="RivalCoachesPanel" Classes="recruitCard" Padding="12" IsVisible="{Binding IsRivals}">
+        <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding RivalsTitle}" Classes="drawnHead" VerticalAlignment="Center"/>
+            <ItemsControl Grid.Column="1" x:Name="RivalSortPills" ItemsSource="{Binding RivalSorts}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+          </Grid>
+          <TextBlock Text="{Binding RivalsEmpty}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding RivalsEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding RivalsEmpty, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+            <StackPanel MinWidth="880">
+              <Border BorderBrush="#262C38" BorderThickness="0,0,0,1" Padding="8,6">
+                <Grid ColumnDefinitions="150,194,126,112,112,*" Classes="drawnCols">
+                  <TextBlock Text="COACH"/><TextBlock Grid.Column="1" Text="TEAM"/><TextBlock Grid.Column="2" Text="STYLE"/><TextBlock Grid.Column="3" Text="{Binding RivalRecordHeader}"/><TextBlock Grid.Column="4" Text="{Binding RivalRepHeader}" ToolTip.Tip="{Binding RivalRepTip}"/><TextBlock Grid.Column="5" Text="YOUR SERIES WITH THEM"/>
+                </Grid>
+              </Border>
+              <ItemsControl x:Name="RivalRowsList" ItemsSource="{Binding RivalRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RivalRow">
+                  <Border BorderBrush="#1F2530" BorderThickness="0,0,0,1" Padding="8">
+                    <Grid ColumnDefinitions="150,194,126,112,112,*">
+                      <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" Margin="0,0,10,0"><c:TeamLogo Team="{Binding Team}" Width="22" Height="22" ShowText="False" ShowRank="False" Margin="0,0,6,0"/><c:TeamLink Grid.Column="1" Team="{Binding Team}" Text="{Binding TeamName}" VerticalAlignment="Center"/>
+                        <Border Grid.Column="2" IsVisible="{Binding Rival}" Background="#3A1F1F" CornerRadius="4" Padding="5,1" VerticalAlignment="Center"><TextBlock Text="RIVAL" Foreground="#F3A0A0" FontSize="9" FontWeight="ExtraBold"/></Border></Grid>
+                      <Border Grid.Column="2" Background="#262C38" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Style}" Foreground="#C8CDD6" FontSize="11" FontWeight="Bold"/></Border>
+                      <TextBlock Grid.Column="3" Text="{Binding Record}" Foreground="#C8CDD6" VerticalAlignment="Center" ToolTip.Tip="{Binding RecordTip}"/>
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"><ProgressBar MinWidth="0" Width="60" Height="6" Maximum="100" Value="{Binding Rep}" Foreground="{Binding RepBrush}" VerticalAlignment="Center"/><TextBlock Text="{Binding Rep}" Foreground="{Binding RepFg}" FontWeight="ExtraBold"/></StackPanel>
+                      <TextBlock Grid.Column="5" Text="{Binding Series}" Foreground="{Binding SeriesFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </StackPanel>
+      </Border>
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

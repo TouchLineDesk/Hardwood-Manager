@@ -35,6 +35,12 @@ public sealed class WinnerCard
     public bool HasPortrait => !IsCoach && Player != null;
     public bool Mine { get; init; }
     public IBrush Stripe { get; init; } = Brushes.Gray;
+    // Run 361: the trophy card as drawn (yours in your club's colour, the name in gold).
+    public string Heading => Award.ToUpperInvariant();
+    public string Line => StatLine + (StatLine.Length > 0 && Vote.Length > 0 ? " · " : "") + Vote;
+    public IBrush Bg => Mine ? Drawn.Banner(Club) : Drawn.Card;
+    public IBrush Edge => Mine ? Stripe : Drawn.Line;
+    public IBrush NameFg => Mine ? Drawn.Gold : Drawn.Ink;
     public string Tip => $"{Award}: {Name}{(TeamLine.Length > 0 ? $", {TeamLine}" : "")}{(StatLine.Length > 0 ? $". {StatLine}" : "")}";
 }
 
@@ -156,6 +162,7 @@ public sealed partial class AwardsViewModel : PageViewModel
             foreach (var a in Session.World.College!.Awards.OrderByDescending(a => a.Year)) Seasons.Add(Hardwood.Core.College.CollegeAwards.SeasonText(a.Year));
             Season = Seasons.Contains(current ?? "") ? current : Seasons.FirstOrDefault();
             Hall.Clear(); HallNote = "";
+            BuildHall();
             Show();
             return;
         }
@@ -163,6 +170,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         if (Session.Midseason != null && Session.Phase != SessionPhase.Offseason) Seasons.Insert(0, $"{Session.League.Season}-{(Session.League.Season + 1) % 100:00} (in progress)");
         Season = Seasons.Contains(current ?? "") ? current : Seasons.FirstOrDefault();
         FillHall();
+        BuildHall();
         Show();
     }
 
@@ -304,6 +312,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         HasEmptyNote = EmptyNote.Length > 0;
         HasAllStarPanel = AllStarLine.Length > 0 || HasAllStars;
         HasSeason = Season != null;
+        BuildDrawn();
     }
 
     /// <summary>CS5 (run 135): one college season's honours, from <see cref="Hardwood.Core.College.CollegeWorld.Awards"/>.</summary>
@@ -322,8 +331,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         int year = int.Parse(Season[..4]);
         var a = cw.Awards.FirstOrDefault(x => x.Year == year);
         if (a == null) { Headline = Season; Summary = "No award data for this season."; return; }
-        var all = cw.Players.Concat(s.League.AllActivePlayers).Concat(s.League.FreeAgents).Concat(s.League.Retired)
-            .Concat(s.World?.Players ?? Enumerable.Empty<Player>()).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
+        var all = Eras.PlayersOf(s); // with the graduates waiting for the draft
         Player? P(int id) => all.TryGetValue(id, out var p) ? p : null;
         // The program he played for that season (kept with the award), never where he is today.
         Team? ClubOf(int id) => a.ProgramOf.TryGetValue(id, out var t) ? cw.Program(t) : null;

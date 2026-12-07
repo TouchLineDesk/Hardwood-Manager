@@ -115,6 +115,28 @@ public sealed partial class GameSession
         return d.SafeOption;
     }
 
+    /// <summary>What the season's end asks of each attribute that can grow (run 361: the one rule <see cref="CoachGrowth"/> and the
+    /// Profile page read).</summary>
+    public const int GrowthAnswers = 5, GrowthTalks = 6, GrowthGames = 20, GrowthYoung = 3, GrowthYoungAge = 23, GrowthPoints = 2;
+    public const double GrowthPct = 0.6;
+
+    /// <summary>Run 361: this season's growth if it ended today, in the order the attributes are read: whether each is earned
+    /// (<see cref="CoachGrowthLine.Met"/>) and whether it's one of the two the season's end would pick.</summary>
+    public List<CoachGrowthLine> GrowthSoFar()
+    {
+        var rec = MyRecord;
+        int young = HumanTeam.Roster.Count(p => p.Age(Today) <= GrowthYoungAge);
+        var all = new List<CoachGrowthLine>
+        {
+            new(Jobs.CoachAttr.Motivation, Coach.SeasonAnswers >= GrowthAnswers, Coach.SeasonAnswers, $"you fronted {Coach.SeasonAnswers} press conferences and locker-room moments yourself"),
+            new(Jobs.CoachAttr.ManManagement, Coach.SeasonTalks >= GrowthTalks, Coach.SeasonTalks, $"you held {Coach.SeasonTalks} one-on-one talks"),
+            new(Jobs.CoachAttr.Tactics, rec.Games >= GrowthGames && rec.WinPct >= GrowthPct, (int)(rec.WinPct * 20), $"{Presentation.Articles.With(rec.Wins)}-{rec.Losses} season"),
+            new(Jobs.CoachAttr.Development, !Delegated.Training && young >= GrowthYoung, young * 2, $"you planned training yourself for {young} young players"),
+        };
+        var picked = all.Where(g => g.Met && Coach[g.Attr] < Jobs.Coach.MaxAttr).OrderByDescending(g => g.Weight).Take(GrowthPoints).ToList();
+        return all.Select(g => g with { Picked = picked.Contains(g) }).ToList();
+    }
+
     /// <summary>
     /// A season on the job teaches you something (staff part 2): one point in what you did most, up to two a season, never
     /// past 20. Fronting the press yourself builds Motivation, one-on-one talks Man management, a winning season Tactics,
@@ -123,20 +145,12 @@ public sealed partial class GameSession
     internal void CoachGrowth()
     {
         if (!Employed) { Coach.SeasonTalks = 0; Coach.SeasonAnswers = 0; return; }
-        var rec = MyRecord;
-        var young = HumanTeam.Roster.Count(p => p.Age(Today) <= 23);
-        var reasons = new List<(Jobs.CoachAttr attr, int weight, string why)>();
-        if (Coach.SeasonAnswers >= 5) reasons.Add((Jobs.CoachAttr.Motivation, Coach.SeasonAnswers, $"you fronted {Coach.SeasonAnswers} press conferences and locker-room moments yourself"));
-        if (Coach.SeasonTalks >= 6) reasons.Add((Jobs.CoachAttr.ManManagement, Coach.SeasonTalks, $"you held {Coach.SeasonTalks} one-on-one talks"));
-        if (rec.Games >= 20 && rec.WinPct >= 0.6) reasons.Add((Jobs.CoachAttr.Tactics, (int)(rec.WinPct * 20), $"{Presentation.Articles.With(rec.Wins)}-{rec.Losses} season"));
-        if (!Delegated.Training && young >= 3) reasons.Add((Jobs.CoachAttr.Development, young * 2, $"you planned training yourself for {young} young players"));
         var grown = new List<string>();
-        foreach (var (attr, _, why) in reasons.OrderByDescending(r => r.weight))
+        foreach (var (attr, why) in GrowthSoFar().Where(g => g.Picked).OrderByDescending(g => g.Weight).Select(g => (g.Attr, g.Why)))
         {
-            if (grown.Count >= 2) break;
             int now = Coach[attr];
-            if (now >= Jobs.Coach.MaxAttr) continue;
             Coach.Attributes[attr] = now + 1;
+            Coach.Gains.Add(new Jobs.CoachGain(attr, League.Season + 1));
             grown.Add($"{Jobs.Coach.Label(attr)} {now} → {now + 1} ({why})");
         }
         Coach.SeasonTalks = 0; Coach.SeasonAnswers = 0;

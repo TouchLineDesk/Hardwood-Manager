@@ -454,9 +454,7 @@ public class LayoutCheckTests
                     // Pages behind a tab: History's records book (roadmap 4).
                     if (name is "Records book")
                     {
-                        var tabs = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TabControl>()
-                            .First(t => Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<HistoryView>(t) != null);
-                        tabs.SelectedIndex = 1;
+                        ((HistoryViewModel)((MainViewModel)window.DataContext!).CurrentPage!).Tab = 1;
                         Settle(window);
                     }
                     if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)
