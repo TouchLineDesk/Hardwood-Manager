@@ -117,6 +117,12 @@ public sealed class SaveFile
     private SqliteConnection Open(bool fullSync = false)
     {
         var conn = new SqliteConnection($"Data Source={_path}");
+        try { return Ready(conn, fullSync); }
+        catch { conn.Dispose(); throw; }   // run 369: a file that isn't a database kept its handle open until it was collected
+    }
+
+    private static SqliteConnection Ready(SqliteConnection conn, bool fullSync)
+    {
         conn.Open();
         using var pragma = conn.CreateCommand();
         pragma.CommandText = fullSync ? "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;" : "PRAGMA journal_mode=DELETE; PRAGMA synchronous=NORMAL;";

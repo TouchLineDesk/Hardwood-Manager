@@ -43,6 +43,7 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
         var g = GraphicsPackService.Pack;
         GraphicsStatus = !AppSettings.Current.UseGraphicsPack ? "Off." : g.IsEmpty ? "No graphics pack found (looked for prographics / collegegraphics in the face and logo folders)."
             : $"Found in {g.Root}: {g.Summary()}.";
+        FacesDrawn();
     }
 
     /// <summary>A sample of clubs, to see the pack at a glance (pack logo or drawn crest).</summary>
@@ -85,8 +86,9 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
 
     public void UpdateNameStatus()
     {
-        NamePackService.Current(out var status);
+        var names = NamePackService.Current(out var status);
         var applied = _session?.Invoke()?.NamePackApplied;
+        NameTag = names != null ? PackTag.InUse : PackTag.Default;
         NamePackStatus = status + (applied != null ? $" This career wears {applied}." : "");
     }
 
@@ -127,6 +129,17 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
         _changed?.Invoke();
     }
 
+    /// <summary>Run 369 (as drawn): look at the face folder again, after adding faces or photos.</summary>
+    [RelayCommand]
+    private void RescanFaces()
+    {
+        Portraits.PortraitService.Instance.ResetLibrary();
+        LogoPackService.Reload();
+        UpdateFaceStatus(); UpdateLogoStatus(); UpdateGraphicsStatus();
+        _changed?.Invoke();
+        FaceNote = $"Rescanned the face folder at {DateTime.Now:h:mm:ss tt}.";
+    }
+
     [RelayCommand]
     private void RescanLogos()
     {
@@ -159,6 +172,7 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
             FaceFolderStatus = $"Face pack found ({folders} of {Enum.GetValues<Ethnicity>().Length} ethnicity folders). Player cards are drawn automatically as you play.";
         }
         else FaceFolderStatus = "No face pack here. Players keep the drawn avatar until you point this at your FMNEWGANv2 folder.";
+        FacesDrawn();
     }
 
     public void UpdateLogoStatus()
@@ -173,11 +187,10 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
                 : "Folder not found. Clubs use the drawn crests. Choose a folder of PNG/JPG logos, or write the team list to create it.";
         else
         {
-            var parts = leagues.Where(l => l.teams.Count > 0)
-                .Select(l => $"{l.league} {LogoPackService.Matched(l.teams)}/{l.teams.Count}");
             int matched = LogoPackService.Matched(all);
-            LogoFolderStatus = $"{pack.FileCount} image{(pack.FileCount == 1 ? "" : "s")} found, {matched} of {all.Count} clubs matched ({string.Join(" · ", parts)}). The rest keep drawn crests.";
+            LogoFolderStatus = $"{pack.FileCount} image{(pack.FileCount == 1 ? "" : "s")} found, {matched} of {all.Count} clubs matched. The rest keep drawn crests.";
         }
+        LogosDrawn(leagues);
         Sample.Clear();
         foreach (var t in all.OrderByDescending(t => LogoPackService.FileFor(t) != null).ThenBy(t => t.Id).Take(12)) Sample.Add(t);
     }

@@ -5,66 +5,82 @@
              xmlns:m="using:Hardwood.Core.Model"
              x:Class="Hardwood.Desktop.Views.GraphicsSettingsView"
              x:DataType="vm:GraphicsSettingsViewModel">
-  <StackPanel Spacing="12">
-    <Border Classes="panel">
-      <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Users" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Face pack" Classes="h2" Margin="0"/></StackPanel>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Text="{Binding FaceFolder}"/>
-          <Button Grid.Column="1" Content="Browse…" Click="BrowseFaces" Margin="6,0,0,0"/>
-        </Grid>
-        <TextBlock Text="{Binding FaceFolderStatus}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-      </StackPanel>
-    </Border>
-    <Border Classes="panel">
-      <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Shield" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Logo pack" Classes="h2" Margin="0"/></StackPanel>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Text="{Binding LogoFolder}"/>
-          <Button Grid.Column="1" Content="Browse…" Click="BrowseLogos" Margin="6,0,0,0"/>
-        </Grid>
-        <TextBlock Text="{Binding LogoFolderStatus}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <ItemsControl ItemsSource="{Binding Sample}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="m:Team">
-              <c:TeamLogo Team="{Binding}" Width="36" Height="36" Margin="0,0,6,6" ToolTip.Tip="{Binding FullName}"/>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <Button Content="Write team list" Command="{Binding WriteTeamListCommand}"/>
-          <Button Content="Rescan folder" Command="{Binding RescanLogosCommand}"/>
+  <!-- Run 369: a card per pack, as drawn (`danny-start-settings-mockup-dec5`). -->
+  <UserControl.Styles>
+    <Style Selector="Button.plain">
+      <Setter Property="Background" Value="#1D222C"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Foreground" Value="#E8EBF0"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,6,6"/>
+    </Style>
+    <Style Selector="Border.recruitCard"><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="14"/></Style>
+    <Style Selector="TextBlock.small"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11.5"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="TextBlock.found"><Setter Property="Foreground" Value="#C8CDD6"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="ToggleSwitch"><Setter Property="OnContent" Value="{x:Null}"/><Setter Property="OffContent" Value="{x:Null}"/><Setter Property="MinWidth" Value="0"/><Setter Property="Margin" Value="0,0,12,0"/></Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="TagT" x:DataType="vm:PackTag"><Border Background="{Binding Bg}" CornerRadius="4" Padding="8,2"><TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="11" FontWeight="ExtraBold"/></Border></DataTemplate>
+    <DataTemplate x:Key="BarT" x:DataType="vm:PackBar">
+      <Grid ColumnDefinitions="88,*,84" Margin="0,2">
+        <TextBlock Text="{Binding Label}" Foreground="#9AA3B2" FontSize="11"/>
+        <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding Bar}" Background="#262C38" Height="6" MinWidth="30" CornerRadius="3" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Right"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel Spacing="14">
+    <c:SplitPanel Ratio="1" StackBelow="620">
+      <Border Classes="recruitCard">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Logo pack" FontSize="15" FontWeight="Black"/><ContentControl Grid.Column="1" Content="{Binding LogoTag}" ContentTemplate="{StaticResource TagT}"/></Grid>
+          <TextBlock Classes="found" Text="{Binding LogoFolderStatus}"/>
+          <ItemsControl ItemsSource="{Binding LogoBars}" ItemTemplate="{StaticResource BarT}"/>
+          <ItemsControl ItemsSource="{Binding Sample}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="m:Team"><c:TeamLogo Team="{Binding}" Width="30" Height="30" ShowText="False" Margin="0,0,5,5" ToolTip.Tip="{Binding FullName}"/></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBox Text="{Binding LogoFolder}" AutomationProperties.Name="Logo pack folder"/>
+          <WrapPanel>
+            <Button Classes="plain" Content="Browse…" Click="BrowseLogos"/><Button Classes="plain" Content="Rescan folder" Command="{Binding RescanLogosCommand}"/>
+            <Button Classes="plain" Content="Write team list" Command="{Binding WriteTeamListCommand}" ToolTip.Tip="Name each image after the club's full name (PNG or JPG; case, spaces and subfolders don't matter). Packs with other names: add 'Club name = file.png' lines to logos.txt in the folder."/>
+          </WrapPanel>
+          <TextBlock Classes="small" Text="{Binding LogoNote}" IsVisible="{Binding LogoNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
-        <TextBlock Text="Name each image after the club's full name (PNG or JPG; case, spaces and subfolders don't matter). Packs with other names: add 'Club name = file.png' lines to logos.txt in the folder."
-                   Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <TextBlock Text="{Binding LogoNote}" TextWrapping="Wrap" FontSize="11.5" IsVisible="{Binding LogoNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-      </StackPanel>
-    </Border>
-    <!-- Graphics pack (#350): Danny's prographics / collegegraphics folders, read from his PC at start-up. -->
-    <Border Classes="panel">
-      <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="Shield" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Graphics pack and player cards" Classes="h2" Margin="0"/></StackPanel>
-        <TextBlock Text="{Binding GraphicsStatus}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <CheckBox Content="Use the graphics pack (NBA and college logos, banners, jerseys)" IsChecked="{Binding UseGraphicsPack}"/>
-        <CheckBox Content="Real player photos on NBA players' cards" IsChecked="{Binding RealPlayerPhotos}"/>
-        <CheckBox Content="Players wear their club's jersey on their cards" IsChecked="{Binding CardJerseys}"/>
-        <TextBlock Text="The game looks for prographics and collegegraphics folders inside the face pack folder (or the logo folder) every time it starts. Your own logo pack still wins where it has a club."
-                   Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <TextBlock Text="Card art: HOLOFOIL foils by FRZ Designs · gem facets Vecteezy.com"
-                   Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-      </StackPanel>
-    </Border>
-    <!-- Name pack: real names for clubs, leagues and conferences, from a file the player keeps (the game ships fictional). -->
-    <Border Classes="panel">
-      <StackPanel Spacing="8">
-        <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Kind="ListOrdered" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/><TextBlock Text="Name pack" Classes="h2" Margin="0"/></StackPanel>
-        <TextBox Text="{Binding NamePackFile}" Watermark="Empty: the Names folder in Documents\Hardwood Manager"/>
-        <TextBlock Text="{Binding NamePackStatus}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <Button Content="Apply to this career" Command="{Binding ApplyNamesCommand}" IsVisible="{Binding CanApplyNames}"/>
-        <TextBlock Text="A new career uses the pack from the start. League and conference names follow the pack whenever it's present; club names are saved with the career."
-                   Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-        <TextBlock Text="{Binding NamePackNote}" TextWrapping="Wrap" FontSize="11.5" IsVisible="{Binding NamePackNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </Border>
+      <Border Classes="recruitCard">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Face pack" FontSize="15" FontWeight="Black"/><ContentControl Grid.Column="1" Content="{Binding FaceTag}" ContentTemplate="{StaticResource TagT}"/></Grid>
+          <TextBlock Classes="found" Text="{Binding FaceFolderStatus}"/>
+          <TextBlock Classes="found" Text="{Binding GraphicsStatus}" ToolTip.Tip="The game looks for prographics and collegegraphics folders inside the face pack folder (or the logo folder) every time it starts. Your own logo pack still wins where it has a club."/>
+          <ItemsControl ItemsSource="{Binding FaceBars}" ItemTemplate="{StaticResource BarT}"/>
+          <TextBox Text="{Binding FaceFolder}" AutomationProperties.Name="Face pack folder"/>
+          <WrapPanel><Button Classes="plain" Content="Browse…" Click="BrowseFaces"/><Button Classes="plain" Content="Rescan folder" Command="{Binding RescanFacesCommand}"/></WrapPanel>
+          <TextBlock Classes="small" Text="{Binding FaceNote}" IsVisible="{Binding FaceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+    </c:SplitPanel>
+    <c:SplitPanel Ratio="1" StackBelow="620">
+      <Border Classes="recruitCard">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Name pack" FontSize="15" FontWeight="Black"/><ContentControl Grid.Column="1" Content="{Binding NameTag}" ContentTemplate="{StaticResource TagT}"/></Grid>
+          <TextBlock Classes="found" Text="{Binding NamePackStatus}" ToolTip.Tip="A new career uses the pack from the start. League and conference names follow the pack whenever it's present; club names are saved with the career."/>
+          <TextBox Text="{Binding NamePackFile}" Watermark="Empty: the Names folder" AutomationProperties.Name="Name pack file"/>
+          <WrapPanel><Button Classes="plain" Content="Browse…" Click="BrowseNames"/><Button Classes="plain" Content="Apply to this career" Command="{Binding ApplyNamesCommand}" IsVisible="{Binding CanApplyNames}"/></WrapPanel>
+          <TextBlock Classes="small" Text="{Binding NamePackNote}" IsVisible="{Binding NamePackNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
+      <Border Classes="recruitCard">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Voice pack" FontSize="15" FontWeight="Black"/><ContentControl Grid.Column="1" Content="{Binding VoiceTag}" ContentTemplate="{StaticResource TagT}"/></Grid>
+          <TextBlock Classes="found" Text="{Binding VoiceText}"/>
+          <TextBlock Classes="small" Text="{x:Static vm:SettingsViewModel.VoiceSteps}"/>
+        </StackPanel>
+      </Border>
+    </c:SplitPanel>
+    <Border Classes="recruitCard">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="drawnHead" Text="PLAYER CARDS AND LOGOS"/>
+        <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding CardJerseys}" AutomationProperties.Name="Players wear their club's jersey"/><TextBlock Grid.Column="1" Text="Players wear their club's jersey on their cards" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
+        <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding RealPlayerPhotos}" AutomationProperties.Name="Real player photos"/><TextBlock Grid.Column="1" Text="Real player photos on NBA players' cards" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
+        <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding UseGraphicsPack}" AutomationProperties.Name="Use the graphics folders"/><TextBlock Grid.Column="1" Text="Use the prographics and collegegraphics folders (logos, banners, jerseys)" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
+        <TextBlock Classes="small" Text="Card art: HOLOFOIL foils by FRZ Designs · gem facets Vecteezy.com"/>
       </StackPanel>
     </Border>
   </StackPanel>

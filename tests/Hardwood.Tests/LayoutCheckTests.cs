@@ -745,21 +745,25 @@ public class LayoutCheckTests
         {
             Assert.Equal(1.0, UiScale.Current);
             Assert.Equal(0.9, UiScale.Clamp(0.5));
-            Assert.Equal(1.3, UiScale.Clamp(4));
+            Assert.Equal(1.75, UiScale.Clamp(4));   // run 369: 150% and 175%, in a window wide enough
+            Assert.Equal(1.3, UiScale.Fit(1.75, 1280), 3); Assert.Equal(1.5, UiScale.Fit(1.5, 1480), 3); Assert.Equal(1.75, UiScale.Fit(1.75, 1920), 3); Assert.Equal(1.3, UiScale.Fit(1.3, 1100), 3);
             Assert.Equal(1.0, UiScale.Clamp(double.NaN));
 
             var vm = new MainViewModel();
             var window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
             window.Show();
             var settings = new SettingsViewModel(vm);
-            Assert.Equal("100% (standard)", settings.Size);
-            settings.Size = "120%";
-            Assert.Equal(1.2, AppSettings.Current.UiScale, 3);
+            Assert.Equal("100%", settings.SizeText);
+            settings.SetSize(115);
+            Assert.Equal(1.15, AppSettings.Current.UiScale, 3);
             var t = Assert.IsType<Avalonia.Media.ScaleTransform>(window.FindControl<LayoutTransformControl>("ScaleRoot")!.LayoutTransform);
-            Assert.Equal(1.2, t.ScaleX, 3);
-            Assert.Equal(1.2, AppSettings.Load().UiScale, 3); // written to settings.json
-            settings.Size = "not a size";
-            Assert.Equal("120%", settings.Size);
+            Assert.Equal(1.15, t.ScaleX, 3);
+            Assert.Equal(1.15, AppSettings.Load().UiScale, 3); // written to settings.json
+            Assert.Equal("115%", settings.Sizes.Single(x => x.On).Label);
+            settings.SetSize(175);
+            for (int i = 0; i < 3; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            var wide = Assert.IsType<Avalonia.Media.ScaleTransform>(window.FindControl<LayoutTransformControl>("ScaleRoot")!.LayoutTransform);
+            Assert.Equal(1480 / UiScale.NarrowestLayout, wide.ScaleX, 2);   // run 369: the biggest size a 1480 px window fits
             window.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         }
