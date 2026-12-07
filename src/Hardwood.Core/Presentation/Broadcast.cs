@@ -48,7 +48,7 @@ public sealed record BroadcastPackage(BroadcastKind Kind, string Name, string Co
     // ---------------------------------------------------------------- colours
     private static (int R, int G, int B) Rgb(string hex) => (Convert.ToInt32(hex.Substring(1, 2), 16), Convert.ToInt32(hex.Substring(3, 2), 16), Convert.ToInt32(hex.Substring(5, 2), 16));
     /// <summary>A club's colour as #RRGGBB, or a neutral blue when it isn't one.</summary>
-    private static string Clean(string c) => c.Length == 9 && c[0] == '#' ? "#" + c[3..] : c.Length == 7 && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : "#1D3FA3";
+    internal static string Clean(string c) => c.Length == 9 && c[0] == '#' ? "#" + c[3..] : c.Length == 7 && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : "#1D3FA3";
     public static string Mix(string a, string b, double t)
     {
         var (x, y) = (Rgb(a), Rgb(b));

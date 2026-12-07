@@ -190,8 +190,7 @@ public class Run250CupNightUiTests
             var studio = new Hardwood.Desktop.ViewModels.StudioShowViewModel(vm, game, played);
             vm.CurrentPage = studio; Settle();
             Assert.Equal($"HSN {NbaCup.Name}", studio.Show.ShowName);
-            Assert.StartsWith($"{NbaCup.Name}: green through", studio.Legend);
-            Assert.Equal($"{NbaCup.Name} · {s.CupGroupNight(first.Home, first.Away, first.Date)!.Group.Name}", studio.Impact[0].Title);
+            Assert.Contains(studio.Reel.Beats, b => b.Title == $"{NbaCup.Name} · {s.CupGroupNight(first.Home, first.Away, first.Date)!.Group.Name}");
             var cut = LayoutCheck.Scan(w).ToList();
             _out.WriteLine("cut: " + string.Join(" | ", cut));
             var dir = Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR");

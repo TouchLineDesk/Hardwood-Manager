@@ -4,70 +4,166 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.StudioDeskView"
              x:DataType="vm:DeskReelViewModel">
-  <!-- The HSN studio set (B4a, run 143): the Selection Show's render (tools/Render/selection_studio.py) with the show's own
-       name painted on the desk, its beats on the big screen and the speaker's line in a bubble. Pregame and halftime. -->
-  <StackPanel Spacing="6">
-    <Border CornerRadius="10" ClipToBounds="True" Background="#07090D">
-      <Viewbox Stretch="Uniform">
-        <Canvas x:Name="Stage" Width="1440" Height="810" ClipToBounds="True">
-          <Image x:Name="Backdrop" Width="1920" Height="1080" Stretch="Fill"/>
-          <!-- The desk's front panel: the show's name over the render's "SELECTION SHOW". -->
-          <Border x:Name="Plate" Background="#F4F5F8" Width="605" Height="130">
-            <TextBlock Text="{Binding Plate}" FontSize="46" FontWeight="Black" Foreground="#4A505A" HorizontalAlignment="Center" Margin="0,30,0,0"/>
-          </Border>
-          <!-- The big screen. -->
-          <Border x:Name="ScreenPanel" Background="#F20A101C" Padding="22,14" BorderBrush="{Binding Accent}" BorderThickness="0,0,0,4" ClipToBounds="True">
-            <Grid RowDefinitions="Auto,*">
-              <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
-                <Border Background="#F0A33A" CornerRadius="4" Padding="10,2" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Kicker}" FontSize="22" FontWeight="Bold" Foreground="#101318"/>
-                </Border>
-                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="34" FontWeight="Black" Foreground="White" VerticalAlignment="Center" Margin="14,0" TextWrapping="Wrap"/>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <c:TeamLogo Team="{Binding Away}" Width="44" Height="44" ShowRank="False"/>
-                  <TextBlock Text="{Binding Away.Abbreviation}" FontSize="22" FontWeight="Bold" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                  <TextBlock Text="·" FontSize="22" Foreground="#8B96A5" VerticalAlignment="Center"/>
-                  <TextBlock Text="{Binding Home.Abbreviation}" FontSize="22" FontWeight="Bold" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-                  <c:TeamLogo Team="{Binding Home}" Width="44" Height="44" ShowRank="False"/>
-                </StackPanel>
-              </Grid>
-              <StackPanel Grid.Row="1" Spacing="2">
-                <ItemsControl ItemsSource="{Binding Rows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DeskRowView">
-                      <Border Background="{Binding Fill}" CornerRadius="4" Padding="8,2" Margin="0,1">
-                        <Grid ColumnDefinitions="*,Auto,*">
-                          <TextBlock Text="{Binding Away}" Grid.ColumnSpan="{Binding Span}" FontSize="{Binding Size}" Foreground="{Binding AwayBrush}" FontWeight="{Binding AwayWeight}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="1" Text="{Binding Label}" IsVisible="{Binding HasLabel}" FontSize="{Binding LabelSize}" Foreground="#8B96A5" Margin="14,0" MaxWidth="260"
-                                     TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="2" Text="{Binding Home}" FontSize="{Binding Size}" Foreground="{Binding HomeBrush}" FontWeight="{Binding HomeWeight}" TextWrapping="Wrap"
-                                     TextAlignment="Right" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="40" FontWeight="Black" Foreground="#F0A33A" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+  <!-- Run 359 (queue item 8, part 5): the studio shows as drawn in Danny's "Studio shows" artboard: the 16:9 picture with its drawn
+       set, the camera and the controls under it; the run-down, the numbers on screen and the desk beside it. The code behind sizes
+       the picture and places the speech bubble. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.cap"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="0.5"/></Style>
+    <Style Selector="Border.rail"><Setter Property="Background" Value="#171B23"/><Setter Property="BorderBrush" Value="#262C38"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="10"/></Style>
+    <Style Selector="Button.run"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="7,4"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="DeskRow" x:DataType="vm:DeskRowView">
+      <Border Background="{Binding Fill}" BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1" Padding="4,4">
+        <Panel>
+          <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding Sides}">
+            <TextBlock Text="{Binding Away}" Foreground="{Binding AwayBrush}" FontWeight="{Binding AwayWeight}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="#9AA3B2" Margin="8,0" Width="104" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding Home}" Foreground="{Binding HomeBrush}" FontWeight="{Binding HomeWeight}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Listed}">
+            <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" Foreground="#9AA3B2" MinWidth="18" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Away}" Foreground="{Binding AwayBrush}" FontWeight="{Binding AwayWeight}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding Home}" Foreground="{Binding HomeBrush}" FontWeight="{Binding HomeWeight}" MaxWidth="150" TextWrapping="Wrap" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center"/>
+          </Grid>
+          <TextBlock Text="{Binding Away}" IsVisible="{Binding Whole}" Foreground="{Binding AwayBrush}" TextWrapping="Wrap"/>
+        </Panel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid x:Name="Root" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+    <StackPanel x:Name="Left" Spacing="6" HorizontalAlignment="Left">
+      <!-- The picture -->
+      <Border x:Name="Frame" CornerRadius="10" ClipToBounds="True" Background="#000000" BorderBrush="{Binding PanelEdge}" BorderThickness="1">
+        <Panel>
+          <Viewbox Stretch="Fill">
+            <Canvas x:Name="Stage" Width="1600" Height="900" RenderTransformOrigin="0%,0%">
+              <Canvas.Transitions><Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.7" Easing="CubicEaseInOut"/></Transitions></Canvas.Transitions>
+              <Canvas x:Name="BackLayer" Width="1600" Height="900">
+                <c:StudioBack x:Name="Back" Width="1600" Height="900" Look="{Binding Look}" Kicker="{Binding Look.Package.Slot}" Title="{Binding Title}" Sub="{Binding ShowName}"/>
+                <c:TeamLogo x:Name="AwayLogo" Team="{Binding Away}" ShowRank="False"/>
+                <c:TeamLogo x:Name="HomeLogo" Team="{Binding Home}" ShowRank="False"/>
+              </Canvas>
+              <c:StudioFront Width="1600" Height="900" Look="{Binding Look}" Cast="{Binding Program.Cast}" Speaker="{Binding SpeakerAt}"/>
+            </Canvas>
+          </Viewbox>
+          <c:StudioSnow IsVisible="{Binding Snowing}" IsHitTestVisible="False"/>
+          <!-- The full-screen graphic -->
+          <Border x:Name="Graphic" IsVisible="False">
+            <Viewbox x:Name="GraphicBox" Stretch="Uniform" StretchDirection="Both">
+              <StackPanel Width="620" Spacing="4">
+                <TextBlock Text="{Binding Kicker}" Foreground="{Binding Accent}" FontSize="13" FontWeight="Bold" LetterSpacing="3" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Title}" Foreground="White" FontSize="26" FontWeight="Black" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
+                <Border Height="2" Background="{Binding Accent}" Margin="0,4,0,0"/>
+                <Grid ColumnDefinitions="*,120,*" IsVisible="{Binding HasSides}" Margin="4,2">
+                  <TextBlock Text="{Binding AwayHead}" FontSize="13" FontWeight="Black" TextAlignment="Right" TextWrapping="Wrap" Foreground="White"/>
+                  <TextBlock Grid.Column="2" Text="{Binding HomeHead}" FontSize="13" FontWeight="Black" TextWrapping="Wrap" Foreground="White"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DeskRow}" FontSize="17"/>
+                <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="{Binding Accent}" FontSize="24" FontWeight="Black" HorizontalAlignment="Center"/>
               </StackPanel>
-            </Grid>
+            </Viewbox>
           </Border>
-          <!-- The speaker's line, beside him (the tail is drawn first, under the bubble). -->
-          <Path x:Name="BubbleTail" Fill="#F7F8FB" IsVisible="{Binding HasLine}"/>
-          <Border x:Name="Bubble" Width="440" Background="#F7F8FB" CornerRadius="14" Padding="22,14" BoxShadow="0 6 18 0 #80000000" IsVisible="{Binding HasLine}">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{Binding Speaker}" FontSize="24" FontWeight="Bold" Foreground="{Binding SpeakerBrush}"/>
-              <TextBlock Text="{Binding Text}" FontSize="28" Foreground="#101318" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-        </Canvas>
-      </Viewbox>
-    </Border>
-    <WrapPanel>
-      <Button Content="Back" Command="{Binding BackCommand}" Margin="0,0,8,4"/>
-      <Button x:Name="NextButton" Content="Next" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" Classes="primary" Margin="0,0,8,4"/>
-      <Button Content="{Binding AutorunText}" Command="{Binding AutorunCommand}" Margin="0,0,8,4"/>
-      <Button Content="Skip to the end" Command="{Binding SkipToEndCommand}" Margin="0,0,12,4"/>
-      <TextBlock Text="{Binding Progress}" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,4"/>
-    </WrapPanel>
-  </StackPanel>
+          <Canvas x:Name="Overlay">
+            <Border x:Name="LiveTag" Background="#A0000000" CornerRadius="3" Padding="8,2" IsVisible="{Binding !HasSeries}">
+              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse Width="8" Height="8" Fill="#EF4444" VerticalAlignment="Center"/><TextBlock Text="LIVE" FontSize="11" FontWeight="Black" LetterSpacing="1" Foreground="White"/></StackPanel>
+            </Border>
+            <Border x:Name="SeriesBox" Background="#D0000000" BorderBrush="#E2C172" BorderThickness="1" CornerRadius="4" ClipToBounds="True" IsVisible="{Binding HasSeries}">
+              <StackPanel>
+                <Border Background="#E2C172" Padding="8,2"><TextBlock Text="{Binding Program.SeriesTitle}" FontSize="10" FontWeight="Black" LetterSpacing="0.5" Foreground="#000000"/></Border>
+                <TextBlock Text="{Binding Program.SeriesLine}" FontSize="12" FontWeight="Black" Foreground="White" Margin="8,3"/>
+              </StackPanel>
+            </Border>
+            <c:NetworkMark x:Name="NetBug" Package="{Binding Look.Package}" FontSize="14" ToolTip.Tip="{Binding Look.Package.Name}"/>
+            <Border x:Name="Bubble" Background="White" CornerRadius="12" Padding="12,8" BoxShadow="0 6 18 0 #70000000" IsVisible="{Binding HasLine}">
+              <TextBlock x:Name="BubbleText" Foreground="#12151C" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </Border>
+            <!-- The lower third -->
+            <Border x:Name="LowerThird" CornerRadius="3" ClipToBounds="True">
+              <StackPanel Orientation="Horizontal">
+                <Border x:Name="ShowTag" Padding="10,4"><TextBlock x:Name="ShowText" Text="{Binding ShowName}" FontSize="12" FontWeight="Black" LetterSpacing="0.5" VerticalAlignment="Center"/></Border>
+                <Border x:Name="NameBar" Padding="12,4">
+                  <StackPanel><TextBlock x:Name="NameText" FontSize="14" FontWeight="Black" Foreground="White"/><TextBlock x:Name="RoleText" FontSize="11"/></StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+            <c:StudioTicker x:Name="Ticker" Look="{Binding Look}" Label="{Binding Program.TickLabel}" Items="{Binding Program.Tick}"/>
+          </Canvas>
+        </Panel>
+      </Border>
+      <WrapPanel x:Name="CameraRow">
+        <TextBlock Text="CAMERA" Classes="cap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <ItemsControl ItemsSource="{Binding Cameras}" Margin="0,0,8,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CameraChip">
+              <Button Content="{Binding Label}" Command="{Binding Pick}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="13" Padding="10,2" FontSize="11" FontWeight="Bold"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="ShotText" Text="{Binding ShotLabel}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/>
+      </WrapPanel>
+      <WrapPanel x:Name="Controls">
+        <Button x:Name="BackLine" Content="←" Command="{Binding BackCommand}" IsEnabled="{Binding CanBack}" ToolTip.Tip="The line before" Margin="0,0,6,4"/>
+        <Button x:Name="NextButton" Content="Next line →" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" FontWeight="Bold" Margin="0,0,10,4"/>
+        <TextBlock Text="{Binding Progress}" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,14,4"/>
+        <Button Content="{Binding AutorunText}" Command="{Binding AutorunCommand}" Margin="0,0,6,4" ToolTip.Tip="Play the show by itself"/>
+        <Button Content="Skip to the end" Command="{Binding SkipToEndCommand}" IsEnabled="{Binding CanNext}" Margin="0,0,10,4"/>
+        <ContentPresenter x:Name="GoSlot" Margin="0,0,0,4"/>
+      </WrapPanel>
+      <Border x:Name="WhyRow" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="12,6">
+        <Grid ColumnDefinitions="Auto,*">
+          <TextBlock Text="{Binding Program.Package}" Foreground="{Binding Accent}" FontSize="12" FontWeight="Black" MaxWidth="300" TextWrapping="Wrap"/>
+          <TextBlock Grid.Column="1" Text="{Binding Program.Why}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" Margin="10,0,0,0"/>
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <ScrollViewer x:Name="Rail" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="12,0,0,0">
+      <StackPanel Spacing="8" Margin="0,0,12,0">
+        <Border Classes="rail">
+          <StackPanel Spacing="1">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,3"><TextBlock Text="RUN-DOWN" Classes="cap"/><TextBlock Grid.Column="1" Text="{Binding Length}" Foreground="#9AA3B2" FontSize="11"/></Grid>
+            <ItemsControl x:Name="RunDownList" ItemsSource="{Binding RunDown}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RunDownRow">
+                  <Button Classes="run" Command="{Binding Pick}" Background="{Binding Fill}">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Border Width="20" Height="20" CornerRadius="10" Background="{Binding Dot}" VerticalAlignment="Center"><TextBlock Text="{Binding Mark}" FontSize="10" FontWeight="Black" Foreground="{Binding DotInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                      <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                        <TextBlock Text="{Binding Kicker}" FontSize="10" FontWeight="ExtraBold" LetterSpacing="0.5" Foreground="{Binding KickerInk}"/>
+                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="Bold" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="rail" BorderBrush="{Binding PanelEdge}" IsVisible="{Binding HasRows}">
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding OnScreen}" Foreground="{Binding Accent}" FontSize="11" FontWeight="Black" LetterSpacing="0.5" TextWrapping="Wrap"/>
+            <Grid ColumnDefinitions="*,120,*" IsVisible="{Binding HasSides}" Margin="4,0"><TextBlock Text="{Binding Away.Abbreviation}" FontSize="11" FontWeight="Black" TextAlignment="Right"/><TextBlock Grid.Column="2" Text="{Binding Home.Abbreviation}" FontSize="11" FontWeight="Black"/></Grid>
+            <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DeskRow}" FontSize="12"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="rail">
+          <StackPanel Spacing="5">
+            <TextBlock Text="ON THE DESK" Classes="cap"/>
+            <ItemsControl ItemsSource="{Binding People}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DeskPerson">
+                  <Grid ColumnDefinitions="Auto,*" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Bio}">
+                    <Ellipse Width="10" Height="10" Fill="{Binding Colour}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="{Binding Name}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Role}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
 </UserControl>

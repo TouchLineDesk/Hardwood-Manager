@@ -203,7 +203,8 @@ public sealed partial class GameSession
         double homeChance = StudioShow.Chance(margin, sd);
 
         var panel = new List<StudioAnalyst> { StudioShow.BigMan, StudioShow.Numbers, StudioShow.Guard };
-        if (set is StudioSet.Playoffs or StudioSet.Finals or StudioSet.ThirdPlace) panel.Add(StudioShow.Coach);
+        // Run 359: Vern Haskell also joins for the national holidays, as drawn.
+        if (set is StudioSet.Playoffs or StudioSet.Finals or StudioSet.ThirdPlace or StudioSet.Christmas or StudioSet.Thanksgiving or StudioSet.NewYear or StudioSet.MlkDay) panel.Add(StudioShow.Coach);
         else panel.Add(MonthGuest(date)); // run 234 (2c): the month's guest takes the chair on every other night
         string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
                          Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
@@ -383,7 +384,7 @@ public sealed partial class GameSession
         (Player p, double ppg)? starPpg = new[] { homeStar, awayStar }.Where(x => x is { s: not null }).Select(x => (x!.Value.p, x.Value.s!.Ppg))
             .OrderByDescending(x => x.Ppg).Select(x => ((Player, double)?)x).FirstOrDefault();
         show.Debate = StudioDebates.Build(show, fav, starPpg);
-        show.HotTake = StudioDebates.HotTake(show, desk, League.Season, fav, starPpg);
+        show.HotTake = panel.Contains(StudioShow.Coach) ? null : StudioDebates.HotTake(show, desk, League.Season, fav, starPpg);   // run 359: the coach's corner takes its place
         // A locked debate or take stays as it aired.
         if (desk.Takes.FirstOrDefault(t => t.Key == show.Key && t.Kind == StudioTakeRecord.Debate) is { } ld && show.Debate is { } db && (ld.Yes != db.Yes.Analyst.Key || ld.Question != db.Question))
             show.Debate = null;

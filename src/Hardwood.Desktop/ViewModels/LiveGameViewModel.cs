@@ -159,7 +159,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [ObservableProperty] private DeskReelViewModel? _halftimeReel;
     [ObservableProperty] private bool _deskShown;
     partial void OnHalftimeReelChanging(DeskReelViewModel? value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }   // review, run 143: Sim to end with autorun on
-    partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); UpdateDuck(); }
+    partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskName)); OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); UpdateDuck(); }
     partial void OnDeskShownChanged(bool value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); } UpdateDuck(); }
     /// <summary>Run 241: the crowd is lowered under the studio voices while a speaking desk is up.</summary>
     public bool CrowdDucked => DeskUp && HalftimeReel?.Voiced == true;
@@ -175,10 +175,10 @@ public sealed partial class LiveGameViewModel : PageViewModel
     /// <summary>B4b (run 145): the desk up now is the postgame show (at the final), not the halftime desk.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DeskName), nameof(DeskButton), nameof(DeskButtonTip), nameof(CardTip))]
     private bool _postgameDesk;
-    public string DeskName => PostgameDesk ? "HSN postgame show" : "HSN halftime desk";
+    public string DeskName => HalftimeReel?.ShowName ?? (PostgameDesk ? "POSTGAME SHOW" : "HALFTIME REPORT");
     public string DeskButton => PostgameDesk ? "Postgame show" : "Halftime desk";
-    public string DeskButtonTip => PostgameDesk ? "Back to the HSN postgame show: the final, the player of the game, how it was won and what it means"
-        : "Back to the HSN desk: the half's story, the stat that decided it and the pick";
+    public string DeskButtonTip => PostgameDesk ? "Back to the postgame show: the final, the player of the game, how it was won and what it means"
+        : "Back to the desk: the half's story, the stat that decided it and the pick";
     public string CardTip => PostgameDesk ? "The final's numbers and highlights" : "The numbers and the assistant's halftime read";
     [RelayCommand] private void ToDesk() { if (HalftimeReel != null) { Sheet = -1; DeskShown = true; ShowBreak = true; } }
     [RelayCommand] private void ToCard() { Sheet = -1; DeskShown = false; ShowBreak = true; }
@@ -474,24 +474,19 @@ public sealed partial class LiveGameViewModel : PageViewModel
             foreach (var h in Hardwood.Core.Engine.GameHighlights.For(r, final: true, max: 3))
                 chips.Add(new(h.Title, h.Value, h.Detail, h.Tone));
         BreakChips = chips;
-        // B4a: at halftime the HSN desk comes on first, unless the shows are skipped. B4b (run 145): so does the postgame
+        // B4a: at halftime the studio desk comes on first, unless the shows are skipped. B4b (run 145): so does the postgame
         // show at the final.
         PostgameDesk = final;
         if (halftime && AppSettings.Current.StudioShow && !IsNationalGame)
         {
             var wp = Hardwood.Core.Engine.GameFlow.WinProbability(r);
             double home = wp.Count == 0 ? 0.5 : wp[^1].Percent / 100.0;
-            HalftimeReel = new DeskReelViewModel(Hardwood.Core.Season.HalftimeDesk.Build(r, home, Session.HalftimeAround(r.Home.Team, r.Away.Team),
-                t => _live.HalftimeRead(t), Session.DeskContextFor(r, final: false)), r.Away.Team, r.Home.Team, "Halftime", speech: Hardwood.Desktop.Audio.StudioSpeech.ForShows());
+            HalftimeReel = new DeskReelViewModel(Session.StudioHalftime(r, home, t => _live.HalftimeRead(t), _played), r.Away.Team, r.Home.Team, "Halftime", Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
         }
         else if (final && AppSettings.Current.StudioShow && !IsNationalGame)
         {
-            var (rows, line) = Session.PostgameTable(r);
-            var post = Hardwood.Core.Season.PostgameDesk.Build(r, rows, line, Session.HalftimeAround(r.Home.Team, r.Away.Team),
-                Session.DeskContextFor(r, final: true));
-            post.AddRange(Session.VerdictBeats(r));   // run 235 (b): the debate and the hot take, judged
-            HalftimeReel = new DeskReelViewModel(post, r.Away.Team, r.Home.Team, "Postgame", speech: Hardwood.Desktop.Audio.StudioSpeech.ForShows());
+            HalftimeReel = new DeskReelViewModel(Session.StudioPostgame(r, _played), r.Away.Team, r.Home.Team, "Postgame", Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
         }
         else { HalftimeReel = null; DeskShown = false; }

@@ -26,6 +26,7 @@ public static class StudioVoiceCast
         "numbers" => NumbersDesk,
         "guard" => Showtime,
         "coach" => Haskell,
+        LocalDesk.WomanKey => NumbersDesk,   // run 359: a club channel's host; never on the same desk as Tasha Kincaid
         _ => GuestVoice(speaker.Name),
     };
 

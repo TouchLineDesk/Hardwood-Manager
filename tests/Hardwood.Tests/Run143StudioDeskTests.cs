@@ -112,26 +112,20 @@ public class Run143StudioDeskTests
             vm.AfterTick();
             var (game, played) = session.BeginLiveDay();
 
-            // The pre-game show: every line of today's show airs on the set, exactly once, and the tape is on the screen.
+            // Run 359: a campus game on the conference's channel is the program's own short show; Run359StudioTests has the national one.
             var studio = new StudioShowViewModel(vm, game, played);
             vm.CurrentPage = studio;
-            var show = studio.Show;
             var reel = studio.Reel.Beats;
-            var spoken = reel.Where(b => b.Line != null).Select(b => b.Line!).ToList();
-            foreach (var l in show.Segments.SelectMany(x => x.Lines).Concat(show.ImpactLines).Concat(show.RaceLines))
-                Assert.Single(spoken, x => ReferenceEquals(x, l));
-            foreach (var p in show.Picks) Assert.Single(spoken, x => x.Speaker == p.Analyst && x.Text == p.Why);
-            foreach (var t in show.Tape) Assert.Contains(reel, b => b.Rows.Any(r => r.Label == t.Label && r.Away == t.Away && r.Home == t.Home));
+            Assert.True(studio.Reel.Program.Local);
+            Assert.Equal(new[] { "TONIGHT", "INJURY REPORT", "THREE KEYS", "OUR PREDICTION" }, reel.Select(b => b.Kicker).Distinct());
             foreach (var w in Words(reel)) foreach (var n in RealNetworks) Assert.DoesNotContain(n, w);
             Assert.Equal("PREGAME", studio.Reel.Plate);
-            // The panels below are unchanged: the cards still carry every segment.
-            Assert.Equal(show.Segments.Count, studio.Cards.Count);
             Settle(window);
             Snap(window, "run143-pregame-open");
             var r = studio.Reel;
             r.Next(); r.Next();
             Assert.Equal(2, r.Index);
-            int tape = reel.ToList().FindIndex(b => b.Kicker == "TALE OF THE TAPE");
+            int tape = reel.ToList().FindIndex(b => b.Kicker == "INJURY REPORT");
             r.Index = tape;
             Settle(window);
             Snap(window, "run143-pregame-tape");
@@ -149,8 +143,7 @@ public class Run143StudioDeskTests
             window.ApplyScale(1.0); window.Width = 1480;
             r.SkipToEnd();
             Assert.False(r.CanNext);
-            // Run 235: the picks are followed by the debate and the hot take on most nights.
-            Assert.Contains(r.Kicker, new[] { "THE PICKS", "THE DEBATE", "HOT TAKE" });
+            Assert.Equal("OUR PREDICTION", r.Kicker);
             Settle(window);
             Snap(window, "run143-pregame-picks");
             Scan(window, problems, "pregame picks");
@@ -174,8 +167,8 @@ public class Run143StudioDeskTests
             var numbers = desk.Beats.Single(b => b.Kicker == "BY THE NUMBERS");
             Assert.Equal($"{box.Home.ThreePM}-{box.Home.ThreePA}", numbers.Rows.Single(x => x.Label == "Threes").Home);
             Assert.Equal(box.Away.Turnovers.ToString(), numbers.Rows.Single(x => x.Label == "Turnovers").Away);
-            Assert.Equal(2, desk.Beats.Count(b => b.Kicker == "ADJUSTMENTS"));
-            Assert.Equal("SECOND HALF", desk.Beats[^1].Kicker);
+            Assert.Equal("THE SECOND HALF", desk.Beats[^1].Kicker);
+            Assert.StartsWith(session.HumanTeam.FullName + ":", desk.Beats[^1].Line!.Text);
             foreach (var w in Words(desk.Beats)) foreach (var n in RealNetworks) Assert.DoesNotContain(n, w);
             foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
             {
