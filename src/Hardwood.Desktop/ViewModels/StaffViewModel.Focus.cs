@@ -109,7 +109,7 @@ public sealed partial class StaffViewModel
             (string Badge, IBrush Bg, IBrush Fg, string Arrow, IBrush ArrowFg) x = ("steady", Drawn.Track, Drawn.Grey, "–", Drawn.Muted);
             var normal = ("normal", Drawn.Track, Drawn.Grey, "▲", Drawn.Green);
             (string, IBrush, IBrush, string, IBrush) Extra(string badge) => (badge, Drawn.GreenBg, Drawn.Green, "▲▲", Drawn.Green);
-            if (IsSkill(g)) x = skills ? IsSkill(focus) ? focus == g ? Extra("faster") : ("slower", Drawn.AmberBg, Drawn.Amber, "▽", Drawn.Amber) : normal : up && focus == g ? ("a little", Drawn.GreenBg, Drawn.Green, "▲", Drawn.Green) : down ? ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red) : x;
+            if (IsSkill(g)) x = skills ? focus != null ? focus == g ? Extra("faster") : ("slower", Drawn.AmberBg, Drawn.Amber, "▽", Drawn.Amber) : normal : up && focus == g ? ("a little", Drawn.GreenBg, Drawn.Green, "▲", Drawn.Green) : down ? ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red) : x;
             else if (!ages) { }
             else if (g == AttrGroup.Mental) x = focus == g ? Extra("extra") : age <= 31 ? normal : x;
             else if (age >= 30) x = focus == g ? ("slower decline", Drawn.AmberBg, Drawn.Amber, "▼", Drawn.Amber) : ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red);
@@ -125,7 +125,7 @@ public sealed partial class StaffViewModel
             : IsSkill(focus) ? (new[] { $"{AreaName(focus!.Value)} attributes grow faster", "The best way to fix a weak skill group or build a specialist" },
                 new[] { "The other two skill groups grow slower", "His ability grows the same either way: this is a trade" })
             : focus == AttrGroup.Mental || focus == AttrGroup.Physical ? (new[] { focus == AttrGroup.Physical && age >= 30 ? "Slows the physical decline that starts at 30" : $"Extra {AreaName(focus.Value).ToLowerInvariant()} growth this summer" },
-                new[] { "The extra comes out of his skills: his ability grows the same" })
+                new[] { "The extra comes out of his skills, which grow slower: his ability grows the same" })
             : (new[] { "Even growth across the skill groups", "Nothing slowed down" }, new[] { "No group grows faster", "His weakest group stays his weakest" });
         string cls = PlayerViewModel.ShownClass(s, p) is { } c ? $"{c.Short} · " : "";
         return new(p, $"{p.PrimaryPosition} · {cls}{p.Age(s.Today)} · focus: {(own ? AreaName(work!.Value) : FollowWeek + (focus is { } l ? $" (it leans {AreaName(l)})" : StaffTrainsHere ? " (no lean: even)" : ""))}", groups, pros.ToList(), cons.ToList());

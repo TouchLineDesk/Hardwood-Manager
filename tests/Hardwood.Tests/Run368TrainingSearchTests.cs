@@ -117,6 +117,9 @@ public class Run368TrainingSearchTests
             Assert.Contains(s.Inbox, m => m.Title == $"Hired {him.Name}" && m.Body.Contains($"${him.Staff.Salary / 1e6:F2}M"));   // the agreed wage, not his usual one
             Assert.Contains("(new)", st.RoleCards.Single(c => c.Role == StaffRole.Physio).Holder);
             Sizes("search-hired");
+            // A click on another candidate after a hire opens him.
+            st.SetFilter(StaffViewModel.AllFilter); st.PickMarket(st.Market[0]);
+            Assert.Equal(st.Market[0].Name, st.HirePanel!.Name);
             // The next post: him against your man.
             st.SetRole(StaffRole.AssistantCoach); Settle();
             Assert.DoesNotContain(st.RoleCards, c => c.Note == "✓ Hired");

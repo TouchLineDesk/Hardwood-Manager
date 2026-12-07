@@ -77,7 +77,7 @@ public sealed partial class StaffViewModel
     private (Staff Him, Staff? Before, DateOnly Day)? _hired;
 
     [RelayCommand] private void PickCandidate(StaffRow row) => PickMarket(row);
-    public void PickMarket(StaffRow row) { _hired = null; _rolePicked = true; _wanted = row.Staff; SelectedMarket = row; FillRoleCards(); }
+    public void PickMarket(StaffRow row) { _hired = null; _rolePicked = true; _wanted = row.Staff; SelectedMarket = row; FillRoleCards(); FillHire(); }
     [RelayCommand] private void Star(StaffRow row) => ToggleShortlist(row);
 
     /// <summary>A post's card: its whole market, never a leftover shortlist view.</summary>
@@ -260,7 +260,7 @@ public sealed partial class StaffViewModel
         var before = Session.HumanTeam.Staff.FirstOrDefault(x => x.Role == st.Role);
         string said = Session.HireOnTerms(st);
         _rolePicked = true;
-        if (Session.HumanTeam.Staff.Contains(st)) { _hired = (st, before, Session.Today); SelectedMarket = null; Status = ""; } else Status = said;
+        if (Session.HumanTeam.Staff.Contains(st)) { _hired = (st, before, Session.Today); _wanted = null; SelectedMarket = null; Status = ""; } else Status = said;
         Shell.AfterTick();
     }
 }
