@@ -76,6 +76,28 @@ public sealed partial class GameSession
         return BroadcastPackage.For(new(BroadcastKind.Event, o, "FIBA", o.Code), College.ArenaDress.ForPro(home, away, "FIBA", cup: "FIBA"), home);
     }
 
+    /// <summary>The country whose holidays a home club keeps: its own in a league across borders, else its league's.</summary>
+    internal static string CountryOf(Team home, string league) => home.City switch
+    {
+        "Toronto" => "Canada",
+        "Monaco" or "New Zealand" => home.City,   // a club in a neighbour's league
+        "Dubai" => "United Arab Emirates",   // its roster is drawn as a Serbian club's
+        _ => league == "USA" ? "USA" : RealClubs.Of(home)?.Country is { Length: > 0 } own ? own : league,
+    };
+
+    /// <summary>The holiday one of your club's games wears, or null: a regular-season game on a day the home club's country keeps.
+    /// A playoff, a cup game and an event keep their own look. The same answer as <see cref="BroadcastFor"/>'s, without
+    /// working out the channel (the Schedule asks for every game).</summary>
+    public HolidayLook? HolidayOf(MyGame g)
+    {
+        var home = g.Home ? HumanTeam : g.Opponent;
+        if (InCollege) return g.Group is ScheduleFilter.Conference or ScheduleFilter.NonConference ? HolidayLook.On(g.Date) : null;
+        if (g.Stage != ScheduleFilter.Regular || g.Competition == NbaCup.Name) return null;
+        if (g.Competition == League.Name) return HolidayLook.On(g.Date, CountryOf(home, "USA"));
+        var p = World.Competitions.FirstOrDefault(c => c.Profile.Name == g.Competition)?.Profile;
+        return p == null || p.Kind == CompetitionKind.Continental ? null : HolidayLook.On(g.Date, CountryOf(home, UsaPyramid.IsPyramid(p.Key) ? "USA" : p.Country));
+    }
+
     private static BroadcastNight Regional(Team home)
     {
         var o = Broadcasters.Current.RegionalOf(home);
@@ -107,9 +129,11 @@ public sealed partial class GameSession
         if (stage == NbaCup.Name) return CupBroadcast(d, CupGroupNight(home, away, d)?.Group.Name ?? "Group play");
         string league = Names.Brand.TopShort.ToUpperInvariant();
         if (stage != ScheduleFilter.Regular) return Knockout("top", league, home, away, d, stage, SeriesBefore(home, away, d, stage));
-        if (HolidayLook.On(d) is { } h) return Festive("top", h);
-        if (d == OpeningNight && Spotlit(TopSlate(d), home, away)) return National("top", d, "Opening Night", Broadcasters.Current.National("top")[0]);
-        return Weekend(d) && Spotlit(TopSlate(d), home, away) ? National("top", d, $"{Names.Brand.TopShort} Basketball") : Regional(home);
+        var h = HolidayLook.On(d, CountryOf(home, "USA"));
+        if (h is { Marquee: true }) return Festive("top", h);
+        var night = d == OpeningNight && Spotlit(TopSlate(d), home, away) ? National("top", d, "Opening Night", Broadcasters.Current.National("top")[0])
+            : Weekend(d) && Spotlit(TopSlate(d), home, away) ? National("top", d, $"{Names.Brand.TopShort} Basketball") : Regional(home);
+        return h != null ? night.For(h) : night;
     }
 
     private BroadcastNight WorldNight(WorldCompetition comp, Team home, Team away, DateOnly d, string stage)
@@ -133,8 +157,10 @@ public sealed partial class GameSession
             }
             return Knockout(key, p.Short.ToUpperInvariant(), home, away, d, stage, score);
         }
-        if (usa && HolidayLook.On(d) is { } h) return Festive(key, h);
-        return Weekend(d) && Spotlit(Slate(comp, d), home, away) ? National(key, d, p.Name) : Regional(home);
+        var h = HolidayLook.On(d, CountryOf(home, usa ? "USA" : p.Country));
+        if (h is { Marquee: true }) return Festive(key, h);
+        var night = Weekend(d) && Spotlit(Slate(comp, d), home, away) ? National(key, d, p.Name) : Regional(home);
+        return h != null ? night.For(h) : night;
     }
 
     private static BroadcastNight CollegeNight(Team home, DateOnly d, string? ev, string stage, bool big, string? conf)
@@ -145,10 +171,18 @@ public sealed partial class GameSession
             string round = stage is "" or "Regular season" ? "" : stage.ToUpperInvariant(), title = ev.ToUpperInvariant();
             return new(BroadcastKind.Event, o, round.Length > 0 ? $"{title} · {round}" : title, o.Code.ToUpperInvariant(), round, Title: title);
         }
-        if (big) return HolidayLook.On(d) is { } h ? Festive("college", h) : National("college", d, "College Basketball");
-        if (conf == null) return Regional(home);
-        var c = Broadcasters.Current.ConferenceOf(conf);
-        return new(BroadcastKind.Regional, c, $"{c.Name} · {home.City}".ToUpperInvariant(), c.Code.ToUpperInvariant());
+        // A holiday doesn't put a small campus game on national TV: it wears the day on its usual channel.
+        var h = HolidayLook.On(d);
+        if (big && h is { Marquee: true }) return Festive("college", h);
+        BroadcastNight night;
+        if (big) night = National("college", d, "College Basketball");
+        else if (conf == null) night = Regional(home);
+        else
+        {
+            var c = Broadcasters.Current.ConferenceOf(conf);
+            night = new(BroadcastKind.Regional, c, $"{c.Name} · {home.City}".ToUpperInvariant(), c.Code.ToUpperInvariant());
+        }
+        return h != null ? night.For(h) : night;
     }
     private BroadcastNight CollegeNight(Team home, DateOnly d, string? ev, string stage, bool big) =>
         CollegeNight(home, d, ev, stage, big, World.College!.ConferenceOf.TryGetValue(home.Id, out var k) ? College.CollegeWorld.Conferences.FirstOrDefault(c => c.Key == k)?.Short : null);

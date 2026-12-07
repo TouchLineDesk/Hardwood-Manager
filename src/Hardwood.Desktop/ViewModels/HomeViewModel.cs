@@ -99,6 +99,10 @@ public sealed partial class HomeViewModel : PageViewModel
     [ObservableProperty] private string _nextGame = "";
     /// <summary>Run 357: the next game's competition.</summary>
     [ObservableProperty] private Hardwood.Core.Presentation.CompetitionBrand? _nextBrand;
+    /// <summary>Run 358: the holiday the next game is played on, or null.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NextHolidayName), nameof(HasNextHoliday))] private Hardwood.Core.Presentation.HolidayLook? _nextHoliday;
+    public string NextHolidayName => NextHoliday?.Name ?? "";
+    public bool HasNextHoliday => NextHoliday != null;
     [ObservableProperty] private string _nextDetail = "";
     [ObservableProperty] private string _scouting = "";
     [ObservableProperty] private string _chemistryText = "";
@@ -268,6 +272,7 @@ public sealed partial class HomeViewModel : PageViewModel
         var next = s.NextMyGame;
         GameTag = ""; CourtLine = ""; StyleLine = "";
         NextBrand = s.NextClubGame is { } ng ? s.BrandFor(ng) : null;
+        NextHoliday = s.NextClubGame is { } hg ? s.HolidayOf(hg) : null;
         if (next != null)
         {
             var opp = next.Opponent;

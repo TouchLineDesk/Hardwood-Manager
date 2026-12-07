@@ -82,9 +82,16 @@ public sealed partial class PreGameViewModel : PageViewModel
     public string SeriesText { get; private set; } = "";
     public bool HasSeriesText => SeriesText.Length > 0;
     public IReadOnlyList<SeriesPip> Pips { get; private set; } = Array.Empty<SeriesPip>();
-    public string Holiday { get; private set; } = "";
-    public bool HasHoliday => Holiday.Length > 0;
-    public IBrush HeroEdge => Big ? Gold : HasHoliday ? B("#B3262E") : Line;
+    /// <summary>Run 358: the day's look, the same one the live court and the box score wear, or null.</summary>
+    public Hardwood.Core.Presentation.HolidayLook? Holiday { get; private set; }
+    public bool HasHoliday => Holiday != null;
+    public string HolidayName => Holiday?.Name ?? "";
+    public IBrush HolidayBack => B(Holiday?.Apron ?? "#171B23");
+    public IBrush HolidayEdge => B(Holiday?.Edge ?? "#262C38");
+    public IBrush HolidayInk => B(Holiday is { } h ? Hardwood.Core.Presentation.BroadcastPackage.Readable(h.Ink, h.Apron) : "#FFFFFF");
+    public IBrush HolidayTagBack => B(Holiday?.Clock ?? "#12151C");
+    public string HolidayTag { get; private set; } = "";
+    public IBrush HeroEdge => Big ? Gold : HasHoliday ? HolidayEdge : Line;
 
     // The hero
     public string UsName { get; private set; } = "";
@@ -243,11 +250,9 @@ public sealed partial class PreGameViewModel : PageViewModel
             (Big, BigTitle, BigTag, BigRound) = (true, game.Stage.ToUpperInvariant(), "ONE GAME", NbaCup.Name);
             RoundMark = game.Stage.ToUpperInvariant();
         }
-        Holiday = Big ? "" : show.Set switch
-        {
-            StudioSet.Christmas => "CHRISTMAS DAY", StudioSet.Thanksgiving => "THANKSGIVING", StudioSet.NewYear => "NEW YEAR",
-            StudioSet.MlkDay => "MLK DAY", _ => "",
-        };
+        var tv = s.BroadcastFor(game);
+        Holiday = Big ? null : tv.Holiday;
+        HolidayTag = tv.OnNationalTv ? "HOLIDAY GAME · NATIONAL TV" : "HOLIDAY GAME";
     }
 
     /// <summary>Whether a series game is a big night, its title and its tag. Losing a third-place or promotion series doesn't end

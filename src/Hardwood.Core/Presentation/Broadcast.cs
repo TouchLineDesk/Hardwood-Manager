@@ -6,28 +6,18 @@ namespace Hardwood.Core.Presentation;
 /// <summary>What sort of broadcast a game gets: the club's own channel, a national one, or a special night's package.</summary>
 public enum BroadcastKind { Regional, National, Holiday, Playoffs, Cup, Event }
 
-/// <summary>A holiday's look on a broadcast: the apron, its edge and lettering, the score bug's top line, the paint and centre
-/// circle ("" keeps the club's) and the motif drawn on the apron ("snow", "leaf", "star" or "").</summary>
-public sealed record HolidayLook(string Name, string Greeting, string Apron, string Edge, string Ink, string Top, string Clock, string Paint, string Centre, string Motif)
-{
-    /// <summary>The US holidays the pre-game page names (the four the studio already dresses for), or null.</summary>
-    public static HolidayLook? On(DateOnly d) =>
-        d is { Month: 12, Day: 25 } ? new("CHRISTMAS DAY", "HAPPY HOLIDAYS", "#7A1820", "#1F5F3C", "#F3D892", "#B3262E", "#2A0E12", "#1F5F3C", "#B3262E", "snow")
-        : d is { Month: 11, DayOfWeek: DayOfWeek.Thursday, Day: >= 22 and <= 28 } ? new("THANKSGIVING", "HAPPY THANKSGIVING", "#4A2A12", "#D9822B", "#FFD9A0", "#8A4B14", "#2A1A0E", "", "", "leaf")
-        : d is { Month: 12, Day: 31 } ? new("NEW YEAR'S EVE", "HAPPY NEW YEAR", "#1C1540", "#E3B341", "#FFE9A8", "#3A2C7A", "#120E2A", "", "", "star")
-        : d is { Month: 1, Day: 1 } ? new("NEW YEAR'S DAY", "HAPPY NEW YEAR", "#1C1540", "#E3B341", "#FFE9A8", "#3A2C7A", "#120E2A", "", "", "star")
-        : d is { Month: 1, DayOfWeek: DayOfWeek.Monday, Day: >= 15 and <= 21 } ? new("MLK DAY", "HONORING DR. KING", "#10233F", "#E3B341", "#DCEBFF", "#1D4272", "#0B1729", "", "", "")
-        : null;
-}
-
 /// <summary>Who shows a game and why: read by the live court, the pre-game page and the box score, so all three agree.</summary>
 /// <param name="Slot">The line over the score: "HSN SATURDAY NIGHT BASKETBALL".</param>
 /// <param name="Tag">The strip's label: the channel's code, or the night's ("GAME 7").</param>
 /// <param name="Line">The special night's second apron line ("EAST SEMIFINALS · GAME 7"), or "".</param>
-public sealed record BroadcastNight(BroadcastKind Kind, BroadcastOutlet Outlet, string Slot, string Tag, string Line = "", HolidayLook? Holiday = null, string Title = "")
+public sealed record BroadcastNight(BroadcastKind Kind, BroadcastOutlet Outlet, string Slot, string Tag, string Line = "", HolidayLook? Holiday = null, string Title = "", bool Local = false)
 {
     public string Code => Outlet.Code.ToUpperInvariant();
-    public bool OnNationalTv => Kind != BroadcastKind.Regional;
+    /// <summary>Run 358: a holiday game on the home club's own channel is still regional (<see cref="Local"/>).</summary>
+    public bool OnNationalTv => Kind != BroadcastKind.Regional && !Local;
+    /// <summary>The same channel, dressed for the holiday.</summary>
+    public BroadcastNight For(HolidayLook h) => this with { Kind = BroadcastKind.Holiday, Holiday = h, Tag = h.Name, Local = !OnNationalTv,
+        Slot = OnNationalTv ? $"{Code} {h.Name}" : $"{Outlet.Name.ToUpperInvariant()} · {h.Name}" };
 }
 
 /// <summary>
@@ -81,7 +71,7 @@ public sealed record BroadcastPackage(BroadcastKind Kind, string Name, string Co
         return end;
     }
     /// <summary>The colour darkened until white reads well on it.</summary>
-    private static string Deep(string c, double least) { for (double t = 0; t <= 1; t += 0.05) if (Mix(c, "#0B0D12", t) is var d && Contrast("#FFFFFF", d) >= least) return d; return "#0B0D12"; }
+    internal static string Deep(string c, double least) { for (double t = 0; t <= 1; t += 0.05) if (Mix(c, "#0B0D12", t) is var d && Contrast("#FFFFFF", d) >= least) return d; return "#0B0D12"; }
 
     // ---------------------------------------------------------------- the looks
     /// <param name="dress">The floor as it would be without a broadcast.</param>

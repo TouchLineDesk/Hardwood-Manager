@@ -29,18 +29,30 @@ public static class PeopleStore
     internal static void WritePeople(SqliteConnection conn, GameSession s)
     {
         SaveFile.Exec(conn, "DELETE FROM people_meta;");
-        // Clubs abroad: only the one you coach has moods worth keeping.
+        // Clubs abroad: the one you coach is always written; the rest only where a mood was left behind (Elsewhere, below).
         var abroad = s.Abroad ? new[] { s.HumanTeam } : Array.Empty<Team>();
         // Run 185: kept to the last bit (they were rounded to 2 places), so a reloaded career makes the same mood-driven
         // choices as the career that saved it (the summer market drew differently after a reload).
-        var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(abroad.SelectMany(t => t.Roster)).DistinctBy(p => p.Id)
+        // H451 (run 358, High): a player who leaves the NBA (relegated with his club, sold abroad, between college and the
+        // draft) keeps the mood he left with, and so does a relegated club its chemistry. They weren't written, so a reload
+        // after a summer put them back to 60 and moved transfer fees and later results.
+        var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(abroad.SelectMany(t => t.Roster)).Concat(Elsewhere(s).Where(HasMood)).DistinctBy(p => p.Id)
             .ToDictionary(p => p.Id, p => new PlayerMood(p.Morale, p.UnhappyWeeks, p.TradeRequested, p.LastTalk, p.DistrustUntil, p.MoodBoost, p.BoostUntil, p.BoostReason, p.LastLeaderTalk));
-        var teams = s.League.Teams.Concat(abroad).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => new TeamMood(t.Chemistry, t.WeeksTogether));
+        var teams = s.League.Teams.Concat(abroad).Concat(ClubsElsewhere(s).Where(t => t.Chemistry != PeopleEngine.Neutral || t.WeeksTogether.Count > 0)).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => new TeamMood(t.Chemistry, t.WeeksTogether));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('players', $v)", ("$v", SaveFile.ToJson(players)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('teams', $v)", ("$v", SaveFile.ToJson(teams)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('promises', $v)", ("$v", SaveFile.ToJson(s.Promises)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('history', $v)", ("$v", SaveFile.ToJson(s.MoodHistory)));
     }
+
+    /// <summary>Everyone outside the top league and its free agents: the pyramid, abroad, college, and the summer's draft class.</summary>
+    private static IEnumerable<Player> Elsewhere(GameSession s) =>
+        s.World.Players.Concat(s.World.College?.Players ?? Enumerable.Empty<Player>()).Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>());
+    private static IEnumerable<Team> ClubsElsewhere(GameSession s) => s.World.Clubs.Concat(s.World.College?.Programs ?? Enumerable.Empty<Team>());
+
+    /// <summary>Anything but a new player's mood, which a load gives him anyway.</summary>
+    private static bool HasMood(Player p) => p.Morale != PeopleEngine.Neutral || p.UnhappyWeeks != 0 || p.TradeRequested || p.LastTalk != null || p.DistrustUntil != null
+        || p.MoodBoost != 0 || p.BoostUntil != null || p.BoostReason != null || p.LastLeaderTalk != null;
 
     public static void LoadPeople(this SaveFile file, GameSession s)
     {
@@ -56,7 +68,7 @@ public static class PeopleStore
         if (Get("players") is { } pj && SaveFile.FromJson<Dictionary<int, PlayerMood>>(pj) is { } players)
             // Run 185 (High): the program you coach is saved above (Abroad is true in college) but its players live in the
             // college world, not World.Players, so their morale, unhappy weeks and mood boosts were reset to 60 on every load.
-            foreach (var p in s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players).Concat(s.World.College?.Players ?? Enumerable.Empty<Player>()))
+            foreach (var p in s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(Elsewhere(s)))
                 if (players.TryGetValue(p.Id, out var m))
                 {
                     p.Morale = m.Morale; p.UnhappyWeeks = m.UnhappyWeeks; p.TradeRequested = m.TradeRequested;
@@ -65,7 +77,7 @@ public static class PeopleStore
                     p.LastLeaderTalk = m.LastLeaderTalk;
                 }
         if (Get("teams") is { } tj && SaveFile.FromJson<Dictionary<int, TeamMood>>(tj) is { } teams)
-            foreach (var t in s.League.Teams.Concat(s.World.Clubs).Concat(s.World.College?.Programs ?? Enumerable.Empty<Team>()))
+            foreach (var t in s.League.Teams.Concat(ClubsElsewhere(s)))
                 if (teams.TryGetValue(t.Id, out var m)) { t.Chemistry = m.Chemistry; t.WeeksTogether = m.WeeksTogether ?? new(); }
         if (Get("promises") is { } prj && SaveFile.FromJson<List<Promise>>(prj) is { } promises)
         {

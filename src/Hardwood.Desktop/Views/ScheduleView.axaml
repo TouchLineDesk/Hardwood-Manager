@@ -93,8 +93,9 @@
                     <c:TeamLogo Team="{Binding OpponentTeam}" Width="30" Height="30" ShowText="False" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{Binding TileOpponent}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="12.5"/>
                   </Grid>
-                  <Grid ColumnDefinitions="*,Auto,Auto">
-                    <c:CompetitionMark Grid.Column="2" Brand="{Binding Brand}" Size="20" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <c:HolidayMark Grid.Column="2" Look="{Binding Holiday}" Size="20" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                    <c:CompetitionMark Grid.Column="3" Brand="{Binding Brand}" Size="20" VerticalAlignment="Center" Margin="6,0,0,0"/>
                     <!-- Run 168: a three-digit double-overtime score ("W 143-139 2OT") is 3 px wider than the tile; it shrinks to fit. -->
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                       <TextBlock Text="{Binding TileScore}" FontSize="19" FontWeight="Bold"/>
@@ -111,7 +112,16 @@
       </ListBox>
       <DataGrid x:Name="GameTable" ItemsSource="{Binding Games}" IsVisible="{Binding ShowTable}" SelectedItem="{Binding Selected}" DoubleTapped="OnRowDoubleTapped" RowHeight="28">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="72"/>
+          <DataGridTemplateColumn Header="Date" Width="88" SortMemberPath="Game.Date">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:GameRow">
+                <StackPanel Orientation="Horizontal" Margin="12,0,0,0">
+                  <TextBlock Text="{Binding Date}" VerticalAlignment="Center"/>
+                  <c:HolidayMark Look="{Binding Holiday}" Size="16" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTemplateColumn Header="" Width="34">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:GameRow"><c:TeamLogo Team="{Binding OpponentTeam}" Width="22" Height="22" ShowText="False" Margin="4,0"/></DataTemplate>
