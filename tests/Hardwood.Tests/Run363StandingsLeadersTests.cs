@@ -226,6 +226,10 @@ public class Run363StandingsLeadersTests
             Assert.True(s.InSummerTournament);
             Assert.True(s.ShowsLastSeason);
             Assert.Equal(mvp.Awards.MvpVoting, s.AwardsRaceNow()!.Awards.MvpVoting);
+            // A reload in it keeps last season's lines (the league's own season has moved on, so they used to load empty).
+            s.SaveNow();
+            var back = GameSession.Load(path);
+            Assert.Equal(s.Stats.OrderBy(x => x.Key).Select(x => (x.Key, x.Value.Games, x.Value.Points)), back.Stats.OrderBy(x => x.Key).Select(x => (x.Key, x.Value.Games, x.Value.Points)));
             // Every NBA coach can open every page in it (it crashed for a club with a promoted neighbour), and none is still going down.
             foreach (var nav in vm.Nav.Where(n => n.IsVisible).ToList()) vm.Navigate(nav.Name);
             Assert.False(s.GoingDown());

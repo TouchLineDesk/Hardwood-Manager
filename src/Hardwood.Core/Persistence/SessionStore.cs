@@ -245,7 +245,7 @@ public static class SessionStore
                 inbox.Add(new InboxMessage { Id = r.GetInt32(0), Date = DateOnly.Parse(r.GetString(1)), Title = r.GetString(2), Body = r.GetString(3), Category = r.GetString(4), Read = r.GetInt32(5) == 1 });
         }
 
-        var stats = file.LoadStats(league.Season).ToDictionary(x => x.PlayerId);
+        var stats = file.LoadStats(schedule.Count > 0 ? schedule[0].Date.Year : league.Season).ToDictionary(x => x.PlayerId);
         session.Restore(today, phase, schedule, results, stats, inbox, nextMsg);
 
         using (var cmd = conn.CreateCommand())
