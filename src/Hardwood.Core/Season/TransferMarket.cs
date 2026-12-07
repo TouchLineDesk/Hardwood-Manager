@@ -77,7 +77,7 @@ public static class TransferMarket
         return new(BidAnswer.Rejected, ask, $"{seller.FullName} reject the bid out of hand. {p.Name} isn't leaving for that.");
     }
 
-    /// <summary>Unhappy in the Mood column's sense (below 50), or he's asked for a trade.</summary>
+    /// <summary>Unhappy in the Mood column's sense (below 50), or he's asked to leave.</summary>
     public static bool Unsettled(Player p) => p.TradeRequested || p.Morale < 50;
 
     /// <summary>
@@ -88,7 +88,7 @@ public static class TransferMarket
     public static StanceInfo Stance(Player p, Team seller)
     {
         int years = p.Contract?.Years ?? 0;
-        if (p.TradeRequested) return new(TransferStance.WantsHimGone, "Wants him gone", $"{p.LastName} has asked for a trade, so they'll take less.");
+        if (p.TradeRequested) return new(TransferStance.WantsHimGone, "Wants him gone", $"{p.LastName} has asked to leave, so they'll take less.");
         if (seller.Money.Ready && seller.Money.Balance < 0) return new(TransferStance.WantsHimGone, "Wants him gone", "The club is in debt and needs the money.");
         if (KeyPlayer(p, seller) && years >= 2)
             return new(TransferStance.WontSell, "Won't sell", $"One of their three best, signed for {years} more years: only a premium will move him.");
@@ -110,6 +110,20 @@ public static class TransferMarket
         long high = Math.Max(ask, (long)Math.Ceiling(mid * (1 + err) / 50_000) * 50_000);
         if (p.Contract is { Buyout: > 0 } c) { high = Math.Min(high, c.Buyout); low = Math.Min(low, high); }
         return new(Math.Max(0, low), high);
+    }
+
+    /// <summary>
+    /// Run 364: what your scouts make of a bid before you send it. It reads their range, never the club's real price: a live
+    /// read of that price would let you step the bid to the exact dollar. Tone: 2 good, 1 in doubt, 0 no.
+    /// </summary>
+    public static (string Text, int Tone) ScoutsRead(FeeRange range, long clause, TransferStance stance, long bid)
+    {
+        if (clause > 0 && bid >= clause) return ("Release clause: they can't refuse", 2);
+        if (bid >= range.High) return ("They'd take it", 2);
+        if (bid >= range.Low) return ("Might be enough", 1);
+        if (bid >= range.Low * (stance == TransferStance.WontSell ? 0.85 : 0.75)) return ("Short, but they may talk", 1);
+        if (stance == TransferStance.WontSell) return ("No sale without a premium", 0);
+        return bid < range.Low * 0.5 ? ("Nowhere near", 0) : ("Well short", 0);
     }
 
     /// <summary>

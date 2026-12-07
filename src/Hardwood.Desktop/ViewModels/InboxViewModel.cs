@@ -518,7 +518,7 @@ public sealed partial class InboxViewModel : PageViewModel
             .Where(x => x.effect < 0).OrderBy(x => x.effect).FirstOrDefault();
         string mood = $"Now: {Hardwood.Core.People.PeopleEngine.Mood(p.Morale).ToLower()} ({Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)}/100)"
                       + (worst.reason != null ? $" · biggest worry: {worst.reason.ToLower()}" : "")
-                      + (p.TradeRequested && !s.InCollege ? " · wants a trade" : "");
+                      + (p.TradeRequested && !s.InCollege ? " · wants to leave" : "");
         var (tag, bg, fg) = InboxRules.Tag(m);
         return new InboxItem
         {

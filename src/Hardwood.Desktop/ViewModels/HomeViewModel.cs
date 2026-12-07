@@ -356,7 +356,7 @@ public sealed partial class HomeViewModel : PageViewModel
             var pst = Session.MoodStats(p);
             var worst = PeopleEngine.Factors(p, team, winPct, pst, Session.League.Finance, s.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect).FirstOrDefault();
             string why = worst.reason != null && worst.effect < 0 ? worst.reason : "";
-            string mood = p.TradeRequested && !Session.InCollege ? "Wants a trade" : PeopleEngine.Mood(p.Morale); // no college transfers (Danny, Nov 22)
+            string mood = p.TradeRequested && !Session.InCollege ? "Wants to leave" : PeopleEngine.Mood(p.Morale); // no college transfers (Danny, Nov 22)
             Pulse.Add(new HomeRow { Icon = p.Morale < 38 ? "Frown" : "Meh", IconBrush = p.Morale < 38 ? Bad : Warn, Title = p.Name,
                 Detail = mood + (why != "" ? $": {char.ToLowerInvariant(why[0])}{why[1..]}" : "") + " · talk to him on Squad" });
         }

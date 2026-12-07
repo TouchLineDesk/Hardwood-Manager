@@ -121,7 +121,7 @@ public class StatChipTests
             vm.Navigate("Squad");
             var sv = (SquadViewModel)vm.CurrentPage!;
             Assert.Equal($"{team.Chemistry:0}", C(sv.Chips, "Chemistry").Value);
-            Assert.Equal(team.Roster.Count(p => p.TradeRequested).ToString(), C(sv.Chips, "Trade requests").Value);
+            Assert.Equal(team.Roster.Count(p => p.TradeRequested).ToString(), C(sv.Chips, "Want to leave").Value);
             Assert.Equal(team.Roster.Count(p => !p.TradeRequested && MoodRow.Band(p.Morale) == 0).ToString(), C(sv.Chips, "Unhappy").Value);   // run 168: the cards' lanes (run 188: 49.6 shows as 49, Unhappy)
             Assert.Equal(team.Roster.Count(p => Hardwood.Core.People.PeopleEngine.Mood(p.Morale) is "Happy" or "Delighted").ToString(), C(sv.Chips, "Happy").Value);
 
@@ -175,21 +175,15 @@ public class StatChipTests
             var s = vm.Session!;
             vm.Navigate("Transactions");
             var tx = (TransactionsViewModel)vm.CurrentPage!;
-            Assert.NotEmpty(tx.Market);
-            Chip C(IEnumerable<Chip> chips, string label) => chips.Single(c => c.Label == label);
-            foreach (var row in tx.Market.Take(25).ToList())
+            tx.ClearAllCommand.Execute(null);
+            tx.Filter = TransactionsViewModel.AtClubs;
+            Assert.True(tx.Found.Count > 1000);
+            foreach (var row in tx.Found.Take(25).ToList())
             {
-                tx.SelectedMarket = row;
-                var likely = s.LikelyFee(row.Player);
-                Assert.Equal(likely.Short, C(tx.DealChips, "Likely fee").Value);
-                Assert.Equal(likely.Short, row.Ask);
-                Assert.Equal(s.StanceOn(row.Player)!.Label, C(tx.DealChips, "Club stance").Value);
-                Assert.Equal(s.StanceOn(row.Player)!.Label, row.Stance);
-                bool comes = s.WontCome(row.Player) == null;
-                Assert.Equal(comes ? "Yes" : "No", C(tx.DealChips, "Will he come?").Value);
-                Assert.Equal(comes, row.Interest == "Yes");
-                Assert.Equal(row.Player.Contract is { Buyout: > 0 }, tx.DealChips.Any(c => c.Label == "Release clause"));
-                Assert.Equal((decimal)Math.Round(likely.Mid / 1e6, 2), tx.BidFee);
+                // The finder works these out club by club; they must be the session's own answers.
+                Assert.Equal(s.LikelyFee(row.Player), row.Fee);
+                Assert.Equal(s.StanceOn(row.Player), row.Stance);
+                Assert.Equal(s.WontCome(row.Player), row.WontCome);
             }
         }
         finally { try { File.Delete(path); } catch { } }

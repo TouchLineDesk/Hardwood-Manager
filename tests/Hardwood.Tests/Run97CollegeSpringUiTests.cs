@@ -64,7 +64,7 @@ public class Run97CollegeSpringUiTests
             vm.Navigate("Squad");
             var squad = (SquadViewModel)vm.CurrentPage!;
             Assert.Contains(squad.Players, r => r.Player == unhappy && r.Status == "");
-            Assert.DoesNotContain(squad.Chips, c => c.Label.Contains("transfer", StringComparison.OrdinalIgnoreCase) || c.Label == "Trade requests");
+            Assert.DoesNotContain(squad.Chips, c => c.Label.Contains("transfer", StringComparison.OrdinalIgnoreCase) || c.Label == "Want to leave");
             Settle(window);
 
             // H75: sacked going into the summer, the Board says when applications are answered.

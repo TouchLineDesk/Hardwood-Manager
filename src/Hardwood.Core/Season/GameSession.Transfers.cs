@@ -13,7 +13,7 @@ public sealed class IncomingBid
 }
 
 /// <summary>Where one of your bids stands (Danny, #447: "i cant tell who ive given bids to and for how much").</summary>
-public enum MyBidStatus { FeeAgreed, Signed, Countered, Rejected, FellThrough, TermsFailed }
+public enum MyBidStatus { FeeAgreed, Signed, Countered, Rejected, FellThrough, TermsFailed, Withdrawn }
 
 /// <summary>
 /// One player you've bid for this window: your latest offer, the club's answer and reaction, and what happened next
@@ -62,6 +62,28 @@ public sealed partial class GameSession
     /// <summary>Your bids this window and the last (D54), newest first.</summary>
     public List<MyBid> MyBids { get; } = new();
 
+    /// <summary>Run 364: the players on your transfer shortlist (Transactions › Find players › Your shortlist), by id.</summary>
+    public List<int> TransferTargets { get; } = new();
+
+    /// <summary>Put a player on your transfer shortlist or take him off; true when he's on it now.</summary>
+    public bool ToggleTarget(Player p)
+    {
+        bool on = !TransferTargets.Remove(p.Id);
+        if (on) TransferTargets.Add(p.Id);
+        SaveNow();
+        return on;
+    }
+
+    /// <summary>Run 364: walk away from a club's counter. Nothing was agreed, so nothing is owed; you can bid again this window.</summary>
+    public void WithdrawBid(MyBid bid)
+    {
+        if (bid.Status != MyBidStatus.Countered) return;
+        bid.Status = MyBidStatus.Withdrawn;
+        bid.Note = "You walked away.";
+        bid.Answered = Today;
+        SaveNow();
+    }
+
     /// <summary>The window's name for the My bids list.</summary>
     public string WindowName => Phase == SessionPhase.Offseason ? $"Summer {Today.Year}" : $"January {Today.Year}";
 
@@ -83,7 +105,26 @@ public sealed partial class GameSession
     /// <summary>The player a bid was for, wherever he is now (his old club, your roster, or elsewhere).</summary>
     public Player? BidPlayer(MyBid b) =>
         FindTeam(b.ClubId)?.Roster.FirstOrDefault(x => x.Id == b.PlayerId) ?? HumanTeam.Roster.FirstOrDefault(x => x.Id == b.PlayerId)
-        ?? Market().Select(x => x.player).FirstOrDefault(x => x.Id == b.PlayerId);
+        ?? Market().Select(x => x.player).FirstOrDefault(x => x.Id == b.PlayerId) ?? League.FreeAgents.FirstOrDefault(x => x.Id == b.PlayerId);
+
+    /// <summary>Run 364 (review): what's left of the transfer budget once the fees you've agreed are kept back. Each bid was checked
+    /// against the whole budget, so $10M could agree three $10M fees. <paramref name="except"/>: a new bid for him replaces his.</summary>
+    public long TransferBudgetLeft(Player? except = null) => Math.Max(0, HumanTeam.Money.TransferBudget - AgreedFees.Where(a => a.Key != except?.Id).Sum(a => a.Value));
+
+    /// <summary>His agent has ended the talks for this window.</summary>
+    public bool TalksAreOver(Player p) => _talksOver.Contains(p.Id);
+
+    /// <summary>Run 364 (review): a bid is for a player at that club. Once he isn't there (let go, or
+    /// signed elsewhere) the bid ends and no fee is owed.</summary>
+    private void SettleFreedBids()
+    {
+        if (!MyBids.Any(b => b.Open)) return;
+        foreach (var b in MyBids.Where(b => b.Open && FindTeam(b.ClubId)?.Roster.Any(p => p.Id == b.PlayerId) != true))
+        {
+            b.Status = MyBidStatus.FellThrough; b.Note = League.FreeAgents.Any(p => p.Id == b.PlayerId) ? "His club let him go: he's a free agent now, with no fee to pay." : $"He left {b.Club}."; b.Answered = Today;
+            AgreedFees.Remove(b.PlayerId);
+        }
+    }
 
     /// <summary>The club's reaction to a bid, in plain words, from the same price their answer used.</summary>
     public static string Reaction(BidReply reply, long fee, StanceInfo stance)
@@ -158,7 +199,7 @@ public sealed partial class GameSession
     /// </summary>
     public string? WontCome(Player p) =>
         FindTeam(p.TeamId ?? 0) is { } seller && seller != HumanTeam
-            ? TransferMarket.WontJoin(p, ScaleOf(seller), MySalaryScale, Today) ?? AimsHigher(p) : null;
+            ? TalksAreOver(p) ? $"{p.Name}'s agent won't talk to you again this window." : TransferMarket.WontJoin(p, ScaleOf(seller), MySalaryScale, Today) ?? AimsHigher(p) : null;
 
     /// <summary>
     /// H367 (run 321): his wage against your wage room, before you spend a fee on him. <c>Ask</c> is his opening ask of your
@@ -198,8 +239,9 @@ public sealed partial class GameSession
         if (FindTeam(p.TeamId ?? 0) is not { } seller || seller == HumanTeam) return new(BidAnswer.Rejected, 0, "He isn't at another club.");
         if (HumanTeam.Money.Embargo)
             return new(BidAnswer.Rejected, 0, "The club is under a transfer embargo: the debt is more than half a season's revenue. Free agents only, within the wage budget, until it recovers.");
-        if (fee > HumanTeam.Money.TransferBudget)
-            return new(BidAnswer.Rejected, 0, $"The owner won't fund it: your transfer budget is ${HumanTeam.Money.TransferBudget / 1e6:F2}M.");
+        if (fee > TransferBudgetLeft(p))
+            return new(BidAnswer.Rejected, 0, $"The owner won't fund it: your transfer budget is ${HumanTeam.Money.TransferBudget / 1e6:F2}M"
+                + (TransferBudgetLeft(p) < HumanTeam.Money.TransferBudget ? $", ${TransferBudgetLeft(p) / 1e6:F2}M of it left after the fees you've agreed." : "."));
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance);
@@ -250,6 +292,7 @@ public sealed partial class GameSession
         p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
                                                  : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
         p.TeamId = to.Id;
+        if (to == HumanTeam) TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         p.DraftRightsTeamId = null;
         to.Roster.Add(p);
         from.DepthChart = null; to.DepthChart = null;
@@ -260,7 +303,7 @@ public sealed partial class GameSession
         from.Money.TransferBudget += fee / 2;
         AgreedFees.Remove(p.Id);
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
-        foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed)))
+        foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed or MyBidStatus.Withdrawn)))
         {
             if (to == HumanTeam) { b.Status = MyBidStatus.Signed; b.Wage = wage; b.Years = years; b.Fee = fee; b.Note = ""; }
             else { b.Status = MyBidStatus.FellThrough; b.Note = $"He joined {to.FullName}."; }
@@ -360,7 +403,7 @@ public sealed partial class GameSession
         if (bidders.Count == 0) return;
         var buyer = bidders[_rng.Next(bidders.Count)];
         long fee = Math.Min(buyer.Money.TransferBudget, (long)(value * (0.85 + _rng.NextDouble() * 0.4)) / 10_000 * 10_000);
-        var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.AddDays(5) };
+        var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         IncomingBids.Add(bid);
         Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}. "
             + $"Your scouts value him at about ${value / 1e6:F2}M. Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");

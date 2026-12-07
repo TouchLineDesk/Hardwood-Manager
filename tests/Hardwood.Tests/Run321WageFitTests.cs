@@ -131,23 +131,19 @@ public class Run321WageFitTests
             vm.AttachSession(s);
             vm.Navigate("Transactions");
             var tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
-            tx.MarketView = "Full table";
-            Chip Wage() => tx.DealChips.Single(c => c.Label == "His wage");
+            tx.ClearAllCommand.Execute(null);
+            tx.Filter = TransactionsViewModel.AtClubs;
 
-            var over = tx.Market.First(r => r.WontCome == null && s.WagesWontFit(r.Player) != null);
-            tx.SelectedMarket = over;
-            Assert.Equal("bad", Wage().Tone);
-            Assert.Equal($"${s.WageFit(over.Player).Ask / 1e6:F2}M", Wage().Value);
-            Assert.StartsWith("your room $", Wage().Sub);
-            Assert.False(tx.CanBid);
-            Assert.Equal(s.WagesWontFit(over.Player), tx.BidTip);
-            Assert.Contains("A bid would be wasted.", tx.DealText);
+            var over = tx.Found.First(r => r.WontCome == null && r.Fee.High <= 50_000_000 && s.WagesWontFit(r.Player) != null);
+            tx.PickTarget(over);
+            Assert.Contains(tx.Desk!.Checks, c => c.Tone == 0 && c.Head.StartsWith("Wages won't fit"));
+            Assert.False(tx.Desk.CanAct);
+            Assert.Equal(s.WagesWontFit(over.Player), tx.Desk.Blocked);
 
-            var ok = tx.Market.First(r => r.WontCome == null && s.WageFit(r.Player).Fits);
-            tx.SelectedMarket = ok;
-            Assert.Equal("good", Wage().Tone);
-            Assert.True(tx.CanBid);
-            Assert.DoesNotContain("wage room", tx.DealText);
+            var ok = tx.Found.First(r => r.WontCome == null && r.Fee.High <= 50_000_000 && s.WageFit(r.Player).Fits);
+            tx.PickTarget(ok);
+            Assert.Contains(tx.Desk!.Checks, c => c.Tone == 2 && c.Head.StartsWith("Wages fit"));
+            Assert.True(tx.Desk.CanAct, tx.Desk.Blocked);
         }
         finally
         {

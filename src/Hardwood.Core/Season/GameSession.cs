@@ -1308,6 +1308,7 @@ public sealed partial class GameSession
         team.DepthChart = null;
         Promises.Clear();
         MoodHistory.Clear();
+        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear();   // run 364 (review): the old club's bids stay with the old club
         // H56 (run 87): the contracts you inherit were signed before you came, so an owner who isn't in debt funds them.
         long funded = Budgets.OwnerFunds(team, MyCommittedWages);
         // H195 (run 182): the inbox lists the newest first, so the hand-back's news and the goal go in first and the Welcome
@@ -1401,7 +1402,7 @@ public sealed partial class GameSession
         {
             string title = e.Kind switch
             {
-                People.PeopleEventKind.TradeRequest => $"{e.Player.Name} requests a trade",
+                People.PeopleEventKind.TradeRequest => $"{e.Player.Name} asks to leave",
                 People.PeopleEventKind.WantsTalk => $"{e.Player.Name} wants a word",
                 People.PeopleEventKind.PromiseKept => $"Promise kept: {e.Player.Name}",
                 People.PeopleEventKind.PromiseBroken => $"Promise broken: {e.Player.Name}",
@@ -1447,7 +1448,7 @@ public sealed partial class GameSession
     /// </summary>
     public static string CollegeWording(People.PeopleEvent e) => e.Kind switch
     {
-        People.PeopleEventKind.Settled when e.Text.Contains("trade request") =>
+        People.PeopleEventKind.Settled when (e.Text.Contains("trade request") || e.Text.Contains("request to leave")) =>
             $"{e.Player.Name} has settled down and will see out the season.",
         _ => e.Text,
     };
@@ -2022,6 +2023,7 @@ public sealed partial class GameSession
     public void SaveNow()
     {
         SyncHeadToHead(); // the day's results into the head-to-head book (#529)
+        SettleFreedBids();
         if (Save == null) return;
         // Run 185: the world's headlines wait in World.News until the next day or summer step drains them, and they aren't
         // saved. A save made between (the summer's steps) lost them, so the reloaded career's digest was a story short.

@@ -21,7 +21,7 @@ public sealed partial class GameSession
     /// kept on the player (saved), so deleting the result message or a later talk can't reopen it.</summary>
     public const int LeaderCooldownDays = 28;
 
-    private static readonly string[] SubjectSuffixes = { " still wants a word", " wants a word", " requests a trade" };
+    private static readonly string[] SubjectSuffixes = { " still wants a word", " wants a word", " asks to leave", " requests a trade" };
 
     /// <summary>The player a "wants a word" or "requests a trade" message is about, while he is still on your roster; else null.</summary>
     public Player? MessageSubject(InboxMessage m)
@@ -107,7 +107,7 @@ public sealed partial class GameSession
                 People.PeopleEngine.Boost(p, LeaderBoost, Today.AddDays(LeaderCooldownDays), LeaderBoostPrefix + leader.Name, Today);
             r = new($"{leader.Name} takes {name} aside after practice. {name} listens: \"He's right. I'll keep my head down and work.\" "
                     + $"His mood lifts (+{LeaderLift:0})."
-                    + (p.TradeRequested && !InCollege ? " He still wants the trade, though: only you can settle that." : ""), LeaderLift, true);
+                    + (p.TradeRequested && !InCollege ? " He still wants to leave, though: only you can settle that." : ""), LeaderLift, true);
         }
         else
             r = new($"{leader.Name} tries, but {name} isn't having it from a team-mate. \"This is between me and the coach.\" "

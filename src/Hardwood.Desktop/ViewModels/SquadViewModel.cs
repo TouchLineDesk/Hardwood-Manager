@@ -197,7 +197,7 @@ public sealed partial class SquadViewModel : PageViewModel
                 roster.Any(p => p.Morale < 35 && !p.TradeRequested) ? "bad" : unhappy > 0 ? "warn" : "good"),
         };
         // Danny, Nov 22: no college transfers, so a college program has no "wants out" count.
-        if (!Session.InCollege) chips.Add(new("Trade requests", requests.ToString(), requests == 0 ? "nobody wants out" : "want out", requests > 0 ? "bad" : "good"));
+        if (!Session.InCollege) chips.Add(new("Want to leave", requests.ToString(), requests == 0 ? "nobody wants out" : "want out", requests > 0 ? "bad" : "good"));
         chips.Add(new("Promises", promises.ToString(), promises == 0 ? "none outstanding" : "you must keep them", promises > 0 ? "info" : ""));
         return chips;
     }
@@ -233,7 +233,7 @@ public sealed partial class SquadViewModel : PageViewModel
                 Team = team,
                 Today = Session.Today,
                 MainReason = worst.reason != null && worst.effect < 0 ? worst.reason : "",
-                Status = p.TradeRequested && !Session.InCollege ? "Wants a trade" : promise != null ? (promise.Kind == "trade" ? "Promised a trade" : $"Promised {promise.TargetMpg:0} min")
+                Status = p.TradeRequested && !Session.InCollege ? "Wants to leave" : promise != null ? (promise.Kind == "trade" ? "Promised a move" : $"Promised {promise.TargetMpg:0} min")
                     : Session.IsCaptain(p) ? "Captain" : "", // run 196
             });
         }
@@ -255,7 +255,7 @@ public sealed partial class SquadViewModel : PageViewModel
         PromisesText = Session.Promises.Count == 0 ? "No promises outstanding." : string.Join("\n", Session.Promises.Select(pr =>
         {
             var p = team.Roster.FirstOrDefault(x => x.Id == pr.PlayerId);
-            return p == null ? "" : pr.Kind == "trade" ? $"{p.Name}: trade him by {pr.Made.AddDays(30):MMM d}" : $"{p.Name}: about {pr.TargetMpg:0} minutes a game over his next {pr.Games} games";
+            return p == null ? "" : pr.Kind == "trade" ? $"{p.Name}: sell him by {pr.Made.AddDays(30):MMM d}" : $"{p.Name}: about {pr.TargetMpg:0} minutes a game over his next {pr.Games} games";
         }).Where(x => x.Length > 0));
         Chips = BuildChips(team, label);
         var h = Session.MoodHistory;
@@ -278,7 +278,7 @@ public sealed partial class SquadViewModel : PageViewModel
         TalkTitle = $"Talk to {p.Name}";
         var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
         // Bug list #14: the score is its own unwrapped text, so "(61/100)" never breaks mid-number in the narrow panel.
-        PlayerHeadline = $"{p.Name}: {PeopleEngine.Mood(p.Morale).ToLower()}" + (p.TradeRequested && !Session.InCollege ? ", wants a trade" : "");
+        PlayerHeadline = $"{p.Name}: {PeopleEngine.Mood(p.Morale).ToLower()}" + (p.TradeRequested && !Session.InCollege ? ", wants to leave" : "");
         PlayerScore = $"{PeopleEngine.MoraleShown(p.Morale)}/100";
         foreach (var (r, e) in PeopleEngine.Factors(p, Session.HumanTeam, WinPct, st, Session.League.Finance, Session.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect))
             PlayerFactors.Add(new FactorRow { Reason = r, Effect = e });

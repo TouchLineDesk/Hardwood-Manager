@@ -45,21 +45,6 @@ public class Run63ViewTests
             leaders.SetShown("PPG", false); Settle();
             Assert.Contains("Player", Shown(leaders));
 
-            // The transfer market and free agents have their own views, kept apart from Roster's.
-            vm.Navigate("Transactions"); ((TransactionsViewModel)vm.CurrentPage!).MarketView = "Full table"; Settle();   // cards first since run 65
-            var market = Picker();
-            Assert.Equal("market", market.Key);
-            Assert.Equal(ColumnPicker.AllName, market.Current);
-            market.Choose("The deal"); Settle();
-            Assert.Contains("Likely fee", Shown(market));
-            Assert.DoesNotContain("Club", Shown(market));
-            Assert.Contains("", Shown(market));   // the unnamed status mark always shows
-            var tx = (TransactionsViewModel)vm.CurrentPage!;
-            tx.Tab = 3; Settle();
-            var fa = window.GetVisualDescendantsOf<ColumnPicker>().Single(p => p.Key == "freeagents");
-            fa.Choose("Quick look"); Settle();
-            Assert.Equal(new[] { "Player", "Pos", "Age", "OVR", "Status" }, Shown(fa));
-
             // A team page's roster.
             vm.ShowTeam(s.League.Teams.First(t => t != s.HumanTeam)); Settle();
             ((TeamViewModel)vm.CurrentPage!).SelectedTab = 1; ((TeamViewModel)vm.CurrentPage!).RosterView = "Full table"; Settle();   // the Overview first since run 328   // cards first since run 70

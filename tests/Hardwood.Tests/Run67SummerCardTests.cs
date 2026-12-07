@@ -75,27 +75,16 @@ public class Run67SummerCardTests
             T Named<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
             void Snap(string name) { if (dir != null) { Settle(); using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, name)); } }
 
-            // Transactions → Free agents: cards first, the best 24, each with an ask chip and a budget chip.
+            // Transactions → Find players → Free agents (run 364: one list and the deal desk).
             vm.Navigate("Transactions"); Settle();
             var tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
-            tx.Tab = 3; Settle();
-            Assert.Equal("Cards", tx.FaView);
-            Assert.True(Named<ItemsControl>("FreeAgentCards").IsEffectivelyVisible);
-            Assert.False(Named<DataGrid>("FreeAgentGrid").IsEffectivelyVisible);
-            Assert.True(tx.FreeAgentCards.Count > 0, $"FA {s.League.FreeAgents.Count} rows {tx.FreeAgents.Count} day {s.Today} phase {s.Phase}");
-            Assert.True(tx.FreeAgentCards.Count <= SummerCards.FreeAgentCount);
-            // H242 (run 236): the cards are the best by ability within each reach (fits the room, over budget, won't talk).
-            Assert.All(tx.FreeAgentCards, c => Assert.Contains(tx.FreeAgents, r => r.Player == c.Player));
-            Assert.Equal(tx.FreeAgentCards.OrderBy(c => c.Reach).Select(c => c.Player), tx.FreeAgentCards.Select(c => c.Player));
-            Assert.All(tx.FreeAgentCards, c => { Assert.StartsWith("Asks $", c.AskChip); Assert.False(string.IsNullOrEmpty(c.FitText)); Assert.Equal(4, c.Bars.Count); });
-
-            // A card press opens talks with him and lights his card.
-            var pick = tx.FreeAgentCards[Math.Min(2, tx.FreeAgentCards.Count - 1)];
-            var card = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("summerCard") && b.DataContext == pick);
-            card.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+            tx.ClearAllCommand.Execute(null); tx.Filter = TransactionsViewModel.FreeAgentsOnly; Settle();
+            Assert.Equal(s.League.FreeAgents.Select(p => p.Id).Distinct().Count(), tx.Found.Count);
+            s.HumanTeam.Money.WageBudget += 100_000_000; tx.Refresh();
+            var pick = tx.Found[Math.Min(2, tx.Found.Count - 1)];
+            tx.PickTarget(pick); tx.ActCommand.Execute(null); Settle();
             Assert.Same(pick.Player, tx.Talk.Player);
-            Assert.True(pick.Picked);
-            Assert.Single(tx.FreeAgentCards, c => c.Picked);
+            Assert.True(tx.TalksOpen);
 
             // H9: an empty Wage box used to make Make offer do nothing and say nothing.
             Assert.True(tx.Talk.CanTalk, tx.Talk.AskText);
@@ -117,8 +106,8 @@ public class Run67SummerCardTests
                 Assert.DoesNotContain("Enter a wage", tx.Talk.Reply);
                 if (s.League.FreeAgents.Contains(pick.Player)) Assert.Same(pick.Player, tx.Talk.Player);
                 // An accepted offer (two refreshes follow it) keeps his answer on screen (code review).
-                var cheap = tx.FreeAgentCards.OrderBy(c => c.Reach).ThenBy(c => c.Ask.Wage).First();   // H242: the cards are no longer in ability order
-                tx.PickFreeAgentCard(cheap);
+                var cheap = tx.Found.Where(r => r.Player != pick.Player && r.WontCome == null).OrderBy(r => s.PeekDemand(r.Player).Wage).First();
+                tx.PickTarget(cheap); tx.ActCommand.Execute(null);
                 var want = s.PeekDemand(cheap.Player);
                 tx.Talk.Wage = Math.Round((decimal)(want.Wage / 1e6), 2) + 0.05m; tx.Talk.Years = want.Years;
                 tx.Talk.OfferCommand.Execute(null); Settle();
@@ -129,11 +118,6 @@ public class Run67SummerCardTests
                 Assert.Equal(answer, tx.Talk.Reply);
             }
             Snap("fa-cards.png");
-            tx.FaView = "Full table"; Settle();
-            Assert.True(Named<DataGrid>("FreeAgentGrid").IsEffectivelyVisible);
-            Assert.False(Named<ItemsControl>("FreeAgentCards").IsEffectivelyVisible);
-            Snap("fa-table.png");
-
             // To the summer.
             int guard = 0;
             while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();

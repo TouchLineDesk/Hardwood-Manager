@@ -248,7 +248,7 @@ public static class PeopleEngine
                 double rate = 0.2 + (21 - p.Hidden.Temperament) / 100.0;
                 p.Morale = Math.Clamp(p.Morale + (target - p.Morale) * rate, 0, 100);
 
-                bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his trade request";
+                bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request";
                 p.UnhappyWeeks = p.TradeRequested || (p.Morale < 38 && !settled) ? p.UnhappyWeeks + 1 : 0;
                 var season = new DateOnly(today.Month >= 8 ? today.Year + 1 : today.Year, 6, 30); // the boost lasts the season
                 // Every unhappy spell resolves (critic review #3): after about a month he either asks out (egos, ambition,
@@ -269,7 +269,7 @@ public static class PeopleEngine
                 {
                     p.TradeRequested = true;
                     if (human) events.Add(new(p, team, PeopleEventKind.TradeRequest,
-                        $"{p.Name} has asked to be traded. Talk to him on the Squad page (promise to move him, refuse, or convince him to stay), "
+                        $"{p.Name} has asked to leave. Talk to him on the Squad page (promise to move him, refuse, or convince him to stay), "
                         + $"or sell him on the Transactions page. If nothing changes he'll decide within about {RequestWeeks} weeks whether to knuckle down."));
                 }
                 else if (!p.TradeRequested && p.UnhappyWeeks >= DecideWeeks)
@@ -282,9 +282,9 @@ public static class PeopleEngine
                 else if (p.TradeRequested && p.UnhappyWeeks >= DecideWeeks + RequestWeeks && !(promises?.Any(x => x.PlayerId == p.Id && x.Kind == "trade") ?? false))
                 {
                     p.TradeRequested = false; p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40);
-                    Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Withdrew his trade request", today);
+                    Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Withdrew his request to leave", today);
                     if (human) events.Add(new(p, team, PeopleEventKind.Settled,
-                        $"{p.Name} has withdrawn his trade request and will see out the season. He hasn't forgotten; expect the question again in the summer."));
+                        $"{p.Name} has withdrawn his request to leave and will see out the season. He hasn't forgotten; expect the question again in the summer."));
                 }
                 else if (human && p.Morale < 38 && !p.TradeRequested && (p.LastTalk == null || today.DayNumber - p.LastTalk.Value.DayNumber >= 21)
                          && today.DayNumber % 14 < 7 /* not every week */)
@@ -344,7 +344,7 @@ public static class PeopleEngine
                 if (today.DayNumber - pr.Made.DayNumber < 30) continue;
                 promises.Remove(pr);
                 p.Morale = Math.Max(0, p.Morale - 25); p.DistrustUntil = today.AddDays(90);
-                yield return new(p, team, PeopleEventKind.PromiseBroken, $"You promised to trade {p.Name} and didn't. He's furious, and won't believe your promises for a while.");
+                yield return new(p, team, PeopleEventKind.PromiseBroken, $"You promised to sell {p.Name} and didn't. He's furious, and won't believe your promises for a while.");
                 continue;
             }
             stats.TryGetValue(p.Id, out var st);

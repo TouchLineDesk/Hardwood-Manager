@@ -23,8 +23,8 @@ public static class Talks
         TalkTopic.PromiseMinutes => "Promise more minutes",
         TalkTopic.DiscussRole => "Discuss his role",
         TalkTopic.AskWhatsWrong => "Ask how he's feeling",
-        TalkTopic.PromiseTrade => "Promise to trade him",
-        TalkTopic.RefuseTrade => "Refuse to trade him",
+        TalkTopic.PromiseTrade => "Promise to sell him",
+        TalkTopic.RefuseTrade => "Refuse to sell him",
         TalkTopic.AskForPatience => "His time will come",
         _ => "Convince him to stay",
     };
@@ -156,7 +156,7 @@ public static class Talks
                 if (rng.Chance(Math.Clamp(chance, 0.05, 0.85)))
                 {
                     p.TradeRequested = false; p.UnhappyWeeks = 0;
-                    r = new($"After a long talk, {name} agrees to stay and withdraws his trade request.", 12, true);
+                    r = new($"After a long talk, {name} agrees to stay and withdraws his request to leave.", 12, true);
                 }
                 else r = new($"{name} listens, but his mind is made up. He still wants out.", -5, false);
                 break;

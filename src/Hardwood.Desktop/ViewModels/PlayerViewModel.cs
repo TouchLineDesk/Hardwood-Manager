@@ -121,7 +121,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         InjuryText = p.Injury is { } inj && inj.IsOut(s.Today)
             ? $"{inj.Name} ({inj.Severity}) · out {inj.DaysOut(s.Today)} more days, back {inj.ReturnDate:MMM d}"
             : p.InjuryHistory.Count > 0 ? $"Healthy · {p.InjuryHistory.Count} past injur{(p.InjuryHistory.Count == 1 ? "y" : "ies")}" : "Healthy";
-        MoodText = p.TeamId == null ? "" : $"Mood: {Hardwood.Core.People.PeopleEngine.Mood(p.Morale)}" + (p.TradeRequested && !InCollegeProgram(s, p) ? " · has asked to be traded" : "")
+        MoodText = p.TeamId == null ? "" : $"Mood: {Hardwood.Core.People.PeopleEngine.Mood(p.Morale)}" + (p.TradeRequested && !InCollegeProgram(s, p) ? " · has asked to leave" : "")
             ;
         Chips = BuildChips(p, k);
         Hint = "";
@@ -234,7 +234,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         if (p.TeamId != null)
         {
             var mood = Hardwood.Core.People.PeopleEngine.Mood(p.Morale);
-            chips.Add(new("Mood", mood, p.TradeRequested && !InCollegeProgram(s, p) ? "has asked to be traded" : $"morale {Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)}/100",
+            chips.Add(new("Mood", mood, p.TradeRequested && !InCollegeProgram(s, p) ? "has asked to leave" : $"morale {Hardwood.Core.People.PeopleEngine.MoraleShown(p.Morale)}/100",
                 (p.TradeRequested && !InCollegeProgram(s, p)) || p.Morale < 35 ? "bad" : p.Morale < 50 ? "warn" : "good"));
         }
         // CP2 (run 131): your college players' growth this summer, at their minutes, with what your program adds.
