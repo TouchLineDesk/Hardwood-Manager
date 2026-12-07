@@ -491,8 +491,11 @@ public sealed class Offseason
             // club drafts as next season's NBA club: its promotion clause doubles the deal when it goes up (#357), so the deal
             // starts at half.
             long salary = Math.Max(fin.MinSalary, ContractMarket.MarketSalary(prospect.CurrentAbility, prospect.Age(Date), fin));
-            if (!_league.Teams.Contains(team)) salary = Math.Max(fin.MinSalary / 2, salary / 2);
-            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true };
+            bool below = !_league.Teams.Contains(team);
+            if (below) salary = Math.Max(fin.MinSalary / 2, salary / 2);
+            // Run 358: outside the NBA every deal has a buyout clause; this one used to get it only from a reload, and without
+            // one an NBA club could take the pick for nothing in free agency.
+            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true, Buyout = below ? World.GameWorld.BuyoutFor(prospect, salary, 3, Date) : 0 };
             prospect.TeamId = team.Id;
             team.Roster.Add(prospect);
             FundPick(team, salary);

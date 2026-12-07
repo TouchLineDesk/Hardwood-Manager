@@ -169,6 +169,7 @@ public sealed partial class BoxScoreViewModel
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
                 bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
                 StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                if (s.HolidayOf(_myGame) is { } day) StageLine = $"{day.Name} · {StageLine}";   // run 358: the colours come with the word
             }
         }
         BuildQuarters();

@@ -420,44 +420,7 @@ public sealed class MatchCourt : Control
         if (motif.Length == 0) return;
         double r = Math.Min(s * 0.72, size * 0.6), gap = t.Width / 2 + r * 3;
         for (int i = 0; i < 4; i++)
-            foreach (int side in new[] { -1, 1 }) Motif(ctx, motif, new Point(at.X + side * (gap + i * s * 4.5), at.Y), r, ink);
-    }
-
-    /// <summary>A holiday's drawn mark: a snowflake, a leaf or a star.</summary>
-    private static void Motif(DrawingContext ctx, string kind, Point c, double r, Color ink)
-    {
-        var brush = new SolidColorBrush(ink);
-        Point At(double a, double k) => new(c.X + Math.Cos(a) * r * k, c.Y + Math.Sin(a) * r * k);
-        if (kind == "snow")
-        {
-            var pen = new Pen(brush, Math.Max(1, r * 0.2), lineCap: PenLineCap.Round);
-            for (int i = 0; i < 6; i++)
-            {
-                double a = Math.PI / 2 + i * Math.PI / 3;
-                ctx.DrawLine(pen, c, At(a, 1));
-                ctx.DrawLine(pen, At(a, 0.55), At(a + 0.45, 0.9));
-                ctx.DrawLine(pen, At(a, 0.55), At(a - 0.45, 0.9));
-            }
-            return;
-        }
-        var geo = new StreamGeometry();
-        using (var g = geo.Open())
-        {
-            if (kind == "leaf")
-            {
-                g.BeginFigure(At(-Math.PI / 4, 1.2), true);
-                g.QuadraticBezierTo(At(Math.PI / 4, 0.9), At(Math.PI * 3 / 4, 0.8));
-                g.QuadraticBezierTo(At(-Math.PI * 3 / 4, 0.9), At(-Math.PI / 4, 1.2));
-            }
-            else
-            {
-                g.BeginFigure(At(-Math.PI / 2, 1.1), true);
-                for (int i = 1; i < 10; i++) g.LineTo(At(-Math.PI / 2 + i * Math.PI / 5, i % 2 == 1 ? 0.45 : 1.1));
-            }
-            g.EndFigure(true);
-        }
-        ctx.DrawGeometry(brush, null, geo);
-        if (kind == "leaf") ctx.DrawLine(new Pen(brush, Math.Max(1, r * 0.2)), At(Math.PI * 3 / 4, 0.7), At(Math.PI * 3 / 4, 1.3));
+            foreach (int side in new[] { -1, 1 }) HolidayMark.Draw(ctx, motif, new Point(at.X + side * (gap + i * s * 4.5), at.Y), r, ink);
     }
 
     /// <summary>A ribbon board in panels: the dress's board texts in turn, on the floor's paint and a dark panel.</summary>

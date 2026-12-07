@@ -164,8 +164,9 @@ public static class WorldStore
             if (p.TeamId is { } id && teams.TryGetValue(id, out var t))
             {
                 t.Roster.Add(p);
-                // Saves from before format 6 have no buyout clauses: write them in now.
-                if (p.Contract is { Buyout: 0 } c) c.Buyout = GameWorld.BuyoutFor(p, c.Salary, c.Years, asOf);
+                // Saves from before format 6 have no buyout clauses: write them in now. Run 358: only those. Every load did this, so
+                // a player relegated from the NBA (no clause) came back from a reload with one, at a fraction of his price.
+                if (file.UpgradedFrom is < 6 && p.Contract is { Buyout: 0 } c) c.Buyout = GameWorld.BuyoutFor(p, c.Salary, c.Years, asOf);
             }
         using (var cmd = conn.CreateCommand())
         {

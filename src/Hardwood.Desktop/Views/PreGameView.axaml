@@ -64,11 +64,13 @@
               </Border>
             </Grid>
             <Border Height="1" Background="#232935"/>
-            <Border x:Name="HolidayBanner" IsVisible="{Binding HasHoliday}" Background="#3A1418" BorderBrush="#1F5F3C" BorderThickness="1" CornerRadius="8" Padding="10,6">
-              <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
-                <TextBlock Text="{Binding Holiday}" FontSize="24" FontWeight="Black" LetterSpacing="1.2" Foreground="#F3D892"/>
-                <Border Background="#1F5F3C" CornerRadius="4" Padding="10,4" VerticalAlignment="Center"><TextBlock Text="HOLIDAY GAME" FontWeight="ExtraBold" FontSize="12"/></Border>
-              </StackPanel>
+            <Border x:Name="HolidayBanner" IsVisible="{Binding HasHoliday}" Background="{Binding HolidayBack}" BorderBrush="{Binding HolidayEdge}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+              <WrapPanel HorizontalAlignment="Center">
+                <c:HolidayMark Look="{Binding Holiday}" Size="30" Plate="False" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="HolidayText" Text="{Binding HolidayName}" FontSize="24" FontWeight="Black" LetterSpacing="1.2" Foreground="{Binding HolidayInk}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <c:HolidayMark Look="{Binding Holiday}" Size="30" Plate="False" Margin="12,0,14,0" VerticalAlignment="Center"/>
+                <Border Background="{Binding HolidayTagBack}" CornerRadius="4" Padding="10,4" VerticalAlignment="Center"><TextBlock Text="{Binding HolidayTag}" Foreground="White" FontWeight="ExtraBold" FontSize="12"/></Border>
+              </WrapPanel>
             </Border>
             <WrapPanel x:Name="BigCard" IsVisible="{Binding Big}" HorizontalAlignment="Center">
               <TextBlock x:Name="BigTitleText" Text="{Binding BigTitle}" FontSize="32" FontWeight="Black" LetterSpacing="1.6" Foreground="#E2C172" Margin="0,0,14,0" VerticalAlignment="Center"/>
