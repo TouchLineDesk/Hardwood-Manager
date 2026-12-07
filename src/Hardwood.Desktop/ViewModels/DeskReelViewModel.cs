@@ -178,8 +178,10 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public bool HasSeries => Program.SeriesTitle != "";
     public bool Snowing => Look is { Stage: StudioStage.Holiday, Motif: "snow" };
     public IReadOnlyList<DeskPerson> People => Program.Cast.Select(a => new DeskPerson(a.Name, a.Role, a.Bio, B(a.Colour))).ToList();
-    public string AwayHead => (Away.City.Length > 0 ? Away.City : Away.Name).ToUpperInvariant();
-    public string HomeHead => (Home.City.Length > 0 ? Home.City : Home.Name).ToUpperInvariant();
+    /// <summary>The city, or the whole name when both clubs share one (Belgrade, Istanbul, Los Angeles).</summary>
+    public static string Head(Team t, Team other) => t.City.Length == 0 || t.City == other.City ? t.FullName : t.City;
+    public string AwayHead => Head(Away, Home).ToUpperInvariant();
+    public string HomeHead => Head(Home, Away).ToUpperInvariant();
 
     private List<(int From, int To)>? _segments;
     /// <summary>The run-down's segments: the beats in a row with the same kicker.</summary>

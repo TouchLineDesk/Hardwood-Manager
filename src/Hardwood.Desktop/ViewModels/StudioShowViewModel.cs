@@ -27,7 +27,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
     /// <summary>The show on its set, one line at a time (run 359: the channel's own studio, as drawn).</summary>
     public DeskReelViewModel Reel { get; }
     /// <summary>"New York at Boston · Tue, Jan 19 · 7:30 PM ET · TD Garden".</summary>
-    public string DayLine => string.Join(" · ", new[] { $"{Show.Away.City} {(Show.Neutral ? "v" : "at")} {Show.Home.City}", Show.Date.ToString("ddd, MMM d"), Show.TipTime, Show.Venue }.Where(x => x != ""));
+    public string DayLine => string.Join(" · ", new[] { $"{DeskReelViewModel.Head(Show.Away, Show.Home)} {(Show.Neutral ? "v" : "at")} {DeskReelViewModel.Head(Show.Home, Show.Away)}", Show.Date.ToString("ddd, MMM d"), Show.TipTime, Show.Venue }.Where(x => x != ""));
     public bool CanTipOff => _live != null;
     public string GoText => CanTipOff ? "Tip off" : "Back";
 

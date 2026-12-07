@@ -129,21 +129,27 @@ public sealed partial class GameSession
     }
 
     /// <summary>The ticker: your club's notebook, or the day's other games (finals once the game is on), or the other series.</summary>
-    private (string Label, List<string> Items) StudioTicker(BroadcastNight n, bool local, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals)
+    private (string Label, List<string> Items) StudioTicker(BroadcastNight n, bool local, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals, bool? won)
     {
         var us = HumanTeam;
         if (local)
         {
             var notes = us.Roster.Where(p => !p.IsAvailable(date)).OrderByDescending(p => p.CurrentAbility).Take(3).Select(p => $"{p.Name}{(p.Injury != null ? $" ({p.Injury.Name.ToLower()})" : "")} out").ToList();
             if (notes.Count == 0) notes.Add("Everyone available");
-            if (MyRecord.Games > 0) notes.Add($"Record {MyRecord.Wins}-{MyRecord.Losses}");
-            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {g.Opponent.City}, {g.Date:ddd MMM d}"));
+            // Review: after the final, tonight counts (it is recorded on Continue).
+            int w = MyRecord.Wins + (won == true && LiveGameCountsInRecord ? 1 : 0), l = MyRecord.Losses + (won == false && LiveGameCountsInRecord ? 1 : 0);
+            if (w + l > 0) notes.Add($"Record {w}-{l}");
+            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {(InCollege ? g.Opponent.City : Nick(g.Opponent))}, {g.Date:ddd MMM d}"));
             return ($"{Nick(us).ToUpperInvariant()} NOTEBOOK", notes);
         }
         if (InNabl && Phase == SessionPhase.Postseason)
         {
-            var other = PlayoffSeries.Where(s => !s.Complete && !Postseason.IsThirdPlace(s.Round) && s.Higher != home && s.Lower != home)
-                .Select(s => s.HigherWins == s.LowerWins ? $"{s.Higher.Abbreviation} v {s.Lower.Abbreviation} tied {s.Score}" : $"{(s.HigherWins > s.LowerWins ? s.Higher : s.Lower).Abbreviation} lead {(s.HigherWins > s.LowerWins ? s.Lower : s.Higher).Abbreviation} {Math.Max(s.HigherWins, s.LowerWins)}-{Math.Min(s.HigherWins, s.LowerWins)}").ToList();
+            // Review: before the game, the other series as they stood this morning (the rest of the night is already played).
+            var other = PlayoffSeries.Where(s => !Postseason.IsThirdPlace(s.Round) && s.Higher != home && s.Lower != home)
+                .Select(s => (S: s, Hi: finals == null ? s.Games.Count(g => g.Date < date && g.Winner.Team == s.Higher) : s.HigherWins, Lo: finals == null ? s.Games.Count(g => g.Date < date && g.Winner.Team == s.Lower) : s.LowerWins))
+                .Where(x => x.Hi < x.S.WinsNeeded && x.Lo < x.S.WinsNeeded)
+                .Select(x => x.Hi == x.Lo ? $"{x.S.Higher.Abbreviation} v {x.S.Lower.Abbreviation} tied {x.Hi}-{x.Lo}"
+                    : $"{(x.Hi > x.Lo ? x.S.Higher : x.S.Lower).Abbreviation} lead {(x.Hi > x.Lo ? x.S.Lower : x.S.Higher).Abbreviation} {Math.Max(x.Hi, x.Lo)}-{Math.Min(x.Hi, x.Lo)}").ToList();
             if (other.Count > 0) return ("PLAYOFFS", other);
         }
         var items = finals != null ? LeagueFinals(home, finals) : new();
@@ -174,14 +180,14 @@ public sealed partial class GameSession
             _ => "One of the day's big games: the national show.",
         };
 
-    private StudioProgram Air(BroadcastNight n, BroadcastPackage p, bool local, string show, List<DeskBeat> beats, IReadOnlyList<StudioAnalyst> cast, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals, StudioSeries? series, bool final = false)
+    private StudioProgram Air(BroadcastNight n, BroadcastPackage p, bool local, string show, List<DeskBeat> beats, IReadOnlyList<StudioAnalyst> cast, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals, StudioSeries? series, bool final = false, bool? won = null)
     {
         // The national panel's lines were written for HSN; another channel's show says its own name.
         string Say(string s) => local || n.Code == StudioShow.Network ? s
             : Regex.Replace(Regex.Replace(s, @"(the )?HSN World Feed", m => m.Groups[1].Success ? n.Code : $"{n.Code} Tip-Off"), @"\bHSN\b", n.Code);
         var aired = beats.Select(b => StudioProgram.AsTable(b with { Title = Say(b.Title), Line = b.Line is { } l && Say(l.Text) is var t && t != l.Text ? l with { Text = t } : b.Line })).ToList();
         var look = StudioLook.For(p, n.Holiday, local, HumanTeam);
-        var (label, tick) = StudioTicker(n, local, home, away, date, finals);
+        var (label, tick) = StudioTicker(n, local, home, away, date, finals, won);
         var (title, line) = SeriesBox(series, home, away, final);
         string kind = local ? "REGIONAL" : n.Kind switch { BroadcastKind.Holiday => n.Holiday!.Name, BroadcastKind.Playoffs => "PLAYOFFS", BroadcastKind.Cup => n.Title, BroadcastKind.Event => n.Title, _ => "NATIONAL" };
         return new(look, Say(show).ToUpperInvariant(), $"{(local ? n.Outlet.Name.ToUpperInvariant() : n.Code)} · {kind}", StudioWhy(n, local, home, date), cast, aired, label, tick, title, line);
@@ -238,10 +244,11 @@ public sealed partial class GameSession
         var beats = new List<DeskBeat>();
         // Tonight.
         string title = $"{Nick(us)} {(s.Neutral || atHome ? "v" : "at")} {Nick(them)}";
-        string from = s.Neutral ? $"{we}{R(rec)} and {they}{R(theirs)} meet on a neutral floor" : atHome ? $"{they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"{we}{R(rec)} are in {them.City} to face {they}{R(theirs)}";
+        string from = s.Neutral ? $"{we}{R(rec)} and {they}{R(theirs)} meet on a neutral floor" : InCollege ? (atHome ? $"{they}{R(theirs)} visit {we}{R(rec)}" : $"{we}{R(rec)} visit {they}{R(theirs)}")   // a program's "city" is its school
+            : atHome ? $"{they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"{we}{R(rec)} are in {them.City} to face {they}{R(theirs)}";
         beats.Add(new("TONIGHT", title, matchup, new(host, $"Hello and welcome to {Nick(us)} Pregame. {Cap(from)}.{(s.Stakes != "" ? $" {s.Stakes}." : "")}")));
         int run = Form(us).streak;
-        beats.Add(new("TONIGHT", title, matchup, new(pal, MyRecord.Games == 0 ? "First one of the season. I've been waiting all summer for this."
+        beats.Add(new("TONIGHT", title, matchup, new(pal, !MyGames().Any(g => g.Played) ? "First one of the season. I've been waiting all summer for this."
             : run >= 3 ? $"{run} straight wins. You can see it in how they walk in." : run <= -3 ? $"{-run} straight losses. I've been in that locker room. One win changes everything."
             : run > 0 ? "They won the last one. Now go and back it up." : "They lost the last one, so I want to see a response early.")));
         // The injury report: each man under his own side.
@@ -322,7 +329,7 @@ public sealed partial class GameSession
         if (local)
         {
             var (host, pal) = MyLocalDesk(n.Outlet.Name);
-            return Air(n, p, true, $"{Nick(HumanTeam)} Postgame Live", beats.Select(b => Local(b, host, pal)).ToList(), new[] { host, pal }, home, away, Today, played, series, true);
+            return Air(n, p, true, $"{Nick(HumanTeam)} Postgame Live", beats.Select(b => Local(b, host, pal)).ToList(), new[] { host, pal }, home, away, Today, played, series, true, r.Winner.Team == HumanTeam);
         }
         beats.AddRange(PickGrades(r));
         beats.AddRange(VerdictBeats(r));

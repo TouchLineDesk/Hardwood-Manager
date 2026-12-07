@@ -37,6 +37,7 @@ public class Run359StudioTests
             Assert.NotEqual(h.Name, p.Name);
             Assert.False(h.IsGuest || p.IsGuest);
             Assert.Contains(StudioVoiceCast.For(h), StudioVoiceCast.All);
+            Assert.NotEqual(StudioVoiceCast.For(h), StudioVoiceCast.For(p));
         }
     }
 
@@ -60,6 +61,34 @@ public class Run359StudioTests
             Assert.True(BroadcastPackage.Contrast(k.Accent, "#171B23") >= 4.4, $"{who} accent");
             Assert.True(BroadcastPackage.Contrast("#E6EDF3", k.Graphic0) >= 4.4, $"{who} graphic {k.Graphic0}");
         }
+    }
+
+    /// <summary>Every game on the schedule has a show, from a campus, from Madrid and from the fifth tier.</summary>
+    [Theory, InlineData("college"), InlineData("abroad"), InlineData("pyramid")]
+    public void Every_career_gets_a_show_for_every_game(string who)
+    {
+        var (league, world) = RealWorldData.NewWorld(2026, 2026, GameSession.DefaultFullSim);
+        int id = who == "college" ? world.College!.Programs.First(t => t.FullName.StartsWith("Duke")).Id
+            : who == "abroad" ? world.Clubs.First(t => t.FullName == "Real Madrid").Id : world.Competitions.First(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2).Season.Fixtures[0].HomeId;
+        var s = GameSession.NewGame(2026, id, null);
+        var seen = new HashSet<string>();
+        for (int round = 0; round < 2; round++)
+        {
+            foreach (var g in s.MyGames().Where(g => !g.Played))
+            {
+                var (home, away) = g.Home ? (s.HumanTeam, g.Opponent) : (g.Opponent, s.HumanTeam);
+                var p = s.StudioPregame(s.BuildStudioShow(home, away, g.Date));
+                Assert.Equal(!s.BroadcastFor(g).OnNationalTv, p.Local);
+                Assert.All(p.Beats.Where(b => b.Line != null), b => Assert.Contains(b.Line!.Speaker, p.Cast));
+                Assert.NotEmpty(p.Tick);
+                if (p.Look.Package.Code != "HSN") Assert.DoesNotContain(p.Beats, b => System.Text.RegularExpressions.Regex.IsMatch(b.Line?.Text ?? "", @"\bHSN\b"));
+                if (!seen.Add($"{round} {p.Package}")) continue;
+                _out.WriteLine($"{g.Date:MMM d} {p.ShowName} | {p.Package} | {string.Join(", ", p.Cast.Select(a => a.Name))} | {p.TickLabel}: {string.Join(" · ", p.Tick.Take(3))}");
+                foreach (var b in p.Beats.Take(2)) _out.WriteLine($"     {b.Title}: {b.Line?.Text}");
+            }
+            for (int d = 0; d < 60; d++) s.AdvanceDay();
+        }
+        Assert.NotEmpty(seen);
     }
 
     [AvaloniaFact]
@@ -143,6 +172,8 @@ public class Run359StudioTests
             Assert.Equal(SessionPhase.Postseason, s.Phase);
             var po = Live(vm, window, "playoffs", problems, r => Assert.True(r.HasSeries));
             Assert.Contains(po.Beats, b => b.Kicker == "THE SERIES");
+            // Before tip-off nobody else's result tonight is given away: every other series has played the same two games.
+            Assert.All(po.Program.Tick, x => Assert.Matches(@" (2-0|1-1)$", x));
             Assert.DoesNotContain(po.Beats, b => b.Kicker == "STANDINGS WATCH");
         }
         finally
@@ -177,7 +208,9 @@ public class Run359StudioTests
         check(live.HalftimeReel!);
         if (!live.HalftimeReel!.Program.Local) Assert.Contains(live.HalftimeReel.Beats, b => b.Kicker == "GRADING THE PICKS");
         Air(window, live.HalftimeReel!, $"live-{name}-post", problems);
+        string ours = live.HalftimeReel.Program.Tick.FirstOrDefault(x => x.StartsWith("Record ")) ?? "";
         live.Continue();
+        if (ours != "") Assert.Equal($"Record {s.MyRecord.Wins}-{s.MyRecord.Losses}", ours);   // the ticker counts tonight
         return studio.Reel;
     }
 
