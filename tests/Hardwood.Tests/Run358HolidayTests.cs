@@ -183,7 +183,9 @@ public class Run358HolidayTests
                 var result = game!.Result;
                 page.ContinueCommand.Execute(null); Settle();
                 vm.ShowBoxScore(result); Settle();
-                Assert.Equal(page.Look.Package.BugTop, Assert.IsType<BoxScoreViewModel>(vm.CurrentPage).Look.Package.BugTop);
+                var box = Assert.IsType<BoxScoreViewModel>(vm.CurrentPage);
+                Assert.Equal(page.Look.Package.BugTop, box.Look.Package.BugTop);
+                Assert.StartsWith(look.Name, box.StageLine);
                 Sizes(file + "-box");
                 seen++;
             }
