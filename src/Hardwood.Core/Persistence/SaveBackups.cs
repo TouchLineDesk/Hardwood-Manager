@@ -142,19 +142,24 @@ public static class SaveBackups
             finally { TryDelete(tmp); }
         }
         else TryDelete(damaged); // a missing main file: no stale damaged copy to put back later
-        if (!File.Exists(savePath + "-journal")) TryDelete(damaged + "-journal"); // an older incident's journal never joins this file
+        if (File.Exists(damaged + "-journal")) File.Delete(damaged + "-journal"); // an older incident's journal never joins this file (stop if it can't go)
         try
         {
             if (File.Exists(savePath + "-journal")) File.Move(savePath + "-journal", damaged + "-journal", overwrite: true);
             BeforeStep?.Invoke("restore");
             File.Copy(offer.Path, savePath, overwrite: true);
         }
-        catch (Exception) { PutBack(savePath); throw; }
+        catch (Exception e)
+        {
+            if (!PutBack(savePath)) throw new IOException($"{e.Message} Your save is kept as {System.IO.Path.GetFileName(damaged)}.", e);
+            throw;
+        }
         return savePath;
     }
 
     /// <summary>A restored backup that wouldn't load either: the damaged file (and its journal) go back where they were.</summary>
-    public static void PutBack(string savePath)
+    /// <returns>False when that failed too: the player's file is then the kept one (<see cref="DamagedPathOf"/>).</returns>
+    public static bool PutBack(string savePath)
     {
         try
         {
@@ -163,8 +168,9 @@ public static class SaveBackups
             if (File.Exists(damaged)) File.Copy(damaged, savePath, overwrite: true);
             else TryDelete(savePath);
             if (File.Exists(damaged + "-journal")) File.Move(damaged + "-journal", savePath + "-journal", overwrite: true);
+            return true;
         }
-        catch (Exception e) { Log.Caught("SaveBackups.PutBack", e); }
+        catch (Exception e) { Log.Caught("SaveBackups.PutBack", e); return false; }
     }
 
     /// <summary>A new career over an old save path: its backups belong to the old career, so they go with it.</summary>

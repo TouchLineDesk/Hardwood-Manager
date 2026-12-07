@@ -351,7 +351,7 @@ public sealed partial class StartViewModel : ViewModelBase
         catch (Exception ex)
         {
             Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.LoadBackup", ex);
-            Status = $"The backup couldn't be put in place, so your files are as they were: {ex.Message}";
+            Status = $"The backup couldn't be put in place, and nothing was lost: {ex.Message}";
             return;
         }
         try

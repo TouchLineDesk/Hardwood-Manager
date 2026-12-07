@@ -123,10 +123,11 @@ public sealed partial class StartViewModel
     private void Open(string path, bool damaged)
     {
         LoadPath = path;
+        Backups.Clear(); OnPropertyChanged(nameof(HasBackups));   // another career's buttons
         if (damaged)
         {
             // In use, or not on this PC yet (OneDrive): that isn't damage, so nothing is replaced.
-            try { using var probe = System.IO.File.OpenRead(path); probe.ReadByte(); }
+            try { using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); probe.ReadByte(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Status = $"{System.IO.Path.GetFileName(path)} can't be opened right now: another program may be using it, or it isn't on this PC yet. Try again in a moment.";
@@ -226,7 +227,7 @@ public sealed partial class StartViewModel
     public void OpenNew()
     {
         Status = ""; Step = 1;
-        if (_preview != null && _names != NamesNow()) _previewTried = false;
+        if (_preview != null && _names != NamesNow()) { _previewTried = false; _startChosen = false; }   // its leagues may have new names
         Screen = NewScreen;
         if (PlayLeague is "" || !_startChosen) { PlayLeague = CollegeChoice; _startChosen = true; }
         EnsurePreview();
