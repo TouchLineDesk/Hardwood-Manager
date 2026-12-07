@@ -497,7 +497,7 @@ public sealed partial class TeamViewModel
         ClubRecords = records;
         RecordsNote = records.Count == 0
             ? "Club records start with this career: they fill in as seasons are played."
-            : o.College ? "The program's record book is on the Stats tab in full." : "Season records come from the seasons this career has played.";
+            : o.College ? "The program's full record book is further down this tab." : "Season records come from the seasons this career has played.";
     }
 
     private static string home0(GameSession s, Team t) => LeagueBook.HomeOf(s, t) is { } b && b.Season.Length > 0 ? b.Season : "This season";

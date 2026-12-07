@@ -80,9 +80,9 @@ public class Run68CollegeCardTests
 
             // H18: college conferences have no divisions, so Standings shows no Div column.
             vm.Navigate("Standings"); Settle();
-            var grids = window.GetVisualDescendants().OfType<DataGrid>().Where(g => g.IsEffectivelyVisible && g.Columns.Any(c => c.Header as string == "Div")).ToList();
-            Assert.NotEmpty(grids);
-            Assert.All(grids, g => Assert.False(g.Columns.First(c => c.Header as string == "Div").IsVisible));
+            var grids = window.GetVisualDescendants().OfType<DataGrid>().Where(g => g.IsEffectivelyVisible).ToList();
+            Assert.Equal(2, grids.Count);
+            Assert.All(grids, g => Assert.DoesNotContain(g.Columns, c => c.Header as string == "Div"));   // run 363: the college tables have no such column
 
             // High school: star cards, the best 30, in rank order.
             vm.Navigate("College"); Settle();

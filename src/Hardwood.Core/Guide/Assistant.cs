@@ -549,6 +549,7 @@ public static class Assistant
                              "Each twelve is the federation's pick on true ability; the ratings you see are your scouts' view. The tournaments are played over the summer; your club keeps its players."),
         ["College"] = ("College basketball: the Top 25, conferences, March Madness, prospects and the high-school recruiting classes. Seniors sign by mid-April, enroll at 18 and turn pro at 22, after four years.",
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
+        ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks."),
         ["League Leaders"] = ("The best players in the league by points, rebounds, assists and more.", "Spot breakout players before their value rises."),
         ["Transactions"] = ("Sign free agents, bid for players at other clubs, answer bids for yours, and propose trades. Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
                             "Bid when the window is open; players with a year left are cheaper. Mind the wage budget."),

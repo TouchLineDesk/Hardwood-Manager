@@ -66,8 +66,18 @@ public sealed class AwardsEngine
     public AwardsEngine(League league, Standings standings, Dictionary<int, PlayerSeasonStats> stats, Rng rng)
     {
         _league = league; _standings = standings; _stats = stats; _rng = rng;
-        _players = league.AllActivePlayers.Concat(league.FreeAgents).ToDictionary(p => p.Id);
+        // Run 363 review: the race builds this on any day, before a duplicate (H28) is healed at the next save: the first entry wins.
+        _players = new Dictionary<int, Player>();
+        foreach (var p in league.AllActivePlayers.Concat(league.FreeAgents)) _players.TryAdd(p.Id, p);
     }
+
+    /// <summary>Run 363: the awards race reads a season that isn't over, so games and wins count at their full-season pace. The
+    /// vote itself (<see cref="EndOfSeason"/> after the last game) has a pace of exactly 1.</summary>
+    private bool _race;
+    public const int FullSeason = 82;
+    private double Pace(int teamId) => _race ? FullSeason / (double)Math.Max(1, _standings[_league.TeamById(teamId)].Games) : 1;
+    private double Games(PlayerSeasonStats s) => s.Games * Pace(s.TeamId);
+    private double PaceWins(int teamId) => TeamWins(teamId) * Pace(teamId);
 
     private double TeamWinPct(int teamId) => _standings[_league.TeamById(teamId)].WinPct;
     private int TeamWins(int teamId) => _standings[_league.TeamById(teamId)].Wins;
@@ -86,8 +96,8 @@ public sealed class AwardsEngine
 
     private double MvpScore(PlayerSeasonStats s)
     {
-        double availability = Math.Min(1.0, s.Games / 65.0); // voters punish absence
-        double teamSuccess = (TeamWins(s.TeamId) - 41) * 0.45;
+        double availability = Math.Min(1.0, Games(s) / 65.0); // voters punish absence
+        double teamSuccess = (PaceWins(s.TeamId) - 41) * 0.45;
         double impact = s.PlusMinus / (double)Math.Max(1, s.Games) * 0.6;
         return (Production(s) * 1.0 + teamSuccess + impact) * availability;
     }
@@ -99,7 +109,7 @@ public sealed class AwardsEngine
         double box = (s.Steals * 2.0 + s.Blocks * 2.5 + s.DReb * 0.35) / Math.Max(1, s.Games);
         double teamDef = _standings.All().OrderBy(r => r.PointsAgainst / Math.Max(1.0, r.Games)).ToList().FindIndex(r => r.Team.Id == s.TeamId);
         double teamBonus = (30 - teamDef) * 0.25;
-        double availability = Math.Min(1.0, s.Games / 60.0);
+        double availability = Math.Min(1.0, Games(s) / 60.0);
         return (rating * 1.6 + box + teamBonus) * availability * Math.Min(1.0, s.Mpg / 28.0);
     }
 
@@ -123,21 +133,31 @@ public sealed class AwardsEngine
         }).Where(v => v.Points > 0).ToList();
     }
 
-    public SeasonAwards EndOfSeason(int season, SeasonAwards? midseason)
+    /// <summary>Coach of the Year, best first: the biggest overachievement versus roster strength, with a nod to wins. There's no
+    /// vote: the first on the list wins it.</summary>
+    public List<(Team Team, double Score, int Expected, int Actual)> CoachRanking()
     {
-        var qualified = _stats.Values.Where(s => s.Games >= 50 && _players.ContainsKey(s.PlayerId)).ToList();
-
-        var mvp = Vote(qualified, MvpScore);
-        var rookies = _stats.Values.Where(s => s.Games >= 35 && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
-        var roy = Vote(rookies, s => Production(s) + (TeamWins(s.TeamId) - 41) * 0.1);
-        var dpoy = Vote(qualified, DefenseScore);
-        var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), s => Production(s) + (TeamWins(s.TeamId) - 41) * 0.15);
-
-        // Coach of the Year: biggest overachievement versus preseason roster strength, with a nod to wins.
         var expected = _league.Teams.Select(t => (t, core: t.Roster.OrderByDescending(p => p.CurrentAbility).Take(8).DefaultIfEmpty().Average(p => p?.CurrentAbility ?? 0)))
             .OrderByDescending(x => x.core).Select((x, i) => (x.t, rank: i + 1)).ToDictionary(x => x.t.Id, x => x.rank);
         var actual = _standings.All().Select((r, i) => (r.Team.Id, rank: i + 1)).ToDictionary(x => x.Id, x => x.rank);
-        var coy = _league.Teams.Select(t => (t, score: (expected[t.Id] - actual[t.Id]) * 1.0 + (TeamWins(t.Id) - 41) * 0.12)).OrderByDescending(x => x.score).First();
+        return _league.Teams.Select(t => (t, score: (expected[t.Id] - actual[t.Id]) * 1.0 + (PaceWins(t.Id) - 41) * 0.12, expected[t.Id], actual[t.Id]))
+            .OrderByDescending(x => x.score).ToList();
+    }
+
+    /// <summary>Run 363: the same vote held on an unfinished season (the Awards race). Give it its own random stream.</summary>
+    public SeasonAwards Race(int season) { _race = true; return EndOfSeason(season, null); }
+
+    public SeasonAwards EndOfSeason(int season, SeasonAwards? midseason)
+    {
+        var qualified = _stats.Values.Where(s => Games(s) >= 50 && _players.ContainsKey(s.PlayerId)).ToList();
+
+        var mvp = Vote(qualified, MvpScore);
+        var rookies = _stats.Values.Where(s => Games(s) >= 35 && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
+        var roy = Vote(rookies, s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.1);
+        var dpoy = Vote(qualified, DefenseScore);
+        var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.15);
+
+        var coy = CoachRanking()[0];
 
         // All-League: 15 best by MVP score, slotted 2 guards / 2 forwards / 1 center per team where possible.
         var pool = qualified.OrderByDescending(MvpScore).Take(30).Select(s => _players[s.PlayerId]).ToList();
@@ -157,9 +177,9 @@ public sealed class AwardsEngine
         {
             Season = season,
             MvpVoting = mvp, RoyVoting = roy, DpoyVoting = dpoy, SixthManVoting = sixth,
-            CoachOfYearTeamId = coy.t.Id,
-            CoachOfYearName = coy.t.CoachName,
-            CoachOfYearNote = $"Expected {Ordinal(expected[coy.t.Id])}, finished {Ordinal(actual[coy.t.Id])} with {TeamWins(coy.t.Id)} wins.",
+            CoachOfYearTeamId = coy.Team.Id,
+            CoachOfYearName = coy.Team.CoachName,
+            CoachOfYearNote = $"Expected {Ordinal(coy.Expected)}, finished {Ordinal(coy.Actual)} with {TeamWins(coy.Team.Id)} wins.",
             AllLeague = allLeague,
             AllStarsEast = midseason?.AllStarsEast ?? new(), AllStarsWest = midseason?.AllStarsWest ?? new(),
             AllStarGame = midseason?.AllStarGame ?? "", AllStarMvpId = midseason?.AllStarMvpId,

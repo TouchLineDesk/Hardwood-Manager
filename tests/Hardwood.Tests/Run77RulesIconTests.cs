@@ -101,26 +101,15 @@ public class Run77RulesIconTests
                 window = w;
                 vm.Navigate("Standings"); settle();
                 var st = (StandingsViewModel)vm.CurrentPage!;
-                Assert.Equal("By division", st.View);
-                Assert.True(st.ShowCards);
-                Assert.NotEmpty(st.RightCards);
-                var league = s.HumanLeague!.Profile.Name;
-                Assert.DoesNotContain(Hardwood.Core.Names.Brand.Top, st.RightTitle);
-                Assert.StartsWith(league, st.LeftTitle);
-                Assert.StartsWith(league, st.RightTitle);
-                Assert.NotEqual(st.LeftTitle, st.RightTitle);
-                // Each title names the conference of the cards under it.
-                string conf(DivisionCard c) => c.Title.Split(" · ")[0];
-                Assert.All(st.LeftCards, c => Assert.Contains(StandingsViewModel.ConfName(conf(c)), st.LeftTitle));
-                Assert.All(st.RightCards, c => Assert.Contains(StandingsViewModel.ConfName(conf(c)), st.RightTitle));
+                // Run 363: the drawn table: your league's own divisions, yours first, under bands that name the conference.
+                Assert.Equal(s.HumanLeague!.Key, st.LeagueKey);
+                Assert.Equal(4, st.Groups.Count);
+                Assert.Contains("YOUR DIVISION", st.Groups[0].Head);
+                Assert.All(st.Groups.SelectMany(g => g.Rows), r => Assert.Contains(r.Team, s.HumanLeague.Clubs));
                 Snap(window, settle, "run77-pyramid-divisions.png");
                 var problems = LayoutCheck.Scan(window);
                 Assert.True(problems.Count == 0, "Standings by division:\n" + string.Join("\n", problems));
 
-                // The table view still puts the NBA on the right (that list is the NBA's).
-                st.View = "By conference"; settle();
-                Assert.Equal(Hardwood.Core.Names.Brand.Top, st.RightTitle);
-                Assert.Equal(league, st.LeftTitle);
                 return 0;
             }
             finally { window?.Close(); if (File.Exists(path)) File.Delete(path); }

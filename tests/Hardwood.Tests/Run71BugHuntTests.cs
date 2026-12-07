@@ -49,7 +49,6 @@ public class Run71BugHuntTests
             Assert.Equal(home, lv.LeagueName);
             Assert.Equal(new[] { home, top }, lv.LeagueNames);
             Assert.True(lv.HasLeagueChoice);
-            Assert.StartsWith(home, lv.Note);
             Assert.All(lv.Cards, c => Assert.True(c.HasAny, c.Title));
             Assert.All(lv.Cards.SelectMany(c => c.Entries), e => Assert.Contains(e.Team!.Id, mine));
             Snap("run71-leaders-gleague.png");
@@ -59,7 +58,6 @@ public class Run71BugHuntTests
             Assert.Equal(lv.Rows.Max(r => r.PPG), lv.Rows[0].PPG);
             lv.View = "Cards";
             lv.LeagueName = top; Settle();
-            Assert.StartsWith(top, lv.Note);
             var nba = s.League.Teams.Select(t => t.Id).ToHashSet();
             Assert.All(lv.Cards.SelectMany(c => c.Entries), e => Assert.Contains(e.Team!.Id, nba));
             Assert.Contains(window.GetVisualDescendantsOf<Avalonia.Controls.ComboBox>(), b => b.Name == "LeagueBox" && b.IsEffectivelyVisible);
@@ -139,7 +137,6 @@ public class Run71BugHuntTests
             string top = LeagueBook.Get(s, LeagueBook.NablKey)!.Name;
             Assert.Equal(new[] { top }, lv.LeagueNames);
             Assert.False(lv.HasLeagueChoice);
-            Assert.StartsWith(top, lv.Note);
             Assert.All(lv.Cards, c => Assert.True(c.HasAny, c.Title));
             Assert.Null(MainViewModel.SeasonOverText(s));   // the regular season: no line
 

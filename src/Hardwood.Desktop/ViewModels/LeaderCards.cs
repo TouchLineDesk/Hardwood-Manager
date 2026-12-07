@@ -14,6 +14,11 @@ public sealed class LeaderEntry
     public string Value { get; init; } = "";
     /// <summary>One of yours: shown in bold.</summary>
     public bool Ours { get; init; }
+    /// <summary>Run 363: the bar, as a share of the leader's number.</summary>
+    public double Fill { get; init; }
+    public Avalonia.Media.IBrush Fg => Ours ? Drawn.Amber : Drawn.Grey;
+    public Avalonia.Media.IBrush BarBrush => Ours ? Drawn.Gold : Drawn.Bar;
+    public Avalonia.Media.IBrush Bg => Ours ? Drawn.GoldBg : Avalonia.Media.Brushes.Transparent;
     public Avalonia.Media.FontWeight Weight => Ours ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
 }
 
@@ -26,6 +31,14 @@ public sealed class LeaderCard
     public string Unit { get; init; } = "";
     public IReadOnlyList<LeaderEntry> Entries { get; init; } = Array.Empty<LeaderEntry>();
     public IRelayCommand? ShowAll { get; init; }
+
+    // Run 363 (the drawn Leaders page): the line under the five names, and the gold of a card with one of yours on it.
+    public string Foot { get; init; } = "";
+    public bool Mine => Entries.Any(e => e.Ours);
+    public Avalonia.Media.IBrush Edge => Mine ? Drawn.GoldLine : Drawn.Line;
+    public Avalonia.Media.IBrush FootFg => Mine ? Drawn.Amber : Drawn.Muted;
+    public Avalonia.Media.IBrush LeadFg => Top?.Ours == true ? Drawn.Amber : Drawn.Ink;
+    public Avalonia.Media.IBrush LeadRing => Top?.Ours == true ? Drawn.Gold : Drawn.PillLine;
 
     public bool HasAny => Entries.Count > 0;
     public bool IsEmpty => !HasAny;
@@ -62,6 +75,15 @@ public static class LeaderCards
     };
 
     public const int PerCard = 5;
+    public const string DoubleDoubles = "Double-doubles";
+
+    /// <summary>Run 363: one qualifying rule for League Leaders and Leagues → Stats: 70% of his club's games.</summary>
+    public const double GamesShare = 0.7;
+    public const int AttemptsAGame = 3;
+    public static bool Plays(int games, int clubGames) => games >= Math.Max(1, (int)Math.Ceiling(clubGames * GamesShare - 1e-9));
+    /// <summary>Enough shots for a percentage: 3 attempts a game, or the NCAA's 5 field goals / 2.5 threes made a game.</summary>
+    public static bool Shoots(int games, int attempts, double made, bool college, bool three) =>
+        games > 0 && (college || attempts >= games * AttemptsAGame) && (!college || made >= games * (three ? 2.5 : 5.0) - 1e-9);
 
     /// <summary>A shooting value for a card: 0.523 → "52.3%".</summary>
     public static string Pct(double v) => $"{v * 100:0.0}%";

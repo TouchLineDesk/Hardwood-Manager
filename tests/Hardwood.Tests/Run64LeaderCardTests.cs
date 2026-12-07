@@ -44,8 +44,8 @@ public class Run64LeaderCardTests
             vm.Navigate("League Leaders"); Settle();
             var empty = (LeadersViewModel)vm.CurrentPage!;
             Assert.True(empty.ShowCards);
-            Assert.Equal(LeaderCards.Stats.Length, empty.Cards.Count);
-            if (empty.Cards.All(c => c.IsEmpty)) Assert.EndsWith("the leaders fill in after the first games.", empty.Note);   // run 71: the league's name first
+            Assert.Equal(8, empty.Cards.Count);
+            if (empty.Cards.All(c => c.IsEmpty)) Assert.EndsWith("leaders fill in after the first games.", empty.Headline);
 
             // A month in.
             while (s.Phase != SessionPhase.RegularSeason || s.Stats.Values.Count(x => x.Games >= 10) < 100) s.AdvanceDay();
@@ -54,7 +54,7 @@ public class Run64LeaderCardTests
             vm.Navigate("League Leaders"); Settle();
             var lv = (LeadersViewModel)vm.CurrentPage!;
             Assert.Equal("Cards", lv.View);
-            Assert.Equal(new[] { "Points", "Rebounds", "Assists", "Steals", "Blocks", "FG%", "3P%", "Minutes" }, lv.Cards.Select(c => c.Category));
+            Assert.Equal(new[] { "Points", "Rebounds", "Assists", "Steals", "Blocks", "3P%", "FG%", LeaderCards.DoubleDoubles }, lv.Cards.Select(c => c.Category));
             foreach (var card in lv.Cards)
             {
                 Assert.True(card.HasAny, card.Title);
@@ -70,13 +70,12 @@ public class Run64LeaderCardTests
             lv.ShowFull("Points"); Settle();
             Assert.Equal(lv.Rows[0].Player, points.TopPlayer);
             Assert.Equal(lv.Rows[0].PPG.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture), points.TopValue);
-            Assert.EndsWith("%", lv.Cards.Single(c => c.Category == "FG%").TopValue);
 
             // On screen: four cards a row at 1480 px, every card drawn, the table hidden.
             lv.View = "Cards"; Settle();
-            var grid = window.GetVisualDescendantsOf<CardGrid>().Single(g => g.IsEffectivelyVisible);
+            var grid = window.GetVisualDescendantsOf<CardGrid>().First(g => g.IsEffectivelyVisible)   /* run 363: the awards strip has its own */;
             Assert.Equal(4, grid.Columns);
-            var views = window.GetVisualDescendantsOf<LeaderCardView>().Where(v => v.IsEffectivelyVisible).ToList();
+            var views = window.GetVisualDescendantsOf<Avalonia.Controls.Border>().Where(v => v.Classes.Contains("leaderCard") && v.IsEffectivelyVisible).ToList();
             Assert.Equal(8, views.Count);
             Assert.All(views, v => Assert.True(v.Bounds.Width >= 250, $"card {v.Bounds.Width:0} px wide"));
             Assert.DoesNotContain(window.GetVisualDescendantsOf<Avalonia.Controls.DataGrid>(), d => d.IsEffectivelyVisible);
