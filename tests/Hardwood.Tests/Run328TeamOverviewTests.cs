@@ -163,8 +163,10 @@ public class Run328TeamOverviewUiTests
             var page = Assert.IsType<TeamViewModel>(vm.CurrentPage);
             Assert.Equal(0, page.SelectedTab);
             var view = window.GetVisualDescendants().OfType<TeamView>().First(v => v.DataContext == page && v.IsEffectivelyVisible);
-            var tabs = view.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "TeamTabs");
-            Assert.Equal("Overview", ((TabItem)tabs.Items[0]!).Header);
+            // Run 362: the drawn tab strip replaced the TabControl, and the jerseys and the floor moved to Club identity.
+            var tabs = view.GetVisualDescendants().OfType<ItemsControl>().Single(t => t.Name == "TeamTabStrip");
+            Assert.Equal("Overview", ((IReadOnlyList<ViewTab>)tabs.ItemsSource!)[0].Label);
+            page.SelectedTab = 3; Settle();
             var jerseys = view.GetVisualDescendants().OfType<JerseyMark>().Where(j => j.IsEffectivelyVisible).ToList();
             Assert.Equal(4, jerseys.Count);
             Assert.Equal(Avalonia.Media.Color.Parse(other.PrimaryColor), jerseys[1].Body);   // the away jersey in the club's colour
@@ -179,8 +181,8 @@ public class Run328TeamOverviewUiTests
             Snap("run328-team-overview-1280-130.png");
             window.ApplyScale(1.0); window.Width = 1480; window.Height = 900; Settle();
 
-            // The roster is one tab along, still on cards.
-            page.SelectedTab = 1; Settle();
+            // The roster is one tab along; run 70's cards are one pick away.
+            page.SelectedTab = 1; page.RosterView = "Cards"; Settle();
             Assert.True(view.GetVisualDescendants().OfType<ScrollViewer>().Single(x => x.Name == "TeamRosterCards").IsEffectivelyVisible);
             Assert.Null(MatchCourt.LastRenderError);
         }

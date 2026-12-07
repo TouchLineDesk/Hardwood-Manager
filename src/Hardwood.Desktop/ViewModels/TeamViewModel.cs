@@ -105,18 +105,20 @@ public sealed partial class TeamViewModel : PageViewModel
 
     // Run 70 (review #13 rank 8): another club's roster opens on collector cards in the club's colours, as your own
     // Roster does; the table (and its column views) is one click away.
-    public string[] RosterViews { get; } = { "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowRosterCards), nameof(ShowRosterTable))] private string _rosterView = "Cards";
+    public string[] RosterViews { get; } = { "As drawn", "Cards", "Full table" };
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowRosterCards), nameof(ShowRosterTable), nameof(ShowRosterDrawn))] private string _rosterView = "As drawn";
     public bool ShowRosterCards => RosterView == "Cards";
-    public bool ShowRosterTable => !ShowRosterCards;
+    public bool ShowRosterTable => RosterView == "Full table";
+    /// <summary>Run 362: the roster as Danny's mock-up draws it (the default); run 70's cards and the full table are one pick away.</summary>
+    public bool ShowRosterDrawn => !ShowRosterCards && !ShowRosterTable;
     [ObservableProperty] private string _rosterNote = "";
     public bool IsYours => Team == Session.HumanTeam;
 
     // ---- O1 (run 328): the Overview tab (view only), first on the page; Roster is tab 1.
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowHeaderChips))] private int _selectedTab;
-    /// <summary>The Overview has its own strip (streak, ranks, payroll) and cards for the coach, owner and arena, so the
-    /// header's chips show on the other tabs only (they took half the page at 1280/130%).</summary>
-    public bool ShowHeaderChips => SelectedTab != 0;
+    /// <summary>Run 362: the four drawn tabs carry their own numbers, so the old chip strip shows over Stats and
+    /// Schedule &amp; results only (it took half the page at 1280/130%).</summary>
+    public bool ShowHeaderChips => SelectedTab >= 4;
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _overviewChips = new();
     [ObservableProperty] private List<OverviewLine> _overviewInfo = new();
     [ObservableProperty] private string _bossTitle = "Owner";
@@ -203,7 +205,7 @@ public sealed partial class TeamViewModel : PageViewModel
             Banners = past.Line(cw.FirstListedYear);
         }
         BuildLegacy(program ? s.World.College : null, t);
-        BuildOverview(s, t);
+        var drawn = BuildOverview(s, t);
         if (t.Money.Ready)
         {
             long payroll = t.Roster.Sum(p => p.Contract?.Salary ?? 0);
@@ -258,10 +260,13 @@ public sealed partial class TeamViewModel : PageViewModel
                 Open = box == null ? null : new RelayCommand(() => Shell.ShowBoxScore(box)),
             });
         }
+
+        // Run 362 (queue item 11): the four drawn tabs, from the same reads.
+        RefreshDrawn(s, t, drawn);
     }
 
     /// <summary>O1 (run 328): the Overview tab from <see cref="TeamOverview"/>: what the world records, nothing invented (#O-c).</summary>
-    private void BuildOverview(GameSession s, Team t)
+    private TeamOverview BuildOverview(GameSession s, Team t)
     {
         var o = TeamOverview.Build(s, t);
         var chips = new List<Hardwood.Desktop.Controls.Chip>
@@ -303,6 +308,7 @@ public sealed partial class TeamViewModel : PageViewModel
         };
         OnPropertyChanged(nameof(CodeJerseys));
         OnPropertyChanged(nameof(CourtDress));
+        return o;
     }
 
     private const string CompetitionSeasonStage = Hardwood.Core.World.CompetitionSeason.RegularSeason;

@@ -1,0 +1,521 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.College;
+using Hardwood.Core.Jobs;
+using Hardwood.Core.Model;
+using Hardwood.Core.People;
+using Hardwood.Core.Presentation;
+using Hardwood.Core.Season;
+using Hardwood.Core.World;
+using Hardwood.Desktop.Controls;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Run 362: one of the Overview's six tiles.</summary>
+public sealed record TeamTile(string Label, string Value, string Note, IBrush Fg, string Tip = "");
+
+/// <summary>Run 362: a man in THE CORE (most minutes). The ability numbers are tier-coloured by <see cref="AbilityBadge"/>.</summary>
+public sealed record CoreCard(Player Player, string Initials, string Sub, string Line, string Ca, string Pa)
+{
+    public IBrush Edge => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(AbilityBadge.CaColor(Ca));
+}
+
+/// <summary>Run 362: one BY THE NUMBERS bar: where the club ranks in its own league.</summary>
+public sealed record TeamRankBar(string Label, string Rank, string Value, double Fill, IBrush BarBrush, IBrush Fg, string Tip);
+
+/// <summary>Run 362: a COMING UP row (the next games, with the night's channel).</summary>
+public sealed record ComingRow(string Day, Team? Team, string Opponent, string Note, IBrush Fg);
+
+/// <summary>Run 362: a roster row as drawn (no shirt numbers: Danny closed H461).</summary>
+public sealed record DrawnRosterRow(Player Player, string Pos, string Age, string Nat, string Ca, string Pa,
+    string Contract, IBrush ContractFg, string Mpg, string Ppg, string Rpg, string Apg, string Morale, int Band)
+{
+    public IBrush MoraleBg => Band == 2 ? Drawn.GreenBg : Band == 1 ? Drawn.Track : Drawn.B("#3A1E1E");
+    public IBrush MoraleFg => Band == 2 ? Drawn.Green : Band == 1 ? Drawn.Grey : Drawn.Red;
+}
+
+/// <summary>Run 362: a banner in the rafters (a title, a cup or a final this career won or reached).</summary>
+public sealed record BannerCard(string Year, string Label, CompetitionBrand? Brand, bool Won)
+{
+    public IBrush Bg => Won
+        ? new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative), EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Color.Parse("#C9A24A"), 0), new GradientStop(Color.Parse("#8A6B28"), 1) },
+        }
+        : new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0, Avalonia.RelativeUnit.Relative), EndPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Color.Parse("#E8EBF0"), 0), new GradientStop(Color.Parse("#C8CDD6"), 1) },
+        };
+    public IBrush Fg => Won ? Drawn.B("#14110A") : Drawn.B("#1B2029");
+}
+
+/// <summary>Run 362: a line of THE BOOK SO FAR.</summary>
+public sealed record BookLine(string Key, string Value, IBrush Fg, string Tip = "");
+
+/// <summary>Run 362: one season of SEASON BY SEASON (the title season gold, this one blue).</summary>
+public sealed record TeamSeasonLine(string Year, string Record, double Fill, string Result, bool Title, bool Now)
+{
+    public IBrush Bg => Title ? Drawn.GoldBg : Now ? Drawn.BlueBg : Brushes.Transparent;
+    public IBrush BarBrush => Title ? Drawn.Gold : Drawn.GreenBar;
+    public IBrush Fg => Title ? Drawn.Gold : Now ? Drawn.Blue : Drawn.Grey;
+}
+
+/// <summary>Run 362: a TEAM AWARDS row. <paramref name="Player"/> is null when the man has left the world (the name still shows).</summary>
+public sealed record TeamAwardLine(string Award, string Who, string Year, Player? Player, bool You)
+{
+    public IBrush Fg => You ? Drawn.Gold : PlayerLink.Gold;
+    public bool HasLink => Player != null;
+}
+
+/// <summary>Run 362: a jersey card on Club identity; clicking one says when it is worn.</summary>
+public sealed record KitCard(string Label, string When, string Word, Color Body, Color Trim, bool On, IRelayCommand Pick)
+{
+    public IBrush Bg => On ? Drawn.B("#222A38") : Drawn.Row;
+    public IBrush Edge => On ? Drawn.Gold : Drawn.PillLine;
+}
+
+/// <summary>
+/// Run 362 (queue item 11, `danny-team-page-mockup-dec5` and `danny-pages-both-worlds-dec5`): the Team page as drawn, for a
+/// club and for a college program. View only (O1, #1485): every number is read from what the world records, and a fact the
+/// world keeps no data for is left out rather than invented.
+/// </summary>
+public sealed partial class TeamViewModel
+{
+    public bool IsOverview => SelectedTab == 0;
+    public bool IsRoster => SelectedTab == 1;
+    public bool IsLegacy => SelectedTab == 2;
+    public bool IsClub => SelectedTab == 3;
+    public bool IsStats => SelectedTab == 4;
+    public bool IsGames => SelectedTab == 5;
+
+    [ObservableProperty] private List<ViewTab> _teamTabs = new();
+    [ObservableProperty] private IBrush _bannerBrush = Brushes.Transparent;
+    [ObservableProperty] private IBrush _accentBrush = Brushes.Gray;
+    [ObservableProperty] private string _homeLine = "";
+    [ObservableProperty] private List<string> _traitChips = new();
+    [ObservableProperty] private string _bigRecord = "0-0";
+    [ObservableProperty] private string _standingLine = "";
+    [ObservableProperty] private IBrush _standingFg = Drawn.Grey;
+    [ObservableProperty] private List<FormBlock> _form = new();
+    [ObservableProperty] private List<TeamTile> _tiles = new();
+    [ObservableProperty] private List<CoreCard> _core = new();
+    [ObservableProperty] private string _coreHead = "";
+    [ObservableProperty] private string _ranksHead = "";
+    [ObservableProperty] private List<TeamRankBar> _rankBars = new();
+    [ObservableProperty] private List<ComingRow> _coming = new();
+    [ObservableProperty] private string _comingEmpty = "";
+    [ObservableProperty] private List<DrawnRosterRow> _rosterRows = new();
+    [ObservableProperty] private List<BannerCard> _banners2 = new();
+    [ObservableProperty] private string _raftersNote = "";
+    [ObservableProperty] private string _emptySlot = "";
+    [ObservableProperty] private string _bookHead = "";
+    [ObservableProperty] private List<BookLine> _book = new();
+    [ObservableProperty] private string _bookNote = "";
+    [ObservableProperty] private List<TeamSeasonLine> _seasonLines = new();
+    [ObservableProperty] private string _seasonsNote = "";
+    [ObservableProperty] private List<TeamAwardLine> _teamAwards = new();
+    [ObservableProperty] private string _awardsEmpty = "";
+    [ObservableProperty] private List<OverviewLine> _clubRecords = new();
+    [ObservableProperty] private string _recordsNote = "";
+    [ObservableProperty] private List<KitCard> _kits = new();
+    [ObservableProperty] private string _courtNote = "";
+    [ObservableProperty] private List<OverviewLine> _colourSwatches = new();
+    private int _kit;
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        foreach (var n in new[] { nameof(IsOverview), nameof(IsRoster), nameof(IsLegacy), nameof(IsClub), nameof(IsStats), nameof(IsGames) }) OnPropertyChanged(n);
+        BuildTeamTabs();
+    }
+
+    private void BuildTeamTabs() => TeamTabs = new[] { "Overview", "Roster", "Legacy", "Club identity", "Stats", "Schedule & results" }
+        .Select((t, i) => new ViewTab(t, SelectedTab == i, new RelayCommand(() => SelectedTab = i))).ToList();
+
+    /// <summary>Everything the four drawn tabs show. Called at the end of <see cref="Refresh"/>, with the overview already built.</summary>
+    private void RefreshDrawn(GameSession s, Team t, TeamOverview o)
+    {
+        BuildTeamTabs();
+        BannerBrush = Drawn.Banner(t);
+        AccentBrush = Drawn.Accent(t);
+        var today = s.Today;
+        var home = LeagueBook.HomeOf(s, t);
+        var table = home?.Table() ?? new List<BookTableRow>();
+        var mine = table.FirstOrDefault(r => r.Team == t);
+        var games = (home?.Games() ?? new List<BookGame>()).Where(g => g.Involves(t)).ToList();
+        var played = games.Where(g => g.Played).OrderBy(g => g.Date).ToList();
+        // Any total on this page must cover the same games as the record beside it (run 361's lesson): the pros' table is the
+        // regular season's, so a playoff win doesn't go into the home record. College counts every game, as its table does.
+        var counted = played.Where(g => o.College || g.Stage.Length == 0 || g.Stage == CompetitionSeason.RegularSeason || g.Stage == "Regular season").ToList();
+        bool Won(BookGame g) => g.Home == t ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts;
+
+        // ---- the club banner: where it plays, how it is doing, and the last ten.
+        var where = new List<string>();
+        if (home != null) where.Add(home.Name);
+        if (o.Info.FirstOrDefault(x => x.Label is "Division" or "Conference") is { Value.Length: > 0 } div) where.Add(div.Value);
+        if (RealClubs.ArenaOf(t) is { } arena) where.Add($"{arena}, {t.City}"); else where.Add(t.City);
+        where.Add($"{t.ArenaCapacity:N0} seats");
+        HomeLine = string.Join(" · ", where);
+        BigRecord = o.Record.Length > 0 ? o.Record : "0-0";
+        (StandingLine, StandingFg) = Standing(home, table, mine);
+        Form = played.TakeLast(10).Select(g =>
+        {
+            bool win = Won(g);
+            var opp = g.Home == t ? g.Away : g.Home;
+            return new FormBlock(win ? "W" : "L", win ? Drawn.GreenBar : Drawn.RedBar, Drawn.B("#0F1218"),
+                $"{(win ? "W" : "L")} {(g.Home == t ? g.HomePts : g.AwayPts)}-{(g.Home == t ? g.AwayPts : g.HomePts)} {(g.Home == t ? "vs" : "at")} {opp.Abbreviation} · {g.Date:ddd MMM d}");
+        }).ToList();
+
+        // ---- the Overview.
+        var (rates, of) = Rates(home, table, t, o.College);
+        RanksHead = of > 0 ? $"BY THE NUMBERS · LEAGUE RANK OF {of}" : "BY THE NUMBERS";
+        RankBars = rates;
+        TraitChips = Traits(s, t, rates, o.College);
+        Tiles = BuildTiles(s, t, o, mine, counted, rates);
+        var stats = (home?.Stats() ?? new List<BookStat>()).Where(x => x.TeamId == t.Id).ToDictionary(x => x.PlayerId);
+        CoreHead = stats.Count > 0 ? "THE CORE · MOST MINUTES THIS SEASON" : "THE CORE · THE BEST OF THE ROSTER, UNTIL THE GAMES START";
+        bool prospect = s.World.College?.Programs.Contains(t) == true;
+        double knowledge(Player p) => Scouting.Knowledge(s.HumanTeam, p, prospect: prospect);
+        var order = t.Roster.OrderByDescending(p => stats.TryGetValue(p.Id, out var st) ? st.Min : 0).ThenByDescending(p => p.CurrentAbility).ToList();
+        Core = order.Take(6).Select(p =>
+        {
+            stats.TryGetValue(p.Id, out var st);
+            double k = knowledge(p);
+            return new CoreCard(p, Initials(p.Name), $"{p.PrimaryPosition} · {p.Age(today)} · {p.Nationality}",
+                st is { G: > 0 } ? $"{st.Ppg:F1} ppg · {st.Rpg:F1} rpg · {st.Apg:F1} apg" : $"{(p.Contract is { } c ? Budgets.Money(c.Salary) : "no deal")}",
+                Scouting.Ability(p, k).ToString(), PotentialOf(s, p, k, prospect));
+        }).ToList();
+        BuildComing(s, t, games);
+
+        // ---- the Roster.
+        RosterRows = order.Select(p =>
+        {
+            stats.TryGetValue(p.Id, out var st);
+            double k = knowledge(p);
+            bool expiring = p.Contract is { Years: <= 0 };
+            return new DrawnRosterRow(p, p.PrimaryPosition.ToString(), p.Age(today).ToString(), p.Nationality,
+                Scouting.Ability(p, k).ToString(), PotentialOf(s, p, k, prospect),
+                p.Contract is { } c ? $"{Budgets.Money(c.Salary)} · {(c.Years <= 0 ? "expiring" : $"{c.Years} yr")}" : "-",
+                expiring ? Drawn.Amber : Drawn.Grey,
+                st is { G: > 0 } ? st.Mpg.ToString("0.0") : "-", st is { G: > 0 } ? st.Ppg.ToString("0.0") : "-",
+                st is { G: > 0 } ? st.Rpg.ToString("0.0") : "-", st is { G: > 0 } ? st.Apg.ToString("0.0") : "-",
+                PeopleEngine.Mood(p.Morale), MoodRow.Band(p.Morale));
+        }).ToList();
+
+        BuildLegacyDrawn(s, t, o, mine, counted);
+        BuildClubIdentity(t);
+    }
+
+    private static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
+    /// <summary>A college player's potential is exact (run 289); a pro's is what your scouts believe.</summary>
+    private static string PotentialOf(GameSession s, Player p, double k, bool prospect)
+        => (prospect ? s.CollegePotentialOf(p)?.ToString() : null) ?? Scouting.Potential(p, k).ToString();
+
+    /// <summary>"1st in the Revolution · 2.5 games clear", from the club's own group (run 263: the club's own series).</summary>
+    private static (string, IBrush) Standing(LeagueBook? home, List<BookTableRow> table, BookTableRow? mine)
+    {
+        if (home == null || mine == null) return ("", Drawn.Muted);
+        var group = table.Where(r => r.Group == mine.Group).ToList();
+        int rank = group.IndexOf(mine) + 1;
+        string what = mine.Group.Length > 0 ? mine.Group : home.Name;
+        if (mine.G == 0) return ($"{what} · no games played yet", Drawn.Muted);
+        string gap = "";
+        if (group.Count > 1)
+        {
+            var other = rank == 1 ? group[1] : group[0];
+            double gb = ((other.W - mine.W) + (mine.L - other.L)) / 2.0;
+            double by = Math.Abs(gb);
+            string games = Math.Abs(by - 1) < 0.01 ? "game" : "games";
+            gap = by < 0.01 ? " · level" : rank == 1 ? $" · {by:0.#} {games} clear" : $" · {by:0.#} {games} behind";
+        }
+        return ($"{Drawn.Ord(rank)} in the {what}{gap}", rank == 1 ? Drawn.Green : rank <= Math.Max(1, group.Count / 2) ? Drawn.Grey : Drawn.Amber);
+    }
+
+    /// <summary>
+    /// The six league-rank bars, and the number of clubs they rank among. Points scored and allowed are added up from the
+    /// games, not read off the table: the college table carries no points at all (`LeagueBook.College`), and a rank worked
+    /// out from zeros would make every program first.
+    /// </summary>
+    private static (List<TeamRankBar> Bars, int Of) Rates(LeagueBook? home, List<BookTableRow> table, Team t, bool college)
+    {
+        var bars = new List<TeamRankBar>();
+        if (home == null || table.Count == 0) return (bars, 0);
+        var teams = table.Select(r => r.Team).Distinct().ToList();
+        if (!teams.Contains(t)) return (bars, 0);
+        // The pros' per-game numbers are the regular season's, as TeamOverview's are; college counts every game, as its table does.
+        var gp = teams.ToDictionary(x => x, _ => 0);
+        var forPts = teams.ToDictionary(x => x, _ => 0.0);
+        var agPts = teams.ToDictionary(x => x, _ => 0.0);
+        foreach (var g in home.Games().Where(g => g.Played && (college || g.Stage.Length == 0 || g.Stage == CompetitionSeason.RegularSeason || g.Stage == "Regular season")))
+        {
+            if (gp.ContainsKey(g.Home)) { gp[g.Home]++; forPts[g.Home] += g.HomePts!.Value; agPts[g.Home] += g.AwayPts!.Value; }
+            if (gp.ContainsKey(g.Away)) { gp[g.Away]++; forPts[g.Away] += g.AwayPts!.Value; agPts[g.Away] += g.HomePts!.Value; }
+        }
+        var played = teams.Where(x => gp[x] > 0).ToList();
+        int of = played.Count;
+        if (of == 0 || gp[t] == 0) return (bars, 0);
+        void Add(string label, Func<Team, double> value, bool higher, Func<double, string> text, string tip)
+        {
+            double mine = value(t);
+            int rank = 1 + played.Count(x => higher ? value(x) > mine + 1e-9 : value(x) < mine - 1e-9);
+            bars.Add(new TeamRankBar(label, Drawn.Ord(rank), text(mine), (of - rank + 1) / (double)of * 100,
+                rank <= Math.Ceiling(of / 3.0) ? Drawn.GreenBar : rank > of - Math.Ceiling(of / 3.0) ? Drawn.RedBar : Drawn.Bar,
+                rank <= Math.Ceiling(of / 3.0) ? Drawn.Green : rank > of - Math.Ceiling(of / 3.0) ? Drawn.Red : Drawn.Grey, tip));
+        }
+        double Pf(Team x) => forPts[x] / gp[x];
+        double Pa(Team x) => agPts[x] / gp[x];
+        Add("Offence", Pf, true, v => v.ToString("0.0"), "Points scored a game, and where that ranks in this league");
+        Add("Defence", Pa, false, v => v.ToString("0.0"), "Points allowed a game: 1st is the fewest");
+        Add("Margin", x => Pf(x) - Pa(x), true, v => (v >= 0 ? "+" : "\u2212") + Math.Abs(v).ToString("0.0"), "Points scored less points allowed, a game");
+        // Assists, rebounds and the three-point share come from the players' totals in this league.
+        var byTeam = home.Stats().GroupBy(x => x.TeamId).ToDictionary(g => g.Key, g => (Ast: g.Sum(x => x.Ast), Reb: g.Sum(x => x.Reb), Fga: g.Sum(x => x.Fga), Tpa: g.Sum(x => x.Tpa)));
+        double Per(Team x, Func<(int Ast, int Reb, int Fga, int Tpa), int> pick) => byTeam.TryGetValue(x.Id, out var v) && gp[x] > 0 ? pick(v) / (double)gp[x] : 0;
+        double Share(Team x) => byTeam.TryGetValue(x.Id, out var v) && v.Fga > 0 ? v.Tpa / (double)v.Fga : 0;
+        if (byTeam.Count > 0)
+        {
+            Add("Assists", x => Per(x, v => v.Ast), true, v => v.ToString("0.0"), "Assists a game");
+            Add("Rebounding", x => Per(x, v => v.Reb), true, v => v.ToString("0.0"), "Rebounds a game");
+            if (byTeam.Values.Any(v => v.Fga > 0)) Add("Three-point rate", Share, true, v => v.ToString("0%"), "The share of the club's shots taken from three");
+        }
+        return (bars, of);
+    }
+
+    /// <summary>Trait chips drawn from the club's own numbers, never invented: each one is a rank or a number on this page.</summary>
+    private static List<string> Traits(GameSession s, Team t, List<TeamRankBar> rates, bool college)
+    {
+        var chips = new List<string>();
+        foreach (var r in rates)
+        {
+            int rank = int.TryParse(new string(r.Rank.TakeWhile(char.IsDigit).ToArray()), out var n) ? n : 99;
+            if (rank <= 3)
+                chips.Add(r.Label switch
+                {
+                    "Offence" => "Top-3 offence", "Defence" => "Top-3 defence", "Margin" => "Top-3 margin",
+                    "Assists" => "Passing team", "Rebounding" => "Rebounding team", "Three-point rate" => "Three-point team", _ => r.Label,
+                });
+        }
+        if (t.Roster.Count > 0)
+        {
+            double age = t.Roster.Average(p => (double)p.Age(s.Today));
+            if (!college && age >= 29) chips.Add("Veteran roster");
+            if (!college && age <= 24.5) chips.Add("Young roster");
+        }
+        if (t.Money.FanBase >= 75) chips.Add("Passionate support");
+        else if (t.Money.FanBase < 35) chips.Add("Small following");
+        return chips.Take(4).ToList();
+    }
+
+    /// <summary>
+    /// The six tiles. Record, home form, the seats, the money and the squad's age are what the world records; the board's
+    /// approval is kept for your own job only, so another club's sixth tile is its margin.
+    /// </summary>
+    private List<TeamTile> BuildTiles(GameSession s, Team t, TeamOverview o, BookTableRow? mine, List<BookGame> counted, List<TeamRankBar> rates)
+    {
+        var tiles = new List<TeamTile>();
+        // College plays its invitationals, showcases, conference tournaments and March on neutral floors (`CollegeGame.IsNeutral`,
+        // which the book keeps as the event's name in `Stage`), so those games are neither home nor away games.
+        bool Neutral(BookGame g) => o.College && g.Stage is not ("Conference" or "Non-conference");
+        var atHome = counted.Where(g => g.Home == t && !Neutral(g)).ToList();
+        var away = counted.Where(g => g.Away == t && !Neutral(g)).ToList();
+        var neutral = counted.Where(Neutral).ToList();
+        static string Rec(List<BookGame> gs, bool home) => $"{gs.Count(g => home ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts)}-{gs.Count(g => home ? g.HomePts < g.AwayPts : g.AwayPts < g.HomePts)}";
+        string neutralRec = $"{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) > (g.Home == t ? g.AwayPts : g.HomePts))}-{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) < (g.Home == t ? g.AwayPts : g.HomePts))}";
+        tiles.Add(new("RECORD", BigRecord, StandingLine.Length > 0 ? StandingLine : "no games played yet", StandingFg));
+        tiles.Add(new("HOME", atHome.Count == 0 ? "-" : Rec(atHome, true),
+            (away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}") + (neutral.Count > 0 ? $" · neutral {neutralRec}" : ""),
+            atHome.Count == 0 ? Drawn.Muted : Drawn.Grey,
+            "This season's record at home, away and (where there are any) on a neutral floor. The three add up to the record above."));
+        tiles.Add(new("SEATS", $"{t.ArenaCapacity:N0}", $"support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})", Drawn.Grey,
+            "The arena's capacity and the club's following. The game doesn't count a crowd per night yet, so there is no attendance here."));
+        if (!o.College && t.Money.Ready)
+        {
+            long payroll = t.Roster.Sum(p => p.Contract?.Salary ?? 0);
+            long room = t.Money.WageBudget - payroll;
+            tiles.Add(new("PAYROLL", Budgets.Money(payroll),
+                room >= 0 ? $"{Budgets.Money(room)} under the {(o.BossTitle == "Owner" ? "owner's" : "AD's")} {Budgets.Money(t.Money.WageBudget)}" : $"{Budgets.Money(-room)} over the budget",
+                room >= 0 ? Drawn.Green : Drawn.Red, "Wages signed against the budget the owner allows"));
+        }
+        else if (o.College && s.World.College is { } cw)
+        {
+            var past = cw.PastOf(t);
+            tiles.Add(new("TOURNAMENTS", past.Appearances.ToString(), past.Titles > 0 ? Drawn.Plural(past.Titles, "title") : past.FinalFours > 0 ? Drawn.Plural(past.FinalFours, "Final Four") : "no Final Four yet",
+                past.Titles > 0 ? Drawn.Gold : Drawn.Grey, "The program's tournament appearances in the game's records"));
+        }
+        if (IsYours && s.Employed)
+        {
+            var job = s.Job;
+            var (mood, _) = Board.Mood(job.Confidence, s.MyBoardRecord.Wins * 2 >= s.MyBoardRecord.Games && s.MyBoardRecord.Games > 0);
+            tiles.Add(new(o.College ? "AD APPROVAL" : "BOARD APPROVAL", $"{job.Confidence:0}", $"{o.BossTitle}: {mood.ToLowerInvariant()}",
+                job.Confidence >= 50 ? Drawn.Green : job.Confidence >= 35 ? Drawn.Amber : Drawn.Red, "Your board's confidence, as the Board page draws it"));
+        }
+        else if (rates.FirstOrDefault(r => r.Label == "Margin") is { } margin)
+            tiles.Add(new("MARGIN", margin.Value, $"{margin.Rank} in the league", margin.Fg, "Points scored less points allowed, a game"));
+        if (t.Roster.Count > 0)
+        {
+            double age = t.Roster.Average(p => (double)p.Age(s.Today));
+            int old = t.Roster.Count(p => p.Age(s.Today) >= 33);
+            tiles.Add(new("AVERAGE AGE", age.ToString("0.0"),
+                o.College ? Drawn.Plural(t.Roster.Count, "player") : old > 0 ? $"{Drawn.Plural(old, "player")} 33 or older" : "nobody over 32",
+                !o.College && (age >= 29.5 || old >= 2) ? Drawn.Amber : Drawn.Grey, "The roster's average age today"));
+        }
+        return tiles;
+    }
+
+    /// <summary>COMING UP: the club's next three games, with the night's channel (run 356) and the round where there is one.</summary>
+    private void BuildComing(GameSession s, Team t, List<BookGame> games)
+    {
+        var next = games.Where(g => !g.Played && g.Date >= s.Today).OrderBy(g => g.Date).Take(3).ToList();
+        Coming = next.Select(g =>
+        {
+            var opp = g.Home == t ? g.Away : g.Home;
+            string note;
+            IBrush fg = Drawn.Muted;
+            if (g.Stage.Length > 0 && g.Stage != CompetitionSeason.RegularSeason && g.Stage != "Regular season") { note = g.Stage; fg = Drawn.Amber; }
+            else if (IsYours && s.Employed && s.MyGames().FirstOrDefault(mg => mg.Date == g.Date && mg.Opponent == opp && mg.Home == (g.Home == t)) is { } mg2)
+            {
+                // Only your own schedule can be asked what a FUTURE night looks like: `BroadcastTonight` answers for today.
+                var night = s.BroadcastFor(mg2);
+                note = night.Code; if (night.OnNationalTv) fg = Drawn.Gold;
+            }
+            else note = g.Home == t ? "Home" : "Away";
+            return new ComingRow(g.Date.ToString("ddd d").ToUpperInvariant(), opp, $"{(g.Home == t ? "vs" : "at")} {opp.City}", note, fg);
+        }).ToList();
+        ComingEmpty = Coming.Count == 0 ? "No game drawn yet." : "";
+    }
+
+    /// <summary>
+    /// LEGACY: the rafters, the book, the seasons, the awards and the records. Everything comes from this career's history
+    /// (<see cref="League.History"/>, the competitions' history and, in college, the program's legacy book), so the page says
+    /// which seasons it covers rather than claiming an all-time record (run 361's lesson).
+    /// </summary>
+    private void BuildLegacyDrawn(GameSession s, Team t, TeamOverview o, BookTableRow? mine, List<BookGame> counted)
+    {
+        var cw = s.World.College;
+        var banners = new List<BannerCard>();
+        string Season(int y) => $"{y}-{(y + 1) % 100:00}";
+        if (o.College && cw != null)
+        {
+            var past = cw.PastOf(t);
+            foreach (var y in past.TitleYears.OrderByDescending(x => x))
+                banners.Add(new(Season(y - 1), cw.IsReal ? "NATIONAL CHAMPIONS" : "CHAMPIONS", CompetitionBrand.CollegeEvent(CollegeWorld.Madness, y), true));
+            RaftersNote = $"Banners from the program's record in this game · {Drawn.Plural(past.Appearances, "tournament")}, {Drawn.Plural(past.FinalFours, "Final Four")}";
+            EmptySlot = "A senior's jersey hangs here when his honours, his teams' runs and his totals add up on the night of his last national final.";
+        }
+        else
+        {
+            foreach (var h in s.League.History.OrderByDescending(h => h.Season))
+            {
+                if (h.ChampionTeamId == t.Id) banners.Add(new(Season(h.Season), Hardwood.Core.Names.Brand.TopShort.ToUpperInvariant() + " CHAMPIONS", CompetitionBrand.League(s.League.Name, Hardwood.Core.Names.Brand.TopShort, top: true), true));
+                else if (h.RunnerUpTeamId == t.Id) banners.Add(new(Season(h.Season), Hardwood.Core.Names.Brand.TopShort.ToUpperInvariant() + " FINALS", CompetitionBrand.League(s.League.Name, Hardwood.Core.Names.Brand.TopShort, top: true), false));
+            }
+            foreach (var c in s.World.Competitions)
+                foreach (var h in c.History.OrderByDescending(h => h.Season))
+                {
+                    var brand = c.Profile.Kind == CompetitionKind.Continental ? CompetitionBrand.Continental(c.Profile.Name, c.Profile.Short) : CompetitionBrand.League(c.Profile.Name, c.Profile.Short);
+                    if (h.ChampionId == t.Id) banners.Add(new(Season(h.Season), CompetitionBrand.MarkOf(c.Profile.Name) + " WINNERS", brand, true));
+                    else if (h.RunnerUpId == t.Id) banners.Add(new(Season(h.Season), CompetitionBrand.MarkOf(c.Profile.Name) + " FINAL", brand, false));
+                }
+            RaftersNote = "Banners this career has won or reached · competition logos come from your logo pack";
+            EmptySlot = "A retired number hangs here when a Hall of Famer has played 360 games or more for this club.";
+        }
+        Banners2 = banners.OrderByDescending(b => b.Year).ToList();
+
+        // ---- THE BOOK SO FAR.
+        BookHead = "THE BOOK SO FAR";
+        var book = new List<BookLine>();
+        foreach (var (label, value) in o.Numbers)
+            book.Add(new BookLine(label, value, label switch
+            {
+                "Championships" => value != "0" ? Drawn.Gold : Drawn.Muted,
+                "Win %" => value.StartsWith(".6") || value.StartsWith(".7") || value.StartsWith(".8") || value.StartsWith(".9") || value == "1.000" ? Drawn.Green : Drawn.Ink,
+                _ => Drawn.Ink,
+            }));
+        book.Add(new BookLine(o.College ? "Retired jerseys" : "Retired numbers", o.Retired.Count == 0 ? "None yet" : o.Retired.Count.ToString(), o.Retired.Count == 0 ? Drawn.Muted : Drawn.Gold));
+        Book = book;
+        BookNote = o.College
+            ? "The book covers the seasons the game's records hold for this program."
+            : s.League.Teams.Contains(t)
+                ? "The book starts with this career: seasons played before it aren't in the game's records."
+                : "Outside the top league the game keeps no past seasons' tables, so the record above is this season's.";
+
+        // ---- SEASON BY SEASON.
+        var lines = new List<TeamSeasonLine>();
+        if (o.College && cw != null)
+        {
+            foreach (var a in cw.Awards.OrderByDescending(a => a.Year))
+                if (a.Records.TryGetValue(t.Id, out var r) && r.Length >= 2 && r[0] + r[1] > 0)
+                {
+                    bool title = r.Length >= 3 && r[2] == 7;
+                    lines.Add(new TeamSeasonLine(CollegeAwards.SeasonText(a.Year), $"{r[0]}-{r[1]}", r[0] / (double)Math.Max(1, r[0] + r[1]) * 100,
+                        title ? "NATIONAL CHAMPIONS" : r.Length >= 3 && r[2] >= 1 ? CollegeAwardsText.Reached(r[2]) : r.Length >= 3 && r[2] == 0 ? "the First Four" : "No tournament", title, false));
+                }
+        }
+        else
+        {
+            foreach (var h in s.League.History.OrderByDescending(h => h.Season))
+                foreach (var (tid, w, l) in h.Records.Where(x => x.teamId == t.Id))
+                {
+                    bool title = h.ChampionTeamId == t.Id;
+                    string result = title ? $"{Hardwood.Core.Names.Brand.TopShort} CHAMPIONS" : h.RunnerUpTeamId == t.Id ? "Lost the final" : "";
+                    lines.Add(new TeamSeasonLine($"{h.Season}-{(h.Season + 1) % 100:00}", $"{w}-{l}", w / (double)Math.Max(1, w + l) * 100, result, title, false));
+                }
+        }
+        if (mine is { G: > 0 })
+            lines.Insert(0, new TeamSeasonLine(home0(s, t), $"{mine.W}-{mine.L}", mine.W / (double)Math.Max(1, mine.G) * 100,
+                $"In progress{(StandingLine.Length > 0 ? " · " + StandingLine : "")}", false, true));
+        SeasonLines = lines;
+        SeasonsNote = lines.Count == 0 ? "No season is in the records for this club yet." : "";
+
+        // ---- TEAM AWARDS and CLUB RECORDS.
+        var awards = new List<TeamAwardLine>();
+        foreach (var a in o.Awards)
+            foreach (var (season, winner) in a.Winners)
+            {
+                var who = s.AnyPlayer(t.Roster.FirstOrDefault(p => p.Name == winner)?.Id ?? -1);
+                awards.Add(new TeamAwardLine(a.Name, winner, season, who, winner == s.Coach.Name));
+            }
+        TeamAwards = awards.OrderByDescending(a => a.Year).ToList();
+        AwardsEmpty = awards.Count == 0 ? "No award has come to this club in this career yet." : "";
+        var records = new List<OverviewLine>();
+        if (o.College && LegacyTables.Count > 0)
+            foreach (var tb in LegacyTables.Take(3))
+                if (tb.Rows.Count > 0) records.Add(new OverviewLine(tb.Title, $"{tb.Rows[0].Value} · {tb.Rows[0].Name}"));
+        if (!o.College)
+        {
+            var best = s.League.History.SelectMany(h => h.Records.Where(x => x.teamId == t.Id).Select(x => (h.Season, x.wins, x.losses)))
+                .OrderByDescending(x => x.wins).FirstOrDefault();
+            if (best.wins > 0) records.Add(new OverviewLine("Most wins, one season", $"{best.wins} · {best.Season}-{(best.Season + 1) % 100:00}"));
+            var big = counted.Select(g => (g, m: g.Home == t ? g.HomePts!.Value - g.AwayPts!.Value : g.AwayPts!.Value - g.HomePts!.Value)).Where(x => x.m > 0).OrderByDescending(x => x.m).FirstOrDefault();
+            if (big.g != null)
+                records.Add(new OverviewLine("Biggest win, regular season", $"{big.m} · {(big.g.Home == t ? "vs" : "at")} {(big.g.Home == t ? big.g.Away : big.g.Home).Abbreviation}, {big.g.Date:MMM d}"));
+            int streak = 0, run = 0;
+            foreach (var g in counted) { bool w = g.Home == t ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts; run = w ? run + 1 : 0; streak = Math.Max(streak, run); }
+            if (streak > 0) records.Add(new OverviewLine("Longest win streak, regular season", streak.ToString()));
+        }
+        ClubRecords = records;
+        RecordsNote = records.Count == 0
+            ? "Club records start with this career: they fill in as seasons are played."
+            : o.College ? "The program's record book is on the Stats tab in full." : "Season records come from the seasons this career has played.";
+    }
+
+    private static string home0(GameSession s, Team t) => LeagueBook.HomeOf(s, t) is { } b && b.Season.Length > 0 ? b.Season : "This season";
+
+    /// <summary>CLUB IDENTITY: the club's own facts, its colours, its jerseys and its floor. No affiliate row (`danny-no-affiliates-dec5`).</summary>
+    private void BuildClubIdentity(Team t)
+    {
+        ColourSwatches = new List<OverviewLine> { new("Primary", t.PrimaryColor.ToUpperInvariant()), new("Secondary", t.SecondaryColor.ToUpperInvariant()) };
+        var kits = new List<KitCard>();
+        var whens = new[] { "Home games", "Road games", "Alternate nights", "Dark nights" };
+        for (int i = 0; i < CodeJerseys.Count; i++)
+        {
+            int at = i;
+            var j = CodeJerseys[i];
+            kits.Add(new KitCard(j.Label, at < whens.Length ? whens[at] : "", j.Word,
+                j.Body, j.Trim, _kit == at, new RelayCommand(() => { _kit = at; BuildClubIdentity(Team); })));
+        }
+        Kits = kits;
+        CourtNote = kits.Count > 0 ? $"Wearing: {kits[Math.Min(_kit, kits.Count - 1)].Label} · {kits[Math.Min(_kit, kits.Count - 1)].When}" : "";
+    }
+}
