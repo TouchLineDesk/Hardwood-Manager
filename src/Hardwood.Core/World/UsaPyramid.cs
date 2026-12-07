@@ -920,6 +920,9 @@ public static class UsaPyramid
         foreach (var t in nabl.Teams.Where(t => before.ContainsKey(t)))
         {
             Season.Budgets.Rescale(t, 1, nablArena, ScaleOf(before[t]));
+            // Run 358 (review): a drafted graduate (the only deals with a club option) had his clause priced on the tier-2 half of
+            // his wage. An NBA club's pick has none, so it goes when his club goes up.
+            foreach (var p in t.Roster) if (p.Contract is { TeamOption: true } deal) deal.Buyout = 0;
             // Promotion clauses (#357), the mirror of the relegation ones: wages double on reaching the top league (tier-2 deals
             // are a tenth of its scale), so a promoted club's payroll is a top-league one, not a tier-2 one in a big budget.
             if (t.Id != world.ManagedClubId)

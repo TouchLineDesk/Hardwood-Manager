@@ -46,10 +46,11 @@ public class Run358HolidayTests
     [InlineData("China", "2027-02-06", "LUNAR NEW YEAR")]
     [InlineData("China", "2026-02-17", "LUNAR NEW YEAR")]
     [InlineData("Korea", "2026-02-17", "SEOLLAL")]
-    [InlineData("Israel", "2026-12-05", "HANUKKAH")]
-    [InlineData("Israel", "2026-12-12", "HANUKKAH")]
-    [InlineData("Israel", "2026-12-13", null)]
-    [InlineData("Israel", "2025-01-01", "HANUKKAH")]   // began Dec 26, 2024
+    [InlineData("Israel", "2026-12-04", "HANUKKAH")]
+    [InlineData("Israel", "2026-12-11", "HANUKKAH")]
+    [InlineData("Israel", "2026-12-12", null)]
+    [InlineData("Israel", "2025-01-01", "HANUKKAH")]   // the last candle; the first was on Dec 25, 2024
+    [InlineData("Korea", "2060-02-02", "SEOLLAL")]   // past the Korean calendar's table
     [InlineData("Brazil", "2027-02-09", "CARNIVAL")]
     [InlineData("Netherlands", "2025-04-26", "KING'S DAY")]
     [InlineData("Atlantis", "2026-12-25", "CHRISTMAS DAY")]

@@ -81,6 +81,8 @@ public class Run358MoodReloadTests
                 while (s.Phase == SessionPhase.Offseason && s.Offseason?.Phase == at && guard++ < 1000) s.AdvanceOffseason();
             }
             Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+            // A tier-2 club's draft pick has a clause until the club goes up, and none in the NBA.
+            Assert.All(s.League.AllActivePlayers.Where(p => p.Contract is { TeamOption: true }), p => Assert.Equal(0, p.Contract!.Buyout));
             int left = s.World.Players.Count(p => nba.Contains(p.Id) && p.Morale != 60);
             _out.WriteLine($"{left} players left the NBA with a mood of their own");
             Assert.True(left > 20);

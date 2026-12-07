@@ -43,11 +43,11 @@ public static class Holidays
         int d = (19 * (y % 19) + 15) % 30, e = (2 * (y % 4) + 4 * (y % 7) - d + 34) % 7, n = d + e + 114;
         return DateOnly.FromDateTime(new JulianCalendar().ToDateTime(y, n / 31, n % 31 + 1, 0, 0, 0, 0));
     }
-    /// <summary>The first day of the lunar year, or null past the calendar's table (2100 for China's, 2050 for Korea's).</summary>
+    /// <summary>The first day of the lunar year, or null past the calendar's table (about 2100 for China's; Korea's stops about 2050, so the Chinese date, nearly always the same one, carries on).</summary>
     private static Func<int, DateOnly?> Lunar(EastAsianLunisolarCalendar c) => y =>
-        y > c.MaxSupportedDateTime.Year - 1 ? null : DateOnly.FromDateTime(c.ToDateTime(y, 1, 1, 0, 0, 0, 0));
-    /// <summary>The evening-to-evening day's date: 25 Kislev, whose month is the Hebrew year's third.</summary>
-    private static DateOnly? Hanukkah(int y) => y > 2200 ? null : DateOnly.FromDateTime(new HebrewCalendar().ToDateTime(y + 3761, 3, 25, 0, 0, 0, 0));
+        y > c.MaxSupportedDateTime.Year - 1 ? c is ChineseLunisolarCalendar ? null : Lunar(new ChineseLunisolarCalendar())(y) : DateOnly.FromDateTime(c.ToDateTime(y, 1, 1, 0, 0, 0, 0));
+    /// <summary>The evening of the first candle, as games are played at night: the day before 25 Kislev (the Hebrew year's third month).</summary>
+    private static DateOnly? Hanukkah(int y) => y > 2200 ? null : DateOnly.FromDateTime(new HebrewCalendar().ToDateTime(y + 3761, 3, 25, 0, 0, 0, 0)).AddDays(-1);
 
     // ---------------------------------------------------------------- looks
     private static HolidayLook Christmas(string name = "CHRISTMAS DAY", bool marquee = false) =>
@@ -99,11 +99,11 @@ public static class Holidays
         ["Italy"] = With(Western, new(On(1, 6), Kings("EPIPHANY") with { Greeting = "BUONA BEFANA" }), N(4, 25, "LIBERATION DAY", "#00753A", "#E1303B"), N(6, 2, "REPUBLIC DAY", "#00753A", "#E1303B")),
         ["Greece"] = With(Mixed, N(10, 28, "OHI DAY", "#0D5EAF", "#FFFFFF"), N(3, 25, "INDEPENDENCE DAY", "#0D5EAF", "#FFFFFF")),
         ["Israel"] = new[] { new Day(Hanukkah, new("HANUKKAH", "HAPPY HANUKKAH", "#12315F", "#8FB8F0", "#E3EEFF", "#1F4E94", "#0A1A33", "", "candle"), 8) },
-        ["Lithuania"] = With(Western, N(2, 16, "STATEHOOD DAY", "#00663F", "#FDB913"), N(3, 11, "INDEPENDENCE DAY", "#00663F", "#FDB913")),
+        ["Lithuania"] = With(Western, N(2, 16, "RESTORATION DAY", "#00663F", "#FDB913"), N(3, 11, "INDEPENDENCE DAY", "#00663F", "#FDB913")),
         ["Latvia"] = With(Western, N(11, 18, "PROCLAMATION DAY", "#9E1B32", "#FFFFFF")),
         ["Estonia"] = With(Western, N(2, 24, "INDEPENDENCE DAY", "#0059A8", "#FFFFFF")),
         ["Poland"] = With(Western, N(11, 11, "INDEPENDENCE DAY", "#C8143C", "#FFFFFF"), N(5, 3, "CONSTITUTION DAY", "#C8143C", "#FFFFFF")),
-        ["Czechia"] = With(Western, N(10, 28, "STATEHOOD DAY", "#11457E", "#E1303B"), N(11, 17, "FREEDOM DAY", "#11457E", "#E1303B")),
+        ["Czechia"] = With(Western, N(10, 28, "INDEPENDENCE DAY", "#11457E", "#E1303B"), N(11, 17, "FREEDOM DAY", "#11457E", "#E1303B")),
         ["Belgium"] = With(Western, N(7, 21, "NATIONAL DAY", "#1A1A1A", "#FDDA24")),
         // King's Day moves to the Saturday when the 27th is a Sunday.
         ["Netherlands"] = With(Western, new Day(y => new DateOnly(y, 4, 27) is { DayOfWeek: DayOfWeek.Sunday } s ? s.AddDays(-1) : new DateOnly(y, 4, 27), Nation("KING'S DAY", "#B84A00", "#FFFFFF"))),
