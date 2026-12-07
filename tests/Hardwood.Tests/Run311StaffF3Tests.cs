@@ -57,7 +57,6 @@ public class Run311StaffF3Tests
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
-            st.Tab = StaffViewModel.StaffTab; Settle();
             var tabs = window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "StaffTabs");
 
             // No sentence at first sight: the job, the formula sentence, a former player's past, a vacancy's cost, the
@@ -74,8 +73,6 @@ public class Run311StaffF3Tests
                 Assert.True(r.ImpactChip.Contains(" · empty ") || r.ImpactChip == "Growth: league standard", r.ImpactChip);
                     Assert.False(string.IsNullOrEmpty(r.Job));
                 Assert.Contains(r.Impact, r.JobTip);
-                var chip = tabs.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == r.ImpactChip && x.DataContext == r);
-                Assert.True(chip.IsEffectivelyVisible);
             }
             if (st.Ours.FirstOrDefault(r => r.Staff.Role == StaffRole.StrengthCoach) is { } sc)
             {
@@ -85,18 +82,6 @@ public class Run311StaffF3Tests
                 Assert.Equal($"Injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, sc.Staff):0.00}", sc.ImpactChip);
                 Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.JobTip);
             }
-            // A vacancy's cost is the card's tooltip.
-            foreach (var v in st.Vacant)
-            {
-                var card = tabs.GetVisualDescendants().OfType<Border>().First(b => b.DataContext == v && b.Classes.Contains("panel"));
-                Assert.Equal(v.Text, ToolTip.GetTip(card));
-            }
-            Assert.NotEmpty(st.Vacant);
-            // The coach's ratings say what they do in their tooltips; this season's count is one short line.
-            Assert.All(st.CoachChips, c => { Assert.Equal("", c.Sub); Assert.NotEmpty(c.Tip); });
-            Assert.StartsWith("This season: ", st.CoachLine);
-            Assert.Equal(st.CoachNote, ToolTip.GetTip(tabs.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "CoachLine")));
-
             // Picking a man gives one short renewal line; his answer in full is its tooltip.
             var pick = st.Ours[0];
             st.SelectedOurs = pick; Settle();

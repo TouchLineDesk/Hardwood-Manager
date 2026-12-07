@@ -46,6 +46,7 @@ public class Run253PersonalityUiTests
             _out.WriteLine(page.PersonalityText);
             Assert.StartsWith("Personality · ", page.PersonalityText);
 
+            page.Tab = PlayerViewModel.MoodTab;
             Settle(window);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == page.PersonalityText && t.IsEffectivelyVisible);
             foreach (var x in LayoutCheck.Scan(window)) problems.Add($"1480px Player personality | {x}");

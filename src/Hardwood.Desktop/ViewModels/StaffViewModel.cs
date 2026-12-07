@@ -94,11 +94,6 @@ public sealed partial class StaffRow : ObservableObject
     /// <summary>The Staff search table's short role word (the full title is its tooltip), so names keep their room.</summary>
     public string RoleShort => StaffCards.ShortRole(Staff.Role, College);
     public string PastTagTip => HasPast ? $"{Past}. {PastTip}" : "";
-    /// <summary>Your staff: years left, amber in his final year. The market: what he'd ask a season.</summary>
-    public string ContractChip => Pay >= 0 ? $"Asks {Salary} a season" : Staff.ContractYears > 1 ? $"{Staff.ContractYears} yrs left · {Salary}" : $"Final year · {Salary}";
-    public Avalonia.Media.IBrush ContractBrush => Pay < 0 && Staff.ContractYears <= 1 ? StandingRow.PlayInBrush : StaffCards.Neutral;
-    public string ContractTip => Pay >= 0 ? "His salary a season if you hire him (staff pay isn't counted against the cap)"
-        : Staff.ContractYears > 1 ? "Years left on his deal and his salary a season" : "His deal ends this summer: pick him and press Extend, or he leaves";
 }
 
 /// <summary>Run 66: the colours and bars shared by the staff cards.</summary>
@@ -173,13 +168,6 @@ public static class StaffCards
              .ToList();
 }
 
-/// <summary>Run 66: a role with nobody in it, as a card that sends you to the market for one.</summary>
-public sealed record VacantRole(StaffRole Role, string Text, bool College = false)
-{
-    public string Name => Staff.RoleName(Role, College);
-    public Avalonia.Media.IBrush RoleBrush => StaffCards.RoleBrush(Role);
-}
-
 public sealed partial class FocusRow : ObservableObject
 {
     public required Player Player { get; init; }
@@ -207,13 +195,6 @@ public sealed partial class StaffViewModel : PageViewModel
     public string[] RoleFilters => new[] { "All roles" }.Concat(Enum.GetValues<StaffRole>().Select(r => Staff.RoleName(r, Session.CollegeWords))).ToArray();
     public string[] FocusOptions { get; } = { "Balanced", "Shooting", "Playmaking", "Defense", "Mental", "Physical" };
     [ObservableProperty] private string _roleFilter = "All roles";
-    // Run 66 (review #13 rank 5): cards first, the tables one click away; roles as chips with counts.
-    // Staff F2 (run 310): the view picker is Your staff's only; Staff search is always FM's one table.
-    public string[] Views { get; } = { "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable))] private string _view = "Cards";
-    public bool ShowCards => View == "Cards";
-    public bool ShowTable => !ShowCards;
-    public ObservableCollection<VacantRole> Vacant { get; } = new();
     [ObservableProperty] private List<FilterChip> _roleChips = new();
     /// <summary>Staff F2 (run 310): what the table shows when it's empty ("" when it isn't).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEmptyNote))] private string _emptyNote = "";
@@ -227,9 +208,6 @@ public sealed partial class StaffViewModel : PageViewModel
     [ObservableProperty] private StaffRow? _selectedOurs;
     [ObservableProperty] private StaffRow? _selectedMarket;
     [ObservableProperty] private string _status = "";
-    [ObservableProperty] private string _effects = "";
-    /// <summary>Roadmap 1: what your staff do for you, as stat chips (the same numbers the Effects line used to list).</summary>
-    [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _chips = new();
     public Avalonia.Media.Color Accent => ThemeService.AccentFor(Session.HumanTeam);
     [ObservableProperty] private double _intensity;
     // Interviews and delegation (roadmap 12).
@@ -251,13 +229,10 @@ public sealed partial class StaffViewModel : PageViewModel
     public bool ShowSummerDuties => !Session.InCollege;
     partial void OnDelegateSigningsChanged(bool value) { if (_loading) return; Session.Delegated.Signings = value; Session.SaveNow(); FillDelegationNote(); }
     partial void OnDelegateStaffHiringChanged(bool value) { if (_loading) return; Session.Delegated.StaffHiring = value; Session.SaveNow(); FillDelegationNote(); }
-    // Staff part 2: extending your staff, and you as a coach.
+    // Staff part 2: extending your staff.
     [ObservableProperty] private string _renewal = "";
     [ObservableProperty] private string _renewalTip = "";
-    [ObservableProperty] private string _coachLine = "";
     [ObservableProperty] private bool _canExtend;
-    [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _coachChips = new();
-    [ObservableProperty] private string _coachNote = "";
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _developmentChips = new();
     /// <summary>Run 286: outside the NBA and college, what training does and doesn't change here (empty where it all counts).</summary>
     public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. Intensity still changes the injury risk.";
@@ -296,6 +271,7 @@ public sealed partial class StaffViewModel : PageViewModel
         if (_loading) return;
         Session.Delegated.Training = value;
         if (value) { Session.DelegateTrainingNow(); Refresh(); }
+        else FillWeek();   // run 367: the practice days can be clicked again
         Session.SaveNow();
         FillDelegationNote();   // run 286: Responsibilities and the note follow the switch both ways
     }
@@ -313,7 +289,6 @@ public sealed partial class StaffViewModel : PageViewModel
         if (_loading || !Session.Employed) return;   // H52 (run 84)
         Session.HumanTeam.Training.SetIntensity((int)value);   // run 287 (S2): the calendar goes back to the ready week
         IntensityText = Describe((int)value);
-        UpdateEffects();
         foreach (var r in Ours) SetImpact(r);   // review: the cards' numbers move with the slider
         FillWeek();
         Session.SaveNow();
@@ -328,12 +303,11 @@ public sealed partial class StaffViewModel : PageViewModel
         _loading = true;
         var s = Session; var team = s.HumanTeam;
         var keepOurs = SelectedOurs?.Staff;
-        Ours.Clear(); Vacant.Clear();
+        Ours.Clear();
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             var st = team.Staff.FirstOrDefault(x => x.Role == role);
             if (st != null) Ours.Add(WithPast(new StaffRow { Staff = st, Age = st.Age(s.Today), College = s.CollegeWords, Job = JobOf(role, s.CollegeWords, StaffTrainsHere), Impact = ImpactOf(st), ImpactChip = ImpactChipOf(st) }));
-            else Vacant.Add(new VacantRole(role, VacancyText(role), Session.CollegeWords));
         }
         if (keepOurs != null && Ours.FirstOrDefault(r => r.Staff == keepOurs) is { } again) { again.Picked = true; SelectedOurs = again; }
         else if (SelectedOurs != null) SelectedOurs = null;   // he was released or left: nothing picked, no stale renewal line
@@ -369,20 +343,9 @@ public sealed partial class StaffViewModel : PageViewModel
         };
         DelegateTraining = s.Delegated.Training; DelegateRecruiting = s.Delegated.Recruiting; DelegateTactics = team.Tactic.Auto; DelegateMedia = s.Delegated.Media;
         DelegateSignings = s.Delegated.Signings; DelegateStaffHiring = s.Delegated.StaffHiring;
-        var c = s.Coach;
-        CoachChips = Enum.GetValues<Hardwood.Core.Jobs.CoachAttr>()
-            // Run 311: what each rating does is the chip's tooltip, not a line under it.
-            .Select(a => new Hardwood.Desktop.Controls.Chip(Hardwood.Core.Jobs.Coach.Label(a), c[a].ToString(), "", c[a] >= 14 ? "good" : c[a] <= 7 ? "warn" : "", Hardwood.Core.Jobs.Coach.Describe(a))).ToList();
-        CoachNote = $"This season so far: {c.SeasonAnswers} press and locker-room moments answered yourself, {c.SeasonTalks} one-on-one talks. "
-                    + "A season's work grows your ratings: fronting the press builds Motivation, talks build Man management, a winning season Tactics, planning your own training for young players Development (up to two points a season).";
-        // Staff F3 (run 311): the season's count is one short line; how it grows your ratings is its tooltip.
-        CoachLine = $"This season: {c.SeasonAnswers} answered yourself · {c.SeasonTalks} talks";
-        // Run 311: an expiring deal is told by its amber "Final year" chip (its tooltip says pick him and Extend), not a sentence.
         FillDelegationNote();
         Intensity = team.Training.Intensity;
         IntensityText = Describe(team.Training.Intensity);
-        UpdateEffects();
-        FillOverview();
         FillWeek();
         OnPropertyChanged(nameof(TrainingNote)); OnPropertyChanged(nameof(HasTrainingNote)); OnPropertyChanged(nameof(IntensityHelp)); OnPropertyChanged(nameof(FocusHelp));
         OnPropertyChanged(nameof(TrainingNotePill)); OnPropertyChanged(nameof(IntensityTip)); OnPropertyChanged(nameof(FocusHelpLines));
@@ -485,13 +448,15 @@ public sealed partial class StaffViewModel : PageViewModel
                 $"{key} {him.KeyAttribute} against {yours.Name}'s {yours.KeyAttribute}");
     }
 
-    private static string VacancyText(StaffRole r) => r switch
+    private string VacancyText(StaffRole r) => r switch
     {
-        StaffRole.AssistantCoach => "Nobody helps with tactics or the training ground.",
-        StaffRole.DevelopmentCoach => "Young players grow slower without him.",
-        StaffRole.StrengthCoach => "Injury risk is higher without him.",
-        StaffRole.Physio => "Injuries last longer without him.",
-        _ => "You see less of other players' ratings.",
+        StaffRole.AssistantCoach when !StaffTrainsHere => "Nobody to hand your game plans or the press to",
+        StaffRole.DevelopmentCoach when !StaffTrainsHere => "Players grow at the league's standard rate either way",
+        StaffRole.AssistantCoach => "Nobody helps with tactics or the training ground",
+        StaffRole.DevelopmentCoach => "Young players grow slower without him",
+        StaffRole.StrengthCoach => "Injury risk is higher without him",
+        StaffRole.Physio => "Injuries last longer without him",
+        _ => "You see less of other players' ratings",
     };
 
     /// <summary>Run 66: pressing a card picks him (your staff or the market).</summary>
@@ -500,24 +465,6 @@ public sealed partial class StaffViewModel : PageViewModel
 
     /// <summary>K14 (run 133): a college program has no cap; the athletic department pays its staff.</summary>
     private string PayrollNote => Session.InCollege ? "paid by the athletic department" : "not counted against the cap";
-
-    private void UpdateEffects()
-    {
-        var t = Session.HumanTeam;
-        var missing = Enum.GetValues<StaffRole>().Where(r => t.Staff.All(s => s.Role != r)).Select(r => Staff.RoleName(r, Session.CollegeWords)).ToList();
-        Effects = $"Training quality {StaffEffects.TrainingQuality(t):0.0}/20 · injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · recovery time ×{StaffEffects.RecoveryFactor(t):0.00} · scouting knowledge {StaffEffects.ScoutingKnowledge(t) * 100:F0}% · staff payroll ${t.Staff.Sum(s => s.Salary) / 1e6:F2}M ({PayrollNote})"
-                  + (missing.Count > 0 ? $"\nVacant: {string.Join(", ", missing)} — empty roles hurt." : "");
-        double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t), rec = StaffEffects.RecoveryFactor(t), sc = StaffEffects.ScoutingKnowledge(t);
-        Chips = new List<Hardwood.Desktop.Controls.Chip>
-        {
-            new("Training", $"{tq:0.0}", StaffTrainsHere ? "quality out of 20" : "out of 20; not used for growth here", tq >= 14 ? "good" : tq < 9 ? "warn" : ""),
-            new("Injury risk", $"×{inj:0.00}", inj <= 1 ? "below normal" : "above normal", inj <= 0.95 ? "good" : inj > 1.05 ? "bad" : ""),
-            new("Recovery", $"×{rec:0.00}", rec <= 1 ? "faster than normal" : "slower than normal", rec <= 0.95 ? "good" : rec > 1.05 ? "bad" : ""),
-            new(Session.InCollege ? "Recruit scouting" : "Scouting", $"{sc * 100:F0}%", Session.InCollege ? "of recruits' and rivals' ratings known" : "of other players' ratings known", sc >= 0.8 ? "good" : sc < 0.5 ? "warn" : ""),
-            new(Session.InCollege ? "Staff salaries" : "Staff payroll", PlayerViewModel.Money(t.Staff.Sum(s => s.Salary)), PayrollNote, "team"),
-            new("Vacant roles", missing.Count.ToString(), missing.Count == 0 ? "every role filled" : string.Join(", ", missing), missing.Count > 0 ? "bad" : "good"),
-        };
-    }
 
     public void FocusChanged(FocusRow row)
     {
@@ -564,11 +511,11 @@ public sealed partial class StaffViewModel : PageViewModel
 
     partial void OnSelectedOursChanged(StaffRow? value)
     {
+        FillPick();
         CanExtend = false;
         if (value == null) { Renewal = ""; return; }
         var a = Session.StaffRenewal(value.Staff);
         CanExtend = a.Willing;
-        if (_loading) return;   // Refresh re-picking the same man keeps the page's line as it was
         (Renewal, RenewalTip) = RenewalLine(value.Staff, a);
         CanExtend = a.Willing;
     }
@@ -576,6 +523,7 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Staff F3 (run 311): the picked man's renewal as one short line; his answer in full is its tooltip.</summary>
     public static (string Line, string Tip) RenewalLine(Staff st, Hardwood.Core.Season.StaffAnswer a) =>
         (a.Willing ? $"{st.Name} · {a.Years} more yr{(a.Years == 1 ? "" : "s")} at ${a.Wage / 1e6:F2}M › Extend"
+            : a.NoEnd ? $"{st.Name} · no end date"
             : st.ContractYears > 1 ? $"{st.Name} · {st.ContractYears} yrs left"
             : $"{st.Name} · won't extend", a.Text);
 

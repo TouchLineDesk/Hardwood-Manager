@@ -63,6 +63,7 @@ public class Run202PlayerStoriesUiTests
             Assert.Equal("2026-27 · The hometown hero", lines[1]);
             Assert.Equal("2026-27 · The senior's breakout", lines[2]);
 
+            page.Tab = PlayerViewModel.CareerTab;
             Settle(window);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == page.Story && t.IsEffectivelyVisible);
             foreach (var x in LayoutCheck.Scan(window)) problems.Add($"1480px Player story | {x}");

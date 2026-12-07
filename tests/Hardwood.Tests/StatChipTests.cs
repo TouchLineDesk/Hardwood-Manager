@@ -62,12 +62,13 @@ public class StatChipTests
             var p = team.Roster.Where(x => x.Contract != null).OrderByDescending(x => x.Contract!.Salary).First();
             var pv = new PlayerViewModel(vm, p);
             Chip C(IEnumerable<Chip> chips, string label) => chips.Single(c => c.Label == label);
-            Assert.Equal(PlayerViewModel.Money(p.Contract!.Salary), C(pv.Chips, "Salary").Value);
-            Assert.Equal(p.Age(s.Today).ToString(), C(pv.Chips, "Age").Value);
+            PlayerTile T(IEnumerable<PlayerTile> tiles, string key) => tiles.Single(t => t.Key == key);
+            Assert.Equal(PlayerViewModel.Money(p.Contract!.Salary), T(pv.Tiles, "CONTRACT").Value);
+            Assert.Equal(p.Age(s.Today).ToString(), T(pv.Tiles, "AGE").Value);
             bool hurt = p.Injury is { } inj && inj.IsOut(s.Today);
-            Assert.Equal(hurt ? "bad" : "good", C(pv.Chips, "Status").Tone);
-            if (s.Stats.TryGetValue(p.Id, out var st) && st.Games > 0) Assert.Equal(st.Ppg.ToString("0.0"), C(pv.Chips, "Points").Value);
-            Assert.Equal(Hardwood.Core.People.PeopleEngine.Mood(p.Morale), C(pv.Chips, "Mood").Value);
+            Assert.Equal(hurt, T(pv.Tiles, "FITNESS").Value != "Healthy");
+            if (s.Stats.TryGetValue(p.Id, out var st) && st.Games > 0) Assert.Equal(st.Ppg.ToString("0.0"), T(pv.SeasonTiles, "POINTS").Value);
+            Assert.Equal(Hardwood.Core.People.PeopleEngine.Mood(p.Morale), T(pv.Tiles, "MOOD").Value);
 
             // Team page: payroll is the sum of contracts, and the record matches the table.
             var tv = new TeamViewModel(vm, team);
@@ -139,8 +140,8 @@ public class StatChipTests
             vm.Navigate("Staff & Training");
             var stv = (StaffViewModel)vm.CurrentPage!;
             int vacant = Enum.GetValues<Hardwood.Core.Model.StaffRole>().Count(r => team.Staff.All(x => x.Role != r));
-            Assert.Equal(vacant.ToString(), C(stv.Chips, "Vacant roles").Value);
-            Assert.Equal(PlayerViewModel.Money(team.Staff.Sum(x => x.Salary)), C(stv.Chips, "Staff payroll").Value);
+            Assert.Equal(vacant, stv.Lines.Count(l => l.Vacant));
+            Assert.Contains(PlayerViewModel.Money(team.Staff.Sum(x => x.Salary)), stv.WagesLine);
 
             // Home: each Latest item carries its inbox category as a badge.
             vm.Navigate("Home");

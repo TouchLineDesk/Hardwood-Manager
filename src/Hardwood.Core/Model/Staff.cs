@@ -204,6 +204,13 @@ public static class StaffEffects
                * Math.Clamp(1 - 0.06 * t.Money.Facilities.Medical.Edge, 0.76, 1.24); // the medical centre (item M, #281)
     }
 
+    /// <summary>Run 367: one strength coach's own part of <see cref="InjuryRiskFactor"/> (his Fitness and style), so the Staff page
+    /// can compare men rather than clubs.</summary>
+    public static double StrengthShare(Staff s) => (1.25 - s.Fitness / 20.0 * 0.5) * (s.Is("Conditioner") ? 0.95 : s.Is("Builder") ? 0.97 : 1);
+
+    /// <summary>Run 367: one physio's own part of <see cref="RecoveryFactor"/> (his Medical and style).</summary>
+    public static double PhysioShare(Staff s) => (1.25 - s.Medical / 20.0 * 0.5) * (s.Is("Healer") ? 0.93 : 1);
+
     /// <summary>How much of the truth the team sees about outsiders: 0.3 (no scout) to 0.95.</summary>
     public static double ScoutingKnowledge(Team t, Staff? without = null)
     {

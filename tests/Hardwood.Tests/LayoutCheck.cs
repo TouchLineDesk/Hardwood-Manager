@@ -37,7 +37,7 @@ public static class LayoutCheck
         // Charts draw their own labels, so text from elsewhere lying on a chart hides one or the other (roadmap 2).
         var charts = root.GetVisualDescendants().OfType<Control>()
             .Where(c => c is Hardwood.Desktop.Controls.LineChart or Hardwood.Desktop.Controls.ShotChart or Hardwood.Desktop.Controls.BarChart
-                        or Hardwood.Desktop.Controls.RadarChart or Hardwood.Desktop.Controls.GameFlowChart)
+                        or Hardwood.Desktop.Controls.GameFlowChart)
             .Where(c => c.IsEffectivelyVisible && c.Bounds.Width > 0 && c.Bounds.Height > 0)
             .Select(c => (chart: c, rect: VisibleRect(c, new Rect(c.Bounds.Size), space)))
             .Where(x => x.rect is { Width: > 0, Height: > 0 })

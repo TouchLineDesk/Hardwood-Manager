@@ -210,7 +210,6 @@ public sealed partial class StaffViewModel
         Intensity = team.Training.Intensity;   // the slider follows the week's load
         _loading = false;
         IntensityText = Describe(team.Training.Intensity);
-        UpdateEffects();
         foreach (var r in Ours) SetImpact(r);
         FillWeek();
         Session.SaveNow();
@@ -294,6 +293,7 @@ public sealed partial class StaffViewModel
             : "A balanced week: players left on Balanced spread their work (at least 40% of the load on one area tilts them).";
         WeekPills = BuildWeekPills(plan, total, hard, cost, tilt);
         OnPropertyChanged(nameof(WeekHelp)); OnPropertyChanged(nameof(WeekHelpLines)); OnPropertyChanged(nameof(FocusHelp)); OnPropertyChanged(nameof(FocusHelpLines));
+        FillDrawn(week, games);   // run 367: the tiles, the table and This week read the same plan
         FillCoaches();   // Staff F4 (run 312): the units' workloads follow the week
     }
 

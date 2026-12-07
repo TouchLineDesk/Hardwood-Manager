@@ -11,10 +11,8 @@ using Xunit;
 namespace Hardwood.Tests;
 
 /// <summary>
-/// Run 286 (Danny's Dec 1 note `-staff-training`, slice S1): Staff &amp; Training laid out like FM21's Staff screen. It opens on
-/// an Overview with one panel per department (a headcount, the owner's or AD's line on its size, one marker per person,
-/// filled/allowed by role and the department's quality against the league's best and average), and every staff member's
-/// card says what he does and what his ratings change, read from the formulas the game plays with.
+/// Run 286 (Danny's Dec 1 note `-staff-training`, slice S1): what each staff member does and changes, read from the formulas the
+/// game plays with. Run 367 replaced its department panels with one staff table ranked post by post.
 /// </summary>
 [Collection(SharedUiState.Name)]
 public class Run286StaffOverviewTests
@@ -34,29 +32,29 @@ public class Run286StaffOverviewTests
     }
 
     [Fact]
-    public void A_department_is_ranked_by_its_posts_with_an_empty_post_counting_nothing()
+    public void A_post_is_ranked_against_the_clubs_that_have_a_staff()
     {
-        var me = Club(1, (StaffRole.DevelopmentCoach, 15), (StaffRole.StrengthCoach, 12));   // no physio
-        var a = Club(2, (StaffRole.DevelopmentCoach, 10), (StaffRole.StrengthCoach, 10), (StaffRole.Physio, 10));
-        var b = Club(3, (StaffRole.DevelopmentCoach, 18), (StaffRole.StrengthCoach, 16), (StaffRole.Physio, 17));
+        var me = Club(1, (StaffRole.DevelopmentCoach, 15));   // no physio
+        var a = Club(2, (StaffRole.DevelopmentCoach, 10), (StaffRole.Physio, 10));
+        var b = Club(3, (StaffRole.DevelopmentCoach, 18), (StaffRole.Physio, 17));
         var noStaff = new Team { Id = 4, City = "X", Name = "Y", Abbreviation = "XY", Division = "D" };
-        var r = StaffDepartments.Report(me, new[] { me, a, b, noStaff }, StaffDepartment.Performance);
-        Assert.Equal(9.0, r.Quality, 3);                       // (15 + 12 + 0) / 3
-        Assert.Equal((2, 3), (r.Filled, r.Allowed));
-        Assert.Null(r.Posts.Single(p => p.Role == StaffRole.Physio).Holder);
-        Assert.Equal(17.0, r.LeagueBest!.Value, 3);
-        Assert.Equal(b.FullName, r.BestClub);
-        Assert.Equal((3, 3), (r.Rank, r.Of));                   // the club with no staff isn't rated
-        Assert.Equal((9 + 10 + 17) / 3.0, r.LeagueAverage!.Value, 3);
+        Assert.Equal((43 / 3.0, 2, 3), StaffRanks.Post(me, new[] { me, a, b, noStaff }, StaffRole.DevelopmentCoach)!.Value);
+        Assert.Equal((9.0, 3, 3), StaffRanks.Post(me, new[] { me, a, b, noStaff }, StaffRole.Physio)!.Value);   // the empty post reads 0
+        Assert.Null(StaffRanks.Post(me, new[] { me, noStaff }, StaffRole.Physio));   // too few to compare with
+        // Level clubs share a place; a low number can be the good end.
+        Assert.Equal(1, StaffRanks.RankOf(me, new[] { me, a, b }, t => t == b ? 2 : 1, high: false)!.Value.Rank);
+    }
 
-        // Fewer than three rated clubs: no chart rather than a made-up one.
-        var lone = StaffDepartments.Report(me, new[] { me, noStaff }, StaffDepartment.Coaching);
-        Assert.Null(lone.LeagueBest);
-        Assert.Equal(0, lone.Quality);
-
-        // Every role sits in exactly one department.
-        Assert.Equal(Enum.GetValues<StaffRole>().OrderBy(x => x), Enum.GetValues<StaffDepartment>().SelectMany(StaffDepartments.RolesOf).OrderBy(x => x));
-        Assert.Equal("Recruiting", StaffDepartments.Name(StaffDepartment.Scouting, college: true));
+    [Fact]
+    public void A_mans_own_share_is_his_part_of_the_formula()
+    {
+        var t = Club(1, (StaffRole.StrengthCoach, 15), (StaffRole.Physio, 8));
+        var sc = t.Staff[0]; var ph = t.Staff[1];
+        // Without him the club works at the unstaffed 7, so the ratio leaves his own factor (the styles that help the other post aside).
+        double other = StaffEffects.InjuryRiskFactor(t, sc) / (1.25 - 7 / 40.0);
+        Assert.Equal(StaffEffects.StrengthShare(sc), StaffEffects.InjuryRiskFactor(t) / other, 9);
+        double rest = StaffEffects.RecoveryFactor(t, ph) / (1.25 - 7 / 40.0);
+        Assert.Equal(StaffEffects.PhysioShare(ph), StaffEffects.RecoveryFactor(t) / rest, 9);
     }
 
     [Fact]
@@ -98,38 +96,10 @@ public class Run286StaffOverviewTests
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
             Assert.Equal(StaffViewModel.OverviewTab, st.Tab);
-            Assert.Equal(new[] { "Overview", "Your staff", "Staff search", "Responsibilities", "Training" }, st.Tabs);
-            var panels = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "DepartmentPanels");
-            Assert.True(panels.IsEffectivelyVisible);
-
-            // Three departments: coaching (you first, then the assistant), development & medical (the empty physio), scouting.
-            Assert.Equal(new[] { "Coaching", "Player development & medical", "Scouting" }, st.Departments.Select(d => d.Name));
-            var coaching = st.Departments[0];
-            Assert.Contains("(you)", coaching.People[0].Tip);
-            Assert.Equal("Head coach (you)", coaching.Posts[0].Role);
-            Assert.Equal("2 staff", coaching.Headcount);
-            var perf = st.Departments[1];
-            Assert.False(perf.BossHappy);
-            Assert.Contains("1 is empty", perf.BossLine);
-            Assert.Contains(s.HumanTeam.Owner.Name, perf.BossLine);
-            Assert.Equal(3, perf.People.Count);
-            Assert.Single(perf.People, p => p.Vacant);
-            Assert.Equal("0/1", perf.Posts.Single(p => p.Role == "Physio").Count);
-            Assert.True(perf.Posts.Single(p => p.Role == "Physio").Short);
-            Assert.True(st.Departments[2].BossHappy);
-            // The NBA's clubs all have staff, so each department is charted against the league (run 301: FM's Team
-            // Comparison, one bar per post's key rating with the league's highest and lowest as ticks).
-            Assert.Equal(new[] { "Coa", "Dev|Fit|Med", "Sco" }, st.Departments.Select(d => string.Join("|", d.Bars.Select(b => b.Label))));
-            Assert.All(st.Departments.SelectMany(d => d.Bars), b => Assert.True(b.High >= b.Value && b.Value >= b.Low && b.Low >= 0));
-            Assert.Contains("clubs", perf.CompareNote);
-            // The physio's empty post reads 0 and is the league's lowest.
+            Assert.Equal(new[] { "Overview", "Staff search", "Training plan", "Responsibilities" }, st.Tabs);
             var t = s.HumanTeam;
-            Assert.Equal(t.Staff.First(x => x.Role == StaffRole.DevelopmentCoach).Development, perf.Bars[0].Value);
-            Assert.Equal(0, perf.Bars[2].Value);
-            Assert.Equal(0, perf.Bars[2].Low);
 
             // Your staff: each card says what he does and what his rating changes, from the game's own formulas.
-            st.Tab = StaffViewModel.StaffTab; Settle();
             Assert.All(st.Ours, r => { Assert.True(r.HasJob); Assert.False(string.IsNullOrEmpty(r.Impact)); });
             var dev = st.Ours.Single(r => r.Staff.Role == StaffRole.DevelopmentCoach);
             Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him, {StaffEffects.TrainingQuality(t, dev.Staff):0.0} with the post empty", dev.Impact);
@@ -139,11 +109,6 @@ public class Run286StaffOverviewTests
             st.Intensity = t.Training.Intensity >= 50 ? 10 : 90; Settle();
             Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him", dev.Impact);
             Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
-            // Run 311 (Staff F3): his job and the sentence are the tooltip of one chip with the numbers.
-            var jobChip = window.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == dev.ImpactChip && x.DataContext == dev);
-            Assert.True(jobChip.IsEffectivelyVisible);
-            Assert.Contains(dev.Job, dev.JobTip);
-
             // Responsibilities follow the switches.
             st.Tab = StaffViewModel.DutiesTab; Settle();
             Assert.Equal("You", st.Duties[0].Who);
@@ -163,7 +128,7 @@ public class Run286StaffOverviewTests
                 foreach (var (w, h, tag) in new[] { (1480, 900, "1480"), (1280, 800, "1280") })
                 {
                     window.Width = w; window.Height = h;
-                    foreach (var (tab, name) in new[] { (StaffViewModel.OverviewTab, "overview"), (StaffViewModel.StaffTab, "yours"), (StaffViewModel.DutiesTab, "duties") })
+                    foreach (var (tab, name) in new[] { (StaffViewModel.OverviewTab, "overview"), (StaffViewModel.DutiesTab, "duties") })
                     {
                         st.Tab = tab; Settle(); window.CaptureRenderedFrame(); Settle();
                         using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run286-staff-{name}-{tag}.png"));
@@ -181,14 +146,8 @@ public class Run286StaffOverviewTests
     }
 
     [Fact]
-    public void A_college_staff_reads_in_college_words_and_has_no_made_up_league_chart()
+    public void A_college_staff_reads_in_college_words()
     {
-        var s = Run282RecruitOutlookTests.Miami();
-        var league = s.ContextOf(s.HumanTeam).Teams;
-        var r = StaffDepartments.Report(s.HumanTeam, league, StaffDepartment.Scouting);
-        // Other programs have no staff model, so there's nothing honest to rank against.
-        if (league.Count(t => t.Staff.Count > 0) < 3) Assert.Null(r.LeagueBest);
-        Assert.Equal("Recruiting", StaffDepartments.Name(StaffDepartment.Scouting, s.CollegeWords));
         Assert.Contains("recruits", StaffViewModel.JobOf(StaffRole.Scout, college: true));
         Assert.Contains("athletic trainer", StaffViewModel.JobOf(StaffRole.Physio, college: true));
     }

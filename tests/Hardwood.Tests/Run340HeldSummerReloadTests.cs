@@ -57,6 +57,9 @@ public class Run340HeldSummerReloadTests
             Assert.True(back.InSummerTournament);
             _out.WriteLine($"Wins: {winsBefore} in memory, {back.Standings.All().Sum(r => r.Wins)} after the reload");
             Assert.Equal(before, Table(back));
+            // Run 367: your staff's deals read the same year before and after the reload.
+            Assert.Equal(s.HumanTeam.Staff.Select(x => (x.Id, s.StaffDealEnds(x))), back.HumanTeam.Staff.Select(x => (x.Id, back.StaffDealEnds(x))));
+            Assert.All(s.HumanTeam.Staff, x => Assert.Equal(s.InNabl ? s.League.Season + x.ContractYears : null, s.StaffDealEnds(x)));
             Assert.Equal(s.Results.Count, winsBefore); // every result is in the table once
             foreach (var t in s.League.Teams)
                 Assert.Equal(s.Standings.Has(t), back.Standings.Has(t)); // the promoted clubs have no row, as in memory

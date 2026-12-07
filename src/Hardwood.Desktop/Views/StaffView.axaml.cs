@@ -12,6 +12,10 @@ public partial class StaffView : UserControl
         // Review (run 310): where the table is narrow (1280 at 130% with the sidebar), Age and Style step aside so the
         // ratings, "vs yours" and the ask stay in view without a sideways scroll.
         StaffMarketGrid.SizeChanged += (_, e) => Narrow(e.NewSize.Width);
+        // Run 367: folded rows need no column heads.
+        StaffTable.SizeChanged += (_, e) => StaffHeads.IsVisible = e.NewSize.Width - 26 >= Hardwood.Desktop.Controls.StaffColumns.NarrowBelow;
+        // Run 367: the profile panel opens under the table, so bring it into view.
+        StaffPick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && StaffPick.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(() => StaffPick.BringIntoView()); };
     }
 
     /// <summary>Run 310: the width below which Staff search drops its Age and Style columns.</summary>
@@ -24,12 +28,6 @@ public partial class StaffView : UserControl
             if (c.Header is "Age" or "Style") c.IsVisible = !narrow;
     }
 
-    /// <summary>Run 66: a card on Your staff picks him (for Extend or Release).</summary>
-    private void OnOursClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is StaffViewModel vm && sender is Button { DataContext: StaffRow row }) vm.PickOurs(row);
-    }
-
     /// <summary>Staff F2 (run 310): the star in a Staff search row adds him to the shortlist or takes him off.</summary>
     private void OnStarClick(object? sender, RoutedEventArgs e)
     {
@@ -40,11 +38,5 @@ public partial class StaffView : UserControl
     private void OnRoleClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is StaffViewModel vm && sender is Button { Tag: string role }) vm.SetRole(role);
-    }
-
-    /// <summary>Run 66: a vacant role's "Find one" shows the market for that role.</summary>
-    private void OnFindClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is StaffViewModel vm && sender is Button { DataContext: VacantRole v }) vm.FindFor(v.Role);
     }
 }

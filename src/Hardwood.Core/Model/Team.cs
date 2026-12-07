@@ -249,6 +249,9 @@ public sealed class League
     public People.SecondCareerBook SecondCareers { get; set; } = new();
     /// <summary>W5 (run 246): your club's rivalries and how hot they are. Saved as optional meta <c>rivalry_heat</c>.</summary>
     public Season.RivalryBook RivalryHeat { get; set; } = new();
+    /// <summary>Run 367: each finished season's ability (season → player id → ability), read before the summer changes it: the
+    /// NBA's players and your own. The Player page's "Ability by season". Saved as optional meta <c>ability_log</c>.</summary>
+    public Dictionary<int, Dictionary<int, int>> AbilityLog { get; set; } = new();
     /// <summary>Staff F2 (run 310): the staff you starred on Staff search, by staff id. Saved as optional meta
     /// <c>staff_shortlist</c>; older saves have none. Ids of men hired since stay until hired by you (then removed).</summary>
     public List<int> StaffShortlist { get; set; } = new();

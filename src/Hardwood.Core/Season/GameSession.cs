@@ -1482,6 +1482,7 @@ public sealed partial class GameSession
     // ------------------------------------------------------------------------------------------
     private void BeginOffseason()
     {
+        LogAbility();   // run 367: before the summer's development
         FoldRivalries(); // W5 (run 246): the finished season heats your rivalries (no random draw)
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
         var collegeBefore = Employed && InCollege ? HumanTeam.Roster.ToList() : null;
