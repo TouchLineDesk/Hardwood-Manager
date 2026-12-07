@@ -68,7 +68,7 @@ public class Run132PayoffUiTests
             var mine = s.HumanTeam.Roster[0];
             vm.ShowPlayer(mine); Settle();
             var page = (PlayerViewModel)vm.CurrentPage!;
-            Assert.Equal(mine.PotentialAbility.ToString(), page.Chips.First(c => c.Label == "Potential").Value);
+            Assert.Equal(mine.PotentialAbility.ToString(), (page.Tiles.First(t => t.Key == "ABILITY").Mark * 2).ToString("0"));
             Assert.Null(page.CardFooter); // run 275: the card's PA badge carries the number
             Assert.True(Hardwood.Desktop.Controls.PlayerCard.Numbers(mine, page.Knowledge).Pa.Exact);
             // A pro keeps his exact number (#119).

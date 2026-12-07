@@ -4,92 +4,178 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.PlayerView"
              x:DataType="vm:PlayerViewModel">
-  <ScrollViewer>
-    <StackPanel Spacing="10">
-      <!-- Broadcast header: team-colour glow, logo, name, position and club. -->
-      <Border CornerRadius="10" ClipToBounds="True" MinHeight="88">
-        <Grid>
-          <c:CourtBackdrop Glow="{Binding Accent}" Intensity="0.8"/>
-          <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,12" VerticalAlignment="Center">
-            <c:TeamLogo Team="{Binding TeamObj}" Width="60" Height="60" VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="{Binding Name}" FontSize="28" FontWeight="Bold" TextWrapping="Wrap"/>
-              <WrapPanel>
-                <TextBlock Text="{Binding Headline}" Classes="accent" FontSize="14" Margin="0,0,10,0"/>
-                <StackPanel x:Name="NationalityMark" Orientation="Horizontal" Spacing="5" Margin="0,0,10,0" VerticalAlignment="Center">
-                  <c:FlagMark Nation="{Binding Nationality}" VerticalAlignment="Center"/>
-                  <TextBlock Text="{Binding Nationality}" FontSize="12" VerticalAlignment="Center"/>
-                </StackPanel>
-                <c:TeamLink Team="{Binding Club}" IsVisible="{Binding Club, Converter={x:Static ObjectConverters.IsNotNull}}" Text="Open team page" ShowRank="False" FontSize="12" VerticalAlignment="Center"/>
-              </WrapPanel>
-              <TextBlock Text="{Binding TierLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-            </StackPanel>
-            <Button Grid.Column="2" Content="Back" Command="{Binding BackCommand}" VerticalAlignment="Top"/>
-          </Grid>
-        </Grid>
+  <!-- Run 367 (`danny-staff-player-mockup-approved-dec5`): the player, as drawn. Every number is the game's. -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="Tile" x:DataType="vm:PlayerTile">
+      <Border Classes="recruitCard" Padding="11,9" Margin="0,0,10,10" ToolTip.Tip="{Binding Tip}">
+        <StackPanel Spacing="3">
+          <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
+          <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+          <c:GoalBar Height="12" Fill="{Binding Fill}" Mark="{Binding Mark}" Bar="{Binding ValueFg}" IsVisible="{Binding HasBar}"/>
+          <TextBlock Text="{Binding Note}" Foreground="{Binding NoteFg}" FontSize="11" TextWrapping="Wrap"/>
+        </StackPanel>
       </Border>
-      <Grid ColumnDefinitions="Auto,*">
-        <c:PlayerCard Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="236" Height="344" Margin="0,0,16,0" VerticalAlignment="Top"/>
-        <StackPanel Grid.Column="1" Spacing="6">
-          <c:StatStrip ItemsSource="{Binding Chips}" Accent="{Binding Accent}"/>
-          <TextBlock Text="{Binding Honours}" Classes="accent" TextWrapping="Wrap" IsVisible="{Binding Honours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock Text="{Binding Story}" TextWrapping="Wrap" MaxLines="5" FontSize="12" IsVisible="{Binding Story, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock Text="{Binding PersonalityText}" TextWrapping="Wrap" MaxLines="3" FontSize="12" IsVisible="{Binding PersonalityText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <TextBlock Text="{Binding Tendencies}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"/>
-          <Button Content="Talk to him" Command="{Binding TalkToHimCommand}" IsVisible="{Binding CanTalk}" HorizontalAlignment="Left" Margin="0,4,0,0"/>
-          <c:RadarChart Values="{Binding RadarValues}" Labels="{Binding RadarLabels}" Accent="{Binding Accent}" Height="250" Width="440" HorizontalAlignment="Left"/>
+    </DataTemplate>
+    <DataTemplate x:Key="Bar" x:DataType="vm:PlayerBar">
+      <Grid ColumnDefinitions="98,*,36" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+        <TextBlock Text="{Binding Label}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center"/>
+        <c:GoalBar Grid.Column="1" Height="10" Fill="{Binding Fill}" Mark="-1" Bar="{Binding Bar}" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="14" Margin="0,0,12,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button Content="‹ Back" Command="{Binding BackCommand}" VerticalAlignment="Top" Margin="0,2,14,0"/>
+        <WrapPanel Grid.Column="1" x:Name="PlayerHead" VerticalAlignment="Center">
+          <TextBlock x:Name="PlayerName" Text="{Binding Name}" FontSize="26" FontWeight="ExtraBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
+          <TextBlock Text="{Binding Headline}" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <StackPanel x:Name="NationalityMark" Orientation="Horizontal" Spacing="5" Margin="0,0,10,0" VerticalAlignment="Center">
+            <c:FlagMark Nation="{Binding Nationality}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Nationality}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+          </StackPanel>
+          <c:TeamLink Team="{Binding Club}" IsVisible="{Binding Club, Converter={x:Static ObjectConverters.IsNotNull}}" Text="Team page" ShowRank="False" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <ItemsControl x:Name="PlayerTraits" ItemsSource="{Binding Traits}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String">
+              <Border Background="#2A2150" CornerRadius="12" Padding="10,4" Margin="0,2,6,2"><TextBlock Text="{Binding}" Foreground="#C9B8FF" FontSize="11" FontWeight="Bold"/></Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </WrapPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="10,0,0,0">
+          <Button x:Name="TalkButton" Classes="goldPick" Content="Talk to him" Command="{Binding TalkToHimCommand}" IsEnabled="{Binding CanTalk}" c:Greyed.Reason="{Binding TalkReason}" FontWeight="ExtraBold" Padding="14,8" CornerRadius="6"/>
+          <Button x:Name="ContractButton" Content="{Binding ContractWord}" Command="{Binding ShowContractCommand}" FontWeight="SemiBold" Padding="14,8" CornerRadius="6"/>
         </StackPanel>
       </Grid>
-      <Grid ColumnDefinitions="*,*">
-        <StackPanel Margin="0,0,6,0" IsVisible="{Binding HasShots}">
-          <TextBlock Text="Shot chart (this season)" Classes="h2"/>
-          <Border Classes="panel" Padding="6"><c:ShotChart Attempts="{Binding ZoneAttempts}" Makes="{Binding ZoneMakes}" Height="300"/></Border>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Margin="6,0,0,0" IsVisible="{Binding HasTrend}">
-          <TextBlock Text="Career trend (points, rebounds, assists per game)" Classes="h2"/>
-          <Border Classes="panel" Padding="6"><c:LineChart Series="{Binding Trend}" XLabels="{Binding TrendLabels}" Height="300"/></Border>
-        </StackPanel>
-      </Grid>
-      <ItemsControl ItemsSource="{Binding Groups}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:AttrGroupVm">
-            <Border Classes="panel" Margin="0,0,10,10" Width="250">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Average}" Classes="muted"/>
-                </Grid>
-                <ItemsControl ItemsSource="{Binding Cells}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:AttrCell">
-                      <Grid ColumnDefinitions="*,48" Margin="0,1">
-                        <TextBlock Text="{Binding Name}" FontSize="12.5"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Text}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{Binding Color}"/>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
+
+      <Grid x:Name="PlayerBody" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+        <c:PlayerCard x:Name="Card" Grid.RowSpan="2" Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="220" Height="321" Margin="0,0,16,0" VerticalAlignment="Top" ToolTip.Tip="Click his card to flip it"/>
+          <ItemsControl x:Name="PlayerTiles" Grid.Column="1" ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource Tile}" Margin="0,0,-10,2" VerticalAlignment="Top">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        <StackPanel x:Name="PlayerPanes" Grid.Row="1" Grid.Column="1" Spacing="12">
+          <ItemsControl x:Name="PlayerTabs" Classes="drawnTabs" ItemsSource="{Binding Tabs}" HorizontalAlignment="Left"/>
+
+          <StackPanel x:Name="AttributesPane" Spacing="10" IsVisible="{Binding IsAttributes}">
+            <WrapPanel x:Name="TierLegend">
+              <WrapPanel.Styles>
+                <Style Selector="WrapPanel > TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#C8CDD6"/><Setter Property="Margin" Value="0,0,14,0"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+                <Style Selector="WrapPanel > Border"><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="6,1"/><Setter Property="Margin" Value="0,0,6,0"/></Style>
+                <Style Selector="WrapPanel > Border > TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="ExtraBold"/></Style>
+              </WrapPanel.Styles>
+              <Border Background="#22C55E"><TextBlock Text="17+" Foreground="#0B1A10"/></Border><TextBlock Text="Elite"/>
+              <Border><TextBlock Text="14" Foreground="#F4F6FA"/></Border><TextBlock Text="Good"/>
+              <Border><TextBlock Text="11" Foreground="#8B96A5"/></Border><TextBlock Text="Average"/>
+              <Border Background="#F59E0B"><TextBlock Text="8" Foreground="#1F1400"/></Border><TextBlock Text="Weak"/>
+              <Border Background="#EF4444"><TextBlock Text="5" Foreground="White"/></Border><TextBlock Text="Poor"/>
+              <TextBlock Text="{Binding ScoutNote}" TextWrapping="Wrap"/>
+            </WrapPanel>
+            <ItemsControl x:Name="AttributeGroups" ItemsSource="{Binding Groups}" Margin="0,0,-7,-7">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="145" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CardGroup">
+                <Border Classes="recruitCard" Padding="7,10" Margin="0,0,7,7">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Name}" Foreground="#E2C172" FontSize="11" FontWeight="Bold" LetterSpacing="0.6"/>
+                    <ItemsControl ItemsSource="{Binding Attrs}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CardAttr">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Text="{Binding Label}" Foreground="#C8CDD6" FontSize="11.5" VerticalAlignment="Center"/>
+                          <Border Grid.Column="1" Background="{Binding Fill}" CornerRadius="4" Padding="3,1" MinWidth="26"><TextBlock Text="{Binding Text}" Foreground="{Binding Ink}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/></Border>
+                        </Grid>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel x:Name="SeasonPane" Spacing="12" IsVisible="{Binding IsSeason}">
+            <ItemsControl x:Name="SeasonTiles" ItemsSource="{Binding SeasonTiles}" ItemTemplate="{StaticResource Tile}" Margin="0,0,-10,-10">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <c:SplitPanel Ratio="1" StackBelow="640">
+              <Border Classes="recruitCard" Padding="14"><StackPanel Spacing="6"><TextBlock Text="How he plays" FontSize="14" FontWeight="Bold"/><ItemsControl ItemsSource="{Binding Style}" ItemTemplate="{StaticResource Bar}"/></StackPanel></Border>
+              <Border Classes="recruitCard" Padding="14" IsVisible="{Binding HasShots}"><StackPanel Spacing="6"><TextBlock Text="Shot chart" FontSize="14" FontWeight="Bold"/><c:ShotChart Attempts="{Binding ZoneAttempts}" Makes="{Binding ZoneMakes}" Height="280"/></StackPanel></Border>
+            </c:SplitPanel>
+          </StackPanel>
+
+          <StackPanel x:Name="CareerPane" Spacing="12" IsVisible="{Binding IsCareer}">
+            <TextBlock Text="{Binding Honours}" Foreground="#E2C172" TextWrapping="Wrap" IsVisible="{Binding Honours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding Story}" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding Story, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="His season-by-season lines start with his first NBA season in this career." Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding NoSeasons}"/>
+            <DataGrid x:Name="SeasonGrid" ItemsSource="{Binding Seasons}" MaxHeight="240" IsVisible="{Binding HasSeasons}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Season" Binding="{Binding Season}" Width="96"/>
+                <DataGridTextColumn Header="Team" Binding="{Binding Team}" Width="64"/>
+                <DataGridTextColumn Header="GP" Binding="{Binding GP}" Width="66"/>
+                <DataGridTextColumn Header="MPG" Binding="{Binding MPG}" Width="66"/>
+                <DataGridTextColumn Header="PPG" Binding="{Binding PPG}" Width="66"/>
+                <DataGridTextColumn Header="RPG" Binding="{Binding RPG}" Width="66"/>
+                <DataGridTextColumn Header="APG" Binding="{Binding APG}" Width="66"/>
+                <DataGridTextColumn Header="FG%" Binding="{Binding FG}" Width="66"/>
+                <DataGridTextColumn Header="3P%" Binding="{Binding TP}" Width="66"/>
+                <DataGridTextColumn Header="FT%" Binding="{Binding FT}" Width="66"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <Border Classes="recruitCard" Padding="14" IsVisible="{Binding HasTrend}"><StackPanel Spacing="6"><TextBlock Text="Points, rebounds and assists a game" FontSize="14" FontWeight="Bold"/><c:LineChart Series="{Binding Trend}" XLabels="{Binding TrendLabels}" Height="220"/></StackPanel></Border>
+          </StackPanel>
+
+          <c:SplitPanel x:Name="MoodPane" Ratio="1" StackBelow="640" IsVisible="{Binding IsMood}">
+            <Border Classes="recruitCard" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding ContractWord}" FontSize="14" FontWeight="Bold"/>
+                <ItemsControl x:Name="ContractRows" ItemsSource="{Binding ContractFacts}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CardFact">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,3" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                      <TextBlock Text="{Binding Key}" Classes="drawnHead" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding Ink}" FontWeight="Bold"/>
+                    </Grid>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="PersonalityLine" Text="{Binding PersonalityText}" Foreground="#C8CDD6" TextWrapping="Wrap" FontSize="12" IsVisible="{Binding PersonalityText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="recruitCard" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding MoodHead}" FontSize="14" FontWeight="Bold"/>
+                <TextBlock Text="{Binding MoodNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding MoodNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl x:Name="MoodRows" ItemsSource="{Binding MoodFactors}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FactorRow">
+                    <Grid ColumnDefinitions="40,*" Margin="0,2">
+                      <TextBlock Text="{Binding EffectText}" FontWeight="Bold" Classes.good="{Binding Positive}" Classes.bad="{Binding !Positive}"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Reason}" TextWrapping="Wrap"/>
+                    </Grid>
+                  </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
             </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <TextBlock Text="Season by season" Classes="h2"/>
-      <DataGrid ItemsSource="{Binding Seasons}" Height="200">
-        <DataGrid.Columns>
-          <DataGridTextColumn Header="Season" Binding="{Binding Season}" Width="96"/>
-          <DataGridTextColumn Header="Team" Binding="{Binding Team}" Width="64"/>
-          <DataGridTextColumn Header="GP" Binding="{Binding GP}" Width="66"/>
-          <DataGridTextColumn Header="MPG" Binding="{Binding MPG}" Width="66"/>
-          <DataGridTextColumn Header="PPG" Binding="{Binding PPG}" Width="66"/>
-          <DataGridTextColumn Header="RPG" Binding="{Binding RPG}" Width="66"/>
-          <DataGridTextColumn Header="APG" Binding="{Binding APG}" Width="66"/>
-          <DataGridTextColumn Header="FG%" Binding="{Binding FG}" Width="66"/>
-          <DataGridTextColumn Header="3P%" Binding="{Binding TP}" Width="66"/>
-          <DataGridTextColumn Header="FT%" Binding="{Binding FT}" Width="66"/>
-        </DataGrid.Columns>
-      </DataGrid>
+          </c:SplitPanel>
+
+          <c:SplitPanel Ratio="1" StackBelow="640">
+            <Border x:Name="StrengthsCard" Classes="recruitCard" Padding="14">
+              <StackPanel Spacing="4"><TextBlock Text="Strengths at a glance" FontSize="14" FontWeight="Bold" Margin="0,0,0,2"/><ItemsControl ItemsSource="{Binding Strengths}" ItemTemplate="{StaticResource Bar}"/></StackPanel>
+            </Border>
+            <Border x:Name="AbilityCard" Classes="recruitCard" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Ability by season" FontSize="14" FontWeight="Bold"/>
+                <ItemsControl ItemsSource="{Binding AbilityColumns}" Height="124">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:AbilityColumn">
+                    <StackPanel VerticalAlignment="Bottom" Spacing="4" Margin="4,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                      <TextBlock Text="{Binding Value}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                      <Border Height="{Binding Height}" MaxWidth="80" Background="{Binding Bar}" CornerRadius="4,4,0,0"/>
+                      <TextBlock Text="{Binding Season}" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding AbilityNote}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding AbilityNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              </StackPanel>
+            </Border>
+          </c:SplitPanel>
+        </StackPanel>
+      </Grid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

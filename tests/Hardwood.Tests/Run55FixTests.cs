@@ -112,13 +112,13 @@ public class Run55FixTests
             roster.Selected = roster.Rows.First(); Settle();
             Assert.True(Button("Open full profile").IsEffectivelyEnabled);
 
-            // Staff & Training: Release selected and Interview wait for a pick.
+            // Staff & Training: Release (on a man's own panel since run 367) and Interview wait for a pick.
             vm.Navigate("Staff & Training"); Settle();
             if (vm.CurrentPage is StaffViewModel staff)
             {
                 staff.SelectedOurs = null; staff.SelectedMarket = null;
-                staff.Tab = StaffViewModel.StaffTab; Settle();   // run 286: Your staff and the market are tabs
-                Assert.False(Button("Release selected").IsEffectivelyEnabled);
+                staff.Tab = StaffViewModel.OverviewTab; Settle();
+                Assert.False(staff.HasPick);
                 staff.Tab = StaffViewModel.SearchTab; Settle();
                 Assert.False(Button("Interview").IsEffectivelyEnabled);
             }

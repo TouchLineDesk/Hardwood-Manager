@@ -39,12 +39,6 @@ public class Run66StaffCardTests
         Assert.Equal("-4", StaffViewModel.CompareWith(st, mine).Text);   // H360 (run 312): the number alone; the name is the tip
         Assert.Equal("Level", StaffViewModel.CompareWith(st, st).Text);
         Assert.Equal("Vacancy", StaffViewModel.CompareWith(null, st).Text);
-
-        var ours = new StaffRow { Staff = new Staff { Id = 9, FirstName = "C", LastName = "D", Role = StaffRole.Scout, ContractYears = 1, Salary = 400_000 } };
-        Assert.Equal("Final year · $400K", ours.ContractChip);
-        Assert.Same(StandingRow.PlayInBrush, ours.ContractBrush);
-        var market = new StaffRow { Staff = ours.Staff, Pay = 1_250_000 };
-        Assert.Equal("Asks $1.25M a season", market.ContractChip);
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -70,23 +64,19 @@ public class Run66StaffCardTests
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
             T Named<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-            // Run 286 (S1): the page opens on the Overview; Your staff is the next tab.
+            // Run 367: one table on the Overview; the vacant physio is its own row.
             Assert.Equal(StaffViewModel.OverviewTab, st.Tab);
-            st.Tab = StaffViewModel.StaffTab; Settle();
-            // Cards first: one per staff member, and the vacant physio as its own card.
-            Assert.Equal("Cards", st.View);
-            Assert.True(Named<ItemsControl>("OurCards").IsEffectivelyVisible);
-            Assert.False(Named<DataGrid>("StaffOursGrid").IsEffectivelyVisible);
             Assert.Equal(s.HumanTeam.Staff.Count, st.Ours.Count);
-            Assert.Contains(st.Vacant, v => v.Role == StaffRole.Physio);
-            Assert.Equal(5, st.Ours.Count + st.Vacant.Count);
+            Assert.Equal(6, st.Lines.Count);
+            Assert.Equal("Physio", Assert.Single(st.Lines, l => l.Vacant).Role);
             Assert.All(st.Ours, r => { Assert.Equal(5, r.Bars.Count); Assert.True(r.Bars[0].IsKey); Assert.Equal(r.Key, r.Bars[0].Value); Assert.False(r.HasCompare); });
 
-            // Pressing a card picks him; Release lights up and his renewal answer shows.
-            var card = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("staffCard") && b.DataContext == st.Ours[0]);
-            card.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+            // Pressing his name opens his panel with his renewal answer.
+            Assert.False(Named<Border>("StaffPick").IsVisible);
+            st.Lines.Single(l => l.Name == st.Ours[0].Name).Open!.Execute(null); Settle();
             Assert.Same(st.Ours[0], st.SelectedOurs);
             Assert.True(st.Ours[0].Picked);
+            Assert.True(Named<Border>("StaffPick").IsEffectivelyVisible);
             Assert.False(string.IsNullOrEmpty(st.Renewal));
             st.PickOurs(st.Ours[1]);
             Assert.False(st.Ours[0].Picked); Assert.True(st.Ours[1].Picked);
@@ -106,9 +96,11 @@ public class Run66StaffCardTests
             Assert.Equal(all, st.RoleChips.Skip(1).Sum(c => int.Parse(c.Record.Replace(",", ""))));
             Assert.All(st.Market, r => Assert.True(r.HasCompare));
 
-            // "Find one" on the vacant card shows physios, each one filling the vacancy.
-            var find = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is VacantRole { Role: StaffRole.Physio } && (b.Content as string)?.StartsWith("Find") == true);
-            find.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
+            // "Find one" on the vacant row shows physios, each one filling the vacancy.
+            Assert.False(Named<Border>("StaffPick").IsVisible);
+            var line = st.Lines.Single(l => l.Role == "Physio");
+            Assert.Equal("Find one", line.Button);
+            line.Go!.Execute(null); Settle();
             Assert.Equal("Physio", st.RoleFilter);
             Assert.Equal(StaffViewModel.SearchTab, st.Tab);
             Assert.True(st.RoleChips.Single(c => c.Name == "Physio").Selected);
@@ -139,24 +131,6 @@ public class Run66StaffCardTests
             Assert.Equal("", st.EmptyNote);
             Assert.True(Named<DataGrid>("StaffMarketGrid").IsEffectivelyVisible);
 
-            // Your staff's full table.
-            st.View = "Full table"; Settle();
-            st.Tab = StaffViewModel.StaffTab; Settle();
-            Assert.True(Named<DataGrid>("StaffOursGrid").IsEffectivelyVisible);
-            Assert.False(Named<ItemsControl>("OurCards").IsEffectivelyVisible);
-
-            if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir)
-            {
-                using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-table.png"));
-                st.View = "Cards"; st.PickOurs(st.Ours[0]); Settle();
-                using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-cards.png"));
-                st.Tab = StaffViewModel.SearchTab; Settle();
-                var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.IsEffectivelyVisible && x.Extent.Height > x.Viewport.Height);
-                scroll.Offset = new Avalonia.Vector(0, Avalonia.VisualExtensions.TranslatePoint(Named<DataGrid>("StaffMarketGrid"), new Avalonia.Point(0, 0), (Avalonia.Visual)scroll.Content!)!.Value.Y - 120); Settle();
-                using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-market-cards.png"));
-                vm.Guide.On = true; Settle();
-                using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "staff-cards-assistant.png"));
-            }
             window.Close();
         }
         finally

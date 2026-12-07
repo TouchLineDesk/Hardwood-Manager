@@ -126,8 +126,8 @@ public class Run127ClassYearTests
             vm.ShowPlayer(senior);
             var page = Assert.IsType<Hardwood.Desktop.ViewModels.PlayerViewModel>(vm.CurrentPage);
             Assert.StartsWith("Senior (final season", page.Bio);
-            Assert.Contains(page.Chips, ch => ch.Label == "Roster spot");
-            Assert.DoesNotContain(page.Chips, ch => ch.Value == "None");
+            Assert.Contains(page.Tiles, t => t.Key == "ROSTER SPOT");
+            Assert.DoesNotContain(page.Tiles, t => t.Value == "None");
             Shot("run127-college-player.png");
         }
         finally

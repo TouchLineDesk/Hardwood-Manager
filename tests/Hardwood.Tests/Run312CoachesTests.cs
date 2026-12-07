@@ -115,7 +115,7 @@ public class Run312CoachesTests
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
-            // H331: the summary tiles show on Overview and Your staff, not on the tabs with their own controls.
+            // H331: the summary tiles show on the Overview, not on the tabs with their own controls.
             var tiles = window.GetVisualDescendants().OfType<Control>().Single(x => x.Name == "StaffTiles");
             Assert.True(tiles.IsEffectivelyVisible);
             foreach (int tab in new[] { StaffViewModel.SearchTab, StaffViewModel.DutiesTab, StaffViewModel.TrainingTab })
@@ -123,8 +123,6 @@ public class Run312CoachesTests
                 st.Tab = tab; Settle();
                 Assert.False(tiles.IsVisible);
             }
-            st.Tab = StaffViewModel.StaffTab; Settle();
-            Assert.True(tiles.IsEffectivelyVisible);
             if (college)
             {
                 // At 1280/130% the search table now starts in the first screen.

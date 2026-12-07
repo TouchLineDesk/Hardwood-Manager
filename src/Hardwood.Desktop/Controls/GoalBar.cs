@@ -27,6 +27,6 @@ public sealed class GoalBar : Control
         if (w <= 0) return;
         dc.DrawRectangle(new SolidColorBrush(Track), null, new RoundedRect(new Rect(0, mid - 4, w, 8), 4));
         if (Fill > 0) dc.DrawRectangle(Bar ?? Brushes.Green, null, new RoundedRect(new Rect(0, mid - 4, w * Math.Clamp(Fill, 0, 100) / 100, 8), 4));
-        dc.DrawRectangle(new SolidColorBrush(Tick), null, new Rect(Math.Clamp(w * Mark / 100 - 1, 0, w - 2), 0, 2, Bounds.Height));
+        if (Mark >= 0) dc.DrawRectangle(new SolidColorBrush(Tick), null, new Rect(Math.Clamp(w * Mark / 100 - 1, 0, w - 2), 0, 2, Bounds.Height));
     }
 }

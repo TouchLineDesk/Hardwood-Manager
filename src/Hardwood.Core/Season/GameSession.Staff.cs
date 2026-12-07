@@ -75,6 +75,7 @@ public sealed partial class GameSession
     {
         if (!Employed) return new StaffAnswer(false, 0, 0, "You aren't coaching a club right now.");   // run 81 (code review)
         if (st.TeamId != HumanTeam.Id) return new StaffAnswer(false, 0, 0, $"{st.Name} doesn't work for you.");
+        if (!InNabl) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} stays: staff contracts don't run out in this league.");   // run 367
         if (st.ContractYears > 1) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} has {st.ContractYears} years left; talk again in his final year.");
         double gap = Standing(st) - ClubPull;
         double winPct = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
@@ -98,7 +99,8 @@ public sealed partial class GameSession
     }
 
     /// <summary>Your staff whose contracts end this summer (they leave unless extended).</summary>
-    public List<Staff> StaffExpiring => Employed ? HumanTeam.Staff.Where(x => x.ContractYears <= 1).ToList() : new();
+    /// <remarks>Run 367: only the NBA's summer runs staff contracts down, so elsewhere nobody is about to leave.</remarks>
+    public List<Staff> StaffExpiring => Employed && InNabl ? HumanTeam.Staff.Where(x => x.ContractYears <= 1).ToList() : new();
 
     /// <summary>
     /// The assistant coach's answer to a press question or locker-room moment, by his style: a Mentor protects the squad's
@@ -155,7 +157,7 @@ public sealed partial class GameSession
         }
         Coach.SeasonTalks = 0; Coach.SeasonAnswers = 0;
         if (grown.Count > 0)
-            SummerNote("You've grown as a coach", "A season's work shows:\n" + string.Join("\n", grown) + "\n\nYour ratings are on the Staff & Training page (the Your staff tab).", "Staff");
+            SummerNote("You've grown as a coach", "A season's work shows:\n" + string.Join("\n", grown) + "\n\nYour ratings are on your Profile page.", "Staff");
     }
 
     /// <summary>

@@ -259,7 +259,7 @@ public class LayoutCheckTests
             if (t.Staff.FirstOrDefault(x => x.Role == Hardwood.Core.Model.StaffRole.StrengthCoach) is { } sc) v.Session.FireStaff(sc);
             v.Navigate("Staff & Training");
             var st = (StaffViewModel)v.CurrentPage!;
-            st.View = "Cards"; st.FindFor(Hardwood.Core.Model.StaffRole.StrengthCoach);
+            st.FindFor(Hardwood.Core.Model.StaffRole.StrengthCoach);
             if (st.Market.Count > 0) st.PickMarket(st.Market.OrderByDescending(r => r.Name.Length).First());
         });
         // Run 286 (Danny's `-staff-training`, S1): the Overview's department panels with an empty post, Your staff's job and
@@ -271,7 +271,7 @@ public class LayoutCheckTests
             v.Navigate("Staff & Training");
             ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab;
         });
-        yield return ("Staff yours", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.StaffTab; });
+        yield return ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); });
         yield return ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; });
         yield return ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; });
         // Danny, #447 / D54: the My bids list, one row in every status, with the longest names and reactions.
@@ -573,7 +573,7 @@ public class LayoutCheckTests
                 // CP2 (run 131): the Staff page's college projection, and a freshman's player page with "This summer".
                 ("Staff", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab; }),
                 // Run 286 (S1): the staff tabs in college words (the recruiting department, the athletic trainer).
-                ("Staff yours", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.StaffTab; }),
+                ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); }),
                 ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; }),
                 ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; }),
                 // O1 (run 328): a program's Overview (the AD, the conference, NCAA tournaments, the floor).
