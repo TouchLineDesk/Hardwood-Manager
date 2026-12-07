@@ -49,6 +49,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <Button x:Name="PickTwelveTop" Content="{Binding PickButton}" Command="{Binding OpenPickerCommand}" IsVisible="False" Classes="goldPick" Height="46" FontSize="14" FontWeight="ExtraBold" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+
         <Border x:Name="RoadCard" Classes="recruitCard" Padding="16,12" IsVisible="{Binding RoadTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
           <StackPanel Spacing="10">
             <TextBlock Text="{Binding RoadTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
@@ -67,7 +69,7 @@
           </StackPanel>
         </Border>
 
-        <c:SplitPanel Ratio="1.5" StackBelow="760" Gap="14">
+        <c:SplitPanel x:Name="MainSplit" Ratio="1.5" StackBelow="720" Gap="14">
           <StackPanel Spacing="14">
             <Border Classes="recruitCard" Padding="16" IsVisible="{Binding !CoachingNation}">
               <StackPanel Spacing="6">
@@ -207,7 +209,7 @@
           </StackPanel>
 
           <StackPanel Spacing="14">
-            <Button x:Name="PickTwelveButton" Content="{Binding PickButton}" Command="{Binding OpenPickerCommand}" IsVisible="{Binding CoachingNation}" Classes="goldPick" Height="46" FontSize="14" FontWeight="ExtraBold" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+            <Button x:Name="PickTwelveButton" Content="{Binding PickButton}" Command="{Binding OpenPickerCommand}" IsVisible="False" Classes="goldPick" Height="46" FontSize="14" FontWeight="ExtraBold" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
             <Border Classes="recruitCard" Padding="16">
               <StackPanel Spacing="4">
                 <TextBlock Text="Coming up" FontSize="15" FontWeight="Bold"/>

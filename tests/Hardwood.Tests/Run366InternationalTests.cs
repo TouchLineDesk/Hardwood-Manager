@@ -312,6 +312,11 @@ public class Run366InternationalTests
             window.Width = width; window.Height = height; window.ApplyScale(scale);
             Settle(window);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{name} {width}px {scale:P0} | {p}");
+            if (name.EndsWith("-main")) // the gold button, once, in the first screenful at every size
+            {
+                var gold = window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "PickTwelveButton" or "PickTwelveTop").Where(b => b.IsEffectivelyVisible).ToList();
+                if (gold.Count != 1) problems.Add($"{name} {width}px {scale:P0} | {gold.Count} Pick buttons");
+            }
             if (dir == null) continue;
             Directory.CreateDirectory(dir);
             window.CaptureRenderedFrame(); Settle(window);
