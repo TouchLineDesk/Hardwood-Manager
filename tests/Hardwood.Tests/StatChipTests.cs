@@ -121,7 +121,7 @@ public class StatChipTests
             vm.Navigate("Squad");
             var sv = (SquadViewModel)vm.CurrentPage!;
             Assert.Equal($"{team.Chemistry:0}", C(sv.Chips, "Chemistry").Value);
-            Assert.Equal(team.Roster.Count(p => p.TradeRequested).ToString(), C(sv.Chips, "Trade requests").Value);
+            Assert.Equal(team.Roster.Count(p => p.TradeRequested).ToString(), C(sv.Chips, "Want to leave").Value);
             Assert.Equal(team.Roster.Count(p => !p.TradeRequested && MoodRow.Band(p.Morale) == 0).ToString(), C(sv.Chips, "Unhappy").Value);   // run 168: the cards' lanes (run 188: 49.6 shows as 49, Unhappy)
             Assert.Equal(team.Roster.Count(p => Hardwood.Core.People.PeopleEngine.Mood(p.Morale) is "Happy" or "Delighted").ToString(), C(sv.Chips, "Happy").Value);
 

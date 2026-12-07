@@ -40,7 +40,7 @@ public sealed partial class TransactionsViewModel
     public bool HasMore => MoreText.Length > 0;
 
     /// <summary>Your transfer budget in $M, as the fee conditions start.</summary>
-    public double BudgetM => Math.Floor(Session.HumanTeam.Money.TransferBudget / 10_000.0) / 100;
+    public double BudgetM => Math.Floor(Session.TransferBudgetLeft() / 10_000.0) / 100;
     /// <summary>The fee condition's step: half a million in the NBA, less where fees are small.</summary>
     public double FeeStep => Session.MySalaryScale >= 0.5 ? 0.5 : 0.05;
     /// <summary>Your ninth man's ability to the nearest 5: where the ability condition starts.</summary>
@@ -197,6 +197,8 @@ public sealed partial class TransactionsViewModel
     private void KeepSelection()
     {
         var p = _selected?.Player;
+        // Talks he can't have any more (he joined another club, the window shut) close; a signing or his last word stays up.
+        if (TalksOpen && Talk.Player is { } t && !Talk.Signed && Talk.CanTalk && Session.CannotTalk(t) != null) { TalksOpen = false; Talk.Show(null); DealReply = ""; _held = false; }
         if (TalksOpen && Talk.Player == p) _held = true;
         var again = p == null ? null : (_held ? _all : _found).FirstOrDefault(r => r.Player == p);
         // He has just signed (he's in nobody's pool now): his answer stays up until you pick someone else.

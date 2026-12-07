@@ -124,9 +124,11 @@ public sealed partial class TransactionsViewModel
             + (p.Contract is { } c ? $" · {Budgets.Money(c.Salary)} a year, {Drawn.Plural(Math.Max(1, c.Years), "year")} left" : "");
         if (mine)
         {
+            DealReply = "";
             Desk = new(r, sub, new[] { DealStep.Done(r.Free ? "1 · NO FEE" : "1 · FEE ✓"), DealStep.Done("2 · CONTRACT ✓"), DealStep.Done("3 · SIGNED ✓") }, checks, false, "", "He's yours.", "", false);
             return;
         }
+        long budget = s.TransferBudgetLeft(p);
         var w = s.WageFit(p);
         long room = Math.Max(0, w.Room);
         string? wages = s.WagesWontFit(p);
@@ -134,10 +136,10 @@ public sealed partial class TransactionsViewModel
             checks.Add(new(r.AtClause || r.Stance!.Stance != TransferStance.WontSell ? 2 : 1, $"Their club: {r.StanceText}", r.StanceTip));
         if (!agreed) checks.Add(new(r.WontCome == null ? 2 : 0, $"Would he come? {r.Come}", r.ComeTip.TrimEnd('.') + "."));
         if (!r.Free && !agreed)
-            checks.Add(BidMoney > m.TransferBudget ? new(0, "Fee over your transfer budget", $"You have {Budgets.Money(m.TransferBudget)} for fees. The owner won't fund more.")
-                : new(2, $"Fee fits: {Money2(BidMoney)} of your {Budgets.Money(m.TransferBudget)}", "Fees come from the owner's transfer budget."));
+            checks.Add(BidMoney > budget ? new(0, "Fee over your transfer budget", $"You have {Budgets.Money(budget)} left for fees. The owner won't fund more.")
+                : new(2, $"Fee fits: {Money2(BidMoney)} of your {Budgets.Money(budget)}", "Fees come from the owner's transfer budget."));
         checks.Add(wages != null ? new(0, $"Wages won't fit: he asks {Budgets.Money(w.Ask)} a year", $"Your wage room is {Budgets.Money(room)}. Sell or release someone first.")
-            : w.FillsRoster && !w.Fits ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} a year", "Your roster is short: the owner covers a minimum deal that fills it.")
+            : w.FillsRoster && w.Ask > w.Room ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} a year", "Your roster is short: the owner covers a minimum deal that fills it.")
             : w.Fits ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} of your {Budgets.Money(room)} room", r.Free ? "A free agent needs wage room only." : "His ask of your club, checked before you pay a fee.")
             : new(1, $"Wages are tight: he asks {Budgets.Money(w.Ask)} a year", $"Your room is {Budgets.Money(room)}. Talks could bring him down to {Budgets.Money(w.Least)}."));
         checks.Add(new(r.Fit.Improves ? 2 : 1, $"Fits you? {r.Fit.Text}", "By ability against your squad as it is today."));
@@ -156,7 +158,7 @@ public sealed partial class TransactionsViewModel
             act = $"Submit bid of {Money2(BidMoney)}";
             blocked = !s.WindowOpen ? s.WindowText
                 : r.WontCome ?? (m.Embargo ? "The club is under a transfer embargo: free agents only." : null)
-                ?? (BidMoney <= 0 ? "Enter a bid first." : BidMoney > m.TransferBudget ? "The fee is over your transfer budget." : wages);
+                ?? (BidMoney <= 0 ? "Enter a bid first." : BidMoney > budget ? "The fee is over your transfer budget." : wages);
             hint = "If they accept, you then offer him a contract." + (s.RosterFull ? " Your roster is full: you'll need to release or sell someone before he can sign." : "");
             var (text, tone) = TransferMarket.ScoutsRead(r.Fee, r.Clause, r.Stance!.Stance, BidMoney);
             ReadText = text; ReadFg = tone switch { 2 => Drawn.Green, 1 => Drawn.Amber, _ => Drawn.Red };
@@ -168,7 +170,7 @@ public sealed partial class TransactionsViewModel
     }
 
     /// <summary>A bid to the $10K it's made in: "$3.25M", "$350K".</summary>
-    private static string Money2(long v) => v < 1_000_000 ? $"${v / 1e3:0}K" : $"${v / 1e6:0.00}M";
+    internal static string Money2(long v) => v < 1_000_000 ? $"${v / 1e3:0}K" : $"${v / 1e6:0.00}M";
 
     [RelayCommand]
     private void Act()
@@ -199,8 +201,7 @@ public sealed partial class TransactionsViewModel
         var p = r.Player;
         var reply = Session.Bid(p, BidMoney);
         _held = true;   // whatever he costs now, the answer is about him
-        Shell.AfterTick();
-        Refresh();
+        Update();
         DealReply = reply.Text;
         if (reply.Answer == BidAnswer.Countered) BidFee = Math.Round((decimal)(reply.Fee / 1e6), 2);
         if (reply.Answer == BidAnswer.Accepted) OpenTalks(p);
@@ -218,7 +219,6 @@ public sealed partial class TransactionsViewModel
         var s = Session;
         MyBids.Clear();
         var shown = s.BidsToShow();
-        long budget = s.HumanTeam.Money.TransferBudget;
         string by = s.Phase == SessionPhase.Offseason ? "before the summer ends" : "by Jan 31";
         foreach (var b in shown)
         {
@@ -239,7 +239,8 @@ public sealed partial class TransactionsViewModel
                     if (live)
                     {
                         act = $"Raise to {counter}";
-                        blocked = b.Counter > budget ? $"Your transfer budget is {Budgets.Money(budget)}." : p == null ? "He has left the game world." : s.WontCome(p) ?? s.WagesWontFit(p);
+                        long budget = s.TransferBudgetLeft(p);
+                        blocked = b.Counter > budget ? $"You have {Budgets.Money(budget)} left for fees." : p == null ? "He has left the game world." : s.WontCome(p) ?? s.WagesWontFit(p);
                     }
                     break;
                 case MyBidStatus.Signed:
@@ -271,7 +272,7 @@ public sealed partial class TransactionsViewModel
                 Bid = b, Player = p, Club = s.FindTeam(b.ClubId), Sub = $"{b.Club} · {(b.Bids > 1 ? $"bid {b.Bids}: " : "bid ")}{offer} on {b.Answered:MMM d}",
                 Tag = look.tag, TagBg = look.bg, TagFg = look.fg, Steps = look.steps, Text = text, ActText = act, Blocked = blocked,
                 Act = new RelayCommand(() => ActOnBid(bid)), CanWalk = live && b.Status == MyBidStatus.Countered,
-                Walk = new RelayCommand(() => { Session.WithdrawBid(bid); Shell.AfterTick(); Refresh(); }),
+                Walk = new RelayCommand(() => { Session.WithdrawBid(bid); DealReply = ""; Update(); }),
             });
         }
         OnPropertyChanged(nameof(NoMyBids));
@@ -322,8 +323,8 @@ public sealed partial class TransactionsViewModel
                 },
                 Advice = Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),
                 Foot = $"If you accept, he talks terms with {from.TheFullName}; if they can't agree, he stays. Leave it and it lapses on {b.Expires:MMM d}.",
-                Accept = new RelayCommand(() => { IncomingReply = Session.AcceptBid(bid); Shell.AfterTick(); Refresh(); }),
-                Reject = new RelayCommand(() => { Session.RejectBid(bid); IncomingReply = $"You turned down {from.TheFullName}'s bid for {p.Name}."; Shell.AfterTick(); Refresh(); }),
+                Accept = new RelayCommand(() => { IncomingReply = Session.AcceptBid(bid); Update(); }),
+                Reject = new RelayCommand(() => { Session.RejectBid(bid); IncomingReply = $"You turned down {from.TheFullName}'s bid for {p.Name}."; Update(); }),
             });
         }
         OnPropertyChanged(nameof(NoIncoming));

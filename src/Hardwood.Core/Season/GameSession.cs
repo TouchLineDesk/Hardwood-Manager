@@ -1308,6 +1308,7 @@ public sealed partial class GameSession
         team.DepthChart = null;
         Promises.Clear();
         MoodHistory.Clear();
+        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear();   // run 364 (review): the old club's bids stay with the old club
         // H56 (run 87): the contracts you inherit were signed before you came, so an owner who isn't in debt funds them.
         long funded = Budgets.OwnerFunds(team, MyCommittedWages);
         // H195 (run 182): the inbox lists the newest first, so the hand-back's news and the goal go in first and the Welcome
@@ -2022,6 +2023,7 @@ public sealed partial class GameSession
     public void SaveNow()
     {
         SyncHeadToHead(); // the day's results into the head-to-head book (#529)
+        SettleFreedBids();
         if (Save == null) return;
         // Run 185: the world's headlines wait in World.News until the next day or summer step drains them, and they aren't
         // saved. A save made between (the summer's steps) lost them, so the reloaded career's digest was a story short.

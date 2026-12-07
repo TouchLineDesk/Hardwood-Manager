@@ -43,6 +43,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (oldValue is LiveGameViewModel live && !ReferenceEquals(oldValue, newValue)) live.HalftimeReel?.Leave();
         Hardwood.Desktop.Audio.StudioSpeech.StopAll();
         MatchDay = newValue is PreGameViewModel;
+        if (newValue is TransactionsViewModel { Stale: true } market) market.Refresh();
         // Run 342: the profile card belongs to the page it was opened on.
         if (!ReferenceEquals(oldValue, newValue)) PlayerCard = null;
     }
@@ -538,7 +539,8 @@ public sealed partial class MainViewModel : ViewModelBase
         RebuildPagesForNewClub();
         // H52 (run 84): a page closed out of work isn't refreshed (Rotation's refresh wrote a chart to the old club), and
         // if you were on one when the sack came, you go to the Board page and its open jobs.
-        foreach (var (name, p) in _pages) if (!IsClosed(name)) p.Refresh();
+        // Run 364 (review): a Transactions page you aren't on waits (it reads about 7,000 players); it refreshes when you open it.
+        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else p.Refresh(); }
         if (CurrentPage is PageViewModel cp && !_pages.ContainsValue(cp)) cp.Refresh();
         if (CurrentPage is PageViewModel open && IsClosed(open.Title) && !InLiveGame) Navigate("Board");
         if (CurrentPage is PreGameViewModel { Current: false } && !InLiveGame) Navigate("Home");   // run 353: the day went by

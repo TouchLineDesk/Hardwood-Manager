@@ -39,13 +39,17 @@ public sealed partial class TransactionsViewModel : PageViewModel
     public TransactionsViewModel(MainViewModel shell) : base(shell)
     {
         // The desk already shows who he is, and is narrow: the talks stack the wage over the years (H435).
-        Talk = new TalkViewModel(shell, () => Refresh()) { Compact = true };
+        Talk = new TalkViewModel(shell, () => { if (!ReferenceEquals(shell.CurrentPage, this)) Refresh(); }) { Compact = true };
         PickCommandRow = new RelayCommand<TargetRow>(PickTarget);
         AddMenu = FinderCondition.AllFields.Select(f => new MenuPick(f, false, new RelayCommand(() => AddCondition(f)))).ToList();
     }
 
+    /// <summary>The world has moved on since this page was last built (it was hidden).</summary>
+    public bool Stale { get; set; }
+
     public override void Refresh()
     {
+        Stale = false;
         PendingWaive = null;   // H24: a question left open doesn't outlive the page as it was (code review)
         var s = Session;
         if (s.RosterMovesClosed is { } closed)
@@ -125,13 +129,14 @@ public sealed partial class TransactionsViewModel : PageViewModel
     private void BuildTiles()
     {
         var s = Session; var m = s.HumanTeam.Money;
+        long left = s.TransferBudgetLeft();
         long spent = s.TransferLog.Where(t => t.ToTeamId == s.HumanTeam.Id && t.Date >= s.Today.AddDays(-120)).Sum(t => t.Fee);
         long committed = s.MyCommittedWages, budget = s.MySummerBudget, room = s.MyWageRoom, kept = budget - committed - room;
         int n = s.HumanTeam.Roster.Count, max = s.MyRosterMax, shortBy = s.MyRosterShort;
         Tiles = new[]
         {
-            new TxTile("TRANSFER BUDGET · FEES", Budgets.Money(m.TransferBudget), 100.0 * m.TransferBudget / Math.Max(1, m.TransferBudget + spent), Drawn.GreenBar,
-                m.Embargo ? "Transfer embargo: free agents only" : spent > 0 ? $"{Budgets.Money(spent)} spent lately" : "From the owner, for fees", m.Embargo || m.TransferBudget <= 0 ? Drawn.Red : Drawn.Green,
+            new TxTile("TRANSFER BUDGET · FEES", Budgets.Money(left), 100.0 * left / Math.Max(1, m.TransferBudget + spent), Drawn.GreenBar,
+                m.Embargo ? "Transfer embargo: free agents only" : left < m.TransferBudget ? $"{Budgets.Money(m.TransferBudget - left)} kept for agreed fees" : spent > 0 ? $"{Budgets.Money(spent)} spent lately" : "From the owner, for fees", m.Embargo || left <= 0 ? Drawn.Red : Drawn.Green,
                 m.Embargo ? "The debt is more than half a season's revenue. Free agents only, within the wage budget, until it recovers." : "What the owner allows for transfer fees. Half of every fee you receive is added."),
             new TxTile("WAGE ROOM", room >= 0 ? Budgets.Money(room) : $"{Budgets.Money(-room)} over", Math.Clamp(100.0 * committed / Math.Max(1, budget), 0, 100), room > 0 ? Drawn.GreenBar : Drawn.RedBar,
                 $"{Budgets.Money(committed)} of the {Budgets.Money(budget)} wage budget used", room > 0 ? Drawn.Green : Drawn.Red,
@@ -189,7 +194,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             {
                 Player = p, Sub = $"{p.PrimaryPosition} · {p.Age(s.Today)}", CA = p.CurrentAbility.ToString(), PA = p.PotentialAbility.ToString(),
                 Pay = p.Contract is { } c ? $"{Budgets.Money(c.Salary)} × {Math.Max(1, c.Years)}" : "No deal", Locked = why,
-                Note = why ?? (pay > 0 ? $"Frees a roster spot and {Budgets.Money(pay)} a year." : "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
+                Note = why ?? (s.MyExpiring.Contains(p) ? "His deal is up: he leaves as a free agent now." : pay > 0 ? $"Frees a roster spot and {Budgets.Money(pay)} a year." : "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
                 Press = new RelayCommand(() => Waive(Ours.FirstOrDefault(r => r.Player == p))),
             });
         }
@@ -219,8 +224,15 @@ public sealed partial class TransactionsViewModel : PageViewModel
         // H44 (run 81): the rules live in GameSession.Waive (closed out of work and at a college program).
         if (Session.Waive(row.Player) is { } why) { WaiveStatus = why; return; }
         WaiveStatus = $"Released {row.Name}.";
+        Update();
+    }
+
+    /// <summary>After something changed: the whole game's pages, this one once.</summary>
+    private void Update()
+    {
+        Stale = true;
         Shell.AfterTick();
-        Refresh();
+        if (Stale || !ReferenceEquals(Shell.CurrentPage, this)) Refresh();
     }
 }
 

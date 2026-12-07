@@ -273,11 +273,15 @@ public sealed partial class GameSession
         var team = HumanTeam;
         if (!team.Roster.Contains(p)) return $"{p.Name} isn't on your roster.";
         if (team.Roster.Count <= MyRosterMin) return $"You need at least {MyRosterMin} players.";
+        IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
+        // Run 364 (review): a player whose deal is up leaves the summer's list too. Released the plain way he stayed on it, so he
+        // could "re-sign" without coming back to the roster.
+        if (MyExpiring.Contains(p)) { ReleaseExpiring(p); return null; }
         team.Roster.Remove(p);
         p.TeamId = null; p.Contract = null;
         League.FreeAgents.Add(p);
         team.DepthChart = null;
-        Post($"Waived {p.Name}", $"{p.Name} has been released and is a free agent.", "Transactions");
+        Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.", "Transactions");
         SaveNow();
         return null;
     }
@@ -336,7 +340,7 @@ public sealed partial class GameSession
         if (renewal) return Offseason.WontReSign(p) ? $"{p.Name} is too unhappy here to sign a new deal." : null;
         if (p.TeamId == HumanTeam.Id) return "His contract isn't up yet.";
         if (AgreedFees.ContainsKey(p.Id))
-            return !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
+            return !WindowOpen ? WindowText : !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
         // Run 274 (H304): the reasons a free place wouldn't help come before "release someone first", so the panel doesn't ask
         // for a release (which can't be undone) to talk to a player who won't sign anyway (Houston's Ajay Mitchell, waiting
@@ -424,6 +428,7 @@ public sealed partial class GameSession
             if (AgreedFees.ContainsKey(p.Id))
                 foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status == MyBidStatus.FeeAgreed))
                 { b.Status = MyBidStatus.TermsFailed; b.Note = "He walked away from your terms."; }
+            AgreedFees.Remove(p.Id);   // run 364 (review): the deal is off, so the fee is too
             Post($"Talks off: {p.Name}", reply.Text, "Roster");
         }
         else if (reply.Accepted)

@@ -254,6 +254,50 @@ public class Run364TransactionsTests
     }
 
     [Fact]
+    public void One_budget_pays_for_one_set_of_fees_and_a_lost_deal_stays_lost()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hw-run364b-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = Boston(path);
+            while (s.Today < new DateOnly(2027, 1, 4)) s.AdvanceDay();
+            s.HumanTeam.Money.WageBudget += 100_000_000;
+            if (s.RosterFull) Assert.Null(s.Waive(s.HumanTeam.Roster.OrderBy(p => p.CurrentAbility).First()));
+            var picks = s.Market().Select(x => x.player).Where(p => s.WontCome(p) == null && p.Contract is { Buyout: 0 } && s.AskingPrice(p) is > 2_000_000 and < 9_000_000 && s.WageFit(p).Fits).Take(3).ToList();
+            long fee = picks.Max(p => s.AskingPrice(p));
+            s.HumanTeam.Money.TransferBudget = fee * 3 / 2;
+            Assert.Equal(BidAnswer.Accepted, s.Bid(picks[0], fee).Answer);
+            Assert.Equal(fee * 3 / 2 - fee, s.TransferBudgetLeft());
+            Assert.Contains("after the fees you've agreed", s.Bid(picks[1], fee).Text);
+            Assert.False(s.AgreedFees.ContainsKey(picks[1].Id));
+
+            // He walks away from the terms: the fee goes with him, and so does another bid this window.
+            for (int i = 0; i < 12 && !s.TalksAreOver(picks[0]); i++) s.Offer(picks[0], 100_000, 1);
+            Assert.True(s.TalksAreOver(picks[0]));
+            Assert.False(s.AgreedFees.ContainsKey(picks[0].Id));
+            Assert.Contains("won't talk to you again", s.Bid(picks[0], fee).Text);
+
+            // His club lets a target go: no fee, and the bid is settled.
+            Assert.Equal(BidAnswer.Accepted, s.Bid(picks[2], fee).Answer);
+            s.FindTeam(picks[2].TeamId!.Value)!.Roster.Remove(picks[2]);
+            picks[2].TeamId = null; picks[2].Contract = null; s.League.FreeAgents.Add(picks[2]);
+            s.SaveNow();
+            Assert.False(s.AgreedFees.ContainsKey(picks[2].Id));
+            Assert.Equal(MyBidStatus.FellThrough, s.MyBids.Single(b => b.PlayerId == picks[2].Id).Status);
+
+            // The summer: a player whose deal is up, released here, leaves the summer's list and can't "re-sign" from the pool.
+            while (s.Phase != SessionPhase.Offseason) s.AdvanceDay();
+            var up = s.MyExpiring.OrderBy(p => p.CurrentAbility).First();
+            while (s.HumanTeam.Roster.Count <= s.MyRosterMin) { var fa = s.League.FreeAgents.First(p => p != up); s.League.FreeAgents.Remove(fa); fa.TeamId = s.HumanTeam.Id; fa.Contract = new Contract { Salary = 1_000_000, Years = 2 }; s.HumanTeam.Roster.Add(fa); }
+            Assert.Null(s.Waive(up));
+            Assert.DoesNotContain(up, s.MyExpiring);
+            Assert.DoesNotContain(up, s.HumanTeam.Roster);
+            Assert.Single(s.League.FreeAgents, p => p.Id == up.Id);
+        }
+        finally { try { File.Delete(path); } catch { } }
+    }
+
+    [Fact]
     public void Fits_you_compares_him_with_the_men_ahead()
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);

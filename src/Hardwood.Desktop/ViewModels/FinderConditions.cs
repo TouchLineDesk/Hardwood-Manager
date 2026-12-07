@@ -37,7 +37,7 @@ public sealed partial class TargetRow : ObservableObject
             if (_asked) return _wont;
             _asked = true;
             return _wont = Club == null ? Session.CannotTalkWithRoom(Player)
-                : TransferMarket.WontJoin(Player, Scale, Session.MySalaryScale, Session.Today) ?? Session.AimsHigher(Player);
+                : Session.TalksAreOver(Player) ? $"{Player.Name}'s agent won't talk to you again this window." : TransferMarket.WontJoin(Player, Scale, Session.MySalaryScale, Session.Today) ?? Session.AimsHigher(Player);
         }
     }
     private bool? _wages;
@@ -55,14 +55,14 @@ public sealed partial class TargetRow : ObservableObject
     public string PA => Player.PotentialAbility.ToString();
     public string Sub => Club == null ? $"Free agent · asks {Budgets.Money(Session.PeekDemand(Player).Wage)}" : $"{Club.FullName} · {Budgets.Money(Player.Contract?.Salary ?? 0)}";
     public string StanceText => Club == null ? "Free agent" : AtClause ? "Release clause" : Stance!.Label;
-    public string StanceTip => Club == null ? "No fee: straight to a contract" : AtClause ? $"Bid {Budgets.Money(Clause)} and they can't refuse. {Stance!.Why}" : Stance!.Why;
+    public string StanceTip => Club == null ? "No fee: straight to a contract" : AtClause ? $"Bid {TransactionsViewModel.Money2(Clause)} and they can't refuse. {Stance!.Why}" : Stance!.Why;
     private TransferStance? Colour => Club == null || AtClause ? null : Stance!.Stance;
     public IBrush StanceBg => Colour switch { TransferStance.WontSell => RedBg, TransferStance.WouldListen => Drawn.AmberBg, TransferStance.WantsHimGone => Drawn.GreenBg, _ => InfoBg };
     public IBrush StanceFg => Colour switch { TransferStance.WontSell => Drawn.Red, TransferStance.WouldListen => Drawn.Amber, TransferStance.WantsHimGone => Drawn.Green, _ => Drawn.Blue };
     public string FeeText => Club == null ? "No fee" : Range(Fee);
-    public bool FeeOver => Club != null && Fee.Low > Session.HumanTeam.Money.TransferBudget;
+    public bool FeeOver => Club != null && Fee.Low > Session.TransferBudgetLeft(Player);
     public IBrush FeeFg => Club == null ? Drawn.Muted : FeeOver ? Drawn.Red : Drawn.Ink;
-    public string FeeTip => Club == null ? "A free agent costs no fee" : "What your scouts expect his club to want" + (FeeOver ? $": over your transfer budget of {Budgets.Money(Session.HumanTeam.Money.TransferBudget)}" : "");
+    public string FeeTip => Club == null ? "A free agent costs no fee" : "What your scouts expect his club to want" + (FeeOver ? $": over your transfer budget of {Budgets.Money(Session.TransferBudgetLeft(Player))}" : "");
     public string Come => WontCome is not { } why ? "Yes" : why.Contains("weaker league") ? "Weaker league" : SummerCards.Blocked(why);
     public string ComeTip => WontCome ?? (Club == null ? "He'd talk about a contract now" : "He'd talk about a contract once the fee is agreed");
     public IBrush ComeFg => WontCome == null ? Drawn.Green : Drawn.Red;
