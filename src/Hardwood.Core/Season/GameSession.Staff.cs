@@ -73,8 +73,7 @@ public sealed partial class GameSession
         if (!Employed) return "You aren't coaching a club right now.";   // run 81 (code review, like H43)
         var a = Interview(st);
         if (!a.Willing) return a.Text;
-        if (!HireStaff(st)) return $"{st.Name} is no longer available.";
-        st.Salary = a.Wage; st.ContractYears = a.Years;
+        if (!HireStaff(st, a.Wage, a.Years)) return $"{st.Name} is no longer available.";
         League.StaffShortlist.Remove(st.Id);   // Staff F2 (run 310): he's yours now, not a target
         SaveNow();
         return $"{st.Name} has joined: ${a.Wage / 1e6:F2}M a year{(InNabl ? $" for {a.Years} years" : "")}.";

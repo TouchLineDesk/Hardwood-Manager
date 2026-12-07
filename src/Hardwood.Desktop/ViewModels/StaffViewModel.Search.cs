@@ -69,19 +69,21 @@ public sealed partial class StaffViewModel
 
     /// <summary>You (or a "Find one" button) chose the post; until then the page opens on the one that needs you most.</summary>
     private bool _rolePicked;
+    /// <summary>The candidate you clicked: a filter may hide him, and he comes back with the list.</summary>
+    private Staff? _wanted;
     /// <summary>Who has told you his terms (an interview is free and stays answered).</summary>
     private readonly HashSet<int> _interviewed = new();
     /// <summary>The man just hired and the one he replaced: the panel and the card keep showing them until you press something else.</summary>
     private (Staff Him, Staff? Before, DateOnly Day)? _hired;
 
     [RelayCommand] private void PickCandidate(StaffRow row) => PickMarket(row);
-    public void PickMarket(StaffRow row) { _hired = null; SelectedMarket = row; FillRoleCards(); }
+    public void PickMarket(StaffRow row) { _hired = null; _rolePicked = true; _wanted = row.Staff; SelectedMarket = row; FillRoleCards(); }
     [RelayCommand] private void Star(StaffRow row) => ToggleShortlist(row);
 
     /// <summary>A post's card: its whole market, never a leftover shortlist view.</summary>
     public void SetRole(StaffRole role)
     {
-        _rolePicked = true; _hired = null;
+        _rolePicked = true; _hired = null; _wanted = null;
         SearchRole = role; SearchFilter = AllFilter;
         SelectedMarket = null;
         FillMarket();
@@ -90,7 +92,7 @@ public sealed partial class StaffViewModel
     /// <summary>"Find one" and "Find better" on the Overview.</summary>
     public void FindFor(StaffRole role) { Tab = SearchTab; SetRole(role); }
 
-    public void SetFilter(string filter) { SearchFilter = filter; FillMarket(); }
+    public void SetFilter(string filter) { _rolePicked = true; SearchFilter = filter; FillMarket(); }
 
     /// <summary>The star in a row adds him to your shortlist or takes him off it (saved with the career).</summary>
     public void ToggleShortlist(StaffRow row)
@@ -114,7 +116,7 @@ public sealed partial class StaffViewModel
                                                Yours = mine?.KeyAttribute, Comes = comes, Shortlisted = starred.Contains(st.Id) }));
         }
         if (_hired is { } h && (h.Day != Session.Today || !Session.HumanTeam.Staff.Contains(h.Him))) _hired = null;
-        var again = keep == null ? null : Market.FirstOrDefault(r => r.Staff == keep);
+        var again = Market.FirstOrDefault(r => r.Staff == _wanted) ?? Market.FirstOrDefault(r => r.Staff == keep);
         SelectedMarket = again ?? (_hired == null ? Market.FirstOrDefault() : null);
         string role = Staff.RoleName(SearchRole, Session.CollegeWords);
         SearchTitle = $"{role} candidates";
@@ -232,7 +234,7 @@ public sealed partial class StaffViewModel
         string answer = hired ? $"{him.Name} has joined: {M(him.Salary)} a year{(s.InNabl ? $" for {Drawn.Plural(him.ContractYears, "year")}" : "")}." : !a.Willing || asked ? a.Text : "";
         HirePanel = new(Initials(him), him.Name, $"{him.Age(s.Today)} · {(hired ? Staff.RoleName(him.Role, college) : "Out of work")} · {him.Style}",
             yours == null ? "HIM vs NOBODY (VACANT)" : $"HIM vs {yours.Name.ToUpperInvariant()} ({(hired ? "BEFORE" : "YOURS")})",
-            StaffCards.Versus(him, yours), adds, costs, answer,
+            StaffCards.Versus(him, yours, StaffTrainsHere), adds, costs, answer,
             hired ? Drawn.B("#15241B") : !a.Willing ? Drawn.B("#2A1616") : Drawn.BlueBg, hired ? Drawn.GreenBar : !a.Willing ? Drawn.RedBar : Drawn.Blue,
             hired ? "✓ Hired" : asked && a.Willing ? "Hire on his terms" : "Interview", !hired && a.Willing && s.Employed,
             hired ? "He starts today." : !a.Willing ? "Greyed out: he won't talk to a club your size yet." : !asked ? "An interview is free: he names his terms."
@@ -247,6 +249,7 @@ public sealed partial class StaffViewModel
     public void InterviewCandidate()
     {
         if (SelectedMarket == null) return;
+        _rolePicked = true; _wanted = SelectedMarket.Staff;
         _interviewed.Add(SelectedMarket.Staff.Id);
         FillHire();
     }

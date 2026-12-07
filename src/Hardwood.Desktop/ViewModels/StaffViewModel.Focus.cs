@@ -99,7 +99,8 @@ public sealed partial class StaffViewModel
         var work = plan.FocusFor(p.Id);
         var focus = StaffTrainsHere && !leaves ? work : null;
         double change = leaves ? 0 : s.Projection(p).Change;
-        bool up = change >= 0.5, down = change <= -0.5;
+        // Mental (and young players' physical) growth comes first, so a gain under about 3 leaves next to nothing for his skills.
+        bool up = change >= 0.5, down = change <= -0.5, skills = change >= 3;
         int age = p.Age(s.InCollege ? CollegeWorld.NextSummer(s.Today) : new DateOnly(s.League.Season + 1, 7, 1));
         // College players change only as they grow along their path; a pro's mental and physical sides move with age too.
         bool ages = !leaves && (!s.InCollege || up);
@@ -108,7 +109,7 @@ public sealed partial class StaffViewModel
             (string Badge, IBrush Bg, IBrush Fg, string Arrow, IBrush ArrowFg) x = ("steady", Drawn.Track, Drawn.Grey, "–", Drawn.Muted);
             var normal = ("normal", Drawn.Track, Drawn.Grey, "▲", Drawn.Green);
             (string, IBrush, IBrush, string, IBrush) Extra(string badge) => (badge, Drawn.GreenBg, Drawn.Green, "▲▲", Drawn.Green);
-            if (IsSkill(g)) x = up ? IsSkill(focus) ? focus == g ? Extra("faster") : ("slower", Drawn.AmberBg, Drawn.Amber, "▽", Drawn.Amber) : normal : down ? ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red) : x;
+            if (IsSkill(g)) x = skills ? IsSkill(focus) ? focus == g ? Extra("faster") : ("slower", Drawn.AmberBg, Drawn.Amber, "▽", Drawn.Amber) : normal : up && focus == g ? ("a little", Drawn.GreenBg, Drawn.Green, "▲", Drawn.Green) : down ? ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red) : x;
             else if (!ages) { }
             else if (g == AttrGroup.Mental) x = focus == g ? Extra("extra") : age <= 31 ? normal : x;
             else if (age >= 30) x = focus == g ? ("slower decline", Drawn.AmberBg, Drawn.Amber, "▼", Drawn.Amber) : ("declining", Drawn.Track, Drawn.Grey, "▼", Drawn.Red);
@@ -118,10 +119,11 @@ public sealed partial class StaffViewModel
         }).ToList();
 
         var (pros, cons) = leaves ? (new[] { "Nothing left to plan: he turns pro this summer" }, new[] { "A focus changes nothing for him now" })
-            : !StaffTrainsHere ? (new[] { "His focus is kept for a career where it counts" }, new[] { "In this league what a player works on doesn't change his growth" })
-            : IsSkill(focus) && !up ? (new[] { "Ready if he starts growing again" }, new[] { "He isn't growing this summer, so a skill focus changes little" })
-            : IsSkill(focus) ? (new[] { $"{AreaName(focus!.Value)} attributes grow nearly twice as fast", "The best way to fix a weak skill group or build a specialist" },
-                new[] { "The other two skill groups grow about half to two-thirds as fast", "His ability grows the same either way: this is a trade" })
+            : !StaffTrainsHere ? (new[] { "Nothing to gain from a focus here" }, new[] { "In this league what a player works on doesn't change his growth" })
+            : !up && (focus == null || IsSkill(focus) || !ages) ? (new[] { focus == null ? "Nothing to slow down" : "Ready if he starts growing again" }, new[] { "He isn't growing this summer, so a focus on his skills changes little" })
+            : !skills && (focus == null || IsSkill(focus)) ? (new[] { focus == null ? "Even growth, what there is of it" : $"What little skill growth he has goes to {AreaName(focus.Value)}" }, new[] { "He's only growing a little this summer" })
+            : IsSkill(focus) ? (new[] { $"{AreaName(focus!.Value)} attributes grow faster", "The best way to fix a weak skill group or build a specialist" },
+                new[] { "The other two skill groups grow slower", "His ability grows the same either way: this is a trade" })
             : focus == AttrGroup.Mental || focus == AttrGroup.Physical ? (new[] { focus == AttrGroup.Physical && age >= 30 ? "Slows the physical decline that starts at 30" : $"Extra {AreaName(focus.Value).ToLowerInvariant()} growth this summer" },
                 new[] { "The extra comes out of his skills: his ability grows the same" })
             : (new[] { "Even growth across the skill groups", "Nothing slowed down" }, new[] { "No group grows faster", "His weakest group stays his weakest" });

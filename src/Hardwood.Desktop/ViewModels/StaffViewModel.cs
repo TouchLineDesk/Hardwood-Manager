@@ -100,8 +100,9 @@ public static class StaffCards
     public static Avalonia.Media.IBrush RoleBrush(StaffRole r) => Roles[r];
 
     /// <summary>Run 368: a candidate's five ratings against the man in the post, in the mock-up's order.</summary>
-    public static List<VersusRow> Versus(Staff him, Staff? yours) =>
-        Order.Select(o => new VersusRow(KeyName(o.Role), Value(him, o.Role), yours == null ? null : Value(yours, o.Role), o.Role == him.Role, o.Tip + (o.Role == him.Role ? " (the one this post uses)" : ""))).ToList();
+    public static List<VersusRow> Versus(Staff him, Staff? yours, bool trains) =>
+        Order.Select(o => new VersusRow(KeyName(o.Role), Value(him, o.Role), yours == null ? null : Value(yours, o.Role), o.Role == him.Role,
+            (!trains && o.Role == StaffRole.DevelopmentCoach ? "Development: no effect on growth in this league" : !trains && o.Role == StaffRole.AssistantCoach ? "Coaching: your game plans, when he makes them" : o.Tip) + (o.Role == him.Role ? " (the one this post uses)" : " (this post doesn't use it)"))).ToList();
 
     /// <summary>15+ green, 8–14 blue, 7 and under red: the summer cards' coach bands.</summary>
     public static Avalonia.Media.IBrush BandBrush(int v) => v >= 15 ? StandingRow.PlayoffBrush : v <= 7 ? StandingRow.RelegationBrush : Mid;
@@ -119,7 +120,7 @@ public static class StaffCards
     {
         (StaffRole.AssistantCoach, "Coa", "Coaching: tactics and in-game work; also feeds development"),
         (StaffRole.DevelopmentCoach, "Dev", "Development: teaching young players, the main driver of growth"),
-        (StaffRole.StrengthCoach, "Fit", "Fitness: lowers injury risk and slows physical decline"),
+        (StaffRole.StrengthCoach, "Fit", "Fitness: lowers injury risk"),
         (StaffRole.Physio, "Med", "Medical: shortens injuries"),
         (StaffRole.Scout, "Sco", "Scouting: how much of other players' ratings you can see"),
     };

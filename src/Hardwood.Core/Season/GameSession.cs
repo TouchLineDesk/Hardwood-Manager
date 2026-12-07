@@ -249,15 +249,15 @@ public sealed partial class GameSession
     public long StaffPayFor(Staff st) => !Abroad ? st.Salary
         : Math.Max(1_000, (long)Math.Round(Generation.StaffGenerator.SalaryFor(st) * Budgets.StaffScale(MySalaryScale) / 1000) * 1000);
 
-    public bool HireStaff(Staff st)
+    public bool HireStaff(Staff st, long? wage = null, int? years = null)
     {
         if (!Employed) return false;   // run 81 (code review, like H43): out of work there are no staff of yours to change
         if (!League.FreeStaff.Remove(st)) return false;
         var existing = HumanTeam.Staff.FirstOrDefault(x => x.Role == st.Role);
         if (existing != null) { HumanTeam.Staff.Remove(existing); existing.TeamId = null; League.FreeStaff.Add(existing); }
         st.TeamId = HumanTeam.Id;
-        st.ContractYears = Math.Max(1, st.ContractYears);
-        st.Salary = StaffPayFor(st);
+        st.ContractYears = years ?? Math.Max(1, st.ContractYears);
+        st.Salary = wage ?? StaffPayFor(st);
         HumanTeam.Staff.Add(st);
         Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} {(InNabl ? $"on {Hardwood.Core.Presentation.Articles.With(st.ContractYears)}-year deal at" : "for")} ${st.Salary / 1e6:F2}M{(InNabl ? "" : " a year")}." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
         SaveNow();

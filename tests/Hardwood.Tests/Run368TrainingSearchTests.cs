@@ -97,6 +97,9 @@ public class Run368TrainingSearchTests
             Assert.All(st.Market, r => Assert.True(r.Comes));
             var him = st.Market.First(r => r.Staff != physio); st.PickMarket(him); Settle();
             Assert.Equal("Interview", st.HirePanel!.Button);
+            st.SetFilter(StaffViewModel.StarFilter); Assert.Empty(st.Market);
+            st.SetFilter(StaffViewModel.ComeFilter); Assert.Same(him.Staff, st.SelectedMarket!.Staff);   // a filter that hid him gives him back
+            him = st.SelectedMarket;
             Assert.False(st.HirePanel.HasAnswer);
             st.StarCommand.Execute(him); Assert.True(s.IsShortlisted(him.Staff));
             Assert.Contains(st.SearchPills, p => p.Label == "★ Shortlist 1");
@@ -111,6 +114,7 @@ public class Run368TrainingSearchTests
             Named<Button>("HireButton").Command!.Execute(null); Settle();
             Assert.Contains(him.Staff, t.Staff);
             Assert.Equal("✓ Hired", st.HirePanel!.Button);
+            Assert.Contains(s.Inbox, m => m.Title == $"Hired {him.Name}" && m.Body.Contains($"${him.Staff.Salary / 1e6:F2}M"));   // the agreed wage, not his usual one
             Assert.Contains("(new)", st.RoleCards.Single(c => c.Role == StaffRole.Physio).Holder);
             Sizes("search-hired");
             // The next post: him against your man.
@@ -151,7 +155,8 @@ public class Run368TrainingSearchTests
             row.Focus.Single(f => f.Label == "Shooting").Go.Execute(null); Settle();
             Assert.Equal(AttrGroup.Shooting, plan.Focus[row.Player.Id]);
             Assert.Same(row.Player, st.FocusPick!.Player);
-            Assert.Equal(trains ? new[] { "faster", "slower", "slower" } : new[] { "normal", "normal", "normal" }, st.FocusPick.Groups.Take(3).Select(g => g.Badge));
+var badges = st.FocusPick.Groups.Take(3).Select(g => g.Badge).ToList();
+            if (trains) Assert.Equal(new[] { "faster", "slower", "slower" }, badges); else Assert.All(badges, b => Assert.Contains(b, new[] { "normal", "steady" }));
             Sizes("focus");
             st.Players.Single(r => r.Player == row.Player).Focus[0].Go.Execute(null); Settle();
             Assert.False(plan.Focus.ContainsKey(row.Player.Id));
