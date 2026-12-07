@@ -106,7 +106,7 @@ public class Run286StaffOverviewTests
             var sc = st.Ours.Single(r => r.Staff.Role == StaffRole.StrengthCoach);
             Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
             // Review: the cards' numbers follow the intensity slider.
-            st.Intensity = t.Training.Intensity >= 50 ? 10 : 90; Settle();
+            st.UseReadyWeek(t.Training.Intensity >= 50 ? 10 : 90); Settle();
             Assert.Contains($"training quality {StaffEffects.TrainingQuality(t):0.0} with him", dev.Impact);
             Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.Impact);
             // Responsibilities follow the switches.
@@ -121,7 +121,7 @@ public class Run286StaffOverviewTests
             // A vacancy's "Find one" opens Staff search on that role.
             st.FindFor(StaffRole.Physio); Settle();
             Assert.Equal(StaffViewModel.SearchTab, st.Tab);
-            Assert.Equal("Physio", st.RoleFilter);
+            Assert.Equal(StaffRole.Physio, st.SearchRole);
 
             if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir)
             {

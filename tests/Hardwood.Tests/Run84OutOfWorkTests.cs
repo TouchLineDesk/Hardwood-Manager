@@ -72,7 +72,7 @@ public class Run84OutOfWorkTests
             Assert.Null(club.DepthChart);
 
             // The cached pages can't write either, even if a control fires (belt and braces).
-            staff.Intensity = intensity >= 50 ? 10 : 90;
+            staff.UseReadyWeek(intensity >= 50 ? 10 : 90);
             Assert.Equal(intensity, club.Training.Intensity);
             var rotation = (RotationViewModel)vm.Page("Rotation");
             rotation.AutoRotation();

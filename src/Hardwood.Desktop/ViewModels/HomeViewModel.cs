@@ -216,7 +216,7 @@ public sealed partial class HomeViewModel : PageViewModel
     private void OpenFirstWeek(Hardwood.Core.Guide.FirstWeekItem it)
     {
         Shell.Navigate(it.Page);
-        if (it.Step == Hardwood.Core.Guide.FirstWeekStep.Practice && Shell.CurrentPage is StaffViewModel staff) { staff.Tab = StaffViewModel.TrainingTab; staff.TrainingSub = StaffViewModel.CalendarSub; }   // review (run 312): the week is on the Calendar
+        if (it.Step == Hardwood.Core.Guide.FirstWeekStep.Practice && Shell.CurrentPage is StaffViewModel staff) { staff.Tab = StaffViewModel.TrainingTab; staff.TrainingSub = StaffViewModel.WeekView; }
     }
 
     private void HandFirstWeek(Hardwood.Core.Guide.FirstWeekItem it)

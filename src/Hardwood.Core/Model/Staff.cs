@@ -16,7 +16,7 @@ public sealed class Staff
     public int Coaching { get; set; } = 10;
     /// <summary>Teaching young players: the main driver of growth.</summary>
     public int Development { get; set; } = 10;
-    /// <summary>Conditioning: lowers injury risk, slows physical decline.</summary>
+    /// <summary>Conditioning: lowers injury risk.</summary>
     public int Fitness { get; set; } = 10;
     /// <summary>Medical: shortens injuries.</summary>
     public int Medical { get; set; } = 10;
@@ -93,7 +93,7 @@ public sealed class TrainingPlan
     public Dictionary<int, AttrGroup> Focus { get; set; } = new();
 
     /// <summary>Run 287 (S2): the weekly practice calendar you set (21 slots, <see cref="PracticeWeek.Encode"/>); null = none
-    /// set, and the calendar shows the ready week for <see cref="Intensity"/> (older saves, the slider, delegated training).</summary>
+    /// set, and the calendar shows the ready week for <see cref="Intensity"/> (older saves, the ready-made weeks, delegated training).</summary>
     public string? Week { get; set; }
 
     /// <summary>The week the calendar shows: yours if you set one, else the intensity's ready week.</summary>
@@ -108,7 +108,15 @@ public sealed class TrainingPlan
         Intensity = PracticeWeek.IntensityOf(week);
     }
 
-    /// <summary>Sets the intensity directly (the slider, delegated training): the calendar goes back to the ready week.</summary>
+    /// <summary>Run 368: puts a whole week in place (a ready-made one with a lean); its load becomes the intensity.</summary>
+    public void SetWeek(string code)
+    {
+        if (PracticeWeek.Decode(code) is not { } week) return;
+        Week = code;
+        Intensity = PracticeWeek.IntensityOf(week);
+    }
+
+    /// <summary>Sets the intensity directly (a ready-made week, delegated training): the calendar goes back to the ready week.</summary>
     public void SetIntensity(int intensity)
     {
         Intensity = Math.Clamp(intensity, 0, 100);

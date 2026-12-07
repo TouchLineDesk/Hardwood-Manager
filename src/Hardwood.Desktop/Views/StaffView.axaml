@@ -3,7 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.StaffView"
-             x:DataType="vm:StaffViewModel">
+             x:DataType="vm:StaffViewModel" x:Name="Staff">
   <UserControl.Styles>
     <!-- Run 286: five tabs at the College page's size, so they stay on one row at 1280 and 130%. -->
     <Style Selector="TabControl#StaffTabs > TabItem">
@@ -11,18 +11,11 @@
       <Setter Property="MinHeight" Value="40"/>
       <Setter Property="Padding" Value="10,0"/>
     </Style>
-    <!-- Run 312 (F4): the Training sub-tabs a size below the page's tabs. -->
-    <Style Selector="TabControl#TrainingTabs > TabItem">
-      <Setter Property="FontSize" Value="15"/>
-      <Setter Property="MinHeight" Value="32"/>
-      <Setter Property="Padding" Value="8,0"/>
-    </Style>
-    <!-- Run 287 (S2): the picked session on the palette wears a white outline. -->
-    <Style Selector="ItemsControl#SessionPalette Border.pick">
-      <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    <Style Selector="ItemsControl#SessionPalette Border.pick.picked">
-      <Setter Property="BorderThickness" Value="2"/>
+    <!-- Run 368: while your development coach plans, the greyed pills and slots still show his choices (the panel is dimmed instead). -->
+    <Style Selector="Button.keep:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{TemplateBinding Background}"/>
+      <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}"/>
+      <Setter Property="Foreground" Value="{TemplateBinding Foreground}"/>
     </Style>
   </UserControl.Styles>
   <ScrollViewer>
@@ -30,7 +23,7 @@
       <Grid ColumnDefinitions="*,Auto">
         <WrapPanel VerticalAlignment="Center">
           <TextBlock Text="Staff &amp; Training" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
-          <TextBlock x:Name="StaffHeadLine" Text="{Binding HeadLine}" Foreground="#9AA3B2" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <TextBlock x:Name="StaffHeadLine" Text="{Binding TabLine}" Foreground="#9AA3B2" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </WrapPanel>
         <c:HelpButton Grid.Column="1" x:Name="StaffHelp" Title="Staff &amp; Training" Lines="{x:Static vm:StaffViewModel.Help}" VerticalAlignment="Center" Margin="10,0,12,0"/>
       </Grid>
@@ -169,396 +162,366 @@
           </StackPanel>
         </TabItem>
         <TabItem Header="Staff search">
-          <!-- Staff F2 (run 310, Danny's `danny-staff-keep-going-dec3`; FM's Staff Search, `claude/fm-reference-dec2.md` §3): a strip,
-               the role chips and the shortlist, then one table with a coloured cell per rating. Explanations live in tooltips. -->
-          <StackPanel Spacing="8">
-            <ItemsControl x:Name="SearchStrip" ItemsSource="{Binding SearchChips}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="c:Chip">
-                  <Border Classes="panel" Padding="10,4" Margin="0,0,8,4" ToolTip.Tip="{Binding Sub}" Background="#161B22">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding Value}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <ItemsControl x:Name="RoleChips" ItemsSource="{Binding RoleChips}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:FilterChip">
-                  <Button Classes="filter" Classes.on="{Binding Selected}" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}" Tag="{Binding Name}" Click="OnRoleClick">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                      <TextBlock Text="{Binding Record}" Classes="filterRecord"/>
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="{Binding Interview}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <ToggleButton x:Name="ShortlistToggle" Classes="filter" Classes.on="{Binding ShortlistOnly}" IsChecked="{Binding ShortlistOnly}" Content="{Binding ShortlistLabel}"
-                              ToolTip.Tip="Show only the candidates you starred (☆ in the table)"/>
-                <Button Content="Interview" Command="{Binding InterviewCandidateCommand}" IsEnabled="{Binding SelectedMarket, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a row first: will he come, and on what terms?" ToolTip.ShowOnDisabled="True"/>
-                <Button Classes="primary" Content="Hire on his terms" Command="{Binding HireCommand}" IsEnabled="{Binding CanHire}" ToolTip.Tip="Interview him first" ToolTip.ShowOnDisabled="True"/>
-              </StackPanel>
-            </Grid>
-            <TextBlock x:Name="SearchEmpty" Text="{Binding EmptyNote}" Classes="muted" IsVisible="{Binding HasEmptyNote}"/>
-            <DataGrid x:Name="StaffMarketGrid" ItemsSource="{Binding Market}" SelectedItem="{Binding SelectedMarket}" Height="460" IsReadOnly="True" CanUserSortColumns="True" FrozenColumnCount="3"
-                      IsVisible="{Binding !HasEmptyNote}" GridLinesVisibility="Horizontal">
-              <DataGrid.Columns>
-                <DataGridTemplateColumn Header="★" Width="40" SortMemberPath="Shortlisted">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Button Classes="star" Content="{Binding Star}" Click="OnStarClick" ToolTip.Tip="{Binding StarTip}" Padding="6,0" Background="Transparent" BorderThickness="0"
-                              Foreground="#E3B341" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Role" Width="112" SortMemberPath="Role">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding RoleBrush}" CornerRadius="4" Padding="7,1" Margin="4,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Role}">
-                        <TextBlock Text="{Binding RoleShort}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Name" Width="*" MinWidth="200" SortMemberPath="Name">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <DockPanel Margin="4,0" VerticalAlignment="Center">
-                        <Border DockPanel.Dock="Right" Background="#2A3440" CornerRadius="4" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPast}" ToolTip.Tip="{Binding PastTagTip}">
-                          <TextBlock Text="{Binding PastTag}" FontSize="10.5" Foreground="White"/>
-                        </Border>
-                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                      </DockPanel>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="44"/>
-                <DataGridTemplateColumn Header="Coa" Width="46" SortMemberPath="Coaching">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding CoaCell.Brush}" BorderBrush="White" BorderThickness="{Binding CoaCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding CoaCell.Tip}">
-                        <TextBlock Text="{Binding CoaCell.Value}" Foreground="White" FontWeight="{Binding CoaCell.Weight}" HorizontalAlignment="Center"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Dev" Width="46" SortMemberPath="Development">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding DevCell.Brush}" BorderBrush="White" BorderThickness="{Binding DevCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding DevCell.Tip}">
-                        <TextBlock Text="{Binding DevCell.Value}" Foreground="White" FontWeight="{Binding DevCell.Weight}" HorizontalAlignment="Center"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Fit" Width="46" SortMemberPath="Fitness">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding FitCell.Brush}" BorderBrush="White" BorderThickness="{Binding FitCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding FitCell.Tip}">
-                        <TextBlock Text="{Binding FitCell.Value}" Foreground="White" FontWeight="{Binding FitCell.Weight}" HorizontalAlignment="Center"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Med" Width="46" SortMemberPath="Medical">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding MedCell.Brush}" BorderBrush="White" BorderThickness="{Binding MedCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding MedCell.Tip}">
-                        <TextBlock Text="{Binding MedCell.Value}" Foreground="White" FontWeight="{Binding MedCell.Weight}" HorizontalAlignment="Center"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Sco" Width="46" SortMemberPath="Scouting">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding ScoCell.Brush}" BorderBrush="White" BorderThickness="{Binding ScoCell.Outline}" CornerRadius="3" Margin="3,2" Padding="0,1" ToolTip.Tip="{Binding ScoCell.Tip}">
-                        <TextBlock Text="{Binding ScoCell.Value}" Foreground="White" FontWeight="{Binding ScoCell.Weight}" HorizontalAlignment="Center"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Style" Width="110" SortMemberPath="Style">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <TextBlock Text="{Binding Style}" Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StyleText}"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="vs yours" Width="116" SortMemberPath="CompareValue">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <Border Background="{Binding CompareBrush}" CornerRadius="4" Padding="7,1" Margin="4,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding CompareTip}">
-                        <TextBlock Text="{Binding Compare}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                      </Border>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Asks" Width="72" SortMemberPath="PayValue">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:StaffRow">
-                      <TextBlock Text="{Binding Salary}" Margin="4,0" VerticalAlignment="Center" ToolTip.Tip="His salary a season if you hire him"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-          </StackPanel>
-        </TabItem>
-        <TabItem Header="Training plan">
+          <!-- Run 368 (`danny-staff-search-mockup-dec5`): a card per post, its candidates, one candidate against your man. -->
           <StackPanel Spacing="10">
-          <!-- Run 313: outside the NBA and college the note is one amber pill; its sentence is the tooltip. -->
-          <Border Name="TrainingNotePill" Background="#B7791F" CornerRadius="8" Padding="8,2" HorizontalAlignment="Left" IsVisible="{Binding HasTrainingNote}"
-                  ToolTip.Tip="{Binding TrainingNote}">
-            <TextBlock Text="{Binding TrainingNotePill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
-          </Border>
-          <!-- Staff F4 (run 312, Danny's `danny-staff-keep-going-dec3`): FM's Training sub-tabs. Calendar keeps the practice week
-               and the intensity; Coaches is FM's Training · Coaches (units, stars, "Led by", workload); Individual is the focus table. -->
-          <TabControl x:Name="TrainingTabs" SelectedIndex="{Binding TrainingSub}">
-          <TabItem Header="Calendar">
-          <StackPanel Spacing="10">
-          <!-- Run 287 (Danny's `-staff-training`, S2): the weekly practice calendar, FM21's Training Calendar in basketball words. -->
-          <!-- Review (run 313): delegated training locks the editing controls, not the panel, so the "?" and the tooltips still read. -->
-          <Border Classes="panel" Name="PracticeWeek">
-            <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Practice week" Classes="h2" Margin="0" VerticalAlignment="Center"/>
-                  <c:HelpButton x:Name="WeekHelp" Title="Practice week" Lines="{Binding WeekHelpLines}"/>
-                </StackPanel>
-                <Button Grid.Column="2" Content="Use the ready week" Command="{Binding ResetWeekCommand}" IsVisible="{Binding WeekIsYours}" IsEnabled="{Binding TrainingManual}"
-                        ToolTip.Tip="Go back to the ready week for this intensity (moving the slider does the same)"/>
-              </Grid>
-              <!-- Run 313 (Danny's `danny-staff-keep-going-dec3`): the week as pills (load, intensity, whose week, happiness, lean);
-                   each sentence is its pill's tooltip. -->
-              <ItemsControl Name="WeekPills" ItemsSource="{Binding WeekPills}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:WeekPill">
-                    <Border Background="{Binding Brush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,4" ToolTip.Tip="{Binding Tip}">
-                      <TextBlock Text="{Binding Text}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <ItemsControl Name="SessionPalette" ItemsSource="{Binding SessionChoices}" IsEnabled="{Binding TrainingManual}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SessionChoice">
-                    <Button Command="{Binding Owner.PickSessionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Margin="0,0,6,6" Padding="0">
-                      <Border Classes="pick" Classes.picked="{Binding Picked}" Background="{Binding Fill}" BorderBrush="White" Padding="8,3" CornerRadius="3">
-                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12.5" FontWeight="SemiBold"/>
-                      </Border>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Text="{Binding BrushLine}" FontSize="12" Classes="muted" TextWrapping="Wrap" Background="Transparent"
-                         ToolTip.Tip="Click a slot in the week to put this session there"/>
-              <!-- Run 287: the grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
-              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                <StackPanel Width="700" Spacing="4">
-                <Grid ColumnDefinitions="78,*">
-                  <ItemsControl Grid.Column="1" ItemsSource="{Binding WeekDays}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:WeekDay">
-                        <StackPanel Margin="2,0" ToolTip.Tip="{Binding Tip}">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                          <TextBlock Text="{Binding Date}" Classes="muted" FontSize="11" HorizontalAlignment="Center"/>
-                          <TextBlock Text="{Binding Load}" Foreground="{Binding LoadBrush}" FontSize="11" HorizontalAlignment="Center"/>
-                          <Border Height="6" CornerRadius="3" Background="#22FFFFFF" Width="76" Margin="0,2,0,0" HorizontalAlignment="Center">
-                            <Border Width="{Binding BarWidth}" Background="{Binding LoadBrush}" CornerRadius="3" HorizontalAlignment="Left"/>
-                          </Border>
-                          <TextBlock Text="{Binding Why}" Classes="muted" FontSize="10" HorizontalAlignment="Center" Height="14"/>
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Grid>
-                <Grid ColumnDefinitions="78,*">
-                  <UniformGrid Rows="3" Columns="1">
-                    <TextBlock Text="Morning" Classes="muted" VerticalAlignment="Center"/>
-                    <TextBlock Text="Afternoon" Classes="muted" VerticalAlignment="Center"/>
-                    <TextBlock Text="Evening" Classes="muted" VerticalAlignment="Center"/>
-                  </UniformGrid>
-                  <ItemsControl Grid.Column="1" Name="WeekGrid" ItemsSource="{Binding WeekCells}" IsEnabled="{Binding TrainingManual}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:WeekCell">
-                        <!-- H329 (run 367): a game, travel or recovery is a flat tile, not a button. -->
-                        <Panel Height="46" Margin="2">
-                        <Border Background="{Binding Fill}" Opacity="0.75" CornerRadius="3" IsVisible="{Binding IsSchedule}" ToolTip.Tip="{Binding Tip}">
-                          <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Sub}" Foreground="#DDE3EA" FontSize="10" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                          </StackPanel>
-                        </Border>
-                        <Button Command="{Binding Owner.PaintCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}"
-                                Background="{Binding Fill}" IsVisible="{Binding Paintable}" Padding="2,3" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
-                          <StackPanel>
-                            <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Sub}" Foreground="#DDE3EA" FontSize="10" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                          </StackPanel>
-                        </Button>
-                        </Panel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </Grid>
-                </StackPanel>
-              </Viewbox>
-              <StackPanel Orientation="Horizontal" Spacing="8" Name="WeekBar">
-                <Border Height="8" Width="260" CornerRadius="4" Background="#22FFFFFF" VerticalAlignment="Center"
-                        ToolTip.Tip="{Binding WeekSummary}">
-                  <Border Width="{Binding WeekBarWidth}" Background="{Binding WeekBarFill}" CornerRadius="4" HorizontalAlignment="Left"/>
-                </Border>
-              </StackPanel>
-              <!-- Run 288 (S3): the picked session's card: what it trains and what it costs, from the game's own formulas.
-                   H331 (run 316): under the week, so the grid sits right under the palette that paints it (at 1280/130% the
-                   card pushed the grid to the foot of the screen). -->
-              <Border Name="SessionCard" BorderBrush="{Binding CardFill}" BorderThickness="4,0,0,0" Padding="10,6" Background="#14FFFFFF" CornerRadius="3"
-                      IsVisible="{Binding HasCard}">
-                <StackPanel Spacing="3">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding CardTitle}" FontWeight="SemiBold" FontSize="14"/>
-                    <TextBlock Text="{Binding CardKind}" Classes="muted" FontSize="12" VerticalAlignment="Bottom"/>
+            <ItemsControl x:Name="RoleCards" ItemsSource="{Binding RoleCards}" Margin="0,0,-8,-8">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="178" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RoleCard">
+                <Button Classes="roleCard" Command="{Binding Go}" ToolTip.Tip="{Binding Tip}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="2" CornerRadius="10" Padding="12,9" Margin="0,0,8,8"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Title}" Classes="drawnHead"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Holder}" Foreground="#E8EBF0" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      <Panel Grid.Column="1"><Border Background="{Binding Fill}" CornerRadius="4" Padding="5,1" MinWidth="26" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Number}" Foreground="{Binding Ink}" FontWeight="Black" HorizontalAlignment="Center"/></Border></Panel>
+                    </Grid>
+                    <TextBlock Text="{Binding Note}" Foreground="{Binding NoteFg}" FontSize="11" FontWeight="Bold" TextWrapping="Wrap"/>
                   </StackPanel>
-                  <ItemsControl ItemsSource="{Binding CardLines}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:CardLine">
-                        <Grid ColumnDefinitions="96,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Text}">
-                          <TextBlock Text="{Binding Label}" Classes="muted" FontSize="12"/>
-                          <TextBlock Grid.Column="1" Text="{Binding Shown}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
+                </Button>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <c:SplitPanel Ratio="1.9" StackBelow="880">
+              <Border x:Name="Candidates" Classes="recruitCard" Padding="12">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding SearchTitle}" FontWeight="Black"/>
+                      <TextBlock Text="{Binding SearchCount}" Classes="muted" FontSize="12"/>
+                    </StackPanel>
+                    <ItemsControl Grid.Column="1" x:Name="SearchPills" ItemsSource="{Binding SearchPills}" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Classes="keep" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="11,4" FontSize="11" FontWeight="Bold" Margin="0,0,6,4"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,34" x:Name="CandidateHeads">
+                    <c:FoldColumns Columns="*,36,60,92,92,88" FoldBelow="0" Margin="9,4">
+                      <TextBlock Classes="drawnHead" Text="CANDIDATE"/><TextBlock Classes="drawnHead" Text="{Binding KeyHead}"/><TextBlock Classes="drawnHead" Text="VS YOURS"/>
+                      <TextBlock Classes="drawnHead" Text="STYLE"/><TextBlock Classes="drawnHead" Text="WOULD HE COME?"/><TextBlock Classes="drawnHead" Text="USUAL WAGE"/>
+                    </c:FoldColumns>
+                  </Grid>
+                  <TextBlock x:Name="SearchEmpty" Text="{Binding EmptyNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasEmptyNote}"/>
+                  <ItemsControl x:Name="CandidateRows" ItemsSource="{Binding Market}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StaffRow">
+                      <Grid ColumnDefinitions="*,34" Margin="0,0,0,3">
+                        <Button Classes="candidate" Command="{Binding #Staff.DataContext.PickCandidateCommand}" CommandParameter="{Binding}" Background="{Binding RowBg}" BorderBrush="{Binding RowEdge}" BorderThickness="1" CornerRadius="6" Padding="8,6"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                          <c:FoldColumns Columns="*,36,60,92,92,88" Fold="0,3:*;1,2:62;4,5:106" FoldBelow="518">
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" Foreground="#E8EBF0" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                              <WrapPanel>
+                                <TextBlock Text="{Binding SearchSub}" Classes="muted" FontSize="11" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding PastTag}" Foreground="#E2C172" FontSize="11" IsVisible="{Binding HasPast}" Background="Transparent" ToolTip.Tip="{Binding PastTagTip}"/>
+                              </WrapPanel>
+                            </StackPanel>
+                            <Border Background="{Binding Fill}" CornerRadius="4" Padding="5,1" MinWidth="26" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Key}" Foreground="{Binding Ink}" FontWeight="Black" HorizontalAlignment="Center"/></Border>
+                            <TextBlock Text="{Binding Versus}" Foreground="{Binding VersusFg}" FontWeight="Black" VerticalAlignment="Center"/>
+                            <Border Background="#262C38" CornerRadius="4" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding StyleText}"><TextBlock Text="{Binding Style}" Foreground="#C8CDD6" FontSize="11" FontWeight="Bold"/></Border>
+                            <TextBlock Text="{Binding ComeText}" Foreground="{Binding ComeFg}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Wage}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          </c:FoldColumns>
+                        </Button>
+                        <Button Grid.Column="1" Classes="star" Content="{Binding Star}" Command="{Binding #Staff.DataContext.StarCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding StarTip}" AutomationProperties.Name="Shortlist"
+                                Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Foreground="#E3B341" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate></ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
               </Border>
-            </StackPanel>
-          </Border>
-          <Border Classes="panel">
-                  <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding IntensityTip}">
-                      <TextBlock Text="Training intensity" FontWeight="SemiBold"/>
-                      <TextBlock Grid.Column="1" Name="IntensityWord" Text="{Binding IntensityWord}" Classes="muted"/>
+              <Border x:Name="HireCard" Classes="recruitCard" IsVisible="{Binding HasHire}" BorderBrush="{Binding HirePanel.Edge, FallbackValue={x:Null}}" Padding="14">
+                <ContentControl Content="{Binding HirePanel}" HorizontalContentAlignment="Stretch">
+                  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:HirePanel"><StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="58,*">
+                    <Border Width="46" Height="46" CornerRadius="23" Background="#262C38" HorizontalAlignment="Left"><TextBlock Text="{Binding Initials}" Foreground="#C8CDD6" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Black" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="{Binding Versus}" Classes="drawnHead"/>
+                  <ItemsControl x:Name="VersusRows" ItemsSource="{Binding Ratings}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:VersusRow">
+                      <Grid ColumnDefinitions="92,36,*,28" Margin="0,0,0,7" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <TextBlock Text="{Binding Label}" Foreground="{Binding LabelFg}" FontWeight="{Binding Weight}" FontSize="12" VerticalAlignment="Center"/>
+                        <Panel Grid.Column="1"><Border Background="{Binding Fill}" CornerRadius="4" Padding="5,1" MinWidth="26" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding His}" Foreground="{Binding Ink}" FontWeight="Black" HorizontalAlignment="Center"/></Border></Panel>
+                        <c:GoalBar Grid.Column="2" Fill="{Binding Pct}" Mark="{Binding Mark}" Bar="{Binding Gold}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding MineText}" Classes="muted" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Gold bar: him · white tick: yours" Classes="muted" FontSize="10"/>
+                  <c:SplitPanel Ratio="1" StackBelow="260" Gap="10">
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="ADDS" Foreground="#7FDCA0" FontSize="11" FontWeight="Black"/>
+                      <ItemsControl ItemsSource="{Binding Adds}">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PlanChip">
+                          <Border Background="{Binding Bg}" CornerRadius="6" Padding="9,5" Margin="0,0,0,5"><TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="COSTS" Foreground="#F3A0A0" FontSize="11" FontWeight="Black"/>
+                      <ItemsControl ItemsSource="{Binding Costs}">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PlanChip">
+                          <Border Background="{Binding Bg}" CornerRadius="6" Padding="9,5" Margin="0,0,0,5"><TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </c:SplitPanel>
+                  <Border x:Name="HireAnswer" IsVisible="{Binding HasAnswer}" Background="{Binding AnswerBg}" BorderBrush="{Binding AnswerEdge}" BorderThickness="3,0,0,0" CornerRadius="8" Padding="10">
+                    <TextBlock Text="{Binding Answer}" Foreground="#E8EBF0" FontSize="12" TextWrapping="Wrap"/>
+                  </Border>
+                  <Button x:Name="HireButton" Classes="goldPick" Content="{Binding Button}" Command="{Binding #Staff.DataContext.HireStepCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Why}"
+                          FontSize="14" FontWeight="Black" Height="40" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+                  <TextBlock Text="{Binding Why}" Foreground="{Binding WhyFg}" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+              </Border>
+            </c:SplitPanel>
+          </StackPanel>
+        </TabItem>
+        <TabItem Header="Training plan">
+          <!-- Run 368 (`danny-training-plan-mockup-dec5`): click a session, click a slot; nothing moves on hover. -->
+          <StackPanel Spacing="10">
+            <Border x:Name="Planner" Classes="recruitCard" BorderBrush="{Binding PlannerEdge}" Padding="14,8">
+              <Grid ColumnDefinitions="Auto,*">
+                <ToggleSwitch x:Name="PlannerSwitch" OnContent="{x:Null}" OffContent="{x:Null}" IsChecked="{Binding DelegateTraining}" MinWidth="0" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Your development coach plans training"/>
+                <c:SplitPanel Grid.Column="1" Ratio="1.3" StackBelow="640" VerticalAlignment="Center">
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Your development coach plans training" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding PlannerText}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <Border x:Name="GrowTag" Background="{Binding GrowBg}" CornerRadius="4" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Text="{Binding GrowTag}" Foreground="{Binding GrowFg}" FontSize="11" FontWeight="ExtraBold" TextWrapping="Wrap"/></Border>
+                </c:SplitPanel>
+              </Grid>
+            </Border>
+            <ItemsControl Classes="drawnTabs" x:Name="TrainingTabs" ItemsSource="{Binding TrainingViews}" HorizontalAlignment="Right"/>
+
+            <c:SplitPanel x:Name="TeamWeek" Ratio="2.3" StackBelow="900" IsVisible="{Binding ShowWeek}">
+              <Border x:Name="PracticeWeek" Classes="recruitCard" Padding="12" Opacity="{Binding PlanOpacity}">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="1 · PICK A SESSION   2 · CLICK A SLOT TO PUT IT THERE" Classes="drawnHead"/>
+                  <ItemsControl x:Name="SessionPalette" ItemsSource="{Binding SessionChoices}" IsEnabled="{Binding TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SessionChoice">
+                      <Button Classes="keep" Command="{Binding Owner.PickSessionCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Margin="0,0,6,6" Padding="0" CornerRadius="14" Background="Transparent" BorderThickness="0">
+                        <Panel>
+                          <Border Background="{Binding Fill}" Opacity="{Binding Shade}" CornerRadius="14"/>
+                          <Border Classes="pick" Classes.picked="{Binding Picked}" BorderBrush="White" CornerRadius="14" Padding="11,5"><TextBlock Text="{Binding Name}" Foreground="White" FontSize="11" FontWeight="ExtraBold"/></Border>
+                        </Panel>
+                      </Button>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <!-- The grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
+                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                    <Grid Width="800" ColumnDefinitions="78,*" RowDefinitions="Auto,Auto,Auto">
+                      <ItemsControl Grid.Column="1" ItemsSource="{Binding WeekDays}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WeekDay">
+                          <StackPanel Margin="0,2,0,4">
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding NameFg}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                          </StackPanel>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <UniformGrid Grid.Row="1" Rows="3" Columns="1">
+                        <TextBlock Text="Morning" Classes="drawnHead" VerticalAlignment="Center"/>
+                        <TextBlock Text="Afternoon" Classes="drawnHead" VerticalAlignment="Center"/>
+                        <TextBlock Text="Evening" Classes="drawnHead" VerticalAlignment="Center"/>
+                      </UniformGrid>
+                      <ItemsControl Grid.Row="1" Grid.Column="1" x:Name="WeekGrid" ItemsSource="{Binding WeekCells}" IsEnabled="{Binding TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" Rows="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WeekCell">
+                          <!-- H329 (run 367): a game, travel or recovery is a flat tile, not a button. -->
+                          <Panel Height="48" Margin="2">
+                            <Border Background="{Binding Fill}" Opacity="0.8" CornerRadius="6" IsVisible="{Binding IsSchedule}" ToolTip.Tip="{Binding Tip}">
+                              <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding Sub}" Foreground="#E8EBF0" FontSize="10" HorizontalAlignment="Center"/>
+                              </StackPanel>
+                            </Border>
+                            <Button Classes="keep" Command="{Binding Owner.PaintCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" Background="{Binding Fill}" IsVisible="{Binding Paintable}" BorderThickness="0" Padding="0" CornerRadius="6"
+                                    VerticalAlignment="Stretch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                              <Panel>
+                                <Rectangle Stroke="#59FFFFFF" StrokeThickness="1" StrokeDashArray="4,3" RadiusX="6" RadiusY="6"/>
+                                <StackPanel VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding Text}" Foreground="White" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/>
+                                  <TextBlock Text="{Binding Sub}" Foreground="#E8EBF0" FontSize="10" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                              </Panel>
+                            </Button>
+                          </Panel>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Grid.Row="2" Text="Day load" Classes="drawnHead" Margin="0,6,0,0"/>
+                      <ItemsControl Grid.Row="2" Grid.Column="1" ItemsSource="{Binding WeekDays}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WeekDay">
+                          <StackPanel Margin="4,4,4,0" Spacing="1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                            <c:GoalBar Height="8" Fill="{Binding Pct}" Mark="-1" Bar="{Binding LoadBrush}"/>
+                            <TextBlock Text="{Binding Load}" Foreground="{Binding LoadFg}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Center"/>
+                          </StackPanel>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
                     </Grid>
-                    <Slider Name="IntensitySlider" Minimum="0" Maximum="100" Value="{Binding Intensity}" ToolTip.Tip="{Binding IntensityTip}" IsEnabled="{Binding TrainingManual}"/>
+                  </Viewbox>
+                  <WrapPanel>
+                    <TextBlock Text="READY-MADE WEEKS" Classes="drawnHead" VerticalAlignment="Center" Margin="0,0,8,4"/>
+                    <ItemsControl x:Name="ReadyWeeks" ItemsSource="{Binding ReadyWeeks}" IsEnabled="{Binding TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Classes="keep" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="12,4" FontSize="11" FontWeight="Bold" Margin="0,0,6,4"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </WrapPanel>
+                  <TextBlock Text="The week repeats until you change it. Game nights and travel are drawn over it." Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+              <StackPanel Spacing="10">
+                <Border x:Name="WeekDoes" Classes="recruitCard" Padding="14">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="WHAT THIS WEEK DOES" Classes="drawnHead"/>
+                    <ItemsControl x:Name="Gauges" ItemsSource="{Binding Gauges}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PlanGauge">
+                        <StackPanel Spacing="4" Margin="0,0,0,10">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <WrapPanel>
+                              <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" Margin="0,0,8,0"/>
+                              <TextBlock Text="{Binding When}" Classes="muted" FontSize="11" VerticalAlignment="Center"/>
+                            </WrapPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding Fg}" FontWeight="Black"/>
+                          </Grid>
+                          <UniformGrid Columns="3" Margin="0,0,-3,0">
+                            <Border Height="8" CornerRadius="2" Margin="0,0,3,0" Background="{Binding Steps[0]}"/>
+                            <Border Height="8" CornerRadius="2" Margin="0,0,3,0" Background="{Binding Steps[1]}"/>
+                            <Border Height="8" CornerRadius="2" Margin="0,0,3,0" Background="{Binding Steps[2]}"/>
+                          </UniformGrid>
+                          <TextBlock Text="{Binding Text}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="WeekMorale" Text="{Binding WeekMorale}" IsVisible="{Binding HasWeekMorale}" Foreground="#F3A0A0" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Border>
+                <ContentControl x:Name="SessionCard" Content="{Binding SessionCard}" HorizontalContentAlignment="Stretch">
+                  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:SessionPanel">
+                    <Border Classes="recruitCard" BorderBrush="{Binding Fill}" BorderThickness="2" Padding="14"><StackPanel Spacing="8">
+                      <Grid ColumnDefinitions="22,Auto,*">
+                        <Border Width="14" Height="14" CornerRadius="4" Background="{Binding Fill}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="Black" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Hint}" Classes="muted" FontSize="11" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Text}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                      <c:SplitPanel Ratio="1" StackBelow="260" Gap="10">
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="ADDS" Foreground="#7FDCA0" FontSize="11" FontWeight="Black"/>
+                      <ItemsControl ItemsSource="{Binding Adds}">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PlanChip">
+                          <Border Background="{Binding Bg}" CornerRadius="6" Padding="9,5" Margin="0,0,0,5"><TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="COSTS" Foreground="#F3A0A0" FontSize="11" FontWeight="Black"/>
+                      <ItemsControl ItemsSource="{Binding Costs}">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PlanChip">
+                          <Border Background="{Binding Bg}" CornerRadius="6" Padding="9,5" Margin="0,0,0,5"><TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </c:SplitPanel>
+                      <TextBlock Text="{Binding Foot}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel></Border>
+                  </DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+                <Border x:Name="HowItWorks" Background="#13161D" BorderBrush="#3A4250" BorderThickness="1" CornerRadius="10" Padding="12">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="HOW TRAINING WORKS" Classes="drawnHead"/>
+                    <ItemsControl ItemsSource="{Binding HowTrainingWorks}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,5"/></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </c:SplitPanel>
 
-          </StackPanel>
-          </TabItem>
-          <TabItem Header="Coaches">
-            <StackPanel Spacing="10" x:Name="CoachesView">
-              <!-- A strip: each coach's workload this week (FM's coaching-team icons), the units' count, the "?". -->
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding UnitsSummary}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
-                <c:HelpButton x:Name="CoachesHelp" Title="Coaches" Lines="{x:Static vm:StaffViewModel.CoachesHelp}"/>
-              </StackPanel>
-                <ItemsControl x:Name="WorkloadStrip" ItemsSource="{Binding Workloads}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:WorkloadChip">
-                      <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,4" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                        <Panel Width="28" Height="28">
-                          <Ellipse Fill="{Binding Person.Brush}"/>
-                          <TextBlock Text="{Binding Person.Initials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Panel>
-                        <TextBlock Text="{Binding Name}" FontSize="12.5" VerticalAlignment="Center"/>
-                        <Border Background="{Binding Brush}" CornerRadius="8" Padding="7,1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Word}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
-                        </Border>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              <ItemsControl x:Name="UnitCards" ItemsSource="{Binding UnitCards}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="260" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:UnitCard">
-                    <Border Classes="panel" Margin="0,0,10,10" Padding="0" ToolTip.Tip="{Binding Tip}">
-                      <StackPanel Spacing="6">
-                        <Border Background="{Binding HeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
-                          <TextBlock Text="{Binding Header}" Foreground="White" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                        </Border>
-                        <StackPanel Spacing="6" Margin="12,0,12,10">
-                          <Grid ColumnDefinitions="Auto,*" Background="Transparent" ToolTip.Tip="{Binding StarsTip}">
-                            <StackPanel Orientation="Horizontal">
-                              <TextBlock Text="{Binding StarsOn}" Foreground="#E8B830" FontSize="16"/>
-                              <TextBlock Text="{Binding StarsHalf}" Foreground="#E8B830" Opacity="0.5" FontSize="16"/>
-                              <TextBlock Text="{Binding StarsOff}" Foreground="#3A4552" FontSize="16"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding Sessions}" Classes="muted" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                          </Grid>
-                          <ItemsControl ItemsSource="{Binding Coaches}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:PersonDot">
-                                <Panel Width="30" Height="30" Margin="0,0,6,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                  <Ellipse Fill="{Binding Brush}" IsVisible="{Binding Filled}"/>
-                                  <Ellipse Stroke="{Binding Brush}" StrokeThickness="2" StrokeDashArray="3,2" IsVisible="{Binding Vacant}"/>
-                                  <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Panel>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
+            <StackPanel x:Name="IndividualFocus" Spacing="10" IsVisible="{Binding ShowFocus}">
+              <Border x:Name="FocusTable" Classes="recruitCard" Padding="12" Opacity="{Binding PlanOpacity}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="INDIVIDUAL FOCUS · ON TOP OF THE TEAM WEEK" Classes="drawnHead"/>
+                  <c:FoldColumns x:Name="FocusHeads" Columns="*,88,200,2.6*,88" FoldBelow="0" Margin="8,6,8,2">
+                    <TextBlock Classes="drawnHead" Text="PLAYER"/><TextBlock Classes="drawnHead" Text="ABILITY / POT"/>
+                    <UniformGrid Columns="5"><TextBlock Classes="drawnHead" Text="SHO"/><TextBlock Classes="drawnHead" Text="PLY"/><TextBlock Classes="drawnHead" Text="DEF"/><TextBlock Classes="drawnHead" Text="MEN"/><TextBlock Classes="drawnHead" Text="PHY"/></UniformGrid>
+                    <TextBlock Classes="drawnHead" Text="FOCUS"/><TextBlock Classes="drawnHead" Text="BY SUMMER"/>
+                  </c:FoldColumns>
+                  <ItemsControl x:Name="FocusRows" ItemsSource="{Binding Players}">
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FocusRow">
+                      <Border Background="{Binding Bg}" BorderBrush="#1F2530" BorderThickness="0,0,0,1" Padding="8,6">
+                        <c:FoldColumns Columns="*,88,200,2.6*,88" Fold="0,1,4:130;2,3:*" FoldBelow="820">
+                          <StackPanel VerticalAlignment="Center">
+                            <Button Classes="link focusName" Command="{Binding Go}" ToolTip.Tip="What his focus does to each attribute" HorizontalAlignment="Left"><TextBlock Text="{Binding Name}" Foreground="#F3D892" FontWeight="ExtraBold" TextWrapping="Wrap"/></Button>
+                            <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11"/>
+                          </StackPanel>
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Ca}" Foreground="{Binding CaInk}" FontWeight="ExtraBold"/><TextBlock Text=" / " Foreground="#5B6372"/><TextBlock Text="{Binding Pa}" Foreground="{Binding PaInk}" FontWeight="ExtraBold"/>
+                          </StackPanel>
+                          <ItemsControl ItemsSource="{Binding Groups}" VerticalAlignment="Center" MaxWidth="200" HorizontalAlignment="Left">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" Width="200"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:GroupCell">
+                              <Border Background="{Binding Fill}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="4" MinWidth="28" Padding="3,1" HorizontalAlignment="Left" ToolTip.Tip="{Binding Tip}"><TextBlock Text="{Binding Value}" Foreground="{Binding Ink}" FontWeight="ExtraBold" HorizontalAlignment="Center"/></Border>
+                            </DataTemplate></ItemsControl.ItemTemplate>
                           </ItemsControl>
-                          <TextBlock Text="{Binding LedBy}" FontSize="12.5" TextTrimming="CharacterEllipsis" Background="Transparent" ToolTip.Tip="{Binding LedByTip}"
-                                     Classes.bad="{Binding NoCoach}"/>
-                          <Grid ColumnDefinitions="*,Auto" Background="Transparent" ToolTip.Tip="{Binding WorkloadTip}">
-                            <TextBlock Text="COACH WORKLOAD" FontSize="10.5" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
-                            <Border Grid.Column="1" Background="{Binding WorkloadBrush}" CornerRadius="8" Padding="8,1">
-                              <TextBlock Text="{Binding Workload}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
-                            </Border>
-                          </Grid>
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="CoachesSearch" Content="Staff search ›" Command="{Binding OpenSearchCommand}"/>
-                <Button x:Name="CoachesCalendar" Content="Calendar ›" Command="{Binding OpenCalendarCommand}"/>
-              </StackPanel>
-            </StackPanel>
-          </TabItem>
-          <TabItem Header="Individual">
-          <StackPanel Spacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Individual focus" Classes="h2" VerticalAlignment="Center"/>
-                  <c:HelpButton x:Name="FocusHelp" Title="Individual focus" Lines="{Binding FocusHelpLines}"/>
+                          <ItemsControl ItemsSource="{Binding Focus}" IsEnabled="{Binding #Staff.DataContext.TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Classes="keep" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="7,3" FontSize="10.5" FontWeight="Bold" Margin="0,0,4,4"/></DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendFg}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="Where his ability is heading this summer at his minutes, before luck"/>
+                        </c:FoldColumns>
+                      </Border>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="Click a name to see what his focus does to each attribute. &quot;Follow the week&quot; takes the team week's lean. Outlined in amber: his weakest group." Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
-                <c:StatStrip ItemsSource="{Binding DevelopmentChips}" Accent="{Binding Accent}"/>
-                <DataGrid ItemsSource="{Binding Players}" IsReadOnly="False" Height="380" CanUserSortColumns="False" IsEnabled="{Binding TrainingManual}">
-                  <DataGrid.Columns>
-                    <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="64" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="64" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="CA / PA" Binding="{Binding Ability}" Width="120" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Projected" Binding="{Binding Projected}" Width="100" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Staff" Binding="{Binding FromStaff}" Width="72" IsReadOnly="True"/>
-                    <DataGridTemplateColumn Header="Focus" Width="200">
-                      <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:FocusRow">
-                          <ComboBox ItemsSource="{Binding Owner.FocusOptions}" SelectedItem="{Binding Focus}" HorizontalAlignment="Stretch" Margin="2"/>
-                        </DataTemplate>
-                      </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                  </DataGrid.Columns>
-                </DataGrid>
-          </StackPanel>
-          </TabItem>
-          </TabControl>
+              </Border>
+              <ContentControl x:Name="FocusPanel" Content="{Binding FocusPick}" HorizontalContentAlignment="Stretch">
+                <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:FocusPanel">
+                  <Border Classes="recruitCard" Padding="14"><StackPanel Spacing="10">
+                    <WrapPanel>
+                      <c:PlayerLink Player="{Binding Player}" FontSize="16" FontWeight="Black" Margin="0,0,10,0"/>
+                      <TextBlock Text="{Binding Sub}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,-10,-10">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="188" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FocusGroup">
+                        <Border Background="#1D222C" BorderBrush="{Binding Top}" BorderThickness="0,3,0,0" CornerRadius="8" Padding="10" Margin="0,0,10,10"><StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Background="{Binding BadgeBg}" CornerRadius="4" Padding="6,1"><TextBlock Text="{Binding Badge}" Foreground="{Binding BadgeFg}" FontSize="11" FontWeight="Black"/></Border>
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding Attrs}">
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FocusAttr">
+                              <Grid ColumnDefinitions="*,Auto,28" Margin="0,1">
+                                <TextBlock Text="{Binding Label}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center"/>
+                                <Border Grid.Column="1" Background="{Binding Fill}" CornerRadius="4" MinWidth="24" Padding="3,0"><TextBlock Text="{Binding Value}" Foreground="{Binding Ink}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/></Border>
+                                <TextBlock Grid.Column="2" Text="{Binding Arrow}" Foreground="{Binding ArrowFg}" FontSize="11" FontWeight="Black" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                              </Grid>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel></Border>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <c:SplitPanel Ratio="1" StackBelow="560">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="PROS" Foreground="#7FDCA0" FontSize="11" FontWeight="ExtraBold"/>
+                        <ItemsControl ItemsSource="{Binding Pros}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding StringFormat='+ {0}'}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                      </StackPanel>
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="CONS" Foreground="#F3A0A0" FontSize="11" FontWeight="ExtraBold"/>
+                        <ItemsControl ItemsSource="{Binding Cons}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding StringFormat='− {0}'}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                      </StackPanel>
+                    </c:SplitPanel>
+                    <TextBlock Text="▲▲ faster than normal · ▲ normal growth · ▽ slower · ▼ declining · – no change. Growth lands in the summer." Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel></Border>
+                </DataTemplate></ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
           </StackPanel>
         </TabItem>
         <TabItem Header="Responsibilities">

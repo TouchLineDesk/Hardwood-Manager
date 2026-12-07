@@ -109,9 +109,12 @@ public sealed class DevelopmentEngine
     }
 
     /// <summary>Change a player's ability by <paramref name="caDelta"/> and move his attributes to match (college growth uses this).</summary>
-    public void Nudge(Player p, int caDelta, int age)
+    /// <param name="focus">Run 368: what your college player works on (null for everyone else). It moves which attributes grow,
+    /// never how much he grows.</param>
+    public void Nudge(Player p, int caDelta, int age, AttrGroup? focus = null)
     {
         if (caDelta == 0) return;
+        _focus = focus;
         p.CurrentAbility = Math.Clamp(p.CurrentAbility + caDelta, 20, Math.Max(20, p.PotentialAbility));
         ApplyToAttributes(p, caDelta, age);
     }

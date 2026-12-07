@@ -34,11 +34,8 @@ public class Run66StaffCardTests
         Assert.Equal(0, RatingBar.Share(3, 0));
 
         var mine = new Staff { Id = 8, FirstName = "Bo", LastName = "Hart", Role = StaffRole.Physio, Medical = 12 };
-        var up = StaffViewModel.CompareWith(mine, st);
-        Assert.Equal("+4", up.Text); Assert.Contains("Bo Hart", up.Tip); Assert.Same(StandingRow.PlayoffBrush, up.Brush);
-        Assert.Equal("-4", StaffViewModel.CompareWith(st, mine).Text);   // H360 (run 312): the number alone; the name is the tip
-        Assert.Equal("Level", StaffViewModel.CompareWith(st, st).Text);
-        Assert.Equal("Vacancy", StaffViewModel.CompareWith(null, st).Text);
+        static string Versus(Staff him, Staff? yours) => new StaffRow { Staff = him, Yours = yours?.KeyAttribute }.Versus;
+        Assert.Equal(("+4", "−4", "level", "new post"), (Versus(st, mine), Versus(mine, st), Versus(st, st), Versus(st, null)));
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
@@ -69,7 +66,7 @@ public class Run66StaffCardTests
             Assert.Equal(s.HumanTeam.Staff.Count, st.Ours.Count);
             Assert.Equal(6, st.Lines.Count);
             Assert.Equal("Physio", Assert.Single(st.Lines, l => l.Vacant).Role);
-            Assert.All(st.Ours, r => { Assert.Equal(5, r.Bars.Count); Assert.True(r.Bars[0].IsKey); Assert.Equal(r.Key, r.Bars[0].Value); Assert.False(r.HasCompare); });
+            Assert.All(st.Ours, r => { Assert.Equal(5, r.Bars.Count); Assert.True(r.Bars[0].IsKey); Assert.Equal(r.Key, r.Bars[0].Value); });
 
             // Pressing his name opens his panel with his renewal answer.
             Assert.False(Named<Border>("StaffPick").IsVisible);
@@ -89,47 +86,15 @@ public class Run66StaffCardTests
             Assert.DoesNotContain(st.Ours, r => r.Picked);
             Assert.False(st.CanExtend);
 
-            // The market (run 310: one table, best key rating first); role chips with counts that add up.
-            Assert.Equal(st.Market.OrderByDescending(r => r.Key).Select(r => r.Key), st.Market.Select(r => r.Key));
-            Assert.Equal(st.RoleFilters, st.RoleChips.Select(c => c.Name));
-            int all = int.Parse(st.RoleChips[0].Record.Replace(",", ""));
-            Assert.Equal(all, st.RoleChips.Skip(1).Sum(c => int.Parse(c.Record.Replace(",", ""))));
-            Assert.All(st.Market, r => Assert.True(r.HasCompare));
-
-            // "Find one" on the vacant row shows physios, each one filling the vacancy.
-            Assert.False(Named<Border>("StaffPick").IsVisible);
+            // "Find one" on the vacant row opens Staff search on physios (run 368: a card per post), each one filling the vacancy.
             var line = st.Lines.Single(l => l.Role == "Physio");
             Assert.Equal("Find one", line.Button);
             line.Go!.Execute(null); Settle();
-            Assert.Equal("Physio", st.RoleFilter);
+            Assert.Equal(StaffRole.Physio, st.SearchRole);
             Assert.Equal(StaffViewModel.SearchTab, st.Tab);
-            Assert.True(st.RoleChips.Single(c => c.Name == "Physio").Selected);
-            Assert.All(st.Market, r => Assert.Equal(StaffRole.Physio, r.Staff.Role));
-            Assert.All(st.Market, r => Assert.Equal("Vacancy", r.Compare));
-
-            // A role chip; a market row picks him for Interview.
-            var chip = window.GetVisualDescendants().OfType<Button>().First(b => b.DataContext is FilterChip { Name: "Head scout" });
-            chip.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
-            Assert.Equal("Head scout", st.RoleFilter);
-            st.SetRole("nonsense"); Assert.Equal("Head scout", st.RoleFilter);
-            if (st.Market.Count > 0)
-            {
-                Named<DataGrid>("StaffMarketGrid").SelectedItem = st.Market[0]; Settle();
-                Assert.Same(st.Market[0], st.SelectedMarket);
-                Assert.True(st.Market[0].Picked);
-                Assert.EndsWith("› Interview", st.Interview);
-                var hint = st.Interview;
-                st.InterviewCandidate();
-                Assert.NotEqual(hint, st.Interview);
-                Assert.False(string.IsNullOrEmpty(st.Interview));
-                // A role that hides him drops the pick.
-                st.SetRole("Physio"); Settle();
-                Assert.Null(st.SelectedMarket);
-                Assert.Equal("", st.Interview);
-            }
-            st.SetRole("All roles"); Settle();
-            Assert.Equal("", st.EmptyNote);
-            Assert.True(Named<DataGrid>("StaffMarketGrid").IsEffectivelyVisible);
+            Assert.True(st.RoleCards.Single(c => c.Title == "PHYSIO").On);
+            Assert.All(st.Market, r => { Assert.Equal(StaffRole.Physio, r.Staff.Role); Assert.Equal("new post", r.Versus); });
+            Assert.Equal(st.Market.OrderByDescending(r => r.Key).Select(r => r.Key), st.Market.Select(r => r.Key));
 
             window.Close();
         }

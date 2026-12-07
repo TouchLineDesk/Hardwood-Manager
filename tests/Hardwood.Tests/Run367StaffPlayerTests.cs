@@ -180,7 +180,7 @@ public class Run367StaffPlayerTests
             Assert.Equal(ownWeek, plan.Week);   // a custom day comes back too
             Assert.Equal(own, plan.Sessions());
             st.CycleDayCommand.Execute(day);
-            st.ResetWeekCommand.Execute(null);
+            st.UseReadyWeek(plan.Intensity);
             var ready = plan.Sessions();
             for (int i = 0; i < 5; i++) st.CycleDayCommand.Execute(day);
             Assert.Null(plan.Week);

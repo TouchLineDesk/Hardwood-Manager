@@ -190,7 +190,7 @@ public class BugFinderTests
     }
 
     private static Avalonia.Controls.Button? Find(MainWindow w, string startsWith) =>
-        w.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && BugFinder.Label(b).StartsWith(startsWith, StringComparison.OrdinalIgnoreCase));
+        w.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && BugFinder.Label(b).TrimStart('‹', ' ').StartsWith(startsWith, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Selects the live page's tab with this header; returns its TabControl (null if there's no such tab).</summary>
     private static Avalonia.Controls.TabControl? OpenTab(MainWindow w, string header)

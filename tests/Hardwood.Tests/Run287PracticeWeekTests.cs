@@ -141,25 +141,24 @@ public class Run287PracticeWeekTests
             Assert.Equal(7, st.WeekDays.Count);
             // Row by row: mornings, then afternoons, then evenings.
             Assert.Equal(Enumerable.Range(0, 21).Select(i => (i / 7, i % 7)), st.WeekCells.Select(c => (c.Part, c.Day)));
-            Assert.Contains(st.WeekCells, c => c.IsSchedule && (c.Text.StartsWith("vs ") || c.Text.StartsWith("@ ")));
-            Assert.Contains(st.WeekCells, c => c.Text == "Travel");
+            Assert.Contains(st.WeekCells, c => c.Text == "GAME");
+            Assert.Contains(st.WeekCells, c => c.Text == "TRAVEL");
             Assert.All(st.WeekCells.Where(c => c.IsSchedule), c => Assert.False(c.Paintable));
             Assert.False(st.WeekIsYours);
-            Assert.Contains("ready week", st.WeekSummary);
+            Assert.Contains("ready-made week", st.WeekSummary);
             Assert.Contains($"intensity {s.HumanTeam.Training.Intensity}", st.WeekSummary);
 
             // Pick Conditioning and paint an open slot: the week is yours, the slider follows its load, the cards' lines follow.
             var dev = st.Ours.Single(r => r.Staff.Role == StaffRole.DevelopmentCoach);
             st.PickSessionCommand.Execute(st.SessionChoices.Single(c => c.Session == PracticeSession.Conditioning)); Settle();
             Assert.Single(st.SessionChoices, c => c.Picked);
-            Assert.StartsWith("Picked: Conditioning", st.BrushLine);   // the bug finder: a palette press shows something
+            Assert.Equal("Conditioning", st.SessionCard!.Name);   // the bug finder: a palette press shows something
             var open = st.WeekCells.First(c => c.Paintable && s.HumanTeam.Training.Sessions()[c.Slot] != PracticeSession.Conditioning);
             st.PaintCommand.Execute(open); Settle();
             var plan = s.HumanTeam.Training;
             Assert.NotNull(plan.Week);
             Assert.Equal(PracticeSession.Conditioning, plan.Sessions()[open.Slot]);
             Assert.Equal(PracticeWeek.IntensityOf(plan.Sessions()), plan.Intensity);
-            Assert.Equal(plan.Intensity, (int)st.Intensity);
             Assert.True(st.WeekIsYours);
             Assert.Contains("your week", st.WeekSummary);
             Assert.Equal("Fitness", st.WeekCells.Single(c => c.Slot == open.Slot).Text);   // Conditioning, short for the cell
@@ -173,29 +172,26 @@ public class Run287PracticeWeekTests
                 Assert.Equal(keep, plan.Week);
             }
 
-            // The week survives leaving the page; "Use the ready week" puts it back.
+            // The week survives leaving the page; a ready-made week replaces it.
             vm.Navigate("Inbox"); Settle(); vm.Navigate("Staff & Training"); Settle();
             st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
             Assert.True(st.WeekIsYours);
-            st.ResetWeekCommand.Execute(null); Settle();
+            st.UseReadyWeek(plan.Intensity); Settle();
             Assert.Null(plan.Week);
             Assert.False(st.WeekIsYours);
 
-            // The slider does the same: moving it goes back to the ready week for the new intensity.
             st.PaintCommand.Execute(st.WeekCells.First(c => c.Paintable)); Settle();
             Assert.NotNull(plan.Week);
-            st.Intensity = 80; Settle();
+            st.UseReadyWeek(80); Settle();
             Assert.Null(plan.Week);
             Assert.Equal(80, plan.Intensity);
             Assert.InRange(PracticeWeek.IntensityOf(plan.Sessions()), 78, 82);
 
             // Handing training to the development coach locks the calendar.
             st.DelegateTraining = true; Settle();
-            // Review (run 313): the editing controls lock; the "?" and the pills' tooltips still read.
-            foreach (var name in new[] { "SessionPalette", "WeekGrid", "IntensitySlider" })
+            foreach (var name in new[] { "SessionPalette", "WeekGrid", "ReadyWeeks" })
                 Assert.False(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == name).IsEffectivelyEnabled, name);
-            Assert.True(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "WeekHelp").IsEffectivelyEnabled);
-            Assert.True(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "WeekPills").IsEffectivelyEnabled);
+            Assert.True(window.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "PlannerSwitch").IsEffectivelyEnabled);
             st.DelegateTraining = false; Settle();
 
             if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir)

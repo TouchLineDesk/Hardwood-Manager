@@ -67,6 +67,10 @@ public static class PracticeWeek
         return week;
     }
 
+    /// <summary>Run 368: the ready-made "Defence focus" week: the Balanced week's load (20, intensity 50), five of its sessions defence, no
+    /// day of three loaded sessions.</summary>
+    public const string DefenceWeek = "DGF" + "ROO" + "DDO" + "WOO" + "DCO" + "DOO" + "FOO";
+
     private static int Slot(int day, int part) => day * Parts + part;
 
     // Mornings first (one court session a day, Saturday a walkthrough), then afternoons (strength and court), then evenings and Sunday.
