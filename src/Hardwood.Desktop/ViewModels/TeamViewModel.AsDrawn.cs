@@ -169,10 +169,10 @@ public sealed partial class TeamViewModel
         }).ToList();
 
         // ---- the Overview.
-        var rates = Rates(s, t, home, table, o.College);
-        RanksHead = $"BY THE NUMBERS · LEAGUE RANK OF {(table.Count > 0 ? table.Count : 0)}";
+        var (rates, of) = Rates(home, table, t, o.College);
+        RanksHead = of > 0 ? $"BY THE NUMBERS · LEAGUE RANK OF {of}" : "BY THE NUMBERS";
         RankBars = rates;
-        TraitChips = Traits(t, rates, played, o.College);
+        TraitChips = Traits(s, t, rates, o.College);
         Tiles = BuildTiles(s, t, o, mine, counted, rates);
         var stats = (home?.Stats() ?? new List<BookStat>()).Where(x => x.TeamId == t.Id).ToDictionary(x => x.PlayerId);
         CoreHead = stats.Count > 0 ? "THE CORE · MOST MINUTES THIS SEASON" : "THE CORE · THE BEST OF THE ROSTER, UNTIL THE GAMES START";
@@ -205,7 +205,7 @@ public sealed partial class TeamViewModel
         }).ToList();
 
         BuildLegacyDrawn(s, t, o, mine, counted);
-        BuildClubIdentity(s, t, o);
+        BuildClubIdentity(t);
     }
 
     private static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
@@ -231,42 +231,57 @@ public sealed partial class TeamViewModel
         return ($"{Drawn.Ord(rank)} in the {what}{gap}", rank == 1 ? Drawn.Green : rank <= Math.Max(1, group.Count / 2) ? Drawn.Grey : Drawn.Amber);
     }
 
-    /// <summary>The six league-rank bars. Offence, defence and the margin come from the table; the three-point share from the players' shots.</summary>
-    private static List<TeamRankBar> Rates(GameSession s, Team t, LeagueBook? home, List<BookTableRow> table, bool college)
+    /// <summary>
+    /// The six league-rank bars, and the number of clubs they rank among. Points scored and allowed are added up from the
+    /// games, not read off the table: the college table carries no points at all (`LeagueBook.College`), and a rank worked
+    /// out from zeros would make every program first.
+    /// </summary>
+    private static (List<TeamRankBar> Bars, int Of) Rates(LeagueBook? home, List<BookTableRow> table, Team t, bool college)
     {
         var bars = new List<TeamRankBar>();
-        if (home == null || table.Count == 0) return bars;
-        var rows = table.Where(r => r.G > 0).ToList();
-        int of = rows.Count;
-        var me = table.FirstOrDefault(r => r.Team == t);
-        if (me == null || me.G == 0 || of == 0) return bars;
-        void Add(string label, double value, Func<BookTableRow, double> of_, bool higher, string text, string tip)
+        if (home == null || table.Count == 0) return (bars, 0);
+        var teams = table.Select(r => r.Team).Distinct().ToList();
+        if (!teams.Contains(t)) return (bars, 0);
+        // The pros' per-game numbers are the regular season's, as TeamOverview's are; college counts every game, as its table does.
+        var gp = teams.ToDictionary(x => x, _ => 0);
+        var forPts = teams.ToDictionary(x => x, _ => 0.0);
+        var agPts = teams.ToDictionary(x => x, _ => 0.0);
+        foreach (var g in home.Games().Where(g => g.Played && (college || g.Stage.Length == 0 || g.Stage == CompetitionSeason.RegularSeason || g.Stage == "Regular season")))
         {
-            int rank = 1 + rows.Count(r => higher ? of_(r) > value + 1e-9 : of_(r) < value - 1e-9);
-            bars.Add(new TeamRankBar(label, Drawn.Ord(rank), text, (of - rank + 1) / (double)of * 100,
+            if (gp.ContainsKey(g.Home)) { gp[g.Home]++; forPts[g.Home] += g.HomePts!.Value; agPts[g.Home] += g.AwayPts!.Value; }
+            if (gp.ContainsKey(g.Away)) { gp[g.Away]++; forPts[g.Away] += g.AwayPts!.Value; agPts[g.Away] += g.HomePts!.Value; }
+        }
+        var played = teams.Where(x => gp[x] > 0).ToList();
+        int of = played.Count;
+        if (of == 0 || gp[t] == 0) return (bars, 0);
+        void Add(string label, Func<Team, double> value, bool higher, Func<double, string> text, string tip)
+        {
+            double mine = value(t);
+            int rank = 1 + played.Count(x => higher ? value(x) > mine + 1e-9 : value(x) < mine - 1e-9);
+            bars.Add(new TeamRankBar(label, Drawn.Ord(rank), text(mine), (of - rank + 1) / (double)of * 100,
                 rank <= Math.Ceiling(of / 3.0) ? Drawn.GreenBar : rank > of - Math.Ceiling(of / 3.0) ? Drawn.RedBar : Drawn.Bar,
                 rank <= Math.Ceiling(of / 3.0) ? Drawn.Green : rank > of - Math.Ceiling(of / 3.0) ? Drawn.Red : Drawn.Grey, tip));
         }
-        static double Pf(BookTableRow r) => (double)r.PointsFor / r.G;
-        static double Pa(BookTableRow r) => (double)r.PointsAgainst / r.G;
-        Add("Offence", Pf(me), Pf, true, Pf(me).ToString("0.0"), "Points scored a game, and where that ranks");
-        Add("Defence", Pa(me), Pa, false, Pa(me).ToString("0.0"), "Points allowed a game: 1st is the fewest");
-        Add("Margin", me.Diff, r => r.Diff, true, (me.Diff >= 0 ? "+" : "−") + Math.Abs(me.Diff).ToString("0.0"), "Points scored less points allowed, a game");
+        double Pf(Team x) => forPts[x] / gp[x];
+        double Pa(Team x) => agPts[x] / gp[x];
+        Add("Offence", Pf, true, v => v.ToString("0.0"), "Points scored a game, and where that ranks in this league");
+        Add("Defence", Pa, false, v => v.ToString("0.0"), "Points allowed a game: 1st is the fewest");
+        Add("Margin", x => Pf(x) - Pa(x), true, v => (v >= 0 ? "+" : "\u2212") + Math.Abs(v).ToString("0.0"), "Points scored less points allowed, a game");
         // Assists, rebounds and the three-point share come from the players' totals in this league.
-        var stats = home.Stats();
-        var byTeam = stats.GroupBy(x => x.TeamId).ToDictionary(g => g.Key, g => (Ast: g.Sum(x => x.Ast), Reb: g.Sum(x => x.Reb), Fga: g.Sum(x => x.Fga), Tpa: g.Sum(x => x.Tpa)));
-        double Per(BookTableRow r, Func<(int Ast, int Reb, int Fga, int Tpa), int> pick)
-            => byTeam.TryGetValue(r.Team.Id, out var v) && r.G > 0 ? pick(v) / (double)r.G : 0;
-        double Share(BookTableRow r) => byTeam.TryGetValue(r.Team.Id, out var v) && v.Fga > 0 ? v.Tpa / (double)v.Fga : 0;
-        Add("Assists", Per(me, v => v.Ast), r => Per(r, v => v.Ast), true, Per(me, v => v.Ast).ToString("0.0"), "Assists a game");
-        Add("Rebounding", Per(me, v => v.Reb), r => Per(r, v => v.Reb), true, Per(me, v => v.Reb).ToString("0.0"), "Rebounds a game");
-        if (byTeam.Values.Any(v => v.Fga > 0))
-            Add("Three-point rate", Share(me), Share, true, Share(me).ToString("0%"), "The share of the club's shots taken from three");
-        return bars;
+        var byTeam = home.Stats().GroupBy(x => x.TeamId).ToDictionary(g => g.Key, g => (Ast: g.Sum(x => x.Ast), Reb: g.Sum(x => x.Reb), Fga: g.Sum(x => x.Fga), Tpa: g.Sum(x => x.Tpa)));
+        double Per(Team x, Func<(int Ast, int Reb, int Fga, int Tpa), int> pick) => byTeam.TryGetValue(x.Id, out var v) && gp[x] > 0 ? pick(v) / (double)gp[x] : 0;
+        double Share(Team x) => byTeam.TryGetValue(x.Id, out var v) && v.Fga > 0 ? v.Tpa / (double)v.Fga : 0;
+        if (byTeam.Count > 0)
+        {
+            Add("Assists", x => Per(x, v => v.Ast), true, v => v.ToString("0.0"), "Assists a game");
+            Add("Rebounding", x => Per(x, v => v.Reb), true, v => v.ToString("0.0"), "Rebounds a game");
+            if (byTeam.Values.Any(v => v.Fga > 0)) Add("Three-point rate", Share, true, v => v.ToString("0%"), "The share of the club's shots taken from three");
+        }
+        return (bars, of);
     }
 
     /// <summary>Trait chips drawn from the club's own numbers, never invented: each one is a rank or a number on this page.</summary>
-    private static List<string> Traits(Team t, List<TeamRankBar> rates, List<BookGame> played, bool college)
+    private static List<string> Traits(GameSession s, Team t, List<TeamRankBar> rates, bool college)
     {
         var chips = new List<string>();
         foreach (var r in rates)
@@ -281,7 +296,7 @@ public sealed partial class TeamViewModel
         }
         if (t.Roster.Count > 0)
         {
-            double age = t.Roster.Average(p => (double)p.Age(DateOnly.FromDateTime(DateTime.Today)));
+            double age = t.Roster.Average(p => (double)p.Age(s.Today));
             if (!college && age >= 29) chips.Add("Veteran roster");
             if (!college && age <= 24.5) chips.Add("Young roster");
         }
@@ -297,12 +312,19 @@ public sealed partial class TeamViewModel
     private List<TeamTile> BuildTiles(GameSession s, Team t, TeamOverview o, BookTableRow? mine, List<BookGame> counted, List<TeamRankBar> rates)
     {
         var tiles = new List<TeamTile>();
-        var atHome = counted.Where(g => g.Home == t).ToList();
-        var away = counted.Where(g => g.Away == t).ToList();
+        // College plays its invitationals, showcases, conference tournaments and March on neutral floors (`CollegeGame.IsNeutral`,
+        // which the book keeps as the event's name in `Stage`), so those games are neither home nor away games.
+        bool Neutral(BookGame g) => o.College && g.Stage is not ("Conference" or "Non-conference");
+        var atHome = counted.Where(g => g.Home == t && !Neutral(g)).ToList();
+        var away = counted.Where(g => g.Away == t && !Neutral(g)).ToList();
+        var neutral = counted.Where(Neutral).ToList();
         static string Rec(List<BookGame> gs, bool home) => $"{gs.Count(g => home ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts)}-{gs.Count(g => home ? g.HomePts < g.AwayPts : g.AwayPts < g.HomePts)}";
+        string neutralRec = $"{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) > (g.Home == t ? g.AwayPts : g.HomePts))}-{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) < (g.Home == t ? g.AwayPts : g.HomePts))}";
         tiles.Add(new("RECORD", BigRecord, StandingLine.Length > 0 ? StandingLine : "no games played yet", StandingFg));
-        tiles.Add(new("HOME", atHome.Count == 0 ? "-" : Rec(atHome, true), away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}",
-            atHome.Count == 0 ? Drawn.Muted : Drawn.Grey, "Your record at home this season, and away"));
+        tiles.Add(new("HOME", atHome.Count == 0 ? "-" : Rec(atHome, true),
+            (away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}") + (neutral.Count > 0 ? $" · neutral {neutralRec}" : ""),
+            atHome.Count == 0 ? Drawn.Muted : Drawn.Grey,
+            "This season's record at home, away and (where there are any) on a neutral floor. The three add up to the record above."));
         tiles.Add(new("SEATS", $"{t.ArenaCapacity:N0}", $"support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})", Drawn.Grey,
             "The arena's capacity and the club's following. The game doesn't count a crowd per night yet, so there is no attendance here."));
         if (!o.College && t.Money.Ready)
@@ -349,7 +371,13 @@ public sealed partial class TeamViewModel
             string note;
             IBrush fg = Drawn.Muted;
             if (g.Stage.Length > 0 && g.Stage != CompetitionSeason.RegularSeason && g.Stage != "Regular season") { note = g.Stage; fg = Drawn.Amber; }
-            else { var night = s.BroadcastTonight(g.Home, g.Away); note = night.Code; if (night.OnNationalTv) fg = Drawn.Gold; }
+            else if (IsYours && s.Employed && s.MyGames().FirstOrDefault(mg => mg.Date == g.Date && mg.Opponent == opp && mg.Home == (g.Home == t)) is { } mg2)
+            {
+                // Only your own schedule can be asked what a FUTURE night looks like: `BroadcastTonight` answers for today.
+                var night = s.BroadcastFor(mg2);
+                note = night.Code; if (night.OnNationalTv) fg = Drawn.Gold;
+            }
+            else note = g.Home == t ? "Home" : "Away";
             return new ComingRow(g.Date.ToString("ddd d").ToUpperInvariant(), opp, $"{(g.Home == t ? "vs" : "at")} {opp.City}", note, fg);
         }).ToList();
         ComingEmpty = Coming.Count == 0 ? "No game drawn yet." : "";
@@ -393,7 +421,7 @@ public sealed partial class TeamViewModel
         Banners2 = banners.OrderByDescending(b => b.Year).ToList();
 
         // ---- THE BOOK SO FAR.
-        BookHead = o.College ? "THE BOOK SO FAR" : "THE BOOK SO FAR";
+        BookHead = "THE BOOK SO FAR";
         var book = new List<BookLine>();
         foreach (var (label, value) in o.Numbers)
             book.Add(new BookLine(label, value, label switch
@@ -473,7 +501,7 @@ public sealed partial class TeamViewModel
     private static string home0(GameSession s, Team t) => LeagueBook.HomeOf(s, t) is { } b && b.Season.Length > 0 ? b.Season : "This season";
 
     /// <summary>CLUB IDENTITY: the club's own facts, its colours, its jerseys and its floor. No affiliate row (`danny-no-affiliates-dec5`).</summary>
-    private void BuildClubIdentity(GameSession s, Team t, TeamOverview o)
+    private void BuildClubIdentity(Team t)
     {
         ColourSwatches = new List<OverviewLine> { new("Primary", t.PrimaryColor.ToUpperInvariant()), new("Secondary", t.SecondaryColor.ToUpperInvariant()) };
         var kits = new List<KitCard>();
@@ -483,7 +511,7 @@ public sealed partial class TeamViewModel
             int at = i;
             var j = CodeJerseys[i];
             kits.Add(new KitCard(j.Label, at < whens.Length ? whens[at] : "", j.Word,
-                j.Body, j.Trim, _kit == at, new RelayCommand(() => { _kit = at; BuildClubIdentity(Session, Team, o); })));
+                j.Body, j.Trim, _kit == at, new RelayCommand(() => { _kit = at; BuildClubIdentity(Team); })));
         }
         Kits = kits;
         CourtNote = kits.Count > 0 ? $"Wearing: {kits[Math.Min(_kit, kits.Count - 1)].Label} · {kits[Math.Min(_kit, kits.Count - 1)].When}" : "";

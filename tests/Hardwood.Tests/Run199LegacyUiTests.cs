@@ -45,8 +45,8 @@ public class Run199LegacyUiTests
             TeamViewModel Open()
             {
                 vm.Navigate("Home"); vm.ShowTeam(s.HumanTeam); Settle();
-                var tabs = w.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "TeamTabs");
-                tabs.SelectedIndex = tabs.Items.Count - 1; Settle();
+                // Run 362: the drawn tab strip replaced the TabControl; Legacy is tab 2.
+                ((TeamViewModel)vm.CurrentPage!).SelectedTab = 2; Settle();
                 return (TeamViewModel)vm.CurrentPage!;
             }
             var problems = new List<string>();

@@ -96,11 +96,14 @@ public class Run362TeamPageTests
                 var homeTile = Assert.Single(page.Tiles.Where(x => x.Label == "HOME"));
                 if (row is { G: > 0 } && homeTile.Value != "-")
                 {
+                    // Home, away and neutral add up to the record above them, whatever the competition mix.
                     var (hw, hl) = Split(homeTile.Value);
-                    var (aw, al) = homeTile.Note.StartsWith("away ") ? Split(homeTile.Note[5..]) : (0, 0);
-                    Assert.Equal(row.W, hw + aw);
-                    Assert.Equal(row.L, hl + al);
-                    _out.WriteLine($"{who} {when} {t.Abbreviation}: {row.W}-{row.L} = home {homeTile.Value} + away {(homeTile.Note.StartsWith("away ") ? homeTile.Note[5..] : "0-0")}");
+                    var bits = homeTile.Note.Split(" · ");
+                    var (aw, al) = bits[0].StartsWith("away ") ? Split(bits[0][5..]) : (0, 0);
+                    var (nw, nl) = bits.Length > 1 && bits[1].StartsWith("neutral ") ? Split(bits[1][8..]) : (0, 0);
+                    Assert.Equal(row.W, hw + aw + nw);
+                    Assert.Equal(row.L, hl + al + nl);
+                    _out.WriteLine($"{who} {when} {t.Abbreviation}: {row.W}-{row.L} = home {homeTile.Value} + {homeTile.Note}");
                 }
 
                 // Every rank is a real rank in this league, and every bar's fill follows it.
@@ -109,6 +112,14 @@ public class Run362TeamPageTests
                     int rank = int.Parse(new string(b.Rank.TakeWhile(char.IsDigit).ToArray()));
                     Assert.InRange(rank, 1, Math.Max(1, table.Count));
                     Assert.InRange(b.Fill, 0, 100);
+                    Assert.NotEqual("0.0", b.Value);   // the college table carries no points: they are added up from the games
+                }
+                if (page.RankBars.Count > 0 && row is { G: > 0 })
+                {
+                    // Not every club can be first, and the page says how many clubs it is ranking.
+                    Assert.Matches(@"LEAGUE RANK OF \d+", page.RanksHead);
+                    int of = int.Parse(new string(page.RanksHead.Where(char.IsDigit).ToArray()));
+                    Assert.InRange(of, 2, table.Count);
                 }
                 // THE CORE is the top of the roster by minutes, and the roster table holds every man.
                 Assert.Equal(Math.Min(6, t.Roster.Count), page.Core.Count);

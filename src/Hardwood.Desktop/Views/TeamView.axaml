@@ -144,9 +144,9 @@
         <Panel>
           <Border x:Name="DrawnRosterPanel" Classes="recruitCard" Padding="12" IsVisible="{Binding ShowRosterDrawn}">
             <ScrollViewer HorizontalScrollBarVisibility="Auto">
-              <StackPanel MinWidth="880">
+              <StackPanel MinWidth="950">
                 <Border BorderBrush="#262C38" BorderThickness="0,0,0,1" Padding="8,6">
-                  <Grid ColumnDefinitions="200,44,42,116,96,128,52,52,52,52,*" Classes="drawnCols">
+                  <Grid ColumnDefinitions="190,44,42,104,96,128,52,52,52,52,120" Classes="drawnCols">
                     <TextBlock Text="PLAYER"/><TextBlock Grid.Column="1" Text="POS"/><TextBlock Grid.Column="2" Text="AGE"/><TextBlock Grid.Column="3" Text="NAT"/>
                     <TextBlock Grid.Column="4" Text="ABILITY / POT" ToolTip.Tip="Current ability and potential, in the card tiers' colours"/>
                     <TextBlock Grid.Column="5" Text="CONTRACT"/><TextBlock Grid.Column="6" Text="MPG"/><TextBlock Grid.Column="7" Text="PPG"/><TextBlock Grid.Column="8" Text="RPG"/><TextBlock Grid.Column="9" Text="APG"/>
@@ -156,7 +156,7 @@
                 <ItemsControl x:Name="DrawnRosterRows" ItemsSource="{Binding RosterRows}">
                   <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnRosterRow">
                     <Border BorderBrush="#1F2530" BorderThickness="0,0,0,1" Padding="8,5">
-                      <Grid ColumnDefinitions="200,44,42,116,96,128,52,52,52,52,*">
+                      <Grid ColumnDefinitions="190,44,42,104,96,128,52,52,52,52,120">
                         <c:PlayerLink Player="{Binding Player}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="{Binding Pos}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="2" Text="{Binding Age}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
