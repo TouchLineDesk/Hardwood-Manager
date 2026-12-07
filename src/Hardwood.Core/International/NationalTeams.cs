@@ -247,8 +247,8 @@ public static class NationalTeams
         return teams.OrderBy(t => t.Rank == 0 ? int.MaxValue : t.Rank).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
     }
 
-    private static bool Guard(Player p) => p.PrimaryPosition is Position.PG or Position.SG;
-    private static bool Big(Player p) => p.PrimaryPosition is Position.PF or Position.C;
+    internal static bool Guard(Player p) => p.PrimaryPosition is Position.PG or Position.SG;
+    internal static bool Big(Player p) => p.PrimaryPosition is Position.PF or Position.C;
 
     /// <summary>The best twelve, keeping at least four guards and three bigs when the pool has them. Best first.</summary>
     public static IReadOnlyList<NationalPick> PickTwelve(IReadOnlyList<NationalPick> bestFirst)

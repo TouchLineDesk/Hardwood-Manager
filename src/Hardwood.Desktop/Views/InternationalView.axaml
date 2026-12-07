@@ -4,54 +4,77 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              x:Class="Hardwood.Desktop.Views.InternationalView"
              x:DataType="vm:InternationalViewModel">
-  <!-- International plan I1 (run 207): national teams from the whole world, the selected nation's twelve, and the FIBA calendar. -->
-  <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
-      <TextBlock Text="International" Classes="h1"/>
-      <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-      <TextBlock Text="{Binding Yours}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Yours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-    </StackPanel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="10" Margin="0,0,6,0">
-      <!-- I6a (run 214): the national-team job: your nation, or the federations' offers -->
-      <Border Classes="panel">
-        <StackPanel Spacing="6">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="Flag" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" IsVisible="{Binding JobCode, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
-              <c:FlagMark Nation="{Binding JobCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"/>
-              <TextBlock Text="{Binding JobTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding CoachingNation}">
-              <Button Content="Federation's twelve" Command="{Binding ResetPicksCommand}" ToolTip.Tip="Go back to the federation's best twelve"/>
-              <Button Content="Step down" Command="{Binding ResignNationCommand}" ToolTip.Tip="Leave the national team (your club job is unaffected)"/>
-            </StackPanel>
-          </Grid>
-          <TextBlock Text="{Binding JobNote}" FontSize="12" TextWrapping="Wrap"/>
-          <!-- N4 (run 335): the next window's games; on a day your club plays too, choose who you coach -->
-          <StackPanel Spacing="2" Name="WindowGamesPanel" IsVisible="{Binding WindowTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <TextBlock Text="{Binding WindowTitle}" Classes="muted" FontSize="11"/>
-            <ItemsControl ItemsSource="{Binding WindowGames}">
+  <!-- Run 366 (queue item 15, `danny-international-mockup-approved-dec5`): the page as drawn, with two more views behind it: the call-up
+       (every eligible player) and the world (the whole ranking, any nation's twelve, the qualifying groups, the calendar). -->
+  <Panel>
+    <ScrollViewer x:Name="MainScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowMain}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <Grid ColumnDefinitions="*,Auto">
+          <WrapPanel VerticalAlignment="Center">
+            <c:FlagMark Nation="{Binding JobCode}" Width="28" Height="21" VerticalAlignment="Center" Margin="0,0,10,0" IsVisible="{Binding CoachingNation}"/>
+            <TextBlock Text="{Binding PageHead}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center" ToolTip.Tip="{Binding JobNote}"/>
+            <TextBlock x:Name="PageLineText" Text="{Binding PageLine}" Foreground="{Binding PageLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </WrapPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+            <Button Content="Step down" Command="{Binding ResignNationCommand}" IsVisible="{Binding CoachingNation}" CornerRadius="14" ToolTip.Tip="Leave the national team (your club job is unaffected)"/>
+            <Button x:Name="IntlHow" Content="? How it works" Command="{Binding ToggleHowCommand}" CornerRadius="14"/>
+          </StackPanel>
+        </Grid>
+        <Border Classes="recruitCard" BorderBrush="#C9A24A" Padding="14,10" IsVisible="{Binding ShowHow}">
+          <WrapPanel>
+            <Border Background="#1D222C" CornerRadius="8" Padding="12,8" Margin="0,3"><StackPanel><TextBlock Text="Call-up opens" FontWeight="Bold" FontSize="12.5"/><TextBlock Text="four weeks before a window" Classes="muted" FontSize="11"/></StackPanel></Border>
+            <TextBlock Text="→" Foreground="#C9A24A" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="7,0"/>
+            <Border Background="#1D222C" CornerRadius="8" Padding="12,8" Margin="0,3"><StackPanel><TextBlock Text="You pick twelve" FontWeight="Bold" FontSize="12.5"/><TextBlock Text="from every eligible player" Classes="muted" FontSize="11"/></StackPanel></Border>
+            <TextBlock Text="→" Foreground="#C9A24A" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="7,0"/>
+            <Border Background="#1D222C" CornerRadius="8" Padding="12,8" Margin="0,3"><StackPanel><TextBlock Text="Games" FontWeight="Bold" FontSize="12.5"/><TextBlock Text="you coach, or your assistant does" Classes="muted" FontSize="11"/></StackPanel></Border>
+            <TextBlock Text="→" Foreground="#C9A24A" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="7,0"/>
+            <Border Background="#1D222C" CornerRadius="8" Padding="12,8" Margin="0,3"><StackPanel><TextBlock Text="World ranking" FontWeight="Bold" FontSize="12.5"/><TextBlock Text="wins move it, and your reputation" Classes="muted" FontSize="11"/></StackPanel></Border>
+            <TextBlock Text="→" Foreground="#C9A24A" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="7,0"/>
+            <Border Background="#1D222C" CornerRadius="8" Padding="12,8" Margin="0,3"><StackPanel><TextBlock Text="Tournaments" FontWeight="Bold" FontSize="12.5"/><TextBlock Text="fall far short and you can be sacked" Classes="muted" FontSize="11"/></StackPanel></Border>
+          </WrapPanel>
+        </Border>
+        <TextBlock Text="{Binding JobStatus}" Foreground="#E2C172" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding JobStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <ItemsControl x:Name="IntlTiles" IsVisible="{Binding CoachingNation}" ItemsSource="{Binding Tiles}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="190" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecruitTile">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" Margin="0,0,10,10" Padding="14,10" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button x:Name="PickTwelveTop" Content="{Binding PickButton}" Command="{Binding OpenPickerCommand}" IsVisible="False" Classes="goldPick" Height="46" FontSize="14" FontWeight="ExtraBold" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+
+        <Border x:Name="RoadCard" Classes="recruitCard" Padding="16,12" IsVisible="{Binding RoadTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{Binding RoadTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+            <ItemsControl ItemsSource="{Binding Road}" Margin="0,0,-6,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:WindowGameRow">
-                  <Grid ColumnDefinitions="86,30,*,Auto,Auto" Margin="0,1" ToolTip.Tip="{Binding Tip}">
-                    <TextBlock Text="{Binding Day}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="1" Nation="{Binding Code}" Width="24" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Opponent}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Opponent}"/>
-                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding Clash}">
-                      <c:Icon Kind="CalendarDays" Width="13" Height="13" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding Club}" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <TextBlock Grid.Column="3" Text="No club game" Classes="muted" FontSize="11.5" Margin="8,0" VerticalAlignment="Center" IsVisible="{Binding NoClash}"/>
-                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Clash}">
-                      <Button Content="Club" Padding="8,2" FontSize="11.5" Classes.primary="{Binding ClubPicked}" Command="{Binding PickClub}" ToolTip.Tip="Coach the club; your assistant takes the nation"/>
-                      <Button Content="Nation" Padding="8,2" FontSize="11.5" Classes.primary="{Binding NationPicked}" Command="{Binding PickNation}" ToolTip.Tip="Coach the nation; your assistant takes the club"/>
-                    </StackPanel>
-                  </Grid>
+                <DataTemplate x:DataType="vm:RoadStep">
+                  <StackPanel Spacing="4" Margin="0,0,6,0">
+                    <Border Height="8" CornerRadius="4" Background="{Binding Bar}"/>
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding When}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+        </Border>
+
+        <c:SplitPanel x:Name="MainSplit" Ratio="1.5" StackBelow="720" Gap="14">
+          <StackPanel Spacing="14">
+            <Border Classes="recruitCard" Padding="16" IsVisible="{Binding !CoachingNation}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding JobTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding JobNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
           <ItemsControl ItemsSource="{Binding Offers}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NationalOfferRow">
@@ -69,12 +92,38 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="{Binding JobStatus}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" IsVisible="{Binding JobStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        </StackPanel>
-      </Border>
-
-      <!-- N3b (run 327): your nation's summer tournament while it holds the summer: the group so far, your results, the next game -->
-      <Border Classes="panel" IsVisible="{Binding HasSummer}">
+              </StackPanel>
+            </Border>
+            <Border x:Name="WindowGamesPanel" Classes="recruitCard" Padding="16" IsVisible="{Binding GamesTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding GamesTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding WindowTitle}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding WindowGames}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WindowGameRow">
+                      <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,8" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <Grid ColumnDefinitions="84,30,*,Auto">
+                          <TextBlock Text="{Binding Day}" FontSize="12" FontWeight="SemiBold" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+                          <c:FlagMark Grid.Column="1" Nation="{Binding Code}" Width="24" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Opponent}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Club, StringFormat='Same day: {0}'}" Foreground="#F0C56A" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Clash}"/>
+                          </StackPanel>
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Clash}">
+                            <Button Content="{Binding ClubName}" Padding="10,5" FontSize="12" FontWeight="Bold" CornerRadius="6,0,0,6" Classes.goldPick="{Binding ClubPicked}" Command="{Binding PickClub}" ToolTip.Tip="Coach the club; your assistant takes the nation"/>
+                            <Button Content="{Binding NationShort}" Padding="10,5" FontSize="12" FontWeight="Bold" CornerRadius="0,6,6,0" Classes.goldPick="{Binding NationPicked}" Command="{Binding PickNation}" ToolTip.Tip="Coach the nation; your assistant takes the club"/>
+                          </StackPanel>
+                          <Border Grid.Column="3" Background="#1E3A2A" CornerRadius="10" Padding="8,3" VerticalAlignment="Center" IsVisible="{Binding NoClash}">
+                            <TextBlock Text="You coach · no clash" Foreground="#7FDCA0" FontSize="11" FontWeight="Bold"/>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+      <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasSummer}">
         <StackPanel Spacing="6">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
@@ -121,8 +170,98 @@
         </StackPanel>
       </Border>
 
+
+            <Border x:Name="GroupCard" Classes="recruitCard" Padding="16" IsVisible="{Binding GroupTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding GroupTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock Grid.Column="1" Text="{Binding GroupNote}" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+                <Grid Classes="drawnCols" ColumnDefinitions="22,30,*,44,44,122" Margin="4,4">
+                  <TextBlock Text="#"/><TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="NATION"/><TextBlock Grid.Column="3" Text="W-L"/><TextBlock Grid.Column="4" Text="+/-"/><TextBlock Grid.Column="5" Text="STATUS"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Group}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:QualGroupRow">
+                      <Border Background="{Binding Bg}" BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="4,7" ToolTip.Tip="{Binding Tip}">
+                        <Grid ColumnDefinitions="22,30,*,44,44,122">
+                          <TextBlock Text="{Binding Pos}" Classes="muted" VerticalAlignment="Center"/>
+                          <c:FlagMark Grid.Column="1" Nation="{Binding Code}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Record}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Text="{Binding Diff}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
+                          <Border Grid.Column="5" Background="{Binding ChipBg}" CornerRadius="10" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Status}" Foreground="{Binding ChipFg}" FontSize="11" FontWeight="Bold"/>
+                          </Border>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="recruitCard" Padding="16,12" IsVisible="{Binding Yours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Your club's internationals" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Yours}" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel Spacing="14">
+            <Button x:Name="PickTwelveButton" Content="{Binding PickButton}" Command="{Binding OpenPickerCommand}" IsVisible="False" Classes="goldPick" Height="46" FontSize="14" FontWeight="ExtraBold" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+            <Border Classes="recruitCard" Padding="16">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Coming up" FontSize="15" FontWeight="Bold"/>
+                <ItemsControl ItemsSource="{Binding Coming}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FibaComingRow">
+                      <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,7" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                        <Grid ColumnDefinitions="64,*">
+                          <TextBlock Text="{Binding When}" Classes="muted" FontSize="12"/>
+                          <WrapPanel Grid.Column="1">
+                            <TextBlock Text="{Binding What}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,2"/>
+                            <Border Background="{Binding ChipBg}" CornerRadius="10" Padding="8,2"><TextBlock Text="{Binding Tag}" Foreground="{Binding ChipFg}" FontSize="11" FontWeight="Bold"/></Border>
+                          </WrapPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border x:Name="RankCard" Classes="recruitCard" Padding="16">
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="World ranking" FontSize="15" FontWeight="Bold" ToolTip.Tip="{Binding Summary}"/>
+                  <Button x:Name="AllNations" Grid.Column="1" Classes="link" Content="{Binding AllNationsText}" Foreground="#E2C172" FontSize="12" Command="{Binding OpenWorldCommand}" ToolTip.Tip="Every nation, its twelve, the qualifying groups and the calendar"/>
+                </Grid>
+                <Grid Classes="drawnCols" ColumnDefinitions="24,30,*,48,62" Margin="4,4">
+                  <TextBlock Text="#"/><TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="NATION"/><TextBlock Grid.Column="3" Text="POINTS" HorizontalAlignment="Right"/>
+                  <TextBlock Grid.Column="4" Text="ELIGIBLE" HorizontalAlignment="Right" ToolTip.Tip="Players eligible for this nation anywhere in the world"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding TopRanking}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NationRankRow">
+                      <Button Classes="recruitRow" BorderThickness="0,1,0,0" BorderBrush="#232935" Padding="4,6" Background="{Binding Bg}" Command="{Binding Open}" ToolTip.Tip="{Binding Tip}">
+                        <Grid ColumnDefinitions="24,30,*,48,62">
+                          <TextBlock Text="{Binding Rank}" Classes="muted" VerticalAlignment="Center"/>
+                          <c:FlagMark Grid.Column="1" Nation="{Binding Code}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Points}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Text="{Binding Eligible}" Foreground="#C8CDD6" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </c:SplitPanel>
+
       <!-- I2 (run 209): the latest World Cup played; I4 (run 211): or the Olympics, whichever is newer -->
-      <Border Classes="panel" IsVisible="{Binding HasCup}">
+      <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasCup}">
         <StackPanel Spacing="6">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
@@ -177,7 +316,7 @@
       </Border>
 
       <!-- I4 (run 211): every tournament played and the medal table -->
-      <Border Classes="panel" IsVisible="{Binding HasHonours}">
+      <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasHonours}">
         <StackPanel Spacing="6">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
@@ -207,8 +346,21 @@
         </StackPanel>
       </Border>
 
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- The world: the whole ranking, the picked nation's twelve, the qualifying groups and the calendar -->
+    <ScrollViewer x:Name="WorldScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowWorld}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <WrapPanel>
+          <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0"/>
+          <TextBlock Text="The world" Classes="h1" ToolTip.Tip="{Binding Summary}"/>
+        </WrapPanel>
+        <c:SplitPanel Ratio="1.2" StackBelow="820" Gap="14">
+          <StackPanel Spacing="14">
       <!-- The ranking (its list scrolls on its own; one column, so it reads at any width and text size) -->
-      <Border Classes="panel">
+      <Border Classes="recruitCard" Padding="16">
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -217,13 +369,13 @@
             </StackPanel>
             <ComboBox Grid.Column="1" ItemsSource="{Binding Zones}" SelectedItem="{Binding Zone}" MinWidth="120"/>
           </Grid>
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="30,66,*,100,50,50" Margin="12,0,12,2">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="30,66,*,90,50,62" Margin="12,0,12,2">
             <TextBlock Text="#" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="1" Text="FIBA" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="Nation" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="3" Text="Zone" Classes="muted" FontSize="11"/>
             <TextBlock Grid.Column="4" Text="Points" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
-            <TextBlock Grid.Column="5" Text="Pool" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
+            <TextBlock Grid.Column="5" Text="Eligible" ToolTip.Tip="Players eligible for this nation anywhere in the world" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
           </Grid>
           <ListBox ItemsSource="{Binding Nations}" SelectedItem="{Binding Selected}" Background="Transparent" Height="300">
             <!-- H228 (run 228): your nation's name is drawn in the club's colour, which read red on the selection's blue. -->
@@ -234,7 +386,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:NationRow">
-                <Grid ColumnDefinitions="30,66,*,100,50,50" ToolTip.Tip="{Binding Tip}">
+                <Grid ColumnDefinitions="30,66,*,90,50,62" ToolTip.Tip="{Binding Tip}">
                   <TextBlock Text="{Binding Rank}" FontSize="12" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <c:FlagMark Nation="{Binding Code}" VerticalAlignment="Center"/>
@@ -251,8 +403,9 @@
         </DockPanel>
       </Border>
 
+
         <!-- I3 (run 210): the qualifying groups -->
-        <Border Classes="panel" IsVisible="{Binding HasQualifying}">
+        <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasQualifying}">
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <c:Icon Kind="CalendarDays" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
@@ -267,13 +420,16 @@
           </StackPanel>
         </Border>
 
+
+          </StackPanel>
+          <StackPanel Spacing="14">
         <!-- The selected nation's twelve -->
-        <Border Classes="panel">
+        <Border Classes="recruitCard" Padding="16">
           <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:FlagMark Nation="{Binding SquadCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"/>
-              <TextBlock Text="{Binding SquadTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-            </StackPanel>
+            <Grid ColumnDefinitions="Auto,*">
+              <c:FlagMark Nation="{Binding SquadCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,8,0"/>
+              <TextBlock Grid.Column="1" Text="{Binding SquadTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+            </Grid>
             <TextBlock Text="{Binding SquadNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding Squad}">
               <ItemsControl.ItemTemplate>
@@ -293,40 +449,9 @@
           </StackPanel>
         </Border>
 
-        <!-- I6a (run 214): your nation's pool, to pick your twelve -->
-        <Border Classes="panel" IsVisible="{Binding EditingMine}">
-          <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <c:Icon Kind="Users" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
-              <TextBlock Text="{Binding PoolTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-            </StackPanel>
-            <TextBlock Text="{Binding PoolNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding Pool}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:NationPoolRow">
-                  <Grid ColumnDefinitions="24,*,30,40,Auto,Auto" Margin="0,3">
-                    <c:TeamLogo Team="{Binding Club}" Width="18" Height="18" ShowText="False" IsVisible="{Binding HasClub}" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" Margin="4,0,0,0">
-                      <c:PlayerLink Player="{Binding Player}" FontWeight="{Binding Picked, Converter={x:Static c:Converters.BoldIf}}" HorizontalAlignment="Left"/>
-                      <TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <Border Grid.Column="2" IsVisible="{Binding HasTag}" CornerRadius="3" Padding="4,1" Background="{DynamicResource HwAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding TagTip}">
-                      <TextBlock Text="{Binding Tag}" FontSize="10.5" FontWeight="Bold" Foreground="White"/>
-                    </Border>
-                    <TextBlock Grid.Column="3" Text="{Binding Ability}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="Ability, as your scouts believe"/>
-                    <Button Grid.Column="4" Content="{Binding ButtonText}" Command="{Binding Toggle}" IsEnabled="{Binding ButtonEnabled}" ToolTip.Tip="{Binding ButtonTip}" MinWidth="58" VerticalAlignment="Center"/>
-                    <Button Grid.Column="5" Command="{Binding Release}" IsVisible="{Binding CanRelease}" ToolTip.Tip="Send him home (out of the sixteen)" Margin="4,0,0,0" Padding="6,4" VerticalAlignment="Center">
-                      <c:Icon Kind="X" Width="14" Height="14"/>
-                    </Button>
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
 
         <!-- The FIBA calendar -->
-        <Border Classes="panel">
+        <Border Classes="recruitCard" Padding="16">
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <c:Icon Kind="CalendarDays" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}"/>
@@ -346,7 +471,129 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-    </StackPanel>
+
+          </StackPanel>
+        </c:SplitPanel>
+      </StackPanel>
     </ScrollViewer>
-  </DockPanel>
+
+    <!-- The call-up: every eligible player -->
+    <ScrollViewer x:Name="PickScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding Picking}">
+      <StackPanel x:Name="PickBody" Spacing="12" Margin="0,0,12,0">
+        <StackPanel x:Name="PickTop" Spacing="12">
+          <WrapPanel>
+            <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0"/>
+            <c:FlagMark Nation="{Binding JobCode}" Width="28" Height="21" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock Text="{Binding PickHeadline}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding PickSub}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </WrapPanel>
+          <c:SplitPanel Ratio="0.34" StackBelow="640" Gap="10">
+            <Border Classes="recruitCard" Padding="14,10" Margin="0,0,0,0">
+              <StackPanel Spacing="4">
+                <TextBlock Text="PICKED" Classes="drawnHead"/>
+                <TextBlock x:Name="PickedCount" Text="{Binding PickedText}" Foreground="{Binding PickedBrush}" FontSize="20" FontWeight="ExtraBold"/>
+                <ItemsControl ItemsSource="{Binding Slots}" Margin="0,4,-3,4">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="IBrush"><Border Height="6" CornerRadius="2" Margin="0,0,3,0" Background="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding PickTiles}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecruitTile">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" Margin="0,0,10,10" Padding="14,10" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+          </c:SplitPanel>
+          <Border Classes="recruitCard" Padding="12,6">
+            <WrapPanel>
+              <TextBox x:Name="PickSearch" Text="{Binding PickQuery}" Watermark="Name or club" Width="170" Margin="0,3,10,3" FontSize="12"/>
+            <ItemsControl ItemsSource="{Binding PosPills}" Margin="0,3,10,3">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DrawnPill">
+                  <Button Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="10,4" FontSize="12" FontWeight="SemiBold"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding AgePills}" Margin="0,3,10,3">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DrawnPill">
+                  <Button Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="10,4" FontSize="12" FontWeight="SemiBold"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding WherePills}" Margin="0,3,10,3">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DrawnPill">
+                  <Button Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="10,4" FontSize="12" FontWeight="SemiBold"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+              <CheckBox Content="Available only" IsChecked="{Binding AvailableOnly}" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <Button Classes="link" Content="Reset" Foreground="#E2C172" FontSize="12" FontWeight="SemiBold" Command="{Binding ResetFiltersCommand}"/>
+            </WrapPanel>
+          </Border>
+        </StackPanel>
+        <Border x:Name="PickTableCard" Classes="recruitCard">
+          <ScrollViewer x:Name="PickWide" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="PickTable">
+              <ItemsControl ItemsSource="{Binding Heads}" Margin="10,0,22,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:PickColumns Heads="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PickHead"><Button Classes="link" Content="{Binding Label}" Foreground="{Binding Fg}" FontSize="11" FontWeight="Bold" Padding="0,9" Command="{Binding Sort}" ToolTip.Tip="Sort by this column"/></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ListBox x:Name="PickList" ItemsSource="{Binding PickRows}" Background="Transparent" Height="360" SelectionMode="Toggle">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="MinHeight" Value="0"/></Style>
+                  <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PickRow">
+                    <Border Background="{Binding Bg}" BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="10,5,22,5">
+                      <c:PickColumns>
+                        <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" Opacity="{Binding Dim}" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding Club}" Foreground="#C8CDD6" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Club}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Pos}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Age}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center"/>
+                        <c:AbilityBadge Ca="{Binding Ca}" Pa="{Binding Pa}" FontSize="13" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Caps}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center" ToolTip.Tip="Games for your nation since you took over"/>
+                        <Border Background="{Binding ChipBg}" CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Status}">
+                          <TextBlock Text="{Binding Status}" Foreground="{Binding ChipFg}" FontSize="11" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                        <Button Content="{Binding Button}" Command="{Binding Toggle}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Why}" Background="{Binding ButtonBg}" Foreground="{Binding ButtonFg}" FontSize="12" FontWeight="Bold" Padding="4,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                      </c:PickColumns>
+                    </Border>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="{Binding PickCount}" Classes="muted" FontSize="11.5" Margin="12,7"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border x:Name="PickBar" Classes="recruitCard" Background="#13161D" Padding="16,10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="PickFootText" Text="{Binding PickFoot}" Foreground="{Binding PickFootBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+              <Button Content="Last twelve" Command="{Binding LastTwelveCommand}" IsVisible="{Binding HasLast}" ToolTip.Tip="The players you took last time, as far as they can play"/>
+              <Button x:Name="AssistantTwelve" Content="Assistant's twelve" Command="{Binding AssistantTwelveCommand}" IsVisible="{Binding CanEditTwelve}" ToolTip.Tip="The best available, with enough guards and bigs"/>
+              <Button x:Name="ConfirmTwelve" Content="Confirm the twelve" Classes="goldPick" FontWeight="ExtraBold" Command="{Binding ConfirmTwelveCommand}" IsVisible="{Binding ShowConfirm}" IsEnabled="{Binding CanConfirm}" c:Greyed.Reason="{Binding ConfirmWhy}"/>
+              <Button Content="Change the twelve" Command="{Binding ChangeTwelveCommand}" IsVisible="{Binding CanChange}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
 </UserControl>

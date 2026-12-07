@@ -97,7 +97,7 @@ public sealed partial class GameSession
         {
             job.SummerHeldOn = Today;
             job.SummerNextDay = f.Day;
-            OpenSummerCallUp(p.Key, p.Title, f.Day); // N2 (run 334): the sixteen are named; the twelve are fixed on the first game day
+            OpenSummerCallUp(p.Key, p.Title, f.Day); // N2 (run 334): the call-up opens; the twelve are fixed on the first game day
             Post($"{job.Name} at the {p.Title}",
                 $"First game: {TournamentOpponent(f, p)}, {f.Day:ddd, MMM d} ({TournamentWhere(f)}). Continue plays one game day at a time: with "
                 + "Watch games on you coach it live; off, your assistant does, with your national Tactics, Rotation and captains.", "World");
@@ -132,6 +132,7 @@ public sealed partial class GameSession
         job.Games.Add(g);
         bool won = g.Won(code);
         var box = f.Home == code ? r.Home : r.Away;
+        CountCaps(box);
         var top = box.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenBy(l => l.Player.Id).FirstOrDefault();
         var after = MyTournamentNext;
         job.SummerNextDay = after?.Next?.Day;

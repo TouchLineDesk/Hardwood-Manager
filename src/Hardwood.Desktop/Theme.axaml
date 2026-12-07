@@ -228,6 +228,13 @@
   <Style Selector="Grid.drawnCols > TextBlock">
     <Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/>
   </Style>
+  <!-- Run 366: the gold button, and a picked half of a two-way choice. -->
+  <Style Selector="Button.goldPick">
+    <Setter Property="Background" Value="#C9A24A"/><Setter Property="Foreground" Value="#14110A"/>
+  </Style>
+  <Style Selector="Button.goldPick:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#D9B45C"/><Setter Property="Foreground" Value="#14110A"/>
+  </Style>
   <Style Selector="Button.recruitRow">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

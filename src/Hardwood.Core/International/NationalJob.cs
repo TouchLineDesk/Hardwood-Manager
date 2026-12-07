@@ -64,6 +64,19 @@ public sealed class NationalCoaching
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? CoachNationSaved { get => CoachNation.Count == 0 ? null : CoachNation; set => CoachNation = value ?? new(); }
 
+    /// <summary>Run 366: clash days you chose to spend with the club (an undecided clash is the club's too, but isn't in here).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? CoachClub { get; set; }
+    /// <summary>Run 366: games played for your nation while you've coached it, by player id (the call-up page's Caps).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, int>? Caps { get; set; }
+    /// <summary>Run 366: the twelve of your last qualifying window, to start the next one from.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? LastTwelve { get; set; }
+
+    /// <summary>Run 366: everything that belongs to one nation's spell.</summary>
+    public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; }
+
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>

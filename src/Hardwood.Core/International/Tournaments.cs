@@ -363,6 +363,15 @@ public static class Continentals
 
     public static string Target(int year) => $"{year} continental championships";
 
+    /// <summary>A championship's field: the zone's teams in qualifying order, then by rank (run 366: one rule for the game and the page).</summary>
+    public static List<NationalTeam> Field(IReadOnlyList<NationalTeam> ranked, FibaZone zone, int size, IReadOnlyDictionary<FibaZone, List<string>> qualifying)
+    {
+        var order = qualifying.GetValueOrDefault(zone) ?? new List<string>();
+        return ranked.Where(t => t.Rank > 0 && t.Nation.Zone == zone)
+            .OrderBy(t => order.IndexOf(t.Nation.Code) is var i && i >= 0 ? i : int.MaxValue).ThenBy(t => t.Rank)
+            .Take(size).OrderBy(t => t.Rank).ToList();
+    }
+
     /// <summary>Play the four championships of <paramref name="year"/> in calendar order (each moves the ranking the next one seeds
     /// from). Returns them, or an empty list in a year without them.</summary>
     public static List<WorldCupRecord> Play(GameSession s, int year, GameSimulator? sim = null, Action<WorldCupRecord>? played = null,
@@ -378,9 +387,7 @@ public static class Continentals
             var built = NationalTeams.For(s, ev.Start);
             var points = FibaRanking.Current(h, built);
             var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0 && t.Nation.Zone == spec.Zone).ToList();
-            var order = Qualifying.ZoneOrder(h, Target(year), points).GetValueOrDefault(spec.Zone) ?? new List<string>();
-            var field = ranked.OrderBy(t => order.IndexOf(t.Nation.Code) is var i && i >= 0 ? i : int.MaxValue).ThenBy(t => t.Rank)
-                .Take(spec.Size).OrderBy(t => t.Rank).ToList();
+            var field = Field(ranked, spec.Zone, spec.Size, Qualifying.ZoneOrder(h, Target(year), points));
             var rng = new Rng(s.Seed ^ 0xF1BA_C0A7_0000_0021UL ^ ((ulong)(uint)(year * 10 + (int)spec.Zone) * 0x9E3779B97F4A7C15UL));
             var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine);
             if (rec == null) continue;

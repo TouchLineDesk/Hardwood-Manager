@@ -200,6 +200,12 @@ public static class Assistant
             yield break;
         }
 
+        // Run 366: your nation's call-up: it holds the game once it's due.
+        if (s.MyCallUp is { Final: false } cu && !s.CallUpReady)
+            yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s twelve",
+                (s.CallUpStopDue ? $"The twelve for {cu.Event} is due now: the game waits for it. " : $"The call-up for {cu.Event} is open until {cu.Deadline:MMM d}. ")
+                + "Choose from every eligible player on the International page, or take my twelve there.", "International");
+
         // ---- the offseason has its own steps
         if (s.Phase == SessionPhase.Offseason && s.Offseason is { } off)
         {

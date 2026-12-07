@@ -31,6 +31,15 @@ public sealed class NationalCallUp
     public List<int> Twelve { get; set; } = new();
     /// <summary>True once the deadline has passed and the twelve are named.</summary>
     public bool Final { get; set; }
+    /// <summary>Run 366 (`danny-international-mockup-approved-dec5`): you pressed "Confirm the twelve".</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Confirmed { get; set; }
+    /// <summary>Run 366: a confirmed pick dropped out and you've been asked who replaces him, so only you (or, on a game day, a
+    /// career driven without the buttons) settles it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Asked { get; set; }
+    /// <summary>Run 366: the event's first game day (a window's 4th day; your nation may open later, <see cref="Season.GameSession.CallUpDay"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public DateOnly FirstGame => Summer ? Deadline : Ends.AddDays(-5);
     public List<int> Cut { get; set; } = new();
     public List<CallUpWithdrawal> Withdrawn { get; set; } = new();
 }
@@ -38,8 +47,8 @@ public sealed class NationalCallUp
 /// <summary>N2 (run 334): the call-up's rules, pure (no draw, nothing written).</summary>
 public static class CallUps
 {
-    /// <summary>How long before a window the provisional squad is named.</summary>
-    public const int WindowNotice = 14;
+    /// <summary>How long before a window its call-up opens (run 366: four weeks, Danny's #1508 change).</summary>
+    public const int WindowNotice = 28;
     /// <summary>Morale: called up, cut from the provisional squad.</summary>
     public const double CalledUpLift = 2, CutHit = -3;
     /// <summary>A cut is felt this long after the event.</summary>
@@ -65,6 +74,25 @@ public static class CallUps
         return (prov, twelve);
     }
 
+    /// <summary>Run 366: your picks made up to twelve with the best of the rest, keeping four guards and three bigs where the pool has them.</summary>
+    public static List<int> Fill(IReadOnlyList<NationalPick> bestFirst, IReadOnlyCollection<int> chosen)
+    {
+        var squad = bestFirst.Where(x => chosen.Contains(x.Player.Id)).Take(NationalTeams.SquadSize).ToList();
+        while (squad.Count < NationalTeams.SquadSize)
+        {
+            int room = NationalTeams.SquadSize - squad.Count;
+            int guards = Math.Max(0, NationalTeams.MinGuards - squad.Count(x => NationalTeams.Guard(x.Player)));
+            int bigs = Math.Max(0, NationalTeams.MinBigs - squad.Count(x => NationalTeams.Big(x.Player)));
+            var rest = bestFirst.Where(x => !squad.Contains(x)).ToList();
+            var next = room > guards + bigs ? null
+                : rest.FirstOrDefault(x => (guards > 0 && NationalTeams.Guard(x.Player)) || (bigs > 0 && NationalTeams.Big(x.Player)));
+            next ??= rest.FirstOrDefault();
+            if (next == null) break;
+            squad.Add(next);
+        }
+        return squad.Select(x => x.Player.Id).ToList();
+    }
+
     /// <summary>At the deadline: the twelve who go. A pick who isn't in the available pool (hurt, gone) withdraws and the best
     /// available of the provisional squad takes his place (then the pool's best, if the sixteen run out). Returns the twelve
     /// (best first) and the withdrawals.</summary>
@@ -86,6 +114,7 @@ public static class CallUps
             withdrawn.Add(new CallUpWithdrawal(id, name, why, by, byName));
         }
         // A twelve short for another reason (an older call-up, a pick dropped) is made up the same way.
+        if (c.Provisional.Count == 0) twelve = Fill(availableBestFirst, twelve); // run 366: no sixteen to draw on
         foreach (var id in spare)
         {
             if (twelve.Count >= NationalTeams.SquadSize) break;

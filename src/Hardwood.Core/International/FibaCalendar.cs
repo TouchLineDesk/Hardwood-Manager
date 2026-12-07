@@ -50,10 +50,10 @@ public static class FibaCalendar
         // The qualifying windows: the last week of February and the last week of November.
         var feb = Monday(new DateOnly(y, 2, 23));
         yield return new FibaEvent(FibaEventKind.Window, "FIBA window", feb, feb.AddDays(8), "Home and away",
-            "Qualifiers for " + NextMainEvent(feb) + "; club seasons carry on (#107)");
+            "Qualifiers for " + NextMainEvent(feb) + "; club seasons carry on");
         var nov = Monday(new DateOnly(y, 11, 24));
         yield return new FibaEvent(FibaEventKind.Window, "FIBA window", nov, nov.AddDays(8), "Home and away",
-            "Qualifiers for " + NextMainEvent(nov) + "; club seasons carry on (#107)");
+            "Qualifiers for " + NextMainEvent(nov) + "; club seasons carry on");
 
         if (IsWorldCupYear(y))
         {

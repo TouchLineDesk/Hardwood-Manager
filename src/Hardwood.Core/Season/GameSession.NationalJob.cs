@@ -47,7 +47,7 @@ public sealed partial class GameSession
         job.Since = Today;
         job.Picks = team.Squad.Select(x => x.Player.Id).ToList();
         job.Setup = null; // N1 (run 323): a new nation starts from the federation's defaults
-        job.CoachNation.Clear(); // N4 (run 335)
+        job.ClearSpell();
         job.Offers.Clear();
         Post($"You're the head coach of {team.Name}",
             $"{team.Name} (No. {team.Rank} in the world) are yours, alongside your club job. The federation's twelve are your picks for now: "
@@ -65,7 +65,7 @@ public sealed partial class GameSession
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
         Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
-        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CoachNation.Clear(); EndCallUp(); _nationalSide = null;
+        job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.ClearSpell(); EndCallUp(); _nationalSide = null;
         return true;
     }
 
@@ -152,6 +152,7 @@ public sealed partial class GameSession
         var h = World.International;
         var teams = NationalTeams.For(this, w.Start);
         Qualifying.CycleFor(h, w, FibaRanking.Apply(teams, FibaRanking.Current(h, teams)), keep: true); // the draw holds from today
+        SettleCallUp();
         var today = NationalTeams.For(this, Today, window: true); // K42: NBA clubs keep their players
         var home = today.FirstOrDefault(t => t.Nation.Code == f.Home);
         var away = today.FirstOrDefault(t => t.Nation.Code == f.Away);
@@ -201,6 +202,7 @@ public sealed partial class GameSession
         if (job.Code is not { } code) return;
         var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live);
         job.Games.Add(g);
+        CountCaps(f.Home == code ? r.Home : r.Away);
         if (live) return; // you watched it: the box score follows
         bool won = g.Won(code);
         var box = f.Home == code ? r.Home : r.Away;
@@ -224,6 +226,7 @@ public sealed partial class GameSession
         var mine = rec.Games.Where(g => g.Home == code || g.Away == code)
             .Select(g => new CoachedGame(rec.Key, g.Round, g.Home, g.Away, g.HomePts, g.AwayPts, Today, false)).ToList();
         job.Games.RemoveAll(g => g.Key == rec.Key);
+        job.CoachClub?.RemoveAll(id => id.StartsWith(rec.Key + "|", StringComparison.Ordinal));
         job.CoachNation.RemoveAll(id => id.StartsWith(rec.Key + "|", StringComparison.Ordinal)); // N4: the window's choices are spent
         if (mine.Count == 0) return;
         double rep = NationalGames.WindowReputation(mine, code, pointsBefore);
@@ -261,7 +264,7 @@ public sealed partial class GameSession
             Post($"{job.Name} have sacked you after {rec.Short}",
                 $"{job.Name} went in seeded {Ordinal(seed)} of {rec.Teams.Count} and went {placing}. The federation has seen enough and has ended your time as head coach. "
                 + $"{repLine} (now {Coach.Reputation:0}/100). Your club job isn't affected; other nations may call next October.", "World");
-            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.CoachNation.Clear(); EndCallUp(); _nationalSide = null;
+            job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.ClearSpell(); EndCallUp(); _nationalSide = null;
         }
     }
 }

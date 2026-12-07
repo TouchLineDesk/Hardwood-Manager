@@ -237,10 +237,20 @@ public sealed partial class HomeViewModel
                 new RelayCommand(() => Shell.OpenQuestion(q.MessageId)), blocks: true,
                 tip: "A question waits for your answer: Continue, Sim week and Next game stay locked until you answer it in the Inbox."));
         }
+        // Run 366: a call-up that's due holds the game too.
+        bool callUp = s.CallUpStopDue;
+        if (callUp)
+        {
+            seen.Add("callup");
+            string title = $"Pick {s.NationalJobState.Name}'s twelve";
+            _shownToday["callup"] = (title, "URGENT");
+            now.Add(Need("URGENT", title, $"Due now for {s.MyCallUp!.Event}: the game waits for you", "Pick twelve", new RelayCommand(() => Shell.HoldForCallUp()), blocks: true,
+                tip: "Continue, Sim week and Next game stay locked until your nation's twelve is confirmed."));
+        }
         // 2. The assistant's list (minus its first-steps tour and the questions, which are above).
         var progress = AppSettings.Current.GuideProgress;
         var all = Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress)
-            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
+            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !(callUp && t.Key.StartsWith("callup-")) && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
         foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
         foreach (var t in all.Take(5))
         {
@@ -260,14 +270,15 @@ public sealed partial class HomeViewModel
             });
         foreach (var n in now) Needs.Add(n);
         int open = now.Count(n => !n.Done);
-        int questions = now.Count(n => n.Blocks);
+        int questions = now.Count(n => n.Blocks) - (callUp ? 1 : 0);
         NeedsOpenText = open == 0 ? "all done" : $"{open} open";
         bool urgent = now.Any(n => n.Blocks && n.Tag == "URGENT");
         HomeHeadline = questions > 0 ? $"Answer {questions} question{(questions == 1 ? "" : "s")} before the game moves on."
+            : callUp ? $"Pick {s.NationalJobState.Name}'s twelve before the game moves on."
             : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
             : open > 0 ? "Ready to play on. A couple of things when you have time." : "All clear. Ready to play on.";
-        HomeHeadlineBrush = questions > 0 ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
-        if (questions == 0 && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
+        HomeHeadlineBrush = questions > 0 || callUp ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
+        if (questions == 0 && !callUp && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         if (Needs.Count == 0)
             Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = "Press Continue when you're ready.",
                 Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on" });
@@ -305,6 +316,7 @@ public sealed partial class HomeViewModel
         "Staff & Training" => "Staff",
         "College" => "Recruiting",
         "Offseason" => "Summer",
+        "International" => "Pick twelve",
         "Roster" => "Roster",
         null => "OK",
         _ => page,

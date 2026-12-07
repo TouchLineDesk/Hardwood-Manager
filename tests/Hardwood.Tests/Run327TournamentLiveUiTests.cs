@@ -59,6 +59,15 @@ public class Run327TournamentLiveUiTests
             Assert.True(vm.LiveGames);
             var day = s.SummerNextGameDay!.Value;
 
+            // Run 366: the tournament's call-up comes first: Continue opens it until the twelve is confirmed.
+            Assert.Equal("Pick twelve first", vm.ContinueText);
+            Press(vm);
+            var calls = Assert.IsType<InternationalViewModel>(vm.CurrentPage);
+            Assert.True(calls.Picking);
+            Check(window, "summer call-up", problems);
+            calls.AssistantTwelveCommand.Execute(null); calls.ConfirmTwelveCommand.Execute(null);
+            Assert.Equal($"Play {day:MMM d}", vm.ContinueText);
+
             Press(vm); // the first game, live
             Settle(window);
             var live = Assert.IsType<LiveGameViewModel>(vm.CurrentPage);

@@ -50,7 +50,8 @@ public class Run335ClashUiTests
             foreach (var r in page.WindowGames) _out.WriteLine($"{r.Day} {r.Opponent} | {r.Club} | nation {r.NationPicked}");
             Assert.Contains("same day as San Antonio", page.WindowTitle);
             var clash = page.WindowGames.First(r => r.Clash);
-            Assert.True(clash.ClubPicked);
+            Assert.False(clash.ClubPicked);   // run 366: undecided until you choose (the club is yours meanwhile)
+            Assert.False(clash.NationPicked);
             Assert.StartsWith("San Antonio ", clash.Club);
             Assert.All(page.WindowGames.Where(r => !r.Clash), r => Assert.Null(r.PickNation));
             Shots(window, "club");
