@@ -52,7 +52,7 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         InBg = B("#1B2E24"), InFg = B("#A9E3BF"), OutBg = B("#2A1B1E"), OutFg = B("#D58A8A"), DimInk = B("#6B7383");
 
     /// <summary>The teams that play a conference tournament (CollegeWorld's tournament draw: the top eight).</summary>
-    public const int TournamentPlaces = 8;
+    public const int TournamentPlaces = CollegeWorld.ConferenceTournamentPlaces;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _closedText = "";

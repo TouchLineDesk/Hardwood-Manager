@@ -13,6 +13,17 @@ public sealed partial class GameSession
     /// <summary>Your club's facilities (anything left from the retired academy, #291, is dropped as you look).</summary>
     public ClubFacilities MyFacilities { get { var f = HumanTeam.Money.Facilities; f.DropRetired(); return f; } }
 
+    /// <summary>Run 360: what your facilities cost to run, as the summer's books charge it (Budgets.Summer: the league's real size counts).</summary>
+    public long MyRunningCosts
+    {
+        get
+        {
+            double scale = InNabl ? 1 : HumanLeague?.Profile.SalaryScale ?? 1;
+            IReadOnlyList<Team> clubs = InNabl ? League.Teams : HumanLeague?.Clubs ?? (IReadOnlyList<Team>)Array.Empty<Team>();
+            return Franchise.Upkeep(MyFacilities, clubs.Count == 0 ? MyLeagueRevenue : (long)(MyLeagueRevenue * Budgets.MarketFactor(clubs, scale)));
+        }
+    }
+
     /// <summary>The league revenue facility prices are quoted in (your league's average club).</summary>
     public long MyLeagueRevenue => Budgets.LeagueRevenue(InNabl ? 1 : HumanLeague?.Profile.SalaryScale ?? 1);
 

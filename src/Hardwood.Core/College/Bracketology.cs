@@ -48,8 +48,16 @@ public sealed partial class CollegeWorld
     /// <summary>A conference's automatic bid today: its tournament champion once decided, otherwise its regular-season leader.</summary>
     public int AutoBidHolder(ConferenceInfo conf) => AutoBidHolder(conf, Season);
 
-    private int AutoBidHolder(ConferenceInfo conf, CollegeSeason s) =>
-        s.EventWinners.TryGetValue($"{conf.Short} tournament", out var w) ? w : ConferenceTable(conf.Key, s)[0].TeamId;
+    private int AutoBidHolder(ConferenceInfo conf, CollegeSeason s)
+    {
+        string ev = $"{conf.Short} tournament";
+        if (s.EventWinners.TryGetValue(ev, out var w)) return w;
+        // Run 360: a leader already knocked out of its tournament can't have the bid: it goes to the best-placed team still in it.
+        // (Selection Sunday waits for every tournament, so the real field never reads this.)
+        var beaten = s.Games.Where(g => g.Event == ev && g.Played).Select(g => g.WinnerId == g.HomeId ? g.AwayId : g.HomeId).ToHashSet();
+        var table = ConferenceTable(conf.Key, s);
+        return table.Where(r => !beaten.Contains(r.TeamId)).Select(r => (int?)r.TeamId).FirstOrDefault() ?? table[0].TeamId;
+    }
 
     /// <summary>
     /// The field from these automatic bids: the best-rated at-large teams fill it to 68, lines 1-15 hold four teams each

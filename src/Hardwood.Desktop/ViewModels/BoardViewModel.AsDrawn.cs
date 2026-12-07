@@ -55,6 +55,7 @@ public sealed partial class BoardViewModel
     [ObservableProperty] private string _ambitionShort = "";
     [ObservableProperty] private string _patienceTip = "";
     [ObservableProperty] private string _ambitionTip = "";
+    [ObservableProperty] private bool _moneySet = true;
     [ObservableProperty] private string _moneyTitle = "Money this season";
     [ObservableProperty] private string _revenueText = "";
     [ObservableProperty] private double _moneyMax = 1;
@@ -75,21 +76,26 @@ public sealed partial class BoardViewModel
         IBrush good = SquadHeaderModel.SoftGreen, warn = SquadHeaderModel.SoftAmber, bad = SquadHeaderModel.SoftRed, plain = SquadHeaderModel.Ink;
         var (mood, _) = Board.Mood(job.Confidence, WinningForMood(s));
         double sack = Board.SackLine(o);
-        IBrush Tone(double c) => c >= 50 ? good : c >= sack ? warn : bad;
+        IBrush Tone(double c) => c >= 50 ? good : c >= 35 ? warn : bad;
         IBrush Edge(IBrush b) => b == good ? SquadHeaderModel.Green : b == warn ? SquadHeaderModel.Amber : b == bad ? SquadHeaderModel.Red : SquadHeaderModel.Line;
+
+        int games = rec.Games, full = ctx.SeasonGames, target = e?.TargetWins ?? 0;
+        bool done = over || games >= full;
+        if (done) outlook = null;   // the weekly drift runs in the regular season only
 
         // Confidence. After the review the tile says what the review did (H446), not the weeks before it.
         double lastWeek = job.History.Count > 0 ? job.History[^1].Confidence : job.Confidence;
-        int back = Math.Min(3, job.History.Count - 1);
-        double moved = back > 0 ? job.History[^1].Confidence - job.History[^(1 + back)].Confidence : 0;
+        // Only this season's weeks: a preseason Board doesn't quote last spring's.
+        var august = new DateOnly(s.Today.Month >= 8 ? s.Today.Year : s.Today.Year - 1, 8, 1);
+        var weeks = job.History.Where(h => h.Date >= august).ToList();
+        int back = Math.Min(3, weeks.Count - 1);
+        double moved = back > 0 ? weeks[^1].Confidence - weeks[^(1 + back)].Confidence : 0;
         string move = reviewed ? $"Season review: {Signed(job.Confidence - lastWeek)}"
-            : back <= 0 ? "No weekly review yet" : Math.Abs(moved) < 0.5 ? $"Steady for {back} week{(back == 1 ? "" : "s")}" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} in {back} week{(back == 1 ? "" : "s")}";
+            : weeks.Count == 0 ? "No weekly review yet" : back == 0 ? "One weekly review so far" : Math.Abs(moved) < 0.5 ? $"Steady for {back} week{(back == 1 ? "" : "s")}" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} in {back} week{(back == 1 ? "" : "s")}";
         if (outlook != null) move += $" · heading to {outlook.Level:0}";
         var tone = Tone(job.Confidence);
 
         // The goal.
-        int games = rec.Games, full = ctx.SeasonGames, target = e?.TargetWins ?? 0;
-        bool done = over || games >= full;
         double pace = games == 0 ? 0 : done ? rec.Wins : (double)rec.Wins / games * full;
         double gap = Math.Round(pace) - target;
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
@@ -101,31 +107,33 @@ public sealed partial class BoardViewModel
 
         // The wages, as the older chips count them (H45: in the summer the deals that are up aren't spent).
         long wages = s.MyExpiring.Count > 0 ? s.MyCommittedWages : ContractMarket.Payroll(t);
-        long room = m.WageBudget - wages;
+        // In a relegation summer the room is the next league's (MySummerBudget), as every deal is judged.
+        long budget = s.MySummerBudget, room = budget - wages;
         BoardTiles = new List<RecruitTile>
         {
             new("CONFIDENCE", $"{job.Confidence:0} {mood}", tone, move, Edge(tone), "How sure the board is of you, out of 100"),
             new("SEASON GOAL", goal, plain, paceText, Edge(paceTone), "The regular season's wins against the target"),
-            new("WAGE ROOM", room < 0 ? $"−{M(-room)}" : M(room), room < 0 ? bad : plain, $"{M(wages)} of {M(m.WageBudget)} budget" + (s.MyExpiring.Count > 0 ? $" · {s.MyExpiring.Count} expiring not counted" : ""), Edge(room < 0 ? bad : plain), "What's left of the wage budget"),
+            new("WAGE ROOM", room < 0 ? $"−{M(-room)}" : M(room), room < 0 ? bad : plain, $"{M(wages)} of {M(budget)} budget" + (budget < m.WageBudget ? " after the drop" : "") + (s.MyExpiring.Count > 0 ? $" · {s.MyExpiring.Count} expiring not counted" : ""), Edge(room < 0 ? bad : plain), "What's left of the wage budget"),
             new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
         };
-        bool unmet = Demands.Any(d => !d.Met);
+        bool unmet = games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "Nothing needs you.";
         BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || games < 5 ? $"Owner {o.Name} starts judging the season after five games."
+            : done ? "The regular season is over: the owner's review comes after the playoffs."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
         BoardLineBrush = met == false || paceTone == bad ? bad : HasProposals || unmet || paceTone == warn ? warn : SquadHeaderModel.Muted;
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";
-        ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(50 - sack, C("#5A4520")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };
+        ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(35 - sack, C("#5A3420")), new(15, C("#5A4C20")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };
         var lines = new List<BarLine>();
         if (outlook != null) lines.Add(new(outlook.Level, C("#7FDCA0"), 2, true));
         lines.Add(new(job.Confidence, C("#E8EBF0"), 4));
         ZoneLines = lines;
         ZoneKeys = new BarKey[]
         {
-            new(Ink("#5A2626"), $"0–{sack:0} Sack zone", $"Below {sack:0} after a losing season that missed the goal, this owner can sack you (a patient owner's line is lower)"),
-            new(Ink("#5A4520"), $"{sack:0}–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
+            new(Ink("#5A2626"), $"0–{sack:0} Sack zone", $"After your first season, a review below {sack:0} can cost you the job unless you won about {Board.WinningRecord * 100:0}% of your games. During a season the line is {Board.MidSeasonSackLine(o):0}. A patient owner's lines are lower."),
+            new(Ink("#5A3420"), $"{sack:0}–35 Critical", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), "35–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
         };
         var sum = new List<SumChip>();
         if (outlook != null)
@@ -162,16 +170,18 @@ public sealed partial class BoardViewModel
         // without the deals that are up.
         bool closed = m.Business.BooksClosed;
         MoneyTitle = closed ? "Money next season" : "Money this season";
-        long income = m.Income, pay = closed ? wages : ContractMarket.Payroll(t), staff = t.Staff.Sum(x => x.Salary), run = HasFacilities ? Franchise.Upkeep(m.Facilities, s.MyLeagueRevenue) : 0, left = income - pay - staff - run;
+        long income = m.Income, pay = closed ? wages : ContractMarket.Payroll(t), staff = t.Staff.Sum(x => x.Salary), run = HasFacilities ? s.MyRunningCosts : 0,
+            work = m.Facilities.Building.Where(p => p.SeasonsLeft > 1).Sum(p => p.Instalment), left = income - pay - staff - run - work;
         RevenueText = M(income);
-        MoneyMax = Math.Max(1, Math.Max(income, pay + staff + run));
-        MoneyParts = new BarPart[] { new(pay, C("#C9A24A")), new(staff, C("#8A6FD1")), new(run, C("#5B6475")), new(Math.Max(0, left), C("#3F8F5F")) };
+        MoneyMax = Math.Max(1, Math.Max(income, pay + staff + run + work));
+        MoneyParts = new BarPart[] { new(pay, C("#C9A24A")), new(staff, C("#8A6FD1")), new(run, C("#5B6475")), new(work, C("#3E7CB1")), new(Math.Max(0, left), C("#3F8F5F")) };
         MoneyKeys = new List<BarKey>
         {
             new(Ink("#C9A24A"), $"player wages {M(pay)}", closed ? "Next season's wages on the deals signed so far" : "The wages you pay this season"), new(Ink("#8A6FD1"), $"staff {M(staff)}", "Your coaches and staff"),
             new(Ink("#5B6475"), $"running costs {M(run)}", "What the facilities cost to run"),
-            left >= 0 ? new(Ink("#3F8F5F"), $"to the bank {M(left)}", "What's left at the end of the season") : new(Ink("#EF4444"), $"from the bank {M(-left)}", "More goes out than comes in: the bank pays the difference"),
+            left >= 0 ? new(Ink("#3F8F5F"), $"to the bank {M(left)}", "What's left when the summer's books close, before new projects or anything the owner takes out") : new(Ink("#EF4444"), $"from the bank {M(-left)}", "More goes out than comes in: the bank pays the difference"),
         };
+        if (work > 0) MoneyKeys = MoneyKeys.Append(new(Ink("#3E7CB1"), $"building work {M(work)}", "The next instalments on projects under way")).ToList();
         if (m.Parachute > 0) MoneyKeys = MoneyKeys.Append(new(Brushes.Transparent, $"includes {M(m.Parachute)} parachute", ParachuteNote(m))).ToList();
         double share = Budgets.WageShare(o);
         long own = Math.Min(m.WageBudget, (long)(income * share)), extra = m.WageBudget - own;
@@ -179,8 +189,10 @@ public sealed partial class BoardViewModel
         BudgetParts = new BarPart[] { new(own, C("#4A7BD1")), new(extra, C("#704A7BD1")) };
         bool topped = extra > m.WageBudget * 0.01;
         BudgetKeys = topped
-            ? new BarKey[] { new(Ink("#4A7BD1"), $"owner's share, {share * 100:0}% of revenue: {M(own)}", "From the owner's ambition"), new(Ink("#704A7BD1"), $"topped up {M(extra)}", "Raised above the owner's share, mostly to cover deals already signed") }
+            ? new BarKey[] { new(Ink("#4A7BD1"), $"owner's share, {share * 100:0}% of revenue: {M(own)}", "From the owner's ambition"), new(Ink("#704A7BD1"), $"topped up {M(extra)}", "Raised above the owner's usual share: to cover deals already signed, or because the bank is full") }
             : new BarKey[] { new(Ink("#4A7BD1"), $"{(income == 0 ? 0 : 100.0 * m.WageBudget / income):0}% of revenue", $"The owner's usual share is {share * 100:0}%, from ambition; debt cuts it") };
+        // Changing league, next season's revenue, wages and budget are set when the summer ends: no numbers from the league you're leaving.
+        MoneySet = !(closed && s.ChangingLeague);
         MoneyTiles = new List<RecruitTile>
         {
             new("FAN BASE", $"{m.FanBase:0}", m.FanBase >= 70 ? good : m.FanBase < 35 ? warn : plain, "of 100 · moves each summer", SquadHeaderModel.Line, "Moves with winning, titles and ticket prices"),

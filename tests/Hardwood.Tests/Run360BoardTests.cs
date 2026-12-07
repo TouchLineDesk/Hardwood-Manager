@@ -55,7 +55,7 @@ public class Run360BoardTests
                 Assert.True(b.AsDrawn);
                 var m = s.HumanTeam.Money;
                 // The bars are the books: the parts add up to the income (or to what's spent, when the bank pays), and to the budget.
-                Assert.Equal(Math.Max(m.Income, b.MoneyParts.Take(3).Sum(p => p.Value)), b.MoneyParts.Sum(p => p.Value), 0);
+                Assert.Equal(Math.Max(m.Income, b.MoneyParts.Take(4).Sum(p => p.Value)), b.MoneyParts.Sum(p => p.Value), 0);
                 Assert.Equal(m.WageBudget, b.BudgetParts.Sum(p => p.Value), 0);
                 Assert.Equal(100, b.ZoneParts.Sum(p => p.Value), 3);
                 Assert.Equal(Board.SackLine(s.HumanTeam.Owner), b.ZoneParts[0].Value);

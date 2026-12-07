@@ -216,7 +216,7 @@ public sealed partial class CollegeViewModel
         string ev = $"{conf.Short} tournament";
         if (c.Season.EventWinners.ContainsKey(ev)) return false;
         var games = c.Season.Games.Where(g => g.Event == ev).ToList();
-        if (games.Count == 0) return true;
+        if (games.Count == 0) return c.RegularGamesLeft(me).Count > 0 || c.ConferenceTable(conf.Key).FindIndex(r => r.TeamId == me) < CollegeWorld.ConferenceTournamentPlaces;
         var mine = games.Where(g => g.HomeId == me || g.AwayId == me).ToList();
         return mine.Count > 0 && mine.All(g => !g.Played || g.WinnerId == me);
     }
@@ -230,11 +230,11 @@ public sealed partial class CollegeViewModel
         MarchSpot a = x.Best, b = x.Worst;
         string seeds = a.Seed == b.Seed ? $"{a.Seed} seed" : Math.Abs(a.Seed - b.Seed) == 1 ? $"{Math.Min(a.Seed, b.Seed)} or {Math.Max(a.Seed, b.Seed)} seed" : $"{Math.Min(a.Seed, b.Seed)} to {Math.Max(a.Seed, b.Seed)} seed";
         string An(string n) => (n.StartsWith('8') || n.StartsWith("11") ? "An " : "A ") + n;
-        string unless = $"unless you win the {conf} tournament";
+        string unless = b.InTournament ? $"unless you win the {conf} tournament" : $"and not in the {conf} tournament's top {CollegeWorld.ConferenceTournamentPlaces}";
         return !a.In ? new(what, (-b.Cushion is >= 1 and <= 4 ? "First four out " : "Out ") + unless, "AT RISK", BadFill, SquadHeaderModel.SoftRed)
             : !b.In ? new(what, a.Standing == MarchStanding.TitleOnly ? $"Out {unless}" : $"{An($"{a.Seed} seed")} at best, or just out", a.Standing == MarchStanding.TitleOnly ? "AT RISK" : "BUBBLE",
                 a.Standing == MarchStanding.TitleOnly ? BadFill : WarnFill, a.Standing == MarchStanding.TitleOnly ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber)
-            : a.Standing == MarchStanding.TitleOnly || b.Standing == MarchStanding.TitleOnly ? new(what, $"{An(seeds)}, if you win the {conf} tournament", "TITLE ONLY", WarnFill, SquadHeaderModel.SoftAmber)
+            : a.Standing == MarchStanding.TitleOnly || b.Standing == MarchStanding.TitleOnly ? new(what, a.Standing == b.Standing ? $"{An(seeds)}, if you win the {conf} tournament" : $"{An(seeds)}, but you may need to win the {conf} tournament", "TITLE ONLY", WarnFill, SquadHeaderModel.SoftAmber)
             : b.Standing == MarchStanding.LastFour ? new(what, a.Standing == MarchStanding.LastFour ? "Last four in: a First Four game in Dayton" : $"{An($"{a.Seed} seed")} at best, or the First Four in Dayton", "BUBBLE", WarnFill, SquadHeaderModel.SoftAmber)
             : new(what, An(seeds), b.Standing == MarchStanding.Safe ? "SAFE" : "IN", GoodFill, SquadHeaderModel.SoftGreen);
     }
@@ -277,13 +277,18 @@ public sealed partial class CollegeViewModel
         }
 
         // What the run is worth, from the rules the summer reads: the AD's goal, prestige's mark (1.5 a win, 4 the title) and the boosters' mood.
-        HasWorth = true;
+        // A coach hired after the season has next season's goal, and that run wasn't his.
+        HasWorth = !Session.HiredAfterSeason();
+        if (!HasWorth) return;
         var e = Session.Job.Current;
         string Goal(int reached)
         {
             if (e == null) return "";
-            double step = Board.CollegeStep(Board.Achieved(reached)) - Board.CollegeStep(e.Goal);
-            return step > 0 ? "AD goal beaten" : step == 0 ? "AD goal met" 
+            // The review's own judgement, so beating your seed counts here too.
+            var ctx = Session.ContextOf(Session.HumanTeam); var rec = Session.MyBoardRecord;
+            if (Board.GoalMet(e, ctx) is { } verdict) return verdict ? "AD goal met" : $"AD goal missed ({Board.GoalText(e, ctx).TrimEnd('.')})";
+            double step = Board.Judge(e, ctx, Board.Achieved(reached), rec.Wins, rec.Losses, seed: seed, madnessRound: reached).Steps;
+            return step >= 0.5 ? "AD goal beaten" : step >= 0 ? "AD goal met" 
                 : $"AD goal {(lost ? "missed" : "not met yet")} ({Board.GoalText(e, Session.ContextOf(Session.HumanTeam)).TrimEnd('.')})";
         }
         int boosters = 3 + 2 * wins + (s.ChampionId == me ? 5 : 0);
@@ -298,6 +303,7 @@ public sealed partial class CollegeViewModel
     {
         var s = c.Season; int? me = MarchCoach ? Session.HumanTeam.Id : null;
         var boxes = MadnessBracket.Boxes(s);
+        if (boxes.Count == 0) { ShowRegion = false; return; }
         var field = MadnessBracket.RegionField(s, region);
         RegionSide Side(BracketBox b, bool top)
         {

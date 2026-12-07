@@ -130,6 +130,8 @@
                   <TextBlock Text="{Binding MoneyTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
                   <TextBlock Grid.Column="1" Text="set each summer" Classes="muted" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
+              <TextBlock Text="You're changing league: revenue, wages and the budget are set for it when the summer ends." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !MoneySet}"/>
+              <StackPanel Spacing="10" IsVisible="{Binding MoneySet}">
               <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Revenue" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding RevenueText}" FontWeight="ExtraBold"/></Grid>
               <c:SplitBar Height="22" Thickness="22" Parts="{Binding MoneyParts}" Maximum="{Binding MoneyMax}"/>
               <ItemsControl ItemsSource="{Binding MoneyKeys}">
@@ -156,6 +158,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+              </StackPanel>
               <ItemsControl ItemsSource="{Binding MoneyTiles}" Margin="0,0,-10,-10">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="120" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

@@ -467,7 +467,7 @@ public sealed partial class CollegeViewModel : PageViewModel
         {
             _bracketOpenedFor = s;
             // Run 190: the whole field, as on TV. Run 360 (Danny's March mock-up): a coach in the field opens on his own region.
-            if (BracketView == SelectionView)
+            if (BracketView == SelectionView || BracketView == FullView)   // FullView: a save loaded mid-tournament
                 BracketView = Session.Employed && Session.InCollege && c.RegionOf(Session.HumanTeam.Id) is >= 0 and var home ? MadnessBracket.Regions[home] : FullView;
         }
         // Once the Final Four is set, the page opens on the weekend (once a season, so you can still look back at a region).

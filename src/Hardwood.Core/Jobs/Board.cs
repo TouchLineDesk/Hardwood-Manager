@@ -858,8 +858,11 @@ public static class Board
         _ => ("Critical", "#F85149"),
     };
 
-    /// <summary>The season review's sack line: below it a losing, failed season can cost the job. A patient owner's is lower (run 360: the Board draws it).</summary>
+    /// <summary>The season review's sack line: below it, a season short of <see cref="WinningRecord"/> can cost the job after your first season. A patient owner's is lower (run 360: the Board draws it).</summary>
     public static double SackLine(Owner owner) => 25 - (owner.Patience - 10);
+
+    /// <summary>The line during a season (after your first).</summary>
+    public static double MidSeasonSackLine(Owner owner) => 12 + (10 - owner.Patience) * 0.8;
 
     /// <summary>Where confidence settles for a team exactly on its target with every demand met.</summary>
     public const double BaseLevel = 62;
@@ -895,7 +898,7 @@ public static class Board
 
         bool honeymoon = today.DayNumber - job.HiredOn.DayNumber < 60;
         // A new coach is only sacked mid-way through his first season if it's a catastrophe.
-        double line = job.HiredSeason == season && job.HiredSeason != 0 ? 3 : 12 + (10 - team.Owner.Patience) * 0.8;
+        double line = job.HiredSeason == season && job.HiredSeason != 0 ? 3 : MidSeasonSackLine(team.Owner);
         // A winning team isn't sacked mid-season, whatever the target (critic review #3).
         bool winning = wins / (double)games >= WinningRecord;
         // The season after a big overshoot, and a relegated club's first season down, are never mid-season sackings.

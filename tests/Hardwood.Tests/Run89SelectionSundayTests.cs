@@ -124,7 +124,8 @@ public class Run89SelectionSundayTests
             vm.Navigate("College");
             college = (CollegeViewModel)vm.CurrentPage!;
             // Run 190 (the bracket redesign): it moves to the whole field, as on TV (it was your region's four columns).
-            Assert.Equal(CollegeViewModel.FullView, college.BracketView);
+            // Run 360: a coach in the field opens on his own region once the games start.
+            Assert.Equal(session.World.College!.RegionOf(session.HumanTeam.Id) is >= 0 and var r360 ? MadnessBracket.Regions[r360] : CollegeViewModel.FullView, college.BracketView);
             Assert.False(college.ShowSelection);
             college.BracketView = CollegeViewModel.SelectionView;
             Assert.Equal(4, college.RevealRegions.Count(r => r.Shown));
