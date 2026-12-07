@@ -1059,6 +1059,9 @@ public sealed partial class GameSession
         return (Competitions.Get(below).Name, after, HumanTeam.Money.Balance >= 0, budgetAfter, keep);
     }
 
+    /// <summary>Run 360: your club plays in another league next season (up or down).</summary>
+    public bool ChangingLeague => Employed && !InCollege && (GoingDown() || GoingUp());
+
     /// <summary>
     /// H129/K47 (run 229): the wage budget the summer's deals answer to. Normally this league's budget; in a relegation summer
     /// the room next season's budget leaves after the cut, at today's wages (a deal signed now is cut by the same clause), so

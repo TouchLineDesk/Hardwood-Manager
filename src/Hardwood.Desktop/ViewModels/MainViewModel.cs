@@ -403,9 +403,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 // Run 353 (Danny's match-night mock-up): a match day opens on the Pre-game page, before anything is played.
                 if (CurrentPage is not PreGameViewModel && PreGameViewModel.Ready(Session))
                 {
-                    if (NationActive) DropNation();   // the page is the club's
-                    Session.OpenMatchDay();
-                    Open(new PreGameViewModel(this));
+                    OpenPreGame();
                     return;
                 }
                 if (await BeginMatch(CurrentPage is PreGameViewModel { ShowFirst: true })) return;
@@ -594,6 +592,18 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Your club for the top bar's logo: follows a new job (review #14: it kept the old club's logo).</summary>
     [ObservableProperty] private Team? _headerTeam;
     [ObservableProperty] private Avalonia.Media.IBrush _jobBrush = Avalonia.Media.Brushes.Gray;
+
+    /// <summary>Run 360: whether today's game can open on its Pre-game page (the March page's button reads it, as Continue does).</summary>
+    public bool CanOpenPreGame => Session is { } s && LiveGames && !InLiveGame && s.HumanPlaysToday && PreGameViewModel.Ready(s);
+
+    /// <summary>Opens today's Pre-game page (Continue on a match day, and the March page's button).</summary>
+    public void OpenPreGame()
+    {
+        if (!CanOpenPreGame) return;
+        if (NationActive) DropNation();   // the page is the club's
+        Session!.OpenMatchDay();
+        Open(new PreGameViewModel(this));
+    }
 
     [RelayCommand] private void GoBoard() => Navigate(Session is { Employed: true, InCollege: true } ? "Program" : "Board");
 

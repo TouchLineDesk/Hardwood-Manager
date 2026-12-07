@@ -12,6 +12,9 @@ public sealed class DemandRow
 {
     public string Text { get; init; } = "";
     public bool Met { get; init; }
+    /// <summary>Run 360: the drawn Board pairs the colour with a tick and a word (H344).</summary>
+    public string Tick => Met ? "✓" : "!";
+    public string State => Met ? "Being done" : "Not yet";
     public string Icon => Met ? "Smile" : "TriangleAlert";
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
@@ -361,6 +364,8 @@ public sealed partial class BoardViewModel : PageViewModel
             RefreshBusiness();
             RefreshProgram();
             RefreshAcademics();
+            AsDrawn = !s.InCollege;   // run 360
+            if (AsDrawn) FillAsDrawn(outlook, reviewed, hiredAfter || HiredAfterSeason(s), over);
             HasTrend = job.History.Count >= 2;
             var (trend, caption) = TrendFor(job, s.Today);
             (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);
@@ -368,7 +373,8 @@ public sealed partial class BoardViewModel : PageViewModel
             ConfidenceTrendCaption = HasTrend ? caption : "";
         }
 
-        else { HasFacilities = false; HasBusiness = false; HasProgram = false; }
+        else { HasFacilities = false; HasBusiness = false; HasProgram = false; AsDrawn = false; }
+        OlderPanels = Employed && !AsDrawn;
         CoachName = coach.Name;
         Reputation = coach.Reputation;
         ProfileLink = s.InCollege ? "Your record, honours, coaching tree and rival coaches are on your Profile page." : "Your record, honours and job history are on your Profile page.";
@@ -854,7 +860,7 @@ public sealed partial class BoardViewModel : PageViewModel
         {
             // H67 (run 105): the reserve is a floor he won't spend below, not money he holds ("keeps $72M in the bank" beside "Bank $34M").
             new("Owner will fund", M(budget), budget > 0 ? $"bank above his {M(reserve)} floor" : $"he spends only bank above {M(reserve)}", budget > 0 ? "good" : ""),
-            new("Running costs", M(Hardwood.Core.Season.Franchise.Upkeep(f, s.MyLeagueRevenue)), "a season", ""),
+            new("Running costs", M(s.MyRunningCosts), "a season", ""),
             // H99 (run 109): money spent this summer reads "this summer" until the season starts.
             new("Invested", M(f.LastInvested), s.Phase is Hardwood.Core.Season.SessionPhase.Offseason or Hardwood.Core.Season.SessionPhase.Preseason ? "this summer" : "last summer", ""),
             new("Arena", $"{t.ArenaCapacity:N0}", $"seats · {f.ArenaYears} years old", f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "warn" : "team"),

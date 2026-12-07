@@ -37,9 +37,11 @@ public sealed partial class CollegeWorld
 
     /// <summary>The committee's rating for every program (see <see cref="Project"/>): the rating, plus half the gap between
     /// its conference's average and the whole division's in a real world.</summary>
-    public Func<int, double> SelectionRating()
+    public Func<int, double> SelectionRating() => SelectionRating(Season);
+
+    private Func<int, double> SelectionRating(CollegeSeason s)
     {
-        var elo = Season.Elo;
+        var elo = s.Elo;
         var confElo = IsReal ? Programs.GroupBy(t => ConferenceOf[t.Id]).ToDictionary(g => g.Key, g => g.Average(t => elo.GetValueOrDefault(t.Id, 1500))) : null;
         double avg = confElo == null ? 1500 : Programs.Average(t => elo.GetValueOrDefault(t.Id, 1500));
         return id => elo.GetValueOrDefault(id, 1500) + (confElo == null ? 0 : ScheduleWeight * (confElo[ConferenceOf[id]] - avg));

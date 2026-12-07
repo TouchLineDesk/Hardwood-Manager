@@ -996,16 +996,28 @@ public sealed partial class CollegeWorld
 
     private void UpdateElo(CollegeGame g)
     {
-        var elo = Season.Elo;
+        MoveElo(Season.Elo, g);
+        _pollVersion++;
+    }
+
+    /// <summary>A result's move of both ratings (run 360: also on a copy of them, for the March page's "what if").</summary>
+    private void MoveElo(Dictionary<int, double> elo, CollegeGame g)
+    {
         double rh = elo.GetValueOrDefault(g.HomeId, 1500), ra = elo.GetValueOrDefault(g.AwayId, 1500);
+        double move = EloMove(g, rh, ra);
+        elo[g.HomeId] = rh + move;
+        elo[g.AwayId] = ra - move;
+    }
+
+    /// <summary>What a result adds to the home side's rating (and takes from the visitors'), from the ratings before it.</summary>
+    private double EloMove(CollegeGame g, double rh, double ra)
+    {
         bool neutral = g.IsNeutral();
         double expected = 1 / (1 + Math.Pow(10, (ra - rh - (neutral ? 0 : 60 * HomeCourtPoints(g.HomeId) / 2.5)) / 400));
         double result = g.HomePts > g.AwayPts ? 1 : 0;
         double margin = Math.Log(Math.Abs(g.HomePts!.Value - g.AwayPts!.Value) + 1);
         double k = 24 * margin * 0.6;
-        elo[g.HomeId] = rh + k * (result - expected);
-        elo[g.AwayId] = ra - k * (result - expected);
-        _pollVersion++;
+        return k * (result - expected);
     }
 
     /// <summary>Add whatever is now due: next knockout rounds, showcases, conference tournaments, selection, the champion. True if anything was added.</summary>
@@ -1334,16 +1346,18 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>A conference's regular-season table.</summary>
-    public List<(int TeamId, int Wins, int Losses)> ConferenceTable(string key)
+    public List<(int TeamId, int Wins, int Losses)> ConferenceTable(string key) => ConferenceTable(key, Season);
+
+    private List<(int TeamId, int Wins, int Losses)> ConferenceTable(string key, CollegeSeason s)
     {
         var members = InConference(key).Select(t => t.Id).ToHashSet();
         var rows = members.ToDictionary(i => i, _ => (w: 0, l: 0));
-        foreach (var g in Season.Games.Where(g => g.Stage == "Conference" && g.Played && members.Contains(g.HomeId) && members.Contains(g.AwayId)))
+        foreach (var g in s.Games.Where(g => g.Stage == "Conference" && g.Played && members.Contains(g.HomeId) && members.Contains(g.AwayId)))
         {
             var w = g.WinnerId!.Value; var l = w == g.HomeId ? g.AwayId : g.HomeId;
             rows[w] = (rows[w].w + 1, rows[w].l); rows[l] = (rows[l].w, rows[l].l + 1);
         }
-        return rows.Select(kv => (kv.Key, kv.Value.w, kv.Value.l)).OrderByDescending(r => r.Item2 - r.Item3).ThenByDescending(r => Season.Elo[r.Key]).ToList();
+        return rows.Select(kv => (kv.Key, kv.Value.w, kv.Value.l)).OrderByDescending(r => r.Item2 - r.Item3).ThenByDescending(r => s.Elo[r.Key]).ToList();
     }
 
     /// <summary>The Top 25 by rating: re-ranked after every game (#528).</summary>

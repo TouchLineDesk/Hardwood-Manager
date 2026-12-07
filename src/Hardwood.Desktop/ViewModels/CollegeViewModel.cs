@@ -317,7 +317,7 @@ public sealed partial class CollegeViewModel : PageViewModel
     [ObservableProperty] private List<BubbleList> _bubble = new();
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _bracketologyChips = new();
     public bool HasBracketology => SeedLines.Count > 0;
-    partial void OnSeedLinesChanged(List<SeedLine> value) => OnPropertyChanged(nameof(HasBracketology));
+    partial void OnSeedLinesChanged(List<SeedLine> value) { OnPropertyChanged(nameof(HasBracketology)); OnPropertyChanged(nameof(ShowProjectedField)); }
     public List<string> Ages { get; } = new() { "Turning pro next summer", "College (18-22)", "High school (14-17)", "All" };
     [ObservableProperty] private string _age = "Turning pro next summer";
     public List<string> Positions { get; } = new() { "All", "PG", "SG", "SF", "PF", "C" };
@@ -466,8 +466,9 @@ public sealed partial class CollegeViewModel : PageViewModel
         if (madnessStarted && _bracketOpenedFor != s)
         {
             _bracketOpenedFor = s;
-            // Run 190: the whole field, as on TV (it was your region's four columns).
-            if (BracketView == SelectionView) BracketView = FullView;
+            // Run 190: the whole field, as on TV. Run 360 (Danny's March mock-up): a coach in the field opens on his own region.
+            if (BracketView == SelectionView || BracketView == FullView)   // FullView: a save loaded mid-tournament
+                BracketView = Session.Employed && Session.InCollege && c.RegionOf(Session.HumanTeam.Id) is >= 0 and var home ? MadnessBracket.Regions[home] : FullView;
         }
         // Once the Final Four is set, the page opens on the weekend (once a season, so you can still look back at a region).
         bool fourSet = s.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round == 4 && g.Played) == 4;
@@ -639,6 +640,12 @@ public sealed partial class CollegeViewModel : PageViewModel
 
     private void FillBracket()
     {
+        FillBracketViews();
+        if (Session.World.College is { } c) FillMarch(c);   // run 360
+    }
+
+    private void FillBracketViews()
+    {
         Bracket.Clear();
         BracketColumns = new(); MadnessChips = new(); MadnessField = null;
         if (Session.World.College is not { } c) return;
@@ -668,7 +675,7 @@ public sealed partial class CollegeViewModel : PageViewModel
                 return new BracketColumn(CollegeWorld.RoundName(r), cards, cards.Count);
             }).ToList();
         BracketHeight = 620;
-        if (region >= 0 || BracketView == FullView)
+        if (BracketView == FullView)   // run 360: a region is drawn as cards (FillRegion)
             MadnessField = new Hardwood.Desktop.Controls.MadnessFieldData
             {
                 World = c, Mine = Session.Employed && Session.InCollege ? Session.HumanTeam.Id : null, Region = region,
