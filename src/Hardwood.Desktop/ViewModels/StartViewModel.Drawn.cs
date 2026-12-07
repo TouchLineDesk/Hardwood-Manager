@@ -73,8 +73,8 @@ public sealed record CoachOption(string Label, string Gain, bool On, IRelayComma
 
 /// <summary>
 /// Run 369 (queue item 17, `danny-start-settings-mockup-dec5`): the start screen as drawn (continue, all careers, new career,
-/// settings) and the new career's four steps. Step 4 is the first mock-up's "Your world" until the FM-style world setup
-/// (`danny-world-setup-fm-dec5`) takes its place.
+/// settings) and the new career's four steps. Step 4 is in
+/// StartViewModel.World.cs.
 /// </summary>
 public sealed partial class StartViewModel
 {
@@ -192,7 +192,7 @@ public sealed partial class StartViewModel
     [RelayCommand]
     public void GoHome()
     {
-        Screen = HomeScreen; Settings = null; Status = "";
+        Screen = HomeScreen; Settings = null; Status = ""; CloseDialogs();
         RefreshCareers(); OnPropertyChanged(nameof(Packs));
     }
 
@@ -219,7 +219,7 @@ public sealed partial class StartViewModel
     {
         Steps = StepNames.Select((n, i) => new StartStep(i + 1, n, Step == i + 1, Step > i + 1, new RelayCommand(() => Step = i + 1))).ToList();
         foreach (var p in new[] { nameof(Step1), nameof(Step2), nameof(Step3), nameof(Step4), nameof(NextLabel), nameof(HasNextStep) }) OnPropertyChanged(p);
-        ReadyDrawn();
+        CloseDialogs(); ReadyDrawn(); WorldDrawn();
     }
 
     /// <summary>New career: college first (Danny's first play-through, and the mock-up's first card).</summary>
@@ -366,7 +366,7 @@ public sealed partial class StartViewModel
         facts.Add(new(InCollege ? "Athletic director" : "Owner", $"{t.Owner.Name} · {t.Owner.Style.ToLowerInvariant()}", Drawn.Ink));
         TeamFacts = facts;
         OnPropertyChanged(nameof(BossHead));
-        SuggestName(); ReadyDrawn();
+        SuggestName(); ReadyDrawn(); WorldDrawn();
     }
 
     // ---- Step 3: your coach -------------------------------------------------------------------------
@@ -412,12 +412,9 @@ public sealed partial class StartViewModel
     partial void OnCoachLastChanged(string value) { SuggestName(); ReadyDrawn(); }
 
     // ---- Step 4: your world --------------------------------------------------------------------------
-    [ObservableProperty] private IReadOnlyList<DrawnFact> _summary = Array.Empty<DrawnFact>();
     [ObservableProperty] private bool _starting;
     partial void OnStartingChanged(bool value) => ReadyDrawn();
     public string CoachFullName => $"{(string.IsNullOrWhiteSpace(CoachFirst) ? "Alex" : CoachFirst.Trim())} {(string.IsNullOrWhiteSpace(CoachLast) ? "Morgan" : CoachLast.Trim())}";
-    public string CoachInitials => string.Concat(CoachFullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
-    public string HeadCoachOf => SelectedTeam is { } t ? $"Head coach of {t.Team.FullName}" : "";
 
     private bool _nameTyped;
     /// <summary>Each career gets its own file, named after the team and the coach, until you type a name yourself.</summary>
@@ -491,21 +488,12 @@ public sealed partial class StartViewModel
     public bool CanStart => NotReady.Length == 0;
     public string ReadyText => CanStart ? "Ready." : NotReady;
     public IBrush ReadyFg => CanStart || Starting ? Drawn.Green : Drawn.Red;
-    public string StartLabel => Starting ? "Starting…" : "Start career";
+    public string StartLabel => Starting ? "Starting…" : "✓ Start career";
 
     private void ReadyDrawn()
     {
         if (Screen != NewScreen) return;
-        var t = SelectedTeam;
-        Summary = new DrawnFact[]
-        {
-            new("Starts", PlayLeague, Drawn.Ink),
-            new(InCollege ? "The AD's goal" : "The owner's goal", TeamGoal, Drawn.Amber),
-            new("Background", $"{(CoachBackground == CoachBackground.None ? "No playing career" : BackgroundName(CoachBackground))} · {LicenceName(CoachLicence)}", Drawn.Ink),
-            new("Reputation", $"{ReputationText} · {ReputationWord}", Drawn.Ink),
-            new("Seed", SeedTyped, Drawn.Muted),
-        };
-        foreach (var p in new[] { nameof(CoachFullName), nameof(CoachInitials), nameof(HeadCoachOf), nameof(SaveName), nameof(NotReady), nameof(ReadyText), nameof(ReadyFg), nameof(StartLabel) }) OnPropertyChanged(p);
+        foreach (var p in new[] { nameof(CoachFullName), nameof(HeadCoach), nameof(SaveName), nameof(NotReady), nameof(ReadyText), nameof(ReadyFg), nameof(StartLabel) }) OnPropertyChanged(p);
         OnPropertyChanged(nameof(CanStart)); StartCareerCommand.NotifyCanExecuteChanged();
     }
 
