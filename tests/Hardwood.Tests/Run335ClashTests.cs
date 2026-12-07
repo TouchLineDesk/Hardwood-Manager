@@ -56,7 +56,7 @@ public class Run335ClashTests
         s.ChooseClash(first.Fixture, nation: true);
 
         // The call-up message lists the clashes; the twelve's message (the day before the window) says who you coach.
-        var called = s.Inbox.First(m => m.Title.StartsWith("France: ") && m.Title.Contains("called up"));
+        var called = s.Inbox.First(m => m.Title.StartsWith("France: ") && m.Title.Contains("the call-up for"));
         _out.WriteLine(called.Body);
         Assert.Contains("Same day as your club:", called.Body);
         while (s.Today < first.Fixture.Day) s.AdvanceDay();

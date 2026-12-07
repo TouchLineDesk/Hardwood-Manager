@@ -553,7 +553,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // H52 (run 84): a page closed out of work isn't refreshed (Rotation's refresh wrote a chart to the old club), and
         // if you were on one when the sack came, you go to the Board page and its open jobs.
         // Run 364 (review): a Transactions page you aren't on waits (it reads about 7,000 players); it refreshes when you open it.
-        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else p.Refresh(); }
+        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else if (p is not InternationalViewModel || ReferenceEquals(p, CurrentPage)) p.Refresh(); }   // run 366: so does International (opening it refreshes it)
         if (CurrentPage is PageViewModel cp && !_pages.ContainsValue(cp)) cp.Refresh();
         if (CurrentPage is PageViewModel open && IsClosed(open.Title) && !InLiveGame) Navigate("Board");
         if (CurrentPage is PreGameViewModel { Current: false } && !InLiveGame) Navigate("Home");   // run 353: the day went by

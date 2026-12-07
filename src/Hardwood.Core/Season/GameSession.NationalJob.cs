@@ -152,6 +152,7 @@ public sealed partial class GameSession
         var h = World.International;
         var teams = NationalTeams.For(this, w.Start);
         Qualifying.CycleFor(h, w, FibaRanking.Apply(teams, FibaRanking.Current(h, teams)), keep: true); // the draw holds from today
+        SettleCallUp();
         var today = NationalTeams.For(this, Today, window: true); // K42: NBA clubs keep their players
         var home = today.FirstOrDefault(t => t.Nation.Code == f.Home);
         var away = today.FirstOrDefault(t => t.Nation.Code == f.Away);

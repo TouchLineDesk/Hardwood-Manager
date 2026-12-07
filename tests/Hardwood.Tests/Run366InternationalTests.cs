@@ -102,12 +102,24 @@ public class Run366InternationalTests
         Assert.False(c.Final);
         Assert.Contains(s.Inbox, m => m.Title == "France: replace 1 of your twelve");
         Assert.True(s.CallUpStopDue);
-        // Driven on without an answer, the eve of the first game is the last word.
+        Assert.Equal(new DateOnly(2026, 11, 25), s.Today);
+        s.ReopenCallUp();
+        Assert.Null(s.ToggleCallUpPick(stand));
+        int second = s.CallUpPool()!.Select(x => x.Player.Id).First(id => !c.Twelve.Contains(id));
+        Assert.Null(s.ToggleCallUpPick(second));
+        Assert.Null(s.ConfirmCallUp());
+        // Hurt on the eve of the first game: still yours to replace. Driven on without an answer, the assistant settles it on game day.
+        Hurt(s, second, November.End.AddDays(9));
+        s.AdvanceDay();
+        Assert.False(c.Final);
+        Assert.True(s.CallUpStopDue);
+        Assert.Equal(c.FirstGame, s.Today);
         s.AdvanceDay();
         Assert.True(c.Final);
-        Assert.DoesNotContain(stand, c.Twelve);
-        Assert.Equal(12, c.Twelve.Count);
+        Assert.DoesNotContain(second, c.Twelve);
+        Assert.Equal(12, c.Twelve.Distinct().Count());
         Assert.Equal(12, job.CallUpLines.Count(l => l.Reason.StartsWith("Called up by France")));
+        Assert.Equal(12, job.Caps!.Count + c.Twelve.Count(id => !job.Caps.ContainsKey(id)));
 
         while (s.Today <= November.End) s.AdvanceDay();
         Assert.Null(s.MyCallUp);
@@ -131,6 +143,22 @@ public class Run366InternationalTests
         Assert.True(c.Final);
         Assert.Equal(12, c.Twelve.Count);
         Assert.False(s.CallUpStopDue);
+    }
+
+    [Fact]
+    public void An_older_saves_sixteen_holds_then_cuts_four()
+    {
+        var s = Spurs("FRA", "France");
+        while (s.MyCallUp == null) s.AdvanceDay();
+        var c = s.MyCallUp!;
+        (c.Provisional, c.Twelve) = CallUps.Name(s.CallUpPool()!, s.NationalJobState.Picks);
+        while (s.Today < c.Deadline) s.AdvanceDay();
+        Assert.True(s.CallUpStopDue);
+        Assert.Null(s.ConfirmCallUp());
+        Assert.False(s.CallUpStopDue);
+        s.AdvanceDay();
+        Assert.True(c.Final);
+        Assert.Equal(4, c.Cut.Count);
     }
 
     [Fact]
@@ -212,6 +240,8 @@ public class Run366InternationalTests
             while (s.Today < s.MyCallUp!.Deadline) s.AdvanceDay();
             vm.AfterTick(); BugFinderTestsAnswer(vm); vm.Navigate("Home"); Settle(window);
             Assert.Equal("Pick twelve first", vm.ContinueText);
+            var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
+            Assert.Equal($"Pick {name}'s twelve before the game moves on.", home.HomeHeadline);
             vm.SimWeekCommand.Execute(null); Settle(window);
             Assert.Same(page, vm.CurrentPage);
             Assert.True(page.Picking);

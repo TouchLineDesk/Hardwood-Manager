@@ -34,6 +34,14 @@ public sealed class NationalCallUp
     /// <summary>Run 366 (`danny-international-mockup-approved-dec5`): you pressed "Confirm the twelve".</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Confirmed { get; set; }
+    /// <summary>Run 366: a confirmed pick dropped out and you've been asked who replaces him, so only you (or, on a game day, a
+    /// career driven without the buttons) settles it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Asked { get; set; }
+    /// <summary>Run 366: the day the picks must be fit for, seen from <paramref name="from"/>: the first game day, then the window's
+    /// next one (its 4th, 6th and 8th days).</summary>
+    public DateOnly FitFor(DateOnly from) => from <= FirstGame ? FirstGame : Summer ? from : from <= FirstGame.AddDays(2) ? FirstGame.AddDays(2)
+        : from <= FirstGame.AddDays(4) ? FirstGame.AddDays(4) : from;
     /// <summary>Run 366: the first day a pick must be fit for: a window's first game day (its 4th day), or the tournament's first game.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public DateOnly FirstGame => Summer ? Deadline : Ends.AddDays(-5);
     public List<int> Cut { get; set; } = new();

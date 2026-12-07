@@ -120,8 +120,10 @@ public sealed partial class InternationalViewModel
     private void Pick(int id)
     {
         var s = Session;
-        if (s.MyCallUp != null) s.ToggleCallUpPick(id); else s.ToggleNationalPick(id);
+        string? why = null;
+        if (s.MyCallUp != null) why = s.ToggleCallUpPick(id); else s.ToggleNationalPick(id);
         AfterPick();
+        if (why != null) (PickFoot, PickFootBrush) = (why, Drawn.Red);
     }
 
     private IReadOnlyCollection<int> Chosen => Session.MyCallUp?.Twelve ?? Session.NationalJobState.Picks;
@@ -133,11 +135,11 @@ public sealed partial class InternationalViewModel
         var job = s.NationalJobState;
         if (_teams.FirstOrDefault(t => t.Nation.Code == job.Code) is not { } me) { Picking = false; return; }
         var cu = s.MyCallUp;
-        string key = $"{job.Code}|{s.Today.DayNumber}|{cu?.Key}|{s.Phase}|{job.Games.Count}|{(s.Employed ? s.HumanTeam.Id + ":" + s.HumanTeam.Roster.Count : "")}|{s.Seed}";
+        string key = $"{job.Code}|{s.Today.DayNumber}|{cu?.Key}|{s.Phase}|{job.Games.Count}|{(s.Employed ? s.HumanTeam.Id + ":" + string.Join(",", s.HumanTeam.Roster.Select(p => p.Id)) : "")}|{s.Seed}";
         if (_builtFor != key)
         {
             _builtFor = key;
-            var day = cu != null && cu.FirstGame > s.Today ? cu.FirstGame : s.Today;
+            var day = cu?.FitFor(s.Today) ?? s.Today;
             var places = new Dictionary<Team, (bool Home, string Region)>();
             (bool Home, string Region) Place(NationalPick x)
             {
@@ -163,6 +165,9 @@ public sealed partial class InternationalViewModel
                 };
             }
             _all = me.Pool.Select(x => Row(x.Player, x.Club, x.College, x.Age, Place(x), cu == null ? null : s.CallUpBlocked(x.Player, x.Club))).ToList();
+            // A pick gone from the world altogether has no row to drop him by.
+            foreach (var id in Chosen.Where(id => s.AnyPlayer(id) == null).ToList())
+                if (cu == null) job.Picks.Remove(id); else if (!cu.Final) cu.Twelve.Remove(id);
             // A pick who has left the pool (retired, gone) stays listed so he can be dropped.
             var ids = _all.Select(r => r.Player.Id).ToHashSet();
             foreach (var id in Chosen.Where(id => !ids.Contains(id)).ToList())
@@ -182,12 +187,12 @@ public sealed partial class InternationalViewModel
         bool full = chosen.Count >= size, locked = cu != null && (cu.Final || cu.Confirmed);
         foreach (var r in _all) r.Set(chosen.Contains(r.Player.Id), full, locked);
         var sel = _all.Where(r => r.Picked).ToList();
-        int g = sel.Count(r => r.Kind == 'G'), w = sel.Count(r => r.Kind == 'W'), b = sel.Count(r => r.Kind == 'B'), gone = sel.Count(r => !r.Can);
+        int g = sel.Count(r => r.Kind == 'G'), w = sel.Count(r => r.Kind == 'W'), b = sel.Count(r => r.Kind == 'B'), gone = chosen.Count - sel.Count(r => r.Can);
         string nation = s.NationalJobState.Name;
         PickHeadline = cu == null ? "Your standing twelve" : locked ? "Your twelve" : "Pick your twelve";
         PickSub = cu == null ? $"The twelve {nation} start the summer from. The next call-up asks you again."
             : cu.Final ? $"Named for {cu.Event}."
-            : $"From every eligible player, for {cu.Event}. {(cu.Summer ? $"Due before {D(cu.Deadline)}" : $"Locked on {D(cu.Deadline)}")}.";
+            : $"From every eligible player, for {cu.Event}. {(cu.Summer || s.Today > cu.Deadline ? "Due " + Due(s, cu) : $"Locked on {D(cu.Deadline)}")}.";
         PickedText = $"{chosen.Count} / {size}";
         PickedBrush = full && gone == 0 ? Drawn.Green : Drawn.Amber;
         Slots.Clear();
@@ -204,7 +209,7 @@ public sealed partial class InternationalViewModel
         CanConfirm = full && gone == 0;
         HasLast = ShowConfirm && s.LastCallUp.Count > 0;
         (PickFoot, PickFootBrush) =
-            gone > 0 && !locked ? (gone == 1 ? "One of your twelve can't play: drop him and pick another." : $"{gone} of your twelve can't play: drop them and pick others.", Drawn.Red)
+            gone > 0 && cu is not { Final: true } ? (gone == 1 ? "One of your twelve can't play: drop him and pick another." : $"{gone} of your twelve can't play: drop them and pick others.", Drawn.Red)
             : !full ? ($"Pick {size - chosen.Count} more" + (cu == null ? ": the federation's best fill the empty places." : " to confirm."), Drawn.Amber)
             : cu is { Final: true } ? ("The twelve are named.", Drawn.Green)
             : cu is { Confirmed: true } ? ("Confirmed.", Drawn.Green)

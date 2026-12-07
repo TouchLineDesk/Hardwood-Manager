@@ -77,7 +77,7 @@ public sealed partial class InternationalViewModel
         bool ready = cu != null && s.CallUpReady;
         var clashes = s.MyNationalClashes;
         int decided = clashes.Count(c => c.Decided);
-        string due = cu == null ? "" : cu.Summer ? $"before {D(cu.Deadline)}" : $"by {D(cu.Deadline)}";
+        string due = cu == null ? "" : Due(s, cu);
         (PageLine, PageLineBrush) =
             cu is { Final: false } && blocked > 0 ? ($"{Drawn.Plural(blocked, "pick")} can't play: choose who comes in {due}.", Drawn.Red)
             : cu is { Final: false } && !ready ? (picked == NationalTeams.SquadSize ? $"Twelve picked: confirm them {due}." : $"Call-up open: pick your twelve {due}.", Drawn.SoftGold)
@@ -120,6 +120,9 @@ public sealed partial class InternationalViewModel
                 x.Mine ? MineBg : Brushes.Transparent, PlacesTip));
     }
 
+    /// <summary>"by Nov 22", "before Aug 27"; once the deadline has gone (a pick dropped out in camp or between games) the next game day.</summary>
+    internal static string Due(GameSession s, NationalCallUp cu) => cu.Summer || s.Today > cu.Deadline ? $"before {D(cu.FitFor(s.Today))}" : $"by {D(cu.Deadline)}";
+
     private const string PlacesTip = "Each zone's places go to its group winners first, then the runners-up, and so on.";
     private static readonly IBrush OutBg = Drawn.B("#3A1F1F"), MineBg = Drawn.B("#1F2531");
 
@@ -144,7 +147,9 @@ public sealed partial class InternationalViewModel
             Step("Medals", "at the summer's end", false, over);
             return;
         }
-        if (NextWindow(s) is not { } w) return;
+        // The open call-up's window until it's over, then the next one.
+        var w = cu == null ? NextWindow(s) : FibaCalendar.InYear(cu.Ends.Year).FirstOrDefault(e => e.Kind == FibaEventKind.Window && e.End == cu.Ends);
+        if (w == null) return;
         RoadTitle = $"Road to {CallUps.WindowName(w)}";
         var opens = cu?.Named ?? w.Start.AddDays(-CallUps.WindowNotice);
         var first = w.Start.AddDays(3); var last = w.End.AddDays(-1);
@@ -152,7 +157,7 @@ public sealed partial class InternationalViewModel
         Step("Pick twelve", $"by {D(w.Start.AddDays(-1))}", ready, cu != null && !ready);
         Step("Camp", $"{D(w.Start)}–{first.AddDays(-1).Day}", today >= first, today >= w.Start && today < first);
         Step("Games", first.Month == last.Month ? $"{D(first)}–{last.Day}" : $"{D(first)} – {D(last)}", today > last, today >= first && today <= last);
-        Step("Back to club", D(w.End), false, false);
+        Step("Back to club", D(w.End), false, today > last);
     }
 
     private void BuildComing(GameSession s, NationalTeam? me, QualifyingGroup? group)
