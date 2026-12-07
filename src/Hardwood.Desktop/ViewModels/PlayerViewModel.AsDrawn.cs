@@ -67,6 +67,8 @@ public sealed partial class PlayerViewModel
         "Speed", "Acceleration", "Strength", "Vertical", "Stamina", "Agility", "Nat. fitness", "Durability",
     };
 
+    internal static string ShortName(Attr a) => ShortNames[(int)a];
+
     private void FillDrawn(Player p, double k, CareerTotals? career)
     {
         var s = Session;

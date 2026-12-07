@@ -108,6 +108,14 @@ public sealed class TrainingPlan
         Intensity = PracticeWeek.IntensityOf(week);
     }
 
+    /// <summary>Run 368: puts a whole week in place (a ready-made one with a lean); its load becomes the intensity.</summary>
+    public void SetWeek(string code)
+    {
+        if (PracticeWeek.Decode(code) is not { } week) return;
+        Week = code;
+        Intensity = PracticeWeek.IntensityOf(week);
+    }
+
     /// <summary>Sets the intensity directly (the slider, delegated training): the calendar goes back to the ready week.</summary>
     public void SetIntensity(int intensity)
     {

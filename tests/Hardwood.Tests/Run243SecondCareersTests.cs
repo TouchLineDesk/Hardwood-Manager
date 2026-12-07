@@ -225,7 +225,7 @@ public class Run243SecondCareerCardTests
             void Settle() { window.UpdateLayout(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<Hardwood.Desktop.ViewModels.StaffViewModel>(vm.CurrentPage);
-            st.Tab = Hardwood.Desktop.ViewModels.StaffViewModel.SearchTab; Settle();   // run 286: the market is its own tab
+            st.Tab = Hardwood.Desktop.ViewModels.StaffViewModel.SearchTab; st.SetRole(best.Role); Settle();
             var row = Assert.Single(st.Market, r => r.Staff == best);
             Assert.Equal("Former player · played for you", row.Past);
             Assert.Contains("mostly with the Boston Celtics", row.PastTip);

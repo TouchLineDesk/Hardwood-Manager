@@ -549,7 +549,8 @@ public sealed partial class CollegeWorld
         }
         int target = (int)Math.Round(g * Share(age));
         int delta = target - p.CurrentAbility + (int)Math.Round(rng.NextGaussian(0, 2));
-        if (delta > 0) dev.Nudge(p, delta, age);
+        // Run 368 (`danny-training-plan-mockup-dec5`, drawn for a college program): your players work on their focus, or your week's lean.
+        if (delta > 0) dev.Nudge(p, delta, age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null);
     }
 
     /// <summary>

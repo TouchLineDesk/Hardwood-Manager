@@ -4,12 +4,6 @@ using Hardwood.Core.Model;
 
 namespace Hardwood.Desktop.ViewModels;
 
-/// <summary>Run 286 (S1): one person on a department panel: his initials in the role's colour, or an outlined empty post.</summary>
-public sealed record PersonDot(string Initials, Avalonia.Media.IBrush Brush, bool Vacant, string Tip)
-{
-    public bool Filled => !Vacant;
-}
-
 /// <summary>Run 286 (S1): who handles each duty, as FM's Responsibilities lists it.</summary>
 public sealed record DutyLine(string Duty, string Who, bool Yours, string Tip);
 
@@ -22,10 +16,10 @@ public sealed partial class StaffViewModel
         "Overview: your staff, the rating that matters for each job, and what it does for you. Press a name or Profile to extend or release him.",
         "The white mark on a bar is the league's average (the NBA only: elsewhere other clubs aren't rated coach by coach).",
         "This week: click a practice day to change it. Your week repeats, so a Monday you change is every Monday.",
-        "Staff search: who you could hire.",
+        "Staff search: press a post for its candidates, then a candidate to compare him with your man. An interview is free.",
         "Responsibilities: what you hand to your staff (training, recruiting, the press, summer signings).",
-        "Training plan: the weekly practice calendar. Its load is the training intensity: heavier weeks risk more injuries and, in the NBA and college, grow players faster.",
-        "Training plan · Coaches: who runs each part of practice, their stars and their workload this week.",
+        "Training plan: pick a session, then click a slot. The week's load sets the injury risk and, in the NBA and college, how fast players grow.",
+        "Individual focus: what each player works on. It moves which attributes grow, not how much he grows.",
     };
     public string[] Tabs { get; } = { "Overview", "Staff search", "Training plan", "Responsibilities" };
     public const int OverviewTab = 0, SearchTab = 1, TrainingTab = 2, DutiesTab = 3;
@@ -33,11 +27,13 @@ public sealed partial class StaffViewModel
     /// <summary>Run 307 (T4): opening the Training tab counts as looking at the practice week for Home's first-week card.</summary>
     partial void OnTabChanged(int value)
     {
-        OnPropertyChanged(nameof(ShowTiles));
+        OnPropertyChanged(nameof(ShowTiles)); OnPropertyChanged(nameof(TabLine));
         if (value != TrainingTab || !Session.Employed) return;
         if (Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress)) AppSettings.Current.Save();
     }
     /// <summary>H331 (run 312): the page's summary tiles show on the Overview only.</summary>
+    /// <summary>Run 368: the line beside the page's title is the open tab's.</summary>
+    public string TabLine => Tab == SearchTab ? SearchLine : Tab == TrainingTab ? PlanLine : HeadLine;
     public bool ShowTiles => Tab == OverviewTab;
     [ObservableProperty] private List<DutyLine> _duties = new();
 
@@ -102,9 +98,6 @@ public sealed partial class StaffViewModel
 
     /// <summary>Run 311: the card's chip and its tooltip sentence move together (the intensity slider, a new week).</summary>
     private void SetImpact(StaffRow r) { r.Impact = ImpactOf(r.Staff); r.ImpactChip = ImpactChipOf(r.Staff); }
-
-    /// <summary>The Coaches view's footer button.</summary>
-    [RelayCommand] private void OpenSearch() => Tab = SearchTab;
 
     private static string Initials2(string name)
     {

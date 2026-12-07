@@ -94,7 +94,7 @@ public sealed partial class StaffViewModel
         lines.Add(new($"{me.Name} (you)", Initials2(me.Name), new SolidColorBrush(ThemeService.AccentFor(t)), "Head coach", "Tactics", tactics, -1, "", "Your own rating, out of 20. Other head coaches aren't rated this way.",
             Math.Round(fit * 100) == 0 ? "Plans that suit your players: normal effect" : $"Plans that suit your players: {Signed(fit)} effect", fit > 0.004 ? Drawn.Green : fit < -0.004 ? Drawn.Red : Drawn.Grey,
             Coach.Describe(CoachAttr.Tactics) + " All your ratings are on your Profile page.", "–", Drawn.Muted, "", "", false, "", null, null));
-        var weak = new List<(StaffRole Role, double Score)>(); var empty = new List<StaffRole>();
+        var empty = new List<StaffRole>();
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             string title = Staff.RoleName(role, college), key = StaffCards.KeyName(role);
@@ -108,9 +108,7 @@ public sealed partial class StaffViewModel
             }
             var st = row.Staff;
             var rank = s.InNabl ? StaffRanks.Post(t, league, role) : null;
-            // A weak post: a Weak or Poor rating, or the bottom quarter of the league.
-            bool isWeak = !growthOnly && (st.KeyAttribute < 10 || rank is { } r0 && r0.Rank > r0.Of * 0.75);
-            if (isWeak) weak.Add((role, rank is { } r1 ? -r1.Rank : st.KeyAttribute));
+            bool isWeak = WeakScore(role) != null;
             // "Find better" is a promise: somebody better is on the market and would come.
             bool better = isWeak && s.League.FreeStaff.Any(x => x.Role == role && x.KeyAttribute > st.KeyAttribute && s.Interview(x).Willing);
             var open = new RelayCommand(() => PickOurs(row));
@@ -127,7 +125,8 @@ public sealed partial class StaffViewModel
         Lines = lines;
         string Names(IEnumerable<StaffRole> rs) => string.Join(", ", rs.Select(r => Staff.RoleWords(r, college)));
         HeadLine = empty.Count > 0 ? $"{Drawn.Plural(empty.Count, "post")} empty: {Names(empty)}."
-            : weak.Count == 0 ? "Every post filled. No weak spot." : $"Every post filled. Your {Staff.RoleWords(weak.MinBy(x => x.Score).Role, college)} is the weak spot.";
+            : WeakSpot() is { } w ? $"Every post filled. Your {Staff.RoleWords(w, college)} is the weak spot." : "Every post filled. No weak spot.";
+        OnPropertyChanged(nameof(TabLine));
         WagesLine = $"Staff wages {PlayerViewModel.Money(t.Staff.Sum(x => x.Salary))} a season · {(s.InCollege ? "paid by the athletic department" : "outside the wage budget")}";
         OnPropertyChanged(nameof(BarHead));
         FillPick();

@@ -273,7 +273,8 @@ public class LayoutCheckTests
         });
         yield return ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); });
         yield return ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; });
-        yield return ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; });
+        yield return ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.WeekView; });
+        yield return ("Staff focus", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.FocusView; });
         // Danny, #447 / D54: the My bids list, one row in every status, with the longest names and reactions.
         yield return ("My bids", v =>
         {
@@ -576,6 +577,7 @@ public class LayoutCheckTests
                 ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); }),
                 ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; }),
                 ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; }),
+                ("Staff focus", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.FocusView; }),
                 // O1 (run 328): a program's Overview (the AD, the conference, NCAA tournaments, the floor).
                 ("Team overview", v => v.ShowTeam(v.Session!.HumanTeam)),
                 ("Player", v => v.ShowPlayer(v.Session!.HumanTeam.Roster.Where(p => v.Session.ClassYearOf(p) is { Final: false })

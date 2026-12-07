@@ -133,7 +133,7 @@ public class Run316PolishTests(Xunit.Abstractions.ITestOutputHelper output)
             st.DelegateTraining = false; Settle();
             Assert.True(st.TrainingManual);
             st.PickSessionCommand.Execute(st.SessionChoices.First()); Settle();
-            Assert.True(st.HasCard);
+            Assert.NotNull(st.SessionCard);
             var grid = window.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "WeekGrid");
             var palette = window.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "SessionPalette");
             var top = grid.TranslatePoint(new Point(0, 0), window)!.Value.Y;

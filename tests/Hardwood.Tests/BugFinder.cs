@@ -188,7 +188,7 @@ internal sealed class BugFinder
         Tour(page, when);
         var opened = _vm.CurrentPage;
         // Run 352: the box score as drawn leaves by its gold "Continue" (Danny's mock-up).
-        var back = ContentButtons().FirstOrDefault(b => Label(b).StartsWith("Back", StringComparison.OrdinalIgnoreCase) || Label(b).StartsWith("←")
+        var back = ContentButtons().FirstOrDefault(b => Label(b).TrimStart('‹', ' ').StartsWith("Back", StringComparison.OrdinalIgnoreCase) || Label(b).StartsWith("←")
                                                         || _vm.CurrentPage is BoxScoreViewModel && Label(b) == "Continue");
         if (back == null) { Add("dead end", page, $"no Back button on the {page.ToLower()} (only the sidebar leads away)", true); return; }
         Press(back);

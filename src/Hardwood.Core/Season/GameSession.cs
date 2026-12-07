@@ -259,7 +259,7 @@ public sealed partial class GameSession
         st.ContractYears = Math.Max(1, st.ContractYears);
         st.Salary = StaffPayFor(st);
         HumanTeam.Staff.Add(st);
-        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} on {Hardwood.Core.Presentation.Articles.With(st.ContractYears)}-year deal at ${st.Salary / 1e6:F2}M." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
+        Post($"Hired {st.Name}", $"{st.Name} joins as {Staff.RoleWords(st.Role, CollegeWords)} {(InNabl ? $"on {Hardwood.Core.Presentation.Articles.With(st.ContractYears)}-year deal at" : "for")} ${st.Salary / 1e6:F2}M{(InNabl ? "" : " a year")}." + (existing != null ? $" {existing.Name} has been let go." : ""), "Staff");
         SaveNow();
         return true;
     }

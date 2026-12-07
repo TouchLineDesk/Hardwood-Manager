@@ -78,7 +78,7 @@ public class Run311StaffF3Tests
             {
                 Assert.Equal($"Injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, sc.Staff):0.00}", sc.ImpactChip);
                 // The chip follows the intensity slider, as the sentence does.
-                st.Intensity = t.Training.Intensity >= 50 ? 10 : 90; Settle();
+                st.UseReadyWeek(t.Training.Intensity >= 50 ? 10 : 90); Settle();
                 Assert.Equal($"Injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, sc.Staff):0.00}", sc.ImpactChip);
                 Assert.Contains($"×{StaffEffects.InjuryRiskFactor(t):0.00} with him", sc.JobTip);
             }

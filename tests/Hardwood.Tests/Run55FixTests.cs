@@ -112,15 +112,15 @@ public class Run55FixTests
             roster.Selected = roster.Rows.First(); Settle();
             Assert.True(Button("Open full profile").IsEffectivelyEnabled);
 
-            // Staff & Training: Release (on a man's own panel since run 367) and Interview wait for a pick.
+            // Staff & Training: Release waits for a pick (on a man's own panel since run 367); a candidate who won't come can't be interviewed (run 368).
             vm.Navigate("Staff & Training"); Settle();
             if (vm.CurrentPage is StaffViewModel staff)
             {
-                staff.SelectedOurs = null; staff.SelectedMarket = null;
+                staff.SelectedOurs = null;
                 staff.Tab = StaffViewModel.OverviewTab; Settle();
                 Assert.False(staff.HasPick);
                 staff.Tab = StaffViewModel.SearchTab; Settle();
-                Assert.False(Button("Interview").IsEffectivelyEnabled);
+                Assert.Equal(s.Interview(staff.SelectedMarket!.Staff).Willing, Button("Interview").IsEffectivelyEnabled);
             }
 
             // Squad: in the week after a talk every topic is greyed out, with the reason as its tooltip (#7).

@@ -37,6 +37,18 @@ public sealed partial class GameSession
     private static double Standing(Staff st) => st.Reputation * 3 + 20;
     private double ClubPull => Jobs.Board.Prestige(ContextOf(HumanTeam), HumanTeam) + Coach.Reputation * 0.2;
 
+    /// <summary>Run 368: does his style change anything in your career? Outside the NBA and college your staff don't move growth, and
+    /// the recruiting points a Networker brings are only for clubs that court college seniors.</summary>
+    public bool StyleCounts(Staff st) => st.Style switch
+    {
+        "Mentor" or "Teacher" or "Craftsman" => InNabl || InCollege,
+        "Networker" => !InCollege && SeniorRecruiting,
+        _ => true,
+    };
+
+    /// <summary>His style as it works for you (<see cref="StyleCounts"/>).</summary>
+    public string StyleHere(Staff st) => StyleCounts(st) ? st.StyleText : $"{st.StyleText.Split(':')[0]}: no effect in your career.";
+
     /// <summary>
     /// Interview a candidate. Big names want a big club: if the club's pull is well short of his standing he turns you
     /// down; otherwise he names his terms (more than his usual wage when he's stepping down to join you).
@@ -50,9 +62,9 @@ public sealed partial class GameSession
             return new StaffAnswer(false, baseWage, years,
                 $"{st.Name} thanks you for your time, but he's after a bigger club (his standing {Standing(st):0}, your club's pull {ClubPull:0}). Win more, or grow your reputation, and ask again.");
         long wage = (long)(baseWage * (1 + Math.Max(0, gap) / 60.0) / 1000) * 1000;
-        string style = $"He's a {st.Style.ToLower()}: {st.StyleText}";
+        string style = $"He's a {st.Style.ToLower()}: {StyleHere(st)}";
         return new StaffAnswer(true, wage, years,
-            $"{st.Name} would join as {Staff.RoleWords(st.Role, CollegeWords)} for ${wage / 1e6:F2}M a year over {years} years. {style}");
+            $"{st.Name} would join as {Staff.RoleWords(st.Role, CollegeWords)} for ${wage / 1e6:F2}M a year{(InNabl ? $" over {years} years" : "")}. {style}");
     }
 
     /// <summary>Hire on the terms he gave in the interview.</summary>
@@ -65,7 +77,7 @@ public sealed partial class GameSession
         st.Salary = a.Wage; st.ContractYears = a.Years;
         League.StaffShortlist.Remove(st.Id);   // Staff F2 (run 310): he's yours now, not a target
         SaveNow();
-        return $"{st.Name} has joined: ${a.Wage / 1e6:F2}M a year for {a.Years} years.";
+        return $"{st.Name} has joined: ${a.Wage / 1e6:F2}M a year{(InNabl ? $" for {a.Years} years" : "")}.";
     }
 
     /// <summary>
