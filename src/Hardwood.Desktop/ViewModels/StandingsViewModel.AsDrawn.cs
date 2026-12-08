@@ -68,6 +68,8 @@ public sealed partial class StandingsViewModel
     [ObservableProperty] private bool _hasConferences;
     [ObservableProperty] private IReadOnlyList<EndZone> _ends = Array.Empty<EndZone>();
     [ObservableProperty] private string _endsTitle = "";
+    /// <summary>Run 376: the NBA conference on screen, whose logo stands by the title when the player has the file.</summary>
+    [ObservableProperty] private string _confLogo = "";
     [ObservableProperty] private IReadOnlyList<ProGroup> _groups = Array.Empty<ProGroup>();
     [ObservableProperty] private CompetitionBrand? _brand;
     [ObservableProperty] private string _headline = "";
@@ -192,6 +194,7 @@ public sealed partial class StandingsViewModel
             if (split || grouped) ordered = ordered.OrderByDescending(x => x.r.Pct).ThenByDescending(x => x.r.Diff);   // one table's order is the book's
             Groups = new[] { Ranked(view == ByConference ? ConfName(_conf!).ToUpperInvariant() : "", ordered, true) };
         }
+        ConfLogo = top && split && _conf != null && view is ByDivision or ByConference ? ConfName(_conf) : "";
         Say(me, myRow, places, split, grouped, cup, left, myRow.r == null ? NotYet : ZoneOf(myRow));
         if (top && me != null && s.League.Teams.Contains(me)) BuildRace();
     }

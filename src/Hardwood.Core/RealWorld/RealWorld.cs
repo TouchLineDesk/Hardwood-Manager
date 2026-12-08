@@ -123,6 +123,9 @@ public static class RealWorldData
                 other.Abbreviation = Hardwood.Core.World.UsaPyramid.ReadableCode(other.City, other.Name,
                     a => world.Clubs.All(c => c.Abbreviation != a) && league.Teams.All(c => c.Abbreviation != a)); // "SEH", not "SE2" (H62)
         }
+        // Run 376: tier 2 is the G League, with its real teams (Danny, Dec 8).
+        Hardwood.Core.World.GLeagueClubs.Place(world, league);
+        Hardwood.Core.World.ClubColours.Dress(world, others: true);
         // Danny's eight divisions (#432); anyone left over is placed by RealignTop.
         Hardwood.Core.World.UsaPyramid.RealignTop(league, league.Teams.Skip(Teams.Count + Expansion.Count));
         if (players) RealPlayers.Apply(league, seed);

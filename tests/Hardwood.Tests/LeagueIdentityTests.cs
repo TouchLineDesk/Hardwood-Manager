@@ -60,7 +60,7 @@ public class LeagueIdentityTests
         // The G League uses the same eight names.
         var t2 = world.Competitions.First(c => c.Key == UsaPyramid.Tier2);
         Assert.True(UsaPyramid.Balanced(t2.Clubs));
-        Assert.Contains(t2.Clubs, t => t.City == "Seattle" && t.Division == "Cascade");
+        Assert.Contains(t2.Clubs, t => t.City == "Spokane" && t.Division == "Cascade");
 
         Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, 2026);
         Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(world.Clubs, 2026);

@@ -33,7 +33,7 @@ public sealed partial class GraphicsSettingsViewModel
 
     private void LogosDrawn(List<(string league, List<Team> teams)> leagues)
     {
-        bool any = LogoPackService.Pack.FileCount > 0 || !GraphicsPackService.Pack.IsEmpty;
+        bool any = LogoPackService.Pack.FileCount > 0 || !GraphicsPackService.Pack.IsEmpty || !GraphicsPackService.Rw.IsEmpty;
         LogoTag = any ? PackTag.InUse : PackTag.Default;
         PackBar? Bar(string label, IEnumerable<Team> teams) => teams.DistinctBy(t => t.Id).ToList() is { Count: > 0 } l ? new PackBar(label, LogoPackService.Matched(l), l.Count) : null;
         string top = Hardwood.Core.Names.Brand.Top;

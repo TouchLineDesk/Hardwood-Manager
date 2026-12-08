@@ -34,6 +34,8 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
     /// <summary>C1 (run 297): a campus floor's own look (wood, paint, centre mark, arena and court names), or null for the
     /// template floor (the pros, and every event floor).</summary>
     public CourtStyle? Court { get; init; }
+    /// <summary>Run 376: a pro club's own floor (its wood, the pattern in it, its lanes, its arena), or null on a campus or event floor.</summary>
+    public Graphics.FloorLook? Look { get; init; }
     /// <summary>Run 298 (Danny: "competition specific logos on the court - tourneys, conferences, league logos"): the names
     /// the event's own logo file may have, best first, "|"-separated ("March Madness|NCAA Tournament"); drawn at centre
     /// court and on the event's board panels when the player's logo pack has one. Empty on a home floor.</summary>
@@ -55,6 +57,7 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         double fans = Math.Clamp(home.Money.FanBase, 0, 100);
         double crowd = Math.Round(Math.Clamp(0.5 + fans / 200, 0.5, 1.0), 2);
         string city = home.City.ToUpperInvariant(), name = home.Name.ToUpperInvariant();
+        string lettering = Graphics.ClubIdentity.Luma(home.PrimaryColor) > 0.6 ? "#14171C" : "#F4F1EA";   // run 376: names on a yellow apron read in black
         if (cup != null)
         {
             // A continental cup: its own floor, both clubs' fans.
@@ -76,18 +79,18 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
                 number = series.WinsNeeded == 1 ? "" : $"GAME {series.GameNumber}";
             // "NABL FINALS · GAME 4"; "NABL PLAYOFFS · EAST SEMIFINALS · GAME 3".
             string game = finals ? (number.Length > 0 ? number : "THE FINALS") : number.Length > 0 ? $"{round} · {number}" : round;
-            return new ArenaDress(home.PrimaryColor, finals ? FinalsTrim : home.SecondaryColor, "#F4F1EA", city, name,
+            return new ArenaDress(home.PrimaryColor, finals ? FinalsTrim : home.SecondaryColor, lettering, city, name,
                 $"{league} {(finals ? "FINALS" : label)} · {game}", home, "", false)
             {
-                Crowd = 1.0, AwayCrowdColour = away.PrimaryColor,
+                Crowd = 1.0, AwayCrowdColour = away.PrimaryColor, Look = Graphics.ClubIdentity.Floor(home),
                 BoardLine = Join(finals ? $"{league} FINALS" : $"{league} {label}", game, home.Abbreviation, "HSN LIVE"),
                 TableText = finals ? $"{league} FINALS" : $"{league} {label}",
                 Marks = finals ? $"{league} Finals|{league} Playoffs|{league}" : third ? $"{Hardwood.Core.Season.Postseason.ThirdPlaceName}|{league}" : $"{league} Playoffs|{league}",
             };
         }
-        return new ArenaDress(home.PrimaryColor, home.SecondaryColor, "#F4F1EA", city, name, "", home, "", false)
+        return new ArenaDress(home.PrimaryColor, home.SecondaryColor, lettering, city, name, "", home, "", false)
         {
-            Crowd = crowd, BoardLine = Join($"{city} {name}", league, "HSN LIVE"), TableText = $"{league} · HSN LIVE",
+            Crowd = crowd, Look = Graphics.ClubIdentity.Floor(home), BoardLine = Join(home.FullName.ToUpperInvariant(), league, "HSN LIVE"), TableText = $"{league} · HSN LIVE",
             Marks = league,
         };
     }

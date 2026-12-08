@@ -590,9 +590,55 @@ public static class CardRenderer
         return true;
     }
 
+    /// <summary>Run 376: the club's emblem on its badge, as <c>ClubCrest</c> draws it on the pages, in the crest box.</summary>
+    private static void DrawnCrest(SKCanvas c, CrestSpec t, SKTypeface bs)
+    {
+        var (ink, accent) = Hardwood.Core.Graphics.ClubIdentity.Inks(t.PrimaryColor, t.SecondaryColor);
+        double Luma(string h) => Hardwood.Core.Graphics.ClubIdentity.Luma(h);
+        string rim = Math.Abs(Luma(t.PrimaryColor) - Luma(t.SecondaryColor)) < 0.15 ? ink : t.SecondaryColor;
+        using var layer = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadow(0, 4, 3, 3, new SKColor(0, 0, 0, A(.55f))) };
+        c.SaveLayer(layer);
+        c.Translate(22, W - 22 - 162);
+        c.Scale(1.5f);
+        using var frame = SKPath.ParseSvgPathData(t.Frame);
+        using var p = new SKPaint { IsAntialias = true, StrokeJoin = SKStrokeJoin.Round };
+        void At(float k, float y, Action draw) { c.Save(); c.Translate(50 - 50 * k, y - 50 * k); c.Scale(k); draw(); c.Restore(); }
+        void Fill(SKPath path, string hex) { p.Style = SKPaintStyle.Fill; p.Color = Hex(hex); c.DrawPath(path, p); }
+        Fill(frame, Luma(rim) > 0.4 ? rim : "#E9ECF1");
+        At(.93f, 50, () => Fill(frame, rim));
+        At(.86f, 50, () =>
+        {
+            Fill(frame, t.PrimaryColor);
+            if (t.Field.Length == 0) return;
+            using var field = SKPath.ParseSvgPathData(t.Field);
+            c.ClipPath(frame, SKClipOperation.Intersect, true);
+            Fill(field, Hardwood.Core.Graphics.ClubIdentity.Mix(t.PrimaryColor, Luma(t.PrimaryColor) > 0.5 ? "#000000" : "#FFFFFF", 0.1));
+        });
+        At(.42f, 36, () =>
+        {
+            foreach (var part in Hardwood.Core.Graphics.ClubIdentity.Parts(t.Art))
+            {
+                using var path = SKPath.ParseSvgPathData(part.Path);
+                path.FillType = SKPathFillType.EvenOdd;
+                p.Color = Hex(part.Ink switch { Hardwood.Core.Graphics.MarkInk.Accent => accent, Hardwood.Core.Graphics.MarkInk.Body => t.PrimaryColor, _ => ink });
+                p.Style = part.Width > 0 ? SKPaintStyle.Stroke : SKPaintStyle.Fill; p.StrokeWidth = (float)part.Width;
+                c.DrawPath(path, p);
+            }
+        });
+        float size = 22, w;
+        using (var probe = new SKFont(bs, size)) { w = Measure(probe, t.Abbreviation); if (w > 42) size *= 42 / w; }
+        using (var font = new SKFont(bs, size) { Subpixel = true, Edging = SKFontEdging.Antialias })
+        {
+            p.Style = SKPaintStyle.Fill; p.Color = Hex(ink);
+            c.DrawText(t.Abbreviation, 50 - Measure(font, t.Abbreviation) / 2, 72 + size * .36f, font, p);
+        }
+        c.Restore();
+    }
+
     private static void Crest(SKCanvas c, CrestSpec t, SKTypeface bs)
     {
         if (PackCrest(c, t)) return;
+        if (t.Art.Length > 0) { DrawnCrest(c, t, bs); return; }
         // <svg class="crest" viewBox="0 0 48 56"> at left 22, bottom 22, 150x175, using a <symbol viewBox="-2 -2 52 60">
         // (meet: scale 48/52, centred vertically), with drop-shadow(0 4px 6px rgba(0,0,0,.55)).
         const float meet = 48f / 52f, outer = 150f / 48f, k = meet * outer;

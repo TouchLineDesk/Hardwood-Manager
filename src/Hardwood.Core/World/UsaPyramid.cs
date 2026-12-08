@@ -85,7 +85,7 @@ public static class UsaPyramid
 
     /// <summary>A club's home area: from its city, else (an NABL club from a city we don't list) its division.</summary>
     public static string AreaOf(Team t) =>
-        CityArea.TryGetValue(t.City, out var a) ? a : TopCityArea.TryGetValue(t.City, out var c) ? c
+        GLeagueClubs.Of(t) is { } g ? g.Area : CityArea.TryGetValue(t.City, out var a) ? a : TopCityArea.TryGetValue(t.City, out var c) ? c
         : DivisionHome.TryGetValue(t.Division, out var d) ? d : "prl";
 
     /// <summary>Top-league "cities" the area lists don't name (state or region names, and Toronto), so a relegated club still
@@ -140,7 +140,7 @@ public static class UsaPyramid
 
     /// <summary>A club's location: its city if listed, else its local area's centre.</summary>
     public static (double Lat, double Lon) Location(Team t) =>
-        CityAt.TryGetValue(t.City, out var c) ? c : AreaCentre.TryGetValue(AreaOf(t), out var a) ? a : (40, -90);
+        GLeagueClubs.Of(t) is { } g ? (g.Lat, g.Lon) : CityAt.TryGetValue(t.City, out var c) ? c : AreaCentre.TryGetValue(AreaOf(t), out var a) ? a : (40, -90);
 
     /// <summary>
     /// One conference's four divisions (Danny's D33 design, #344, #355): the conference's eastern half split north and south,
@@ -216,7 +216,7 @@ public static class UsaPyramid
         RealWorld.RealWorldData.Teams.Concat(RealWorld.RealWorldData.Expansion).FirstOrDefault(r => r.City == t.City && r.Name == t.Name) is { } r
             ? (r.Conference == "East" ? Conference.East : Conference.West, r.Division) : null;
 
-    private static double Distance((double Lat, double Lon) a, (double Lat, double Lon) b)
+    internal static double Distance((double Lat, double Lon) a, (double Lat, double Lon) b)
     {
         double dLat = a.Lat - b.Lat, dLon = (a.Lon - b.Lon) * Math.Cos((a.Lat + b.Lat) / 2 * Math.PI / 180);
         return Math.Sqrt(dLat * dLat + dLon * dLon);

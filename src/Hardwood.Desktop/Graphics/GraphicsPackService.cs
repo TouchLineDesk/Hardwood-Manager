@@ -19,9 +19,17 @@ public static class GraphicsPackService
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Hardwood Manager"))
         : GraphicsPack.Empty;
 
+    private static RwPack? _rw;
+    /// <summary>Run 376: the HW graphics folder: Desktop\HW (or HW_RW_PACK), else the folders the packs above are looked for in.</summary>
+    public static RwPack Rw => _rw ??= AppSettings.Current.UseGraphicsPack
+        ? RwPack.Find(Environment.GetEnvironmentVariable("HW_RW_PACK"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "HW"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive", "Desktop", "HW"), AppSettings.Current.LogoFolder,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Hardwood Manager"))
+        : RwPack.Empty;
+
     public static void Reload()
     {
-        _pack = null;
+        _pack = null; _rw = null;
         foreach (var b in Bitmaps.Values) b?.Dispose();
         Bitmaps.Clear();
     }
@@ -34,7 +42,11 @@ public static class GraphicsPackService
         return Bitmaps[file] = b;
     }
 
-    public static string? LogoFor(Team t) => Pack.LogoFor(t);
+    public static string? LogoFor(Team t) => Pack.LogoFor(t) ?? Rw.LogoFor(t);
+    /// <summary>Run 376: a real NBA club's floor image, and its key for the court's cached layer.</summary>
+    public static (Bitmap? Image, string Stamp) FloorFor(Team? t) => t != null && Rw.CourtFor(t) is { } f && Load(f) is { } b ? (b, f) : (null, "");
+    /// <summary>Run 376: a club's kit image (0 home, 1 road, 2 and 3 the alternates), or null.</summary>
+    public static Bitmap? KitFor(Team? t, int kind) => t == null ? null : Load(Rw.JerseyFor(t, kind) ?? Pack.JerseysFor(t).ElementAtOrDefault(kind));
     /// <summary>The home program's court from the college pack, for the live game's scoreboard (Danny, run 45).</summary>
     public static Bitmap? CourtFor(Team? t) => t == null ? null : Load(Pack.CourtFor(t));
     public static Bitmap? BannerFor(Team? t) => t == null ? null : Load(Pack.BannerFor(t));
