@@ -125,6 +125,8 @@ public static class RealWorldData
         }
         // Run 376: tier 2 is the G League, with its real teams (Danny, Dec 8).
         Hardwood.Core.World.GLeagueClubs.Place(world, league);
+        // Its divisions follow the teams' real towns (a new world only; an older career keeps its divisions).
+        if (world.Competitions.FirstOrDefault(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2) is { } second) Hardwood.Core.World.UsaPyramid.LabelDivisions(second, real: true, force: true);
         Hardwood.Core.World.ClubColours.Dress(world, others: true);
         // Danny's eight divisions (#432); anyone left over is placed by RealignTop.
         Hardwood.Core.World.UsaPyramid.RealignTop(league, league.Teams.Skip(Teams.Count + Expansion.Count));

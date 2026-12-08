@@ -24,6 +24,11 @@ public class Run376ClubArtTests
         Assert.All(t2, t => Assert.NotNull(GLeagueClubs.Of(t)));
         Assert.Equal(32, t2.Select(t => t.FullName).Distinct().Count());
         foreach (var t in t2.OrderBy(t => t.Conference).ThenBy(t => t.Division)) _out.WriteLine($"{t.Conference} {t.Division,-14} {t.Abbreviation,-4} {t.FullName}");
+        // Danny's example: the Cruise take Detroit's place (the Foxes), and so on in every area with a team of its own.
+        void Took(int id, string name) { if (t2.FirstOrDefault(t => t.Id == id) is { } c) Assert.Equal(name, c.FullName); }
+        Took(5017, "Motor City Cruise"); Took(5019, "Cleveland Charge"); Took(5011, "Oklahoma City Blue"); Took(5002, "College Park Skyhawks"); Took(5005, "Osceola Magic");
+        Took(5022, "Windy City Bulls"); Took(5008, "Rip City Remix"); Took(5024, "Noblesville Boom"); Took(5026, "Valley Suns"); Took(5029, "Spokane Sailors"); Took(5009, "Texas Legends"); Took(5001, "South Bay Lakers");
+        _out.WriteLine(string.Join(" ", t2.OrderBy(t => t.Id).Select(t => $"{t.Id}={t.FullName};")));
         // No two clubs in the US share a code, and nobody else took one of theirs.
         var usa = league.Teams.Concat(world.Competitions.Where(c => UsaPyramid.IsNational(c.Key)).SelectMany(c => c.Clubs)).ToList();
         Assert.Equal(usa.Count, usa.Select(t => t.Abbreviation).Distinct().Count());

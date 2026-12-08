@@ -64,7 +64,7 @@ public static class GLeagueClubs
         .Concat(UsaPyramid.FormerNames.Values).ToHashSet(StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Give the 32 teams their clubs: the made-up clubs of tier 2, matched so the total distance is smallest. In an older career
+    /// Give the 32 teams their clubs: the made-up clubs of tier 2, a team's own area first, then so the total distance is smallest. In an older career
     /// some of tier 2 may be relegated NBA teams, which keep their names; the teams left over then take the nearest made-up
     /// clubs of tier 3, and so on down. Draws no random number. Does nothing once any of the teams is in the world,
     /// or when a name pack has renamed a tier 2 club.
@@ -110,6 +110,9 @@ public static class GLeagueClubs
         bool Free(string a) => everyone.All(t => t.Abbreviation != a) && All.All(c => c.Abbr != a);
     }
 
+    /// <summary>Two places this close (in degrees of latitude, about 60 miles) are one area.</summary>
+    private const double Local = 0.9;
+
     /// <summary>The pairs with the smallest total squared distance (the Hungarian method; the smaller side is used up).</summary>
     private static List<(GLeagueClub, Team)> Match(List<GLeagueClub> clubs, List<Team> teams)
     {
@@ -120,7 +123,8 @@ public static class GLeagueClubs
             var (c, t) = swap ? (clubs[j], teams[i]) : (clubs[i], teams[j]);
             // The same town is a perfect match, whatever else is near.
             double d = string.Equals(c.City, t.City, StringComparison.OrdinalIgnoreCase) ? 0 : UsaPyramid.Distance((c.Lat, c.Lon), UsaPyramid.Location(t));
-            return d * d;
+            // Danny's rule: a team takes over its own area's club (the Cruise are Detroit's), however the rest of the map falls.
+            return d < Local ? d * 1e5 - 1e7 : d * d;   // the nearest of two local clubs wins (Oklahoma City, not Norman)
         }
         var u = new double[n + 1]; var v = new double[m + 1]; var p = new int[m + 1]; var way = new int[m + 1];
         for (int i = 1; i <= n; i++)
