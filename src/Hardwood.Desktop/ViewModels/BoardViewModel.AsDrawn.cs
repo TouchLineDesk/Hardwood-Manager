@@ -99,7 +99,7 @@ public sealed partial class BoardViewModel
 
         // The goal.
         double pace = games == 0 ? 0 : done && !judged.Own ? rec.Wins : (double)judged.Wins / games * full;
-        double gap = Math.Round(pace) - target;
+        double gap = judged.Own && games > 0 && $"{judged.Wins}-{judged.Losses}" == Board.TargetPace(target, games, ctx) ? 0 : Math.Round(pace) - target;   // review: the tile shows both records, so equal is on pace
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
             : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · goal {(ok ? "met" : "missed")}"

@@ -1095,8 +1095,10 @@ public static class Board
         return $"{w}-{games - w}";
     }
 
-    /// <summary>H464 (run 373): the fewest games of his own a coach hired mid-season is judged on.</summary>
+    /// <summary>H464 (run 373): the fewest games of his own a coach hired mid-season is judged on, of an 82-game season.</summary>
     public const int OwnGamesJudged = 20;
+    /// <summary>Review (run 375): the same share of a shorter season (8 of 34 abroad).</summary>
+    public static bool EnoughOwnGames(int games, LeagueContext ctx) => games >= Math.Round(OwnGamesJudged * ctx.SeasonGames / 82.0);
 
     public static SeasonJudgement Judge(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, bool relegated = false, bool goingUp = false,
         int seed = 0, int madnessRound = -1, double? lastSeasonPct = null, bool midSeasonHire = false, (int Wins, int Losses)? own = null)
@@ -1125,7 +1127,7 @@ public static class Board
         // shown any, unless it clearly beat last season.
         // The review of #338: a coach hired mid-season inherited most of the record, so it isn't his progress to judge.
         // H464 (run 373): he is judged on his own games instead, once there are enough of them.
-        if (midSeasonHire ? own is { } o && o.Wins + o.Losses >= OwnGamesJudged && NoProProgress(e, ctx, achieved, o.Wins, o.Losses, null)
+        if (midSeasonHire ? own is { } o && EnoughOwnGames(o.Wins + o.Losses, ctx) && NoProProgress(e, ctx, achieved, o.Wins, o.Losses, null)
             : NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
         if (e.Survive) diff = relegated ? -1 : achieved >= SeasonGoal.Playoffs ? 1 : 0;
         else if (relegated) diff = Math.Min(diff, -1);
@@ -1165,7 +1167,7 @@ public static class Board
         // H346 (run 375): champions are never "satisfied" at 46, warned or sacked: the owner is delighted and the job is secure.
         bool champions = achieved == SeasonGoal.Title && diff >= 0 && !relegated;
         // H265 (run 375): hired too late in the season to be judged on it.
-        bool lateHire = midSeasonHire && mineW + mineL < OwnGamesJudged;
+        bool lateHire = midSeasonHire && !EnoughOwnGames(mineW + mineL, ctx);
         e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
@@ -1371,7 +1373,7 @@ public static class Board
         lines.Add(verdict);
         return (sacked ? "You have been sacked" : "Season review", string.Join("\n", lines), sacked);
 
-        string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
+        string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx) ? "fell just short of" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
 
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
             : sacked && warningKept ? $"{owner} gave you a final warning last season, and {(relegated ? "the club has gone down" : TargetPhrase(wins, losses, e.TargetWins))}. {owner} has decided to make a change. You have been sacked."
