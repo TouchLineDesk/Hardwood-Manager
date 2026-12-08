@@ -56,11 +56,11 @@ public sealed partial class WorldRow : ObservableObject
     private bool Locked => _keys.All(_owner.PlaysIn);
     public string FullLabel => IsUsa ? "All in full" : "Full detail";
     public string QuickLabel => !IsUsa ? "Quick results" : _keys.Any(_owner.PlaysIn) ? "NBA + yours" : "NBA in full";
-    public string FullTip => IsUsa ? "Every game in the NBA and the four leagues below it plays on the match engine" : "Every game plays on the match engine";
+    public string FullTip => IsUsa ? "Every game in the NBA and the four leagues below it plays on the match engine. Set for the whole career" : "Every game plays on the match engine. Set for the whole career";
     public string FullWhy => "Greyed out: not in the game yet for 365 programs. Your own games and March Madness always play in full";
     public string QuickTip => IsCollege ? "Your own games and March Madness play in full; the rest get quick results"
-        : IsUsa ? $"The NBA{(_keys.Any(_owner.PlaysIn) ? " and your own league play" : " plays")} in full; the other leagues get quick results" : "A score and player stats for each game, without playing it out";
-    public string QuickWhy => IsCup ? "Greyed out: your team plays in it, so every game plays in full" : "Greyed out: your team plays here, so every game plays in full";
+        : IsUsa ? $"The NBA{(_keys.Any(_owner.PlaysIn) ? " and your first league play" : " plays")} in full; the other leagues get quick results" : "A score and player stats for each game, without playing it out";
+    public string QuickWhy => IsCup ? "Greyed out: your first team plays in it, so every game plays in full" : "Greyed out: your first team plays here, so every game plays in full. A later club's league keeps the detail you set now";
     public IBrush FullBg => IsFull ? Drawn.GoldBg : Drawn.Row;
     public IBrush FullFg => IsFull ? Drawn.Gold : Drawn.Grey;
     public IBrush FullEdge => IsFull ? Drawn.Gold : Drawn.PillLine;
@@ -98,7 +98,7 @@ public sealed partial class StartViewModel
     public const string UsaRow = "usa", CollegeRow = "college";
     private const string Later = "Comes later", NotYet = "Not in the game yet";
 
-    /// <summary>The competitions the picked team plays in: they always play in full.</summary>
+    /// <summary>The competitions the picked team starts in play in full. The detail is set when the world is built: a later club's league keeps what was chosen here.</summary>
     private HashSet<string> _mine = new();
     public bool PlaysIn(string key) => _mine.Contains(key);
     public bool InFull(string key) => PlaysIn(key) || Leagues.Any(l => l.Key == key && l.FullSim);
@@ -132,6 +132,9 @@ public sealed partial class StartViewModel
         SizeDrawn();
     }
 
+    /// <summary>A name matches without its accents ("fenerbahce", "malaga").</summary>
+    private static bool Matches(string name, string typed) => System.Globalization.CultureInfo.InvariantCulture.CompareInfo
+        .IndexOf(name, typed, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
     private static string Boss(bool college) => college ? "the AD" : "the owner";
     private static string Lower(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 
@@ -192,7 +195,7 @@ public sealed partial class StartViewModel
         // Your nation first, then the USA, then the leagues that send clubs to a cup; the cups last.
         return rows.OrderBy(r => r.Mine && !r.IsCup ? 0 : r.IsUsa ? 1 : r.IsCollege ? 2 : r.IsCup ? 6 : r.Feeds.Length == 0 ? 5 : r.Feeds.EndsWith(CupName(w[Competitions.Elite]), StringComparison.Ordinal) ? 3 : 4).ToList();
     }
-    private static string CupName(WorldCompetition c) => c.Key == WorldLeagues.Americas ? "Champions League Americas" : c.Profile.Name;
+    private static string CupName(WorldCompetition c) => c.Profile.Name == "Basketball Champions League Americas" ? "Champions League Americas" : c.Profile.Name;
 
     // ---- The game's size and speed -------------------------------------------------------------------
     /// <summary>Run 370, measured over a season to April: a day takes about 40 ms with no league in full, and each league game played in
@@ -284,7 +287,7 @@ public sealed partial class StartViewModel
         {
             PickGroups = Array.Empty<DrawnPill>();
             found = leagues.Select(c => c.Name).Prepend(top).Prepend(CollegeChoice).SelectMany(l => Cached(l).Select(t => (l, t)))
-                .Where(x => x.t.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase) || x.t.Team.Abbreviation.Equals(q, StringComparison.OrdinalIgnoreCase));
+                .Where(x => Matches(x.t.Name, q) || x.t.Team.Abbreviation.Equals(q, StringComparison.OrdinalIgnoreCase));
         }
         else
         {

@@ -404,7 +404,7 @@ public sealed class LeagueBook
                         : $"Top {p.Playoffs[0].Teams}: ")
               + string.Join(", ", p.Playoffs.Select(r => r.BestOf == 1 ? $"{r.Name} (one game)" : $"{r.Name} (best of {r.BestOf})"))
               + (p.FinalFour ? ". The last four meet at a Final Four in late May." : ".")));
-        list.Add(("Simulation", c.FullSim ? "Full match engine (box scores for every game)." : "Quick results (scores and player lines, no box scores)."));
+        list.Add(("Simulation", c.FullSim ? "Full match engine for every game (box scores for the games you coach)." : "Quick results (scores and player lines, no box scores)."));
         return list;
     }
 

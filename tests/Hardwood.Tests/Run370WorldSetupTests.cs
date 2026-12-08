@@ -70,6 +70,12 @@ public class Run370WorldSetupTests
         d.Sizes("picker-college");
         start.PickGroups[^1].Go.Execute(null); d.Settle();
         Assert.True(start.PickGroups.Count > 30); d.Sizes("picker-conferences");
+        // Esc still closes after a pill was pressed, and the keyboard goes back to the button that opened it.
+        var pill = d.Window!.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Spain" && b.IsEffectivelyVisible);
+        pill.Focus(); pill.Command!.Execute(null); d.Settle();
+        d.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); d.Settle();
+        Assert.False(start.PickerOpen); Assert.Equal("ChangeTeam", (d.Window.FocusManager!.GetFocusedElement() as Control)?.Name);
+        start.OpenPickerCommand.Execute(null);
         start.PickLeagues[1].Go.Execute(null); d.Settle();
         Assert.Equal(new[] { "East", "West" }, start.PickGroups.Select(g => g.Label)); Assert.Equal(16, start.PickCards.Count);
         d.Sizes("picker-nba");
@@ -77,6 +83,7 @@ public class Run370WorldSetupTests
         // The search reads every league.
         start.PickQuery = "a"; d.Settle(); Assert.Equal(StartViewModel.PickMost, start.PickCards.Count); Assert.Contains("type more", start.PickNote);
         start.PickQuery = "zzz"; Assert.Empty(start.PickCards); Assert.Equal("No team matches.", start.PickNote);
+        start.PickQuery = "fenerbahce"; Assert.Single(start.PickCards);
         start.PickQuery = "real madrid"; d.Settle(); d.Sizes("picker-search");
         var real = Assert.Single(start.PickCards); _out.WriteLine(real.Line);
         real.Go.Execute(null); d.Settle();

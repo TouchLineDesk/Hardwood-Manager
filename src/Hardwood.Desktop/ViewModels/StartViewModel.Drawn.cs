@@ -304,7 +304,7 @@ public sealed partial class StartViewModel
     private void ShowTeams()
     {
         string q = Query.Trim();
-        ShownTeams = _teams.Where(t => (Group == AllGroups || t.Group == Group) && (q.Length == 0 || t.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase) || t.Team.Abbreviation.Equals(q, StringComparison.OrdinalIgnoreCase))).ToList();
+        ShownTeams = _teams.Where(t => (Group == AllGroups || t.Group == Group) && (q.Length == 0 || Matches(t.Name, q) || t.Team.Abbreviation.Equals(q, StringComparison.OrdinalIgnoreCase))).ToList();
         OnPropertyChanged(nameof(NoTeams));
     }
 
