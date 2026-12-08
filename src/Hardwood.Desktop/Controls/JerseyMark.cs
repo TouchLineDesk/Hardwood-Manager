@@ -59,6 +59,7 @@ public sealed class JerseyMark : Control
             var src = photo.PixelSize is { Width: 190, Height: 433 } ? new Rect(20, 94, 150, 294) : new Rect(photo.Size);
             double k = Math.Min(b.Width / src.Width, b.Height / src.Height);
             double w = src.Width * k, h = src.Height * k;
+            using var smooth = ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.MediumQuality });
             ctx.DrawImage(photo, src, new Rect((b.Width - w) / 2, (b.Height - h) / 2, w, h));
             return;
         }

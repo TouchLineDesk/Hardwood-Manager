@@ -49,6 +49,8 @@ public sealed class TeamLogo : Control
         if (src.Width <= 0 || src.Height <= 0) return false;
         double scale = Math.Min(Bounds.Width / src.Width, Bounds.Height / src.Height);
         double w = src.Width * scale, h = src.Height * scale;
+        // Run 376: smooth (with mipmaps): a 300 px logo at 24 px was jagged.
+        using var smooth = ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.MediumQuality });
         ctx.DrawImage(bmp, new Rect(0, 0, src.Width, src.Height), new Rect((Bounds.Width - w) / 2, (Bounds.Height - h) / 2, w, h));
         return true;
     }

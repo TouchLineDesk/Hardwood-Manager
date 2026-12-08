@@ -59,9 +59,6 @@ public static class GLeagueClubs
     /// <summary>The G League team a club is, or null.</summary>
     public static GLeagueClub? Of(Team t) => ByName.GetValueOrDefault(Key(t.City, t.Name));
 
-    /// <summary>A place in a G League name that isn't a city the pyramid lists ("Motor City", "Iowa"), or null.</summary>
-    public static GLeagueClub? At(string city) => All.FirstOrDefault(c => string.Equals(c.City, city, StringComparison.OrdinalIgnoreCase));
-
     /// <summary>Every name the pyramid's generated clubs have carried, so a club renamed by a name pack is left alone.</summary>
     private static readonly Lazy<HashSet<string>> MadeUp = new(() => UsaPyramid.Profiles.SelectMany(p => p.Clubs).Select(c => $"{c.City} {c.Name}")
         .Concat(UsaPyramid.FormerNames.Values).ToHashSet(StringComparer.OrdinalIgnoreCase));
@@ -69,7 +66,8 @@ public static class GLeagueClubs
     /// <summary>
     /// Give the 32 teams their clubs: the made-up clubs of tier 2, matched so the total distance is smallest. In an older career
     /// some of tier 2 may be relegated NBA teams, which keep their names; the teams left over then take the nearest made-up
-    /// clubs of tier 3, and so on down. Draws no random number. Does nothing once any of the teams is in the world.
+    /// clubs of tier 3, and so on down. Draws no random number. Does nothing once any of the teams is in the world,
+    /// or when a name pack has renamed a tier 2 club.
     /// </summary>
     /// <returns>Each renamed club with the name it had.</returns>
     public static List<(Team Club, string Was)> Place(GameWorld world, League top)
@@ -77,6 +75,10 @@ public static class GLeagueClubs
         var done = new List<(Team, string)>();
         var everyone = top.Teams.Concat(world.Clubs).DistinctBy(t => t.Id).ToList();
         if (everyone.Any(t => Of(t) != null)) return done;
+        // A name pack's tier 2 is the player's own choice: nobody is renamed, and the teams don't spill into tier 3 instead.
+        var nba = RealWorld.RealWorldData.Teams.Concat(RealWorld.RealWorldData.Expansion).Select(t => t.FullName).ToHashSet();
+        if (world.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is not { } second
+            || second.Clubs.Any(t => !nba.Contains(t.FullName) && !MadeUp.Value.Contains($"{t.City} {t.Name}"))) return done;
         var left = All.ToList();
         foreach (var key in UsaPyramid.LowerTiers)
         {

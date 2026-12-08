@@ -89,8 +89,9 @@ public sealed class LogoPack
         // Run 217: a pack made for the made-up club a real one replaced ("Madrid Capitales") still fits it.
         if (Hardwood.Core.World.RealClubs.FormerFullName(team) is { } madeUp && (_mapped.TryGetValue(Key(madeUp), out f) || _byKey.TryGetValue(Key(madeUp), out f))) return f;
         if (_byKey.TryGetValue($"team{team.Id}", out f)) return f;
-        // Run 376: a G League team shares its nickname with its NBA club (Austin and San Antonio Spurs): "Spurs.png" is the NBA club's.
-        if (Hardwood.Core.World.GLeagueClubs.Of(team) != null) return _byKey.GetValueOrDefault(Key(team.Abbreviation));
+        // Run 376: a G League team shares its nickname with its NBA club (Austin and San Antonio Spurs): "Spurs.png" is the NBA club's,
+        // and "WIS.png" the college's.
+        if (Hardwood.Core.World.GLeagueClubs.Of(team) != null) return null;
         bool Unique(Func<Team, string> by) => all == null || all.Count(t => Hardwood.Core.World.GLeagueClubs.Of(t) == null && Key(by(t)) == Key(by(team))) <= 1;
         if (_byKey.TryGetValue(Key(team.Name), out f) && Unique(t => t.Name)) return f;
         if (_byKey.TryGetValue(Key(team.Abbreviation), out f) && Unique(t => t.Abbreviation)) return f;

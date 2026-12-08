@@ -58,6 +58,7 @@ public sealed class CompetitionMark : Control
             // A dark logo would vanish on the dark page, so it gets a light plate.
             bool plate = Graphics.LogoPackService.IsDark(logo);
             if (plate) ctx.DrawRectangle(new SolidColorBrush(Color.Parse("#F2F4F8")), null, box, r, r);
+            using var smooth = ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.MediumQuality });
             ctx.DrawImage(logo, new Rect(logo.Size), CourtLogos.Fit(logo, plate ? box.Deflate(Big ? 4 : 2) : box));
             return;
         }

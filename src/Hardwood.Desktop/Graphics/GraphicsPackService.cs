@@ -46,7 +46,7 @@ public static class GraphicsPackService
     /// <summary>Run 376: a real NBA club's floor image, and its key for the court's cached layer.</summary>
     public static (Bitmap? Image, string Stamp) FloorFor(Team? t) => t != null && Rw.CourtFor(t) is { } f && Load(f) is { } b ? (b, f) : (null, "");
     /// <summary>Run 376: a club's kit image (0 home, 1 road, 2 and 3 the alternates), or null.</summary>
-    public static Bitmap? KitFor(Team? t, int kind) => t == null ? null : Load(Rw.JerseyFor(t, kind) ?? Pack.JerseysFor(t).ElementAtOrDefault(kind));
+    public static Bitmap? KitFor(Team? t, int kind) => t == null ? null : Load(Rw.JerseyFor(t, kind) ?? Pack.JerseyFor(t, kind));
     /// <summary>The home program's court from the college pack, for the live game's scoreboard (Danny, run 45).</summary>
     public static Bitmap? CourtFor(Team? t) => t == null ? null : Load(Pack.CourtFor(t));
     public static Bitmap? BannerFor(Team? t) => t == null ? null : Load(Pack.BannerFor(t));

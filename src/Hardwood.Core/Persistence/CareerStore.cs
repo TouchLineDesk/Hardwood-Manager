@@ -82,6 +82,8 @@ public static class CareerStore
                 if (Get("coach") is { } coj && SaveFile.FromJson<Coach>(coj) is { } coach) s.Coach = coach;
         if (Get("job") is { } jj && SaveFile.FromJson<JobState>(jj) is { } job) s.Job = job;
         s.NamePackApplied = Get("name_pack");
+        // Run 376: with the G League, an older career's clubs abroad put on their own colours, once; a name pack's colours stay.
+        if (s.GLeagueJoined && s.NamePackApplied == null) Hardwood.Core.World.ClubColours.Dress(s.World, others: false);
         // #529: a save from before v0.79.0 has no book; it starts counting from this season.
         s.HeadToHeadBook = Get("head_to_head") is { } hj && SaveFile.FromJson<HeadToHeadBook>(hj) is { } book ? book : new HeadToHeadBook();
         s.Carousel.Clear();

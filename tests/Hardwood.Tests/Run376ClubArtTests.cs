@@ -121,6 +121,16 @@ public class Run376ClubArtTests
         Assert.Empty(GLeagueClubs.Place(world, league));
     }
 
+    /// <summary>Review: a name pack's own tier 2 stays, and the G League doesn't spill into tier 3.</summary>
+    [Fact]
+    public void A_name_packs_tier_two_is_left_alone()
+    {
+        var (league, world) = RealWorldData.NewWorld(31, players: false);
+        var t2 = world.Competitions.First(c => c.Key == UsaPyramid.Tier2).Clubs;
+        for (int i = 0; i < 32; i++) { t2[i].City = "Pack"; t2[i].Name = $"Club {i}"; }
+        Assert.Empty(GLeagueClubs.Place(world, league));
+    }
+
     [Avalonia.Headless.XUnit.AvaloniaFact]
     public void Kits_and_floors_draw()
     {

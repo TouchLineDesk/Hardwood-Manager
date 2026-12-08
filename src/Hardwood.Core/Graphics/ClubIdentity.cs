@@ -133,7 +133,9 @@ public static class ClubIdentity
     /// <summary>The emblem's name for a club.</summary>
     public static string ArtOf(Team t)
     {
-        foreach (var w in t.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Reverse())
+        // An NBA or G League team's emblem never draws its nickname: a red bull or a hawk in a ring would be too near the real logo.
+        bool real = GraphicsPack.ProKey(t) != null || World.GLeagueClubs.Of(t) != null;
+        if (!real) foreach (var w in t.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Reverse())
             if (WordArt.TryGetValue(w, out var a)) return a;
         return General[Pick(t, "art", General.Length)];
     }
