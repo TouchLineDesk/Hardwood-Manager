@@ -78,6 +78,8 @@ public class Run374BugBatchTests
         Assert.Equal(91, TacticSetups.Suggest(us, league.Teams[1], null, false, Paces.Elsewhere).Single(x => x.Key == "threes").Pace);
         us.Tactic.Presets.Add(new TacticPreset { Pace = 91 });
         us.Tactic.Presets.Add(new TacticPreset());   // an old 99: nobody's step in an 86 league
+        Paces.Move(us.Tactic, Paces.Elsewhere, Paces.Elsewhere);   // a load: only the 99 moves
+        Assert.Equal((86, 84, 91, 86), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace, us.Tactic.Presets[1].Pace));
         Paces.Move(us.Tactic, Paces.Elsewhere, Paces.Nba);
         Assert.Equal((99, 97, 104, 99), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace, us.Tactic.Presets[1].Pace));
     }

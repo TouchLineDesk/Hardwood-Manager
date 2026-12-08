@@ -279,7 +279,7 @@ public sealed partial class HomeViewModel
             : callUp ? $"Pick {s.NationalJobState.Name}'s twelve before the game moves on."
             : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
             : open > 0 ? "Ready to play on. A couple of things when you have time." : "All clear. Ready to play on.";
-        var hurtIn = questions == 0 && !callUp ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
+        var hurtIn = questions == 0 ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
         if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on.";
         HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";

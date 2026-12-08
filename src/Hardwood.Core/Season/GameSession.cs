@@ -2119,7 +2119,8 @@ public sealed partial class GameSession
     {
         if (!Employed) return;
         var t = HumanTeam.Tactic; double normal = PaceNormalOf(HumanTeam);
-        if (Math.Abs(t.Pace - normal) > Paces.Reach || t.AssistantPlans && t.Own != null && t.Pace == Paces.Nba) t.Pace = normal;
+        Paces.Move(t, normal, normal);   // the kept set-up and the presets too
+        if (t.AssistantPlans && t.Own != null && t.Pace == Paces.Nba) t.Pace = normal;
     }
 
     /// <summary>Run 350: the seed of your assistant's dice (the career's seed, salted; never the game's own stream).</summary>

@@ -305,7 +305,7 @@ public sealed partial class TacticsViewModel
             {
                 if (key != _projKey) return;   // a newer plan is being projected
                 _proj = pa; _dflt = pb; _defDflt = pc; Projecting = false;
-                _netYard ??= pa;
+                if (_netYard == null && pa != null) { _netYard = pa; _netYardPlan = key; }
                 _resultKey = pa != null && pb != null && pc != null ? key : "";
                 if (pa == null || pb == null || pc == null) { _projKey = ""; ProjectionNote = "Couldn't project this time: change anything to try again."; }
                 ApplyProjection();
@@ -316,7 +316,7 @@ public sealed partial class TacticsViewModel
     /// <summary>H424 (run 374): 24 games swing a net rating by about five points, so six plans the engine plays the same read
     /// −11 to −18. A plan that isn't clear of the first one projected for this game shows that one's number.</summary>
     private TacticProjection.Line? _netYard;
-    private string _netYardKey = "";
+    private string _netYardKey = "", _netYardPlan = "";
     private static string Signed(double v, string fmt = "0.0") => v.ToString("+" + fmt + ";-" + fmt + ";0");
     private static readonly string[] ZoneNames = { "At the rim", "Short twos", "Long twos", "Corner threes", "Above-the-break threes" };
 
@@ -382,7 +382,7 @@ public sealed partial class TacticsViewModel
                 Controls.StarRow.TierColor(RolesFit / 20), RolesTip, RolesFitText == "—" ? -1 : RolesFit / 20),
         };
         var p = _proj; var next = NextGame;
-        bool same = p != null && _netYard is { } yard && !ReferenceEquals(p, yard) && !TacticProjection.ClearNet(p, yard);
+        bool same = p != null && _netYard is { } yard && _resultKey != _netYardPlan && !TacticProjection.ClearNet(p, yard);
         if (same) p = _netYard;
         bool known = p != null && Math.Abs(p.Net) > 2 * p.NetSe;
         list.Add(p == null

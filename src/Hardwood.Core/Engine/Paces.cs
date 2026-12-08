@@ -23,7 +23,7 @@ public static class Paces
 
     /// <summary>A pace carried from one league's scale to another's on the same step. One further out than the slider reaches
     /// was never chosen there (a relegated NBA club still on 99), so it becomes Normal.</summary>
-    public static double Carry(double pace, double from, double to) => Math.Abs(pace - from) > Reach ? to : pace - from + to;
+    public static double Carry(double pace, double from, double to) => Math.Abs(pace - from) > Reach ? to : pace + (to - from);
 
     /// <summary>Your club changed leagues: its pace, the set-up you kept from a hand-over and your presets keep their step.</summary>
     public static void Move(Tactic t, double from, double to)
