@@ -558,7 +558,7 @@ public sealed class MatchCourt : Control
             bool holder = i == f.Holder;
             if (!holder && s < MinNamesScale) continue;
             var who = f.Who[i];
-            var t = Text(who.LastName, font, holder ? Color.Parse("#F3D892") : Color.Parse("#E8EBF0"), true);
+            var t = Text(Hardwood.Core.Engine.Lineups.Label(who, i < 5 ? f.Who.Take(5) : f.Who.Skip(5)), font, holder ? Color.Parse("#F3D892") : Color.Parse("#E8EBF0"), true);
             double w = t.Width + 8, h = t.Height + 1;
             var c = men[i];
             Rect At(int slot) => slot switch

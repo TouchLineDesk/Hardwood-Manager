@@ -227,7 +227,7 @@
                   </ItemsControl>
                 </StackPanel>
               </Border>
-              <Border x:Name="HireCard" Classes="recruitCard" IsVisible="{Binding HasHire}" BorderBrush="{Binding HirePanel.Edge, FallbackValue={x:Null}}" Padding="14">
+              <Border x:Name="HireCard" Classes="recruitCard" IsVisible="{Binding HasHire}" BorderBrush="{Binding HireEdge}" Padding="14">
                 <ContentControl Content="{Binding HirePanel}" HorizontalContentAlignment="Stretch">
                   <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:HirePanel"><StackPanel Spacing="10">
                   <Grid ColumnDefinitions="58,*">

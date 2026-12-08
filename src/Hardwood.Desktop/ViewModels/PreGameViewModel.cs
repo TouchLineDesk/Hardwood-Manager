@@ -321,7 +321,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     {
         List<Player> Out(Team t) => OutOf(t, _date).OrderByDescending(p => p.CurrentAbility).ToList();
         var u = Out(us); var t = Out(them);
-        string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => p.LastName)) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
+        string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => Lineups.Label(p, (u.Contains(p) ? us : them).Roster))) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
         string sub = string.Join(" · ", new[] { u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : $"{them.Abbreviation}: all fit" });
         string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {p.OutShort(_date)}"));
         return new("TEAM NEWS", u.Count + t.Count == 0 ? "All fit" : $"{u.Count} out · {t.Count} theirs", u.Count > 0 ? Amber : t.Count > 0 ? Green : Grey, sub,
@@ -420,6 +420,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         int? stopper = t.StarStopperId; _double = t.DoubleStar;
         if (his && CoachAi.Rotation(us, game.Date).Count > 0) (_system, _scheme, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);
 
+        _bothRosters = us.Roster.Concat(them.Roster).ToList();
         var ours = TacticSetups.StartingFive(us, game.Date); var theirs = TacticSetups.StartingFive(them, game.Date);
         _worst = null; _best = null; _star = null; _onStar = null;
         Fives = Array.Empty<FiveRow>(); MismatchLine = ""; MismatchFg = Muted;
@@ -433,37 +434,41 @@ public sealed partial class PreGameViewModel : PageViewModel
             if (_star != null) _onStar = map[_star.Id];
             (string Text, IBrush Fg) Ca(Player p) { var x = Scouting.Ability(p, Scouting.Knowledge(us, p)).ToString(); return (x, new SolidColorBrush(AbilityBadge.CaColor(x))); }
             var attacks = new List<(Player Us, Player Them, int Gap, string Word)>();
-            var rows = new List<FiveRow>(); var bad = new List<string>();
+            var rows = new List<FiveRow>(); var bad = new List<string>(); var beaten = new HashSet<(Player, Player)>();
             for (int i = 0; i < 5; i++)
             {
                 var d = ours[i]; var man = theirs.First(p => map[p.Id].Id == d.Id);
                 int g = TacticsViewModel.Grade(d, man); var threat = TacticsViewModel.Threat(man);
                 string word = g >= 2 ? "EDGE" : g >= -1 ? "EVEN" : "MISMATCH";
-                if (g < -1) bad.Add($"{d.LastName} on {man.LastName}");
+                if (g < -1) { bad.Add($"{Nm(d)} on {Nm(man)}"); beaten.Add((d, man)); }
                 if (_worst == null || g < _worst.Value.Grade) _worst = (d, man, g);
                 var mine = TacticsViewModel.Threat(d);   // who has the better of it when he attacks (their man at his position)
                 int gap = -TacticsViewModel.Grade(theirs[i], d);
                 attacks.Add((d, theirs[i], gap, $"{mine.Word.ToLowerInvariant()} {mine.Value}"));
                 var (uc, uf) = Ca(d); var (tc, tf) = Ca(man);
                 bool onStar = man == _star && stopper == d.Id;
-                rows.Add(new(((Position)i).ToString(), d, onStar ? $"Stopper on {man.LastName}" : d.PrimaryPosition + (d.SecondaryPosition is { } sp ? $"/{sp}" : "") + Avg(d), uc, uf,
+                rows.Add(new(((Position)i).ToString(), d, onStar ? $"Stopper on {Nm(man)}" : d.PrimaryPosition + (d.SecondaryPosition is { } sp ? $"/{sp}" : "") + Avg(d), uc, uf,
                     word, g >= 2 ? GreenBg : g >= -1 ? Line : RedBg, g >= 2 ? Green : g >= -1 ? Grey : Red,
-                    $"{d.Name} guarding {man.Name}: {(threat.Interior ? "interior" : "perimeter")} defence {TacticsViewModel.DefenceAgainst(d, threat.Interior)} against {threat.Word.ToLowerInvariant()} {threat.Value}",
+                    $"{d.Name} guarding {man.Name}: {(threat.Interior ? "interior" : "perimeter")} defence {TacticsViewModel.DefenceAgainst(d, threat.Interior)} against {threat.Word.ToLowerInvariant()} {threat.Value}, and how good each man is overall",
                     man, threat.Word[..1] + threat.Word[1..].ToLowerInvariant() + Avg(man), tc, tf));
             }
             Fives = rows;
             // The same two men both ways ("go at Bennett", "Bennett has the better of Fox") reads as a contradiction: name another pair.
-            var others = attacks.Where(x => _worst is not { Grade: < -1 } w || x.Us != w.Us || x.Them != w.Them).ToList();
+            var others = attacks.Where(x => !beaten.Contains((x.Us, x.Them))).ToList();   // H469: none of the mismatches, not only the worst
             if (others.Count > 0) _best = others.MaxBy(x => x.Gap);
             MismatchLine = bad.Count == 0 ? "No mismatches" : $"{bad.Count} mismatch{(bad.Count == 1 ? "" : "es")}: {string.Join(", ", bad.Take(2))}" + (bad.Count > 2 ? $" +{bad.Count - 2}" : "");
             MismatchFg = bad.Count == 0 ? Green : Red;
         }
         var start = ours.Select(p => p.Id).ToHashSet();
-        var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => new BenchChip(p.LastName, Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
+        var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
         bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
-            .Select(p => new BenchChip($"{p.LastName} · out", RedBg, Red, $"{p.Name}: {p.OutShort(game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
+            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {p.OutShort(game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
         Bench = bench;
     }
+
+    /// <summary>H460 (run 373): a surname, with an initial (or the first name) when anyone else in tonight's game shares it.</summary>
+    private string Nm(Player p) => Lineups.Label(p, _bothRosters);
+    private List<Player> _bothRosters = new();
 
     private void BuildPlans(GameSession s, MyGame game)
     {
@@ -490,11 +495,11 @@ public sealed partial class PreGameViewModel : PageViewModel
         var keys = new List<BoxStoryLine>();
         if (read.Attack(_system) >= MatchupRead.Notable) keys.Add(new("+", $"{Systems.Name(_system)} is a good answer to their defence ({Systems.Name(sch).ToLowerInvariant()}).", "", Green));
         else if (read.Defence(_scheme) >= MatchupRead.Notable) keys.Add(new("+", $"{Systems.Name(_scheme)} is a good answer to their offence ({Systems.Name(sys).ToLowerInvariant()}).", "", Green));
-        else if (_best is { Gap: >= 2 } b) keys.Add(new("+", $"Go at {b.Them.LastName}: {b.Us.LastName} ({b.Word}) has the better of him.", "", Green));
-        if (_worst is { Grade: < -1 } w) { var th = TacticsViewModel.Threat(w.Them); keys.Add(new("−", $"{w.Them.LastName} ({th.Word.ToLowerInvariant()} {th.Value}) has the better of {w.Us.LastName}.", "", Red)); }
+        else if (_best is { Gap: >= 2 } b) keys.Add(new("+", $"Go at {Nm(b.Them)}: {Nm(b.Us)} ({b.Word}) has the better of him.", "", Green));
+        if (_worst is { Grade: < -1 } w) { var th = TacticsViewModel.Threat(w.Them); keys.Add(new("−", $"{Nm(w.Them)} ({th.Word.ToLowerInvariant()} {th.Value}) has the better of {Nm(w.Us)}.", "", Red)); }
         else if (read.Attack(_system) <= -MatchupRead.Notable) keys.Add(new("−", $"Their defence ({Systems.Name(sch).ToLowerInvariant()}) is set up for {Systems.Name(_system).ToLowerInvariant()}.", "", Red));
         else if (read.Defence(_scheme) <= -MatchupRead.Notable) keys.Add(new("−", $"Their offence ({Systems.Name(sys).ToLowerInvariant()}) suits playing against {Systems.Name(_scheme).ToLowerInvariant()}.", "", Red));
-        if (_star != null && _onStar != null) keys.Add(new("!", $"{_star.LastName} is their go-to scorer. {_onStar.LastName} has him{(_double ? ", with a double-team" : "")}.", "", Amber));
+        if (_star != null && _onStar != null) keys.Add(new("!", $"{Nm(_star)} is their go-to scorer. {Nm(_onStar)} has him{(_double ? ", with a double-team" : "")}.", "", Amber));
         if (keys.Count == 0) keys.Add(new("·", "Nothing stands out: an even matchup.", "", Grey));
         Keys = keys;
     }

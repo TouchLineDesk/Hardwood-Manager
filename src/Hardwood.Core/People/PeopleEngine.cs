@@ -204,7 +204,7 @@ public static class PeopleEngine
         int requests = team.Roster.Count(p => p.TradeRequested);
         if (requests > 0) f.Add(("A player wants out", -5 * requests));
         if (college && Sulking(team) is { Count: > 0 } sulk)
-            f.Add((sulk.Count == 1 ? $"{sulk[0].Name} is sulking" : $"{sulk.Count} unhappy players in the locker room", -SulkCost * Math.Min(4, sulk.Count)));
+            f.Add((sulk.Count == 1 ? $"{sulk[0].Name} is sulking" : $"{sulk.Count} players sulking (mood under {UnhappyLine:0})", -SulkCost * Math.Min(4, sulk.Count)));
         return f;
     }
 

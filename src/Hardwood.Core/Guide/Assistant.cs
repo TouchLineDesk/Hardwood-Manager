@@ -118,7 +118,7 @@ public static class Assistant
         var them = us == r.Home ? r.Away : r.Home;
         bool won = us.Points > them.Points;
         var why = Factors(us, them, won, live: false);
-        string title = $"Last game: {(won ? "W" : "L")} {us.Points}-{them.Points} {(g.Home ? "vs" : "at")} {g.Opponent.Abbreviation}";
+        string title = $"Last game: {(won ? "W" : "L")} {us.Points}-{them.Points} {g.At} {g.Opponent.Abbreviation}";
         return (title, why);
     }
 
@@ -308,7 +308,7 @@ public static class Assistant
 
         // ---- game day
         if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
-            yield return new($"scout-{next.Date}", 30, $"Next up: {(next.Home ? "vs" : "at")} {next.Opponent.FullName}",
+            yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
                 "The Tactics page has the scouting report and your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.

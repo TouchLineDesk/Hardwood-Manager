@@ -23,6 +23,7 @@ public sealed record MyGame(DateOnly Date, Team Opponent, bool Home, string Comp
     /// (neutral)" at an invitational, a showcase or a tournament. Neutral games used to read "at" or "vs" by which side the
     /// bracket listed first.
     /// </summary>
+    public string At => Home || Neutral ? "vs" : "at";   // H422 (run 373): nobody is "at" the other side on a neutral floor
     public string Versus(string opponent) => Neutral ? $"vs {opponent} (neutral)" : $"{(Home ? "vs" : "at")} {opponent}";
     /// <summary>College (C5, run 96): the conference whose style this game is played in (conference play and its tournament).</summary>
     public string? StyleConference { get; init; }

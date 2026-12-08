@@ -164,7 +164,7 @@ public sealed partial class HomeViewModel
         var last = played.TakeLast(5).ToList();
         foreach (var g in last)
             Last5.Add(new FormBlock(g.Won ? "W" : "L", g.Won ? Green : Red, g.Won ? DarkInk : White,
-                $"{g.Date:MMM d} · {(g.Home ? "vs" : "at")} {g.Opponent.Abbreviation} · {g.Us}-{g.Them}"));
+                $"{g.Date:MMM d} · {g.At} {g.Opponent.Abbreviation} · {g.Us}-{g.Them}"));
         int lw = last.Count(g => g.Won), ll = last.Count - lw;
         int streak = 0; bool? kind = null;
         for (int i = played.Count - 1; i >= 0; i--) { if (kind == null) kind = played[i].Won; if (played[i].Won != kind) break; streak++; }
@@ -185,7 +185,7 @@ public sealed partial class HomeViewModel
             s.InCollege ? "Your athletic director's confidence in you, out of 100. The Program page has the goal." : "The owner's confidence in you, out of 100. The Board page has the goal and the verdicts.", PanelLine));
 
         // TEAM CHEMISTRY.
-        int unhappy = team.Roster.Count(p => p.Morale < 45 && !s.CollegeCareerOver(p));
+        int unhappy = team.Roster.Count(p => MoodRow.Band(p.Morale) == 0 && !s.CollegeCareerOver(p))   /* H425 (run 373): the Squad page's count */;
         string chemWord = team.Chemistry >= 75 ? "Excellent" : team.Chemistry >= 62 ? "Good" : team.Chemistry >= 48 ? "Average" : "Poor";
         var chemBrush = team.Chemistry >= 62 ? SoftGreen : team.Chemistry >= 48 ? SoftAmber : SoftRed;
         Tiles.Add(new HomeTile("TEAM CHEMISTRY", $"{team.Chemistry:0}", chemBrush,

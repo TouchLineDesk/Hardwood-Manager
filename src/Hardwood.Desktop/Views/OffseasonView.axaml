@@ -45,7 +45,7 @@
         <Border Classes="recruitCard" Padding="14" IsVisible="{Binding !InOffseason}" HorizontalAlignment="Left" MaxWidth="720">
           <StackPanel Spacing="6"><TextBlock Text="{Binding Headline}" FontWeight="Bold"/><TextBlock x:Name="ClosedText" Text="{Binding Instructions}" TextWrapping="Wrap"/></StackPanel>
         </Border>
-        <Border x:Name="SummerPath" Classes="recruitCard" Padding="14,12,4,6" IsVisible="{Binding Path.Count}">
+        <Border x:Name="SummerPath" Classes="recruitCard" Padding="14,12,4,6" IsVisible="{Binding HasPath}">
           <ItemsControl ItemsSource="{Binding Path}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerStep">

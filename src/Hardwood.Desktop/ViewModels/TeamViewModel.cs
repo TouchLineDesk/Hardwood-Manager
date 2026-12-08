@@ -256,7 +256,7 @@ public sealed partial class TeamViewModel : PageViewModel
             Games.Add(new TeamGameRow
             {
                 Date = g.Date == DateOnly.MinValue ? "" : g.Date.ToString("ddd MMM d"), Competition = g.Stage == "Regular season" || g.Stage == CompetitionSeasonStage ? book.Name : $"{book.Name} · {g.Stage}",
-                Where = atHome ? "vs" : "at", Opponent = opp, Result = result, Box = box,
+                Where = atHome || OnNeutral(g, s.World.College?.Programs.Contains(t) == true) ? "vs" : "at", Opponent = opp, Result = result, Box = box,
                 Open = box == null ? null : new RelayCommand(() => Shell.ShowBoxScore(box)),
             });
         }

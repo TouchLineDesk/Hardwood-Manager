@@ -251,9 +251,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
             if (s.InCollege && g.Competition == Hardwood.Core.College.CollegeWorld.Madness) comp = $"Madness: {g.Stage}";
             // The rank at tip-off for a result, the rank now for a game to come (#528).
             string opponent = s.InCollege ? g.Versus(Hardwood.Core.College.CollegeWorld.WithRank(g.OpponentRank, g.Opponent.City))
-                : $"{(g.Home ? "vs" : "at")} {g.Opponent.FullName}" + (comp.Length > 0 ? $" · {comp}" : "");
-            string tileOpp = s.InCollege ? $"{(g.Home || g.Neutral ? "vs" : "at")} {Hardwood.Core.College.CollegeWorld.WithRank(g.OpponentRank, g.Opponent.City)}" // the tile's header names the site
-                : $"{(g.Home ? "vs" : "at")} {g.Opponent.FullName}";
+                : $"{g.At} {g.Opponent.FullName}" + (comp.Length > 0 ? $" · {comp}" : "");
+            string tileOpp = s.InCollege ? $"{g.At} {Hardwood.Core.College.CollegeWorld.WithRank(g.OpponentRank, g.Opponent.City)}" // the tile's header names the site
+                : $"{g.At} {g.Opponent.FullName}";
             string kind = g.Played ? (g.Won ? "W" : "L") : nextGame == g ? "next" : "later";
             Games.Add(new GameRow
             {

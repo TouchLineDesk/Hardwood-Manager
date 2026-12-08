@@ -1081,10 +1081,13 @@ public sealed partial class CollegeWorld
             }
             var day = new DateOnly(s.Year, 12, 19);
             int n = 0;
+            // H438 (run 373): nobody they meet anyway this season (Kentucky had Duke on Friday night and again on Saturday).
+            var met = s.Games.SelectMany(g => new[] { (g.HomeId, g.AwayId), (g.AwayId, g.HomeId) }).ToHashSet();
             while (top.Count >= 2 && n < Showcases.Length)
             {
                 int a = top[0]; top.RemoveAt(0);
-                int j = top.FindIndex(b => ConferenceOf[b] != ConferenceOf[a]);
+                int j = top.FindIndex(b => ConferenceOf[b] != ConferenceOf[a] && !met.Contains((a, b)));
+                if (j < 0) j = top.FindIndex(b => ConferenceOf[b] != ConferenceOf[a]);
                 if (j < 0) j = 0;
                 int b = top[j]; top.RemoveAt(j);
                 s.Games.Add(new CollegeGame { Date = day.AddDays(n % 3), HomeId = a, AwayId = b, Stage = "Showcase", Event = Showcases[n], Round = 0 });

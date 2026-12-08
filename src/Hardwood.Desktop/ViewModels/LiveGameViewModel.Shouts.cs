@@ -121,7 +121,7 @@ public sealed partial class LiveGameViewModel
     {
         if (Complete || !_live.LineupPending(Us)) { SubChip = ""; return; }
         var floor = (_live.Result.Home.Team == Us ? _live.HomeOnCourt : _live.AwayOnCourt).ToHashSet();
-        var ins = Lineup.Select(s => s.Selected).OfType<Player>().Where(p => !floor.Contains(p)).Select(p => p.LastName).ToList();
+        var ins = Lineup.Select(s => s.Selected).OfType<Player>().Where(p => !floor.Contains(p)).Select(Nm).ToList();
         SubChip = ins.Count == 0 ? "Lineup change at the next dead ball" : $"{string.Join(", ", ins)} {(ins.Count == 1 ? "checks" : "check")} in at the next dead ball";
     }
 

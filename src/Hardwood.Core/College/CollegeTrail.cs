@@ -426,6 +426,15 @@ public sealed partial class CollegeWorld
         return $" {c.Name}, {(rival ? "your rival's" : "a conference rival's")} head coach and {RivalCoaches.StyleText(c.Style)}, beat you to him: {RivalCoaches.RecruitLine(c)}";
     }
 
+    /// <summary>H466 (run 373): the commitment that fills the class says so, and who can't choose you any more.</summary>
+    private string LastPlace(Team me, Player p, int cls)
+    {
+        if (OpenScholarships(me, cls) > 0) return "";
+        int waiting = ClassOf(cls).Count(x => x.Id != p.Id && Recruits[x.Id] is { CommittedTo: null, Offered: true } r && r.CourtedBy == me.Id);
+        return $" That was your last scholarship in the Class of {cls}: your class is full"
+            + (waiting == 0 ? "." : waiting == 1 ? ", and the other prospect you've offered can't choose you now." : $", and the {waiting} others you've offered can't choose you now.");
+    }
+
     /// <summary>Tell the coached program about a commitment it cares about: to it, or a prospect it was courting going elsewhere.</summary>
     private void TellCoach(Player p, Recruit r, Team to, bool signingDay = false, Team? flippedFrom = null)
     {
@@ -438,11 +447,11 @@ public sealed partial class CollegeWorld
         else if (flippedFrom != null && to.Id == me)
             CoachNews.Add(($"{p.Name} flips to you", $"{who} has backed out of his commitment to {flippedFrom.FullName} and committed to you. He enrolls in the summer of {r.ClassOf}."));
         else if (to.Id == me)
-            CoachNews.Add(($"{p.Name} commits to you", $"{who} {(signingDay ? "signed with you on signing day" : "has committed to you")}. He enrolls in the summer of {r.ClassOf}."));
+            CoachNews.Add(($"{p.Name} commits to you", $"{who} {(signingDay ? "signed with you on signing day" : "has committed to you")}. He enrolls in the summer of {r.ClassOf}." + LastPlace(to, p, r.ClassOf)));
         // Only a prospect you'd offered gets a message when he goes elsewhere (critic review #8: a college coach's inbox had
         // about 100 of these in three seasons, most for prospects the assistant had only put on the board).
         else if (r.CourtedBy == me && r.Offered)
             CoachNews.Add(($"{p.Name} picks {to.FullName}", $"{who}, whom you were recruiting{(r.Offered ? " with a scholarship offer" : "")}, {(signingDay ? "signed with" : "has committed to")} {to.FullName}. Interest in you was {r.Interest:0}."
-                + RivalCloser(me, to)));
+                + (Program(me) is { } mine && OpenScholarships(mine, r.ClassOf) <= 0 ? " Your class was already full, so he couldn't choose you." : RivalCloser(me, to))));   // H466 (run 373)
     }
 }

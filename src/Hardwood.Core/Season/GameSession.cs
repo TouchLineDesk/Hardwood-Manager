@@ -819,7 +819,7 @@ public sealed partial class GameSession
         var them = us == r.Home ? r.Away : r.Home;
         bool won = us.Points > them.Points;
         var top = us.Lines.OrderByDescending(l => l.Points).First();
-        string title = $"{(won ? "W" : "L")} {us.Points}-{them.Points} {(us == r.Home ? "vs" : "at")} {them.Team.Abbreviation}";
+        string title = $"{(won ? "W" : "L")} {us.Points}-{them.Points} {(us == r.Home || r.Neutral ? "vs" : "at")} {them.Team.Abbreviation}";
         string line = $"{top.Player.Name} led with {Count(top.Points, "point")}, {Count(top.Rebounds, "rebound")} and {Count(top.Assists, "assist")}.";
         // Regular-season results go into one weekly message (critic review #2: up to 216 result messages in three
         // seasons buried everything else); playoff games still arrive one by one.

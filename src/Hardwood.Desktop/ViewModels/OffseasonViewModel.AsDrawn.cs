@@ -37,7 +37,8 @@ public sealed record ReportLine(string Mark, IBrush Fg, string Text);
 public sealed partial class OffseasonViewModel
 {
     [ObservableProperty] private IReadOnlyList<SummerTab> _tabs = Array.Empty<SummerTab>();
-    [ObservableProperty] private IReadOnlyList<SummerStep> _path = Array.Empty<SummerStep>();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPath))] private IReadOnlyList<SummerStep> _path = Array.Empty<SummerStep>();
+    public bool HasPath => Path.Count > 0;
     [ObservableProperty] private IReadOnlyList<SummerTile> _tiles = Array.Empty<SummerTile>();
     [ObservableProperty] private string _line = "";
     [ObservableProperty] private IBrush _lineFg = Drawn.Muted;

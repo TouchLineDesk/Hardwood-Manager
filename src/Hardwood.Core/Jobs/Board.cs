@@ -1050,7 +1050,8 @@ public static class Board
     /// </summary>
     public static bool NoProProgress(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, double? lastSeasonPct)
     {
-        if (ctx.IsCollege || e.Survive || e.Goal != SeasonGoal.Develop || achieved != SeasonGoal.Develop) return false;
+        // H464 (run 373): third in a weak division (the "play-in" rung) isn't progress on its own: Sacramento, 16-66 against 25, read "goal met".
+        if (ctx.IsCollege || e.Survive || e.Goal != SeasonGoal.Develop || achieved != SeasonGoal.Develop && !(ctx.DivisionFormat && achieved == SeasonGoal.PlayIn)) return false;
         int games = wins + losses;
         if (games <= 0 || wins >= losses) return false;
         double target = e.TargetWins * games / Math.Max(1.0, ctx.SeasonGames);
@@ -1059,8 +1060,11 @@ public static class Board
         return true;
     }
 
+    /// <summary>H464 (run 373): the fewest games of his own a coach hired mid-season is judged on.</summary>
+    public const int OwnGamesJudged = 20;
+
     public static SeasonJudgement Judge(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, bool relegated = false, bool goingUp = false,
-        int seed = 0, int madnessRound = -1, double? lastSeasonPct = null, bool midSeasonHire = false)
+        int seed = 0, int madnessRound = -1, double? lastSeasonPct = null, bool midSeasonHire = false, (int Wins, int Losses)? own = null)
     {
         // College goals sit on a shorter ladder (in the field, Sweet 16, Final Four, title): a 1-seed set "win it all" who
         // goes out in the round of 32 is three steps short, not four (the college-strong critic career, C2).
@@ -1083,7 +1087,9 @@ public static class Board
         // H70 (run 268): the pros' "show progress" is judged as college's is: a losing season well short of the target hasn't
         // shown any, unless it clearly beat last season.
         // The review of #338: a coach hired mid-season inherited most of the record, so it isn't his progress to judge.
-        if (!midSeasonHire && NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
+        // H464 (run 373): he is judged on his own games instead, once there are enough of them.
+        if (midSeasonHire ? own is { } o && o.Wins + o.Losses >= OwnGamesJudged && NoProProgress(e, ctx, achieved, o.Wins, o.Losses, null)
+            : NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
         if (e.Survive) diff = relegated ? -1 : achieved >= SeasonGoal.Playoffs ? 1 : 0;
         else if (relegated) diff = Math.Min(diff, -1);
         // H70: going up is the season a lower-tier owner wants most, so it beats any goal (the Kings went up at 50-12 and read
@@ -1113,7 +1119,8 @@ public static class Board
         // H70 (run 268): last season's share here, read before this review overwrites it (a new job starts with none).
         double? lastPct = job.LastSeasonPct;
         bool midSeasonHire = job.HiredSeason == season && job.HiredWins is not null;
-        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire);
+        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire,
+            midSeasonHire ? (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0))) : null);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
         e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
