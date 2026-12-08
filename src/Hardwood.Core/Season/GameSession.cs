@@ -320,7 +320,9 @@ public sealed partial class GameSession
         // in the week waits for next Monday's message instead of arriving on its own.
         // CS4 (run 129): a college coach's results come only while his program plays (November to March), not all through the
         // pros' regular season, so the digest isn't held back for results that won't come.
-        bool resultsComing = WeekResults.Count > 0 || (Employed && (InCollege ? NextMyGame is { } ng && ng.Date.DayNumber - Today.DayNumber <= 7 : Phase == SessionPhase.RegularSeason));
+        bool resultsComing = WeekResults.Count > 0 || (Employed && (InCollege ? NextMyGame is { } ng && ng.Date.DayNumber - Today.DayNumber <= 7 : Phase == SessionPhase.RegularSeason
+            // H456's review (run 372): playoff games outside the NBA no longer bring a weekly message.
+            && (InNabl || World.FixturesOf(HumanTeam.Id).Any(x => !x.fixture.Played && x.fixture.Stage == CompetitionSeason.RegularSeason))));
         if (!now && resultsComing && WorldDigest.Count < 80 && WeekRecruiting.Count < 12) return;
         if (!now && Today.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
         var lines = WorldDigest.Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
@@ -1471,7 +1473,9 @@ public sealed partial class GameSession
     private string? LastSeasonOf(Player p)
     {
         if (!Employed || !InNabl || League.History.LastOrDefault() is not { } h || h.Season < League.Season - 1 || Job.HiredSeason > h.Season) return null;
-        if (h.ChampionTeamId == HumanTeam.Id && League.Careers.TryGetValue(p.Id, out var c) && c.GamesByTeam.ContainsKey(HumanTeam.Id)) return "the title";
+        // Review: a veteran's real old clubs (RealHonours) aren't last season, so for him only a running deal counts.
+        bool here = p.Contract is { } deal && deal.StartSeason <= h.Season || League.Careers.TryGetValue(p.Id, out var c) && !c.RealHonours && c.GamesByTeam.ContainsKey(HumanTeam.Id);
+        if (h.ChampionTeamId == HumanTeam.Id && here) return "the title";
         return h.FinalsMvpPlayerId == p.Id || h.Awards is { } a && (a.Mvp == p.Id || a.Dpoy == p.Id || a.Roy == p.Id || a.SixthMan == p.Id || a.AllLeague.Any(t => t.Contains(p.Id))) ? "an award" : null;
     }
 
@@ -1482,7 +1486,7 @@ public sealed partial class GameSession
         if (People.Talks.Unavailable(p, Today) is { } why) return new(why, 0, false);
         MyStats.TryGetValue(p.Id, out var st);
         double wp = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
-        var r = People.Talks.Hold(p, HumanTeam, topic, Today, wp, st, League.Finance, Promises, _rng, Coach, InCollege, LastSeasonOf(p));
+        var r = People.Talks.Hold(p, HumanTeam, topic, Today, wp, st, League.Finance, Promises, _rng, Coach, InCollege, LastSeasonOf(p), early: MyRecord.Games < 5 || Phase == SessionPhase.Offseason);
         Coach.SeasonTalks++;
         SaveNow();
         return r;

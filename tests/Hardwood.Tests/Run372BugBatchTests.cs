@@ -65,6 +65,8 @@ public class Run372BugBatchTests
         var p0 = s.HumanTeam.Roster[0];
         var champ = Talks.Hold(p0, s.HumanTeam, TalkTopic.Praise, s.Today.AddDays(30), 0.5, null, s.League.Finance, new(), new Hardwood.Core.Rng(1), lastSeason: "the title");
         Assert.Equal(4, champ.MoraleChange);
+        var march = Talks.Hold(p0, s.HumanTeam, TalkTopic.Praise, s.Today.AddDays(150), 0.5, null, s.League.Finance, new(), new Hardwood.Core.Rng(1), lastSeason: "the title", early: false);
+        Assert.Contains("get out there", march.Reply);
     }
 
     [Fact]
@@ -177,5 +179,21 @@ public class Run372BugBatchTests
         inbox.Items.First(x => x.Message.Id == msg.Id).AssistantCommand!.Execute(null);
         Assert.False(q.Open); Assert.DoesNotContain(s.WaitingQuestions(), d => d.Id == q.Id);
         _out.WriteLine(q.Outcome);
+    }
+
+    /// <summary>H484: qualified for the summer's World Cup, so the road leads there, not to November's window.</summary>
+    [AvaloniaFact]
+    public void The_road_leads_to_the_world_cup_before_the_next_window()
+    {
+        var (league, _) = RealWorldData.NewWorld(2026);
+        var s = GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "SAS").Id, null);
+        while (s.Today < new DateOnly(2027, 4, 1)) s.AdvanceDay();
+        s.NationalJobState.Offers.Clear();
+        s.NationalJobState.Offers.Add(new Hardwood.Core.International.NationalOffer("FRA", "France", 1, s.Today, s.Today.AddDays(14)));
+        Assert.True(s.AcceptNationalOffer("FRA"));
+        var vm = new MainViewModel(); vm.AttachSession(s);
+        var page = new InternationalViewModel(vm); page.Refresh();
+        _out.WriteLine($"{page.RoadTitle}: {string.Join(" | ", page.Road)}");
+        Assert.Equal("Road to the 2027 World Cup", page.RoadTitle);
     }
 }

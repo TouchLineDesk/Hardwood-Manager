@@ -76,7 +76,7 @@ public static class Talks
     public const int PatienceDays = 56;
 
     public static TalkResult Hold(Player p, Team team, TalkTopic topic, DateOnly today, double winPct, PlayerSeasonStats? stats,
-                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false, string? lastSeason = null)
+                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false, string? lastSeason = null, bool early = true)
     {
         var h = p.Hidden;
         string name = p.FirstName;
@@ -89,7 +89,8 @@ public static class Talks
                 int say = (p.Id + today.DayNumber / CooldownDays) % 3;
                 // H506 (run 372): before he's played three games there's no bad form to admit to: last season answers, if it was a big one.
                 if (stats is not { Games: >= 3 })
-                    r = lastSeason == "the title" ? new(say switch
+                    r = !early ? new($"{name} thanks you. \"I just want to get out there, coach.\"", 1, true)
+                        : lastSeason == "the title" ? new(say switch
                         {
                             0 => $"{name} grins. \"Champions, coach. Let's do it again.\"",
                             1 => $"{name} nods. \"Last year was special. I want another one.\"",

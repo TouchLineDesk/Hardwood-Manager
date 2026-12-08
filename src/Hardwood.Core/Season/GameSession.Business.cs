@@ -38,7 +38,7 @@ public sealed partial class GameSession
             {
                 if (b.StartBudget == null) { b.StartBudget = m.WageBudget; b.StartPlan = b.Now.Copy(); }
                 else b.StartBudget += m.WageBudget - b.SetBudget;   // the owner funded something in between
-                long start = b.StartBudget.Value, payroll = ContractMarket.Payroll(HumanTeam);
+                long start = b.StartBudget.Value, payroll = MyCommittedWages;   // review: not the deals that run out this summer
                 long target = start + (long)Math.Round((Of(p) - Of(b.StartPlan!)) * Budgets.WageShare(HumanTeam.Owner) / 100_000.0) * 100_000;
                 if (m.Balance >= 0 && target < m.WageBudget && target < payroll && payroll > start)
                 {
