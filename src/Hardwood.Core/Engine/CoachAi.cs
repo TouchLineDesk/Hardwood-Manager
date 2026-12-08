@@ -276,8 +276,7 @@ public static class CoachAi
         t.Auto = false;
     }
 
-    /// <summary>The pace and pressure an assistant plays (every computer coach's: Normal and Balanced).</summary>
-    public const double AssistantPace = 99;
+    /// <summary>The pressure an assistant plays (every computer coach's: Balanced). His pace is the league's normal (H437).</summary>
     public const int AssistantPressure = 50;
 
     /// <summary>
@@ -289,7 +288,7 @@ public static class CoachAi
     /// the head coach's. With no game ahead he sets up for the roster (<see cref="BestSystem"/>, <see cref="BestScheme"/>).
     /// Before each game <see cref="Prepare"/> keeps writing the plan for that night's opponent, as before.
     /// </summary>
-    public static void HandOver(Team team, Team? opp, DateOnly? on, bool college = false)
+    public static void HandOver(Team team, Team? opp, DateOnly? on, bool college = false, double paceNormal = Paces.Nba)
     {
         var t = team.Tactic;
         t.Own ??= OwnSetup.Of(t);
@@ -298,7 +297,7 @@ public static class CoachAi
         t.Levers = null;
         t.Assignments = null;
         t.Matchups = null;   // run 349: his matchups are by position, with his stopper on their star
-        t.Pace = AssistantPace;
+        t.Pace = paceNormal;
         t.DefensiveAggression = AssistantPressure;
     }
 

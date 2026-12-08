@@ -31,7 +31,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>The OFFENCE box: the system's name and the four words, as the Tactics page's rail shows them.</summary>
     public string LiveOffenceName => RailWords.Name(Us.Tactic.System);
     public string LiveDefenceName => RailWords.Name(Us.Tactic.Scheme);
-    public IReadOnlyList<TacticWord> LiveOffenceWords => Words(RailWords.Offence(Us.Tactic, CollegeGameNow));
+    public IReadOnlyList<TacticWord> LiveOffenceWords => Words(RailWords.Offence(Us.Tactic, CollegeGameNow, PaceNormal));
     public IReadOnlyList<TacticWord> LiveDefenceWords => Words(RailWords.Defence(Us.Tactic, Us.Roster, CollegeGameNow));
 
     /// <summary>Which box's controls are open under it ("› Change"): one at a time, as on the Tactics page.</summary>

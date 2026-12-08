@@ -60,7 +60,7 @@ public sealed class SquadHeaderModel
                 new RelayCommand(() => shell.Navigate(target), () => !closed)));
         }
         if (forNation || !s.Employed)
-            return new SquadHeaderModel { Tabs = tabs, Headline = !s.Employed ? "You aren't coaching a club: the Players tab shows any club's roster." : "" };
+            return new SquadHeaderModel { Tabs = tabs, Headline = !forNation && !s.Employed ? "You aren't coaching a club: the Players tab shows any club's roster." : "" };
 
         var team = s.HumanTeam;
         var next = s.NextClubGame;

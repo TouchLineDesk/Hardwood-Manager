@@ -1,3 +1,4 @@
+using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
 
 namespace Hardwood.Core.Presentation;
@@ -17,15 +18,19 @@ public sealed record ShoutInfo(Shout Shout, string Label, string Tip, string Say
 /// A shout that is on: the lever it moved and by how much it actually moved (after the lever's limits), so cancelling
 /// puts back exactly that much, even if the slider was moved by hand in between.
 /// </summary>
-public sealed record ActiveShout(Shout Shout, double Moved, bool? WasDoubling);
+public sealed record ActiveShout(Shout Shout, double Moved, bool? WasDoubling, double PaceFrom = 0, double PaceNormal = Paces.Nba);
 
 /// <summary>The shouts' rules (pure: they move a <see cref="Tactic"/>'s levers and put them back).</summary>
 public static class Shouts
 {
     /// <summary>How far each shout moves its lever.</summary>
-    public const double PaceStep = 6;   // possessions per 48, on the 88–110 slider
+    public const double PaceStep = 6;   // possessions per 48
     public const int ThreeStep = 20, GlassStep = 25, AggressionStep = 20, StarStep = 20;
-    public const double PaceMin = 88, PaceMax = 110;
+
+    /// <summary>H437: a pace inside your league's range (<see cref="Paces.Reach"/> either side of its normal). A club that
+    /// already plays outside it isn't pulled in: "Slow it down" used to speed an 86 club up to the NBA slider's 88.</summary>
+    private static double InRange(double pace, double from, double normal) =>
+        Math.Clamp(pace, Math.Min(normal - Paces.Reach, from), Math.Max(normal + Paces.Reach, from));
 
     public static readonly IReadOnlyList<ShoutInfo> All = new[]
     {
@@ -44,15 +49,15 @@ public static class Shouts
     public static ShoutInfo Info(Shout s) => All[(int)s];
 
     /// <summary>Turn a shout on: move its lever (within its limits) and say how far it moved.</summary>
-    public static ActiveShout Apply(Tactic t, Shout s)
+    public static ActiveShout Apply(Tactic t, Shout s, double paceNormal = Paces.Nba)
     {
         switch (s)
         {
             case Shout.PushPace: case Shout.SlowDown:
             {
                 double before = t.Pace;
-                t.Pace = Math.Clamp(t.Pace + (s == Shout.PushPace ? PaceStep : -PaceStep), PaceMin, PaceMax);
-                return new ActiveShout(s, t.Pace - before, null);
+                t.Pace = InRange(before + (s == Shout.PushPace ? PaceStep : -PaceStep), before, paceNormal);
+                return new ActiveShout(s, t.Pace - before, null, before, paceNormal);
             }
             case Shout.AttackPaint: case Shout.HuntThrees:
             {
@@ -92,7 +97,7 @@ public static class Shouts
     {
         switch (a.Shout)
         {
-            case Shout.PushPace: case Shout.SlowDown: t.Pace = Math.Clamp(t.Pace - a.Moved, PaceMin, PaceMax); break;
+            case Shout.PushPace: case Shout.SlowDown: t.Pace = InRange(t.Pace - a.Moved, a.PaceFrom, a.PaceNormal); break;
             case Shout.AttackPaint: case Shout.HuntThrees: t.ThreePointEmphasis = Math.Clamp(t.ThreePointEmphasis - (int)a.Moved, 0, 100); break;
             case Shout.CrashGlass: case Shout.GetBack: t.CrashGlass = Math.Clamp(t.CrashGlass - (int)a.Moved, 0, 100); break;
             case Shout.Pressure: case Shout.PackPaint: t.DefensiveAggression = Math.Clamp(t.DefensiveAggression - (int)a.Moved, 0, 100); break;
@@ -105,12 +110,12 @@ public static class Shouts
     /// Toggle a shout in a set of active ones: on (cancelling its opposite first), or off if it was on. Returns true if
     /// it is now on.
     /// </summary>
-    public static bool Toggle(Tactic t, List<ActiveShout> active, Shout s)
+    public static bool Toggle(Tactic t, List<ActiveShout> active, Shout s, double paceNormal = Paces.Nba)
     {
         var on = active.FirstOrDefault(a => a.Shout == s);
         if (on != null) { Cancel(t, on); active.Remove(on); return false; }
         if (Info(s).Opposite is { } opp && active.FirstOrDefault(a => a.Shout == opp) is { } o) { Cancel(t, o); active.Remove(o); }
-        active.Add(Apply(t, s));
+        active.Add(Apply(t, s, paceNormal));
         return true;
     }
 
@@ -125,7 +130,9 @@ public static class Shouts
 /// <summary>A team's tactics at one moment, to say on the commentary bar what changed since (M3).</summary>
 public sealed record TacticSnapshot(OffensiveSystem System, DefensiveScheme Scheme, double Pace, int Threes, int Glass, int Aggression, int Star, bool Double, bool Press = false)
 {
-    public static TacticSnapshot Of(Tactic t) => new(t.System, t.Scheme, t.Pace, t.ThreePointEmphasis, t.CrashGlass, t.DefensiveAggression, t.StarUsage, t.DoubleStar, t.FullCourtPress);
+    /// <summary>H437: the league's normal pace, so the rail's word fits the league.</summary>
+    public double PaceNormal { get; init; } = Paces.Nba;
+    public static TacticSnapshot Of(Tactic t, double paceNormal = Paces.Nba) => new(t.System, t.Scheme, t.Pace, t.ThreePointEmphasis, t.CrashGlass, t.DefensiveAggression, t.StarUsage, t.DoubleStar, t.FullCourtPress) { PaceNormal = paceNormal };
 
     /// <summary>
     /// The changes from <paramref name="before"/> to now, as commentary phrases after the team's name ("switch to a 2-3

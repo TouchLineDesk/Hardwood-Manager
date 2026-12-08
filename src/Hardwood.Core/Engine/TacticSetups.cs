@@ -86,15 +86,15 @@ public static class TacticSetups
     /// card and each card's matchup edge against what he expects them to run.
     /// </summary>
     /// <param name="college">Run 194: a college bench (the college zones, fits against college rotations).</param>
-    public static List<TacticSetup> Suggest(Team team, Team? opp, DateOnly? on, bool college = false)
+    public static List<TacticSetup> Suggest(Team team, Team? opp, DateOnly? on, bool college = false, double paceNormal = Paces.Nba)
     {
         var rot = CoachAi.Rotation(team, on);
         var five = StartingFive(team, on);
         var read = opp == null ? null : MatchupRead.Of(team, opp, on, college);
         double Edge(OffensiveSystem s, DefensiveScheme d) => read?.Edge(s, d) ?? 0;
         // K2: every card is rated on the same rotation and the same model, so the cards, the board and the assistant agree.
-        TacticSetup Make(string key, string title, string pitch, OffensiveSystem s, DefensiveScheme d, double pace = 99, int three = 50, int glass = 50, int aggr = 50, int star = 50) =>
-            new(key, title, pitch, s, d, pace, three, glass, aggr, star, Systems.Fit(s, rot, college), Systems.Fit(d, rot, college), Edge(s, d), false);
+        TacticSetup Make(string key, string title, string pitch, OffensiveSystem s, DefensiveScheme d, double pace = 0, int three = 50, int glass = 50, int aggr = 50, int star = 50) =>
+            new(key, title, pitch, s, d, paceNormal + pace, three, glass, aggr, star, Systems.Fit(s, rot, college), Systems.Fit(d, rot, college), Edge(s, d), false);
 
         var list = new List<TacticSetup>();
         var bestS = CoachAi.BestSystem(rot, null, college); var bestD = CoachAi.BestScheme(rot, null, college);
@@ -106,12 +106,12 @@ public static class TacticSetups
         }
         var fs = CoachAi.BestSystem(five, null, college); var fd = CoachAi.BestScheme(five, null, college);
         list.Add(Make("five", "Built on your starting five", $"Suits {string.Join(", ", five.Take(5).Select(p => p.LastName))}.", fs, fd));
-        list.Add(Make("threes", "Three-point barrage", "Push the pace and let it fly: spacing, corner threes and drives.", OffensiveSystem.PaceAndSpace, CoachAi.BestScheme(rot, null, college), pace: 104, three: 82, glass: 35));
-        list.Add(Make("inside", "Inside power", "Pound it inside, crash the glass and protect the rim.", OffensiveSystem.PostCentric, DefensiveScheme.Drop, pace: 94, three: 28, glass: 75));
+        list.Add(Make("threes", "Three-point barrage", "Push the pace and let it fly: spacing, corner threes and drives.", OffensiveSystem.PaceAndSpace, CoachAi.BestScheme(rot, null, college), pace: 5, three: 82, glass: 35));
+        list.Add(Make("inside", "Inside power", "Pound it inside, crash the glass and protect the rim.", OffensiveSystem.PostCentric, DefensiveScheme.Drop, pace: -5, three: 28, glass: 75));
         var lockScheme = Tactics.Schemes(college).Where(x => x != DefensiveScheme.Man).OrderByDescending(x => Systems.Fit(x, rot, college)).First();
-        list.Add(Make("lock", "Defensive lockdown", $"Slow it down and defend: {Systems.Name(lockScheme).ToLower()}, get back in transition.", bestS, lockScheme, pace: 93, glass: 30, aggr: 68));
+        list.Add(Make("lock", "Defensive lockdown", $"Slow it down and defend: {Systems.Name(lockScheme).ToLower()}, get back in transition.", bestS, lockScheme, pace: -6, glass: 30, aggr: 68));
         var go = rot.OrderByDescending(p => p.Attributes[Attr.ShotCreation] + p.Attributes[Attr.MidRange]).FirstOrDefault();
-        list.Add(Make("star", go != null ? $"Ride {go.LastName}" : "Ride the star", "Clear out for your best scorer and feed him.", OffensiveSystem.Isolation, bestD, pace: 96, star: 82));
+        list.Add(Make("star", go != null ? $"Ride {go.LastName}" : "Ride the star", "Clear out for your best scorer and feed him.", OffensiveSystem.Isolation, bestD, pace: -3, star: 82));
         list.Add(Make("move", "Ball movement", "Cut, screen and share it: more assists and open looks.", OffensiveSystem.Motion, bestD, star: 30));
 
         list = Distinct(list, rot, Edge, college);

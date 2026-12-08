@@ -153,6 +153,7 @@ public sealed class GameCalls
             : heldOff ? "hold off the rally"
             : margin <= 3 ? "hold on"
             : margin >= 20 ? "roll"
+            : o.Cup != null ? "win"   // H415 (run 374): a group night isn't the trophy ("GREECE WIN IT!" on a World Cup opener)
             : "win it";
         lines.Add($"{w.ToUpperInvariant()} {verb.ToUpperInvariant()}! Final: {w} {ws}, {l} {ls}{(ots == 1 ? " in overtime" : ots > 1 ? $" in {ots} overtimes" : "")}");
 

@@ -36,6 +36,8 @@ public static class TacticProjection
         /// <summary>Run 349: the share of their misses you rebound (your defensive rebounds over yours plus their offensive ones).</summary>
         public double DefRebShare { get; init; }
         public double Net => ScoredPer100 - AllowedPer100;
+        /// <summary>H424 (run 374): the standard error of <see cref="Net"/>.</summary>
+        public double NetSe => Math.Sqrt(Math.Pow(Se.GetValueOrDefault(Stat.ScoredPer100), 2) + Math.Pow(Se.GetValueOrDefault(Stat.AllowedPer100), 2));
         /// <summary>The standard error of each average (the spread of the games over √games).</summary>
         public Dictionary<Stat, double> Se { get; init; } = new();
     }
@@ -44,6 +46,9 @@ public static class TacticProjection
     /// twice the standard error of the difference.</summary>
     public static bool Clear(Line a, Line b, Stat s, double diff) =>
         Math.Abs(diff) > 2 * Math.Sqrt(Math.Pow(a.Se.GetValueOrDefault(s), 2) + Math.Pow(b.Se.GetValueOrDefault(s), 2));
+
+    /// <summary>H424: whether two plans' net ratings differ by more than the games' noise.</summary>
+    public static bool ClearNet(Line a, Line b) => Math.Abs(a.Net - b.Net) > 2 * Math.Sqrt(a.NetSe * a.NetSe + b.NetSe * b.NetSe);
 
     /// <summary>The five court zones, as the page groups them: at the rim/post, short and long twos, corner and above-the-break threes.</summary>
     public static readonly ShotZone[] Zones = { ShotZone.Rim, ShotZone.ShortMid, ShotZone.LongMid, ShotZone.CornerThree, ShotZone.AboveBreakThree };
@@ -135,7 +140,7 @@ public static class TacticProjection
     /// The system default for a plan: the same system, scheme, roles and matchups, with every play at Normal (the system's own
     /// mix, the white tick on the page) and Normal pace. The shot-location dials stay as set (they aren't on the page's rows).
     /// </summary>
-    public static Tactic SystemDefault(Tactic plan)
+    public static Tactic SystemDefault(Tactic plan, double paceNormal = Paces.Nba)
     {
         var t = Clone(plan);
         if (t.Levers != null)
@@ -144,7 +149,7 @@ public static class TacticProjection
             t.Levers.PickAndRoll = 0;
             if (t.Levers.IsNormal) t.Levers = null;
         }
-        t.Pace = NormalPace;
+        t.Pace = paceNormal;
         return t;
     }
 
@@ -160,9 +165,6 @@ public static class TacticProjection
         t.Matchups = null; t.Assignments = null; t.FullCourtPress = false;
         return t;
     }
-
-    /// <summary>The engine's Normal pace (the slider's middle; what every computer coach plays).</summary>
-    public const double NormalPace = 99;
 
     /// <summary>A deep copy of a tactic through the save's own JSON, so a projection can't write the real one.</summary>
     public static Tactic Clone(Tactic t) => JsonSerializer.Deserialize<Tactic>(JsonSerializer.Serialize(t))!;

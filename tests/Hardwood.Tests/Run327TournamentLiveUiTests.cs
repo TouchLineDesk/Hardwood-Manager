@@ -83,7 +83,16 @@ public class Run327TournamentLiveUiTests
 
             live.Continue(); // the result: kept, saved, the box score
             Settle(window);
-            Assert.IsType<BoxScoreViewModel>(vm.CurrentPage);
+            // H440 (run 374): your nation's box score is told from your side, with the tournament, the round and its tiles.
+            var box = Assert.IsType<BoxScoreViewModel>(vm.CurrentPage);
+            Assert.Equal(nation.Code, box.Mine?.Team.Abbreviation);
+            _out.WriteLine($"{box.SlotLine} | {box.StageLine} | {string.Join(" | ", box.AfterTiles.Select(t => $"{t.Label}: {t.Value}, {t.Sub}"))}");
+            Assert.StartsWith("WORLD CUP 2027", box.SlotLine);
+            Assert.StartsWith("Group ", box.StageLine);
+            Assert.Equal(new[] { "TOURNAMENT", "INJURIES", "NEXT" }, box.AfterTiles.Select(t => t.Label));
+            Assert.Equal(box.Mine == box.Result.Winner ? "1-0" : "0-1", box.AfterTiles[0].Value);
+            Assert.StartsWith("v ", box.AfterTiles[2].Value);
+            Check(window, "box score", problems);
             Assert.False(vm.InLiveGame);
             var g = Assert.Single(job.Games);
             Assert.True(g.Live);

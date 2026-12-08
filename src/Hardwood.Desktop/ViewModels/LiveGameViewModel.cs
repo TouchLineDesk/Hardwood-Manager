@@ -247,7 +247,14 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public string PlayPauseIcon => Running ? "Pause" : "Play";
 
     // Tactics bound straight to the team: the engine reads them every possession.
-    public double Pace { get => Us.Tactic.Pace; set { Us.Tactic.Pace = value; OnPropertyChanged(); NotifyRail(); } }
+    public double Pace { get => Us.Tactic.Pace; set { Us.Tactic.Pace = value; OnPropertyChanged(); OnPropertyChanged(nameof(PaceOffset)); NotifyRail(); } }
+    /// <summary>H437 (run 374): the slider, as possessions from your league's normal (see <see cref="TacticsViewModel.PaceOffset"/>).</summary>
+    public double PaceOffset
+    {
+        get => Pace - PaceNormal;
+        set { if (Math.Abs(PaceOffset) > Paces.Reach && Math.Abs(value) >= Paces.Reach) return; Pace = PaceNormal + value; }
+    }
+    private double PaceNormal => Session.PaceNormalOf(Us);
     public double ThreeEmphasis { get => Us.Tactic.ThreePointEmphasis; set { Us.Tactic.ThreePointEmphasis = (int)value; OnPropertyChanged(); NotifyRail(); } }
     public double CrashGlass { get => Us.Tactic.CrashGlass; set { Us.Tactic.CrashGlass = (int)value; OnPropertyChanged(); NotifyRail(); } }
     public double Aggression { get => Us.Tactic.DefensiveAggression; set { Us.Tactic.DefensiveAggression = (int)value; OnPropertyChanged(); NotifyRail(); } }

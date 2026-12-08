@@ -367,7 +367,7 @@
                   <ComboBox ItemsSource="{Binding SystemChoices}" SelectedItem="{Binding OffenseChoice}" HorizontalAlignment="Stretch" ToolTip.Tip="The offensive system">
                     <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pace" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="88" Maximum="110" Value="{Binding Pace}"/></Grid>
+                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pace" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="-11" Maximum="11" Value="{Binding PaceOffset}"/></Grid>
                   <Grid ColumnDefinitions="64,*"><TextBlock Text="3PT" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding ThreeEmphasis}"/></Grid>
                   <Grid ColumnDefinitions="64,*"><TextBlock Text="Glass" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding CrashGlass}"/></Grid>
                   <Grid ColumnDefinitions="64,*"><TextBlock Text="Stars" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding StarUsage}"/></Grid>

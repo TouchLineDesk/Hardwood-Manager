@@ -54,7 +54,7 @@ public class Run347AssistantDecidesTests
         Assert.NotNull(t.Own);
         var (ps, pd) = CoachAi.PlanFor(team, next.Opponent, next.Date);
         Assert.Equal(ps, t.System); Assert.Equal(pd, t.Scheme);
-        Assert.Equal(CoachAi.AssistantPace, t.Pace); Assert.Equal(CoachAi.AssistantPressure, t.DefensiveAggression);
+        Assert.Equal(Paces.Nba, t.Pace); Assert.Equal(CoachAi.AssistantPressure, t.DefensiveAggression);
         Assert.Null(t.Levers); Assert.Null(t.Assignments);
         // Run 350: his star call is his (his Coaching rating can miss it): the same call the page and the tip-off read.
         var his = CoachAi.HisCall(team, next.Opponent, next.Date);
@@ -75,7 +75,7 @@ public class Run347AssistantDecidesTests
         CoachAi.HandOver(team, next.Opponent, next.Date);
         CoachAi.TakeBack(team, next.Opponent, next.Date, keepHis: true);
         Assert.False(t.AssistantPlans); Assert.Null(t.Own);
-        Assert.Equal(ps, t.System); Assert.Equal(CoachAi.AssistantPace, t.Pace); Assert.Null(t.Levers);
+        Assert.Equal(ps, t.System); Assert.Equal(Paces.Nba, t.Pace); Assert.Null(t.Levers);
 
         // At tip-off the engine's own prepare writes the same plan the hand-over showed.
         MakeItMine(t, team);
@@ -125,7 +125,7 @@ public class Run347AssistantDecidesTests
                 var next = s.NextMyGame!;
                 var (ps, pd) = CoachAi.PlanFor(team, next.Opponent, next.Date, college);
                 Assert.Equal(ps, t.SelectedSystem!.System); Assert.Equal(pd, t.SelectedScheme!.Scheme);
-                Assert.Equal(CoachAi.AssistantPace, t.Pace); Assert.Equal(CoachAi.AssistantPressure, t.Aggression);
+                Assert.Equal(Paces.Nba, t.Pace); Assert.Equal(CoachAi.AssistantPressure, t.Aggression);
                 Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => { Assert.Equal(0, r.Step); Assert.False(r.Enabled); });
                 Assert.All(t.AssignmentRows, r => Assert.Equal(DefAssignment.HeadCoach, r.Selected!.Value));
                 Assert.False(t.CanAssign);

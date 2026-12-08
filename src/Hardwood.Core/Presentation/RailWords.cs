@@ -16,16 +16,17 @@ public static class RailWords
     /// <summary>The words a 0–100 lever reads as: under 35, 35–65, over 65.</summary>
     public static string Describe(double v, string low, string mid, string high) => v < 35 ? low : v > 65 ? high : mid;
 
-    public static string Pace(double pace) => pace < 95 ? "Slow" : pace > 103 ? "Fast" : "Normal";
+    /// <summary>H437 (run 374): the pace steps' own words, against your league's normal.</summary>
+    public static string Pace(double pace, double normal = Paces.Nba) => Paces.Word(pace, normal);
     public static string Threes(double v) => Describe(v, "Inside-out", "Balanced", "Let it fly");
     public static string Glass(double v) => Describe(v, "Get back", "Balanced", "Crash the glass");
     public static string Pressure(double v) => Describe(v, "Contain", "Balanced", "Gamble");
     public static string Stars(double v) => Describe(v, "Share the ball", "Balanced", "Feed the stars");
 
     /// <summary>The OFFENCE box's words: Pace, 3PT, Glass, Stars.</summary>
-    public static IReadOnlyList<RailWord> Offence(Tactic t, bool college = false) => new[]
+    public static IReadOnlyList<RailWord> Offence(Tactic t, bool college = false, double paceNormal = Paces.Nba) => new[]
     {
-        new RailWord("Pace", Pace(t.Pace), TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, t.Pace, t.System, college, t.FullCourtPress)),
+        new RailWord("Pace", Pace(t.Pace, paceNormal), TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, t.Pace, t.System, college, t.FullCourtPress, paceNormal)),
         new RailWord("3PT", Threes(t.ThreePointEmphasis), TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, t.ThreePointEmphasis)),
         new RailWord("Glass", Glass(t.CrashGlass), TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, t.CrashGlass)),
         new RailWord("Stars", Stars(t.StarUsage), TacticsGuide.SliderLine(TacticsGuide.Slider.StarUsage, t.StarUsage)),
@@ -62,7 +63,7 @@ public static class RailWords
 
     private static string ValueOf(string label, TacticSnapshot t) => label switch
     {
-        "Pace" => Pace(t.Pace),
+        "Pace" => Pace(t.Pace, t.PaceNormal),
         "3PT" => Threes(t.Threes),
         "Glass" => Glass(t.Glass),
         "Pressure" => Pressure(t.Aggression),

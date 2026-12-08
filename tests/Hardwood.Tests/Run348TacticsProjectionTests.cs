@@ -55,6 +55,6 @@ public class Run348TacticsProjectionTests
         var nl = TacticProjection.Clone(mix); nl.Levers = null;
         _out.WriteLine($"levers@99 {TacticProjection.Project(team, lv, next.Opponent, s.League.Rules, next.Date)!.Possessions:0.0}, nolevers@104 {TacticProjection.Project(team, nl, next.Opponent, s.League.Rules, next.Date)!.Possessions:0.0}");
         _out.WriteLine($"mix: plan {pm.Possessions:0.0} pace {mix.Pace}, default {dm.Possessions:0.0} pace {TacticProjection.SystemDefault(mix).Pace}; auto {team.Tactic.Auto}");
-        Assert.Equal(TacticProjection.NormalPace, TacticProjection.SystemDefault(plan).Pace);
+        Assert.Equal(Paces.Nba, TacticProjection.SystemDefault(plan).Pace);
     }
 }

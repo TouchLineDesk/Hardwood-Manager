@@ -138,7 +138,7 @@ public class Run279TacticsGuidePageTests
                 Assert.Equal(5, t.Guide.Count);
                 Assert.Equal(5, t.SliderLines.Count);
                 Assert.True(t.HasAssistantPick);
-                Assert.StartsWith("For this roster your assistant would run ", t.AssistantPickLine);
+                Assert.StartsWith("On paper this roster suits ", t.AssistantPickLine);
                 Assert.NotEqual("", t.SystemMatchup);
                 Assert.NotEqual("", t.SchemeMatchup);
                 var guide = w.GetVisualDescendants().OfType<TextBlock>().First(b => b.Text == "How tactics work" && b.Classes.Contains("h2"));

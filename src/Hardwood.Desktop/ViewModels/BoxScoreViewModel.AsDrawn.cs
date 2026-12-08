@@ -96,6 +96,8 @@ public sealed partial class BoxScoreViewModel
     /// <summary>This is your club's most recent played game, so "now" (records, standings, the board, next game) is after it.</summary>
     public bool IsLatestMine { get; private set; }
     private MyGame? _myGame;
+    /// <summary>H440 (run 374): your nation's game (null for a club's, or another nation's).</summary>
+    private GameSession.NationalBox? _nation;
 
     // ---------------------------------------------------------------- the top bar and the banner
     public string FullTime => Result.Date is { } d ? $"Full time · {d:ddd, MMM d yyyy}" : "Full time";
@@ -104,7 +106,7 @@ public sealed partial class BoxScoreViewModel
     internal static BroadcastLook HouseLook { get; } = new(new BroadcastPackage(BroadcastKind.National, StudioShow.NetworkName, StudioShow.Network, "#0D1B3D", "#E2C172", false,
         "", "#E2C172", "#0A1430", "#E2C172", "#0D1B3D", "#E2C172", "#0D1B3D", StudioShow.Network));
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
-    public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()}{(Knockout ? "" : " · FINAL")}";
+    public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()}{(Knockout || _nation is { Tournament: true } ? "" : " · FINAL")}";
     /// <summary>H442 (run 371): over a knockout game "FINAL" read as the round (it stays beside the score).</summary>
     private bool Knockout => _myGame is { } g && Shell.Session is { } s
         && (s.InCollege ? s.KnockoutNext(Result) != null : g.Group != ScheduleFilter.Regular && g.Stage != Hardwood.Core.World.CompetitionSeason.RegularSeason);
@@ -157,8 +159,15 @@ public sealed partial class BoxScoreViewModel
         var s = Shell.Session;
         var human = s?.HumanTeam;
         _mine = human == null ? null : Result.Home.Team == human ? Result.Home : Result.Away.Team == human ? Result.Away : null;
+        // H440 (run 374): the nation you coach is your side too.
+        _nation = s?.NationalBoxOf(Result);
+        if (_nation != null)
+        {
+            _mine = Result.Home.Team.Abbreviation == _nation.Code ? Result.Home : Result.Away;
+            StageLine = _nation.Stage;
+        }
         if (GameSession.NationalPackage(Result.Home.Team, Result.Away.Team) is { } feed) { Look = new BroadcastLook(feed); Brand = CompetitionBrand.National("FIBA"); }
-        if (s != null && _mine != null)
+        if (s != null && _mine != null && _nation == null)
         {
             var mine = s.MyGames();
             _myGame = mine.FirstOrDefault(g => ReferenceEquals(g.Result, Result))
@@ -180,6 +189,7 @@ public sealed partial class BoxScoreViewModel
         BuildQuarters();
         BuildPotg();
         if (IsLatestMine && s != null) BuildAfterTiles(s);
+        if (_nation is { Latest: true }) BuildNationTiles(_nation);
         foreach (var box in new[] { Us, Them })
         {
             var b = box;
@@ -193,7 +203,7 @@ public sealed partial class BoxScoreViewModel
         BuildCalls();
     }
 
-    private string CompetitionGuess() => Shell.Session is { } s && s.InCollege && s.World.College?.Programs.Contains(Result.Home.Team) == true ? "College basketball" : "Basketball";
+    private string CompetitionGuess() => _nation is { } nat ? nat.Competition : Shell.Session is { } s && s.InCollege && s.World.College?.Programs.Contains(Result.Home.Team) == true ? "College basketball" : "Basketball";
 
     private string ResultLine(TeamBox b)
     {
@@ -308,13 +318,7 @@ public sealed partial class BoxScoreViewModel
                 (prev == null ? "Out of 100." : $"Out of 100; the arrow is the change since {prev.Date:MMM d}.") + " The Board page has the goal."));
         }
 
-        // INJURIES: new ones from this game, yours.
-        var hurt = Result.Injuries.Where(x => _mine!.Lines.Any(l => l.Player == x.player)).ToList();
-        AfterTiles.Add(hurt.Count == 0
-            ? new("INJURIES", "None new", Green, "Nobody hurt tonight", EdgeGreen, "Injuries picked up in this game")
-            : new("INJURIES", hurt.Count == 1 ? hurt[0].player.Name : $"{hurt.Count} hurt", Red,
-                string.Join(" · ", hurt.Take(2).Select(x => $"{x.injury.Name}, back {x.injury.ReturnDate:MMM d}")), EdgeRed,
-                string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.ReturnDate:MMM d}"))));
+        AddInjuries();
 
         // NEXT: the opponent, the day and the rest.
         if (s.NextMyGame is { } next)
@@ -327,6 +331,25 @@ public sealed partial class BoxScoreViewModel
         }
         else if (s.KnockoutNext(Result) is { } ko) AfterTiles.Add(new("NEXT", ko.Short, Grey, ko.Detail, EdgeGrey, "What comes after this game"));   // H478 (run 371)
         else AfterTiles.Add(new("NEXT", "No game drawn", Grey, "Nothing on the schedule yet", EdgeGrey, "Your next game"));
+    }
+
+    private void AddInjuries()
+    {
+        // INJURIES: new ones from this game, yours.
+        var hurt = Result.Injuries.Where(x => _mine!.Lines.Any(l => l.Player == x.player)).ToList();
+        AfterTiles.Add(hurt.Count == 0
+            ? new("INJURIES", "None new", Green, "Nobody hurt tonight", EdgeGreen, "Injuries picked up in this game")
+            : new("INJURIES", hurt.Count == 1 ? hurt[0].player.Name : $"{hurt.Count} hurt", Red,
+                string.Join(" · ", hurt.Take(2).Select(x => $"{x.injury.Name}, back {x.injury.ReturnDate:MMM d}")), EdgeRed,
+                string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.ReturnDate:MMM d}"))));
+    }
+
+    /// <summary>H440: a national game's tiles: your nation's record, the injuries and its next game.</summary>
+    private void BuildNationTiles(GameSession.NationalBox n)
+    {
+        AfterTiles.Add(new(n.Tournament ? "TOURNAMENT" : "QUALIFYING", n.Record, Ink, n.RecordNote, EdgeGrey, $"Your nation's record after this game: {n.Competition}"));
+        AddInjuries();
+        AfterTiles.Add(new("NEXT", n.Next, Grey, n.NextNote, EdgeGrey, "Your nation's next game"));
     }
 
     private void PickTeam(TeamBox b)

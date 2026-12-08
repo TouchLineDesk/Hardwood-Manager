@@ -112,7 +112,7 @@ public static class TacticsGuide
     /// </summary>
     /// <param name="college">College games play with <see cref="Rules.College"/>'s talent scale, which multiplies
     /// <see cref="EngineConfig.TurnoverSkillBeta"/> (review of PR #350).</param>
-    public static string SliderLine(Slider s, double value, OffensiveSystem system = OffensiveSystem.Balanced, bool college = false, bool press = false)
+    public static string SliderLine(Slider s, double value, OffensiveSystem system = OffensiveSystem.Balanced, bool college = false, bool press = false, double paceNormal = Paces.Nba)
     {
         var cfg = college ? EngineConfig.Default.For(Rules.College) : EngineConfig.Default;
         switch (s)
@@ -120,7 +120,7 @@ public static class TacticsGuide
             case Slider.Pace:
             {
                 double shift = Tactics.PaceShift(system);
-                return $"Pace ({value:0}): possessions per 48 minutes. The game is played at the average of both benches' pace"
+                return $"Pace ({value:0}): possessions per 48 minutes ({paceNormal:0} is normal in your league). The game is played at the average of both benches' pace"
                        + (shift != 0 ? $", {shift:+0.#;-0.#} for {Systems.Name(system).ToLower()}" : "")
                        + (press ? $", {Tactics.PressPace:+0.#} on their possessions while you press" : "")
                        + ". More possessions favour the better team; fewer give the weaker team a better chance of an upset.";
@@ -168,7 +168,7 @@ public static class TacticsGuide
     private static string Join(string label, List<string> names, bool space = false) =>
         names.Count == 0 ? "" : (space ? " " : "") + $"{label}: {string.Join(", ", names)}.";
 
-    /// <summary>The assistant's pick for this rotation (what "Assistant: set up for me" would set) and the reason that weighs most.</summary>
+    /// <summary>The best fit for this rotation (what "Assistant: set up for me" would set; H426, run 374: not the assistant's plan for a game, which follows the opponent and his Coaching) and the reason that weighs most.</summary>
     public static string AssistantPick(IReadOnlyCollection<Player> rot, bool college)
     {
         if (rot.Count == 0) return "";
@@ -178,7 +178,7 @@ public static class TacticsGuide
         static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault(r => r.Effect > 0) is { } r
             ? $" ({char.ToLowerInvariant(r.Text[0])}{r.Text[1..].Replace(" (", ", ").TrimEnd(')')})" : none;
         string noScheme = college ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
-        return $"For this roster your assistant would run {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, college), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
-               + $"and play {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
+        return $"On paper this roster suits {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, college), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
+               + $"and {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
     }
 }
