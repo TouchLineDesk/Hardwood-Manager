@@ -36,7 +36,7 @@ public class MediaTests
         Assert.All(d.Options, o => Assert.False(string.IsNullOrWhiteSpace(o.Hint)));
         var msg = s.Inbox.Single(m => m.Id == d.MessageId);
         Assert.Contains(d.Text, msg.Body);
-        Assert.Contains(d.Options[d.SafeOption].Label, msg.Body);
+        Assert.Contains("Answer below, or let your assistant.", msg.Body);   // H480 (run 372): no promise of an answer on a later date
         // The assistant points at it.
         var advice = Hardwood.Core.Guide.Assistant.Advise(s, "Home", Hardwood.Core.Guide.GuideLevel.Auto, new Hardwood.Core.Guide.GuideProgress());
         Assert.Contains(advice.Tasks, t => t.Key == $"decision-{d.Id}" && t.Page == "Inbox");
