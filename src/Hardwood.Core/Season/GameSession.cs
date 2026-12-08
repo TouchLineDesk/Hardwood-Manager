@@ -247,7 +247,7 @@ public sealed partial class GameSession
     // Staff
     // ------------------------------------------------------------------------------------------
     /// <summary>What a staff member would be paid at your club: NABL wages at home, your league's scale abroad.</summary>
-    public long StaffPayFor(Staff st) => !Abroad ? st.Salary
+    public long StaffPayFor(Staff st) => !Abroad ? Generation.StaffGenerator.SalaryFor(st)   // H505 (run 372): by his ratings, not his last salary
         : Math.Max(1_000, (long)Math.Round(Generation.StaffGenerator.SalaryFor(st) * Budgets.StaffScale(MySalaryScale) / 1000) * 1000);
 
     public bool HireStaff(Staff st, long? wage = null, int? years = null)
@@ -690,7 +690,7 @@ public sealed partial class GameSession
         DailyTransfers();
         MaybePostDigest();
         MaybePostJobs();
-        MaybePostResults(now: Phase is SessionPhase.Postseason or SessionPhase.Offseason);
+        MaybePostResults(now: Phase == SessionPhase.Offseason || Phase == SessionPhase.Postseason && !Abroad);   // H456 (run 372): the NBA's playoffs don't make your week abroad a day long
         AttachPressToResults();
         AttachPowerRankings(); // W1 (run 221)
         MaybeAutoClear();
@@ -804,7 +804,7 @@ public sealed partial class GameSession
         return all;
     }
 
-    private void ReportGame(GameResult r, Series? series = null)
+    private void ReportGame(GameResult r, Series? series = null, bool knockout = false)
     {
         // H109 (run 117): HumanTeam stays the old club while you're out of work; its games aren't yours to report.
         if (!Employed) return;
@@ -822,9 +822,10 @@ public sealed partial class GameSession
         // Regular-season results go into one weekly message (critic review #2: up to 216 result messages in three
         // seasons buried everything else); playoff games still arrive one by one.
         // Playoff games arrive as one message when the series ends (critic review #4: up to 48 playoff messages in three seasons).
-        if (series == null) _resultsSince ??= r.Date ?? Today;
-        if (series == null) WeekResults.Add($"{r.Date ?? Today:ddd MMM d}  {title}  · {line}");
-        else if (series.Complete)
+        bool weekly = series == null && !knockout;   // H456: a world playoff game is told by its series (ReportWorldSeries)
+        if (weekly) _resultsSince ??= r.Date ?? Today;
+        if (weekly) WeekResults.Add($"{r.Date ?? Today:ddd MMM d}  {title}  · {line}");
+        else if (series is { Complete: true })
         {
             bool weWon = series.Winner == HumanTeam;
             var opp = series.Higher == HumanTeam ? series.Lower : series.Higher;
@@ -841,7 +842,7 @@ public sealed partial class GameSession
         foreach (var (p, inj) in r.Injuries.Where(x => x.player.TeamId == HumanTeam.Id))
         {
             int days = inj.DaysOut(Today);
-            if (series == null && inj.AttributeLoss <= 0 && days <= KnockDays)
+            if (weekly && inj.AttributeLoss <= 0 && days <= KnockDays)
             {
                 WeekKnocks.Add($"{p.Name}: {inj.Name}, out about {days} days (back {inj.ReturnDate:MMM d})");
                 continue;
@@ -948,7 +949,7 @@ public sealed partial class GameSession
                 (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
                     relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
                     goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
-                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id));
+                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id));
                 // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
                 if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
                 Post(Boss(title), Boss(body), "Board");
@@ -1465,6 +1466,15 @@ public sealed partial class GameSession
         return n;
     }
 
+    /// <summary>H506 (run 372): what a player did last season, for praise before he's played this one ("the title", "an award", or null).
+    /// Only with a season behind you at this club.</summary>
+    private string? LastSeasonOf(Player p)
+    {
+        if (!Employed || !InNabl || League.History.LastOrDefault() is not { } h || h.Season < League.Season - 1 || Job.HiredSeason > h.Season) return null;
+        if (h.ChampionTeamId == HumanTeam.Id && League.Careers.TryGetValue(p.Id, out var c) && c.GamesByTeam.ContainsKey(HumanTeam.Id)) return "the title";
+        return h.FinalsMvpPlayerId == p.Id || h.Awards is { } a && (a.Mvp == p.Id || a.Dpoy == p.Id || a.Roy == p.Id || a.SixthMan == p.Id || a.AllLeague.Any(t => t.Contains(p.Id))) ? "an award" : null;
+    }
+
     /// <summary>Hold a one-on-one conversation with one of your players. Returns his reply (or why you can't talk now).</summary>
     public People.TalkResult Talk(Player p, People.TalkTopic topic)
     {
@@ -1472,7 +1482,7 @@ public sealed partial class GameSession
         if (People.Talks.Unavailable(p, Today) is { } why) return new(why, 0, false);
         MyStats.TryGetValue(p.Id, out var st);
         double wp = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
-        var r = People.Talks.Hold(p, HumanTeam, topic, Today, wp, st, League.Finance, Promises, _rng, Coach, InCollege);
+        var r = People.Talks.Hold(p, HumanTeam, topic, Today, wp, st, League.Finance, Promises, _rng, Coach, InCollege, LastSeasonOf(p));
         Coach.SeasonTalks++;
         SaveNow();
         return r;
@@ -1654,8 +1664,9 @@ public sealed partial class GameSession
     {
         static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
         var line = $"Hall of Fame: {h.Name}, inducted after {Hardwood.Core.Presentation.Articles.With(c.Seasons)}-season career: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}";
-        if (!RealWorld.RealCareers.Players.ContainsKey(h.Name))
-            return line + $", {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
+        // H496 (run 372): a career started since v0.359.0 counts his real titles and All-Star games too.
+        if (c.RealHonours || !RealWorld.RealCareers.Players.ContainsKey(h.Name))
+            return line + (c.FinalsMvps > 0 && c.RealHonours ? $", {N(c.FinalsMvps, "Finals MVP", "Finals MVPs")}" : "") + $", {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
         if (c.FinalsMvps > 0) line += $", {N(c.FinalsMvps, "Finals MVP", "Finals MVPs")}";
         line += ".";
         if (c.Titles > 0 || c.AllStars > 0)

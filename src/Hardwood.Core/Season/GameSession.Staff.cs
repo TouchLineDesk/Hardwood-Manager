@@ -93,7 +93,8 @@ public sealed partial class GameSession
         double winPct = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
         if (gap > 18 && winPct < 0.45)
             return new StaffAnswer(false, st.Salary, 0, $"{st.Name} wants to see out his contract and move to a bigger club this summer.");
-        long wage = (long)(Math.Max(st.Salary, StaffPayFor(st)) * (1 + Math.Max(0, gap) / 80.0) / 1000) * 1000;
+        // H505 (run 372): the going rate and the premium a new man would ask, never a raise on his last salary (a physio reached $12.8M).
+        long wage = (long)(StaffPayFor(st) * (1 + Math.Max(0, gap) / 60.0) / 1000) * 1000;
         int years = st.Age(Today) >= 60 ? 1 : st.Age(Today) >= 52 ? 2 : 3;
         return new StaffAnswer(true, wage, years, $"{st.Name} would sign on for {years} more year{(years == 1 ? "" : "s")} at ${wage / 1e6:F2}M a year.");
     }

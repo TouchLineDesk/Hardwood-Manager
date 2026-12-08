@@ -154,7 +154,7 @@ public static class RealPlayers
                 team.Roster[at] = p;
                 ids[real.Line.Name] = p.Id;
                 // His real career so far (R2 part 2b, #224): the records book, milestones and Hall of Fame start from it.
-                if (RealCareers.Totals(real.Line, p.Id) is { } career) league.Careers[p.Id] = career;
+                if (RealCareers.Totals(real.Line, p.Id, a => teams.FirstOrDefault(t => t.Abbreviation == a)?.Id) is { } career) league.Careers[p.Id] = career;
                 team.Tactic.Roles.Remove(old.Id);
             }
             team.DepthChart = null;

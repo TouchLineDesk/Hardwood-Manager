@@ -37,7 +37,7 @@ public static class RealCareers
     /// per-game numbers (last season's line, else this season's), kept under that list's cut-off; a player missing from
     /// the games list gets his games estimated from his known totals and his per-game numbers (at most 550).
     /// </summary>
-    public static CareerTotals? Totals(RealPlayerLine line, int playerId)
+    public static CareerTotals? Totals(RealPlayerLine line, int playerId, Func<string, int?>? clubId = null)
     {
         if (!Players.TryGetValue(line.Name, out var c)) return null;
         var row = line.Prev ?? line.Cur;
@@ -65,7 +65,31 @@ public static class RealCareers
         if (row is { Length: > 1 } && row[1] is double mp) t.Minutes = Math.Round(games * mp);
         t.Mvps = RealWorldData.Seasons.Count(s => s.Mvp == line.Name);
         t.FinalsMvps = RealWorldData.Seasons.Count(s => s.FinalsMvp == line.Name);
+        // H496 (run 372): the rest of his honours and his clubs, so LeBron goes in as a Cavalier and Kawhi Leonard goes in at all.
+        t.RealHonours = true;
+        if (Honours.TryGetValue(line.Name, out var h))
+        {
+            t.AllStars = h.AllStars; t.AllLeague = h.AllNba; t.Titles = h.Titles; t.Dpoys = h.Dpoys; t.Roys = h.Roys; t.SixthMen = h.SixthMen;
+            foreach (var (abbr, there) in h.Clubs)
+                if (clubId?.Invoke(abbr) is { } id) t.GamesByTeam[id] = t.GamesByTeam.GetValueOrDefault(id) + there;
+        }
         return t;
+    }
+
+    /// <summary>A real player's honours and games by club through 2025-26 (Data/nba_honours.json).</summary>
+    public sealed record HonourLine(int AllStars, int AllNba, int Titles, int Dpoys, int Roys, int SixthMen, IReadOnlyDictionary<string, int> Clubs);
+    private static readonly Lazy<Dictionary<string, HonourLine>> _honours = new(LoadHonours);
+    public static IReadOnlyDictionary<string, HonourLine> Honours => _honours.Value;
+
+    private static Dictionary<string, HonourLine> LoadHonours()
+    {
+        var asm = typeof(RealCareers).Assembly;
+        using var stream = asm.GetManifestResourceStream(asm.GetManifestResourceNames().Single(n => n.EndsWith("nba_honours.json", StringComparison.Ordinal)))!;
+        using var doc = JsonDocument.Parse(stream);
+        static int N(JsonElement e, string k) => e.TryGetProperty(k, out var v) ? v.GetInt32() : 0;
+        return doc.RootElement.GetProperty("players").EnumerateObject().ToDictionary(p => p.Name, p => new HonourLine(
+            N(p.Value, "as"), N(p.Value, "nba"), N(p.Value, "titles"), N(p.Value, "dpoy"), N(p.Value, "roy"), N(p.Value, "six"),
+            p.Value.TryGetProperty("clubs", out var c) ? c.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt32()) : new Dictionary<string, int>()));
     }
 
     private static Pack Load()

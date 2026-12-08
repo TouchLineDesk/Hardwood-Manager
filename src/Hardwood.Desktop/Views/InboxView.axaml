@@ -180,6 +180,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <Button x:Name="LetAssistant" Content="Let my assistant answer" Command="{Binding AssistantCommand}" IsVisible="{Binding DecisionOpen}" Classes="link" HorizontalAlignment="Left"
+                        ToolTip.Tip="He answers this one now, his way"/>
                 <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding Answered}"/>
               </StackPanel>
             </Border>

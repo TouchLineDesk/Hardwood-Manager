@@ -27,6 +27,7 @@ public sealed partial class InboxItem : ObservableObject
     public bool DecisionOpen => Decision is { Open: true };
     public string DecisionHeading => Decision == null ? "" : Decision.Kind == "press" ? "Your answer to the press" : "How do you handle it?";
     public List<DecisionButton> Answers { get; init; } = new();
+    public IRelayCommand? AssistantCommand { get; init; }
     [ObservableProperty] private string _outcome = "";
 
     /// <summary>Danny's Dec 1 note (run 276): the unhappy player a "wants a word" or "requests a trade" message is about,
@@ -391,7 +392,14 @@ public sealed partial class InboxViewModel : PageViewModel
         var (link, page) = InboxRules.Link(m);
         item = new InboxItem
         {
-            Message = m, IsRead = m.Read, Decision = d, Answers = answers, Outcome = d.Outcome ?? "", Choices = choices,
+            Message = m, IsRead = m.Read, Decision = d, Answers = answers,
+            AssistantCommand = new RelayCommand(() =>
+            {
+                if (!d.Open) return;
+                item!.Outcome = Session.LetAssistantAnswer(d.Id);
+                Session.SaveNow(); Shell.RefreshHeader(); Refresh(); Shell.Guide?.Refresh();
+            }, () => d.Open),
+            Outcome = d.Outcome ?? "", Choices = choices,
             Tag = tag, TagBg = bg, TagFg = fg, IsQuestion = d.Open, Urgent = d.Open && InboxRules.DueToday(Session, d),
             From = d.Kind == "press" ? "the press room" : "the locker room", CanDelete = Session.CanDelete(m),
             LinkText = link, LinkCommand = page != null ? new RelayCommand(() => Shell.Navigate(page)) : null,
