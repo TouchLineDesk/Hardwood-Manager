@@ -59,7 +59,7 @@ public class Run268DevelopVerdictTests
         // One win short: progress, and the verdict names the target.
         var near = DevelopJob(ctx, team, target);
         var (_, body, _) = Board.SeasonReview(near, new Coach(), ctx, team, SeasonGoal.Develop, target - 1, games - target + 1, None, new DateOnly(2028, 5, 3), 2027);
-        Assert.Contains("is satisfied with the progress, though", body);
+        Assert.Contains("sees progress, but wants more", body);
         Assert.Contains($"{target}-win target", body);
         Assert.True(near.Confidence >= 60 && near.Confidence <= 60 + Board.ShortProgressRise);
         // ...but a losing season short of the target earns no protection for next season (Tucson, 16-46 against 17).
@@ -69,7 +69,7 @@ public class Run268DevelopVerdictTests
         int w = target - 5;
         var gain = DevelopJob(ctx, team, target, 60, lastPct: (w - 4) / (double)games);
         var (_, gained, _) = Board.SeasonReview(gain, new Coach(), ctx, team, SeasonGoal.Develop, w, games - w, None, new DateOnly(2028, 5, 3), 2027);
-        Assert.Contains("is satisfied with the progress (4 more wins than last season), though", gained);
+        Assert.Contains("sees progress (4 more wins than last season), but wants more", gained);
         Assert.True(gain.Confidence >= 60);
     }
 

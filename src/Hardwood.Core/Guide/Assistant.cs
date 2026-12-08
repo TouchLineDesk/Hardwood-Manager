@@ -86,7 +86,7 @@ public static class Assistant
         if (t.Key.StartsWith("board-")) return $"remind:board{(s.Job.Confidence < 20 ? "-low" : "")}:{career}-{s.Phase}";
         if (t.Key.StartsWith("staffdeal-")) return $"remind:staffdeal:{career}"; // one decision a summer: once a season
         // K37 (run 208): a missing staff role is a standing reminder too ("Hire an assistant coach" sat on the panel 30 days).
-        if (t.Key.StartsWith("staff-")) return $"remind:staff:{career}-{s.Phase}";
+        if (t.Key.StartsWith("staff-")) return $"remind:{t.Key}:{career}";   // H300 (run 375): once a season for each vacancy ("Hire an assistant coach" came back every phase)
         // K37's leftover (run 220): an unhappy player is named on at most two days per spell and phase ("Devante Summers is
         // unhappy" sat on the panel 23 times); the Squad page keeps his mood, and a new name starts a new reminder.
         if (t.Key.StartsWith("morale-")) return $"remind:{t.Key}:{career}-{s.Phase}";
@@ -396,9 +396,11 @@ public static class Assistant
         var ctx = s.ContextOf(team);
 
         // Pace against the board's target.
-        if (s.Job.Current is { } e && games >= 10 && s.Phase == SessionPhase.RegularSeason)
+        var judged = s.MyJudgedRecord;   // H265 (run 375): a mid-season hire's own games
+        int ours = judged.Own ? judged.Wins + judged.Losses : games;
+        if (s.Job.Current is { } e && ours >= 10 && s.Phase == SessionPhase.RegularSeason)
         {
-            double pace = rec.Wins / (double)games * ctx.SeasonGames;
+            double pace = (judged.Own ? judged.Wins : rec.Wins) / (double)ours * ctx.SeasonGames;
             string boss = s.InCollege ? "the AD" : "the board";
             tips.Add(new($"pace-{s.League.Season}-{(int)(pace - e.TargetWins) / 5}", pace >= e.TargetWins
                 ? $"We're on pace for {pace:F0} wins; {boss} wants {e.TargetWins}. Keep the rotation steady."

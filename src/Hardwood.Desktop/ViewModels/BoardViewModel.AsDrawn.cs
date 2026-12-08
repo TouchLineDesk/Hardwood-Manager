@@ -79,8 +79,10 @@ public sealed partial class BoardViewModel
         IBrush Tone(double c) => c >= 50 ? good : c >= 35 ? warn : bad;
         IBrush Edge(IBrush b) => b == good ? SquadHeaderModel.Green : b == warn ? SquadHeaderModel.Amber : b == bad ? SquadHeaderModel.Red : SquadHeaderModel.Line;
 
-        int games = rec.Games, full = ctx.SeasonGames, target = e?.TargetWins ?? 0;
-        bool done = over || games >= full;
+        // H265 (run 375): a coach hired mid-season is judged on his own games.
+        var judged = s.MyJudgedRecord;
+        int games = judged.Wins + judged.Losses, full = ctx.SeasonGames, target = e?.TargetWins ?? 0;
+        bool done = over || rec.Games >= full;
         if (done) outlook = null;   // the weekly drift runs in the regular season only
 
         // Confidence. After the review the tile says what the review did (H446), not the weeks before it.
@@ -96,12 +98,12 @@ public sealed partial class BoardViewModel
         var tone = Tone(job.Confidence);
 
         // The goal.
-        double pace = games == 0 ? 0 : done ? rec.Wins : (double)rec.Wins / games * full;
+        double pace = games == 0 ? 0 : done && !judged.Own ? rec.Wins : (double)judged.Wins / games * full;
         double gap = Math.Round(pace) - target;
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
-        string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? "The season hasn't started"
+        string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
             : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · goal {(ok ? "met" : "missed")}"
-            : done ? $"Finished with {rec.Wins} wins vs {target}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
+            : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : (judged.Own ? $"{judged.Wins}-{judged.Losses} under you · " : "") + $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
         var paceTone = hiredAfter || games == 0 ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
 
@@ -118,7 +120,7 @@ public sealed partial class BoardViewModel
         };
         bool unmet = games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "Nothing needs you.";
-        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || games < 5 ? $"Owner {o.Name} starts judging the season after five games."
+        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || games < 5 ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             : done ? "The regular season is over: the owner's review comes after the playoffs."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
         BoardLineBrush = met == false || paceTone == bad ? bad : HasProposals || unmet || paceTone == warn ? warn : SquadHeaderModel.Muted;

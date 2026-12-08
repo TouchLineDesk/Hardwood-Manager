@@ -157,8 +157,8 @@ public sealed partial class GameSession
         var home = today.FirstOrDefault(t => t.Nation.Code == f.Home);
         var away = today.FirstOrDefault(t => t.Nation.Code == f.Away);
         if (home == null || away == null) return null; // a side short of twelve today: the window's quick result stands
-        var ht = NationalGames.TeamOf(home, -910_001, home: true);
-        var at = NationalGames.TeamOf(away, -910_002, home: false);
+        var ht = NationalGames.TeamOf(home, -910_001);
+        var at = NationalGames.TeamOf(away, -910_002);
         ulong seed = NationalGames.GameSeed(Seed, f);
         // N4 (run 335): on a club game day too, if you chose to coach the nation (your assistant takes the club's game).
         if (live && (!ClubGameToday || CoachesNation(f)))
@@ -310,7 +310,7 @@ public sealed partial class GameSession
             var side = new Team
             {
                 Id = NationalSideId, City = nation.Name, Name = "", Abbreviation = code, Division = "FIBA",
-                PrimaryColor = "#1D3FA3", SecondaryColor = "#FFFFFF",
+                PrimaryColor = NationColours.Of(code).Primary, SecondaryColor = NationColours.Of(code).Secondary,
             };
             foreach (var x in nation.Squad) side.Roster.Add(x.Player);
             side.Tactic = setup.Tactic; // the saved object itself: the pages edit it in place
@@ -418,7 +418,7 @@ public sealed partial class GameSession
                 if (f == null) continue;
                 string oppCode = f.Home == code ? f.Away : f.Home;
                 if (ranked.FirstOrDefault(t => t.Nation.Code == oppCode) is not { } opp) break;
-                game = new MyGame(f.Day, NationalGames.TeamOf(opp, NationalOpponentId, home: f.Home == oppCode), f.Home == code,
+                game = new MyGame(f.Day, NationalGames.TeamOf(opp, NationalOpponentId), f.Home == code,
                     $"{Qualifying.TargetOf(w)} qualifiers", f.Group, null, null, null);
                 break;
             }

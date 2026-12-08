@@ -164,7 +164,7 @@ public sealed partial class CollegeViewModel
                 won * 2 > last.Count ? SquadHeaderModel.Green : won * 2 < last.Count ? SquadHeaderModel.Red : SquadHeaderModel.Line, "Your last ten games"),
             now.Standing is MarchStanding.Won or MarchStanding.TitleOnly
                 ? new("CUSHION", now.Standing == MarchStanding.Won ? "Not needed" : "None", tone, now.Standing == MarchStanding.Won ? "The automatic bid is yours" : "Only the automatic bid gets you in", edge, "At-large teams in the field rated below you")
-                : new("CUSHION", Places(Math.Abs(now.Cushion)), tone == SquadHeaderModel.SoftGreen && now.Standing == MarchStanding.In ? SquadHeaderModel.SoftAmber : tone,
+                : new(now.In ? "CUSHION" : "PLACES SHORT", Places(Math.Abs(now.Cushion)), tone == SquadHeaderModel.SoftGreen && now.Standing == MarchStanding.In ? SquadHeaderModel.SoftAmber : tone,
                     now.In ? "Above the last team in" : "To climb to get in", now.Standing == MarchStanding.In ? SquadHeaderModel.Amber : edge, $"At-large teams between you and the line ({CollegeWorld.SafeCushion} or more reads as safe)"),
         };
         SeedLadder = Enumerable.Range(1, 16).Select(n =>

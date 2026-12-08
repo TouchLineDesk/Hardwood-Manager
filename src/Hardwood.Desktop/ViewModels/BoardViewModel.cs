@@ -14,7 +14,9 @@ public sealed class DemandRow
     public bool Met { get; init; }
     /// <summary>Run 360: the drawn Board pairs the colour with a tick and a word (H344).</summary>
     public string Tick => Met ? "✓" : "!";
-    public string State => Met ? "Being done" : "Not yet";
+    /// <summary>H494 (run 375): the season is reviewed, so nothing is "not yet".</summary>
+    public bool Reviewed { get; init; }
+    public string State => Reviewed ? Met ? "Done" : "Not done" : Met ? "Being done" : "Not yet";
     public string Icon => Met ? "Smile" : "TriangleAlert";
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
@@ -266,6 +268,7 @@ public sealed partial class BoardViewModel : PageViewModel
     /// <summary>
     /// H23: the season's line. In season, the pace over the regular season; once the regular season is over (or the record
     /// passes its length, as college tournament games do) the finished record against the target.
+    /// H314 (run 375): never "met" or "missed": the playoffs decide the goal, and the review says so.
     /// </summary>
     public static string PaceLine(int wins, int losses, int seasonGames, int? target, bool seasonOver)
     {
@@ -273,7 +276,7 @@ public sealed partial class BoardViewModel : PageViewModel
         if (games == 0) return seasonOver ? "No games played this season." : "The season hasn't started.";
         if (seasonOver || games >= seasonGames)
             return target is { } tw
-                ? $"Finished {wins}-{losses} (target: around {tw} wins): {(wins >= tw ? "met" : $"missed by {tw - wins}")}"
+                ? $"Finished {wins}-{losses}, {(wins == tw ? "on" : $"{Math.Abs(wins - tw)} {(wins > tw ? "past" : "short of")}")} the {tw}-win target"
                 : $"Finished {wins}-{losses}";
         return $"{wins}-{losses}: on pace for {(double)wins / games * seasonGames:0} wins of {seasonGames}";
     }
@@ -310,7 +313,7 @@ public sealed partial class BoardViewModel : PageViewModel
             Demands.Clear();
             if (e != null)
                 foreach (var d in e.Demands)
-                    Demands.Add(new DemandRow { Text = Board.Describe(d), Met = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved) });   // H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Text = Board.Describe(d), Met = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved) });   // H287: the result once reviewed
             Confidence = job.Confidence;
             var (label, colour) = Board.Mood(job.Confidence, WinningForMood(s));
             ConfidenceText = $"{label} ({job.Confidence:0}/100)";

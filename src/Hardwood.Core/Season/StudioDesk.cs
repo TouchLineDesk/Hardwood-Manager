@@ -374,7 +374,7 @@ public static class PostgameDesk
         // H193 / K29: the host says what kind of night it was: the rivalry, or a win over a ranked side (on the road).
         bool winHome = win == h;
         int? loserRank = winHome ? ctx.AwayRank : ctx.HomeRank;
-        if (ctx.Rivalry != null) story += $" That's {ctx.Rivalry}, and it goes to {win.Team.Name}.";
+        if (ctx.Rivalry != null) story += $" That's {ctx.Rivalry}, and it goes to {win.Team.TheFullName}.";
         else if (loserRank is { } lr) story += winHome || ctx.Neutral ? $" A win over No. {lr} {lose.Team.Name}." : $" A road win at No. {lr} {lose.Team.Name}.";
         // K29: the screen shows the game's shape (each period), the leading scorers and the biggest leads.
         var finalRows = new List<DeskRow> { score };
@@ -408,8 +408,11 @@ public static class PostgameDesk
             };
             string what = pl.Points >= 30 ? $"{pl.Points} points. That's a night you remember."
                 : pl.Rebounds >= 12 && pl.Points >= 10 ? $"{pl.Points} and {pl.Rebounds}: he owned the paint."
+                : pl.Assists >= 8 && pl.Points >= 20 ? $"{pl.Points} points and {pl.Assists} assists: he did both jobs."
                 : pl.Assists >= 8 ? $"{pl.Assists} assists: he ran the whole thing."
-                : $"{pl.Points} points, {pl.Rebounds} rebounds, {pl.Assists} assists: the most complete line on the floor.";
+                : pl.Rebounds >= 5 && pl.Assists >= 4 ? $"{pl.Points} points, {pl.Rebounds} rebounds, {pl.Assists} assists: the most complete line on the floor."
+                : $"{Plural(pl.Points, "point")}, {Plural(pl.Rebounds, "rebound")}, {Plural(pl.Assists, "assist")}: the difference tonight.";   // H491 (run 375)
+            static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
             string who = pb == win ? $"{pl.Player.Name} for {pb.Team.Abbreviation}. {what}" : $"{pl.Player.Name}, even in a loss for {pb.Team.Abbreviation}. {what}";
             beats.Add(new("PLAYER OF THE GAME", pl.Player.Name, rows, new StudioLine(Big, who)));
         }

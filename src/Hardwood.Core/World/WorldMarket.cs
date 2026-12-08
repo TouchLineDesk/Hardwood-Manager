@@ -62,7 +62,7 @@ public static class WorldMarket
         if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full", hePays);
         if (!hePays)
             return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.", "Won't pay", false);
-        return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
+        return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M out of his new {Budgets.Money(nablSalary)} a year." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
     }
 
     /// <summary>Buy a player out of his overseas contract and sign him (also how a team brings over a stashed pick).</summary>

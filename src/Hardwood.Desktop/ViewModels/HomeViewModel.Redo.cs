@@ -179,6 +179,7 @@ public sealed partial class HomeViewModel
         var e = s.Job.Current;
         // H446 (run 371): a finished season has no pace.
         string pace = e != null && rec.Games > 0 && !s.InCollege && rec.Games >= s.ContextOf(team).SeasonGames ? $" · {rec.Wins} wins (target {e.TargetWins})"
+            : e != null && s.MyJudgedRecord is { Own: true } my && !s.InCollege ? $" · {my.Wins}-{my.Losses} under you (target {e.TargetWins})"   // H265 (run 375)
             : e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
             : e != null && !s.InCollege ? $" · target {e.TargetWins} wins" : "";
         Tiles.Add(new HomeTile(s.InCollege ? "AD APPROVAL RATING" : "BOARD APPROVAL RATING", $"{conf:0}", B(colour), mood + pace, B(colour),

@@ -104,9 +104,8 @@ public static class NationalGames
     }
 
     /// <summary>A temporary side for one national game: the twelve on the floor, the nation's code on the scoreboard.
-    /// The away side wears a contrasting kit so the dots differ on the court.</summary>
-    public static Team TeamOf(NationalTeam n, int id, bool home) =>
-        n.Side(id, home ? "#1D3FA3" : "#C8102E", home ? "#FFFFFF" : "#F2F2F2"); // N1 (run 323): with your setup when it's yours
+    /// The court puts the away side in white, so the dots differ (H416, run 375: in the nation's own colours).</summary>
+    public static Team TeamOf(NationalTeam n, int id) => n.Side(id); // N1 (run 323): with your setup when it's yours
 
     /// <summary>The reputation a window's games are worth: the wins above what the ranking expected, ±<see cref="WindowRepCap"/>.</summary>
     public static double WindowReputation(IEnumerable<CoachedGame> games, string code, IReadOnlyDictionary<string, double> pointsBefore)

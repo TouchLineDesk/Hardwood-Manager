@@ -36,11 +36,10 @@ public sealed class NationalTeam
 
     /// <summary>N1: the side that takes the floor for one game: the twelve, the code on the scoreboard, and your setup when
     /// this is your nation. Every national game builds its sides here.</summary>
-    public Team Side(int id, string? primary = null, string? secondary = null)
+    public Team Side(int id)
     {
-        var t = new Team { Id = id, City = Name, Name = "", Abbreviation = Nation.Code, Division = "FIBA" };
-        if (primary != null) t.PrimaryColor = primary;
-        if (secondary != null) t.SecondaryColor = secondary;
+        var (primary, secondary) = NationColours.Of(Nation.Code);   // H416 (run 375): every nation wore the same blue
+        var t = new Team { Id = id, City = Name, Name = "", Abbreviation = Nation.Code, Division = "FIBA", PrimaryColor = primary, SecondaryColor = secondary };
         foreach (var x in Squad) t.Roster.Add(x.Player);
         NationalSetup.Dress(t, Setup);
         return t;
