@@ -20,6 +20,7 @@
     </Style>
     <Style Selector="Border.chip"><Setter Property="Background" Value="#4D000000"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="9,5"/><Setter Property="Margin" Value="0,0,8,6"/></Style>
     <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="Black"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Button.minus"><Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="12"/><Setter Property="FontWeight" Value="Black"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
   </UserControl.Styles>
   <UserControl.Resources>
     <DataTemplate x:Key="PillT" x:DataType="vm:DrawnPill"><Button Classes="pill" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}"/></DataTemplate>
@@ -32,6 +33,15 @@
       <Button Classes="option" Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}">
         <StackPanel Spacing="3"><TextBlock Text="{Binding Label}" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Gain}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/></StackPanel>
       </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="DepthT" x:DataType="vm:WorldDepth">
+      <Border Background="{Binding Bg}" CornerRadius="4" Padding="9,7"><Grid ColumnDefinitions="*,8,Auto"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Grid.Column="2" Text="{Binding Note}" Foreground="#9AA3B2" FontSize="11"/></Grid></Border>
+    </DataTemplate>
+    <DataTemplate x:Key="DetailT" x:DataType="vm:WorldRow">
+      <Grid ColumnDefinitions="*,3,*">
+        <Button Classes="plain" Content="{Binding FullLabel}" Command="{Binding FullCommand}" Background="{Binding FullBg}" Foreground="{Binding FullFg}" BorderBrush="{Binding FullEdge}" CornerRadius="5" Padding="2,0" Height="30" FontSize="11" HorizontalAlignment="Stretch" c:Greyed.Reason="{Binding FullWhy}" c:Greyed.Tip="{Binding FullTip}"/>
+        <Button Grid.Column="2" Classes="plain" Content="{Binding QuickLabel}" Command="{Binding QuickCommand}" Background="{Binding QuickBg}" Foreground="{Binding QuickFg}" BorderBrush="{Binding QuickEdge}" CornerRadius="5" Padding="2,0" Height="30" FontSize="11" HorizontalAlignment="Stretch" c:Greyed.Reason="{Binding QuickWhy}" c:Greyed.Tip="{Binding QuickTip}"/>
+      </Grid>
     </DataTemplate>
   </UserControl.Resources>
   <Panel>
@@ -154,7 +164,7 @@
     <ContentControl IsVisible="{Binding IsSettings}" Content="{Binding Settings}" Margin="22,14"/>
 
     <!-- ==== New career ==== -->
-    <Grid x:Name="NewCareerScreen" IsVisible="{Binding IsNew}" RowDefinitions="Auto,*">
+    <Grid x:Name="NewCareerScreen" IsVisible="{Binding IsNew}" IsEnabled="{Binding NoDialog}" RowDefinitions="Auto,*">
       <Border Background="#161A22" BorderBrush="#262C38" BorderThickness="0,0,0,1" Padding="22,10">
         <Grid ColumnDefinitions="Auto,16,*,Auto">
           <Button Classes="plain" Content="‹ Back" Command="{Binding GoHomeCommand}" Padding="12,7" CornerRadius="6" VerticalAlignment="Center"/>
@@ -324,58 +334,206 @@
               </c:SplitPanel>
             </StackPanel>
 
-            <!-- 4 (the FM-style world setup, `danny-world-setup-fm-dec5`, takes this step's place next) -->
-            <StackPanel x:Name="StepFour" IsVisible="{Binding Step4}" Spacing="12">
-              <TextBlock Classes="title" Text="Your world"/>
-              <c:SplitPanel Ratio="1.5" StackBelow="860" Gap="14">
-                <StackPanel Spacing="14">
-                  <Border Classes="recruitCard" CornerRadius="10" Padding="14">
-                    <StackPanel Spacing="10">
-                      <TextBlock Classes="drawnHead" Text="THE WORLD"/>
-                      <Grid ColumnDefinitions="80,*"><Border Background="#1E3A2A" CornerRadius="4" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Top"><TextBlock Text="REAL" Foreground="#7FDCA0" FontSize="11" FontWeight="ExtraBold"/></Border><TextBlock Grid.Column="1" Text="NBA teams, players, contracts and history since 1947; all 365 Division I programs; the leagues and clubs abroad." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid>
-                      <Grid ColumnDefinitions="80,*"><Border Background="#262C38" CornerRadius="4" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Top"><TextBlock Text="MADE UP" Foreground="#C8CDD6" FontSize="11" FontWeight="ExtraBold"/></Border><TextBlock Grid.Column="1" Text="The clubs in the lower USA leagues, every college player and the players abroad." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid>
-                      <Grid ColumnDefinitions="*,8,Auto">
-                        <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="WORLD SEED"/><TextBox x:Name="SeedBox" Text="{Binding SeedTyped}" LostFocus="SeedLeft" KeyDown="SeedKey" FontWeight="ExtraBold" AutomationProperties.Name="World seed"/></StackPanel>
-                        <Button Grid.Column="2" Classes="plain" Content="New seed" Command="{Binding RandomSeedCommand}" Foreground="#E2C172" CornerRadius="6" VerticalAlignment="Bottom"/>
-                      </Grid>
-                      <TextBlock Text="The same seed always builds the same made-up players and clubs." Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
+            <!-- 4: the world, set out like Football Manager (run 370, `danny-world-setup-fm-dec5`) -->
+            <c:SplitPanel x:Name="StepFour" IsVisible="{Binding Step4}" Ratio="2.9" StackBelow="900" Gap="16">
+              <StackPanel Spacing="14">
+                <Border x:Name="WorldTeam" CornerRadius="10" BorderThickness="1" BorderBrush="{Binding TeamEdge}" Background="{Binding TeamBanner}" Padding="14,12">
+                  <Grid ColumnDefinitions="Auto,14,*,12,Auto">
+                    <c:TeamLogo Team="{Binding SelectedTeam.Team, FallbackValue={x:Null}}" Width="46" Height="46" ShowText="False" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Text="{Binding WorldTeamTitle}" FontSize="16" FontWeight="Black" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding WorldTeamSub}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding HeadCoach}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
                     </StackPanel>
-                  </Border>
-                  <Border Classes="recruitCard" CornerRadius="10" Padding="14">
-                    <StackPanel Spacing="8">
-                      <TextBlock Classes="drawnHead" Text="FULL MATCH ENGINE · OTHER LEAGUES GET QUICK RESULTS"/>
-                      <TextBlock Text="The NBA and your own games always play in full." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
-                      <ItemsControl ItemsSource="{Binding Leagues}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="230" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LeagueChoice"><CheckBox IsChecked="{Binding FullSim}" Margin="0,0,10,0"><TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap"/></CheckBox></DataTemplate></ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock Text="More leagues on the full engine: full box scores and stats there, but each day takes longer to play." Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
-                <Border x:Name="CareerPanel" CornerRadius="12" BorderThickness="1" BorderBrush="{Binding TeamEdge}" Background="{Binding TeamBanner}" Padding="18">
-                  <StackPanel Spacing="12">
-                    <TextBlock Text="YOUR CAREER" Foreground="#F0C56A" FontSize="11" FontWeight="ExtraBold" LetterSpacing="0.5"/>
-                    <Grid ColumnDefinitions="Auto,12,*">
-                      <Border Width="56" Height="56" CornerRadius="28" BorderThickness="3" BorderBrush="{Binding TeamEdge}" Background="#262C38"><TextBlock Text="{Binding CoachInitials}" FontSize="18" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                      <StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock Text="{Binding CoachFullName}" FontSize="18" FontWeight="Black" TextWrapping="Wrap"/><TextBlock Text="{Binding HeadCoachOf}" Foreground="#E3CDB9" TextWrapping="Wrap"/></StackPanel>
+                    <Button x:Name="ChangeTeam" Grid.Column="4" Classes="plain" Content="Change team" Command="{Binding OpenPickerCommand}" Padding="12,8" CornerRadius="6" VerticalAlignment="Center"/>
+                  </Grid>
+                </Border>
+                <Border Classes="recruitCard" CornerRadius="10" Padding="14">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,8,Auto,6,Auto">
+                      <TextBlock Text="Active nations and leagues" FontSize="15" FontWeight="Black" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="2" Classes="plain" Content="Load setup…" IsEnabled="False" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Reason="{Binding SetupWhy}"/>
+                      <Button Grid.Column="4" Classes="plain" Content="Save setup…" IsEnabled="False" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Reason="{Binding SetupWhy}"/>
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding Summary}" ItemTemplate="{StaticResource FactT}"/>
-                    <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="SAVE FILE"/><TextBox x:Name="SaveBox" Text="{Binding SaveName}" AutomationProperties.Name="Save file name"/></StackPanel>
-                    <Button x:Name="StartCareer" Classes="goldPick" Content="{Binding StartLabel}" Command="{Binding StartCareerCommand}" Height="50" CornerRadius="8" FontSize="16" FontWeight="Black" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" c:Greyed.Reason="{Binding NotReady}"/>
-                    <TextBlock x:Name="ReadyLine" Text="{Binding ReadyText}" Foreground="{Binding ReadyFg}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Status}" Foreground="#F3A0A0" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Text="Full detail plays every game on the match engine; quick results are faster." Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+                    <Grid Classes="drawnCols" ColumnDefinitions="*,8,178,8,56,10,150,28" Margin="8,0,22,0">
+                      <TextBlock Text="NATION · HOW DEEP"/><TextBlock Grid.Column="2" Text="DETAIL"/><TextBlock Grid.Column="4" Text="PLAYERS" TextAlignment="Right"/><TextBlock Grid.Column="6" Text="WHY IT'S HERE"/>
+                    </Grid>
+                    <ScrollViewer x:Name="NationScroll" MaxHeight="400">
+                      <ItemsControl x:Name="NationList" ItemsSource="{Binding Nations}" Margin="0,0,14,0">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:WorldRow">
+                            <Border Background="#1D222C" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
+                              <Grid ColumnDefinitions="*,8,178,8,56,10,150,28">
+                                <Grid ColumnDefinitions="46,*">
+                                  <Panel HorizontalAlignment="Left" VerticalAlignment="Center"><c:FlagMark Nation="{Binding Nation}" Width="28" Height="21"/><c:CompetitionMark Brand="{Binding Brand}" Size="20" IsVisible="{Binding ShowMark}" MaxWidth="42"/></Panel>
+                                  <Button Grid.Column="1" Classes="plain" Background="#262C38" CornerRadius="5" Padding="10,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Depth}">
+                                    <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><ItemsControl ItemsSource="{Binding Depths}" ItemTemplate="{StaticResource DepthT}" Width="330"/></Flyout></Button.Flyout>
+                                    <Grid ColumnDefinitions="*,8,Auto"><TextBlock Text="{Binding Depth}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/><Path Grid.Column="2" Data="M0,0 L4,5 L8,0 Z" Fill="#9AA3B2" VerticalAlignment="Center"/></Grid>
+                                  </Button>
+                                </Grid>
+                                <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource DetailT}" VerticalAlignment="Center" HorizontalContentAlignment="Stretch"/>
+                                <TextBlock Grid.Column="4" Text="{Binding Players}" FontWeight="ExtraBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="6" Text="{Binding Why}" Foreground="{Binding WhyFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Grid.Column="7" Classes="minus" Content="−" IsEnabled="False" HorizontalAlignment="Right" c:Greyed.Reason="{Binding RemoveWhy}" AutomationProperties.Name="Remove this nation"/>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                    <Grid ColumnDefinitions="Auto,10,*">
+                      <Button x:Name="EditLeagues" Classes="plain" Content="Add or remove leagues" Command="{Binding OpenLeaguesCommand}" Foreground="#E2C172" BorderBrush="#C9A24A" Background="Transparent" Padding="14,8" CornerRadius="6"/>
+                      <TextBlock Grid.Column="2" Text="{Binding PlayerNote}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
                   </StackPanel>
                 </Border>
-              </c:SplitPanel>
-            </StackPanel>
+                <Border Classes="recruitCard" CornerRadius="10" Padding="14">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="Advanced options" FontSize="15" FontWeight="Black"/>
+                    <ItemsControl x:Name="AdvancedList" ItemsSource="{Binding Advanced}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WorldOption">
+                          <CheckBox IsEnabled="False" Margin="0,0,10,0" VerticalAlignment="Top" VerticalContentAlignment="Top" c:Greyed.Reason="{Binding Why}">
+                            <StackPanel Spacing="2"><TextBlock Text="{Binding Label}" FontWeight="Bold" TextWrapping="Wrap"/><TextBlock Text="{Binding Text}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnDefinitions="Auto,10,150,8,Auto,10,*">
+                      <TextBlock Classes="drawnHead" Text="WORLD SEED" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                      <TextBox Grid.Column="2" x:Name="SeedBox" Text="{Binding SeedTyped}" LostFocus="SeedLeft" KeyDown="SeedKey" FontWeight="ExtraBold" AutomationProperties.Name="World seed"/>
+                      <Button Grid.Column="4" Classes="plain" Content="New seed" Command="{Binding RandomSeedCommand}" Foreground="#E2C172" CornerRadius="6"/>
+                      <TextBlock Grid.Column="6" Text="The same seed always builds the same made-up players and clubs." Foreground="#9AA3B2" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <Border x:Name="WorldAside" Background="#13161D" BorderBrush="#222834" BorderThickness="1" CornerRadius="10" Padding="16">
+                <StackPanel Spacing="14">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="drawnHead" Text="APPROXIMATE PLAYER COUNT"/>
+                    <TextBlock Text="{Binding PlayerTotal}" FontSize="32" FontWeight="Black"/>
+                  </StackPanel>
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="drawnHead" Text="ESTIMATED GAME SPEED"/>
+                    <c:StarRow Value="{Binding Speed}" StarSize="24" HorizontalAlignment="Left"/>
+                    <TextBlock Text="{Binding SpeedText}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="drawnHead" Text="WHAT YOU'LL SEE"/>
+                    <ItemsControl ItemsSource="{Binding Sees}" ItemTemplate="{StaticResource FactT}" TextElement.FontSize="12"/>
+                  </StackPanel>
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="drawnHead" Text="GAME START DATE"/>
+                    <Border Background="#2A2414" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="6" Padding="10,8"><StackPanel Spacing="2"><TextBlock Text="Preseason 2026-27" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding StartDay}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/></StackPanel></Border>
+                    <Button x:Name="SummerStart" Classes="plain" IsEnabled="False" CornerRadius="6" Padding="10,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" c:Greyed.Reason="{Binding SummerWhy}"><StackPanel Spacing="2"><TextBlock Text="Summer 2026" FontWeight="ExtraBold"/><TextBlock Text="Transfers, free agency and recruiting first · comes later" FontSize="11" FontWeight="Normal" TextWrapping="Wrap"/></StackPanel></Button>
+                  </StackPanel>
+                  <StackPanel Spacing="4"><TextBlock Classes="drawnHead" Text="SAVE FILE"/><TextBox x:Name="SaveBox" Text="{Binding SaveName}" AutomationProperties.Name="Save file name"/></StackPanel>
+                  <Grid ColumnDefinitions="Auto,8,*">
+                    <Button Classes="plain" Content="Back" Command="{Binding PrevStepCommand}" Height="44" Padding="14,0"/>
+                    <Button Grid.Column="2" x:Name="StartCareer" Classes="goldPick" Content="{Binding StartLabel}" Command="{Binding StartCareerCommand}" Height="44" CornerRadius="8" FontSize="15" FontWeight="Black" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" c:Greyed.Reason="{Binding NotReady}"/>
+                  </Grid>
+                  <TextBlock x:Name="ReadyLine" Text="{Binding ReadyText}" Foreground="{Binding ReadyFg}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Status}" Foreground="#F3A0A0" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
+              </Border>
+            </c:SplitPanel>
           </Panel>
         </ScrollViewer>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="22,6,22,16">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="22,6,22,16" IsVisible="{Binding HasNextStep}">
           <Button Classes="plain" Content="Back" Command="{Binding PrevStepCommand}" Padding="18,10"/>
-          <Button x:Name="NextButton" Classes="goldPick" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}" IsVisible="{Binding HasNextStep}" Padding="22,10" CornerRadius="8" FontWeight="Black"/>
+          <Button x:Name="NextButton" Classes="goldPick" Content="{Binding NextLabel}" Command="{Binding NextStepCommand}" Padding="22,10" CornerRadius="8" FontWeight="Black"/>
         </StackPanel>
       </Grid>
     </Grid>
+
+    <!-- ==== Pick your team ==== -->
+    <Border x:Name="PickerLayer" Background="#CC06080C" Padding="16,30" IsVisible="{Binding PickerOpen}" PointerPressed="OnScrim">
+      <Border MaxWidth="1000" Background="#13161D" BorderBrush="#3A4250" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+          <Grid ColumnDefinitions="*,10,Auto">
+            <WrapPanel><TextBlock Text="PICK YOUR TEAM" FontSize="18" FontWeight="Black" Margin="0,0,10,0"/><TextBlock Text="Every league is loaded" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/></WrapPanel>
+            <Button x:Name="PickerClose" Grid.Column="2" Classes="plain" Content="Close" Command="{Binding CloseDialogsCommand}" Padding="14,7" CornerRadius="6"/>
+          </Grid>
+          <StackPanel Grid.Row="1" Margin="0,10,0,0">
+            <ItemsControl x:Name="PickLeagueList" ItemsSource="{Binding PickLeagues}" ItemTemplate="{StaticResource PillT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+            <Border BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,2,0,0" IsVisible="{Binding HasPickGroups}"><ItemsControl x:Name="PickGroupList" ItemsSource="{Binding PickGroups}" ItemTemplate="{StaticResource PillT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></Border>
+          </StackPanel>
+          <TextBox x:Name="PickSearch" Grid.Row="2" Text="{Binding PickQuery}" Watermark="Search every team" Margin="0,4,0,10" AutomationProperties.Name="Search every team"/>
+          <ScrollViewer x:Name="PickScroll" Grid.Row="3">
+            <StackPanel Margin="0,0,14,0">
+              <ItemsControl x:Name="PickList" ItemsSource="{Binding PickCards}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="280" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PickCard">
+                    <Button Classes="option" Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="Auto,10,*">
+                        <c:TeamLogo Team="{Binding Team}" Width="40" Height="40" ShowText="False" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Line}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
+                          <TextBlock Text="✓ YOUR TEAM" Foreground="#7FDCA0" FontSize="10" FontWeight="Black" IsVisible="{Binding On}"/>
+                        </StackPanel>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding PickNote}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding PickNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </ScrollViewer>
+          <Border Grid.Row="4" BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+            <Grid ColumnDefinitions="*,10,Auto"><TextBlock Text="Starting out of work, then applying for jobs, comes later." Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/><Button Grid.Column="2" Classes="plain" Content="Start without a team" IsEnabled="False" Padding="14,8" CornerRadius="6" c:Greyed.Reason="{Binding NoTeamWhy}"/></Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- ==== Add or remove leagues ==== -->
+    <Border x:Name="LeaguesLayer" Background="#CC06080C" Padding="16,30" IsVisible="{Binding LeaguesOpen}" PointerPressed="OnScrim">
+      <Border MaxWidth="1180" Background="#13161D" BorderBrush="#3A4250" BorderThickness="1" CornerRadius="12" Padding="18" VerticalAlignment="Top">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Grid ColumnDefinitions="Auto,12,Auto,*,Auto">
+            <TextBlock Text="ADD OR REMOVE LEAGUES" FontSize="18" FontWeight="Black" VerticalAlignment="Center"/>
+            <Button x:Name="AddNation" Grid.Column="2" Classes="plain" Background="#2B6CB0" BorderBrush="#2B6CB0" Padding="14,8" CornerRadius="6">
+              <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><StackPanel Width="330" Spacing="4"><TextBlock Text="Every nation in the game is already loaded." FontSize="12" Margin="9,4" TextWrapping="Wrap"/><ItemsControl ItemsSource="{Binding Addable}" ItemTemplate="{StaticResource DepthT}"/></StackPanel></Flyout></Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="+ Add a nation"/><Path Data="M0,0 L4,5 L8,0 Z" Fill="White" VerticalAlignment="Center"/></StackPanel>
+            </Button>
+            <Button x:Name="LeaguesDone" Grid.Column="4" Classes="goldPick" Content="Done" Command="{Binding CloseDialogsCommand}" Padding="18,8" CornerRadius="6" FontWeight="Black"/>
+          </Grid>
+          <ScrollViewer x:Name="CardScroll" Grid.Row="1" Margin="0,14,0,0">
+            <ItemsControl x:Name="NationCards" ItemsSource="{Binding Nations}" Margin="0,0,14,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="280"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WorldRow">
+                  <Border Background="#1D222C" BorderBrush="{Binding CardEdge}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,12,12">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto">
+                      <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="drawnHead" Text="{Binding CardKicker}" VerticalAlignment="Center"/><Button Grid.Column="1" Classes="minus" Content="−" IsEnabled="False" c:Greyed.Reason="{Binding RemoveWhy}" AutomationProperties.Name="Remove this nation"/></Grid>
+                      <Grid Grid.Row="1" ColumnDefinitions="Auto,12,*" Margin="0,8"><c:CompetitionMark Brand="{Binding Brand}" Size="46" VerticalAlignment="Center"/><TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="15" FontWeight="Black" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
+                      <ItemsControl Grid.Row="2" ItemsSource="{Binding Leagues}" Background="Transparent" ToolTip.Tip="{Binding RemoveWhy}">
+                        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WorldLeague"><Grid ColumnDefinitions="Auto,8,*,8,Auto" Margin="0,0,0,6" Opacity="0.85">
+                          <Border Width="18" Height="18" CornerRadius="4" Background="#7A6535" VerticalAlignment="Center"><TextBlock Text="✓" Foreground="#14110A" FontSize="12" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                          <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/><TextBlock Grid.Column="4" Text="{Binding Note}" Foreground="#9AA3B2" FontSize="10" VerticalAlignment="Center"/>
+                        </Grid></DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <ContentControl Grid.Row="3" Content="{Binding}" ContentTemplate="{StaticResource DetailT}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <Border Grid.Row="2" BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+            <Grid ColumnDefinitions="Auto,24,Auto,24,*">
+              <StackPanel><TextBlock Classes="drawnHead" Text="APPROXIMATE PLAYER COUNT"/><TextBlock Text="{Binding PlayerTotal}" FontSize="22" FontWeight="Black"/></StackPanel>
+              <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="drawnHead" Text="ESTIMATED GAME SPEED"/><c:StarRow Value="{Binding Speed}" StarSize="20" HorizontalAlignment="Left"/></StackPanel>
+              <TextBlock Grid.Column="4" Text="{Binding SpeedText}" Foreground="#C8CDD6" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Border>
   </Panel>
 </UserControl>

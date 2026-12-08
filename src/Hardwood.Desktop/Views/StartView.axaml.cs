@@ -14,9 +14,22 @@ public partial class StartView : UserControl
         {
             if (DataContext is not StartViewModel vm) return;
             // Each step opens at its top.
-            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(StartViewModel.Step)) StepScroll.Offset = default; };
+            vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(StartViewModel.Step)) StepScroll.Offset = default;
+                if (e.PropertyName == nameof(StartViewModel.PickCards)) { PickScroll.Offset = default; if (vm.PickerOpen) Later(PickSearch); }   // a pressed pill is redrawn: the keyboard stays in the dialog
+                // The page behind a dialog is off, so the keyboard goes to the dialog.
+                if (e.PropertyName == nameof(StartViewModel.PickerOpen) && vm.Step4) Later(vm.PickerOpen ? PickSearch : ChangeTeam);
+                if (e.PropertyName == nameof(StartViewModel.LeaguesOpen) && vm.Step4) Later(vm.LeaguesOpen ? LeaguesDone : EditLeagues);
+            };
         };
+        KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape && DataContext is StartViewModel { NoDialog: false } vm) { vm.CloseDialogs(); e.Handled = true; } };
     }
+
+    private static void Later(Control c) => Avalonia.Threading.Dispatcher.UIThread.Post(() => c.Focus());
+
+    /// <summary>A press on the dimmed page around a dialog closes it.</summary>
+    private void OnScrim(object? sender, Avalonia.Input.PointerPressedEventArgs e) { if (e.Source == sender) (DataContext as StartViewModel)?.CloseDialogs(); }
 
     private void SeedLeft(object? sender, RoutedEventArgs e) => (DataContext as StartViewModel)?.CommitSeed();
     private void SeedKey(object? sender, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Enter) (DataContext as StartViewModel)?.CommitSeed(); }

@@ -135,7 +135,8 @@ public sealed partial class GameSession
     private void RestartStreams() { _rng.Reseed(_rng.Seed); World.RestartStream(); }
     public bool TradeDeadlinePassed => Phase != SessionPhase.RegularSeason && Phase != SessionPhase.Preseason || Today > TradeDeadline;
 
-    public DateOnly OpeningNight => new(League.Season, 10, 21);
+    public DateOnly OpeningNight => OpeningNightOf(League.Season);
+    public static DateOnly OpeningNightOf(int season) => new(season, 10, 21);
     public DateOnly TradeDeadline => new(League.Season + 1, 2, 6);
     public ulong Seed { get; }
 

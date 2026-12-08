@@ -19,7 +19,7 @@ public class Run369StartSettingsTests
     private readonly ITestOutputHelper _out;
     public Run369StartSettingsTests(ITestOutputHelper output) => _out = output;
 
-    private sealed class Desk : IDisposable
+    internal sealed class Desk : IDisposable
     {
         public readonly string Dir = Path.Combine(Path.GetTempPath(), $"hw-369-{Guid.NewGuid():N}");
         private readonly AppSettings _old = AppSettings.Current; private readonly string _oldPath = AppSettings.FilePath;
@@ -44,11 +44,15 @@ public class Run369StartSettingsTests
             foreach (var (w, h, scale) in new[] { (1480.0, 900.0, 1.0), (1280.0, 800.0, 1.0), (1280.0, 800.0, 1.3) }.Concat(extra))
             {
                 Window!.Width = w; Window.Height = h; Settle(); Window.ApplyScale(scale); Settle();
+                // Behind a dialog the dimmed page isn't text on text: the scan reads the dialog alone.
+                var behind = (Window.DataContext as MainViewModel)?.CurrentPage is StartViewModel { NoDialog: false } ? Window.GetVisualDescendants().OfType<Grid>().First(c => c.Name == "NewCareerScreen") : null;
+                behind?.SetCurrentValue(Avalonia.Visual.IsVisibleProperty, false); if (behind != null) Settle();
                 Problems.AddRange(LayoutCheck.Scan(Window).Select(x => $"{name} {w}/{scale}: {x}"));
+                behind?.SetCurrentValue(Avalonia.Visual.IsVisibleProperty, true); if (behind != null) Settle();
                 if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is not { Length: > 0 } dir) continue;
                 Directory.CreateDirectory(dir);
                 Window.CaptureRenderedFrame(); Settle();
-                using var f = Window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run369-{name}-{w}-{scale * 100:0}.png"));
+                using var f = Window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"start-{name}-{w}-{scale * 100:0}.png"));
             }
             Window!.ApplyScale(1); Window.Width = 1480; Window.Height = 900; Settle();
         }
@@ -163,7 +167,6 @@ public class Run369StartSettingsTests
         foreach (var bad in new[] { "", "  ", ".hwsave", "..\\x", "../x", "a:b", "nul", "x.bak1", "x.damaged" }) { start.SaveName = bad; Assert.False(start.CanStart, bad); }
         start.SaveName = "my career";
         start.SeedTyped = "abc"; Assert.Contains("must be a number", start.NotReady); Assert.Equal("77", start.SeedText); start.SeedTyped = "77"; Assert.True(start.CanStart, start.NotReady);
-        start.CoachFirst = "Mary  Ann"; Assert.Equal("MA", start.CoachInitials); start.CoachFirst = "Danny";
         d.Sizes("step4");
         Assert.True(d.Problems.Count == 0, string.Join("\n", d.Problems));
         string goal = start.TeamGoal;

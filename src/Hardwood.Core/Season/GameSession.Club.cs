@@ -400,15 +400,15 @@ public sealed partial class GameSession
         && UsaPyramid.PlaysPromotion(World, League) && UsaPyramid.WonDivision(c, HumanTeam);
 
     /// <summary>The first day of a career year: a week before the NABL opens, or before your overseas league starts if earlier.</summary>
-    public DateOnly CareerYearStart()
+    public DateOnly CareerYearStart() => FirstDay(OpeningNight, World.LeagueOf(HumanTeam));
+
+    /// <summary>The first day of a season for a club in <paramref name="comp"/> (null: the top league or college). The world setup shows it.</summary>
+    public static DateOnly FirstDay(DateOnly openingNight, Hardwood.Core.World.WorldCompetition? comp)
     {
-        var day = OpeningNight.AddDays(-7);
-        if (World.LeagueOf(HumanTeam) is { } c)
-        {
-            var start = new DateOnly(League.Season, c.Profile.Start.Month, c.Profile.Start.Day).AddDays(-3);
-            if (start < day) day = start;
-        }
-        return day;
+        var day = openingNight.AddDays(-7);
+        if (comp == null) return day;
+        var start = new DateOnly(openingNight.Year, comp.Profile.Start.Month, comp.Profile.Start.Day).AddDays(-3);
+        return start < day ? start : day;
     }
 
     private (WorldCompetition comp, Fixture fixture)? _liveWorld;

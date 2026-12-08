@@ -189,7 +189,7 @@ public sealed partial class StartViewModel : ViewModelBase
     private void Preview()
     {
         if (!ulong.TryParse(SeedText, out var seed)) return;
-        _names = NamesNow();
+        _names = NamesNow(); _choices.Clear();
         // The world is built from the same seed as the career's, so club ids match.
         (_preview, _previewWorld) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026, GameSession.DefaultFullSim);
         // Run 369: the owners and athletic directors, as a new career draws them (the goal on the team step).
@@ -220,19 +220,24 @@ public sealed partial class StartViewModel : ViewModelBase
         // Run 369: a team you picked yourself stays picked when the seed changes (its players don't).
         int? keep = _teamPicked || IsNew ? SelectedTeam?.Team.Id : null;
         _teams.Clear();
-        if (PlayLeague == CollegeChoice) FillPrograms(); else FillClubs();
+        foreach (var c in ChoicesOf(PlayLeague)) _teams.Add(c);
         foreach (var c in _teams) c.Pick = new RelayCommand(() => PickTeam(c));
         SelectedTeam = _teams.FirstOrDefault(t => t.Team.Id == keep) ?? _teams.FirstOrDefault();
         TeamsDrawn();
     }
 
-    private void FillClubs()
+    /// <summary>Every team of a league you can start in, as the pickers show it.</summary>
+    private List<TeamChoice> ChoicesOf(string league) => league == CollegeChoice ? Programs() : Clubs(league);
+
+    private List<TeamChoice> Clubs(string league)
     {
-        bool nabl = PlayLeague == Hardwood.Core.Names.Brand.Top;
-        var comp = nabl ? null : _previewWorld?.Competitions.FirstOrDefault(c => c.Profile.Name == PlayLeague);
+        var list = new List<TeamChoice>();
+        bool nabl = league == Hardwood.Core.Names.Brand.Top;
+        var comp = nabl ? null : _previewWorld?.Competitions.FirstOrDefault(c => c.Profile.Name == league);
+        bool conferences = nabl || comp != null && Hardwood.Core.World.UsaPyramid.IsPyramid(comp.Key);
         var clubs = nabl ? _preview!.Teams.OrderBy(t => t.Conference).ThenBy(t => t.Division).ThenBy(t => t.City).ToList()
             : comp?.Clubs.OrderBy(t => t.City).ToList() ?? new List<Team>();
-        if (clubs.Count == 0) return;
+        if (clubs.Count == 0) return list;
         double leagueCore = clubs.Average(Core);
         var ctx = comp == null ? Hardwood.Core.Jobs.LeagueContext.Nabl(_preview!) : Hardwood.Core.Jobs.LeagueContext.Of(comp);
         var order = clubs.OrderByDescending(t => Hardwood.Core.Jobs.Board.Prestige(ctx, t)).ToList();
@@ -241,20 +246,22 @@ public sealed partial class StartViewModel : ViewModelBase
             var star = t.Roster.OrderByDescending(p => p.CurrentAbility).First();
             long pay = ContractMarket.Payroll(t);
             int place = order.IndexOf(t);
-            _teams.Add(new TeamChoice
+            list.Add(new TeamChoice
             {
-                Team = t, CoreCa = Core(t), LeagueCoreCa = leagueCore, League = nabl ? "" : PlayLeague, Group = nabl ? t.Conference.ToString() : "",
+                Team = t, CoreCa = Core(t), LeagueCoreCa = leagueCore, League = nabl ? "" : league, Group = conferences ? t.Conference.ToString() : "",
                 Prestige = 5 - place * 5 / clubs.Count, PrestigeTip = $"How hard the job is to get: {Drawn.Ord(place + 1)} of {clubs.Count} in the league, by the squad",
                 Payroll = pay >= 10_000_000 ? $"${pay / 1e6:F0}M" : $"${pay / 1e6:F1}M", Best = star,
                 Star = TeamChoice.ShortName(star), StarDetail = $"{star.PrimaryPosition} · ability {star.CurrentAbility}",
             });
         }
+        return list;
     }
 
     /// <summary>College programs, best first: their conference, a national outlook, and no payroll (the classic era, #161).</summary>
-    private void FillPrograms()
+    private List<TeamChoice> Programs()
     {
-        if (_previewWorld?.College is not { } cw) return;
+        var list = new List<TeamChoice>();
+        if (_previewWorld?.College is not { } cw) return list;
         var ranked = cw.Programs.OrderByDescending(Core).ToList();
         double national = ranked.Average(Core);
         var ranks = cw.PrestigeRanks();
@@ -264,7 +271,7 @@ public sealed partial class StartViewModel : ViewModelBase
             var conf = Hardwood.Core.College.CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[t.Id]);
             var star = t.Roster.OrderByDescending(p => p.CurrentAbility).First();
             int rank = ranks.GetValueOrDefault(t.Id, ranked.Count);
-            _teams.Add(new TeamChoice
+            list.Add(new TeamChoice
             {
                 Team = t, CoreCa = Core(t), LeagueCoreCa = national, League = $"{conf.Short} · {(conf.Power ? "power" : "mid-major")}", Group = conf.Short,
                 Outlook = i < 8 ? "National contender" : i < 30 ? "Tournament team" : i < 60 ? "On the bubble" : "Rebuilding",
@@ -273,6 +280,7 @@ public sealed partial class StartViewModel : ViewModelBase
                 Star = TeamChoice.ShortName(star), StarDetail = $"{star.PrimaryPosition} · ability {star.CurrentAbility}",
             });
         }
+        return list;
     }
 
     [RelayCommand]
@@ -289,7 +297,7 @@ public sealed partial class StartViewModel : ViewModelBase
             if (File.Exists(SavePath)) File.Delete(SavePath);
             Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";
-            var session = GameSession.NewGame(seed, SelectedTeam.Team.Id, SavePath, fullSim: Leagues.Where(l => l.FullSim).Select(l => l.Key).ToList(), coach: BuildCoach(),
+            var session = GameSession.NewGame(seed, SelectedTeam.Team.Id, SavePath, fullSim: FullDetail(), coach: BuildCoach(),
                 names: Hardwood.Desktop.Graphics.NamePackService.Current(out _));
             Hardwood.Desktop.Graphics.LogoPackService.Reload();
             _shell.AttachSession(session);
