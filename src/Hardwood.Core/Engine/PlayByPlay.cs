@@ -74,7 +74,9 @@ internal sealed class PlayByPlay
         int h = homePeriod, a = awayPeriod;
         string name = period <= _rules.Periods ? (_rules.Periods == 2 ? $"The {(period == 1 ? "first" : "second")} half" : $"The {Ordinal(period)} quarter") : "Overtime";
         string who = h == a ? $"{name} is even, {h}-{a}" : h > a ? $"{name} goes to {homeAbbr}, {h}-{a}" : $"{name} goes to {awayAbbr}, {a}-{h}";
-        var top = _periodPoints.OrderByDescending(kv => kv.Value).FirstOrDefault();
+        // H459 (run 371): the man who led the way played for the side that won the period.
+        var won = h == a ? null : h > a ? _result.Home : _result.Away;
+        var top = _periodPoints.Where(kv => won == null || won.Lines.Any(l => l.Player == kv.Key)).OrderByDescending(kv => kv.Value).FirstOrDefault();
         Line(period, clock, top.Key == null ? $"{who}." : $"{who}. {top.Key.LastName} led the way with {top.Value} in the period.");
         _periodPoints.Clear();
     }

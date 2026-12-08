@@ -19,8 +19,11 @@ public sealed class Series
     public int GameNumber => HigherWins + LowerWins + 1;
 
     /// <summary>2-2-1-1-1 format; single games are at the higher seed; a best of three is 1-1-1 (games 1 and 3 at the higher seed).</summary>
-    public bool HigherHostsNext => WinsNeeded == 1 || (WinsNeeded == 2 ? GameNumber is 1 or 3 : GameNumber is 1 or 2 or 5 or 7);
+    public bool HigherHostsNext => HigherHosts(GameNumber);
+    public bool HigherHosts(int game) => WinsNeeded == 1 || (WinsNeeded == 2 ? game is 1 or 3 : game is 1 or 2 or 5 or 7);
     public string Score => $"{HigherWins}-{LowerWins}";
+    /// <summary>H477 (run 371): the series score with <paramref name="t"/>'s wins first (a lower seed down 0-1 read "1-0").</summary>
+    public string ScoreFor(Team t) => t == Lower ? $"{LowerWins}-{HigherWins}" : Score;
 }
 
 /// <summary>

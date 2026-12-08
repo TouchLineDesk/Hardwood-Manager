@@ -171,16 +171,31 @@ public static class GameFlow
     }
 
     /// <summary>How many times the lead changed hands.</summary>
-    public static int LeadChanges(GameResult r)
+    public static int LeadChanges(GameResult r, double upTo = double.MaxValue)
     {
         int changes = 0, leader = 0;
         foreach (var p in r.Flow)
         {
+            if (p.Elapsed > upTo) break;
             int now = Math.Sign(p.Home - p.Away);
             if (now != 0 && leader != 0 && now != leader) changes++;
             if (now != 0) leader = now;
         }
         return changes;
+    }
+
+    /// <summary>When the winner took the lead he never lost (H473, run 371).</summary>
+    public static double LedForGoodFrom(GameResult r)
+    {
+        int won = Math.Sign(r.Home.Points - r.Away.Points);
+        double at = 0; bool ahead = false;
+        foreach (var p in r.Flow)
+        {
+            bool now = Math.Sign(p.Home - p.Away) == won;
+            if (now && !ahead) at = p.Elapsed;
+            ahead = now;
+        }
+        return at;
     }
 
     private readonly record struct ScoreEvent(bool Home, int Points, FlowPoint Point);

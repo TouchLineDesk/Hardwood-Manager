@@ -65,7 +65,7 @@ public class Run70TeamCardTests
             Assert.Equal(0, page.SelectedTab);   // O1 (run 328): the Overview comes first; the roster is one tab along
             page.SelectedTab = 1; Settle();
             // Run 362: the roster opens on Danny's drawn table; run 70's cards are one pick away.
-            Assert.Equal("As drawn", page.RosterView);
+            Assert.Equal("Summary", page.RosterView);
             Assert.True(page.ShowRosterDrawn);
             page.RosterView = "Cards"; Settle();
             Assert.True(page.ShowRosterCards);

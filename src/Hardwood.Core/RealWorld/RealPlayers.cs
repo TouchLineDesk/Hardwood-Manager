@@ -40,6 +40,9 @@ public static class RealPlayers
     public static IReadOnlyList<RealRecordLine> LastSeason => _pack.Value.Last;
     public static IReadOnlyList<RealRecordLine> ThisSeason => _pack.Value.This;
     public static string Checked => _pack.Value.Checked;
+    /// <summary>H497 (run 371): the real players in their first NBA season in <see cref="RookieYear"/>, so 2026-27 has a Rookie of the Year.</summary>
+    public static IReadOnlySet<string> Rookies => _pack.Value.Rookies;
+    public const int RookieYear = 2026;
     public static string Source => _pack.Value.Source;
 
     /// <summary>A full roster; extra real players (two-way and end-of-bench) are left out, the weakest first.</summary>
@@ -293,6 +296,7 @@ public static class RealPlayers
             PrimaryPosition = pos, SecondaryPosition = t.SecondaryPosition,
             CurrentAbility = t.CurrentAbility, PotentialAbility = t.CurrentAbility + (int)Math.Round((t.PotentialAbility - t.CurrentAbility) * PotentialHeadroom),
             Attributes = t.Attributes, Hidden = t.Hidden, Tendencies = t.Tendencies,
+            RookieSeason = Rookies.Contains(r.Line.Name) ? RookieYear : null,
         };
         Shape(p, r);
         return p;
@@ -460,7 +464,7 @@ public static class RealPlayers
         return (bios, coaches, Str(root, "checked") ?? "", Str(root, "source") ?? "", Num(root, "salaryCap") ?? 0);
     }
 
-    private sealed record Pack(List<RealPlayerLine> Players, List<RealRecordLine> Last, List<RealRecordLine> This, string Checked, string Source);
+    private sealed record Pack(List<RealPlayerLine> Players, List<RealRecordLine> Last, List<RealRecordLine> This, string Checked, string Source, HashSet<string> Rookies);
 
     private static Pack Load()
     {
@@ -478,6 +482,7 @@ public static class RealPlayers
             e.TryGetProperty("notYet", out var ny) && ny.ValueKind == JsonValueKind.True)).ToList();
         List<RealRecordLine> Rec(string k) => root.GetProperty(k).GetProperty("records").EnumerateArray()
             .Select(e => new RealRecordLine(e.GetProperty("team").GetString()!, e.GetProperty("w").GetInt32(), e.GetProperty("l").GetInt32())).ToList();
-        return new Pack(players, Rec("lastSeason"), Rec("thisSeason"), root.GetProperty("checked").GetString() ?? "", root.GetProperty("source").GetString() ?? "");
+        return new Pack(players, Rec("lastSeason"), Rec("thisSeason"), root.GetProperty("checked").GetString() ?? "", root.GetProperty("source").GetString() ?? "",
+            root.GetProperty("rookies").GetProperty("names").EnumerateArray().Select(e => e.GetString()!).ToHashSet());
     }
 }

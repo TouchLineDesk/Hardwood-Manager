@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     private ViewModels.MainViewModel? _vm;
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        // H495 (run 371): a page opens at its top. The shell's scroll kept the last page's offset (the Inbox scrolls to its message).
+        if (e.PropertyName == nameof(ViewModels.MainViewModel.CurrentPage)) PageScroll.Offset = default;
         if (e.PropertyName is nameof(ViewModels.MainViewModel.InLiveGame) or nameof(ViewModels.MainViewModel.MatchDay)) FitLive();
     }
 

@@ -18,7 +18,7 @@ public class AssistantTests
         // Run 307 (T4): while Home's first-week strip shows, it owns Rotation, Tactics and Staff & Training.
         Assert.True(FirstWeek.Shows(s, progress));
         Assert.DoesNotContain(advice.Tasks, t => t.Key is "visit-Rotation" or "visit-Tactics" or "visit-Staff & Training" || t.Key.StartsWith("preseason-"));
-        Assert.Contains(advice.Tasks, t => t.Key == "visit-Roster");
+        Assert.Contains(advice.Tasks, t => t.Key == "visit-Squad");
         FirstWeek.Marks(s, progress).Add(FirstWeek.Hidden);
         advice = Assistant.Advise(s, "Home", GuideLevel.Auto, progress);
         Assert.Contains(advice.Tasks, t => t.Key == "visit-Rotation" && t.Page == "Rotation");

@@ -247,7 +247,7 @@ public static class HalftimeDesk
             ? "Nothing separates them on the numbers. It's coming down to a couple of possessions."
             : $"{d.Label}: {favoured.Team.Abbreviation} {(favoured == h ? d.Home : d.Away)} against {(favoured == h ? d.Away : d.Home)}. "
               + $"That's worth about {Math.Abs(d.Worth):0} points{(leader == null ? "" : leader == favoured ? ", and it's the difference" : " and they still trail")}.";
-        beats.Add(new("BY THE NUMBERS", "The stat that decided it", rows, new StudioLine(Numbers, why)));
+        beats.Add(new("BY THE NUMBERS", "The stat of the half", rows, new StudioLine(Numbers, why)));
 
         // 3. Each bench's adjustment: the trailing side fixes the deciding stat, the leading side keeps at it.
         // K29: the screen shows both benches side by side (away, home): where they stand, what they run, and the numbers
@@ -271,7 +271,7 @@ public static class HalftimeDesk
             bool behind = trailer != null ? b == trailer : b == a;
             string plan = behind ? Fix(d.Key) : Keep(d.Key);
             var t = b.Team.Tactic;
-            string switchTo = read?.Invoke(b.Team) is { } c && t != null && (c.system != t.System || c.scheme != t.Scheme)
+            string switchTo = (behind || leader == null) && read?.Invoke(b.Team) is { } c && t != null && (c.system != t.System || c.scheme != t.Scheme)
                 ? $" The counter is there: switch to {Systems.Name(c.system).ToLower()} and {Systems.Name(c.scheme).ToLower()}." : "";
             lines.Add(new StudioLine(Big, $"{b.Team.FullName}: {plan}.{switchTo}"));
         }
@@ -437,7 +437,12 @@ public static class PostgameDesk
         {
             var runs = GameFlow.Runs(r);
             var best = runs.OrderByDescending(x => x.For - x.Against).ThenBy(x => x.StartElapsed).FirstOrDefault();
-            int changes = GameFlow.LeadChanges(r);
+            // H473 (run 371): the turning point is the winner's: his biggest run from where he took the lead for good (else his
+            // biggest of all), with the lead changes up to it. It was anyone's biggest run, at any time.
+            var theirs = runs.Where(x => (x.Home ? h : a) == win).OrderByDescending(x => x.For - x.Against).ThenByDescending(x => x.StartElapsed).ToList();
+            double goodAt = GameFlow.LedForGoodFrom(r);
+            best = theirs.FirstOrDefault(x => x.EndElapsed >= goodAt) ?? theirs.FirstOrDefault();
+            int changes = GameFlow.LeadChanges(r), before = best == null ? 0 : GameFlow.LeadChanges(r, best.StartElapsed);
             var rows = new List<DeskRow>
             {
                 score,
@@ -445,12 +450,11 @@ public static class PostgameDesk
                 new("Lead changes", changes.ToString(), ""),
             };
             rows.Add(new("Times tied", GameFlow.TimesTied(r).ToString(), ""));
-            if (best != null) rows.Add(new("Biggest run", best.Home ? "" : best.Score, best.Home ? best.Score : "", best.Home ? 1 : -1, true));
+            if (best != null) rows.Add(new("The run", best.Home ? "" : best.Score, best.Home ? best.Score : "", best.Home ? 1 : -1, true));
             HalftimeDesk.Fill(rows, HalftimeDesk.Filler(r));
             string turn = best == null
                 ? (changes >= 8 ? $"No real run either way, and {changes} lead changes. A street fight." : "Nobody went on a run. It was a grind, basket for basket.")
-                : $"The game turned on {GameFlow.Describe(r, best)}." + ((best.Home ? h : a) == win ? "" : " They still couldn't finish it.")
-                  + (changes >= 8 ? $" {changes} lead changes before that." : "");
+                : $"The game turned on {GameFlow.Describe(r, best)}." + (before >= 8 ? $" {before} lead changes before that." : "");
             beats.Add(new("TURNING POINT", "Where it swung", rows, new StudioLine(Big, turn)));
         }
 
@@ -515,7 +519,7 @@ public sealed partial class GameSession
             // A neutral-site game is "vs" even when you're the listed home side.
             string Where(MyGame g) => g.Neutral ? "vs" : g.Home ? "home to" : "at";
             line = result
-                + (next == null ? (counts ? " That's the last game on the schedule for now." : "")
+                + (next == null ? KnockoutNext(r) is { } ko ? $" {ko.Line}" : (counts ? " That's the last game on the schedule for now." : "")
                    : $" Next up: {(next.Neutral ? $"{next.Opponent.FullName} on a neutral floor" : next.Home ? $"{next.Opponent.FullName} at home" : $"at {next.Opponent.FullName}")}, {next.Date:ddd MMM d}.");
             if (next != null)
             {

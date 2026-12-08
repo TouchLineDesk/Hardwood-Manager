@@ -200,6 +200,7 @@ public sealed partial class GameSession
         double hs = QuickSim.Strength(home, date), as_ = QuickSim.Strength(away, date);
         bool college = InCollege;
         var (margin, sd) = StudioShow.Line(college, hs - as_);
+        if (neutralFloor) margin -= college ? 2.5 : StudioShow.ProHomeEdge;   // H475 (run 371): no home edge on a neutral floor, as the Pre-game page
         double homeChance = StudioShow.Chance(margin, sd);
 
         var panel = new List<StudioAnalyst> { StudioShow.BigMan, StudioShow.Numbers, StudioShow.Guard };

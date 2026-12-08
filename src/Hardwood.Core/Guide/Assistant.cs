@@ -289,7 +289,7 @@ public static class Assistant
 
         // Staff part 2: contracts you have to extend yourself, raised from February so there's time.
         if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && today.Month is >= 2 and <= 6 && s.StaffExpiring is { Count: > 0 } ending)
-            yield return new($"staffdeal-{today.Year}-{ending.Count}", 26, $"{ending.Count} staff contract{(ending.Count == 1 ? "" : "s")} end this summer",
+            yield return new($"staffdeal-{today.Year}-{ending.Count}", 26, $"{ending.Count} staff contract{(ending.Count == 1 ? " ends" : "s end")} this summer",
                 $"{string.Join(", ", ending.Select(x => x.Name))}. Extend on the Staff & Training page or they leave when the season ends.", "Staff & Training");
 
         // ---- the press room and the locker room (people part 2)
@@ -324,10 +324,17 @@ public static class Assistant
             foreach (var (pg, why) in FirstSteps)
                 if (!progress.PagesSeen.Contains(pg) && !(s.InCollege && pg is "Transactions" or "Offseason") // hidden for a college coach (C2)
                     && !(firstWeek && pg is "Rotation" or "Tactics" or "Staff & Training"))
-                    yield return new($"visit-{pg}", order++, $"Look at {pg}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw
+                    yield return new($"visit-{pg}", order++, $"Look at {MenuName(pg, s.InCollege)}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw
                         : pg == "Transactions" && !TradesOpen(s) ? NoTradesFirstStep : why, pg);
         }
     }
+
+    /// <summary>H445 (run 371): the sidebar's name for a page. Roster and Rotation are Squad's tabs (run 344), and a college coach's
+    /// Board is his Program page (run 345).</summary>
+    public static string MenuName(string page, bool college) => page switch
+    {
+        "Roster" => "Squad", "Rotation" => "Squad › Rotation", "Board" when college => "Program", _ => page,
+    };
 
     /// <summary>"an assistant coach", "a physio" (K10: "Hire a assistant coach").</summary>
     public static string Article(string noun) => (noun.Length > 0 && "aeiou".Contains(noun[0]) ? "an " : "a ") + noun;
@@ -335,18 +342,17 @@ public static class Assistant
     /// <summary>CS4 (run 129): the first steps a college coach reads where the pros' wording (the owner, the club's money) is wrong.</summary>
     private static readonly Dictionary<string, string> CollegeFirstSteps = new()
     {
-        ["Roster"] = "Who we have: ability, potential (as your scouts see it), class year and health. Nobody is paid.",
+        ["Squad"] = "Who we have: ability, potential (as your scouts see it), class year, health and morale. Nobody is paid.",
         ["Board"] = "What the athletic director expects this season, how confident the AD is in you, and the program's prestige.",
         ["Staff & Training"] = "Your assistants, physio and scouts, and the training plan.",
     };
 
     private static readonly (string Page, string Why)[] FirstSteps =
     {
-        ("Roster", "Who we have: ability, potential (as your scouts see it), contracts and health."),
+        ("Squad", "Who we have: ability, potential (as your scouts see it), contracts, health, morale and chemistry."),
         ("Rotation", "Who starts and how many minutes each player gets."),
         ("Tactics", "How we play: the offensive system, the defence, pace, and each player's role."),
         ("Board", "What the owner expects this season, how confident they are in you, and the club's money."),
-        ("Squad", "Morale and chemistry: who's happy, who isn't, and why."),
         ("Staff & Training", "Your coaches, physio and scouts, and the training plan."),
         ("Transactions", NoTradesFirstStep),
         ("Schedule & Results", "The fixture list and every result, with box scores."),

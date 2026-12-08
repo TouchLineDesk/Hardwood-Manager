@@ -104,7 +104,10 @@ public sealed partial class BoxScoreViewModel
     internal static BroadcastLook HouseLook { get; } = new(new BroadcastPackage(BroadcastKind.National, StudioShow.NetworkName, StudioShow.Network, "#0D1B3D", "#E2C172", false,
         "", "#E2C172", "#0A1430", "#E2C172", "#0D1B3D", "#E2C172", "#0D1B3D", StudioShow.Network));
     /// <summary>The banner's slot line: the competition (college's own season reads "College basketball") and FINAL.</summary>
-    public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()} · FINAL";
+    public string SlotLine => $"{(_myGame == null ? CompetitionGuess() : Shell.Session is { } s && s.InCollege && _myGame.Competition == s.MyConference?.Name ? "College basketball" : _myGame.Competition).ToUpperInvariant()}{(Knockout ? "" : " · FINAL")}";
+    /// <summary>H442 (run 371): over a knockout game "FINAL" read as the round (it stays beside the score).</summary>
+    private bool Knockout => _myGame is { } g && Shell.Session is { } s
+        && (s.InCollege ? s.KnockoutNext(Result) != null : g.Group != ScheduleFilter.Regular && g.Stage != Hardwood.Core.World.CompetitionSeason.RegularSeason);
     /// <summary>Run 357: the competition's mark (your club's games, and your nation's).</summary>
     public CompetitionBrand? Brand { get; set; }
     public string StageLine { get; private set; } = "";
@@ -169,6 +172,8 @@ public sealed partial class BoxScoreViewModel
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
                 bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
                 StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                if (n == 1 && same.Count == 1 && s.InNabl && s.PlayoffSeries.Any(x => x.WinsNeeded > 1 && x.Games.Contains(Result))) StageLine += " · game 1";   // H442
+                if (IsLatestMine && s.KnockoutNext(Result) is { Short: "Champions" } title) StageLine = $"{title.Detail.ToUpperInvariant()} · {StageLine}";   // H458 (run 371)
                 if (s.HolidayOf(_myGame) is { } day) StageLine = $"{day.Name} · {StageLine}";   // run 358: the colours come with the word
             }
         }
@@ -265,7 +270,9 @@ public sealed partial class BoxScoreViewModel
     {
         // STANDINGS: your place now (this was your latest game, so it's the place after it).
         var rec = s.MyRecord;
-        if (s.InCollege && s.MyConference is { } cconf)
+        if (s.KnockoutNext(Result) is { Short: "Champions" } won)
+            AfterTiles.Add(new("TITLE", "Champions", Gold, won.Detail, EdgeGreen, "What this game won you"));
+        else if (s.InCollege && s.MyConference is { } cconf)
         {
             var cr = s.MyStandings.Has(s.HumanTeam) ? s.MyStandings[s.HumanTeam] : null;
             bool confPlay = cr != null && cr.Games > 0;
@@ -286,7 +293,8 @@ public sealed partial class BoxScoreViewModel
             var prev = s.Job.History.LastOrDefault(h => Result.Date == null || h.Date < Result.Date);
             int delta = prev == null ? 0 : (int)Math.Round(conf - prev.Confidence);
             var e = s.Job.Current;
-            string pace = e != null && rec.Games >= 5 && !s.InCollege
+            string pace = e != null && !s.InCollege && rec.Games > 0 && rec.Games >= s.ContextOf(s.HumanTeam).SeasonGames ? $"Finished with {rec.Wins} wins (target {e.TargetWins})"   // H446 (run 371)
+                : e != null && rec.Games >= 5 && !s.InCollege
                 ? $"On pace for {(double)rec.Wins / rec.Games * s.ContextOf(s.HumanTeam).SeasonGames:0} wins (target {e.TargetWins})"
                 : s.InCollege ? $"Your {s.BossTitle}'s confidence" : e != null ? $"Target {e.TargetWins} wins" : "The owner's confidence";
             AfterTiles.Add(new(s.InCollege ? "AD APPROVAL" : "BOARD APPROVAL", $"{conf:0}" + (delta > 0 ? $"  ▲{delta}" : delta < 0 ? $"  ▼{-delta}" : ""),
@@ -311,6 +319,7 @@ public sealed partial class BoxScoreViewModel
                 $"{next.Date:MMM d} · {s.BroadcastFor(next).Code}" + (restText.Length > 0 ? $" · {restText}" : ""), rest == 0 ? EdgeRed : EdgeGrey,
                 $"{next.Competition} · {next.Stage}"));
         }
+        else if (s.KnockoutNext(Result) is { } ko) AfterTiles.Add(new("NEXT", ko.Short, Grey, ko.Detail, EdgeGrey, "What comes after this game"));   // H478 (run 371)
         else AfterTiles.Add(new("NEXT", "No game drawn", Grey, "Nothing on the schedule yet", EdgeGrey, "Your next game"));
     }
 
@@ -360,8 +369,8 @@ public sealed partial class BoxScoreViewModel
     }
 
     /// <summary>
-    /// WHAT DECIDED IT: the three biggest edges in points, told from your side (the winner's when it isn't your game): the
-    /// threes, the free-throw line, the turnovers, the offensive glass, the rim, the bench and the biggest run.
+    /// WHAT DECIDED IT: the winner's two biggest edges in points, then the loser's biggest (H433, run 371: the three biggest of
+    /// either side explained a loss with three reasons you won), told from your side: the shooting, the threes, the free-throw line, the turnovers, the offensive glass, the rim, the bench and the biggest run.
     /// </summary>
     private void BuildStory()
     {
@@ -371,6 +380,8 @@ public sealed partial class BoxScoreViewModel
         string ua = u.Team.Abbreviation;
         var c = new List<(double pts, string text)>
         {
+            (u.FGA == 0 || t.FGA == 0 ? 0 : ((double)u.FGM / u.FGA - (double)t.FGM / t.FGA) * (u.FGA + t.FGA) / 2.0 * 2 * 0.6,
+                $"Shooting {100.0 * u.FGM / Math.Max(1, u.FGA):0}% to {100.0 * t.FGM / Math.Max(1, t.FGA):0}% from the field."),
             ((u.ThreePM - t.ThreePM) * 3, $"Threes {u.ThreePM}-{t.ThreePM}: {Signed((u.ThreePM - t.ThreePM) * 3)} points from deep."),
             (u.FTM - t.FTM, $"Free throws {u.FTM}-{u.FTA} against {t.FTM}-{t.FTA}: {Signed(u.FTM - t.FTM)} at the line."),
             ((t.Turnovers - u.Turnovers) * 1.1, $"Turnovers {u.Turnovers}-{t.Turnovers}: {Math.Abs(t.Turnovers - u.Turnovers)} {(t.Turnovers >= u.Turnovers ? "extra" : "fewer")} trips for {ua}."),
@@ -384,7 +395,10 @@ public sealed partial class BoxScoreViewModel
             bool ours = run.Home == (u == Result.Home);
             c.Add((ours ? run.For - run.Against : -(run.For - run.Against), GameFlow.Describe(Result, run) + "."));
         }
-        foreach (var (pts, text) in c.Where(x => Math.Abs(x.pts) >= 2).OrderByDescending(x => Math.Abs(x.pts)).Take(3))
+        int side = u == Result.Winner ? 1 : -1;
+        var big = c.Where(x => Math.Abs(x.pts) >= 2).OrderByDescending(x => Math.Abs(x.pts)).ToList();
+        var won = big.Where(x => Math.Sign(x.pts) == side).ToList(); var kept = big.Where(x => Math.Sign(x.pts) != side).Take(1).ToList();
+        foreach (var (pts, text) in won.Take(3 - kept.Count).Concat(kept))
             Story.Add(new(pts > 0 ? "+" : "−", text, "", pts > 0 ? Green : Red));
     }
 
@@ -411,7 +425,8 @@ public sealed partial class BoxScoreViewModel
         Add("Rebounds", (u.OReb + u.DReb).ToString(), (t.OReb + t.DReb).ToString(), u.OReb + u.DReb, t.OReb + t.DReb);
         Add("Assists", u.Assists.ToString(), t.Assists.ToString(), u.Assists, t.Assists);
         Add("Turnovers", u.Turnovers.ToString(), t.Turnovers.ToString(), u.Turnovers, t.Turnovers, lowerIsBetter: true);
-        Add("Points at the rim", Rim(u).ToString(), Rim(t).ToString(), Rim(u), Rim(t));
+        // H439 (run 371): a game read back from a save keeps no shot zones.
+        if (Rim(u) + Rim(t) > 0) Add("Points at the rim", Rim(u).ToString(), Rim(t).ToString(), Rim(u), Rim(t));
         Add("Bench points", Bench(u).ToString(), Bench(t).ToString(), Bench(u), Bench(t));
     }
 

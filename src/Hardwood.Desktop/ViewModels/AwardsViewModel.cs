@@ -152,6 +152,15 @@ public sealed partial class AwardsViewModel : PageViewModel
 
     partial void OnSeasonChanged(string? value) => Show();
 
+    private string? _newest;
+    /// <summary>H515 (run 371): the season you picked stays picked, until newer awards are voted.</summary>
+    private string? Keep(string? current)
+    {
+        var newest = Seasons.FirstOrDefault();
+        bool news = newest != _newest; _newest = newest;
+        return !news && Seasons.Contains(current ?? "") ? current : newest;
+    }
+
     public override void Refresh()
     {
         var current = Season;
@@ -160,7 +169,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         if (IsCollege)
         {
             foreach (var a in Session.World.College!.Awards.OrderByDescending(a => a.Year)) Seasons.Add(Hardwood.Core.College.CollegeAwards.SeasonText(a.Year));
-            Season = Seasons.Contains(current ?? "") ? current : Seasons.FirstOrDefault();
+            Season = Keep(current);
             Hall.Clear(); HallNote = "";
             BuildHall();
             Show();
@@ -168,7 +177,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         }
         foreach (var h in Session.League.History.OrderByDescending(h => h.Season)) Seasons.Add($"{h.Season}-{(h.Season + 1) % 100:00}");
         if (Session.Midseason != null && Session.Phase != SessionPhase.Offseason) Seasons.Insert(0, $"{Session.League.Season}-{(Session.League.Season + 1) % 100:00} (in progress)");
-        Season = Seasons.Contains(current ?? "") ? current : Seasons.FirstOrDefault();
+        Season = Keep(current);
         FillHall();
         BuildHall();
         Show();
@@ -180,7 +189,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         Winners.Clear(); Ladders.Clear(); AllLeagueTeams.Clear(); AllStarTeams.Clear(); AllStarLine = ""; EmptyNote = ""; ExtraCards.Clear();
         if (IsCollege) { try { ShowCollege(); } finally { BuildCards(); } return; }
         var s = Session;
-        var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).ToDictionary(p => p.Id);
+        var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id);   // H503 (run 371): and the leagues below and abroad
         string Name(int? id) => id is { } i && all.TryGetValue(i, out var p) ? p.Name : "-";
         Team? ClubOf(int? id) => id is { } i && s.Stats.TryGetValue(i, out var st) ? s.FindTeam(st.TeamId)
             : id is { } j && all.TryGetValue(j, out var p) && p.TeamId is { } t ? s.FindTeam(t) : null;

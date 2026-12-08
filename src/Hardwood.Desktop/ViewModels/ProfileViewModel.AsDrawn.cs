@@ -155,10 +155,10 @@ public sealed partial class ProfileViewModel
 
     private string HowItGrows(CoachAttr a)
     {
-        var s = Session; var rec = s.MyRecord; bool live = s.Employed && s.Phase != SessionPhase.Offseason;
+        var s = Session; var (won, lost) = s.OwnSeasonRecord(); bool live = s.Employed && s.Phase != SessionPhase.Offseason;
         return a switch
         {
-            CoachAttr.Tactics => $"A season of {GameSession.GrowthGames}+ games at .600 or better." + (live && rec.Games > 0 ? $" You are {rec.Wins}-{rec.Losses} ({Drawn.Pct(rec.Wins, rec.Losses)})." : ""),
+            CoachAttr.Tactics => $"A season of {GameSession.GrowthGames}+ games at .600 or better." + (live && won + lost > 0 ? $" You are {won}-{lost} ({Drawn.Pct(won, lost)})." : ""),
             CoachAttr.Motivation => $"Press conferences and locker-room moments you front yourself: {GameSession.GrowthAnswers} or more in a season." + (live ? $" You've fronted {s.Coach.SeasonAnswers}." : ""),
             CoachAttr.ManManagement => $"One-on-one talks with your players: {GameSession.GrowthTalks} or more in a season." + (live ? $" You've held {s.Coach.SeasonTalks}." : ""),
             CoachAttr.Development => $"Planning training yourself with {GameSession.GrowthYoung} or more players aged {GameSession.GrowthYoungAge} or under, instead of leaving it to your staff.",
@@ -179,11 +179,11 @@ public sealed partial class ProfileViewModel
             return;
         }
         GrowthTitle = $"GROWTH THIS SEASON · UP TO {(GameSession.GrowthPoints == 2 ? "TWO" : GameSession.GrowthPoints)} POINTS AT THE END";
-        var rec = s.MyRecord; int young = s.HumanTeam.Roster.Count(p => p.Age(s.Today) <= GameSession.GrowthYoungAge);
+        var (won, lost) = s.OwnSeasonRecord(); int young = s.HumanTeam.Roster.Count(p => p.Age(s.Today) <= GameSession.GrowthYoungAge);
         var lines = s.GrowthSoFar();
         Growth = lines.OrderByDescending(g => g.Met).Select(g => new GrowthRow($"{Coach.Label(g.Attr)}: {(c[g.Attr] >= Coach.MaxAttr ? "already 20" : g.Met ? "on track" : "not yet")}", g.Attr switch
         {
-            CoachAttr.Tactics => $"{Drawn.Plural(rec.Games, "game")} at {Drawn.Pct(rec.Wins, rec.Losses)}. Needs {GameSession.GrowthGames}+ at .600.",
+            CoachAttr.Tactics => won + lost == 0 ? $"No games of yours yet. Needs {GameSession.GrowthGames}+ at .600." : $"{Drawn.Plural(won + lost, "game")} at {Drawn.Pct(won, lost)}. Needs {GameSession.GrowthGames}+ at .600.",
             CoachAttr.Motivation => $"{c.SeasonAnswers} of {GameSession.GrowthAnswers} press conferences and locker-room moments fronted.",
             CoachAttr.ManManagement => $"{c.SeasonTalks} of {GameSession.GrowthTalks} one-on-one talks held.",
             _ => s.Delegated.Training ? "Your staff plan the training. Take it over to put this in play." : $"You plan training for {Drawn.Plural(young, "young player")} yourself. Needs {GameSession.GrowthYoung}.",
@@ -208,6 +208,9 @@ public sealed partial class ProfileViewModel
             var rec = s.MyRecord; bool mid = s.Job.HiredSeason == s.League.Season;
             int w = Math.Max(0, rec.Wins - (mid ? s.Job.HiredWins ?? 0 : 0)), l = Math.Max(0, rec.Losses - (mid ? s.Job.HiredLosses ?? 0 : 0));
             string result = s.Phase == SessionPhase.Offseason ? "season over" : "in progress";
+            // H499 (run 371): the record is the home league's, so a club in Europe shows that record too.
+            foreach (var g in s.MyGames().Where(g => s.Abroad && g.Played && g.Competition != s.HumanLeagueName && !(mid && g.Date <= s.Job.HiredOn)).GroupBy(g => g.Competition))
+                result += $" · {g.Key} {g.Count(x => x.Won)}-{g.Count(x => !x.Won)}";
             if (s.InCollege && cw != null && rec.Games > 0)
                 result = cw.Season.Selected ? (cw.MadnessReached(s.HumanTeam.Id) is >= 0 and var m ? Reach(m) : "No NCAA bid") : cw.ProjectNow().Seeds.GetValueOrDefault(s.HumanTeam.Id) is > 0 and var seed ? $"Projected {seed} seed" : "Not in the projected field";
             Add(s.League.Season, s.HumanTeam.Id, "", w, l, rec.Games > 0 && s.MyRank > 0 ? Drawn.Ord(s.MyRank) : "–", result, c.Reputation.ToString("0"), now: s.Phase != SessionPhase.Offseason, order: 1);
@@ -243,7 +246,7 @@ public sealed partial class ProfileViewModel
         Facts = new()
         {
             new("SEASONS", seasons.ToString(), Drawn.Ink, "Counting this one."),
-            new(whole ? "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
+            new(whole ? s.Abroad ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
                     : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),
             new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, finals and Coach of the Year awards."),

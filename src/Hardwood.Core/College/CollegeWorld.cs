@@ -1377,6 +1377,21 @@ public sealed partial class CollegeWorld
         }
     }
 
+    /// <summary>H479 (run 371): the stage as one program lives it. In March the world's next game can be the NIT's while you wait
+    /// for the Round of 32: your own next round, how far you went, or March Madness when you're in neither.</summary>
+    public string StageTextFor(int teamId)
+    {
+        string world = StageText;
+        if (Season.ChampionId != null || !world.StartsWith(Madness, StringComparison.Ordinal) && world != Nit) return world;
+        var mine = GamesOf(teamId).LastOrDefault(g => g.Event is Madness or Nit);
+        if (mine == null) return MadnessReached(teamId) == 1 ? $"{Madness}: {RoundName(1)}" : Madness;   // in the field, waiting for the First Four
+        bool nit = mine.Event == Nit;
+        if (!mine.Played) return nit ? Nit : $"{Madness}: {RoundName(mine.Round)}";
+        if (mine.WinnerId != teamId) return nit ? $"{Nit} · out" : $"{Madness}: out, {RoundName(mine.Round)}";
+        if (nit) return Season.EventWinners.TryGetValue(Nit, out int w) && w == teamId ? $"{Nit} champions" : Nit;
+        return $"{Madness}: {RoundName(mine.Round + 1)}";
+    }
+
     public static string RoundName(int round) => round switch
     {
         0 => "First Four", 1 => "Round of 64", 2 => "Round of 32", 3 => "Sweet 16", 4 => "Elite Eight", 5 => "Final Four", _ => "Championship",

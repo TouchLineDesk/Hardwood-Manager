@@ -130,8 +130,10 @@ public class Run362TeamPageTests
                 // The rafters hold a banner only for a title or a final the records keep.
                 int titles = s.League.History.Count(h => h.ChampionTeamId == t.Id)
                     + s.World.Competitions.Sum(c => c.History.Count(h => h.ChampionId == t.Id))
-                    + (s.IsCollegeProgram(t) && s.World.College is { } cw ? cw.PastOf(t).TitleYears.Count : 0);
-                Assert.Equal(titles, page.Banners2.Count(b => b.Won));
+                    + (s.IsCollegeProgram(t) && s.World.College is { } cw ? cw.PastOf(t).Titles : 0);
+                // Run 371 (H391, H502): the titles from before the career hang too, the older ones as one "+N" banner.
+                int before = page.Book.FirstOrDefault(b => b.Key == "Championships before it") is { } old ? int.Parse(old.Value) : 0;
+                Assert.Equal(titles + before, page.Banners2.Where(b => b.Won).Sum(b => b.Year[0] == '+' ? int.Parse(b.Year[1..]) : 1));
                 Assert.All(page.Banners2, b => Assert.False(string.IsNullOrWhiteSpace(b.Label)));
                 Assert.Contains(page.Book, b => b.Key is "Record" or "Record (this season)");
                 Assert.Contains(page.Book, b => b.Key.StartsWith("Retired"));
