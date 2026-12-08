@@ -86,8 +86,8 @@ public class Run279TacticsGuideTests
         var team = s.HumanTeam;
         string line = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), false);
         CoachAi.AssistantSetup(team);
-        Assert.Contains($"run {Systems.Name(team.Tactic.System).ToLower()}", line);
-        Assert.Contains($"play {Systems.Name(team.Tactic.Scheme).ToLower()}", line);
+        Assert.Contains($"suits {Systems.Name(team.Tactic.System).ToLower()}", line);
+        Assert.Contains($"and {Systems.Name(team.Tactic.Scheme).ToLower()}", line);
         Assert.DoesNotContain("weakness", line);   // only a strength is given as the reason
     }
 }

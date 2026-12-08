@@ -77,8 +77,9 @@ public class Run374BugBatchTests
         Assert.Equal(90, TacticProjection.SystemDefault(us.Tactic, Paces.College).Pace);
         Assert.Equal(91, TacticSetups.Suggest(us, league.Teams[1], null, false, Paces.Elsewhere).Single(x => x.Key == "threes").Pace);
         us.Tactic.Presets.Add(new TacticPreset { Pace = 91 });
-        Paces.Shift(us.Tactic, 13);
-        Assert.Equal((99, 97, 104), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace));
+        us.Tactic.Presets.Add(new TacticPreset());   // an old 99: nobody's step in an 86 league
+        Paces.Move(us.Tactic, Paces.Elsewhere, Paces.Nba);
+        Assert.Equal((99, 97, 104, 99), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace, us.Tactic.Presets[1].Pace));
     }
 
     /// <summary>H427: a coach hired by a club that has just gone down gets its bounce-back goal.</summary>

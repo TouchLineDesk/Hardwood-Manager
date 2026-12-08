@@ -382,12 +382,13 @@ public sealed partial class TacticsViewModel
                 Controls.StarRow.TierColor(RolesFit / 20), RolesTip, RolesFitText == "—" ? -1 : RolesFit / 20),
         };
         var p = _proj; var next = NextGame;
-        if (p != null && _netYard is { } yard && !TacticProjection.ClearNet(p, yard)) p = yard;
+        bool same = p != null && _netYard is { } yard && !ReferenceEquals(p, yard) && !TacticProjection.ClearNet(p, yard);
+        if (same) p = _netYard;
         bool known = p != null && Math.Abs(p.Net) > 2 * p.NetSe;
         list.Add(p == null
             ? new TacticTile("PROJECTED NET", Projecting ? "…" : "—", Projecting ? "Projecting…" : ProjectionNote, white, "Points per 100 possessions you're projected to score, less those you allow, against the next opponent.")
             : new TacticTile("PROJECTED NET", known ? Signed(p.Net, "0") : "Even", $"scores {p.ScoredPer100:0}, allows {p.AllowedPer100:0} (±{2 * p.NetSe:0})", known && p.Net > 0 ? Controls.StatChip.Good : known ? Controls.StatChip.Bad : white,
-                $"The engine played this plan {TacticProjection.Games} times against {next?.Opponent.FullName} (half at home): you scored {p.ScoredPer100:0.0} and allowed {p.AllowedPer100:0.0} per 100 possessions, give or take {2 * p.NetSe:0}. The number moves only for a plan that is clearly better or worse."));
+                $"{(same ? "Not clearly better or worse than the first plan tried for this game: the engine played that one" : "The engine played this plan")} {TacticProjection.Games} times against {next?.Opponent.FullName} (half at home): you scored {p.ScoredPer100:0.0} and allowed {p.AllowedPer100:0.0} per 100 possessions, give or take {2 * p.NetSe:0}. The number moves only for a plan that is clearly better or worse."));
         if (next == null) list.Add(new TacticTile("NEXT GAME", "—", "No game ahead", white, "No game on your schedule yet."));
         else
         {

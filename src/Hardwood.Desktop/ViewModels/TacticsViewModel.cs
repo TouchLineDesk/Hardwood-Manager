@@ -747,6 +747,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void AssistantSetup()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var presets = Tac.Presets; var late = Tac.LateGamePreset;
         string before = PlanKey(true);
@@ -763,6 +764,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void UseSuggestion()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var next = NextGame;
         // H2 (the run 62 finder, start of the playoffs): with no game scheduled yet, say so instead of nothing.
@@ -783,6 +785,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void SavePreset()
     {
+        if (!Working) return;
         var name = NewPresetName.Trim();
         if (name.Length == 0) { Status = "Name the preset first."; return; }
         Tac.Presets.RemoveAll(p => p.Name == name);
@@ -796,6 +799,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void LoadPreset()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
         if (pr == null) { Status = "Pick a preset to load."; return; }
@@ -808,6 +812,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void DeletePreset()
     {
+        if (!Working) return;
         if (SelectedPreset == null) return;
         Tac.Presets.RemoveAll(p => p.Name == SelectedPreset);
         if (Tac.LateGamePreset == SelectedPreset) Tac.LateGamePreset = null;
@@ -819,6 +824,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void ResetOffenceSliders()
     {
+        if (!Working) return;
         var d = new Tactic();
         Tac.Pace = PaceNormal; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.StarUsage = d.StarUsage;
         Session.SaveNow();
@@ -828,6 +834,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void ResetSliders()
     {
+        if (!Working) return;
         var d = new Tactic();
         Tac.Pace = PaceNormal; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.DefensiveAggression = d.DefensiveAggression; Tac.StarUsage = d.StarUsage;
         Session.SaveNow();

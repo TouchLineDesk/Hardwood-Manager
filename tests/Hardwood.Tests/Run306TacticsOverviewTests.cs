@@ -103,7 +103,7 @@ public class Run306TacticsOverviewTests
                 t.SelectedSystem = motion; Settle();
                 Assert.Equal(OffensiveSystem.Motion, tac.System);
                 Assert.Equal("Motion", t.OffenceName);
-                t.Pace = 108; Settle();
+                t.Pace = t.PaceNormal + 5; Settle();
                 Assert.Equal("Fast", t.OffenceWords[0].Value);
                 Assert.Equal(t.PaceTip, t.OffenceWords[0].Tip);
                 t.ThreeEmphasis = 90; Settle();
@@ -124,7 +124,7 @@ public class Run306TacticsOverviewTests
                 // The review: the Offence editor's reset leaves Pressure (the Defence editor's slider) alone.
                 t.ResetOffenceSlidersCommand.Execute(null); Settle();
                 Assert.Equal(90, tac.DefensiveAggression);
-                Assert.Equal(new Tactic().Pace, tac.Pace);
+                Assert.Equal(t.PaceNormal, tac.Pace);
                 Assert.Equal("Gamble", t.DefenceWords[0].Value);
                 Assert.Equal($"{tac.Pace:0}", t.PaceValue);
 

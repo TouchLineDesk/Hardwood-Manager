@@ -219,7 +219,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>True when this page is one of <see cref="ClosedOutOfWork"/> and you have no club.</summary>
     public bool IsClosed(string name) => Session is { Employed: false } && ClosedOutOfWork.Contains(name)
-        && !(NationActive && FollowSwitch.Contains(name));   // H389 (run 374): your nation's pages stay open
+        && !(NationActive && FollowSwitch.Contains(name) && !ReferenceEquals(ActiveTeam, Session.HumanTeam));   // H389 (run 374): your nation's pages stay open
 
     [RelayCommand]
     public void Navigate(string name)

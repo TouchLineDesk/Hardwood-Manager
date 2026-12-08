@@ -1310,11 +1310,12 @@ public sealed partial class GameSession
         Job.LastSeasonPct = null;
         Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops(),
             // H427 (run 374): the club went down this summer, and you're hired before its season starts.
-            tier2Playoff: UsaPyramid.PlaysPromotion(World, League), justDown: Phase != SessionPhase.RegularSeason && forSeason >= League.Season && JustWentDown(team));
+            tier2Playoff: UsaPyramid.PlaysPromotion(World, League), justDown: (Phase is SessionPhase.Preseason or SessionPhase.Offseason) && JustWentDown(team));
         if (Abroad) EnsureStaff(team);
         if (InCollege) Delegated.Recruiting = true; // your assistant recruits until you take it over, as in a new college career
         SyncManagedIds();
         CoachAi.AssistantSetup(team, InCollege);
+        SettlePace();
         team.DepthChart = null;
         Promises.Clear();
         MoodHistory.Clear();
@@ -2112,11 +2113,13 @@ public sealed partial class GameSession
         World.College?.Programs.Contains(team) == true ? Paces.College
         : League.Teams.Contains(team) || World.LeagueOf(team) == null ? Paces.Nba : Paces.Elsewhere;
 
-    /// <summary>H437: a save whose assistant was handed the plan before run 374 carries his old "Normal" (99, the NBA's).</summary>
-    private void SettleAssistantPace()
+    /// <summary>H437: on a load and in a new job, a pace your league has no step for becomes its normal: a relegated NBA club's
+    /// old 99, and the "Normal" (99) an assistant was handed before run 374.</summary>
+    private void SettlePace()
     {
-        var t = HumanTeam.Tactic;
-        if (t.AssistantPlans && t.Own != null && t.Pace == Paces.Nba) t.Pace = PaceNormalOf(HumanTeam);
+        if (!Employed) return;
+        var t = HumanTeam.Tactic; double normal = PaceNormalOf(HumanTeam);
+        if (Math.Abs(t.Pace - normal) > Paces.Reach || t.AssistantPlans && t.Own != null && t.Pace == Paces.Nba) t.Pace = normal;
     }
 
     /// <summary>Run 350: the seed of your assistant's dice (the career's seed, salted; never the game's own stream).</summary>
@@ -2136,7 +2139,7 @@ public sealed partial class GameSession
         save.LoadPeople(session);
         save.LoadCareer(session);
         session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
-        session.SettleAssistantPace();
+        session.SettlePace();
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books
         session.ClearCollegeRequests(); // Danny, Nov 22: no college transfers (old saves may carry "thinking of transferring")
         session.CatchUpWorld();
