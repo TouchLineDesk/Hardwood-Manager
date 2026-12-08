@@ -38,12 +38,27 @@ public sealed partial class GameSession
             if (g.Event == CollegeWorld.Nit)
                 return !won ? new("Season over", "Out of the NIT", "That ends their season.")
                     : final ? new("Champions", "NIT champions", "They are the NIT champions.") : new("NIT, next round", "Opponent to come", "They move on in the NIT.");
+            // Review: the conference finals are played on Selection Sunday, so the field can already be out.
+            if ((final || !won) && cw.Season.Selected)
+            {
+                string champs = won ? "They are the conference tournament champions. " : "";
+                return cw.SeedOf(us.Id) is > 0 and var seed ? new("Round of 64", $"March Madness · {seed} seed", $"{champs}March Madness is next, as a {seed} seed.")
+                    : cw.InNit(us.Id) ? new("NIT", "Opponent to come", $"{champs}The NIT is next.") : new("Season over", "Not in the field", $"{champs}That ends their season.");
+            }
             return won && !final ? new("Next round", "Conference tournament", "They move on in the conference tournament.")
                 : new("Selection Sunday", won ? "Conference champions" : "The bracket is next", won ? "They are the conference tournament champions. Selection Sunday is next." : "Now they wait for Selection Sunday.");
         }
-        if (!InNabl || Phase != SessionPhase.Postseason || HumanSeries is not { } se || se.Higher != them && se.Lower != them) return null;
-        bool counted = se.Complete || se.Games.Any(x => ReferenceEquals(x, r) || r.Date != null && x.Date == r.Date);
+        // Review: by both clubs, not `HumanSeries` (the next round's may already be made), and the Finals' last game starts the summer.
+        if (!InNabl || PlayoffSeries.LastOrDefault(x => x.Higher == us && x.Lower == them || x.Higher == them && x.Lower == us) is not { } se) return null;
+        bool counted = se.Games.Any(x => ReferenceEquals(x, r) || r.Date != null && x.Date == r.Date);
+        if (!counted && (se.Complete || Phase != SessionPhase.Postseason)) return null;
         int mine = (se.Higher == us ? se.HigherWins : se.LowerWins) + (!counted && won ? 1 : 0), theirs = (se.Higher == us ? se.LowerWins : se.HigherWins) + (!counted && !won ? 1 : 0);
+        if ((mine >= se.WinsNeeded || theirs >= se.WinsNeeded) && Phase == SessionPhase.Postseason && HumanSeries is { Complete: false } on && on != se)
+        {
+            var opp = on.Higher == us ? on.Lower : on.Higher;
+            string at = on.HigherHosts(1) == (on.Higher == us) ? "vs" : "at";
+            return new($"{(on.WinsNeeded > 1 ? "Game 1 " : "")}{at} {opp.Abbreviation}", on.Round, $"Next up: {opp.FullName} in the {on.Round}.");
+        }
         if (mine >= se.WinsNeeded)
             return se.Round == "Finals" ? new("Champions", $"Won the Finals {mine}-{theirs}", "They are the champions.")
                 : se.Round == Season.Postseason.ThirdFinal ? new("Winners", Season.Postseason.ThirdPlaceName, "They win the third-place tournament.")

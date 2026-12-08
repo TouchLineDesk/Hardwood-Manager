@@ -94,8 +94,17 @@ public sealed partial class GameSession
     public (int Wins, int Losses) OwnSeasonRecord()
     {
         var rec = MyRecord;
-        if (Job.HiredSeason != League.Season) return (rec.Wins, rec.Losses);
-        if (Job.HiredWins is null && MyGames().Any(g => g.Played && g.NotCoached)) return (0, 0);
+        if (Job.HiredSeason > League.Season) return (0, 0);   // hired in the spring for next season
+        if (Job.HiredSeason < League.Season) return (rec.Wins, rec.Losses);
+        var before = MyGames().Where(g => g.Played && g.Date <= Job.HiredOn).ToList();
+        if (before.Count == 0) return (rec.Wins, rec.Losses);
+        if (InCollege)   // a college hire keeps no "record when you came": count the games since
+        {
+            var since = MyGames().Where(g => g.Played && g.Date > Job.HiredOn).ToList();
+            return (since.Count(g => g.Won), since.Count(g => !g.Won));
+        }
+        if (before.All(g => g.Competition != HumanLeagueName)) return (rec.Wins, rec.Losses);   // only a cup game had been played
+        if (Job.HiredWins is null) return (0, 0);   // hired once the regular season was over
         return (Math.Max(0, rec.Wins - (Job.HiredWins ?? 0)), Math.Max(0, rec.Losses - (Job.HiredLosses ?? 0)));
     }
 

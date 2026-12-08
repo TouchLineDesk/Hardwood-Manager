@@ -246,7 +246,7 @@ public sealed partial class ProfileViewModel
         Facts = new()
         {
             new("SEASONS", seasons.ToString(), Drawn.Ink, "Counting this one."),
-            new(whole ? s.Abroad ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
+            new(whole ? s.Employed && s.Abroad && !college ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
                     : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),
             new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, finals and Coach of the Year awards."),

@@ -580,7 +580,11 @@ public sealed partial class HomeViewModel
             yield return new("P", Green, "Playoffs: 1st and 2nd in a division");
             if (Postseason.UsesDivisions(s.League)) yield return new("3P", Blue, "Third-place tournament: 3rd");
             bool settled = stayUp && rows.Any(r => r.zone == "Relegation") && rows.Where(r => r.zone == "Relegation").All(r => Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, r.team.Id) is { Complete: true });
-            if (settled) yield return new("DOWN", Red, "Relegated: 4th, and lost the promotion playoff");
+            if (settled)
+            {
+                yield return new("DOWN", Red, "Relegated: 4th, and lost the promotion playoff");
+                if (rows.Any(r => r.zone == "Relegation" && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, r.team.Id)?.WinnerId == r.team.Id)) yield return new("R", SoftGreen, "Stayed up: won it");
+            }
             else if (s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2))
                 yield return new(stayUp ? "R" : "DOWN", Red, stayUp ? "Promotion playoff to stay up: 4th" : "Relegated: 4th");
             yield break;

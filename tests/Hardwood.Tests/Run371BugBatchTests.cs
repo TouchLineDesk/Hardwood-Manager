@@ -171,6 +171,17 @@ public class Run371BugBatchTests
             }
         }
         Assert.Equal(SessionPhase.Offseason, s.Phase);
+        // Review: the last game of every finished series, once the summer has begun, seen from your club's side.
+        if (s.PlayoffSeries.LastOrDefault(x => x.Higher == s.HumanTeam || x.Lower == s.HumanTeam) is { } last)
+            Assert.Contains(s.KnockoutNext(last.Games[^1])!.Short, last.Winner == s.HumanTeam ? new[] { "Champions", "Winners" } : new[] { "Season over" });
+        // A coach hired in January isn't credited with his predecessor's games; one hired in the spring for next season has none.
+        var (hired, season) = (s.Job.HiredOn, s.Job.HiredSeason);
+        s.Job.HiredOn = new DateOnly(2027, 1, 9); s.Job.HiredWins = 10; s.Job.HiredLosses = 20;
+        Assert.Equal((s.MyRecord.Wins - 10, s.MyRecord.Losses - 20), s.OwnSeasonRecord());
+        s.Job.HiredWins = null; s.Job.HiredLosses = null; Assert.Equal((0, 0), s.OwnSeasonRecord());
+        s.Job.HiredSeason = 2027; Assert.Equal((0, 0), s.OwnSeasonRecord());
+        (s.Job.HiredOn, s.Job.HiredSeason) = (hired, season);
+        Assert.Equal((s.MyRecord.Wins, s.MyRecord.Losses), s.OwnSeasonRecord());
         _out.WriteLine($"series seen: {series}");
         var awards = s.League.History.Single(h => h.Season == 2026).Awards!;
         Assert.NotEmpty(awards.RoyVoting);
