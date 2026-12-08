@@ -202,6 +202,6 @@ public sealed class RecordBook
     {
         PlayerId = c.PlayerId, Seasons = c.Seasons, Games = c.Games, Points = c.Points, Rebounds = c.Rebounds, Assists = c.Assists, Steals = c.Steals, Blocks = c.Blocks,
         Minutes = c.Minutes, Mvps = c.Mvps, AllLeague = c.AllLeague, AllStars = c.AllStars, Titles = c.Titles, Dpoys = c.Dpoys, Roys = c.Roys, SixthMen = c.SixthMen,
-        FinalsMvps = c.FinalsMvps, GamesByTeam = new Dictionary<int, int>(c.GamesByTeam),
+        FinalsMvps = c.FinalsMvps, RealHonours = c.RealHonours, GamesByTeam = new Dictionary<int, int>(c.GamesByTeam),
     };
 }

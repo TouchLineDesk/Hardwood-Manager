@@ -491,7 +491,9 @@ public sealed partial class GameSession
         World.Record(comp, f, r);
         AbroadResults[Key(comp, f)] = r;
         KeepNewest(AbroadResults);
-        ReportGame(r);
+        var series = f.SeriesId is { } sid ? comp.Season.Series.FirstOrDefault(x => x.Id == sid) : null;
+        ReportGame(r, knockout: series != null);
+        if (series is { Complete: true }) ReportWorldSeries(comp, series);
     }
 
     /// <summary>Older saves paid staff abroad a sixth of NABL wages whatever the league; put them on the league's scale.</summary>

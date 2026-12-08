@@ -14,13 +14,26 @@ public sealed partial class GameSession
     public double RivalryFloor(int us, int them)
     {
         if (World.College is { } cw && cw.RivalryOf(us, them) is { } rv) return rv.InState ? 15 : 35;
+        if (IsDerby(World.TeamById(us), World.TeamById(them))) return 35;
         var a = League.Teams.FirstOrDefault(t => t.Id == us);
         var b = a == null ? null : League.Teams.FirstOrDefault(t => t.Id == them);
         return a != null && b != null && a.Division == b.Division ? 10 : 0;
     }
 
-    /// <summary>Your club's rivalry with <paramref name="opponent"/>, or null when nothing has happened between you.</summary>
-    public RivalryHeat? RivalryWith(Team opponent) => Employed ? League.RivalryHeat.Of(HumanTeam.Id, opponent.Id) : null;
+    /// <summary>H457 (run 372): the great derbies abroad, by the clubs' full names.</summary>
+    private static readonly (string, string)[] Derbies =
+    {
+        ("Crvena zvezda", "Partizan"), ("Real Madrid", "FC Barcelona"), ("Olympiacos", "Panathinaikos"), ("Aris Thessaloniki", "PAOK"),
+        ("Fenerbahçe", "Anadolu Efes"), ("Fenerbahçe", "Galatasaray"), ("Zalgiris Kaunas", "Rytas Vilnius"), ("Maccabi Tel Aviv", "Hapoel Tel Aviv"),
+        ("Olimpia Milano", "Virtus Bologna"), ("FC Barcelona", "Joventut Badalona"), ("Alba Berlin", "Bayern Munich"),
+    };
+    public static bool IsDerby(Team? a, Team? b) => a != null && b != null
+        && Derbies.Any(d => d.Item1 == a.FullName && d.Item2 == b.FullName || d.Item1 == b.FullName && d.Item2 == a.FullName);
+
+    /// <summary>Your club's rivalry with <paramref name="opponent"/>, or null when nothing has happened between you (a derby abroad
+    /// is heated from the first day).</summary>
+    public RivalryHeat? RivalryWith(Team opponent) => !Employed ? null : League.RivalryHeat.Of(HumanTeam.Id, opponent.Id)
+        ?? (IsDerby(HumanTeam, opponent) ? new RivalryHeat { ClubId = HumanTeam.Id, OpponentId = opponent.Id, OpponentName = opponent.FullName, Heat = RivalryFloor(HumanTeam.Id, opponent.Id) } : null);
 
     /// <summary>"Rivalry heat: Heated · 2027-28: they knocked you out in the East First Round, 4-2" (Simmering and up), or null.</summary>
     public string? RivalryHeatLine(Team opponent, int fromLevel = 1)

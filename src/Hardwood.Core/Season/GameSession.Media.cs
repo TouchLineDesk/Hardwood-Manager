@@ -164,7 +164,7 @@ public sealed partial class GameSession
             bool press = d.Kind == "press";
             string heading = press ? "PRESS CONFERENCE" : "IN THE LOCKER ROOM";
             string ask = d.Open
-                ? $"{d.Text}\nAnswer below. If you haven't by {d.Expires:MMM d}, your assistant will: {Quoted(d.Options[d.SafeOption].Label)}."
+                ? $"{d.Text}\nAnswer below, or let your assistant."
                 : $"{d.Text}\n{d.Outcome}"; // delegated: already handled by your assistant coach
             var week = Inbox.FirstOrDefault(m => m.Date == Today && m.Category == "Game" && IsResultsTitle(m.Title) && Media.ForMessage(m.Id) == null);
             if (week != null)
@@ -345,6 +345,16 @@ public sealed partial class GameSession
         Media.Answered++;
         Coach.SeasonAnswers++;
         return Resolve(d, option, auto: false);
+    }
+
+    /// <summary>H480 (run 372): leave one question to your assistant, who answers it his way at once.</summary>
+    public string LetAssistantAnswer(int decisionId)
+    {
+        var d = Media.Find(decisionId);
+        if (d == null || d.TeamId != HumanTeam.Id) return "That moment has passed.";
+        if (!d.Open) return d.Outcome ?? "Already answered.";
+        var asst = HumanTeam.Staff.FirstOrDefault(x => x.Role == Model.StaffRole.AssistantCoach);
+        return Resolve(d, DelegatedAnswer(d), auto: true, who: asst == null ? "Your bench answered" : $"{asst.Name} answered");
     }
 
     private string Resolve(PendingDecision d, int option, bool auto, string? who = null)

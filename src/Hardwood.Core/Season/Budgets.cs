@@ -163,6 +163,7 @@ public static class Budgets
                 + Business.FanDelta(m.Business.Now), 5, 100);
             m.Business.Now = Business.Clamp(m.Business.Next);
             m.Business.BooksClosed = true;
+            m.Business.ClearStart();
             m.Revenue = Revenue(t, lr, typical, wp);
             // K1 (run 111): an EPL-style parachute pays the next share of its schedule; an older save's (no base) halves as before.
             if (m.ParachuteYears > 0)
@@ -256,6 +257,7 @@ public static class Budgets
         else if (oldScale > 0 && oldScale < salaryScale) { m.Parachute = 0; m.ParachuteYears = 0; m.ParachuteCarried = 0; m.ParachuteBase = 0; m.ParachuteYear = 0; }
         if (oldScale > 0 && Math.Abs(oldScale - salaryScale) > 1e-9) m.SeasonsAtLevel = 0;
         if (oldScale > 0 && Math.Abs(oldScale - salaryScale) > 1e-9 && t.Staff.Count > 0) ScaleStaff(t, salaryScale);
+        m.Business.ClearStart();
         m.WageBudget = Round(m.Income * WageShare(t.Owner));
         // Going down (#363, run 31): the contracts the club carries were signed within its old budget and already cut by
         // the relegation clauses, so an owner who isn't in debt funds them, as the summer budget does (critic review #3).

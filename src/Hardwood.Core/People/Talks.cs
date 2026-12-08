@@ -76,7 +76,7 @@ public static class Talks
     public const int PatienceDays = 56;
 
     public static TalkResult Hold(Player p, Team team, TalkTopic topic, DateOnly today, double winPct, PlayerSeasonStats? stats,
-                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false)
+                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false, string? lastSeason = null, bool early = true)
     {
         var h = p.Hidden;
         string name = p.FirstName;
@@ -86,9 +86,31 @@ public static class Talks
             case TalkTopic.Praise:
             {
                 bool playingWell = stats is { Games: >= 3 } && (stats.PlusMinus > 0 || stats.Ppg >= 12 || stats.Mpg >= PeopleEngine.ExpectedMinutes(p, team));
-                r = playingWell
+                int say = (p.Id + today.DayNumber / CooldownDays) % 3;
+                // H506 (run 372): before he's played three games there's no bad form to admit to: last season answers, if it was a big one.
+                if (stats is not { Games: >= 3 })
+                    r = !early ? new($"{name} thanks you. \"I just want to get out there, coach.\"", 1, true)
+                        : lastSeason == "the title" ? new(say switch
+                        {
+                            0 => $"{name} grins. \"Champions, coach. Let's do it again.\"",
+                            1 => $"{name} nods. \"Last year was special. I want another one.\"",
+                            _ => $"{name} laughs. \"I still watch that last game. Thanks, coach.\"",
+                        }, 4, true)
+                        : lastSeason != null ? new($"{name} is pleased you remember last season. \"I'm not done, coach.\"", 4, true)
+                        : new(say switch
+                        {
+                            0 => $"{name} smiles. \"Season's only starting, coach. Judge me in a month.\"",
+                            1 => $"{name} thanks you. \"Let me show you in the games first.\"",
+                            _ => $"{name} appreciates it. \"I'm ready to go.\"",
+                        }, 1, true);
+                else r = playingWell
                     ? new($"{name} is pleased you noticed. \"Thanks, coach. I'll keep it going.\"", 6, true)
-                    : new($"{name} shrugs it off. \"With respect, coach, I know I haven't been playing well.\"", -1, false);
+                    : new(say switch
+                    {
+                        0 => $"{name} shrugs it off. \"With respect, coach, I know I haven't been playing well.\"",
+                        1 => $"{name} looks at the floor. \"We both know I can do better than that.\"",
+                        _ => $"{name} raises an eyebrow. \"Did you watch the same games I did, coach?\"",
+                    }, -1, false);
                 break;
             }
             case TalkTopic.Criticise:

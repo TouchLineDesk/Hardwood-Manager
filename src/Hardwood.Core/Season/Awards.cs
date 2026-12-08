@@ -40,6 +40,9 @@ public sealed class CareerTotals
     public double Minutes;
     public int Mvps, AllLeague, AllStars, Titles, Dpoys, Roys, SixthMen, FinalsMvps;
     public Dictionary<int, int> GamesByTeam { get; set; } = new();
+    /// <summary>H496 (run 372): a real player whose All-Star games, All-NBA teams, titles and clubs before the game are counted
+    /// above. False in careers started before v0.359.0, where those count only the seasons played here.</summary>
+    public bool RealHonours;
 
     public double Ppg => Games == 0 ? 0 : (double)Points / Games;
     public double Rpg => Games == 0 ? 0 : (double)Rebounds / Games;
@@ -105,15 +108,16 @@ public sealed class AwardsEngine
     private double DefenseScore(PlayerSeasonStats s)
     {
         var p = _players[s.PlayerId];
-        double rating = (p.Attributes[Attr.PerimeterDefense] + p.Attributes[Attr.InteriorDefense] + p.Attributes[Attr.HelpDefense]) / 3.0;
-        double box = (s.Steals * 2.0 + s.Blocks * 2.5 + s.DReb * 0.35) / Math.Max(1, s.Games);
+        // H508 (run 372): what he guards best and his help, blocks and steals; not rebounds and the team's rank (Jokić was second).
+        double rating = Math.Max(p.Attributes[Attr.PerimeterDefense], p.Attributes[Attr.InteriorDefense]) * 0.6 + p.Attributes[Attr.HelpDefense] * 0.4;
+        double box = (s.Steals * 2.5 + s.Blocks * 3.0 + s.DReb * 0.1) / Math.Max(1, s.Games);
         double teamDef = _standings.All().OrderBy(r => r.PointsAgainst / Math.Max(1.0, r.Games)).ToList().FindIndex(r => r.Team.Id == s.TeamId);
-        double teamBonus = (30 - teamDef) * 0.25;
+        double teamBonus = (30 - teamDef) * 0.12;
         double availability = Math.Min(1.0, Games(s) / 60.0);
         return (rating * 1.6 + box + teamBonus) * availability * Math.Min(1.0, s.Mpg / 28.0);
     }
 
-    private List<VoteLine> Vote(IEnumerable<PlayerSeasonStats> field, Func<PlayerSeasonStats, double> score, int voters = 100, double noise = 0.08)
+    private List<VoteLine> Vote(IEnumerable<PlayerSeasonStats> field, Func<PlayerSeasonStats, double> score, int voters = 100, double noise = 0.08, bool defence = false)
     {
         var cands = field.Select(s => (s, score: score(s))).Where(x => x.score > 0).OrderByDescending(x => x.score).Take(10).ToList();
         if (cands.Count == 0) return new List<VoteLine>();
@@ -129,7 +133,8 @@ public sealed class AwardsEngine
         {
             var p = _players[x.s.PlayerId];
             return new VoteLine(p.Id, p.Name, _league.TeamById(x.s.TeamId).Abbreviation, points[p.Id], points[p.Id] / total,
-                $"{x.s.Ppg:F1} pts, {x.s.Rpg:F1} reb, {x.s.Apg:F1} ast, {TeamWins(x.s.TeamId)} wins");
+                defence ? $"{(double)x.s.Blocks / Math.Max(1, x.s.Games):F1} blk, {(double)x.s.Steals / Math.Max(1, x.s.Games):F1} stl, {x.s.Rpg:F1} reb, {TeamWins(x.s.TeamId)} wins"
+                    : $"{x.s.Ppg:F1} pts, {x.s.Rpg:F1} reb, {x.s.Apg:F1} ast, {TeamWins(x.s.TeamId)} wins");
         }).Where(v => v.Points > 0).ToList();
     }
 
@@ -154,7 +159,7 @@ public sealed class AwardsEngine
         var mvp = Vote(qualified, MvpScore);
         var rookies = _stats.Values.Where(s => Games(s) >= 35 && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
         var roy = Vote(rookies, s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.1);
-        var dpoy = Vote(qualified, DefenseScore);
+        var dpoy = Vote(qualified, DefenseScore, defence: true);
         var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.15);
 
         var coy = CoachRanking()[0];

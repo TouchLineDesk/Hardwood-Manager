@@ -107,7 +107,7 @@ public sealed partial class InternationalViewModel
                 decided == clashes.Count ? "all decided" : $"choose {ClubShort(s)} or {me.Name} for each", decided == clashes.Count ? Drawn.GreenBar : Drawn.GoldLine,
                 "Your assistant coaches the other side. Until you choose, you stay with the club."));
 
-        BuildRoad(s, me, cu, ready);
+        BuildRoad(s, me, cu, ready, group);
         GamesTitle = WindowGames.Count == 0 ? "" : s.MyNationalWindowGames[0].Fixture is { } f0 && NextWindow(s) is { } w ? $"{w.Start.ToString("MMMM", Inv)} window · {Qualifying.TargetOf(w)} qualifying" : "The next window";
 
         if (group == null) return;
@@ -134,7 +134,7 @@ public sealed partial class InternationalViewModel
         ? FibaCalendar.InYear(g.Fixture.Day.Year).FirstOrDefault(e => e.Kind == FibaEventKind.Window && Qualifying.KeyOf(e) == g.Fixture.Key) : null;
 
     /// <summary>Call-up opens, pick twelve, camp, games, back to the club: done green, now gold.</summary>
-    private void BuildRoad(GameSession s, NationalTeam me, NationalCallUp? cu, bool ready)
+    private void BuildRoad(GameSession s, NationalTeam me, NationalCallUp? cu, bool ready, QualifyingGroup? group)
     {
         var today = s.Today;
         void Step(string label, string when, bool done, bool now) =>
@@ -151,6 +151,19 @@ public sealed partial class InternationalViewModel
         }
         // The open call-up's window until it's over, then the next one.
         var w = cu == null ? NextWindow(s) : FibaCalendar.InYear(cu.Ends.Year).FirstOrDefault(e => e.Kind == FibaEventKind.Window && e.End == cu.Ends);
+        // H484 (run 372): qualified for this summer's tournament: that comes before the next window.
+        if (cu == null && group is { Done: true, Mine.InPlace: true } && int.TryParse(group.Target.AsSpan(0, 4), out int year)
+            && FibaCalendar.InYear(year).FirstOrDefault(e => group.Event == "World Cup" ? e.Kind == FibaEventKind.WorldCup
+                : e.Kind == FibaEventKind.Continental && e.Name.Contains(group.Event, StringComparison.Ordinal)) is { } tour
+            && tour.Start > today && (w == null || tour.Start < w.Start))
+        {
+            RoadTitle = $"Road to the {year} {group.Event}";
+            Step("Qualified", group.Group, true, false);
+            Step("Pick twelve", "after free agency", false, true);
+            Step("Draw", "with the call-up", false, false);
+            Step("Games", Span(tour.Start, tour.End), false, false);
+            return;
+        }
         if (w == null) return;
         RoadTitle = $"Road to {CallUps.WindowName(w)}";
         var opens = cu?.Named ?? w.Start.AddDays(-CallUps.WindowNotice);

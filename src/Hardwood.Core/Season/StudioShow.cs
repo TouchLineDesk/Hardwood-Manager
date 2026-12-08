@@ -193,9 +193,11 @@ public sealed partial class GameSession
             line = $"{NbaCup.Name} · {cupNight.Group.Name} · {CupNightWords(cupNight)}";
         }
         var rng = new Rng((ulong)(date.DayNumber * 7919L + home.Id * 131L + away.Id * 17L + 1));
-        var table = MyStandings;
+        var euro = ContinentalOn(them, date);   // H454 (run 372): a EuroLeague night reads the EuroLeague's table
+        var table = euro?.Table ?? MyStandings;
+        TeamRecord RecordOn(Team t) => euro != null && table.Has(t) ? table[t] : RecordOf(t);
         // Run 187: in college every program has a record, 0-0 included (a non-conference opponent's read "" on opening night).
-        string Rec(Team t) { var r = RecordOf(t); return r.Games > 0 || table.Has(t) || InCollege ? $"{r.Wins}-{r.Losses}" : ""; }
+        string Rec(Team t) { var r = RecordOn(t); return r.Games > 0 || table.Has(t) || InCollege ? $"{r.Wins}-{r.Losses}" : ""; }
 
         double hs = QuickSim.Strength(home, date), as_ = QuickSim.Strength(away, date);
         bool college = InCollege;
@@ -282,7 +284,7 @@ public sealed partial class GameSession
 
         // --- Tale of the tape ---
         static string Per(int total, int games) => games == 0 ? "–" : $"{(double)total / games:F1}";
-        var oh = RecordOf(home); var oa = RecordOf(away);
+        var oh = RecordOn(home); var oa = RecordOn(away);
         if (show.AwayRecord != "" && show.HomeRecord != "")
             show.Tape.Add(new("Record", show.AwayRecord, show.HomeRecord, Math.Sign(oh.WinPct.CompareTo(oa.WinPct))));
         if (table.Has(home) && table.Has(away))
@@ -346,7 +348,11 @@ public sealed partial class GameSession
         if (off.Count > 0) show.Segments.Add(new("OFF THE COURT", "Around the teams", off));
 
         // --- Standings impact ---
-        StandingsImpact(show, table, us, them, series, rng);
+        if (euro != null)
+        {
+            if (table.Has(us) && table[us].Games > 0) show.ImpactLines.Add(new(StudioShow.Numbers, $"{us.Name} sit {AwardsEngine.Ordinal(euro.PlaceOf(us))} in the {euro.TableName} table."));
+        }
+        else StandingsImpact(show, table, us, them, series, rng);
         if (cupNight != null) CupImpact(show, cupNight, us, them);
 
         // --- Award races (the top league only: the panel covers the NBA's MVP and rookie ladders) ---

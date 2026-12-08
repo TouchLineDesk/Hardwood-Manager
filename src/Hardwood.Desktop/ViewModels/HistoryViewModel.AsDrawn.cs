@@ -309,9 +309,9 @@ public sealed partial class HistoryViewModel
         string Now = SeasonText(cw.Season.Year) + " so far";
         if (_scope == 0)
         {
-            foreach (var (key, title) in new[] { ("pts", "Most points, one game"), ("reb", "Most rebounds, one game"), ("ast", "Most assists, one game"), ("blk", "Most blocks, one game") })
+            foreach (var (key, title) in new[] { ("pts", "Most points, tracked games"), ("reb", "Most rebounds, tracked games"), ("ast", "Most assists, tracked games"), ("blk", "Most blocks, tracked games") })
                 Tile(title, cw.Legacy.Where(b => b.Highs.ContainsKey(key)).Select(b => { var h = b.Highs[key]; return (b.TeamId, (double)h.Value, h.Value.ToString(), h.PlayerId, h.Name, $"{City(b.TeamId)} vs {City(h.OpponentId)} · {h.Date:MMM yyyy}"); }).ToList());
-            RecordsNote = "From games played in full (yours and the big ones) since your career began. Gold: held by your program.";
+            RecordsNote = "Tracked games: yours and the biggest, since your career began. Other games keep no box score, so these aren't national records. Gold: held by your program.";
         }
         else if (_scope == 1)
         {

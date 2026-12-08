@@ -16,6 +16,12 @@ public sealed class ClubBusiness
     /// <summary>Set when the summer closes the books and cleared when the new season starts: a change made in between is for the
     /// season to come, so it takes effect at once.</summary>
     public bool BooksClosed { get; set; }
+    /// <summary>H474 (run 372): the wage budget and the prices before your first change of this summer and preseason, and the budget the
+    /// last change left, so every change is worked out from one start. Null until you change something; cleared when the owner sets a new budget.</summary>
+    public long? StartBudget { get; set; }
+    public BusinessPlan? StartPlan { get; set; }
+    public long SetBudget { get; set; }
+    public void ClearStart() { StartBudget = null; StartPlan = null; SetBudget = 0; }
 }
 
 /// <summary>One season's match-day plan. Every lever at 0 is the league's standard pricing, which earns exactly the old revenue.</summary>

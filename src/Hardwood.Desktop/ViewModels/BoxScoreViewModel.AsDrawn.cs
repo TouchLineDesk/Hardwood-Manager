@@ -280,6 +280,12 @@ public sealed partial class BoxScoreViewModel
                 confPlay ? $"{cr!.Wins}-{cr.Losses} in the {cconf.Short} · {rec.Wins}-{rec.Losses} overall" : "Conference play starts in January",
                 EdgeGrey, "Your place in your conference after this game"));
         }
+        else if (Result.Date is { } day && s.ContinentalOn(Result.Home.Team == s.HumanTeam ? Result.Away.Team : Result.Home.Team, day) is { } euro)   // H454 (run 372)
+        {
+            var er = euro.Table[s.HumanTeam];
+            AfterTiles.Add(new("STANDINGS", $"{Hardwood.Core.Presentation.GameCalls.Ordinal(euro.PlaceOf(s.HumanTeam))}, {euro.Name}", Ink, $"{er.Wins}-{er.Losses}{(euro.Group.Length > 0 ? $" · {euro.Group}" : "")}",
+                EdgeGrey, $"Your place in the {euro.TableName} table after this game"));
+        }
         else if (s.MyTable.Count > 0)
         {
             AfterTiles.Add(new("STANDINGS", $"{Hardwood.Core.Presentation.GameCalls.Ordinal(s.MyRank)}, {s.MyTableName}", Ink, $"{rec.Wins}-{rec.Losses}",

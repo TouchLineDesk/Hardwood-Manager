@@ -1061,7 +1061,7 @@
               <DataGridTextColumn Header="League" Binding="{Binding League}" Width="76"/>
               <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="52"/>
               <DataGridTextColumn Header="Drafted" Binding="{Binding Draft}" Width="122"/>
-              <DataGridTextColumn Header="Honours" Binding="{Binding Honours}" Width="150"/>
+              <DataGridTextColumn Header="Honours" Binding="{Binding Honours}" Width="178"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
