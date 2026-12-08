@@ -27,7 +27,7 @@ public sealed partial class GameSession
             Settle(rec);
             World.International.WorldCups.Add(rec);
             RankWorldCup(rec);
-            Post($"World Cup {y}: {rec.NameOf(rec.Gold)} win gold", WorldCupStory(rec), "World");
+            Post($"World Cup {y}: {rec.NameOf(rec.Gold)} win gold", WorldCupStory(rec), "World", ev.End);
         }
         NationalJobState.Games.RemoveAll(g => IsTournamentKey(g.Key)); // N3a: they're in the records now
         RefreshInternationalMoods();
@@ -108,7 +108,7 @@ public sealed partial class GameSession
                        + $"{rec.NameOf(rec.Bronze)} took bronze. Sixteen under-23 twelves played; it's a game event (FIBA has no men's U23 world championship) and doesn't move the ranking."
                        + (rec.Mvp is { } m ? $"\n\nMVP: {m.Name} ({m.Code}), {m.Ppg:0.0} points a game." : "")
                        + (Ours(rec) is { Length: > 0 } ours ? $"\n\nOurs at the U23 Nations Cup: {ours}." : "");
-        Post($"U23 Nations Cup {y}: {rec.NameOf(rec.Gold)} win gold", story, "World");
+        Post($"U23 Nations Cup {y}: {rec.NameOf(rec.Gold)} win gold", story, "World", ev.End);
     }
 
     /// <summary>I5: one message for your own players' summer: who played (and where they finished), who was left out, and who
@@ -173,7 +173,7 @@ public sealed partial class GameSession
         foreach (var q in result.Qualifiers) RankTournament(q, Olympics.QualifierK, keepLast: true);
         RankTournament(result.Olympics, Olympics.OlympicK, keepLast: true);
         h.LastRanking = before;
-        Post($"Olympics {y}: {result.Olympics.NameOf(result.Olympics.Gold)} win gold", OlympicStory(result), "World");
+        Post($"Olympics {y}: {result.Olympics.NameOf(result.Olympics.Gold)} win gold", OlympicStory(result), "World", ev.End);
     }
 
     /// <summary>The world ranks as they stand (code to rank), for the movement arrows.</summary>
@@ -198,7 +198,7 @@ public sealed partial class GameSession
         h.Continentals.AddRange(played);
         h.LastRanking = before;
         Post($"Continental championships {y}: " + string.Join(", ", played.Select(c => $"{c.NameOf(c.Gold)} ({c.Short.Replace($" {y}", "")})")),
-            ContinentalStory(played), "World");
+            ContinentalStory(played), "World", events.Max(e => e.End));
     }
 
     /// <summary>The Olympic story: medals, the final, the MVP, the four qualifiers and your own players who were there.</summary>

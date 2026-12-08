@@ -59,9 +59,22 @@ public sealed class TeamLogo : Control
         if (team == null) return;
         var size = Math.Min(Bounds.Width, Bounds.Height);
         if (size < 8) return;
+        if (team.Division == "FIBA" && DrawFlag(ctx, team, size)) return;   // H416 (run 375): a nation's crest is its flag
         if (DrawPackLogo(ctx, team)) { DrawRank(ctx, team, size); return; }
         DrawCrest(ctx, team, size);
         DrawRank(ctx, team, size);
+    }
+
+    /// <summary>H416: a national team's flag (4:3); false without an image (Chinese Taipei), which keeps the crest.</summary>
+    private bool DrawFlag(DrawingContext ctx, Team team, double size)
+    {
+        if (Hardwood.Core.International.Flags.Iso(team.Abbreviation) is not { } iso || FlagMark.Image(iso) is not { } bmp) return false;
+        double fw = size, fh = fw * 3 / 4;
+        var r = new Rect((Bounds.Width - fw) / 2, (Bounds.Height - fh) / 2, fw, fh);
+        double round = size * 0.08;
+        using (ctx.PushClip(new RoundedRect(r, round))) ctx.DrawImage(bmp, new Rect(bmp.Size), r);
+        ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)), 1), new RoundedRect(r.Deflate(0.5), round));
+        return true;
     }
 
     /// <summary>The Top 25 rank badge (#528): a dark rounded tag with the number, in the top-left corner.</summary>

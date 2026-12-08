@@ -610,6 +610,11 @@ public static class Board
     /// <summary>H137 (run 138): the most AD confidence a losing college regular season ends on (below "Secure").</summary>
     public const double LosingCap = 69;
 
+    /// <summary>H346 (run 375): the least confidence a title leaves ("Secure").</summary>
+    public const double TitleFloor = 70;
+    /// <summary>H324 (run 375): the most confidence a "disappointed" or "expected more" review ends on (Florida's AD was "disappointed" at 100/100).</summary>
+    public const double DisappointedCap = 85;
+
     /// <summary>Owner patience at or above which the goal is set a step lower (H70).</summary>
     public const int PatientOwner = 15;
     /// <summary>K40 (run 203): the most a college AD's confidence rises over one season.</summary>
@@ -807,6 +812,8 @@ public static class Board
         IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today)
     {
         var e = job.Current;
+        bool own = false;
+        if (e != null) (wins, losses, own) = JudgedRecord(job, e.Season, wins, losses);   // H265 (run 375)
         int games = wins + losses;
         if (e == null || games < 5) return null;
         double impatience = (1.3 - team.Owner.Patience / 40.0) * (ctx.Grassroots ? 0.6 : 1);
@@ -819,7 +826,8 @@ public static class Board
         drivers.Add(new BoardDriver("Pace",
             // H240 (run 240): once the season's games are played the line is a result, not a pace (Kentucky read "On pace
             // for 28 wins" after the season).
-            games >= full
+            own ? $"{wins}-{losses} under you; the target's pace is {TargetPace(e.TargetWins, games, ctx)}"
+            : games >= full
                 ? $"Finished with {wins} {(wins == 1 ? "win" : "wins")} against a target of {e.TargetWins}" + (wins == e.TargetWins ? "" : wins > e.TargetWins ? $" ({wins - e.TargetWins} ahead)" : $" ({e.TargetWins - wins} short)")
                 : $"On pace for {projected:0} wins against a target of {e.TargetWins}" + (Math.Abs(projected - e.TargetWins) < 0.5 ? "" : projected > e.TargetWins ? $" ({projected - e.TargetWins:0} ahead)" : $" ({e.TargetWins - projected:0} short)"),
             pace));
@@ -901,6 +909,9 @@ public static class Board
         }
         var outlook = Outlook(job, ctx, team, wins, losses, stats, today);
         if (e == null || outlook == null) return (null, null, false);
+        (wins, losses, bool own) = JudgedRecord(job, e.Season, wins, losses);   // H265 (run 375): as the outlook counts them
+        string under = own ? " under you" : "";
+        games = wins + losses;
         double full = Math.Max(1, ctx.SeasonGames);
         double before = job.Confidence;
         job.Confidence = Math.Clamp(job.Confidence + (outlook.Level - job.Confidence) * outlook.Rate, 0, 100);
@@ -923,7 +934,7 @@ public static class Board
         // H182 (run 176): a college coach isn't sacked mid-season in his first three seasons unless the program has collapsed.
         bool graced = CollegeGraced(job, ctx, season, wins / (double)games, midSeason: true);
         if (!honeymoon && !winning && !shielded && !graced && games >= full * 30 / 82 && job.Confidence < line)
-            return ("You have been sacked", $"{team.Owner.Name} has run out of patience. With the team {wins}-{losses} against a target of {e.TargetWins} wins, you have been relieved of your duties.", true);
+            return ("You have been sacked", $"{team.Owner.Name} has run out of patience. With the team {wins}-{losses}{under} against a target of {e.TargetWins} wins, you have been relieved of your duties.", true);
         int level = job.Confidence < 20 ? 2 : job.Confidence < 35 ? 1 : 0;
         // H375 (run 324): no "unhappy with how the season is going (5-0)": a team at .500 or better on pace for its target
         // isn't told the owner is unhappy (a final warning's season opens at 21). The level isn't raised, so a later slide
@@ -934,7 +945,7 @@ public static class Board
             job.WarningLevel = level;
             return level == 2
                 ? ("Your job is under threat", $"{team.Owner.Name} wants to see results immediately. Board confidence: {job.Confidence:0}/100.", false)
-                : ("The owner is concerned", $"{team.Owner.Name} is unhappy with how the season is going ({wins}-{losses}). Board confidence: {job.Confidence:0}/100.", false);
+                : ("The owner is concerned", $"{team.Owner.Name} is unhappy with how the season is going ({wins}-{losses}{under}). Board confidence: {job.Confidence:0}/100.", false);
         }
         // Warnings ease only once confidence has clearly recovered, so a board hovering at a line doesn't warn every week
         // (critic review #3: 126-135 board messages in three seasons).
@@ -1071,8 +1082,23 @@ public static class Board
         return true;
     }
 
-    /// <summary>H464 (run 373): the fewest games of his own a coach hired mid-season is judged on.</summary>
+    /// <summary>H265 (run 375): the record a coach is judged on: his own games in a season he joined mid-way (Sacramento's new coach
+    /// read "you're well short of the target" on his first day, at the 4-35 he inherited), else the club's.</summary>
+    public static (int Wins, int Losses, bool Own) JudgedRecord(JobState job, int season, int wins, int losses) =>
+        job.HiredSeason == season && season != 0 && job.HiredWins is { } hw
+            ? (Math.Max(0, wins - hw), Math.Max(0, losses - (job.HiredLosses ?? 0)), true) : (wins, losses, false);
+
+    /// <summary>H265: the record a team on its target would have after this many games ("7-3").</summary>
+    public static string TargetPace(int target, int games, LeagueContext ctx)
+    {
+        int w = Math.Clamp((int)Math.Round(target * games / Math.Max(1.0, ctx.SeasonGames)), 0, games);
+        return $"{w}-{games - w}";
+    }
+
+    /// <summary>H464 (run 373): the fewest games of his own a coach hired mid-season is judged on, of an 82-game season.</summary>
     public const int OwnGamesJudged = 20;
+    /// <summary>Review (run 375): the same share of a shorter season (8 of 34 abroad).</summary>
+    public static bool EnoughOwnGames(int games, LeagueContext ctx) => games >= Math.Round(OwnGamesJudged * ctx.SeasonGames / 82.0);
 
     public static SeasonJudgement Judge(Expectations e, LeagueContext ctx, SeasonGoal achieved, int wins, int losses, bool relegated = false, bool goingUp = false,
         int seed = 0, int madnessRound = -1, double? lastSeasonPct = null, bool midSeasonHire = false, (int Wins, int Losses)? own = null)
@@ -1080,7 +1106,9 @@ public static class Board
         // College goals sit on a shorter ladder (in the field, Sweet 16, Final Four, title): a 1-seed set "win it all" who
         // goes out in the round of 32 is three steps short, not four (the college-strong critic career, C2).
         double diff = ctx.IsCollege ? CollegeStep(achieved) - CollegeStep(e.Goal) : (int)achieved - (int)e.Goal;
-        double winsVsTargetNow = (wins - e.TargetWins * (wins + losses) / Math.Max(1.0, ctx.SeasonGames)) * 82 / Math.Max(1.0, ctx.SeasonGames);
+        // H265 (run 375): against the target, a coach hired mid-season answers for his own games.
+        var (jw, jl) = midSeasonHire && own is { } mine ? mine : (wins, losses);
+        double winsVsTargetNow = (jw - e.TargetWins * (jw + jl) / Math.Max(1.0, ctx.SeasonGames)) * 82 / Math.Max(1.0, ctx.SeasonGames);
         if (ctx.IsCollege && !e.Survive)
         {
             // CS2 (run 126): March is judged against the seed as well as the goal. An 8-seed in the Sweet 16 has overachieved
@@ -1099,7 +1127,7 @@ public static class Board
         // shown any, unless it clearly beat last season.
         // The review of #338: a coach hired mid-season inherited most of the record, so it isn't his progress to judge.
         // H464 (run 373): he is judged on his own games instead, once there are enough of them.
-        if (midSeasonHire ? own is { } o && o.Wins + o.Losses >= OwnGamesJudged && NoProProgress(e, ctx, achieved, o.Wins, o.Losses, null)
+        if (midSeasonHire ? own is { } o && EnoughOwnGames(o.Wins + o.Losses, ctx) && NoProProgress(e, ctx, achieved, o.Wins, o.Losses, null)
             : NoProProgress(e, ctx, achieved, wins, losses, lastSeasonPct)) diff = Math.Min(diff, -0.5);
         if (e.Survive) diff = relegated ? -1 : achieved >= SeasonGoal.Playoffs ? 1 : 0;
         else if (relegated) diff = Math.Min(diff, -1);
@@ -1131,11 +1159,15 @@ public static class Board
         // H70 (run 268): last season's share here, read before this review overwrites it (a new job starts with none).
         double? lastPct = job.LastSeasonPct;
         bool midSeasonHire = job.HiredSeason == season && job.HiredWins is not null;
-        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire,
-            midSeasonHire ? (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0))) : null);
+        var (mineW, mineL) = (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0)));
+        var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire, midSeasonHire ? (mineW, mineL) : null);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
         // H385 (run 374): last in the division and saved only by the promotion playoff is no goal met, unless the goal was to stay up.
         if (savedByPlayoff && !e.Survive) diff = Math.Min(diff, -0.5);
+        // H346 (run 375): champions are never "satisfied" at 46, warned or sacked: the owner is delighted and the job is secure.
+        bool champions = achieved == SeasonGoal.Title && diff >= 0 && !relegated;
+        // H265 (run 375): hired too late in the season to be judged on it.
+        bool lateHire = midSeasonHire && !EnoughOwnGames(mineW + mineL, ctx);
         e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
@@ -1186,6 +1218,7 @@ public static class Board
         bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
         if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
         if (savedByPlayoff) delta = Math.Min(delta, SavedByPlayoffRise);   // H385: relief, not credit
+        if (lateHire && !relegated) delta = Math.Max(delta, 0);   // H265
         // H372: the title adds to the season's verdict and never comes with a fall, whatever the league's playoffs did.
         if (continental) delta = Math.Max(delta + ContinentalCredit, ContinentalCredit / 2);
         else if (deepRun) delta = Math.Max(delta + DeepRunCredit, -DeepRunCredit);
@@ -1198,7 +1231,7 @@ public static class Board
         if (ctx.IsCollege && seed > 0) result += $" as {SeedPhrase(seed)}";
         string record = ctx.IsCollege
             ? $"regular season {wins}-{losses}{(overall is { } all && all.Wins + all.Losses > wins + losses ? $", {all.Wins}-{all.Losses} overall" : "")}; target {e.TargetWins} wins"
-            : $"{wins}-{losses}, target {e.TargetWins} wins";
+            : $"{wins}-{losses}{(midSeasonHire ? $", {mineW}-{mineL} under you" : "")}, target {e.TargetWins} wins";
         lines.Insert(0, $"Goal: {goalText}. Result: {result} ({record}).");
         if (continentalRun != null) lines.Insert(1, continentalRun.Line);
         double beforeReview = job.Confidence;
@@ -1263,13 +1296,13 @@ public static class Board
         // confidence 100, then out at 9-18). Not after a relegation, and not twice running.
         double trustedFrom = job.SeasonStartSeason == season && job.SeasonStartConfidence is { } ts ? ts : beforeReview;
         bool trusted = !relegated && trustedFrom >= TrustedLine && !WarnedLastSeason(job, season);
-        bool onTheLine = !firstSeason && !graced && !winning && !continental && !deepRun && !shielded && !downOnRecord && job.Confidence < sackLine;
+        bool onTheLine = !champions && !firstSeason && !graced && !winning && !continental && !deepRun && !shielded && !downOnRecord && job.Confidence < sackLine;
         bool sacked = downAgain || warningKept || (onTheLine && !trusted);
         bool trustedWarning = !sacked && onTheLine;
         if (trustedWarning) job.Confidence = Math.Max(job.Confidence, 20);
         if (deepRun && !sacked) job.Confidence = Math.Max(job.Confidence, DeepRunFloor);
         // The review of PR #245: the warning is decided before the floor, so a patient AD (sack line 20 or lower) still says it.
-        bool graceWarning = graced && !firstSeason && job.Confidence < sackLine;
+        bool graceWarning = !champions && graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
         if (shielded && job.Confidence < 25 - (team.Owner.Patience - 10)) job.Confidence = Math.Max(job.Confidence, 20);
         // Meet the goal, or beat the win target clearly, and next season is protected (critic review #5: a coach who won
@@ -1290,6 +1323,7 @@ public static class Board
             if (wins >= losses) job.Confidence = Math.Max(job.Confidence, start0 - FirstSeasonDropCap); // the review of #272: from the season's start, drift included
             if (wins >= FirstSeasonSafeWins && madnessRound >= 0) job.Confidence = Math.Max(job.Confidence, FirstSeasonSafeFloor);
         }
+        if (champions && !sacked) job.Confidence = Math.Max(job.Confidence, TitleFloor);
         string owner = team.Owner.Name;
         // An exit needs a postseason the club was in (review of #178: a club that missed the playoffs read "playoff exit").
         bool reachedPost = ctx.IsCollege ? achieved >= SeasonGoal.Playoffs || madnessRound >= 0
@@ -1302,7 +1336,7 @@ public static class Board
         // K40 (run 203): a college AD's confidence rises at most YearRiseCap over a season (Arizona State went 39 → 72 on
         // one more win, 15-15 against a 17-win target). A March run past the seed keeps its "content" floor.
         if (ctx.IsCollege && !sacked)
-            job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(seasonStart + YearRiseCap, seedOver >= 1 ? ContentLine + 5 : 0),
+            job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(seasonStart + YearRiseCap, champions ? TitleFloor : seedOver >= 1 ? ContentLine + 5 : 0),
                 // The review of #272: a goal met never comes with a fall (H70), so the cap never takes back the season's drift.
                 diff >= 0 ? beforeReview : 0));
         if (ctx.IsCollege && !sacked)
@@ -1317,8 +1351,17 @@ public static class Board
                 // The review of PR #204: never below the sack line (or the winning floor) once the coach has been kept, so a coach
                 // who survived the review isn't left below the line by the words.
                 double keep = Math.Min(job.Confidence, Math.Max(sackLine, winning ? 25 : 0));
-                job.Confidence = Math.Max(Math.Min(job.Confidence, seasonStart), keep);
+                job.Confidence = Math.Max(Math.Min(job.Confidence, Math.Min(seasonStart, DisappointedCap)), keep);
             }
+        }
+        // H324 (run 375): the pros' words and number agree too. Phoenix's owner was "delighted" and went from 99 to 75.
+        else if (!sacked)
+        {
+            string first = Verdict();
+            if (first.Contains(" is delighted", StringComparison.Ordinal))
+                job.Confidence = Math.Max(job.Confidence, wins < losses ? Math.Min(seasonStart, LosingCap) : seasonStart);
+            else if (first.Contains(" is disappointed", StringComparison.Ordinal) || first.Contains(" expected more", StringComparison.Ordinal))
+                job.Confidence = Math.Min(job.Confidence, DisappointedCap);
         }
         string verdict = relegated ? TellsTheDrop(Verdict()) : Verdict();
         // H302 (run 319): a coach kept at a low confidence after a failed season is told where he stands (Eleanor Kessler's
@@ -1329,6 +1372,8 @@ public static class Board
         if (!sacked && verdict.Contains("final warning", StringComparison.Ordinal)) job.WarnedSeason = season;
         lines.Add(verdict);
         return (sacked ? "You have been sacked" : "Season review", string.Join("\n", lines), sacked);
+
+        string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx) ? "fell just short of" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
 
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
             : sacked && warningKept ? $"{owner} gave you a final warning last season, and {(relegated ? "the club has gone down" : TargetPhrase(wins, losses, e.TargetWins))}. {owner} has decided to make a change. You have been sacked."
@@ -1354,6 +1399,11 @@ public static class Board
             : continental ? $"{owner} is delighted: the {continentalTitle} title on top of the league goal."
             : deepRun && diff < 0 ? $"{owner} is proud of the {continentalRun!.Name} season, but the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."
             : seedOver >= 1 ? $"{owner} is delighted with the March run: {SeedPhrase(seed)} {MarchPhrase(madnessRound)}. AD confidence: {job.Confidence:0}/100."
+            : champions ? $"{owner} is delighted: the team {result}. Board confidence: {job.Confidence:0}/100."   // H346
+            // H265 (run 375): a coach hired mid-season reads about his own games, never "the record was on target" at 29-53.
+            : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
+            : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? $"{owner} is {(winsVsTarget >= 0 ? "pleased" : "content")}: the goal was met, and {OwnPace()}."
+                : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
             // CS2: a "build the program" season that missed the tournament well short of the target showed no progress.
             : ctx.IsCollege && e.Goal == SeasonGoal.Develop && diff < 0 && !reachedPost
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(wins >= e.TargetWins ? ", but the program missed the tournament" : "")}. AD confidence: {job.Confidence:0}/100."
@@ -1381,10 +1431,10 @@ public static class Board
             // AD wanted to see progress (Arizona State, 15-15 against 17, 5-14 in the Big 12, read "satisfied" at 72).
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins && wins <= losses && e.TargetWins - wins > 1
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
-            : diff == 0 && ctx.IsCollege && wins < e.TargetWins ? $"{owner} is satisfied with the progress, though {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
+            : diff == 0 && ctx.IsCollege && wins < e.TargetWins ? $"{owner} sees progress, but wants more: {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
             // H70 (run 268): a pro "develop" season a win short is progress, and the verdict names the target it missed.
             : diff == 0 && !relegated && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && wins < e.TargetWins
-                ? $"{owner} is satisfied with the progress{(lastPct is { } gp && wins - gp * (wins + losses) is var gainRaw && gainRaw >= ProgressGainWins && (int)Math.Floor(gainRaw) is var gain ? $" ({gain} more wins than last season)" : "")}, though {TargetPhrase(wins, losses, e.TargetWins)}."
+                ? $"{owner} sees progress{(lastPct is { } gp && wins - gp * (wins + losses) is var gainRaw && gainRaw >= ProgressGainWins && (int)Math.Floor(gainRaw) is var gain ? $" ({gain} more wins than last season)" : "")}, but wants more: {TargetPhrase(wins, losses, e.TargetWins)}."
             : diff == 0 && !relegated ? $"{owner} is satisfied."
             // H70: the verdict follows the whole season, so a record well past the target isn't met with "expected more".
             : relegated && wins > losses ? $"{owner} is disappointed: a winning record wasn't enough to stay up, last in the division. Board confidence: {job.Confidence:0}/100."
@@ -1503,6 +1553,9 @@ public static class Board
     public static double HireChance(Coach coach, League league, Team team) => HireChance(coach, LeagueContext.Nabl(league), team);
     public static double HireChance(Coach coach, LeagueContext ctx, Team team) => 1 / (1 + Math.Exp(-(coach.Reputation - Prestige(ctx, team) + 8) / 7));
 
+    /// <summary>H490 (run 375): the chance a computer club drops a coach who met his target with a clearly winning record.</summary>
+    public const double WinnerSackChance = 0.005;
+
     /// <summary>CS9 (run 191): a college coach who met his win target is let go only rarely (an AD's change of direction).</summary>
     public const double CollegeBaseSackChance = 0.015;
 
@@ -1522,7 +1575,9 @@ public static class Board
         {
             var e = SetExpectations(ctx, t, season);
             double shortfall = Math.Max(0, e.TargetWins - wins(t)) * 82.0 / Math.Max(1, ctx.SeasonGames);
-            double p = Math.Clamp(baseChance + shortfall * 0.025 * (1.3 - t.Owner.Patience / 40.0), 0, 0.7);
+            // H490 (run 375): a winning coach who met his target isn't let go by lot (58-win Detroit's was); the draw itself stays.
+            double lot = shortfall <= 0 && wins(t) >= WinningRecord * ctx.SeasonGames ? Math.Min(baseChance, WinnerSackChance) : baseChance;
+            double p = Math.Clamp(lot + shortfall * 0.025 * (1.3 - t.Owner.Patience / 40.0), 0, 0.7);
             if (rng.Chance(p)) fired.Add(t);
         }
         return fired;

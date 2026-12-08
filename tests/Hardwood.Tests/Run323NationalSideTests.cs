@@ -86,7 +86,7 @@ public class Run323NationalSideTests
         // The window's released twelves keep it too (K42's rebuilt teams).
         Assert.Same(saved, NationalTeams.For(s, s.Today, window: true).Single(t => t.Nation.Code == job.Code).Setup);
         // And a one-game side (the window's live and assistant games) is dressed.
-        Assert.Equal(system, NationalGames.TeamOf(mine, -3, home: true).Tactic.System);
+        Assert.Equal(system, NationalGames.TeamOf(mine, -3).Tactic.System);
     }
 
     [Fact]

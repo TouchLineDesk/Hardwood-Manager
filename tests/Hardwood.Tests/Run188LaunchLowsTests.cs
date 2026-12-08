@@ -25,7 +25,7 @@ public class Run188LaunchLowsTests
     private static int Rank(string verdict) =>
         verdict.Contains(" is delighted") ? 6
         : verdict.Contains(" is pleased") ? 5
-        : verdict.Contains(" is satisfied") || verdict.Contains(" accepts") ? 4
+        : verdict.Contains(" is satisfied") || verdict.Contains(" sees progress") || verdict.Contains(" accepts") ? 4
         : verdict.Contains(" hoped for more") ? 3
         : verdict.Contains(" is disappointed") ? 2
         : verdict.Contains(" expected more") || verdict.Contains(" wanted to see progress") ? 1

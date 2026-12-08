@@ -26,6 +26,9 @@ public sealed class PlayerGenerator
     /// <summary>Mean visible attribute implied by a CA value. CA 100 → ~11, CA 180 → ~16.6.</summary>
     public static double MeanAttributeFor(int ca) => 4.0 + ca / 200.0 * 14.0;
 
+    /// <summary>H407 (run 375): how many other surnames a player from outside the USA tries when his is already in use at home.</summary>
+    public const int SurnameTries = 8;
+
     public Player Generate(Position pos, int currentAbility, int age, DateOnly today) => Generate(pos, currentAbility, age, today, null, null);
 
     /// <summary>
@@ -45,19 +48,31 @@ public sealed class PlayerGenerator
         var side = Heritages.StreamFor(_rng.Seed, id);
         var heritage = heritageOverride ?? Heritages.Pick(side);
 
+        // H399 (run 375): the nationality is drawn before the name (the same draw on the same stream), so a country that shares a
+        // region's list is named from its own. The name's own re-draws have a stream of their own, as the ones below.
+        string nation = nationality ?? side.Pick(heritage.Nationalities);
         string first = _rng.Pick(heritage.FirstNames), last = _rng.Pick(heritage.LastNames);
+        var own = CountryNames.For(nation);
+        string[] firsts = own?.First ?? heritage.FirstNames, lasts = own?.Last ?? heritage.LastNames;
+        var local = Heritages.StreamFor(_rng.Seed ^ 0x434F554E545259UL, id);
+        if (own != null && !firsts.Contains(first)) first = local.Pick(firsts);
+        if (own != null && !lasts.Contains(last)) last = local.Pick(lasts);
+        // H407 (run 375): abroad, the least used of a few surnames, so a national twelve doesn't have three Werners.
+        if (Names != null && nation != "USA")
+            for (int i = 0; i < SurnameTries && Names.Families(nation, last) > 0; i++)
+                if (local.Pick(lasts) is var other && Names.Families(nation, other) < Names.Families(nation, last)) last = other;
         // H190 (run 183): no "Brock Brock". Some names are on both lists; the re-roll has its own stream, as below.
         if (NamePool.SameName(first, last))
         {
             var twin = Heritages.StreamFor(_rng.Seed ^ 0x5457494E53UL, id);
-            for (int tries = 0; tries < 12 && NamePool.SameName(first, last); tries++) last = twin.Pick(heritage.LastNames);
+            for (int tries = 0; tries < 12 && NamePool.SameName(first, last); tries++) last = twin.Pick(lasts);
         }
         // No made-up player carries a real NBA player's full name (#263). The re-roll has its own stream, so the main
         // sequence (ratings, results) and the heritage stream don't move.
         if (RealWorld.RealNames.IsReal(first, last))
         {
             var reroll = Heritages.StreamFor(_rng.Seed ^ 0x52454E414D45UL, id);
-            for (int tries = 0; tries < 12 && RealWorld.RealNames.IsReal(first, last); tries++) last = reroll.Pick(heritage.LastNames);
+            for (int tries = 0; tries < 12 && RealWorld.RealNames.IsReal(first, last); tries++) last = reroll.Pick(lasts);
         }
         // No two living players share a full name (D18, run 35): a name already in the book is re-rolled from the same
         // heritage, on a stream of its own, so ratings, results and the heritage stream don't move.
@@ -68,13 +83,13 @@ public sealed class PlayerGenerator
                 var unique = Heritages.StreamFor(_rng.Seed ^ 0x554E49515545UL, id);
                 for (int tries = 0; tries < 60; tries++)
                 {
-                    string f = unique.Pick(heritage.FirstNames), l = unique.Pick(heritage.LastNames);
+                    string f = unique.Pick(firsts), l = unique.Pick(lasts);
                     if (Names.Taken(f, l) || RealWorld.RealNames.IsReal(f, l) || NamePool.SameName(f, l)) continue;
                     (first, last) = (f, l);
                     break;
                 }
             }
-            Names.Add(first, last);
+            Names.Add(first, last, nation);
         }
 
         var player = new Player
@@ -82,7 +97,7 @@ public sealed class PlayerGenerator
             Id = id,
             FirstName = first,
             LastName = last,
-            Nationality = nationality ?? side.Pick(heritage.Nationalities),
+            Nationality = nation,
             Ethnicity = Heritages.PickEthnicity(heritage, side),
             BirthDate = birth,
             HeightCm = height,

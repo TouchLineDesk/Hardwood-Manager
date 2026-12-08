@@ -69,7 +69,7 @@ public sealed partial class GameSession
             {
                 var day = CollegeWorld.RoadDay(e, cls);
                 if (day < from || day > to) continue;
-                if (c.RunRoad(HumanTeam, e, cls, day) is { } msg) Post(msg.Title, msg.Body, "Roster");
+                if (c.RunRoad(HumanTeam, e, cls, day) is { } msg) Post(msg.Title, msg.Body, "Roster", day);   // H402 (run 375): dated the day it happened
             }
     }
 

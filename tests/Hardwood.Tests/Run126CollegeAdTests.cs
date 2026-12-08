@@ -91,7 +91,7 @@ public class Run126CollegeAdTests
         // A build season near the target is still progress.
         var near = Job(team, SeasonGoal.Develop, 19, 50);
         var (_, ok, _) = Board.SeasonReview(near, new Coach(), ctx, team, SeasonGoal.Develop, 18, 13, None, new DateOnly(2027, 4, 7), 2026);
-        Assert.Contains("satisfied", ok);
+        Assert.Contains("sees progress", ok);
         // "Make March Madness" missed is never satisfied.
         var make = Job(team, SeasonGoal.Playoffs, 20, 50);
         var (_, missed, _) = Board.SeasonReview(make, new Coach(), ctx, team, SeasonGoal.Develop, 20, 11, None, new DateOnly(2027, 4, 7), 2026);

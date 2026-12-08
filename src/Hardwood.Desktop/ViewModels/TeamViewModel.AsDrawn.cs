@@ -437,7 +437,7 @@ public sealed partial class TeamViewModel
                 foreach (var h in c.History.OrderByDescending(h => h.Season))
                 {
                     var brand = c.Profile.Kind == CompetitionKind.Continental ? CompetitionBrand.Continental(c.Profile.Name, c.Profile.Short) : CompetitionBrand.League(c.Profile.Name, c.Profile.Short);
-                    if (h.ChampionId == t.Id) banners.Add(new(Season(h.Season), CompetitionBrand.MarkOf(c.Profile.Name) + " WINNERS", brand, true));
+                    if (h.ChampionId == t.Id) banners.Add(new(Season(h.Season), (c.Profile.Kind == CompetitionKind.Continental ? c.Profile.Name.ToUpperInvariant() : CompetitionBrand.MarkOf(c.Profile.Name)) + " WINNERS", brand, true));
                     else if (h.RunnerUpId == t.Id) banners.Add(new(Season(h.Season), CompetitionBrand.MarkOf(c.Profile.Name) + " FINAL", brand, false));
                 }
             // H391 (run 371): a real franchise's real titles hang here too, the older ones together.

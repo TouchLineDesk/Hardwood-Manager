@@ -122,9 +122,9 @@ public class Run77RulesIconTests
         Assert.Equal("The season hasn't started.", BoardViewModel.PaceLine(0, 0, 30, 22, false));
         Assert.Equal("10-5: on pace for 20 wins of 30", BoardViewModel.PaceLine(10, 5, 30, 22, false));
         // H23: Clemson, 23-8 with the ACC tournament and March Madness: no more "on pace for 22 wins".
-        Assert.Equal("Finished 23-8 (target: around 22 wins): met", BoardViewModel.PaceLine(23, 8, 30, 22, true));
-        Assert.Equal("Finished 23-8 (target: around 22 wins): met", BoardViewModel.PaceLine(23, 8, 30, 22, false));
-        Assert.Equal("Finished 40-42 (target: around 45 wins): missed by 5", BoardViewModel.PaceLine(40, 42, 82, 45, true));
+        Assert.Equal("Finished 23-8, 1 past the 22-win target", BoardViewModel.PaceLine(23, 8, 30, 22, true));
+        Assert.Equal("Finished 23-8, 1 past the 22-win target", BoardViewModel.PaceLine(23, 8, 30, 22, false));
+        Assert.Equal("Finished 40-42, 5 short of the 45-win target", BoardViewModel.PaceLine(40, 42, 82, 45, true));
         Assert.Equal("Finished 40-42", BoardViewModel.PaceLine(40, 42, 82, null, true));
         // A pace is never below the wins already banked.
         for (int w = 0; w <= 35; w++)

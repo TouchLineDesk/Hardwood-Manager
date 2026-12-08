@@ -442,9 +442,10 @@ public sealed partial class GameSession
 
     private static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
 
-    public void Post(string title, string body, string category = "News")
+    /// <param name="on">H402 (run 375): the day it happened, for news the summer's jump passes over (never after today).</param>
+    public void Post(string title, string body, string category = "News", DateOnly? on = null)
     {
-        Inbox.Insert(0, new InboxMessage { Id = _nextMessageId++, Date = Today, Title = title, Body = body, Category = category });
+        Inbox.Insert(0, new InboxMessage { Id = _nextMessageId++, Date = on is { } d && d < Today ? d : Today, Title = title, Body = body, Category = category });
         if (Inbox.Count > 400) Inbox.RemoveRange(400, Inbox.Count - 400);
     }
 

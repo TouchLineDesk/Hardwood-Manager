@@ -133,7 +133,7 @@ public sealed class OverseasRow
     public bool CanPress => Blocked == null;
     /// <summary>The player's side of it: he'd pay his share.</summary>
     public bool WouldPay => Deal.HePays;
-    public string Will => !WouldPay ? $"He won't pay {HePays} himself." : Deal.PlayerPays > 0 ? $"He'd pay his {HePays}." : "You cover it all.";
+    public string Will => !WouldPay ? $"He won't pay {HePays} himself." : Deal.PlayerPays > 0 ? $"He'd pay his {HePays} out of his new salary." : "You cover it all.";
     public Avalonia.Media.IBrush WillFg => WouldPay ? Drawn.Green : Drawn.Red;
     public IReadOnlyList<Hardwood.Desktop.Controls.BarPart> Parts => new Hardwood.Desktop.Controls.BarPart[] { new(Deal.TeamPays, Avalonia.Media.Color.Parse("#C9A24A")), new(Deal.PlayerPays, Avalonia.Media.Color.Parse("#6B7383")) };
     public double Whole => Math.Max(1, Deal.Buyout);

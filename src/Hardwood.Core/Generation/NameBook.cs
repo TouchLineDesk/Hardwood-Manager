@@ -22,12 +22,24 @@ public sealed class NameBook
     /// <summary>Adds a name; false if it was already in the book.</summary>
     public bool Add(string first, string last) => _used.Add(Key(first, last));
 
+    private readonly Dictionary<(string Nation, string Last), int> _families = new();
+
+    /// <summary>H407 (run 375): living players of this nationality with this surname.</summary>
+    public int Families(string nation, string last) => _families.GetValueOrDefault((nation, last));
+
+    /// <summary>Adds a player's name and counts his surname in his country.</summary>
+    public bool Add(string first, string last, string nation)
+    {
+        _families[(nation, last)] = Families(nation, last) + 1;
+        return Add(first, last);
+    }
+
     public static NameBook Of(params IEnumerable<Player>?[] groups)
     {
         var book = new NameBook();
         foreach (var g in groups)
             if (g != null)
-                foreach (var p in g) book.Add(p.FirstName, p.LastName);
+                foreach (var p in g) book.Add(p.FirstName, p.LastName, p.Nationality);
         return book;
     }
 

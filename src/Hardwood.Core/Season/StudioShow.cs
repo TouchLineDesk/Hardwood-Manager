@@ -212,11 +212,12 @@ public sealed partial class GameSession
         string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
                          Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
 
+        string zone = Abroad && !InCollege && HumanLeague is { } own && own.Profile.Country != "USA" ? "" : " ET";   // H488 (run 375): local time abroad
         var show = new StudioShow
         {
             Set = set, ShowName = name, SetLine = line, Accent = accent, Second = second, Home = home, Away = away, Date = date,
             Venue = venue, AwayRecord = Rec(away), HomeRecord = Rec(home), Host = StudioShow.HostDesk, Panel = panel, HomeChance = homeChance,
-            TipTime = set == StudioSet.Christmas ? "12:00 PM ET" : date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "6:00 PM ET" : "7:30 PM ET",
+            TipTime = set == StudioSet.Christmas ? "12:00 PM ET" : date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "6:00 PM" + zone : "7:30 PM" + zone,
             Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : "",
             Neutral = neutralFloor, MarchRound = marchRound,
         };
@@ -732,7 +733,9 @@ public sealed partial class GameSession
         {
             var conf = InNabl ? table.Conference(us.Conference) : all;
             int rank = conf.FindIndex(r => r.Team == us) + 1;
-            if (rank > 0) show.ImpactLines.Add(new(num, $"{us.Name} sit {AwardsEngine.Ordinal(rank)} in the {(InNabl ? us.Conference.ToString() : MyTableName)} table."));
+            // H485 (run 375): no conference place before a conference game, nor on a March night.
+            bool placed = !InCollege || (table.Has(us) && table[us].Games > 0 && show.MarchRound == "");
+            if (rank > 0 && placed) show.ImpactLines.Add(new(num, $"{us.Name} sit {AwardsEngine.Ordinal(rank)} in the {(InNabl ? us.Conference.ToString() : MyTableName)} table."));
         }
         if (MyRecord.Games < 5) show.ImpactLines.Add(new(big, Pick(rng, "It's early. Nobody's season is decided in the first two weeks.", "Too early for the standings to mean much, but you don't want to dig a hole.")));
     }
@@ -782,7 +785,7 @@ public sealed partial class GameSession
             return (AwardsEngine.Production(s) + (pct - 0.5) * 82 * 0.45 + s.PlusMinus / (double)Math.Max(1, s.Games) * 0.6) * availability;
         }
         int maxGames = Stats.Values.Select(s => s.Games).DefaultIfEmpty(0).Max();
-        if (maxGames < 3) return;
+        if (maxGames < 3 || Phase == SessionPhase.Postseason) return;   // H486 (run 375): the votes are in before the playoffs
         var field = Stats.Values.Where(s => s.Games >= Math.Max(2, maxGames / 2) && players.ContainsKey(s.PlayerId)).ToList();
         bool rookies = rng.Chance(0.25) && field.Any(s => players[s.PlayerId].RookieSeason == League.Season);
         var pool = rookies ? field.Where(s => players[s.PlayerId].RookieSeason == League.Season).ToList() : field;

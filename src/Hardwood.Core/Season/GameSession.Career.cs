@@ -490,8 +490,9 @@ public sealed partial class GameSession
         // H70 (run 114): the board's own judgement of the season (Board.Judge), so an offer never follows a review that read
         // "expected more" for the same reasons, and going up counts.
         // CS2 (run 126): the seed counts in college, as in the review.
+        var mine = Board.JudgedRecord(Job, e.Season, wins, losses);
         var j = InCollege ? Board.Judge(e, ctx, achieved, wins, losses, relegated, goingUp, World.College!.SeedOf(HumanTeam.Id), World.College!.MadnessReached(HumanTeam.Id))
-            : Board.Judge(e, ctx, achieved, wins, losses, relegated, goingUp);
+            : Board.Judge(e, ctx, achieved, wins, losses, relegated, goingUp, midSeasonHire: mine.Own, own: mine.Own ? (mine.Wins, mine.Losses) : null);   // H265
         // H281 (run 269): in the pros, meeting the target on a losing record isn't beating expectations. Wichita's 20-42 against
         // a 20-win target counted as "overachieved" and brought the Brooklyn Nets.
         return j.Steps >= 1 || j.WinsVsTarget >= 4 || (j.GoalMet && j.WinsVsTarget >= 0 && (InCollege || wins > losses || goingUp));
