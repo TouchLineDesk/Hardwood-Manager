@@ -313,7 +313,7 @@ public sealed partial class BoardViewModel : PageViewModel
             Demands.Clear();
             if (e != null)
                 foreach (var d in e.Demands)
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Text = Board.Describe(d), Met = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved) });   // H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Text = Board.Describe(d), Met = Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved) });   // H287: the result once reviewed
             Confidence = job.Confidence;
             var (label, colour) = Board.Mood(job.Confidence, WinningForMood(s));
             ConfidenceText = $"{label} ({job.Confidence:0}/100)";

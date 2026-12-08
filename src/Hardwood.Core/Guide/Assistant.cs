@@ -402,7 +402,9 @@ public static class Assistant
         {
             double pace = (judged.Own ? judged.Wins : rec.Wins) / (double)ours * ctx.SeasonGames;
             string boss = s.InCollege ? "the AD" : "the board";
-            tips.Add(new($"pace-{s.League.Season}-{(int)(pace - e.TargetWins) / 5}", pace >= e.TargetWins
+            tips.Add(new($"pace-{s.League.Season}-{(int)(pace - e.TargetWins) / 5}", judged.Own
+                ? $"We're {judged.Wins}-{judged.Losses} since you came; the target's pace is {Board.TargetPace(e.TargetWins, ours, ctx)}. {Board.Upper(boss)} judges you on your own games."
+                : pace >= e.TargetWins
                 ? $"We're on pace for {pace:F0} wins; {boss} wants {e.TargetWins}. Keep the rotation steady."
                 : $"We're on pace for {pace:F0} wins and {boss} wants {e.TargetWins}. Look at the weakest starter, or a tactic that suits our best players."));
         }

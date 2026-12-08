@@ -106,6 +106,20 @@ public class Run375BugBatchTests
         Assert.Contains($"Board confidence: {job.Confidence:0}/100", body);
     }
 
+    /// <summary>Review: a champion with a thin record and little credit is neither sacked nor warned.</summary>
+    [Theory]
+    [InlineData(15, 15)]
+    [InlineData(15, 85)]
+    public void A_champion_is_never_sacked_or_warned(double confidence, double start)
+    {
+        var (ctx, team) = Nba();
+        var job = Job(team, SeasonGoal.Title, 60, confidence, start);
+        var (_, body, sacked) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Title, 45, 37, None, new DateOnly(2027, 6, 20), 2026);
+        Assert.False(sacked);
+        Assert.DoesNotContain("warning", body);
+        Assert.Equal(0, job.WarnedSeason);
+    }
+
     /// <summary>H324: "delighted" never comes with a fall over the season, and "disappointed" never with 100.</summary>
     [Fact]
     public void The_verdicts_words_and_the_number_agree()
@@ -137,6 +151,12 @@ public class Run375BugBatchTests
         var review = Hire();
         var body = Board.SeasonReview(review, new Coach(), ctx, team, SeasonGoal.Develop, 29, 53, None, new DateOnly(2027, 6, 20), 2026).body;
         Assert.Contains("29-53, 25-18 under you", body);
+        Assert.Contains("is encouraged: the goal was missed, but your 25-18 kept up with the target's pace (22-21)", body);
+        Assert.DoesNotContain("on target", body);
+        // Hired for the last three games: not judged on the season.
+        var late = Hire(); late.HiredWins = 10; late.HiredLosses = 69;
+        Assert.Contains("you came too late (0-3)", Board.SeasonReview(late, new Coach(), ctx, team, SeasonGoal.Develop, 10, 72, None, new DateOnly(2027, 6, 20), 2026).body);
+        Assert.Equal(70, late.Confidence);
         var whole = Hire(); whole.HiredWins = null; whole.HiredLosses = null;
         Board.SeasonReview(whole, new Coach(), ctx, team, SeasonGoal.Develop, 29, 53, None, new DateOnly(2027, 6, 20), 2026);
         Assert.True(review.Confidence > whole.Confidence, $"{review.Confidence} / {whole.Confidence}");

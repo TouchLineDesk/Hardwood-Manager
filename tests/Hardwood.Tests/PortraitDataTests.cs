@@ -23,8 +23,9 @@ public class PortraitDataTests
         {
             // NABL intake comes from the weighted heritages; a country may also have its own (weight 0) list for its home league.
             var h = Heritages.All.Single(x => x.Weight > 0 && x.Nationalities.Contains(p.Nationality));
-            Assert.Contains(p.FirstName, h.FirstNames);
-            Assert.Contains(p.LastName, h.LastNames);
+            var own = CountryNames.For(p.Nationality);   // run 375: a country that shares a region is named from its own list
+            Assert.Contains(p.FirstName, own?.First ?? h.FirstNames);
+            Assert.Contains(p.LastName, own?.Last ?? h.LastNames);
             Assert.Contains(h.Ethnicities, e => e.Ethnicity == p.Ethnicity);
         }
         // A North American league: mostly USA, but not only.

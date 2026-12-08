@@ -103,8 +103,8 @@ public sealed partial class BoardViewModel
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
             : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · goal {(ok ? "met" : "missed")}"
-            : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : (judged.Own ? $"{judged.Wins}-{judged.Losses} under you · " : "") + $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
-        var paceTone = hiredAfter || games == 0 ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
+            : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : judged.Own ? $"{judged.Wins}-{judged.Losses} under you · target pace {Board.TargetPace(target, games, ctx)}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
+        var paceTone = hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
 
         // The wages, as the older chips count them (H45: in the summer the deals that are up aren't spent).
@@ -120,7 +120,7 @@ public sealed partial class BoardViewModel
         };
         bool unmet = games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "Nothing needs you.";
-        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || games < 5 ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
+        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             : done ? "The regular season is over: the owner's review comes after the playoffs."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
         BoardLineBrush = met == false || paceTone == bad ? bad : HasProposals || unmet || paceTone == warn ? warn : SquadHeaderModel.Muted;
@@ -155,11 +155,13 @@ public sealed partial class BoardViewModel
         GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(goal)}"; GoalTarget = e == null ? "" : $"around {target} wins";
         GoalMax = Math.Max(1, full);
         bool mine = !hiredAfter;
-        GoalParts = mine ? new BarPart[] { new(rec.Wins, C("#C9A24A")), new(done ? 0 : Math.Max(0, pace - rec.Wins), C("#40C9A24A")) } : Array.Empty<BarPart>();
+        // H265: where the club would finish: what it has, and your own win rate from here.
+        double finish = !judged.Own ? pace : rec.Wins + (games == 0 ? 0 : (double)judged.Wins / games) * Math.Max(0, full - rec.Games);
+        GoalParts = mine ? new BarPart[] { new(rec.Wins, C("#C9A24A")), new(done ? 0 : Math.Max(0, finish - rec.Wins), C("#40C9A24A")) } : Array.Empty<BarPart>();
         GoalLines = e == null ? Array.Empty<BarLine>() : new BarLine[] { new(target, C("#E8EBF0")) };
         var keys = new List<BarKey>();
         if (mine) keys.Add(new(Ink("#C9A24A"), $"{rec.Wins} win{(rec.Wins == 1 ? "" : "s")}{(done ? "" : " so far")}", $"{rec.Wins}-{rec.Losses}"));
-        if (mine && games > 0 && !done) keys.Add(new(Ink("#40C9A24A"), $"on pace for {pace:0}", "Your win rate over the whole season"));
+        if (mine && games > 0 && !done) keys.Add(new(Ink("#40C9A24A"), $"on pace for {finish:0}", judged.Own ? "Your own win rate over the games left" : "Your win rate over the whole season"));
         if (e != null) keys.Add(new(Ink("#E8EBF0"), $"target {target}", "What the owner expects"));
         keys.Add(new(Brushes.Transparent, $"of {full} games", "The regular season"));
         GoalKeys = keys;
