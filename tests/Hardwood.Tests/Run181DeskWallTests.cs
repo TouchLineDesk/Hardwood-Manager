@@ -86,7 +86,7 @@ public class Run181DeskWallTests
         Assert.Equal(aw[0].ToString(), fin.Rows[1].Away); Assert.Equal(hs[1].ToString(), fin.Rows[2].Home);
         Assert.Contains(fin.Rows, x => x.Label == "Biggest lead");
         // H193: the host names the rivalry (and, without one, the ranked road win).
-        Assert.Contains("That's the Battle of the Bluegrass, and it goes to Wildcats.", fin.Line!.Text);
+        Assert.Contains("That's the Battle of the Bluegrass, and it goes to the Kentucky Wildcats.", fin.Line!.Text);
         Assert.EndsWith("A road win at No. 12 Cardinals.", PostgameDesk.Build(r, table, null, null, Ranked)[0].Line!.Text);
         Assert.DoesNotContain("No. 12", shortShow[0].Line!.Text);
         // Review (run 181): on a neutral floor (a tournament, March) it's a win over a ranked side, not a road win.
