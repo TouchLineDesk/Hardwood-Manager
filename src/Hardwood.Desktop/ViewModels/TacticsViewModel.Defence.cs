@@ -108,7 +108,32 @@ public sealed partial class TacticsViewModel
 
     /// <summary>A defender's number against a threat: perimeter defence, or interior defence for a threat in the paint.</summary>
     public static int DefenceAgainst(Player d, bool interior) => interior ? d.Attributes[Attr.InteriorDefense] : d.Attributes[Attr.PerimeterDefense];
-    public static int Grade(Player d, Player them) { var t = Threat(them); return DefenceAgainst(d, t.Interior) - t.Value; }
+    /// <summary>
+    /// How a man does against his man. H452 (run 373): a third of the gap between his defence and the threat, and a point for
+    /// every <see cref="AbilityPoint"/> of ability between them. The attribute gap alone called half of all NBA match-ups
+    /// mismatches (Jalen Williams, 152, on an 11-point scorer) and a 145 on Jokić even. A man ten or more better than his man
+    /// is never a mismatch.
+    /// </summary>
+    public static double Balance(Player d, Player them)
+    {
+        var t = Threat(them);
+        int better = d.CurrentAbility - them.CurrentAbility;
+        double b = (DefenceAgainst(d, t.Interior) - t.Value) * 0.35 + better / AbilityPoint;
+        return better >= 10 ? Math.Max(b, -Beaten) : b;
+    }
+    public const double AbilityPoint = 12;
+    /// <summary>What a good scorer has over any defender: his best skill is set against one of the defender's, so it isn't a weakness.</summary>
+    public const double Beaten = 1.75;
+
+    /// <summary>The attributes alone, as the engine plays a shot: what a switch in the game is judged by.</summary>
+    public static int SkillGap(Player d, Player them) { var t = Threat(them); return DefenceAgainst(d, t.Interior) - t.Value; }
+
+    /// <summary><see cref="Balance"/> in whole steps: 2 or more is an Edge, −2 or less a Mismatch.</summary>
+    public static int Grade(Player d, Player them)
+    {
+        double b = Balance(d, them);
+        return (int)Math.Round(b < 0 ? Math.Min(0, b + Beaten) : b, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>
     /// Who guards whom, as the engine will play it: by position (the head coach's matchups), then your matchups where both
@@ -200,11 +225,11 @@ public sealed partial class TacticsViewModel
     public static Dictionary<int, Player> Best(List<Player> theirs, List<Player> ours)
     {
         IEnumerable<int[]> Perms(int[] a) => a.Length <= 1 ? new[] { a } : a.SelectMany((x, i) => Perms(a.Where((_, j) => j != i).ToArray()).Select(r => r.Prepend(x).ToArray()));
-        int[]? bestP = null; int bs = int.MinValue;
+        int[]? bestP = null; double bs = double.MinValue;
         foreach (var p in Perms(Enumerable.Range(0, ours.Count).ToArray()))
         {
-            var g = theirs.Select((t, i) => Grade(ours[p[i]], t)).ToList();
-            int s = g.Min() * 10 + g.Sum();
+            var g = theirs.Select((t, i) => Balance(ours[p[i]], t)).ToList();
+            double s = g.Min() * 10 + g.Sum();
             if (s > bs) { bs = s; bestP = p; }
         }
         return theirs.Select((t, i) => (t.Id, ours[bestP![i]])).ToDictionary(x => x.Id, x => x.Item2);
@@ -246,7 +271,7 @@ public sealed partial class TacticsViewModel
             {
                 var d = map[th.Id];
                 var t = Threat(th);
-                int g = DefenceAgainst(d, t.Interior) - t.Value;
+                int g = Grade(d, th);
                 if (g < -1) _mismatches++;
                 string themSub = $"{th.PrimaryPosition}" + (th == v.Star ? " · best scorer" : "");
                 string youSub = $"{d.PrimaryPosition} · {(t.Interior ? "interior" : "perimeter")} D {DefenceAgainst(d, t.Interior)}";
@@ -294,7 +319,7 @@ public sealed partial class TacticsViewModel
         {
             lines.Add(new ProCon(true, "Solid baseline: no holes to aim at"));
             var worst = Pairs.Where(x => x.IsMismatch).MinBy(x => x.Grade);
-            lines.Add(new ProCon(false, worst != null ? $"{worst.You.LastName} on {worst.Them.LastName} is a mismatch" : "Lives on your matchups (all fine now)",
+            lines.Add(new ProCon(false, worst != null ? $"{Lineups.Label(worst.You, Me.Roster)} on {worst.Them.LastName} is a mismatch" : "Lives on your matchups (all fine now)",
                 "Man-to-man lives on your matchups: each man guards his own."));
         }
         else

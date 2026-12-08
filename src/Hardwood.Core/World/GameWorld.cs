@@ -369,7 +369,50 @@ public sealed class GameWorld
             comp.Season.Groups = DrawGroups(participants, comp.Profile);
             comp.Season.Fixtures = comp.Season.Groups is { } groups ? GroupRoundRobin(groups, comp.Profile, year) : RoundRobin(participants, comp.Profile, year);
         }
+        RestAroundEurope();
     }
+
+    /// <summary>
+    /// H455 (run 373): a domestic game drawn on the day of, before or after one of either club's continental games moves to the
+    /// nearest day both clubs are rested for (nothing that day, the day before or the day after), inside the league's own
+    /// regular season; a game with no such day within three weeks stays where it was drawn. No random draw.
+    /// </summary>
+    private void RestAroundEurope()
+    {
+        var cup = new HashSet<(int, DateOnly)>();
+        var all = new HashSet<(int, DateOnly)>();
+        foreach (var comp in Playing)
+            foreach (var f in comp.Season.Fixtures)
+                foreach (int id in new[] { f.HomeId, f.AwayId })
+                {
+                    all.Add((id, f.Date));
+                    if (comp.Profile.Kind == CompetitionKind.Continental) cup.Add((id, f.Date));
+                }
+        if (cup.Count == 0) return;
+        var cupClubs = cup.Select(x => x.Item1).ToHashSet();
+        foreach (var comp in Playing.Where(c => c.Profile.Kind == CompetitionKind.Domestic))
+        {
+            var fixtures = comp.Season.Fixtures;
+            if (fixtures.Count == 0 || !comp.Season.Participants.Any(cupClubs.Contains)) continue;
+            DateOnly first = fixtures.Min(f => f.Date), last = fixtures.Max(f => f.Date);
+            foreach (var f in fixtures.Where(f => Beside(cup, f.HomeId, f.Date) || Beside(cup, f.AwayId, f.Date)).OrderBy(f => f.Date).ThenBy(f => f.Index).ToList())
+            {
+                all.Remove((f.HomeId, f.Date)); all.Remove((f.AwayId, f.Date));
+                for (int k = 1; k <= 42; k++)
+                {
+                    var d = f.Date.AddDays(k % 2 == 1 ? (k + 1) / 2 : -k / 2);
+                    if (d < first || d > last || Beside(all, f.HomeId, d) || Beside(all, f.AwayId, d) || Beside(cup, f.HomeId, d) || Beside(cup, f.AwayId, d)) continue;
+                    f.Date = d;
+                    break;
+                }
+                all.Add((f.HomeId, f.Date)); all.Add((f.AwayId, f.Date));
+            }
+        }
+    }
+
+    /// <summary>A game that day, the day before or the day after.</summary>
+    private static bool Beside(HashSet<(int, DateOnly)> games, int club, DateOnly d) =>
+        games.Contains((club, d)) || games.Contains((club, d.AddDays(-1))) || games.Contains((club, d.AddDays(1)));
 
     /// <summary>
     /// Clubs entering a continental competition: the top of each domestic league's last table (or the strongest clubs),
@@ -659,7 +702,14 @@ public sealed class GameWorld
     {
         var s = comp.Season;
         var p = comp.Profile;
-        if (s.Fixtures.Any(f => !f.Played)) return false;
+        if (s.Fixtures.Any(f => !f.Played))
+        {
+            // H455 (run 373): a cup club's series can run a day or two behind the others, so each series gets its next game as
+            // soon as its last one is played. Waiting for the round dated it in the past, and your game was played off screen.
+            if (p.DivisionPlayoffs || s.IsComplete || !s.Series.Any(x => x.Round == s.Stage && !x.Complete && !s.Fixtures.Any(f => f.SeriesId == x.Id && !f.Played))) return false;
+            ScheduleNextGames(comp);
+            return true;
+        }
         if (s.IsComplete)
         {
             if (!PromotionPending(s)) return false;
@@ -926,14 +976,20 @@ public sealed class GameWorld
                 while (friday.DayOfWeek != DayOfWeek.Friday) friday = friday.AddDays(1);
                 date = series.RoundIndex == p.Playoffs.Length - 1 ? friday.AddDays(2) : friday;
                 if (date <= prev) date = prev.AddDays(2);
+                if (series.RoundIndex == p.Playoffs.Length - 2) ClearFinalFour(series, date);
             }
             else
             {
                 // Run 222: never on a day either club already plays in another competition (a domestic playoff game against
                 // a EuroCup round, or a cup knockout against a domestic playoff game already set).
-                date = prev.AddDays(1);
                 busy ??= BusyElsewhere(comp);
-                while (!p.PlayoffDays.Contains(date.DayOfWeek) || busy.Contains((series.HighId, date)) || busy.Contains((series.LowId, date)))
+                // H455 (run 373): a club still playing elsewhere gets the first day, whatever the weekday, with no game of either
+                // club's the day before or after. With none inside nine days (or in time for the Final Four) only the same day is
+                // ruled out, as before; a series with a Final Four to reach takes any weekday then too.
+                bool near = NearGames(series, prev, busy);
+                date = prev.AddDays(near || gameNo > 1 ? 2 : 1);
+                if (near && RestedDay(series, prev, busy, p.FinalFour ? FinalFourPace(s, series, gameNo) : null) is { } rested) date = rested;
+                else while (!(near && p.FinalFour) && !p.PlayoffDays.Contains(date.DayOfWeek) || busy.Contains((series.HighId, date)) || busy.Contains((series.LowId, date)))
                     date = date.AddDays(1);
             }
             bool highHome = series.BestOf switch { 3 => gameNo != 2, 5 => gameNo is 1 or 2 or 5, 7 => gameNo is 1 or 2 or 5 or 7, _ => true };
@@ -943,6 +999,43 @@ public sealed class GameWorld
                 HomeId = highHome ? series.HighId : series.LowId, AwayId = highHome ? series.LowId : series.HighId,
             });
         }
+    }
+
+    /// <summary>H455: the latest day a game before the Final Four may wait for: the play-in by April 24, then four days a game.</summary>
+    private static DateOnly FinalFourPace(CompetitionSeason s, SeriesState series, int gameNo) =>
+        series.Round == PlayInFinal ? new DateOnly(s.Year + 1, 4, 24) : series.RoundIndex < 0 ? new DateOnly(s.Year + 1, 4, 22)
+        : new DateOnly(s.Year + 1, 5, 16).AddDays(-4 * (series.BestOf - gameNo));
+
+    private static bool IsFinalFourSemi(WorldCompetition c, Fixture f) =>
+        c.Profile.FinalFour && c.Profile.Playoffs.Length >= 2 && f.Stage == c.Profile.Playoffs[^2].Name;
+
+    /// <summary>H455: the Final Four has fixed days, so its clubs' domestic games already set from the day before the semi-final to
+    /// the day after the final move to the first rested day after it.</summary>
+    private void ClearFinalFour(SeriesState series, DateOnly semi)
+    {
+        var clubs = new[] { series.HighId, series.LowId };
+        var domestic = Playing.Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Season.Participants.Any(clubs.Contains)).ToList();
+        foreach (var c in domestic)
+            foreach (var f in c.Season.Fixtures.Where(f => !f.Played && f.Date >= semi.AddDays(-1) && f.Date <= semi.AddDays(3)
+                         && (clubs.Contains(f.HomeId) || clubs.Contains(f.AwayId))).ToList())
+            {
+                var others = c.Season.Fixtures.Where(x => x != f).SelectMany(x => new[] { (x.HomeId, x.Date), (x.AwayId, x.Date) }).ToHashSet();
+                others.UnionWith(BusyElsewhere(c));
+                var d = semi.AddDays(4);
+                while (Beside(others, f.HomeId, d) || Beside(others, f.AwayId, d)) d = d.AddDays(1);
+                f.Date = d;
+            }
+    }
+
+    private static bool NearGames(SeriesState series, DateOnly prev, HashSet<(int, DateOnly)> busy) =>
+        Enumerable.Range(0, 10).Any(i => busy.Contains((series.HighId, prev.AddDays(i))) || busy.Contains((series.LowId, prev.AddDays(i))));
+
+    /// <summary>H455: the next day, by <paramref name="latest"/>, clear of both clubs' other games by a day each side (null when there's none inside nine days).</summary>
+    private static DateOnly? RestedDay(SeriesState series, DateOnly prev, HashSet<(int, DateOnly)> busy, DateOnly? latest)
+    {
+        for (int i = 2; i <= 9; i++)
+            if (prev.AddDays(i) is var d && !(d > latest) && !Beside(busy, series.HighId, d) && !Beside(busy, series.LowId, d)) return d;
+        return null;
     }
 
     /// <summary>Every (club, day) with a game in a competition other than <paramref name="comp"/>, for this competition's clubs
@@ -956,8 +1049,10 @@ public sealed class GameWorld
             if (c == comp || !c.Season.Participants.Any(mine.Contains)) continue;
             foreach (var f in c.Season.Fixtures)
             {
-                if (mine.Contains(f.HomeId)) busy.Add((f.HomeId, f.Date));
-                if (mine.Contains(f.AwayId)) busy.Add((f.AwayId, f.Date));
+                // H455: a Final Four club keeps the final's day (two after the semi-final) free before the final is drawn.
+                bool semi = IsFinalFourSemi(c, f);
+                foreach (int id in new[] { f.HomeId, f.AwayId })
+                    if (mine.Contains(id)) { busy.Add((id, f.Date)); if (semi) busy.Add((id, f.Date.AddDays(2))); }
             }
         }
         return busy;

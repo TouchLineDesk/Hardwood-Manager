@@ -61,10 +61,11 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private string _searchTitle = "";
     [ObservableProperty] private string _searchCount = "";
     [ObservableProperty] private string _searchLine = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHire))] private HirePanel? _hirePanel;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHire)), NotifyPropertyChangedFor(nameof(HireEdge))] private HirePanel? _hirePanel;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEmptyNote))] private string _emptyNote = "";
     public bool HasEmptyNote => EmptyNote.Length > 0;
     public bool HasHire => HirePanel != null;
+    public IBrush? HireEdge => HirePanel?.Edge;
     public string KeyHead => StaffCards.KeyName(SearchRole)[..3].ToUpperInvariant();
 
     /// <summary>You (or a "Find one" button) chose the post; until then the page opens on the one that needs you most.</summary>

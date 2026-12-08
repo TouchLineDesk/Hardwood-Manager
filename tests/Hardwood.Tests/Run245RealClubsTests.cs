@@ -35,7 +35,9 @@ public class Run245RealClubsTests
         // 38 rounds on Saturdays and Mondays, everyone home and away, no club twice on a day, done by mid-April.
         var games = aba.Season.Fixtures.SelectMany(f => new[] { f.HomeId, f.AwayId }).GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
         Assert.All(aba.Clubs, t => Assert.Equal(38, games[t.Id]));
-        Assert.All(aba.Season.Fixtures, f => Assert.Contains(f.Date.DayOfWeek, new[] { DayOfWeek.Saturday, DayOfWeek.Monday }));
+        // Run 373 (H455): a EuroLeague or EuroCup club's game may move to another day to leave a rest day; every other game keeps its weekday.
+        var cup = world.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Continental).SelectMany(c => c.Season.Participants).ToHashSet();
+        Assert.All(aba.Season.Fixtures.Where(f => !cup.Contains(f.HomeId) && !cup.Contains(f.AwayId)), f => Assert.Contains(f.Date.DayOfWeek, new[] { DayOfWeek.Saturday, DayOfWeek.Monday }));
         Assert.True(aba.Season.Fixtures.Max(f => f.Date) <= new DateOnly(league.Season + 1, 4, 13));
         Assert.All(aba.Season.Fixtures.SelectMany(f => new[] { (f.Date, f.HomeId), (f.Date, f.AwayId) }).GroupBy(x => x).Where(g => g.Count() > 1), g => Assert.Fail($"{g.Key} plays twice"));
 

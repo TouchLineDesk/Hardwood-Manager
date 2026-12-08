@@ -100,7 +100,7 @@ public sealed partial class BoardViewModel
         double gap = Math.Round(pace) - target;
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? "The season hasn't started"
-            : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses} · goal {(ok ? "met" : "missed")}"
+            : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · goal {(ok ? "met" : "missed")}"
             : done ? $"Finished with {rec.Wins} wins vs {target}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
         var paceTone = hiredAfter || games == 0 ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));

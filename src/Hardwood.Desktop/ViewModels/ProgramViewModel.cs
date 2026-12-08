@@ -164,16 +164,17 @@ public sealed partial class ProgramViewModel : PageViewModel
             bool early = rec.Games < 5 && !reviewed;
             double onPace = rec.Games > 0 ? (double)rec.Wins / rec.Games * ctx.SeasonGames : 0;
             var (tag, bg, fg) = reviewed && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
+                : rec.Games >= ctx.SeasonGames ? (rec.Wins >= e.TargetWins ? ("TARGET MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("TARGET MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))   // H428 (run 373): the season is played, the review still to come
                 : early ? ("TOO EARLY", RecruitingViewModel.ChipGreyBg, RecruitingViewModel.Grey)
                 : onPace >= e.TargetWins ? ("ON COURSE", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("AT RISK", RecruitingViewModel.ChipAmberBg, SquadHeaderModel.SoftAmber);
             goals.Add(new ProgramGoal($"{Board.Upper(Board.GoalText(e, ctx))} · around {e.TargetWins} wins", tag, bg, fg, true,
                 Math.Clamp(rec.Wins / (double)games, 0, 1) * 100, Math.Clamp(e.TargetWins / (double)games, 0, 1) * 100,
-                tag == "AT RISK" ? SquadHeaderModel.Amber : tag == "MISSED" ? SquadHeaderModel.Red : SquadHeaderModel.Green,
+                tag == "AT RISK" ? SquadHeaderModel.Amber : tag.EndsWith("MISSED", StringComparison.Ordinal) ? SquadHeaderModel.Red : SquadHeaderModel.Green,
                 (pace.Length > 0 ? pace + ". " : "") + "The white tick is the win target."));
             foreach (var d in e.Demands)
             {
                 bool ok = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved);
-                goals.Add(new ProgramGoal(Board.Describe(d), ok ? "ON COURSE" : "AT RISK", ok ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
+                goals.Add(new ProgramGoal(Board.Describe(d), reviewed ? ok ? "MET" : "MISSED" : ok ? "ON COURSE" : "AT RISK", ok ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
                     ok ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber, false, 0, 0, SquadHeaderModel.Green, ""));
             }
         }

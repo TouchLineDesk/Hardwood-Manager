@@ -351,7 +351,7 @@ public sealed partial class HomeViewModel : PageViewModel
         // H142 (run 133): each unhappy player's line says why (his biggest worry, as on the Squad page) and where to act.
         double winPct = rec.Games > 0 ? rec.WinPct : 0.5;
         // H258 (run 252): a senior whose college career is over isn't on the pulse (he graduates in the summer).
-        foreach (var p in team.Roster.Where(p => (p.TradeRequested || p.Morale < 45) && !Session.CollegeCareerOver(p)).OrderBy(p => p.Morale).Take(5))
+        foreach (var p in team.Roster.Where(p => (p.TradeRequested || MoodRow.Band(p.Morale) == 0) && !Session.CollegeCareerOver(p)).OrderBy(p => p.Morale).Take(5))
         {
             var pst = Session.MoodStats(p);
             var worst = PeopleEngine.Factors(p, team, winPct, pst, Session.League.Finance, s.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect).FirstOrDefault();

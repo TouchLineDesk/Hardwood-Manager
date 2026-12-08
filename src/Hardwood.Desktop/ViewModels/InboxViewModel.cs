@@ -469,7 +469,7 @@ public sealed partial class InboxViewModel : PageViewModel
             return new WeekGame
             {
                 R = g.Won ? "W" : "L", RBg = g.Won ? InboxBrushes.Win : InboxBrushes.Loss, RFg = g.Won ? InboxBrushes.WinInk : InboxBrushes.White,
-                Date = g.Date.ToString("ddd MMM d"), Opp = $"{(g.Home ? "vs" : "at")} {g.Opponent.City}", Score = $"{g.Us}-{g.Them}",
+                Date = g.Date.ToString("ddd MMM d"), Opp = $"{g.At} {g.Opponent.City}", Score = $"{g.Us}-{g.Them}",
                 Star = best != null ? $"{best.Player.Name} {best.Points} pts, {(best.Rebounds >= best.Assists ? $"{best.Rebounds} reb" : $"{best.Assists} ast")}" : "",
                 Box = res != null ? new RelayCommand(() => Shell.ShowBoxScore(res)) : null,
             };

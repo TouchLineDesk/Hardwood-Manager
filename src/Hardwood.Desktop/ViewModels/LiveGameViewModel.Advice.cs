@@ -8,10 +8,12 @@ namespace Hardwood.Desktop.ViewModels;
 /// <summary>Run 357: a switch your assistant offers: <see cref="In"/> takes the hot man, <see cref="Out"/> takes <see cref="In"/>'s.</summary>
 public sealed record SwitchCall(Player Hot, Player Out, Player In, Player Other, int Straight, int OutDefence, int InDefence, bool Interior)
 {
-    public string Text => $"{Hot.LastName} has scored {Straight} straight on {Out.LastName}. Switch {In.LastName} onto him?";
+    /// <summary>H460 (run 373): the four men by surname, with an initial when two of them share it.</summary>
+    public string Nm(Player p) => Lineups.Label(p, new[] { Hot, Out, In, Other });
+    public string Text => $"{Nm(Hot)} has scored {Straight} straight on {Nm(Out)}. Switch {Nm(In)} onto him?";
     private string Kind => Interior ? "Interior" : "Perimeter";
-    public string Plus => $"{Kind} defence {InDefence}, {Out.LastName} {OutDefence}";
-    public string Minus => $"{Out.LastName} takes {Other.LastName}";
+    public string Plus => $"{Kind} defence {InDefence}, {Nm(Out)} {OutDefence}";
+    public string Minus => $"{Nm(Out)} takes {Nm(Other)}";
     public string Tip => $"+ {Plus}\n− {Minus}\nFrom the next possession, for this game only";
 }
 
@@ -69,7 +71,7 @@ public sealed partial class LiveGameViewModel
         var best = them.Where(t => t != hot).Select(t => (Other: t, In: map[t.Id]))
             // Their star's stopper stays where he is; and the worse of the two matchups must come out better than it was (as Suggest matchups judges).
             .Where(x => x.In != beaten && !(x.Other == star && ours.StarStopperId == x.In.Id) && D(x.In) >= D(beaten) + BetterBy
-                        && Math.Min(TacticsViewModel.Grade(x.In, hot), TacticsViewModel.Grade(beaten, x.Other)) > Math.Min(TacticsViewModel.Grade(beaten, hot), TacticsViewModel.Grade(x.In, x.Other)))
+                        && Math.Min(TacticsViewModel.SkillGap(x.In, hot), TacticsViewModel.SkillGap(beaten, x.Other)) > Math.Min(TacticsViewModel.SkillGap(beaten, hot), TacticsViewModel.SkillGap(x.In, x.Other)))
             .OrderByDescending(x => D(x.In)).ThenBy(x => x.In.Id).FirstOrDefault();
         return best.In == null ? null : new SwitchCall(hot, beaten, best.In, best.Other, straight, D(beaten), D(best.In), inside);
     }
@@ -122,8 +124,8 @@ public sealed partial class LiveGameViewModel
         m[c.Hot.Id] = c.In.Id; m[c.Other.Id] = c.Out.Id;
         t.Matchups = m;
         if (c.Hot == star && t.StarStopperId == c.Out.Id) t.StarStopperId = _liveStopper = c.In.Id;   // the engine asks the stopper first
-        Status = $"{c.In.LastName} takes {c.Hot.LastName}, {c.Out.LastName} takes {c.Other.LastName}. From the next possession, this game only.";
-        Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {c.In.LastName} switches onto {c.Hot.LastName}");
+        Status = $"{c.Nm(c.In)} takes {c.Nm(c.Hot)}, {c.Nm(c.Out)} takes {c.Nm(c.Other)}. From the next possession, this game only.";
+        Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {c.Nm(c.In)} switches onto {c.Nm(c.Hot)}");
         if (IsPlays) UpdatePlays();
         NotifyRail();
     }

@@ -641,7 +641,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Shell.Guide.LiveTick();
         var r = _live.Result;
         PeriodLine = PeriodLineFor(AwayName, r.Away.PointsByPeriod, HomeName, r.Home.PointsByPeriod, r.Periods);
-        Shell.NextGameText = TopBarLine(r.Home.Team == Us, (r.Home.Team == Us ? r.Away : r.Home).Team.Abbreviation, breakText == "HALFTIME" ? "Halftime" : _live.Period == 0 ? (r.Periods == 2 ? "H1" : "Q1") : _live.PeriodText, _live.Complete,
+        Shell.NextGameText = TopBarLine(r.Home.Team == Us || r.Neutral, (r.Home.Team == Us ? r.Away : r.Home).Team.Abbreviation, breakText == "HALFTIME" ? "Halftime" : _live.Period == 0 ? (r.Periods == 2 ? "H1" : "Q1") : _live.PeriodText, _live.Complete,
             r.Home.Team == Us ? HomeScore : AwayScore, r.Home.Team == Us ? AwayScore : HomeScore);
         // H106 (run 112): with FINAL on screen the bar said "1-0 · Final: L 123-129"; the record counts this game already.
         if (_live.Complete && Session.Employed && Session.LiveGameCountsInRecord)

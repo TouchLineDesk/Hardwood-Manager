@@ -79,7 +79,7 @@ public class Run165DressingRoomTests
         Assert.Contains(one, x => x.reason == "P L5 is sulking" && x.effect == -PeopleEngine.SulkCost);
         team.Roster[6].Morale = 25; team.Roster[7].Morale = 20;
         var three = PeopleEngine.ChemistryFactors(team, college: true);
-        Assert.Contains(three, x => x.reason == "3 unhappy players in the locker room" && x.effect == -3 * PeopleEngine.SulkCost);
+        Assert.Contains(three, x => x.reason == "3 players sulking (mood under 38)" && x.effect == -3 * PeopleEngine.SulkCost);
         Assert.DoesNotContain(PeopleEngine.ChemistryFactors(team), x => x.reason.Contains("sulking") || x.reason.Contains("locker room")); // the pros unchanged
     }
 

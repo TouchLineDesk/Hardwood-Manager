@@ -167,7 +167,7 @@ public sealed partial class TacticsViewModel
             bool dbl = his?.Double ?? false;   // run 350: his double call (a weak assistant can miss it)
             var stopper = his?.Stopper is int id ? Me.Roster.FirstOrDefault(p => p.Id == id) : null;
             string matchup = star == null ? "his matchups"
-                : (stopper != null ? $"{stopper.LastName} on {star.LastName}" : $"{star.LastName}: normal matchups") + (dbl ? ", doubled" : "");
+                : (stopper != null ? $"{Lineups.Label(stopper, Me.Roster)} on {Lineups.Label(star, next.Opponent.Roster)}" : $"{Lineups.Label(star, next.Opponent.Roster)}: normal matchups") + (dbl ? ", doubled" : "");
             return $"{who} His plan for {next.Date:ddd, MMM d}: {sys} · {sch} · {matchup}.";
         }
     }

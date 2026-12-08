@@ -94,7 +94,10 @@ public sealed partial class LiveGameViewModel
     public string SlotLine => Night.Slot;
     public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : "regional TV")}";
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
-    public IBrush AwayInk => new SolidColorBrush(Bright(Color.Parse(AwayTeam.PrimaryColor)));
+    /// <summary>H462 (run 373): white, like the away score: a club's blue or grey didn't read on the dark box.</summary>
+    public IBrush AwayInk => Brushes.White;
+    /// <summary>H460 (run 373): a surname, with an initial (or the first name) when a team-mate shares it.</summary>
+    private string Nm(Player p) => Lineups.Label(p, (HomeTeam.Roster.Contains(p) ? HomeTeam : AwayTeam).Roster);
 
     /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
     public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
@@ -172,7 +175,7 @@ public sealed partial class LiveGameViewModel
         var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic));
         if (star == null) return;
         var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
-        _starLine = $"More shots for {star.LastName}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
+        _starLine = $"More shots for {Nm(star)}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
         if (_lastShout == Shout.FeedStar) NotifyShoutLines();
     }
     private void NotifyShoutLines() { OnPropertyChanged(nameof(ShoutHead)); OnPropertyChanged(nameof(ShoutLines)); }
@@ -218,12 +221,12 @@ public sealed partial class LiveGameViewModel
         var picked = Lineup.Select(s => s.Selected).OfType<Player>().Distinct().ToList();
         var next = LineupEdited && picked.Count == 5 && !picked.Any(x => box.LineFor(x).FouledOut) ? picked : NextFive();
         var floor = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).ToHashSet();
-        if (floor.Contains(p) && next.Contains(p)) { Status = $"{p.LastName} is already in."; UpdatePanel(); return; }   // the engine's own sub beat you to it
-        if (next.Contains(p)) { AskFor(next); Status = $"{p.LastName} goes in at the next dead ball."; return; }
+        if (floor.Contains(p) && next.Contains(p)) { Status = $"{Nm(p)} is already in."; UpdatePanel(); return; }   // the engine's own sub beat you to it
+        if (next.Contains(p)) { AskFor(next); Status = $"{Nm(p)} goes in at the next dead ball."; return; }
         if (next.Where(floor.Contains).OrderBy(_live.EnergyOf).FirstOrDefault() is not { } tired) return;
         next[next.IndexOf(tired)] = p;
         AskFor(next);
-        Status = $"{p.LastName} for {tired.LastName} at the next dead ball.";
+        Status = $"{Nm(p)} for {Nm(tired)} at the next dead ball.";
     }
 
     /// <summary>Ask the engine for a five, and show it in the pickers as the one applied.</summary>
@@ -254,9 +257,9 @@ public sealed partial class LiveGameViewModel
             string line = l.Seconds <= 0 ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * _live.EnergyOf(p):0}%";
             string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
             bool on = !Complete && !l.FouledOut && !waiting && tired != null;
-            string tip = l.FouledOut ? $"{p.LastName} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
-                : tired == null ? "All five are already coming off" : $"In for {tired.LastName} ({100 * _live.EnergyOf(tired):0}%), the most tired man on the floor";
-            return new LiveBenchRow(p, ArenaBoard.Surname(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
+            string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
+                : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * _live.EnergyOf(tired):0}%), the most tired man on the floor";
+            return new LiveBenchRow(p, Nm(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
         }).ToList();
         // The command is new each time, so compare what's drawn.
         static string Key(IEnumerable<LiveBenchRow> x) => string.Join("|", x.Select(b => $"{b.Player.Id},{b.Line},{b.Action},{b.Enabled},{b.Tip}"));
@@ -279,7 +282,7 @@ public sealed partial class LiveGameViewModel
                 Math.Abs(us - them) < 1e-9 ? LvGrey : us > them ? LvGreen : LvRed);
         }).ToList();
         IReadOnlyList<PerformerRow> Top(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(l => l.Rebounds + l.Assists).Take(2)
-            .Select(l => new PerformerRow(l.Player, l.Player.LastName, $"{l.Points} pts, {(l.Assists > l.Rebounds ? $"{l.Assists} ast" : $"{l.Rebounds} reb")}")).ToList();
+            .Select(l => new PerformerRow(l.Player, Nm(l.Player), $"{l.Points} pts, {(l.Assists > l.Rebounds ? $"{l.Assists} ast" : $"{l.Rebounds} reb")}")).ToList();
         var r = _live.Result;
         OurTop = Top(UsHome ? r.Home : r.Away); TheirTop = Top(UsHome ? r.Away : r.Home);
     }

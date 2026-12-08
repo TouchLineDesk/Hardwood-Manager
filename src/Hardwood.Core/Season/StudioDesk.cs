@@ -542,7 +542,7 @@ public sealed partial class GameSession
             .OrderBy(g => g.Played ? 0 : 1).ThenBy(g => Math.Min(g.HomeRank ?? cw.Rank(g.HomeId) ?? 99, g.AwayRank ?? cw.Rank(g.AwayId) ?? 99))
             .Select(g => g.Played
                 ? $"Final: {Nm(g.AwayId, g.AwayRank ?? cw.Rank(g.AwayId))} {g.AwayPts}, {Nm(g.HomeId, g.HomeRank ?? cw.Rank(g.HomeId))} {g.HomePts}"
-                : $"Later: {Nm(g.AwayId, cw.Rank(g.AwayId))} at {Nm(g.HomeId, cw.Rank(g.HomeId))}")
+                : $"Later: {Nm(g.AwayId, cw.Rank(g.AwayId))} {(g.IsNeutral() ? "v" : "at")} {Nm(g.HomeId, cw.Rank(g.HomeId))}")
             .Take(8).ToList();
     }
 }

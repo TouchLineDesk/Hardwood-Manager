@@ -170,7 +170,7 @@ public sealed partial class TeamViewModel
             bool win = Won(g);
             var opp = g.Home == t ? g.Away : g.Home;
             return new FormBlock(win ? "W" : "L", win ? Drawn.GreenBar : Drawn.RedBar, Drawn.B("#0F1218"),
-                $"{(win ? "W" : "L")} {(g.Home == t ? g.HomePts : g.AwayPts)}-{(g.Home == t ? g.AwayPts : g.HomePts)} {(g.Home == t ? "vs" : "at")} {opp.Abbreviation} · {g.Date:ddd MMM d}");
+                $"{(win ? "W" : "L")} {(g.Home == t ? g.HomePts : g.AwayPts)}-{(g.Home == t ? g.AwayPts : g.HomePts)} {(g.Home == t || g.Neutral ? "vs" : "at")} {opp.Abbreviation} · {g.Date:ddd MMM d}");
         }).ToList();
 
         // ---- the Overview.
@@ -336,7 +336,7 @@ public sealed partial class TeamViewModel
         var tiles = new List<TeamTile>();
         // College plays its invitationals, showcases, conference tournaments and March on neutral floors (`CollegeGame.IsNeutral`,
         // which the book keeps as the event's name in `Stage`), so those games are neither home nor away games.
-        bool Neutral(BookGame g) => o.College && g.Stage is not ("Conference" or "Non-conference");
+        bool Neutral(BookGame g) => g.Neutral;
         var atHome = counted.Where(g => g.Home == t && !Neutral(g)).ToList();
         var away = counted.Where(g => g.Away == t && !Neutral(g)).ToList();
         var neutral = counted.Where(Neutral).ToList();
@@ -400,7 +400,7 @@ public sealed partial class TeamViewModel
                 note = night.Code; if (night.OnNationalTv) fg = Drawn.Gold;
             }
             else note = g.Home == t ? "Home" : "Away";
-            return new ComingRow(g.Date.ToString("MMM d").ToUpperInvariant(), opp, $"{(g.Home == t ? "vs" : "at")} {opp.City}", note, fg);
+            return new ComingRow(g.Date.ToString("MMM d").ToUpperInvariant(), opp, $"{(g.Home == t || g.Neutral ? "vs" : "at")} {opp.City}", note, fg);
         }).ToList();
         ComingEmpty = Coming.Count == 0 ? "No game drawn yet." : "";
     }

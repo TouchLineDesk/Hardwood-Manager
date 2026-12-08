@@ -97,6 +97,7 @@ public sealed partial class LeadersViewModel
         Tabs = LeagueTabs.For(Shell, LeagueTabs.Leaders);
         var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players).Concat(s.League.Retired)
             .Concat(s.World.College?.Players ?? Enumerable.Empty<Player>())
+            .Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>())   // run 373: a senior in the draft class still led the season
             .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         var book = LeagueBook.Get(s, LeagueKey)!;
         bool top = LeagueKey == LeagueBook.NablKey;
