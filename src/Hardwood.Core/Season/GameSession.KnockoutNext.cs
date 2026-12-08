@@ -49,16 +49,21 @@ public sealed partial class GameSession
                 : new("Selection Sunday", won ? "Conference champions" : "The bracket is next", won ? "They are the conference tournament champions. Selection Sunday is next." : "Now they wait for Selection Sunday.");
         }
         // Review: by both clubs, not `HumanSeries` (the next round's may already be made), and the Finals' last game starts the summer.
-        if (!InNabl || PlayoffSeries.LastOrDefault(x => x.Higher == us && x.Lower == them || x.Higher == them && x.Lower == us) is not { } se) return null;
-        bool counted = se.Games.Any(x => ReferenceEquals(x, r) || r.Date != null && x.Date == r.Date);
-        if (!counted && (se.Complete || Phase != SessionPhase.Postseason)) return null;
-        int mine = (se.Higher == us ? se.HigherWins : se.LowerWins) + (!counted && won ? 1 : 0), theirs = (se.Higher == us ? se.LowerWins : se.HigherWins) + (!counted && !won ? 1 : 0);
-        if ((mine >= se.WinsNeeded || theirs >= se.WinsNeeded) && Phase == SessionPhase.Postseason && HumanSeries is { Complete: false } on && on != se)
+        if (!InNabl) return null;
+        // A series of yours that's waiting to start: the next round's, or the first round after the last day of the season.
+        KnockoutStep? Waiting(Series? after)
         {
+            if (Phase != SessionPhase.Postseason || HumanSeries is not { Complete: false, Games.Count: 0 } on || on == after) return null;
             var opp = on.Higher == us ? on.Lower : on.Higher;
             string at = on.HigherHosts(1) == (on.Higher == us) ? "vs" : "at";
             return new($"{(on.WinsNeeded > 1 ? "Game 1 " : "")}{at} {opp.Abbreviation}", on.Round, $"Next up: {opp.FullName} in the {on.Round}.");
         }
+        if (PlayoffSeries.LastOrDefault(x => x.Higher == us && x.Lower == them || x.Higher == them && x.Lower == us) is not { } se) return Waiting(null);
+        bool counted = se.Games.Any(x => ReferenceEquals(x, r) || r.Date != null && x.Date == r.Date);
+        // Review: only the game being played may be added to the series. Game 82 against your first-round opponent isn't Game 1.
+        if (!counted && _liveSeries != se) return Waiting(null);
+        int mine = (se.Higher == us ? se.HigherWins : se.LowerWins) + (!counted && won ? 1 : 0), theirs = (se.Higher == us ? se.LowerWins : se.HigherWins) + (!counted && !won ? 1 : 0);
+        if ((mine >= se.WinsNeeded || theirs >= se.WinsNeeded) && Waiting(se) is { } next) return next;
         if (mine >= se.WinsNeeded)
             return se.Round == "Finals" ? new("Champions", $"Won the Finals {mine}-{theirs}", "They are the champions.")
                 : se.Round == Season.Postseason.ThirdFinal ? new("Winners", Season.Postseason.ThirdPlaceName, "They win the third-place tournament.")

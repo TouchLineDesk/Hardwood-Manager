@@ -163,6 +163,9 @@ public class Run371BugBatchTests
         {
             foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
             s.AdvanceDay();
+            // Review: the season's last game, even against your first-round opponent, never counts in the series.
+            if (s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false, Games.Count: 0 } first && s.MyGames().Last(g => g.Played).Result is { } prev)
+                Assert.StartsWith(first.WinsNeeded > 1 ? "Game 1 " : "", s.KnockoutNext(prev)!.Short);
             if (s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false, Games.Count: > 0 } hs)
             {
                 var step = s.KnockoutNext(hs.Games[^1])!;
