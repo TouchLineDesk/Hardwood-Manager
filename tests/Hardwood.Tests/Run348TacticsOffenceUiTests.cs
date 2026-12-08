@@ -58,7 +58,7 @@ public class Run348TacticsOffenceUiTests
                 Assert.Equal(new[] { "OFFENCE FIT", "DEFENCE FIT", "ROLES FIT", "PROJECTED NET" }, t.Tiles.Take(4).Select(x => x.Label));
                 Assert.StartsWith("VS ", t.Tiles[4].Label);
                 Assert.Contains(t.Tiles[4].Value, new[] { "Ready", "Plan at risk" });
-                Assert.Matches(@"^[+-]?\d+\.\d$|^0$", t.Tiles[3].Value);
+                Assert.Matches(@"^[+-]\d+$|^Even$", t.Tiles[3].Value);
                 Assert.Matches(@"^scores \d+, allows \d+ per 100$", t.Tiles[3].Sub);
                 Assert.True(window.GetVisualDescendants().OfType<Hardwood.Desktop.Controls.StarRow>().Count(x => x.IsEffectivelyVisible) >= 3 + t.SystemCards.Count);
 
