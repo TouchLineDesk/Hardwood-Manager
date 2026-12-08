@@ -62,15 +62,15 @@ public class Run358MoodReloadTests
     private static string Scores(GameSession s) => string.Join(" ", s.Results.OrderBy(r => r.Key).Select(r => $"{r.Key}:{r.Value.Home.Points}-{r.Value.Away.Points}"));
 
     [Fact]
-    public void A_summer_then_a_reload_keeps_every_mood_and_the_same_next_season()
+    public void A_summer_then_a_reload_keeps_every_mood_and_the_same_next_season()   // run 373: seed 68 (43 leave the NBA); seed 66 now has 12
     {
         var dir = Path.Combine(Path.GetTempPath(), "hw-run358-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {
             var path = Path.Combine(dir, "career.hwsave");
-            var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(66, 2026, GameSession.DefaultFullSim);
-            var s = GameSession.NewGame(66, league.Teams.First(t => t.Abbreviation == "OKC").Id, path);
+            var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(68, 2026, GameSession.DefaultFullSim);
+            var s = GameSession.NewGame(68, league.Teams.First(t => t.Abbreviation == "OKC").Id, path);
             int guard = 0;
             while (s.Phase != SessionPhase.Offseason && guard++ < 500) s.AdvanceDay();
             var nba = s.League.AllActivePlayers.Select(p => p.Id).ToHashSet();
