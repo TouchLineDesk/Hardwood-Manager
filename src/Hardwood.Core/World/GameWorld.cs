@@ -982,12 +982,12 @@ public sealed class GameWorld
             {
                 // Run 222: never on a day either club already plays in another competition (a domestic playoff game against
                 // a EuroCup round, or a cup knockout against a domestic playoff game already set).
-                date = prev.AddDays(gameNo > 1 ? 2 : 1);
                 busy ??= BusyElsewhere(comp);
                 // H455 (run 373): a club still playing elsewhere gets the first day, whatever the weekday, with no game of either
                 // club's the day before or after. With none inside nine days (or in time for the Final Four) only the same day is
                 // ruled out, as before; a series with a Final Four to reach takes any weekday then too.
                 bool near = NearGames(series, prev, busy);
+                date = prev.AddDays(near || gameNo > 1 ? 2 : 1);
                 if (near && RestedDay(series, prev, busy, p.FinalFour ? FinalFourPace(s, series, gameNo) : null) is { } rested) date = rested;
                 else while (!(near && p.FinalFour) && !p.PlayoffDays.Contains(date.DayOfWeek) || busy.Contains((series.HighId, date)) || busy.Contains((series.LowId, date)))
                     date = date.AddDays(1);
@@ -1003,7 +1003,7 @@ public sealed class GameWorld
 
     /// <summary>H455: the latest day a game before the Final Four may wait for: the play-in by April 24, then four days a game.</summary>
     private static DateOnly FinalFourPace(CompetitionSeason s, SeriesState series, int gameNo) =>
-        series.Round == PlayInFinal ? new DateOnly(s.Year + 1, 4, 24) : series.RoundIndex < 0 ? new DateOnly(s.Year + 1, 4, 20)
+        series.Round == PlayInFinal ? new DateOnly(s.Year + 1, 4, 24) : series.RoundIndex < 0 ? new DateOnly(s.Year + 1, 4, 22)
         : new DateOnly(s.Year + 1, 5, 16).AddDays(-4 * (series.BestOf - gameNo));
 
     private static bool IsFinalFourSemi(WorldCompetition c, Fixture f) =>
