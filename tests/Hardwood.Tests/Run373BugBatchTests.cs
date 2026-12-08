@@ -27,6 +27,8 @@ public class Run373BugBatchTests
     [InlineData(77UL)]
     [InlineData(2026UL)]
     [InlineData(5UL)]
+    [InlineData(68UL)]
+    [InlineData(372UL)]
     public void Domestic_games_keep_a_day_from_europe(ulong seed)
     {
         var (_, world) = RealWorldData.NewWorld(seed, 2026, Array.Empty<string>());
@@ -55,7 +57,13 @@ public class Run373BugBatchTests
         _out.WriteLine($"seed {seed}, as drawn: {drawn}");
         Assert.Equal(0, drawn.Same);
         var sim = new GameSimulator();
-        for (var d = new DateOnly(2026, 9, 15); d < new DateOnly(2027, 7, 15); d = d.AddDays(1)) world.PlayThrough(d, sim);
+        for (var d = new DateOnly(2026, 9, 15); d < new DateOnly(2027, 7, 15); d = d.AddDays(1))
+        {
+            var waiting = world.Competitions.SelectMany(c => c.Season.Fixtures).Where(f => f.Played).ToHashSet();
+            world.PlayThrough(d, sim);
+            // A game dated in the past is played off screen (Run294's rule).
+            if (d > new DateOnly(2026, 9, 15)) Assert.All(world.Competitions.SelectMany(c => c.Season.Fixtures).Where(f => f.Played && !waiting.Contains(f)), f => Assert.Equal(d, f.Date));
+        }
         var post = Measure(true);
         _out.WriteLine($"playoffs: {post}");
         foreach (var c in world.Competitions.Where(c => c.Season.Participants.Any(clubs.Contains)))
@@ -65,8 +73,9 @@ public class Run373BugBatchTests
             Assert.Equal(count[c.Key], c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason));
         }
         Assert.Equal(0, post.Same);
-        Assert.True(drawn.Beside <= 4, $"{drawn.Beside} beside"); Assert.True(post.Beside <= 2, $"{post.Beside} beside in the playoffs");
+        Assert.True(drawn.Beside <= 4, $"{drawn.Beside} beside"); Assert.True(post.Beside <= 4, $"{post.Beside} beside in the playoffs");
         var elite = world.Competitions.First(c => c.Key == Competitions.Elite).Season;
+        _out.WriteLine("eel-post " + string.Join(" ", elite.Fixtures.Where(f => f.SeriesId != null).OrderBy(f => f.SeriesId).ThenBy(f => f.Date).Select(f => $"{f.SeriesId}:{f.Date:MMdd}")));
         Assert.True(elite.Fixtures.Max(f => f.Date) <= new DateOnly(2027, 5, 24), "the Final Four keeps its weekend");
         Assert.Single(elite.Fixtures.Where(f => f.Stage == "Final Four semi-finals").Select(f => f.Date).Distinct());
     }

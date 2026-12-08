@@ -445,7 +445,7 @@ public sealed partial class CollegeWorld
             CoachNews.Add(($"{p.Name} decommits", $"{who} has backed out of his commitment to you and committed to {to.FullName} instead. "
                 + $"Interest in you was {r.Interest:0}. A verbal commitment holds only until he signs; keep calling the ones you have."));
         else if (flippedFrom != null && to.Id == me)
-            CoachNews.Add(($"{p.Name} flips to you", $"{who} has backed out of his commitment to {flippedFrom.FullName} and committed to you. He enrolls in the summer of {r.ClassOf}."));
+            CoachNews.Add(($"{p.Name} flips to you", $"{who} has backed out of his commitment to {flippedFrom.FullName} and committed to you. He enrolls in the summer of {r.ClassOf}." + LastPlace(to, p, r.ClassOf)));
         else if (to.Id == me)
             CoachNews.Add(($"{p.Name} commits to you", $"{who} {(signingDay ? "signed with you on signing day" : "has committed to you")}. He enrolls in the summer of {r.ClassOf}." + LastPlace(to, p, r.ClassOf)));
         // Only a prospect you'd offered gets a message when he goes elsewhere (critic review #8: a college coach's inbox had

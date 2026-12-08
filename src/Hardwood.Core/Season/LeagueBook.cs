@@ -11,7 +11,7 @@ public sealed record BookTableRow(Team Team, int W, int L, int PointsFor, int Po
     public double Diff => G == 0 ? 0 : (double)(PointsFor - PointsAgainst) / G;
 }
 
-public sealed record BookGame(DateOnly Date, Team Home, Team Away, int? HomePts, int? AwayPts, string Stage, GameResult? Box)
+public sealed record BookGame(DateOnly Date, Team Home, Team Away, int? HomePts, int? AwayPts, string Stage, GameResult? Box, bool Neutral = false)
 {
     public bool Played => HomePts != null;
     public bool Involves(Team t) => Home == t || Away == t;
@@ -428,7 +428,7 @@ public sealed class LeagueBook
                 var (w, l) = col.Record(r.TeamId);
                 return new BookTableRow(T(r.TeamId), w, l, 0, 0, conf.Short, $"{r.Wins}-{r.Losses} in conf");
             })).ToList(),
-            Games = () => se.Games.OrderBy(g => g.Date).Select(g => new BookGame(g.Date, T(g.HomeId), T(g.AwayId), g.HomePts, g.AwayPts, g.Event ?? g.Stage, null)).ToList(),
+            Games = () => se.Games.OrderBy(g => g.Date).Select(g => new BookGame(g.Date, T(g.HomeId), T(g.AwayId), g.HomePts, g.AwayPts, g.Event ?? g.Stage, null, g.IsNeutral())).ToList(),
             Stats = () => se.Stats.Select(kv => new BookStat(kv.Key, kv.Value.TeamId, kv.Value.G, kv.Value.Min, kv.Value.Pts, kv.Value.Reb, kv.Value.Ast,
                 kv.Value.Stl, kv.Value.Blk, kv.Value.Fgm, kv.Value.Fga, kv.Value.Tpm, kv.Value.Tpa)).ToList(),
             Series = () => new(),

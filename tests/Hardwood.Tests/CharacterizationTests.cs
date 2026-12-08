@@ -230,7 +230,9 @@ public class CharacterizationTests
         // "in the league", not "overall". With "overall" put back, the old pin holds exactly.
         // Run 338 (danny-nba-top-league-dec5): re-pinned (was CAC2569D71A67221). Made-up pros abroad and in the pyramid are
         // rated below CA 125 (GameWorld.OutsideTop), so the world's clubs, its quick results and the generator's later draws move.
-        Pin("career seed 2026, 30 days, no saves", "81520DB9C1CDA71D", Session(s));
+        // Run 373 (H455): re-pinned (was 81520DB9C1CDA71D). Domestic games beside a EuroLeague or EuroCup game move to another day,
+        // so the world's games are played in a different order on the shared stream. No random draw was added.
+        Pin("career seed 2026, 30 days, no saves", "4D6199D25CDF2208", Session(s));
     }
 
     [Fact]

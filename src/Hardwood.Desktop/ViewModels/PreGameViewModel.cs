@@ -454,7 +454,7 @@ public sealed partial class PreGameViewModel : PageViewModel
             }
             Fives = rows;
             // The same two men both ways ("go at Bennett", "Bennett has the better of Fox") reads as a contradiction: name another pair.
-            var others = attacks.Where(x => !beaten.Contains((x.Us, x.Them))).ToList();   // H469: none of the mismatches, not only the worst
+            var others = attacks.Where(x => !beaten.Any(b => b.Item2 == x.Them)).ToList();   // H469: never a man who is beating one of ours, whoever guards him
             if (others.Count > 0) _best = others.MaxBy(x => x.Gap);
             MismatchLine = bad.Count == 0 ? "No mismatches" : $"{bad.Count} mismatch{(bad.Count == 1 ? "" : "es")}: {string.Join(", ", bad.Take(2))}" + (bad.Count > 2 ? $" +{bad.Count - 2}" : "");
             MismatchFg = bad.Count == 0 ? Green : Red;
