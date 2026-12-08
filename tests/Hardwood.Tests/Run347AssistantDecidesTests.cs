@@ -109,6 +109,7 @@ public class Run347AssistantDecidesTests
                 Settle(window);
                 var team = s.HumanTeam; var tac = team.Tactic;
                 MakeItMine(tac, team);
+                if (college) tac.Pace = 98;   // run 374: 108 is past college's fastest (a reload brings it onto the scale)
                 string mine = Key(tac);
                 vm.Navigate("Tactics"); Settle(window);
                 var t = Assert.IsType<TacticsViewModel>(vm.CurrentPage);

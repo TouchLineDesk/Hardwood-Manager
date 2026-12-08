@@ -79,6 +79,7 @@ public class Run374BugBatchTests
         us.Tactic.Presets.Add(new TacticPreset { Pace = 91 });
         us.Tactic.Presets.Add(new TacticPreset());   // an old 99: nobody's step in an 86 league
         Paces.Move(us.Tactic, Paces.Elsewhere, Paces.Elsewhere);   // a load: only the 99 moves
+        Assert.Equal((95, 91, 86), (Paces.Carry(108, 86, 86), Paces.Carry(104, 86, 86), Paces.Carry(99, 86, 86)));   // an old save keeps Run, Fast and Normal
         Assert.Equal((86, 84, 91, 86), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace, us.Tactic.Presets[1].Pace));
         Paces.Move(us.Tactic, Paces.Elsewhere, Paces.Nba);
         Assert.Equal((99, 97, 104, 99), (us.Tactic.Pace, us.Tactic.Own!.Pace, us.Tactic.Presets[0].Pace, us.Tactic.Presets[1].Pace));

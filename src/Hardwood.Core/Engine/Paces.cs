@@ -21,9 +21,10 @@ public static class Paces
     public static int Index(double pace, double normal = Nba) => Enumerable.Range(0, Steps.Length).MinBy(i => Math.Abs(Steps[i].Offset - (pace - normal)));
     public static string Word(double pace, double normal = Nba) => Steps[Index(pace, normal)].Label;
 
-    /// <summary>A pace carried from one league's scale to another's on the same step. One further out than the slider reaches
-    /// was never chosen there (a relegated NBA club still on 99), so it becomes Normal.</summary>
-    public static double Carry(double pace, double from, double to) => Math.Abs(pace - from) > Reach ? to : pace + (to - from);
+    /// <summary>A pace carried from one league's scale to another's on the same step. One faster than the slider
+    /// reaches was set on the NBA's scale (a relegated club's 99, an old save's 108 abroad), so it keeps its NBA step: 99 is
+    /// Normal, 108 is Run. One slower than it reaches becomes Normal.</summary>
+    public static double Carry(double pace, double from, double to) => pace > from + Reach ? to + Math.Clamp(pace - Nba, -Reach, Reach) : pace < from - Reach ? to : pace + (to - from);
 
     /// <summary>Your club changed leagues: its pace, the set-up you kept from a hand-over and your presets keep their step.</summary>
     public static void Move(Tactic t, double from, double to)
