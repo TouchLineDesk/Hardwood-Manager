@@ -129,9 +129,12 @@
                                 <TextBlock Text="{Binding R}" FontWeight="Black" Foreground="{Binding RFg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                               </Border>
                               <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Spacing="1">
-                                <TextBlock TextWrapping="Wrap">
-                                  <Run Text="{Binding Opp}" FontWeight="Bold"/><Run Text="   "/><Run Text="{Binding Score}" FontWeight="ExtraBold"/><Run Text="   "/><Run Text="{Binding Date}" Foreground="#9AA3B2" FontSize="12"/>
-                                </TextBlock>
+                                <!-- Run 371: three texts, not one with runs: a wrapped line of runs was measured a line short at 130%. -->
+                                <WrapPanel>
+                                  <TextBlock Text="{Binding Opp}" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                  <TextBlock Text="{Binding Score}" FontWeight="ExtraBold" Margin="0,0,10,0"/>
+                                  <TextBlock Text="{Binding Date}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/>
+                                </WrapPanel>
                                 <TextBlock Text="{Binding Star}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
                               </StackPanel>
                               <Button Grid.Column="2" Content="Box score" FontSize="12" Padding="10,3" Command="{Binding Box}" IsVisible="{Binding HasBox}" VerticalAlignment="Center"/>

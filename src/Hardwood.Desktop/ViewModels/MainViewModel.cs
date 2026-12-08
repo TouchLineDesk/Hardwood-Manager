@@ -672,7 +672,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // N3a (run 326): your nation's summer tournament holds the summer (college and pro alike).
         PhaseText = s.Phase == SessionPhase.Offseason && s.InSummerTournament ? $"{s.SummerTournamentTitle ?? "Summer"} · {s.NationalJobState.Code}"
             : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
-            ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageText))}"
+            ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageTextFor(s.HumanTeam.Id)))}"
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
             ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
             : s.Phase switch
@@ -726,7 +726,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Nav.FirstOrDefault(n => n.Name == "International") is { } intl) intl.Badge = s.MyCallUp is { Final: false, Confirmed: false } || s.NationalJobState.Offers.Count > 0 ? "1" : "";
         var next = s.NextMyGame;
         NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
-            ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.Score}"
+            ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.ScoreFor(s.HumanTeam)}"
             : next != null ? $"Next: {next.Versus(next.Opponent.Abbreviation)}, {next.Date:MMM d}"
             : "";
         var inbox = Nav.FirstOrDefault(n => n.Name == "Inbox");
@@ -821,7 +821,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>K33 (run 186): the college stage under the program's name: "March Madness · First Four" in title case (the
     /// event's name), every other stage in lower case as before ("conference tournament").</summary>
     public static string CollegeStageWords(string stage) =>
-        stage.StartsWith(Hardwood.Core.College.CollegeWorld.Madness, StringComparison.Ordinal) ? stage.Replace(": ", " · ") : stage.ToLower();
+        stage.StartsWith(Hardwood.Core.College.CollegeWorld.Madness, StringComparison.Ordinal) ? stage.Replace(": ", " · ")
+        : stage.StartsWith(Hardwood.Core.College.CollegeWorld.Nit, StringComparison.Ordinal) ? stage : stage.ToLower();   // H479 (run 371): "nit"
 
     private static string RoundName(string round)
     {

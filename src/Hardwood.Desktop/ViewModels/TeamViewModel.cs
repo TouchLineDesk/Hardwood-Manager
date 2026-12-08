@@ -105,8 +105,8 @@ public sealed partial class TeamViewModel : PageViewModel
 
     // Run 70 (review #13 rank 8): another club's roster opens on collector cards in the club's colours, as your own
     // Roster does; the table (and its column views) is one click away.
-    public string[] RosterViews { get; } = { "As drawn", "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowRosterCards), nameof(ShowRosterTable), nameof(ShowRosterDrawn))] private string _rosterView = "As drawn";
+    public string[] RosterViews { get; } = { "Summary", "Cards", "Full table" };
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowRosterCards), nameof(ShowRosterTable), nameof(ShowRosterDrawn))] private string _rosterView = "Summary";
     public bool ShowRosterCards => RosterView == "Cards";
     public bool ShowRosterTable => RosterView == "Full table";
     /// <summary>Run 362: the roster as Danny's mock-up draws it (the default); run 70's cards and the full table are one pick away.</summary>

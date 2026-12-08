@@ -89,6 +89,25 @@ public sealed partial class GameSession
     public bool OwnSeasonKnown() => Employed && CoachedSeasons().Contains((HumanTeam.Id, League.Season))
         && !(Job.HiredSeason == League.Season && Job.HiredWins is null && MyGames().Any(g => g.Played && g.NotCoached));
 
+    /// <summary>H509 (run 371): this season's record in the games you coached. A mid-season hire's leaves out what he inherited, and a
+    /// coach hired once the regular season was over has none.</summary>
+    public (int Wins, int Losses) OwnSeasonRecord()
+    {
+        var rec = MyRecord;
+        if (Job.HiredSeason > League.Season) return (0, 0);   // hired in the spring for next season
+        if (Job.HiredSeason < League.Season) return (rec.Wins, rec.Losses);
+        var before = MyGames().Where(g => g.Played && g.Date <= Job.HiredOn).ToList();
+        if (before.Count == 0) return (rec.Wins, rec.Losses);
+        if (InCollege)   // a college hire keeps no "record when you came": count the games since
+        {
+            var since = MyGames().Where(g => g.Played && g.Date > Job.HiredOn).ToList();
+            return (since.Count(g => g.Won), since.Count(g => !g.Won));
+        }
+        if (before.All(g => g.Competition != HumanLeagueName)) return (rec.Wins, rec.Losses);   // only a cup game had been played
+        if (Job.HiredWins is null) return (0, 0);   // hired once the regular season was over
+        return (Math.Max(0, rec.Wins - (Job.HiredWins ?? 0)), Math.Max(0, rec.Losses - (Job.HiredLosses ?? 0)));
+    }
+
     /// <summary>Run 361: your season as the review judged it, with your own games only (a mid-season hire's, H225).</summary>
     private Jobs.CoachLogSeason? LogSeason(Jobs.SeasonGoal achieved, bool wonDivision)
     {

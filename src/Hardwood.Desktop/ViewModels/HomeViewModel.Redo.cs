@@ -177,10 +177,12 @@ public sealed partial class HomeViewModel
         double conf = s.Job.Confidence;
         var (mood, colour) = Hardwood.Core.Jobs.Board.Mood(conf, rec.Games > 0 ? rec.Wins >= rec.Losses : true);
         var e = s.Job.Current;
-        string pace = e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
+        // H446 (run 371): a finished season has no pace.
+        string pace = e != null && rec.Games > 0 && !s.InCollege && rec.Games >= s.ContextOf(team).SeasonGames ? $" · {rec.Wins} wins (target {e.TargetWins})"
+            : e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
             : e != null && !s.InCollege ? $" · target {e.TargetWins} wins" : "";
-        Tiles.Add(new HomeTile("BOARD APPROVAL RATING", $"{conf:0}", B(colour), mood + pace, B(colour),
-            s.InCollege ? "Your athletic director's confidence in you, out of 100. The Board page has the goal." : "The owner's confidence in you, out of 100. The Board page has the goal and the verdicts.", PanelLine));
+        Tiles.Add(new HomeTile(s.InCollege ? "AD APPROVAL RATING" : "BOARD APPROVAL RATING", $"{conf:0}", B(colour), mood + pace, B(colour),
+            s.InCollege ? "Your athletic director's confidence in you, out of 100. The Program page has the goal." : "The owner's confidence in you, out of 100. The Board page has the goal and the verdicts.", PanelLine));
 
         // TEAM CHEMISTRY.
         int unhappy = team.Roster.Count(p => p.Morale < 45 && !s.CollegeCareerOver(p));
@@ -198,7 +200,7 @@ public sealed partial class HomeViewModel
             : (hurtStarters == hurt.Count && hurt.Count > 1 ? "both starters · " : hurtStarters > 0 ? $"{hurtStarters} starter{(hurtStarters == 1 ? "" : "s")} · " : "")
               + "back " + string.Join(" and ", hurt.Take(2).Select(p => p.Injury!.ReturnDate.ToString("MMM d"))) + (hurt.Count > 2 ? " …" : "");
         if (hurt.Count == 2 && hurtStarters is > 0 and < 2) injSub = injSub.Replace("both starters · ", "");
-        bool injBlock = Needs.Any(n => n.Tag == "URGENT");
+        bool injBlock = hurt.Count > 0 && SquadRules.InjuredInRotation(s) != null;   // H447 (run 371): only an injury that holds the game
         Tiles.Add(new HomeTile("INJURIES", $"{hurt.Count}", hurt.Count == 0 ? SoftGreen : SoftRed, injSub, hurt.Count == 0 ? SoftGreen : SoftRed,
             string.Join("\n", Injuries.Select(p => p.Detail.Length > 0 ? $"{p.Title}: {p.Detail}" : p.Title)), injBlock ? RedBorder : PanelLine));
     }
@@ -215,7 +217,7 @@ public sealed partial class HomeViewModel
         var rows = Rows(s, "div");
         var mine = rows.FirstOrDefault(r => r.team == s.HumanTeam);
         if (mine.team == null) return ((s.MyRank, $"the {s.MyTableName}"), ("", null));
-        var (inf, brush, word, _) = ZoneLook(mine.zone, s);
+        var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team);
         return ((mine.pos, mine.group.Length > 0 ? $"the {mine.group}" : $"the {s.MyTableName}"), (word, brush));
     }
 
@@ -435,7 +437,7 @@ public sealed partial class HomeViewModel
         var lead = rows.FirstOrDefault();
         foreach (var r in rows)
         {
-            var (inf, edge, word, tint) = ZoneLook(r.zone, s);
+            var (inf, edge, word, tint) = ZoneLook(r.zone, s, r.team);
             bool me = r.team == s.HumanTeam;
             double gb = ((lead.w - r.w) + (r.l - lead.l)) / 2.0;
             double diff = r.games > 0 ? (r.pf - r.pa) / r.games : 0;
@@ -470,7 +472,14 @@ public sealed partial class HomeViewModel
         return (s.HumanLeagueName, "");
     }
 
+    /// <summary>H429 (run 371): a table nobody has played in yet is in alphabetical order, so its places mean nothing.</summary>
     private List<Row> Rows(GameSession s, string mode)
+    {
+        var rows = AllRows(s, mode);
+        return rows.Any(r => r.games > 0) ? rows : rows.Select(r => r with { zone = "" }).ToList();
+    }
+
+    private List<Row> AllRows(GameSession s, string mode)
     {
         var list = new List<Row>();
         var me = s.HumanTeam;
@@ -538,11 +547,22 @@ public sealed partial class HomeViewModel
     }
 
     /// <summary>A zone's letters, colour, words and row tint (P / 3P / R in the NBA; UP / DOWN below it).</summary>
-    private static (string inf, IBrush? edge, string word, IBrush tint) ZoneLook(string zone, GameSession s)
+    private static (string inf, IBrush? edge, string word, IBrush tint) ZoneLook(string zone, GameSession s, Team? team = null)
     {
-        bool stayUpPlayoff = s.InNabl && Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
+        bool playoff = Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
+        bool stayUpPlayoff = s.InNabl && playoff, goUpPlayoff = !s.InNabl && s.HumanLeague?.Key == Hardwood.Core.World.UsaPyramid.Tier2 && playoff;
+        // H463, H436 (run 371): the promotion playoff (NBA last v G League division winner) decides both places, and once it's
+        // played the result is what's true.
+        if (team != null && (stayUpPlayoff && zone == "Relegation" || goUpPlayoff && zone == "Promotion")
+            && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, team.Id) is { Complete: true } ps)
+        {
+            bool won = ps.WinnerId == team.Id;
+            return s.InNabl ? won ? ("R", SoftGreen, "stayed up", NoTint) : ("DOWN", Red, "relegated", TintRed)
+                : won ? ("UP", Green, "promoted", TintGreen) : ("PO", Blue, "lost the promotion playoff", NoTint);
+        }
         return zone switch
         {
+            "Promotion" when goUpPlayoff => ("PO", Green, "division winner: promotion playoff", TintGreen),
             "Promotion" => ("UP", Green, "division winner: promoted", TintGreen),
             "Playoffs" or LeagueBook.QuarterZone => ("P", Green, "playoffs", TintGreen),
             "Third place" or "Play-in" or LeagueBook.EighthZone => ("3P", Blue, s.InNabl || zone == "Third place" ? "third-place tournament" : "play-in", TintBlue),
@@ -559,7 +579,13 @@ public sealed partial class HomeViewModel
             bool stayUp = Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
             yield return new("P", Green, "Playoffs: 1st and 2nd in a division");
             if (Postseason.UsesDivisions(s.League)) yield return new("3P", Blue, "Third-place tournament: 3rd");
-            if (s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2))
+            bool settled = stayUp && rows.Any(r => r.zone == "Relegation") && rows.Where(r => r.zone == "Relegation").All(r => Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, r.team.Id) is { Complete: true });
+            if (settled)
+            {
+                yield return new("DOWN", Red, "Relegated: 4th, and lost the promotion playoff");
+                if (rows.Any(r => r.zone == "Relegation" && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, r.team.Id)?.WinnerId == r.team.Id)) yield return new("R", SoftGreen, "Stayed up: won it");
+            }
+            else if (s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2))
                 yield return new(stayUp ? "R" : "DOWN", Red, stayUp ? "Promotion playoff to stay up: 4th" : "Relegated: 4th");
             yield break;
         }

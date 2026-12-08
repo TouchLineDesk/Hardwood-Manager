@@ -167,18 +167,23 @@ public sealed class TeamOverview
 
             var poy = new List<(string, string)>(); var dpoy = new List<(string, string)>(); var fr = new List<(string, string)>();
             var aa = new List<(string, string)>(); var coy = new List<(string, string)>();
+            var mop = new List<(string, string)>(); var cpoy = new List<(string, string)>();   // H507 (run 371)
             foreach (var a in cw.Awards.OrderByDescending(a => a.Year))
             {
                 bool Ours(int pid) => a.ProgramOf.TryGetValue(pid, out var tid) && tid == t.Id;
                 if (a.PlayerOfYearId is { } p1 && Ours(p1)) poy.Add((Season(a.Year), a.NameOf(p1)));
                 if (a.DefensiveId is { } p2 && Ours(p2)) dpoy.Add((Season(a.Year), a.NameOf(p2)));
                 if (a.FreshmanId is { } p3 && Ours(p3)) fr.Add((Season(a.Year), a.NameOf(p3)));
+                if (a.OutstandingId is { } p4 && Ours(p4)) mop.Add((Season(a.Year), a.NameOf(p4)));
+                foreach (var pid in a.ConferencePlayer.Values.Where(Ours)) cpoy.Add((Season(a.Year), a.NameOf(pid)));
                 foreach (var pid in a.AllAmerica.SelectMany(x => x).Where(Ours)) aa.Add((Season(a.Year), a.NameOf(pid)));
                 if (a.CoachProgramId == t.Id && a.CoachName.Length > 0) coy.Add((Season(a.Year), a.CoachName));
             }
             awards.Add(new("Player of the Year", poy));
             awards.Add(new("Defensive Player of the Year", dpoy));
             awards.Add(new("Freshman of the Year", fr));
+            awards.Add(new("Most Outstanding Player", mop));
+            awards.Add(new("Conference Player of the Year", cpoy));
             awards.Add(new("All-Americans", aa));
             awards.Add(new("Coach of the Year", coy));
             var book = cw.LegacyOf(t.Id);

@@ -109,7 +109,7 @@ public class Run328TeamOverviewTests
         var past = s.World.College!.PastOf(s.HumanTeam);
         Assert.Contains(o.Numbers, x => x == ("NCAA tournaments", past.Appearances.ToString()));
         Assert.Contains(o.Numbers, x => x == ("Final Fours", past.FinalFours.ToString()));
-        Assert.Equal(5, o.Awards.Count);
+        Assert.Equal(7, o.Awards.Count);
         // A page read changes nothing: the world's books and the club's money are as before.
         var cw = s.World.College!;
         var before = (cw.Awards.Count, cw.History.Count, s.League.History.Count, s.HumanTeam.Money.Balance, s.HumanTeam.Money.FanBase, s.Today, s.HumanTeam.Owner.Patience);

@@ -12,7 +12,8 @@ public sealed partial class GuideTaskRow : ObservableObject
     public string Title => Task.Title;
     public string Detail => Task.Detail;
     public bool Urgent => Task.Priority < 30;
-    public string GoText => Task.Page == null ? "Continue" : $"Open {Task.Page}";
+    public string GoText => Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
+    public bool College { get; init; }
     public required IRelayCommand Go { get; init; }
     public required IRelayCommand Dismiss { get; init; }
 }
@@ -208,7 +209,7 @@ public sealed partial class GuideViewModel : ObservableObject
         foreach (var t in advice.Tasks.Where(t => _liveRead == null || !HiddenInLiveGame(t)).Take(6))
             Tasks.Add(new GuideTaskRow
             {
-                Task = t,
+                Task = t, College = _shell.Session is { Employed: true, InCollege: true },
                 Go = new RelayCommand(() => Go(t)),
                 Dismiss = new RelayCommand(() => { Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); }),
             });

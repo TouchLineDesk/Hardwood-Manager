@@ -433,7 +433,11 @@ public sealed partial class InboxViewModel : PageViewModel
     {
         var s = Session;
         int days = m.Title.StartsWith("Last two weeks") ? 14 : 7;
-        var games = s.MyGames().Where(g => g.Played && g.Date < m.Date && g.Date >= m.Date.AddDays(-days)).ToList();
+        // H434 (run 371): the games the message itself lists ("Mon Dec 28  W 101-99 …"), so the tile agrees with the title.
+        var listed = m.Body.Split("\n\n")[0].Split('\n').Where(x => x.Contains("  W ") || x.Contains("  L ")).Select(x => x[..x.IndexOf("  ", StringComparison.Ordinal)]).ToHashSet();
+        var games = s.MyGames().Where(g => g.Played && (listed.Count > 0
+            ? g.Date <= m.Date && g.Date > m.Date.AddDays(-28) && listed.Contains($"{g.Date:ddd MMM d}")
+            : g.Date < m.Date && g.Date >= m.Date.AddDays(-days))).ToList();
         if (games.Count == 0) return null;
         int w = games.Count(g => g.Won), l = games.Count - w;
         // "This week: 1-3 (10-7 in the league)": the season's record as the title gives it.

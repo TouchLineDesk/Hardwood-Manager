@@ -138,13 +138,14 @@ public sealed partial class GameSession
     /// (<see cref="CoachGrowthLine.Met"/>) and whether it's one of the two the season's end would pick.</summary>
     public List<CoachGrowthLine> GrowthSoFar()
     {
-        var rec = MyRecord;
+        var (won, lost) = OwnSeasonRecord();   // H509 (run 371): your games, not your predecessor's
+        double pct = won + lost == 0 ? 0 : (double)won / (won + lost);
         int young = HumanTeam.Roster.Count(p => p.Age(Today) <= GrowthYoungAge);
         var all = new List<CoachGrowthLine>
         {
             new(Jobs.CoachAttr.Motivation, Coach.SeasonAnswers >= GrowthAnswers, Coach.SeasonAnswers, $"you fronted {Coach.SeasonAnswers} press conferences and locker-room moments yourself"),
             new(Jobs.CoachAttr.ManManagement, Coach.SeasonTalks >= GrowthTalks, Coach.SeasonTalks, $"you held {Coach.SeasonTalks} one-on-one talks"),
-            new(Jobs.CoachAttr.Tactics, rec.Games >= GrowthGames && rec.WinPct >= GrowthPct, (int)(rec.WinPct * 20), $"{Presentation.Articles.With(rec.Wins)}-{rec.Losses} season"),
+            new(Jobs.CoachAttr.Tactics, won + lost >= GrowthGames && pct >= GrowthPct, (int)(pct * 20), $"{Presentation.Articles.With(won)}-{lost} season"),
             new(Jobs.CoachAttr.Development, !Delegated.Training && young >= GrowthYoung, young * 2, $"you planned training yourself for {young} young players"),
         };
         var picked = all.Where(g => g.Met && Coach[g.Attr] < Jobs.Coach.MaxAttr).OrderByDescending(g => g.Weight).Take(GrowthPoints).ToList();

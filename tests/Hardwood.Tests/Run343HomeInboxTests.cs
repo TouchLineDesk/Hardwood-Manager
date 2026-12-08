@@ -44,7 +44,7 @@ public class Run343HomeInboxTests
             Settle(window);
             vm.Navigate("Home"); Settle(window);
             var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
-            Assert.Equal(new[] { "RECORD", "LAST 5 GAMES", "BOARD APPROVAL RATING", "TEAM CHEMISTRY", "INJURIES" }, home.Tiles.Select(t => t.Key));
+            Assert.Equal(new[] { "RECORD", "LAST 5 GAMES", "AD APPROVAL RATING", "TEAM CHEMISTRY", "INJURIES" }, home.Tiles.Select(t => t.Key));
             Assert.NotEmpty(home.Needs);
             Assert.False(string.IsNullOrEmpty(home.HomeHeadline));
             // Standings: the conference by default, Top 25 the other way; your row is marked.

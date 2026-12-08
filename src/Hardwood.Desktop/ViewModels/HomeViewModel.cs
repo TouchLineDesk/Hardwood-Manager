@@ -304,7 +304,7 @@ public sealed partial class HomeViewModel : PageViewModel
             Opponent = opp;
             bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(hs.Round);
             NextGame = $"{hs.Round}: vs {opp.FullName}";
-            NextDetail = $"Series {hs.Score}"
+            NextDetail = $"Series {hs.ScoreFor(team)}"
                 + (third ? $" · the {Hardwood.Core.Season.Postseason.ThirdPlaceName.ToLowerInvariant()}: each division's third-placed club plays for a trophy, prize money and an extra draft pick" : "")
                 + ". Continue plays the next game.";
             Scouting = CoachAi.ScoutingHeadline(team, opp, s.Today, false);
