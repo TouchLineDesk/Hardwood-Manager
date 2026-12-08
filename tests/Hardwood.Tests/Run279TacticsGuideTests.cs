@@ -86,8 +86,8 @@ public class Run279TacticsGuideTests
         var team = s.HumanTeam;
         string line = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), false);
         CoachAi.AssistantSetup(team);
-        Assert.Contains($"run {Systems.Name(team.Tactic.System).ToLower()}", line);
-        Assert.Contains($"play {Systems.Name(team.Tactic.Scheme).ToLower()}", line);
+        Assert.Contains($"suits {Systems.Name(team.Tactic.System).ToLower()}", line);
+        Assert.Contains($"and {Systems.Name(team.Tactic.Scheme).ToLower()}", line);
         Assert.DoesNotContain("weakness", line);   // only a strength is given as the reason
     }
 }
@@ -138,7 +138,7 @@ public class Run279TacticsGuidePageTests
                 Assert.Equal(5, t.Guide.Count);
                 Assert.Equal(5, t.SliderLines.Count);
                 Assert.True(t.HasAssistantPick);
-                Assert.StartsWith("For this roster your assistant would run ", t.AssistantPickLine);
+                Assert.StartsWith("On paper this roster suits ", t.AssistantPickLine);
                 Assert.NotEqual("", t.SystemMatchup);
                 Assert.NotEqual("", t.SchemeMatchup);
                 var guide = w.GetVisualDescendants().OfType<TextBlock>().First(b => b.Text == "How tactics work" && b.Classes.Contains("h2"));

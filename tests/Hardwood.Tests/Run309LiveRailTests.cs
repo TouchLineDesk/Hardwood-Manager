@@ -113,9 +113,9 @@ public class Run309LiveRailTests
                 var def = w.GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "DefenceShouts");
                 Assert.Equal(7, off.GetVisualDescendants().OfType<Button>().Count());
                 Assert.Equal(3, def.GetVisualDescendants().OfType<Button>().Count());
-                home.Tactic.Pace = 100; home.Tactic.DefensiveAggression = 50; home.Tactic.DoubleStar = false;
+                double normal = s.PaceNormalOf(home); home.Tactic.Pace = normal + 1; home.Tactic.DefensiveAggression = 50; home.Tactic.DoubleStar = false;
                 page.ToggleShout(((int)Shout.PushPace).ToString());
-                Assert.Contains("Pace Normal → Fast (100 → 106)", page.Status);
+                Assert.Contains($"Pace Normal → Fast ({normal + 1} → {normal + 7})", page.Status);
                 page.ToggleShout(((int)Shout.DoubleStar).ToString());
                 Settle();
                 Assert.Contains("Double Off → On", page.Status);
@@ -128,8 +128,8 @@ public class Run309LiveRailTests
                 page.EditLiveOffenceCommand.Execute(null); Settle();
                 Assert.True(w.GetVisualDescendants().OfType<StackPanel>().Single(x => x.Name == "LiveOffenceEditor").IsEffectivelyVisible);
                 page.ThreeEmphasis = 90; Settle();
-                page.Pace = 90; Settle();
-                Assert.Equal("Pace Slow · Double On", page.ActiveShoutsLine);   // run 309 review: the chip follows a slider
+                page.Pace = normal - 9; Settle();
+                Assert.Equal("Pace Crawl · Double On", page.ActiveShoutsLine);   // run 309 review: the chip follows a slider
                 Assert.Contains(page.LiveOffenceWords, x => x.Label == "3PT" && x.Value == "Let it fly");
                 page.EditLiveDefenceCommand.Execute(null); Settle();
                 Assert.False(page.LiveOffenceOpen);

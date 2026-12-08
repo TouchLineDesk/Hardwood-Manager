@@ -100,6 +100,34 @@ public sealed partial class GameSession
         return ($"{us} are {qw}-{ql} in {f.Group} qualifying for the {target}", null);
     }
 
+    /// <summary>H440 (run 374): one of your nation's games as its box score names it. <paramref name="Latest"/>: your nation's
+    /// last game so far, so the record and the next game are after it.</summary>
+    public sealed record NationalBox(string Code, string Competition, string Stage, bool Tournament, bool Latest, string Record, string RecordNote, string Next, string NextNote);
+
+    /// <summary>H440: the national game behind a box score, or null when it isn't your nation's. Reads only.</summary>
+    public NationalBox? NationalBoxOf(Engine.GameResult r)
+    {
+        string home = r.Home.Team.Abbreviation, away = r.Away.Team.Abbreviation;
+        if (r.Home.Team.Division != "FIBA" || r.Away.Team.Division != "FIBA" || NationalJobState.Code is not { } code || home != code && away != code) return null;
+        var job = NationalJobState;
+        var g = job.Games.LastOrDefault(x => x.Home == home && x.Away == away && x.HomePts == r.Home.Points && x.AwayPts == r.Away.Points && (r.Date == null || r.Date == x.Day));
+        if (g == null) return new(code, "FIBA", "", false, false, "", "", "", "");
+        bool latest = ReferenceEquals(g, job.Games[^1]);
+        if (IsTournamentKey(g.Key))
+        {
+            var mine = job.Games.Where(x => x.Key == g.Key).ToList();
+            int won = mine.Count(x => x.Won(code));
+            var card = latest ? MySummerTournament : null;
+            return new(code, TitleShort(job.SummerTitle ?? "FIBA"), g.Group, true, latest, $"{won}-{mine.Count - won}", "in the tournament",
+                card?.Next is { } n ? $"v {(n.Home == code ? n.Away : n.Home)}, {n.Day:ddd}" : "Tournament over",
+                card?.Next is { } m ? $"{m.Day:MMM d} · {m.Group}" : "The medals come at the summer's end");
+        }
+        var (w, l, target) = QualifyingRecord(new NationalFixture(g.Key, g.Group, g.Home, g.Away, g.Day), code);
+        var next = latest ? MyNationalNextGame : null;
+        return new(code, $"{target} qualifiers", g.Group, false, latest, $"{w}-{l}", $"in {g.Group}",
+            next != null ? $"{(next.Home ? "v" : "at")} {next.Opponent.Abbreviation}, {next.Date:ddd}" : "No qualifier drawn", next != null ? $"{next.Date:MMM d} · {next.Competition}" : "The next window comes later");
+    }
+
     /// <summary>N5a (review): a World Cup second-round record as the quarter-final table counts it (<c>WorldCup.Play</c>):
     /// the second round's games plus the group game against the other team from your group that went through.</summary>
     private static (int W, int L, int Diff) SecondRoundRecord(WorldCupRecord rec, string code)

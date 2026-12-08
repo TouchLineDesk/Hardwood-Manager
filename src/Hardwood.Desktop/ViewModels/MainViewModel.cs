@@ -218,7 +218,8 @@ public sealed partial class MainViewModel : ViewModelBase
         : name;
 
     /// <summary>True when this page is one of <see cref="ClosedOutOfWork"/> and you have no club.</summary>
-    public bool IsClosed(string name) => Session is { Employed: false } && ClosedOutOfWork.Contains(name);
+    public bool IsClosed(string name) => Session is { Employed: false } && ClosedOutOfWork.Contains(name)
+        && !(NationActive && FollowSwitch.Contains(name) && !ReferenceEquals(ActiveTeam, Session.HumanTeam));   // H389 (run 374): your nation's pages stay open
 
     [RelayCommand]
     public void Navigate(string name)
@@ -646,12 +647,12 @@ public sealed partial class MainViewModel : ViewModelBase
         DateShort = s.Today.ToString("MMM d yyyy");
         (SavedText, SavedTip) = SaveLine(s);
         Employed = s.Employed;
-        HasNation = s.Employed && s.NationalJobState.Code != null;
+        HasNation = s.NationalJobState.Code != null;   // H389 (run 374): a sacking ends the club job only
         if (!HasNation && NationActive) { NationActive = false; foreach (var name in FollowSwitch) _pages.Remove(name); }
         NationCode = s.NationalJobState.Code ?? "";
-        ClubCode = s.Employed ? s.HumanTeam.Abbreviation : "";
+        ClubCode = s.Employed ? s.HumanTeam.Abbreviation : "Club";
         NationTip = !HasNation ? "" : NationActive
-            ? $"{s.NationalJobState.Name}: Squad, Tactics and Rotation show your national team. Press (or open any other page) to go back to {s.HumanTeam.Abbreviation}"
+            ? $"{s.NationalJobState.Name}: Squad, Tactics and Rotation show your national team. Press (or open any other page) to go back{(s.Employed ? $" to {s.HumanTeam.Abbreviation}" : "")}"
             : $"{s.NationalJobState.Name}: press to manage your national team (its squad, tactic and rotation)";
         // H383 (run 332): who the window won't have.
         if (HasNation && s.MyNationHeld is { Count: > 0 } held)
@@ -742,7 +743,7 @@ public sealed partial class MainViewModel : ViewModelBase
         foreach (var item in Nav.Where(n => n.Name is "Board")) item.IsVisible = !college;
         // H43 (run 81): out of work there is no roster of yours to sign for, waive from or trade.
         // H52 (run 84): nor a rotation, a game plan or a training programme: those pages wrote to the old club.
-        if (!s.Employed) foreach (var item in Nav.Where(n => ClosedOutOfWork.Contains(n.Name))) item.IsVisible = false;
+        if (!s.Employed) foreach (var item in Nav.Where(n => ClosedOutOfWork.Contains(n.Name))) item.IsVisible = !IsClosed(item.Name);   // H389: the nation's Tactics while the flag is on
         else foreach (var item in Nav.Where(n => n.Name is "Tactics" or "Staff & Training" or "Squad")) item.IsVisible = true;
         // Run 344: Squad stays in the sidebar out of work (its Players tab shows any club's roster); Roster and Rotation are its tabs.
         foreach (var item in Nav.Where(n => n.Name is "Squad")) item.IsVisible = true;

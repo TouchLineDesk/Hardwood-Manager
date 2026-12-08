@@ -40,7 +40,7 @@ public sealed partial class LiveGameViewModel
     {
         get
         {
-            var now = TacticSnapshot.Of(Us.Tactic);
+            var now = TacticSnapshot.Of(Us.Tactic, PaceNormal);
             return string.Join(" · ", _shouts.Select(a => RailWords.Now(a.Shout, now)).Distinct());
         }
     }
@@ -63,22 +63,22 @@ public sealed partial class LiveGameViewModel
         var s = (Shout)i;
         var info = Shouts.Info(s);
         var t = Us.Tactic;
-        var before = TacticSnapshot.Of(t);
-        bool on = Shouts.Toggle(t, _shouts, s);
+        var before = TacticSnapshot.Of(t, PaceNormal);
+        bool on = Shouts.Toggle(t, _shouts, s, PaceNormal);
         _lastShout = s; NotifyShoutLines();
         // Review (run 150): a shout that moved nothing (its lever already at the limit) isn't announced.
         bool moved = _shouts.FirstOrDefault(a => a.Shout == s) is { } act && (act.Moved != 0 || act.WasDoubling == false);
         if (on && moved) _newShouts.Add(s); else _newShouts.Remove(s);
         if (info.Opposite is { } opp) _newShouts.Remove(opp);
         foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
-        Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t))}. It counts from the next possession."
-                    : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t))}.";
+        Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}. It counts from the next possession."
+                    : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}.";
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
         if (IsPlays) UpdatePlays();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
         // The drawer's sliders read the same levers.
-        foreach (var n in new[] { nameof(Pace), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar) }) OnPropertyChanged(n);
     }
 
     /// <summary>What a shout moved, in the Tactics rail's words (run 309, T5): "Pace Normal → Fast (99 → 105)".</summary>

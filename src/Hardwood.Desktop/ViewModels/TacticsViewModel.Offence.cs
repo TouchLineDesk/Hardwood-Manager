@@ -122,11 +122,6 @@ public sealed partial class TacticsViewModel
         Pace = value;   // OnPaceChanged applies it (ApplySliders) and refreshes the chain, like the slider did
     }
 
-    /// <summary>The five pace steps (Danny's Crawl/Slow/Normal/Fast/Run), as possessions per 48 on the engine's scale.</summary>
-    public static readonly (string Label, double Value)[] PaceScale = { ("Crawl", 90), ("Slow", 94), ("Normal", 99), ("Fast", 104), ("Run", 109) };
-    /// <summary>The step a pace value sits on (nearest).</summary>
-    public static int PaceIndex(double pace) => Enumerable.Range(0, PaceScale.Length).MinBy(i => Math.Abs(PaceScale[i].Value - pace));
-
     /// <summary>The play rows: the mock-up's plays, each on the engine lever that plays it (#1569). Fast breaks aren't a
     /// play the engine leans (its transitions come from steals and rebounds), so they live under Pace's lines instead.</summary>
     private static readonly (string Name, PossessionLever? Lever, string Tip)[] PlayMap =
@@ -237,8 +232,8 @@ public sealed partial class TacticsViewModel
         Plays = rows;
 
         // Pace: the five steps, the picked one's lines.
-        int pi = PaceIndex(Tac.Pace);   // review: the pace the engine plays (the hand-over writes Normal; an older hand-over keeps yours)
-        PaceSteps = PaceScale.Select((p, i) => new PaceStep(p.Label, p.Value, i == pi, can, this)).ToList();
+        int pi = Paces.Index(Tac.Pace, PaceNormal);   // review: the pace the engine plays (the hand-over writes Normal; an older hand-over keeps yours)
+        PaceSteps = Paces.Steps.Select((p, i) => new PaceStep(p.Label, PaceNormal + p.Offset, i == pi, can, this)).ToList();
         StartProjection();
         RefreshPaceLines();
         OnPropertyChanged(nameof(PlaysHint));
@@ -252,14 +247,14 @@ public sealed partial class TacticsViewModel
     /// fatigue, which come from steals, rebounds and minutes), so the lines say what more or fewer trips do for this matchup.</summary>
     private void RefreshPaceLines()
     {
-        int pi = PaceIndex(Tac.Pace);
+        int pi = Paces.Index(Tac.Pace, PaceNormal);
         bool better = (_proj?.Net ?? 0) > 0;
         double poss = _proj?.Possessions ?? 0, dposs = _proj != null && _dflt != null ? _proj.Possessions - _dflt.Possessions : 0;
         bool clear = _proj != null && _dflt != null && TacticProjection.Clear(_proj, _dflt, TacticProjection.Stat.Possessions, dposs);
         string trips = poss > 0 ? $"{poss:0} possessions a game" + (clear && Math.Abs(dposs) >= 0.5 ? $" ({dposs:+0;-0})" : "") : "possessions a game";
         (PacePlus, PaceMinus) = pi switch
         {
-            2 => ($"The engine's normal tempo: {trips}", "No edge from tempo either way"),
+            2 => ($"Your league's normal tempo: {trips}", "No edge from tempo either way"),
             > 2 => better ? ($"More trips, so your edge grows: {trips}", "They get the extra shots too")
                           : ($"More shots for your scorers: {trips}", "More trips, so their edge grows"),
             _ => better ? ("Fewer trips: fewer turnovers a game", $"Fewer trips, so your edge shrinks: {trips}")
@@ -287,11 +282,14 @@ public sealed partial class TacticsViewModel
         string Side(Team t) => System.Text.Json.JsonSerializer.Serialize(t.DepthChart) + ":" + string.Join(",", Lineups.Dressed(t, next.Date).Select(p => p.Id));
         string key = System.Text.Json.JsonSerializer.Serialize(plan) + $"|{next.Opponent.Id}|{next.Date}|{ForNation}|{Side(Me)}|{Side(next.Opponent)}|"
                      + System.Text.Json.JsonSerializer.Serialize(next.Opponent.Tactic);
+        // H424 (run 374): the first plan projected for this game is the yardstick the net tile holds the others against.
+        string yard = $"{Me.Id}|{next.Opponent.Id}|{next.Date}|{Side(Me)}|{Side(next.Opponent)}";
+        if (yard != _netYardKey) { _netYardKey = yard; _netYard = null; }
         if (key == _resultKey) { Projecting = false; ApplyProjection(); return; }   // review: only a result that belongs to this plan is reused
         if (key == _projKey) return;   // already being played
         _projKey = key;
         var a = TacticProjection.Take(Me, plan, next.Opponent, next.Date);
-        var b = TacticProjection.Take(Me, TacticProjection.SystemDefault(plan), next.Opponent, next.Date);
+        var b = TacticProjection.Take(Me, TacticProjection.SystemDefault(plan, PaceNormal), next.Opponent, next.Date);
         var c = TacticProjection.Take(Me, TacticProjection.DefenceDefault(plan), next.Opponent, next.Date);   // run 349: how they usually shoot
         if (a == null || b == null || c == null) { _proj = _dflt = _defDflt = null; _resultKey = ""; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
         Projecting = true; ProjectionNote = "";
@@ -307,6 +305,7 @@ public sealed partial class TacticsViewModel
             {
                 if (key != _projKey) return;   // a newer plan is being projected
                 _proj = pa; _dflt = pb; _defDflt = pc; Projecting = false;
+                if (_netYard == null && pa != null) { _netYard = pa; _netYardPlan = key; }
                 _resultKey = pa != null && pb != null && pc != null ? key : "";
                 if (pa == null || pb == null || pc == null) { _projKey = ""; ProjectionNote = "Couldn't project this time: change anything to try again."; }
                 ApplyProjection();
@@ -314,6 +313,10 @@ public sealed partial class TacticsViewModel
         });
     }
 
+    /// <summary>H424 (run 374): 24 games swing a net rating by about five points, so six plans the engine plays the same read
+    /// −11 to −18. A plan that isn't clear of the first one projected for this game shows that one's number.</summary>
+    private TacticProjection.Line? _netYard;
+    private string _netYardKey = "", _netYardPlan = "";
     private static string Signed(double v, string fmt = "0.0") => v.ToString("+" + fmt + ";-" + fmt + ";0");
     private static readonly string[] ZoneNames = { "At the rim", "Short twos", "Long twos", "Corner threes", "Above-the-break threes" };
 
@@ -379,20 +382,23 @@ public sealed partial class TacticsViewModel
                 Controls.StarRow.TierColor(RolesFit / 20), RolesTip, RolesFitText == "—" ? -1 : RolesFit / 20),
         };
         var p = _proj; var next = NextGame;
+        bool same = p != null && _netYard is { } yard && _resultKey != _netYardPlan && !TacticProjection.ClearNet(p, yard);
+        if (same) p = _netYard;
+        bool known = p != null && Math.Abs(p.Net) > 2 * p.NetSe;
         list.Add(p == null
             ? new TacticTile("PROJECTED NET", Projecting ? "…" : "—", Projecting ? "Projecting…" : ProjectionNote, white, "Points per 100 possessions you're projected to score, less those you allow, against the next opponent.")
-            : new TacticTile("PROJECTED NET", Signed(p.Net), $"scores {p.ScoredPer100:0}, allows {p.AllowedPer100:0} per 100", p.Net >= 1 ? Controls.StatChip.Good : p.Net <= -1 ? Controls.StatChip.Bad : white,
-                $"The engine played this plan {TacticProjection.Games} times against {next?.Opponent.FullName} (half at home): you scored {p.ScoredPer100:0.0} and allowed {p.AllowedPer100:0.0} per 100 possessions."));
+            : new TacticTile("PROJECTED NET", known ? Signed(p.Net, "0") : "Even", $"scores {p.ScoredPer100:0}, allows {p.AllowedPer100:0} (±{2 * p.NetSe:0})", known && p.Net > 0 ? Controls.StatChip.Good : known ? Controls.StatChip.Bad : white,
+                $"{(same ? "Not clearly better or worse than the first plan tried for this game: the engine played that one" : "The engine played this plan")} {TacticProjection.Games} times against {next?.Opponent.FullName} (half at home): you scored {p.ScoredPer100:0.0} and allowed {p.AllowedPer100:0.0} per 100 possessions, give or take {2 * p.NetSe:0}. The number moves only for a plan that is clearly better or worse."));
         if (next == null) list.Add(new TacticTile("NEXT GAME", "—", "No game ahead", white, "No game on your schedule yet."));
         else
         {
             var read = MatchupRead.Of(Me, next.Opponent, next.Date, College);
             double a = read.Attack(PlannedSystem), d = read.Defence(PlannedScheme);
             bool mismatch = a <= -MatchupRead.Notable || d <= -MatchupRead.Notable;
-            list.Add(new TacticTile($"VS {next.Opponent.Abbreviation}", mismatch ? "Mismatch" : "Ready",
+            list.Add(new TacticTile($"VS {next.Opponent.Abbreviation}", mismatch ? "Plan at risk" : "Ready",
                 $"Attack: {MatchupRead.Words(a)} · Defence: {MatchupRead.Words(d)}", mismatch ? Controls.StatChip.Bad : Controls.StatChip.Good,
                 $"Your plan against what {next.Opponent.FullName} will probably run ({Hardwood.Core.Model.Systems.Name(read.TheirSystem)}, {Hardwood.Core.Model.Systems.Name(read.TheirScheme)})."
-                + (mismatch ? " One side is a disadvantage: see the Game plan box on Roles & plans." : "")));
+                + (mismatch ? " This is about the two plans, not the two teams. One side is a disadvantage: see the Game plan box on Roles & plans." : "")));
         }
         return list;
     }

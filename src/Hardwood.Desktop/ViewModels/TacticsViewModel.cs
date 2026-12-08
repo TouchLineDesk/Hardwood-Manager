@@ -208,6 +208,14 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     // Fine-tuning sliders (moved from the Rotation page).
     [ObservableProperty] private double _pace;
+    /// <summary>H437 (run 374): your league's normal pace; the steps, the slider and the words are read against it.</summary>
+    public double PaceNormal => Session.PaceNormalOf(Me);
+    /// <summary>The slider: possessions from your league's normal. A pace outside its reach isn't pulled in by the slider's own limit.</summary>
+    public double PaceOffset
+    {
+        get => Pace - PaceNormal;
+        set { if (Math.Abs(PaceOffset) > Paces.Reach && Math.Abs(value) >= Paces.Reach) return; Pace = PaceNormal + value; }
+    }
     [ObservableProperty] private double _threeEmphasis;
     [ObservableProperty] private double _crashGlass;
     [ObservableProperty] private double _aggression;
@@ -218,7 +226,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string CrashText => Hardwood.Core.Presentation.RailWords.Glass(CrashGlass);
     public string AggressionText => Hardwood.Core.Presentation.RailWords.Pressure(Aggression);
     public string StarText2 => Hardwood.Core.Presentation.RailWords.Stars(StarUsage);
-    partial void OnPaceChanged(double value) { OnPropertyChanged(nameof(PaceText)); OnPropertyChanged(nameof(PaceWord)); OnPropertyChanged(nameof(PaceNumber)); OnPropertyChanged(nameof(PaceValue)); ApplySliders(); }
+    partial void OnPaceChanged(double value) { OnPropertyChanged(nameof(PaceOffset)); OnPropertyChanged(nameof(PaceText)); OnPropertyChanged(nameof(PaceWord)); OnPropertyChanged(nameof(PaceNumber)); OnPropertyChanged(nameof(PaceValue)); ApplySliders(); }
     partial void OnThreeEmphasisChanged(double value) { OnPropertyChanged(nameof(ThreeText)); OnPropertyChanged(nameof(ThreeNumber)); ApplySliders(); }
     partial void OnCrashGlassChanged(double value) { OnPropertyChanged(nameof(CrashText)); OnPropertyChanged(nameof(CrashNumber)); ApplySliders(); }
     partial void OnAggressionChanged(double value) { OnPropertyChanged(nameof(AggressionText)); OnPropertyChanged(nameof(AggressionNumber)); ApplySliders(); }
@@ -307,7 +315,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>What each fine-tuning slider does at its current value.</summary>
     public IReadOnlyList<string> SliderLines => new[]
     {
-        TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, Pace, Tac.System, College, Tac.FullCourtPress),
+        TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, Pace, Tac.System, College, Tac.FullCourtPress, PaceNormal),
         TacticsGuide.SliderLine(TacticsGuide.Slider.ThreeEmphasis, ThreeEmphasis),
         TacticsGuide.SliderLine(TacticsGuide.Slider.CrashGlass, CrashGlass),
         TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, Aggression, college: College),
@@ -332,6 +340,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     private Team Me => Shell.ActiveTeam;
     /// <summary>N1: the page is showing your national team.</summary>
     public bool ForNation => !ReferenceEquals(Me, Session.HumanTeam);
+    /// <summary>H389 (run 374): the team shown is yours to set: your club while you have one, your nation whether you do or not.</summary>
+    private bool Working => Session.Employed || ForNation;
     /// <summary>Run 347 review: the pill beside the title only when the page's own club/nation switch isn't showing the flag.</summary>
     public bool ShowNationPill => ForNation && !Shell.HasNation;
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
@@ -369,7 +379,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string AdviceText => Advice.Text;
     public string AdviceTip => Advice.Tip;
     public bool HasAdvice => Advice.Kind != PlanAdviceKind.None;
-    public bool CanUsePick => Advice.Kind == PlanAdviceKind.UsePick && Session.Employed;
+    public bool CanUsePick => Advice.Kind == PlanAdviceKind.UsePick && Working;
     public Avalonia.Media.IBrush AdviceBrush => new Avalonia.Media.SolidColorBrush(Advice.Kind switch
     {
         PlanAdviceKind.InUse => Controls.StatChip.Good,
@@ -380,7 +390,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private string _rolesTip = "";
     [ObservableProperty] private Avalonia.Media.IBrush _ourAttackBrush = Avalonia.Media.Brushes.Gray;
     [ObservableProperty] private Avalonia.Media.IBrush _theirAttackBrush = Avalonia.Media.Brushes.Gray;
-    public string PaceWord => Hardwood.Core.Presentation.RailWords.Pace(Pace);
+    public string PaceWord => Hardwood.Core.Presentation.RailWords.Pace(Pace, PaceNormal);
     public string PaceNumber => $"{Pace:0} poss.";
     /// <summary>Run 306 review: the editors show each slider's number beside its word.</summary>
     public string PaceValue => $"{Pace:0}";
@@ -420,7 +430,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         var read = next == null ? null : MatchupRead.Of(team, next.Opponent, on, College);
         double currentEdge = read?.Edge(Tac.System, Tac.Scheme) ?? 0;
         Setups.Clear();
-        var suggested = TacticSetups.Suggest(team, next?.Opponent, on, College);
+        var suggested = TacticSetups.Suggest(team, next?.Opponent, on, College, PaceNormal);
         foreach (var s in suggested)
             Setups.Add(new SetupCard { Setup = s, Owner = this, Active = s.Matches(Tac), CurrentEdge = currentEdge,
                 Pick = s.Recommended ? null : suggested.FirstOrDefault(x => x.Recommended) });
@@ -451,7 +461,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             foreach (var m in TacticSetups.Board(team, opp, on)) Board.Add(new MatchupRow { M = m });
         }
         else BoardTitle = "Matchup board: no game scheduled";
-        Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read, Session.Employed);
+        Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read, Working);
         OnPropertyChanged(nameof(AdviceBrush));        RefreshStrategy();   // TX1 (run 329)
     }
 
@@ -515,7 +525,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         Guide = TacticsGuide.HowItWorks(College, team.Coach?[Hardwood.Core.Jobs.CoachAttr.Tactics]);
         GuideOpen = _guideShown;
         AssistantPickLine = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), College); // the rotation AssistantSetup reads
-        Pace = t.Pace; ThreeEmphasis = t.ThreePointEmphasis; CrashGlass = t.CrashGlass; Aggression = t.DefensiveAggression; StarUsage = t.StarUsage;
+        Pace = t.Pace; OnPropertyChanged(nameof(PaceOffset)); ThreeEmphasis = t.ThreePointEmphasis; CrashGlass = t.CrashGlass; Aggression = t.DefensiveAggression; StarUsage = t.StarUsage;
 
         RoleRows.Clear();
         var chart = team.DepthChart;
@@ -704,7 +714,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     public void RoleChanged(RoleRow row)
     {
-        if (_loading || row.Selected == null || !Session.Employed) return;   // run 308 review: as the sliders (H52)
+        if (_loading || row.Selected == null || !Working) return;   // run 308 review: as the sliders (H52)
         if (row.Selected.Role == Roles.Best(row.Player)) Tac.Roles.Remove(row.Player.Id);
         else Tac.Roles[row.Player.Id] = row.Selected.Role;
         Changed();
@@ -713,7 +723,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     private void ApplySliders()
     {
         if (!_loading) NotifySliderLines();   // run 279: the lines follow the value even out of work
-        if (_loading || !Session.Employed) return;   // H52 (run 84)
+        if (_loading || !Working) return;   // H52 (run 84)
         var t = Tac;
         t.Pace = Pace; t.ThreePointEmphasis = (int)ThreeEmphasis; t.CrashGlass = (int)CrashGlass; t.DefensiveAggression = (int)Aggression; t.StarUsage = (int)StarUsage;
         Changed();
@@ -737,6 +747,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void AssistantSetup()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var presets = Tac.Presets; var late = Tac.LateGamePreset;
         string before = PlanKey(true);
@@ -753,6 +764,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void UseSuggestion()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var next = NextGame;
         // H2 (the run 62 finder, start of the playoffs): with no game scheduled yet, say so instead of nothing.
@@ -773,6 +785,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void SavePreset()
     {
+        if (!Working) return;
         var name = NewPresetName.Trim();
         if (name.Length == 0) { Status = "Name the preset first."; return; }
         Tac.Presets.RemoveAll(p => p.Name == name);
@@ -786,6 +799,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void LoadPreset()
     {
+        if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
         if (pr == null) { Status = "Pick a preset to load."; return; }
@@ -798,6 +812,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void DeletePreset()
     {
+        if (!Working) return;
         if (SelectedPreset == null) return;
         Tac.Presets.RemoveAll(p => p.Name == SelectedPreset);
         if (Tac.LateGamePreset == SelectedPreset) Tac.LateGamePreset = null;
@@ -809,8 +824,9 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void ResetOffenceSliders()
     {
+        if (!Working) return;
         var d = new Tactic();
-        Tac.Pace = d.Pace; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.StarUsage = d.StarUsage;
+        Tac.Pace = PaceNormal; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.StarUsage = d.StarUsage;
         Session.SaveNow();
         Refresh();
     }
@@ -818,8 +834,9 @@ public sealed partial class TacticsViewModel : PageViewModel
     [RelayCommand]
     public void ResetSliders()
     {
+        if (!Working) return;
         var d = new Tactic();
-        Tac.Pace = d.Pace; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.DefensiveAggression = d.DefensiveAggression; Tac.StarUsage = d.StarUsage;
+        Tac.Pace = PaceNormal; Tac.ThreePointEmphasis = d.ThreePointEmphasis; Tac.CrashGlass = d.CrashGlass; Tac.DefensiveAggression = d.DefensiveAggression; Tac.StarUsage = d.StarUsage;
         Session.SaveNow();
         Refresh();
     }

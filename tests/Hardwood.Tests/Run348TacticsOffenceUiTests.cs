@@ -57,9 +57,9 @@ public class Run348TacticsOffenceUiTests
                 Assert.Equal(5, t.Tiles.Count);
                 Assert.Equal(new[] { "OFFENCE FIT", "DEFENCE FIT", "ROLES FIT", "PROJECTED NET" }, t.Tiles.Take(4).Select(x => x.Label));
                 Assert.StartsWith("VS ", t.Tiles[4].Label);
-                Assert.Contains(t.Tiles[4].Value, new[] { "Ready", "Mismatch" });
-                Assert.Matches(@"^[+-]?\d+\.\d$|^0$", t.Tiles[3].Value);
-                Assert.Matches(@"^scores \d+, allows \d+ per 100$", t.Tiles[3].Sub);
+                Assert.Contains(t.Tiles[4].Value, new[] { "Ready", "Plan at risk" });
+                Assert.Matches(@"^[+-]\d+$|^Even$", t.Tiles[3].Value);
+                Assert.Matches(@"^scores \d+, allows \d+ \(±\d+\)$", t.Tiles[3].Sub);
                 Assert.True(window.GetVisualDescendants().OfType<Hardwood.Desktop.Controls.StarRow>().Count(x => x.IsEffectivelyVisible) >= 3 + t.SystemCards.Count);
 
                 // 1 · SYSTEM: a card per system, the one in use picked; pressing another picks it.
@@ -92,7 +92,7 @@ public class Run348TacticsOffenceUiTests
                 // Pace: five steps; Fast plays 104.
                 Assert.Equal(new[] { "Crawl", "Slow", "Normal", "Fast", "Run" }, tn.PaceSteps.Select(p => p.Label));
                 tn.PaceSteps[3].PickCommand.Execute(null); Settle(window);
-                Assert.Equal(104, tac.Pace);
+                Assert.Equal(tn.PaceNormal + 5, tac.Pace);
                 Assert.True(tn.PaceSteps[3].On);
                 Wait(window, tn);
                 _out.WriteLine($"  pace {tac.Pace}: " + string.Join(" | ", tn.MeansRows.Select(m => $"{m.Label} {m.Value} {m.Vs}")) + " / " + tn.PacePlus);

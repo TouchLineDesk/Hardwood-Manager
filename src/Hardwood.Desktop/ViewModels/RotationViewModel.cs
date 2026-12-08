@@ -116,6 +116,8 @@ public sealed partial class RotationViewModel : PageViewModel
     public override string Title => "Rotation";
     /// <summary>N1 (run 323): the page is showing your national team (the top bar's switch).</summary>
     public bool ForNation => !ReferenceEquals(Shell.ActiveTeam, Session.HumanTeam);
+    /// <summary>H389 (run 374): your club while you have one, your nation whether you do or not.</summary>
+    private bool Working => Session.Employed || ForNation;
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
     /// <summary>N1b (run 325): a FIBA game is 40 minutes, so the national team's minutes are shown out of 200. The chart keeps the
@@ -186,14 +188,14 @@ public sealed partial class RotationViewModel : PageViewModel
         // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
         // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
         // N1 review (run 323): the national team likewise: until you change something, the engine picks its five on the day.
-        _keepAuto = team.DepthChart == null && Session.Employed && (!ReferenceEquals(team, Session.HumanTeam)
+        _keepAuto = team.DepthChart == null && Working && (!ReferenceEquals(team, Session.HumanTeam)
             || Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto));
         // H397 (run 336): left automatic, the page shows the five the engine will start at the next game (the Tactics
         // court's date); a suggestion that becomes your rotation is the whole roster's, so a man out for two days isn't
         // benched for good (the engine replaces a hurt starter on the day).
         var chart = team.DepthChart ?? (_keepAuto ? Suggest(team, SuggestDate(Session, team)) : Suggest(team));
         _chart = chart;
-        if (Session.Employed && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
+        if (Working && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
         _loadedMinutes = new Dictionary<int, double>(chart.MinutesTargets);
         _resetTo ??= team.DepthChart == null ? null : Copy(team.DepthChart);
@@ -255,7 +257,7 @@ public sealed partial class RotationViewModel : PageViewModel
     [RelayCommand]
     public void Reset()
     {
-        if (!Session.Employed) return;
+        if (!Working) return;
         Shell.ActiveTeam.DepthChart = _resetAuto == true || _resetTo == null ? null : Copy(_resetTo);
         Refresh();
         Status = "Back to the rotation you opened the tab with.";
@@ -389,7 +391,7 @@ public sealed partial class RotationViewModel : PageViewModel
     /// <summary>True when the five picks are valid and now the chart's starters.</summary>
     public bool StartersChanged()
     {
-        if (_loading || !Session.Employed) return false;
+        if (_loading || !Working) return false;
         var chart = EditChart();
         var ids = Starters.Select(s => s.Selected?.Id).ToList();
         if (ids.Any(id => id == null) || ids.Distinct().Count() < 5)
@@ -409,7 +411,7 @@ public sealed partial class RotationViewModel : PageViewModel
 
     public void Recalc()
     {
-        if (_loading || !Session.Employed) return;
+        if (_loading || !Working) return;
         var chart = EditChart();
         chart.MinutesTargets = Rows.Where(r => r.Minutes > 0).ToDictionary(r => r.Player.Id, Stored);
         // H143 (run 228): only fit players count. Two injured starters with 34 and 30 minutes read "240 of 240" in green,
@@ -447,7 +449,7 @@ public sealed partial class RotationViewModel : PageViewModel
     [RelayCommand]
     public void AutoRotation()
     {
-        if (!Session.Employed) return;   // H52 (run 84)
+        if (!Working) return;   // H52 (run 84)
         var team = Shell.ActiveTeam;
         string before = ChartKey(team.DepthChart);
         team.DepthChart = Suggest(team, SuggestDate(Session, team));   // run 344: for the next game (the button names its day)

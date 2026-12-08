@@ -49,7 +49,7 @@ public class Run325NationalSwitchTests
             Assert.True(squad.ForNation);
             Assert.Equal(s.NationalSide!.Roster.Count, squad.NationRows.Count);
             Assert.All(squad.NationRows, r => Assert.False(string.IsNullOrWhiteSpace(r.Club)));
-            Assert.Contains(squad.NationChips, c => c.Label == "Next" && c.Value != "-");
+            Assert.Contains(squad.NationChips, c => c.Label == "Next game" && c.Value != "-");
             squad.NationRows[0].Toggle!.Execute(null);
             squad = Assert.IsType<SquadViewModel>(vm.CurrentPage);
             Assert.True(squad.NationRows.Single(r => r.Player.Id == s.NationalSide!.CaptainIds.Single()).Captain);

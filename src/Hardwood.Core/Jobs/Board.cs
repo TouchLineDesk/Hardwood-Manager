@@ -383,12 +383,14 @@ public static class Board
     /// A 3rd-place finish no longer turns "reach the final" into "win the title" overnight.
     /// </summary>
     public static Expectations NextExpectations(LeagueContext ctx, Team team, int season, Expectations? previous, string leagueKey, int level, int previousLevel,
-        bool promotionPlayoff = false, bool topLeagueDrops = true, bool tier2Playoff = false)
+        bool promotionPlayoff = false, bool topLeagueDrops = true, bool tier2Playoff = false, bool justDown = false)
     {
         var e = NextExpectationsCore(ctx, team, season, previous, leagueKey, level, previousLevel);
+        // H427 (run 374): a coach hired by a club that has just gone down inherits its owner's aim; the relegated club's caps come first.
+        if (justDown && previous == null) CapRelegated(e, ctx);
         // Run 339 (H343, Danny's #7): in the pyramid the owner of a club that just went down wants it back up, or near the top.
         // The Aces in the G League and Yonkers in tier 5 were set "make the playoffs (around 31 wins)" like anyone else.
-        if (JustRelegated(previous, team, leagueKey, level, previousLevel) && ctx.PyramidLevel is >= 2 and <= 5) BounceBack(e, ctx, team, tier2Playoff);
+        if ((justDown && previous == null || JustRelegated(previous, team, leagueKey, level, previousLevel)) && ctx.PyramidLevel is >= 2 and <= 5) BounceBack(e, ctx, team, tier2Playoff);
         // H205 (run 203): a new college coach (no previous season here) is asked for a deep run, not the title. North
         // Carolina's AD asked a first-year coach to win it all, then gave him a final warning after 23-11 and a bid.
         if (ctx.IsCollege && previous == null && e.Goal == SeasonGoal.Title) e.Goal = SeasonGoal.Finals;
@@ -426,6 +428,9 @@ public static class Board
     /// <summary>Run 339: a relegated club's owner goes for promotion when the squad projects first in its new division or he is at
     /// least this ambitious (of 20); otherwise a top finish.</summary>
     public const int BounceBackAmbition = 12;
+
+    /// <summary>H385 (run 374): the most a season saved by the promotion playoff lifts the owner's confidence.</summary>
+    public const double SavedByPlayoffRise = 2;
 
     /// <summary>Run 339: the share of the season a bounce-back target asks for: promotion about 62% (a division winner's record in
     /// the pyramid; only when the squad projects first), a top finish half the games.</summary>
@@ -486,6 +491,13 @@ public static class Board
     private static bool JustRelegated(Expectations? previous, Team team, string leagueKey, int level, int previousLevel) =>
         previous != null && previous.TeamId == team.Id && previous.League != leagueKey && level > 0 && previousLevel > 0 && level > previousLevel;
 
+    /// <summary>A relegated club's first season down: at most the playoffs and half its games, before any bounce-back goal.</summary>
+    private static void CapRelegated(Expectations e, LeagueContext ctx)
+    {
+        if ((int)e.Goal > (int)SeasonGoal.Playoffs) e.Goal = SeasonGoal.Playoffs;
+        e.TargetWins = Math.Min(e.TargetWins, (int)Math.Round(ctx.SeasonGames * 0.5));
+    }
+
     private static Expectations NextExpectationsCore(LeagueContext ctx, Team team, int season, Expectations? previous, string leagueKey, int level, int previousLevel)
     {
         var e = SetExpectations(ctx, team, season);
@@ -505,8 +517,7 @@ public static class Board
         bool relegated = previous.League != leagueKey && level > 0 && previousLevel > 0 && level > previousLevel;
         if (relegated)
         {
-            if ((int)e.Goal > (int)SeasonGoal.Playoffs) e.Goal = SeasonGoal.Playoffs;
-            e.TargetWins = Math.Min(e.TargetWins, (int)Math.Round(ctx.SeasonGames * 0.5));
+            CapRelegated(e, ctx);
             return e;
         }
         if (previous.League != leagueKey) return e;
@@ -1103,7 +1114,8 @@ public static class Board
 
     public static (string title, string body, bool sacked) SeasonReview(JobState job, Coach coach, LeagueContext ctx, Team team, SeasonGoal achieved,
         int wins, int losses, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season, bool relegated = false, bool wonDivision = false, int madnessRound = -1,
-        bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null, string? continentalTitle = null, Season.ContinentalRun? continentalRun = null)
+        bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null, string? continentalTitle = null, Season.ContinentalRun? continentalRun = null,
+        bool savedByPlayoff = false)
     {
         var e = job.Current ?? SetExpectations(ctx, team, season);
         // H372 (run 340): a continental title ("EuroLeague") won this season. Real Madrid won the EuroLeague and read only
@@ -1122,6 +1134,8 @@ public static class Board
         var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire,
             midSeasonHire ? (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0))) : null);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
+        // H385 (run 374): last in the division and saved only by the promotion playoff is no goal met, unless the goal was to stay up.
+        if (savedByPlayoff && !e.Survive) diff = Math.Min(diff, -0.5);
         e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
         // CS2 (run 126): rounds past the seed's expectation in March (college only; 0 otherwise).
         double seedOver = ctx.IsCollege ? SeedOverachievement(seed, madnessRound) : 0;
@@ -1171,6 +1185,7 @@ public static class Board
         // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
         bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
         if (shortProgress) delta = Math.Min(delta, ShortProgressRise);
+        if (savedByPlayoff) delta = Math.Min(delta, SavedByPlayoffRise);   // H385: relief, not credit
         // H372: the title adds to the season's verdict and never comes with a fall, whatever the league's playoffs did.
         if (continental) delta = Math.Max(delta + ContinentalCredit, ContinentalCredit / 2);
         else if (deepRun) delta = Math.Max(delta + DeepRunCredit, -DeepRunCredit);
@@ -1261,7 +1276,7 @@ public static class Board
         // the title at 59-23 was sacked the next May at 41-41).
         // K7 (run 115): a relegated season earns no protection, whatever the record.
         // H70 (run 268): a losing "show progress" season short of its target earns no shield (Tucson, 16-46 against 17).
-        bool earned = !relegated && (j.BeatTarget || continental || (diff >= 0 && winsVsTarget >= -CreditWins && !shortProgress)
+        bool earned = !relegated && !savedByPlayoff && (j.BeatTarget || continental || (diff >= 0 && winsVsTarget >= -CreditWins && !shortProgress)
             // CS2 (run 126): in college, a regular season on target and a March run at least as far as the seed earns it too
             // (Kentucky went 25-2 and reached the Elite Eight as a 1-seed, then was sacked at 15-12 the next spring).
             || (ctx.IsCollege && seed > 0 && seedOver >= 0 && winsVsTarget >= 0));
@@ -1332,6 +1347,7 @@ public static class Board
             : downOnRecord ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again, on a winning record that met the target. {owner} is keeping you, but expects a promotion push next season. Consider this a final warning. Board confidence: {job.Confidence:0}/100."
             : relegated && rebuildYear ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. Board confidence: {job.Confidence:0}/100."
             : relegated && e.Survive ? $"{owner} set one job, to stay up, and the club is going down. Board confidence: {job.Confidence:0}/100."
+            : savedByPlayoff ? $"{owner} is relieved, not pleased: last in the division, and only the promotion playoff kept the club up. Board confidence: {job.Confidence:0}/100."
             : up && !relegated ? $"{owner} is delighted: the club goes up."
             // H372 (run 340): the league goal missed, but the club won its continent: the owner names the title first.
             : continental && diff < 0 ? $"{owner} is pleased with the {continentalTitle} title, though the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."

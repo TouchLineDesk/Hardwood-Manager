@@ -480,7 +480,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         {
             new PlanRow("Offence", Systems.Name(_system), rot.Count == 0 ? -1 : Systems.Fit(_system, rot, college) * 5, "Stars: how well your rotation suits it"),
             new PlanRow("Defence", Systems.Name(_scheme), rot.Count == 0 ? -1 : Systems.Fit(_scheme, rot, college) * 5, "Stars: how well your rotation suits it"),
-            new PlanRow("Pace", TacticsViewModel.PaceScale[TacticsViewModel.PaceIndex(t.Auto ? TacticProjection.NormalPace : t.Pace)].Label, -1, "Your pace setting"),
+            new PlanRow("Pace", Paces.Word(t.Pace, s.PaceNormalOf(us)), -1, "Your pace setting, against your league's normal"),
             new PlanRow("Late game", !t.Auto && t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
         };
         var (sys, sch) = CoachAi.TheirPlan(them, us, game.Date, college);

@@ -51,7 +51,7 @@ public static class Assistant
         _ => progress.SeasonsPlayed >= 1 ? GuideStage.Strategy : progress.DaysPlayed < BeginnerDays ? GuideStage.Beginner : GuideStage.Experienced,
     };
 
-    public static GuideAdvice Advise(GameSession s, string page, GuideLevel level, GuideProgress progress)
+    public static GuideAdvice Advise(GameSession s, string page, GuideLevel level, GuideProgress progress, bool rotationHolds = false)
     {
         var stage = StageFor(level, progress);
         int day = s.Today.DayNumber;
@@ -67,7 +67,7 @@ public static class Assistant
             notes.Add(n.Text);
         }
         var (gameTitle, why) = LastGame(s);
-        return new GuideAdvice(stage, Headline(s, tasks), tasks, title, tip, notes, gameTitle, why);
+        return new GuideAdvice(stage, Headline(s, tasks, rotationHolds), tasks, title, tip, notes, gameTitle, why);
     }
 
     /// <summary>
@@ -175,16 +175,16 @@ public static class Assistant
     // ------------------------------------------------------------------------------------------
     // What to do next
 
-    private static string Headline(GameSession s, List<GuideTask> tasks)
+    private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds)
     {
         if (!s.Employed) return "We need a job, coach.";
-        int urgent = tasks.Count(t => t.Priority < 30);
-        return urgent switch
-        {
-            0 => "Nothing urgent. We're good to play on.",
-            1 => "One thing needs you before we play on.",
-            _ => $"{urgent} things need you before we play on.",
-        };
+        // H388 (run 374): only a question, a call-up that's due or a hurt player in your rotation holds the game, so only they "need you before we play on"; the
+        // rest reads as Home's headline does.
+        int holding = s.WaitingQuestions().Count + (s.CallUpStopDue ? 1 : 0) + (rotationHolds ? 1 : 0);
+        if (holding > 0) return holding == 1 ? "One thing needs you before we play on." : $"{holding} things need you before we play on.";
+        return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
+            : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
+            : "Nothing urgent. We're good to play on.";
     }
 
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
@@ -197,14 +197,14 @@ public static class Assistant
             yield return new("job", 1, "Apply for a job", s.RecentlySackedFromCollege
                 ? "The athletic director let us go. Open jobs are on the Board page; programs and clubs choose by your reputation against their prestige, so smaller programs answer first."
                 : "The board let us go. Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.", "Board");
-            yield break;
         }
 
-        // Run 366: your nation's call-up: it holds the game once it's due.
+        // Run 366: your nation's call-up: it holds the game once it's due. H389 (run 374): out of work too.
         if (s.MyCallUp is { Final: false } cu && !s.CallUpReady)
             yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s twelve",
                 (s.CallUpStopDue ? $"The twelve for {cu.Event} is due now: the game waits for it. " : $"The call-up for {cu.Event} is open until {cu.Deadline:MMM d}. ")
                 + "Choose from every eligible player on the International page, or take my twelve there.", "International");
+        if (!s.Employed) yield break;
 
         // ---- the offseason has its own steps
         if (s.Phase == SessionPhase.Offseason && s.Offseason is { } off)

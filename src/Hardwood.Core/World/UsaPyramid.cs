@@ -1,3 +1,4 @@
+using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
 
 namespace Hardwood.Core.World;
@@ -760,7 +761,9 @@ public static class UsaPyramid
         void JoinTop(Team p, WorldCompetition from)
         {
             from.Clubs.Remove(p); nabl.Teams.Add(p); up.Add(p);
-            p.Tactic.Pace = new Tactic().Pace;
+            // H437 (run 374): your own club (it carries your assistant's eye) keeps its step: Fast stays Fast, up or down.
+            if (p.Eye != null) Paces.Move(p.Tactic, Paces.Elsewhere, Paces.Nba);
+            else p.Tactic.Pace = new Tactic().Pace;
             if (p.Staff.Count == 0)
                 foreach (var role in Enum.GetValues<StaffRole>()) { var st = staffGen.Generate(nabl, role, on, 8); st.TeamId = p.Id; p.Staff.Add(st); }
         }
@@ -774,7 +777,7 @@ public static class UsaPyramid
             down.AddRange(topDown); promotionPlayoffs.AddRange(playoffs);
             var decided = promotionPlayoffs.Select(x => (x.Top.Conference, x.Top.Division)).ToHashSet();
             // Paired divisions (#424): a club keeps its division's name going down, and a tier-2 winner keeps its own going up.
-            foreach (var r in down) { nabl.Teams.Remove(r); t2.Clubs.Add(r); }
+            foreach (var r in down) { nabl.Teams.Remove(r); t2.Clubs.Add(r); if (r.Eye != null) Paces.Move(r.Tactic, Paces.Nba, Paces.Elsewhere); }
             foreach (var w in winners) JoinTop(w, t2);
             foreach (var d in t2Divs)
                 if (!decided.Contains((d.Teams[0].Conference, d.Teams[0].Division)) && t2.Clubs.Contains(d.Teams[0])) JoinTop(d.Teams[0], t2);

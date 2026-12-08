@@ -927,6 +927,9 @@ public sealed partial class GameSession
         World.Competitions.FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental
             && c.Season.ChampionId == teamId && c.Season.Stage == Hardwood.Core.World.CompetitionSeason.Complete)?.Profile.Name;
 
+    /// <summary>H385 (run 374): last in your NBA division, and the promotion playoff kept you up.</summary>
+    internal bool SavedByPlayoff => InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.WinnerId == HumanTeam.Id;
+
     /// <summary>After the playoffs: the board reviews your season; computer-run clubs change coaches.</summary>
     private void SeasonEndCoaching()
     {
@@ -951,7 +954,8 @@ public sealed partial class GameSession
                 (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
                     relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
                     goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
-                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id));
+                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
+                    savedByPlayoff: SavedByPlayoff);
                 // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
                 if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
                 Post(Boss(title), Boss(body), "Board");
@@ -1304,11 +1308,14 @@ public sealed partial class GameSession
         Job.SeasonStartSeason = 0;
         Job.LastSeasonWinning = null;
         Job.LastSeasonPct = null;
-        Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops());
+        Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops(),
+            // H427 (run 374): the club went down this summer, and you're hired before its season starts.
+            tier2Playoff: UsaPyramid.PlaysPromotion(World, League), justDown: (Phase is SessionPhase.Preseason or SessionPhase.Offseason) && JustWentDown(team));
         if (Abroad) EnsureStaff(team);
         if (InCollege) Delegated.Recruiting = true; // your assistant recruits until you take it over, as in a new college career
         SyncManagedIds();
         CoachAi.AssistantSetup(team, InCollege);
+        SettlePace();
         team.DepthChart = null;
         Promises.Clear();
         MoodHistory.Clear();
@@ -2000,6 +2007,9 @@ public sealed partial class GameSession
                 + " Use the time to bring the payroll down to what this league pays.", "Board");
     }
 
+    /// <summary>H427 (run 374): the club moved down a league in the summer just gone (parachute money, no season played at this level yet).</summary>
+    internal static bool JustWentDown(Team t) => t.Money is { SeasonsAtLevel: 0, ParachuteYears: > 0 };
+
     /// <summary>The first season of a parachute (an older save's halving one, with no base, by its seasons left).</summary>
     private static bool FirstParachuteYear(ClubFinance m) =>
         m.ParachuteCarried == 0 && (m.ParachuteBase > 0 ? m.ParachuteYear <= 1 : m.ParachuteYears > 1);
@@ -2098,6 +2108,21 @@ public sealed partial class GameSession
         HumanTeam.Eye = Job.Employed ? new CoachAi.AssistantEye(AssistantEyeSeed) : null;
     }
 
+    /// <summary>H437 (run 374): the normal pace where <paramref name="team"/> plays (a national team: the NBA's, as every nation's is).</summary>
+    public double PaceNormalOf(Team team) =>
+        World.College?.Programs.Contains(team) == true ? Paces.College
+        : League.Teams.Contains(team) || World.LeagueOf(team) == null ? Paces.Nba : Paces.Elsewhere;
+
+    /// <summary>H437: on a load and in a new job, a pace your league has no step for becomes its normal: a relegated NBA club's
+    /// old 99, and the "Normal" (99) an assistant was handed before run 374.</summary>
+    private void SettlePace()
+    {
+        if (!Employed) return;
+        var t = HumanTeam.Tactic; double normal = PaceNormalOf(HumanTeam);
+        Paces.Move(t, normal, normal);   // the kept set-up and the presets too
+        if (t.AssistantPlans && t.Own != null && t.Pace == Paces.Nba) t.Pace = normal;
+    }
+
     /// <summary>Run 350: the seed of your assistant's dice (the career's seed, salted; never the game's own stream).</summary>
     internal ulong AssistantEyeSeed => Seed ^ 0xA5515A47E7E50000UL;
 
@@ -2115,6 +2140,7 @@ public sealed partial class GameSession
         save.LoadPeople(session);
         save.LoadCareer(session);
         session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
+        session.SettlePace();
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books
         session.ClearCollegeRequests(); // Danny, Nov 22: no college transfers (old saves may carry "thinking of transferring")
         session.CatchUpWorld();
