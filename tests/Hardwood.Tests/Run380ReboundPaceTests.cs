@@ -81,8 +81,9 @@ public sealed class Run380ReboundPaceTests
         // make now takes about 16.5 s to its first shot (real 14.2; it was 14.8).
         Assert.InRange(Timing.Median(t.AfterMake), 13.0, 17.5);
         Assert.True(Timing.Median(t.AfterMake) - Timing.Median(t.AfterRebound) >= 3.5, "a rebound trip is about 4.5 s quicker than one after a make");
-        // Pace holds: before this change these 30 games had 205.9 possessions and 224.0 points a game.
-        Assert.InRange(t.PossessionsPerGame, 205.9 * 0.985, 205.9 * 1.015);
+        // Pace holds (the 600-game A/B below is the precise check; 30 games swing about ±1.5%).
+        var before = Measure(30, cfg: new EngineConfig { ReboundTripShare = 1.0 });
+        Assert.InRange(t.PossessionsPerGame / before.PossessionsPerGame, 0.97, 1.03);
     }
 
     /// <summary>The A/B: 600 NBA games (200 games' turnovers swing ±4% by seed alone) with the old timing (both factors 1) and the new. Only the timing moves: possessions
@@ -90,7 +91,7 @@ public sealed class Run380ReboundPaceTests
     [Fact]
     public void Only_the_timing_moves_over_600_games()
     {
-        var oldCfg = new EngineConfig { ReboundTripShare = 1.0, HalfCourtTripStretch = 1.0 };
+        var oldCfg = new EngineConfig { ReboundTripShare = 1.0 };
         var before = Measure(600, cfg: oldCfg);
         var after = Measure(600);
         _out.WriteLine("before: " + before);
@@ -119,7 +120,7 @@ public sealed class Run380ReboundPaceTests
     public void Other_rules_keep_their_pace(string which)
     {
         var rules = which == "fiba" ? Rules.Fiba : Rules.College;
-        var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0, HalfCourtTripStretch = 1.0 });
+        var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0 });
         var after = Measure(300, rules);
         _out.WriteLine($"{which} before: {before}\n{which} after:  {after}");
         Assert.InRange(after.PossessionsPerGame / before.PossessionsPerGame, 0.985, 1.015);

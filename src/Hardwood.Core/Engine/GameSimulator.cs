@@ -381,6 +381,7 @@ public sealed class GameSimulator
         private Side _offense, _defense;
         private bool _transition;     // next possession starts in transition (after live-ball turnover)
         private bool _afterRebound;   // D83 A (run 380): next possession follows a defensive rebound the side didn't run out
+        private int _halfCourtTrips, _reboundTrips;   // D83 A: this game's half-court trips, and those after a defensive rebound
         private bool _pressed;        // run 194: this possession comes against a full-court press (until its first shot)
 
         public GameState(Side home, Side away, Rules rules, Rng rng, EngineConfig cfg, GameResult result, bool log)
@@ -806,7 +807,10 @@ public sealed class GameSimulator
             // The same single draw either way.
             bool afterRebound = _afterRebound;
             _afterRebound = false;
-            double tripMean = meanSeconds * (afterRebound ? _cfg.ReboundTripShare : _cfg.HalfCourtTripStretch);
+            double r = (_reboundTrips + _cfg.ReboundTripPrior * _cfg.ReboundTripPriorWeight) / (_halfCourtTrips + _cfg.ReboundTripPriorWeight);
+            double stretch = 1 + r * (1 - _cfg.ReboundTripShare) / Math.Max(0.2, 1 - r);
+            double tripMean = meanSeconds * (afterRebound ? _cfg.ReboundTripShare : stretch);
+            if (!_transition) { _halfCourtTrips++; if (afterRebound) _reboundTrips++; }
             double seconds = _transition
                 ? Math.Clamp(_rng.NextGaussian(_cfg.TransitionSeconds, 2.0), 2, 12)
                 : Math.Clamp(_rng.NextGaussian(tripMean, _cfg.SecondsPerPossessionSd), 3, _rules.ShotClockSeconds);

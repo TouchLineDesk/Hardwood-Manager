@@ -142,9 +142,12 @@ public sealed class EngineConfig
     /// out) takes this share of the pace's mean trip. Real SportVU 2015-16: the first shot comes 9.5 s after a defensive
     /// rebound (27% inside 7 s) against 14.2 s after a make; the engine had 13.3 s (15%) for both kinds of trip.</summary>
     public double ReboundTripShare { get; set; } = 0.72;
-    /// <summary>D83 A: every other half-court trip (after a make, a dead ball or a team rebound) is stretched by this much so
-    /// the game keeps its possessions: what the rebound trips save is spent in the half court, pace for pace.</summary>
-    public double HalfCourtTripStretch { get; set; } = 1.135;
+    /// <summary>D83 A: the share of half-court trips that follow a defensive rebound assumed before a game has its own
+    /// count (weighted as <see cref="ReboundTripPriorWeight"/> trips). The other half-court trips are stretched by
+    /// 1 + r(1 − <see cref="ReboundTripShare"/>)/(1 − r), r the game's share so far, so the game keeps its possessions in
+    /// every league: what the rebound trips save is spent in the half court, pace for pace. No random number is drawn.</summary>
+    public double ReboundTripPrior { get; set; } = 0.31;
+    public double ReboundTripPriorWeight { get; set; } = 20;
     public double EnergyDrainPerPossession { get; set; } = 0.0045;
     public double EnergyRecoverPerPossession { get; set; } = 0.0055;
     public double SubOutEnergy { get; set; } = 0.70;

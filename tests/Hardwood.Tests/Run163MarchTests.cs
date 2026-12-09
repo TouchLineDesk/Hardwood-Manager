@@ -57,6 +57,7 @@ public class Run163MarchTests
         {
             var m = Enumerable.Range(0, 300).Select(i =>
             {
+                foreach (var pl in fav.Roster.Concat(dog.Roster)) pl.Injury = null;   // run 380: every game healthy (run 333's lesson)
                 var r = sim.Simulate(fav, dog, rules, 1000UL + (ulong)i, false, new DateOnly(2027, 3, 20));
                 return (double)(r.Home.Points - r.Away.Points);
             }).ToList();

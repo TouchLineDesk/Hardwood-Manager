@@ -132,6 +132,9 @@ public class Run107BugSweepTests
             while (!MainViewModel.CollegeSpring(s) && s.Phase != SessionPhase.Offseason && guard++ < 260) s.AdvanceDay();
             _out.WriteLine($"Spring: {s.Today:MMM d yyyy}, phase {s.Phase}");
             Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+            // Run 380: a question waiting holds Continue ("Answer 1 first", run 343); after D83 A's engine change one is
+            // open on this spring day, so answer it as a player would before reading the button.
+            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
             vm.AfterTick();
             vm.Navigate("Home");
             Assert.True(vm.InCollegeSpring);

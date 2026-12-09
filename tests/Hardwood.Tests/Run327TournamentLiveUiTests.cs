@@ -49,6 +49,7 @@ public class Run327TournamentLiveUiTests
             var nation = WorldCup.Play(s, 2027)!.Teams[3];
             var job = s.NationalJobState;
             job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
+            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);   // run 380: a question would hold the game (run 343)
             vm.AfterTick(); Settle(window);
             Assert.False(vm.ShowWatch); // free agency: no game of yours to watch
 

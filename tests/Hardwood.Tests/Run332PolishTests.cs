@@ -59,7 +59,9 @@ public class Run332PolishTests
 
         // H384: play through the November window.
         var end = new DateOnly(2026, 12, 4);
-        while (s.Today < end) s.AdvanceDay();
+        // Run 380: after D83 A's engine change he takes a knock in a Spurs game the week of the window, and a man hurt on the
+        // story's day isn't in France's squad, so the story can't name him; keep him fit (the story is what's tested).
+        while (s.Today < end) { s.AdvanceDay(); wemby.Injury = null; }
         var story = s.Inbox.First(m => m.Title.StartsWith("FIBA window: qualifiers")).Body;
         _out.WriteLine(story);
         Assert.DoesNotContain("with Victor Wembanyama", story);
