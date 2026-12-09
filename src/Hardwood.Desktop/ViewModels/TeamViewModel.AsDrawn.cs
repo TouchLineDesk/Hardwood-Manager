@@ -233,8 +233,9 @@ public sealed partial class TeamViewModel
         if (home == null || mine == null) return ("", Drawn.Muted);
         var group = table.Where(r => r.Group == mine.Group).ToList();
         int rank = group.IndexOf(mine) + 1;
-        string what = mine.Group.Length > 0 ? mine.Group : home.Name;
-        if (mine.G == 0) return ($"{what} · no games played yet", Drawn.Muted);
+        // H518 (run 382): "West · Frontier" is a division inside a conference; "1st in the West" read as the conference's leader.
+        string what = mine.Group.Split(" · ", 2) is { Length: 2 } cd ? $"{cd[1]} division ({cd[0]})" : mine.Group.Length > 0 ? mine.Group : home.Name;
+        if (mine.G == 0) return ($"{char.ToUpperInvariant(what[0])}{what[1..]} · no games played yet", Drawn.Muted);
         string gap = "";
         if (group.Count > 1)
         {

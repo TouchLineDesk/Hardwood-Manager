@@ -504,7 +504,8 @@ public sealed class MatchCourt : Control
         var awayFill = new SolidColorBrush(AwayKit); var awayEdge = new Pen(new SolidColorBrush(AwayTrim), Math.Max(2, r * 0.22));
         var homeArrow = new SolidColorBrush(HomeTrim); var awayArrow = new SolidColorBrush(Lift(AwayTrim));
         Color homeNum = Luma(HomeKit) < 0.6 ? Colors.White : Color.Parse("#14171C");
-        Color awayNum = Luma(AwayKit) < 0.6 ? Colors.White : AwayTrim;
+        // H462 (run 382): a light away kit takes its trim for the number only if the trim reads on it (the Spurs' silver didn't).
+        Color awayNum = Luma(AwayKit) < 0.6 ? Colors.White : AwayNumberOn(AwayKit, AwayTrim);
         // M2: players coming off at a substitution walk to the scorer's table, faded.
         foreach (var x in f.Exits)
         {
@@ -1024,6 +1025,8 @@ public sealed class MatchCourt : Control
     private static Color OnMark(Color c) => Luma(c) > 0.6 ? Color.Parse("#14171C") : Colors.White;
 
     private static string Spaced(string s) => s.Length <= 12 ? string.Join(" ", s.ToCharArray()).Replace("   ", "  ") : s;
+    /// <summary>The number on a light away shirt: the club's trim when it reads (3:1), else near-black.</summary>
+    public static Color AwayNumberOn(Color kit, Color trim) => ThemeService.Contrast(kit, trim) >= 3 ? trim : Color.Parse("#14171C");
     private static double Luma(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255;
     private static Color Lift(Color c) => Luma(c) >= 0.35 ? c : Color.FromRgb((byte)(c.R + (255 - c.R) * 0.5), (byte)(c.G + (255 - c.G) * 0.5), (byte)(c.B + (255 - c.B) * 0.5));
 }

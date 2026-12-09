@@ -303,7 +303,7 @@ public static class Assistant
         // panel 87 weeks out of 87 because old unread mail kept it alive).
         var important = s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= today.DayNumber - 14 && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff").ToList();
         if (important.Count > 0)
-            yield return new($"inbox-{important.Max(m => m.Id)}", 22, $"{important.Count} message{(important.Count == 1 ? "" : "s")} that need{(important.Count == 1 ? "s" : "")} you",
+            yield return new($"inbox-{important.Max(m => m.Id)}", 22, $"{important.Count} unread message{(important.Count == 1 ? "" : "s")} worth reading",   // H388 (run 382): they don't hold the game, so they don't "need you"
                 $"Latest: {important[0].Title}. {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
 
         // ---- game day
