@@ -157,7 +157,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     private void ChangeMatchups()
     {
         Shell.Navigate("Tactics");
-        if (Shell.CurrentPage is TacticsViewModel t) t.SelectedTab = TacticsViewModel.DefenceTab;
+        if (Shell.CurrentPage is TacticsViewModel t) t.SelectedTab = TacticsViewModel.MatchupsTab;
     }
     [RelayCommand] private void ToggleStops() => Stops = !Stops;
     [RelayCommand] public Task Watch() => Shell.StartMatch(ShowFirst);

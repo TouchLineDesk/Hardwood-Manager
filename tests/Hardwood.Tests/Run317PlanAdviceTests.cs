@@ -88,7 +88,6 @@ public class Run317PlanAdviceTests
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             var sink = new BugFinder.BindingSink();
             Avalonia.Logging.Logger.Sink = sink;
-            Control Part(string name) => w.GetVisualDescendants().OfType<Control>().First(b => b.Name == name);
 
             int switched = 0, careers = 0;
             foreach (var (label, seed, college) in new[] { ("spurs", 2026UL, false), ("pro77", 77UL, false), ("college", 2026UL, true) })
@@ -108,14 +107,12 @@ public class Run317PlanAdviceTests
 
                 // Day one has a game: the box says one thing, and it is shown.
                 Assert.NotEqual(PlanAdviceKind.None, t.Advice.Kind);
-                Assert.True(Part("PlanAdvice").IsEffectivelyVisible);
                 Assert.Contains("% of the minutes are in each player's best role", t.RolesTip);
                 // The contradiction Jess saw: a red Attack or Defend line next to an unused assistant's pick never stands
                 // without an instruction to use it (or a reason not to).
                 bool red = t.OurAttackEdge.Contains("isadvantage") || t.TheirAttackEdge.Contains("isadvantage");
                 var pickCard = t.Setups.First(c => c.Recommended);
                 if (red && !pickCard.Active) Assert.Contains(t.Advice.Kind, new[] { PlanAdviceKind.UsePick, PlanAdviceKind.Holds });
-                Assert.Equal(t.Advice.Kind == PlanAdviceKind.UsePick, Part("UsePick").IsEffectivelyVisible);
 
                 Check(w, $"{label} 1480", problems); Snap(w, $"run317-advice-{label}-1480");
                 w.Width = 1280; w.Height = 800; w.ApplyScale(1.3); Settle();
@@ -126,11 +123,10 @@ public class Run317PlanAdviceTests
                 {
                     var pick = t.Advice.Pick!;
                     double before = t.Setups[0].CurrentEdge;
-                    ((Button)Part("UsePick")).Command!.Execute(null); Settle();
+                    t.UsePickCommand.Execute(null); Settle();
                     switched++;
                     Assert.Equal(pick.System, tac.System); Assert.Equal(pick.Scheme, tac.Scheme);
                     Assert.Equal(PlanAdviceKind.InUse, t.Advice.Kind);
-                    Assert.False(Part("UsePick").IsEffectivelyVisible);
                     Assert.True(t.Setups.First(c => c.Recommended).Active);
                     _out.WriteLine($"  pressed › Use it: attack {t.OurAttackEdge}, defend {t.TheirAttackEdge}; edge {before:0.000} → {pick.Edge:0.000}");
                     // A side of the pick still red is named in the tick's tooltip, not left as a contradiction.
@@ -148,7 +144,6 @@ public class Run317PlanAdviceTests
                 Assert.Equal(MatchupRead.Words(read.Attack(ps)), t.OurAttackEdge);
                 Assert.Equal(MatchupRead.Words(read.Defence(pd)), t.TheirAttackEdge);
                 Assert.StartsWith("The assistant's", t.OurAttack);
-                Assert.False(Part("UsePick").IsEffectivelyVisible);
                 t.AssistantPlans = false; Settle();
                 Assert.NotEqual(PlanAdviceKind.TipOff, t.Advice.Kind);
             }

@@ -416,6 +416,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         var team = Me;
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
+        bool assistantSets = Tac.Auto || Tac.AssistantPlans;
+        (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         DiagramSystem = ShownSystem; DiagramScheme = ShownScheme;   // run 347 review: the plan he'll play while he decides
         DefenceNote = PlayBook.DefenceNote(ShownScheme);
         var five = TacticSetups.StartingFive(team, on);
@@ -436,9 +438,7 @@ public sealed partial class TacticsViewModel : PageViewModel
                 Pick = s.Recommended ? null : suggested.FirstOrDefault(x => x.Recommended) });
         // Run 317 (H350): with the assistant setting the plan before tip-off (Auto or AssistantPlans), the Attack and Defend
         // lines read his plan, the one that will be played, not the one saved here.
-        bool assistantSets = Tac.Auto || Tac.AssistantPlans;
         _plannedAttack = _plannedDefence = 0;
-        (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         var rotNow = CoachAi.Rotation(team, on);
         double currentValue = MatchupRead.Value(Hardwood.Core.Model.Systems.Fit(Tac.System, rotNow, College), Hardwood.Core.Model.Systems.Fit(Tac.Scheme, rotNow, College),
             currentEdge, Tac.System, Tac.Scheme);
@@ -589,7 +589,7 @@ public sealed partial class TacticsViewModel : PageViewModel
                      + (misfits.Count > 0 ? $" Poor role fits among players who get minutes: {string.Join(", ", misfits)}." : "");
         OnPropertyChanged(nameof(PaceText));
         NotifySliderLines();
-        if (!_loading) { RefreshRail(rot, sf, df); RefreshDefence(); RefreshOffence(); }   // run 348: the tiles and the Offence chain; run 349: the Defence chain
+        if (!_loading) { RefreshRail(rot, sf, df); RefreshDefence(); RefreshOffence(); BuildSteps(); }   // run 348: the tiles and the Offence chain; run 349: the Defence chain
     }
 
     // ---- Run 306 (T1): the FM-style Overview (`claude/tactics-overhaul-design.md`) ----
@@ -694,9 +694,9 @@ public sealed partial class TacticsViewModel : PageViewModel
 
         // Positives and negatives: the fit ingredients, role misfits among players who play, the matchup edges.
         var notes = new List<(double w, TacticNote n)>();
-        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.System, rot, College))
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownSystem, rot, College))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Offence", r.Text)));
-        foreach (var r in Hardwood.Core.Model.Systems.Reasons(t.Scheme, rot, College))
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownScheme, rot, College))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Defence", r.Text)));
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
         if (misfits.Count > 0) notes.Add((0.07, new TacticNote(false, $"Roles · poor fit: {string.Join(", ", misfits.Take(3))}{(misfits.Count > 3 ? $" +{misfits.Count - 3}" : "")}",
@@ -731,6 +731,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     private void Changed()
     {
+        Status = "";   // run 377: the last button's message isn't about this change
         UpdateFitSummary();
         Session.SaveNow();
     }
@@ -787,9 +788,11 @@ public sealed partial class TacticsViewModel : PageViewModel
     {
         if (!Working) return;
         var name = NewPresetName.Trim();
-        if (name.Length == 0) { Status = "Name the preset first."; return; }
+        if (name.Length == 0) { Status = "Name the plan first."; return; }
         Tac.Presets.RemoveAll(p => p.Name == name);
-        Tac.Presets.Add(TacticPreset.From(Tac, name));
+        var plan = TacticPreset.From(Tac, name);
+        if (ShowsHisPlan) { plan.System = ShownSystem; plan.Scheme = ShownScheme; plan.DoubleStar = ShownDouble; }   // run 377: the plan on screen, his
+        Tac.Presets.Add(plan);
         NewPresetName = "";
         Session.SaveNow();
         Refresh();
@@ -802,7 +805,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (!Working) return;
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
-        if (pr == null) { Status = "Pick a preset to load."; return; }
+        if (pr == null) { Status = "Pick a plan to load."; return; }
         pr.ApplyTo(Tac);
         Session.SaveNow();
         Refresh();

@@ -187,19 +187,13 @@ public class ScreenshotTests
             // The inbox clean-up (#243): read messages deleted, "Delete these" armed on a filter, auto-clear on.
             // The Tactics overhaul (#475, D60 A): the play diagram mid-play, then the setup cards and gauges further down.
             vm.Navigate("Tactics");
-            // TX1 (run 329): the page opens on Strategy; the diagram and setups are on Roles & plans.
-            Snap(window, Path.Combine(dir, $"{n++:00}-tactics-strategy.png"));
-            ((TacticsViewModel)vm.CurrentPage!).SelectedTab = TacticsViewModel.RolesTab;
-            Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
-            foreach (var pd in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Hardwood.Desktop.Controls.PlayDiagram>()) { pd.Animate = false; pd.Phase = 1.6; }
-            Snap(window, Path.Combine(dir, $"{n++:00}-tactics-play.png"));
-            foreach (var sv in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.ScrollViewer>()
-                         .Where(x => Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TacticsView>(x) != null).Take(1))
+            // Run 377: the five steps.
+            for (int step = 0; step < 5; step++)
             {
-                sv.Offset = new Avalonia.Vector(0, 560);
-                Snap(window, Path.Combine(dir, $"{n++:00}-tactics-setups.png"));
-                sv.ScrollToEnd();
-                Snap(window, Path.Combine(dir, $"{n++:00}-tactics-roles.png"));
+                ((TacticsViewModel)vm.CurrentPage!).SelectedTab = step;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+                foreach (var pd in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Hardwood.Desktop.Controls.PlayDiagram>()) { pd.Animate = false; pd.Phase = 1.6; }
+                Snap(window, Path.Combine(dir, $"{n++:00}-tactics-step-{step + 1}.png"));
             }
             vm.Navigate("Inbox");
             var inbox = (InboxViewModel)vm.CurrentPage!;

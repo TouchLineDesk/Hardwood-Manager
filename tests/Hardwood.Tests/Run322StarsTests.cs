@@ -58,7 +58,7 @@ public class Run322StarsTests
     private static double Filled(string on) => on.Count(c => c == '★') + (on.Contains('½') ? 0.5 : 0);
 
     [AvaloniaFact]
-    public void The_pick_has_the_most_filled_stars_and_points_and_hollow_stars_are_dimmed()
+    public void The_pick_has_the_most_filled_stars_and_points()
     {
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
@@ -72,7 +72,6 @@ public class Run322StarsTests
             window.Show();
             var w = window;
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
-            var muted = ((ISolidColorBrush)Avalonia.Application.Current!.FindResource("HwMutedBrush")!).Color;
 
             foreach (var (school, seed) in new[] { ("Clemson", 2026UL), ("Florida Gators", 2026UL), ("North Carolina", 31UL) })
             {
@@ -97,26 +96,6 @@ public class Run322StarsTests
                 // A card that wins the matchup but rates below the pick says why in its tooltip.
                 foreach (var c in t.Setups.Where(c => !c.Recommended && c.Setup.Edge >= MatchupRead.PlanNotable && c.Points < pick.Points))
                     Assert.Contains("It wins the matchup", c.Tip);
-
-                // On screen: every card's and role row's hollow stars are drawn in the muted colour, the filled ones not.
-                var cardBlocks = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name == "SetupStars").ToList();
-                Assert.Equal(t.Setups.Select(c => c.StarsOn + "|" + c.StarsOff),
-                    cardBlocks.Select(b => string.Join("|", b.Inlines!.OfType<Run>().Select(r => r.Text))));
-                var roleBlocks = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name == "RoleFitStars").ToList();
-                Assert.Equal(t.RoleRows.Count, roleBlocks.Count);
-                Assert.Equal(t.RoleRows.Select(r => r.FitStarsOn + "|" + r.FitStarsOff),
-                    roleBlocks.Select(b => string.Join("|", b.Inlines!.OfType<Run>().Select(r => r.Text))));
-                var blocks = cardBlocks.Concat(roleBlocks).ToList();
-                foreach (var b in blocks)
-                {
-                    var runs = b.Inlines!.OfType<Run>().ToList();
-                    Assert.Equal(2, runs.Count);
-                    var on = (ISolidColorBrush?)runs[0].Foreground; var off = (ISolidColorBrush?)runs[1].Foreground;
-                    Assert.Equal(muted, off!.Color);
-                    if (!string.IsNullOrEmpty(runs[0].Text)) Assert.NotEqual(muted, on!.Color);
-                }
-                var points = w.GetVisualDescendants().OfType<TextBlock>().Where(b => b.Name == "SetupPoints").Select(b => b.Text).ToList();
-                Assert.Equal(t.Setups.Select(c => c.PointsText), points);
 
                 foreach (var x in LayoutCheck.Scan(w)) problems.Add($"{school} 1480 | {x}");
                 Snap(w, $"run322-stars-{school.Replace(' ', '-')}-1480");

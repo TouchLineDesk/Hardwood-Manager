@@ -72,7 +72,7 @@ public class Run353PreGameTests
 
             // Change matchups opens Tactics on Defence; Continue comes back to the page.
             await vm.Continue(); ((PreGameViewModel)vm.CurrentPage!).ChangeMatchupsCommand.Execute(null); Settle(window);
-            Assert.Equal(TacticsViewModel.DefenceTab, Assert.IsType<TacticsViewModel>(vm.CurrentPage).SelectedTab);
+            Assert.Equal(TacticsViewModel.MatchupsTab, Assert.IsType<TacticsViewModel>(vm.CurrentPage).SelectedTab);
             await vm.Continue();
             page = Assert.IsType<PreGameViewModel>(vm.CurrentPage);
 

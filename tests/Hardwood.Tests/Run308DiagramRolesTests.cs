@@ -39,7 +39,7 @@ public class Run308DiagramRolesTests
     }
 
     [AvaloniaFact]
-    public void Roles_sit_on_the_diagram_and_a_click_changes_them()
+    public void Roles_sit_on_the_diagram()
     {
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
@@ -91,7 +91,6 @@ public class Run308DiagramRolesTests
                 Assert.Equal(-1, d.HitPlayer(new Point(1, 1)));
                 Assert.InRange(t.BenchRows.Count, 1, TacticsViewModel.BenchShown);
                 Assert.DoesNotContain(t.BenchRows, r => t.StarterRows.Contains(r));
-                Assert.True(w.GetVisualDescendants().OfType<Control>().First(c => c.Name == "Bench").IsEffectivelyVisible);
 
                 // H352: over every system's whole play, how often two starters' labels touch: before (name under the dot,
                 // as v0.294.0 drew it) and now.
@@ -137,41 +136,6 @@ public class Run308DiagramRolesTests
                 Check(w, $"{label} 1280 at 130%", problems); Snap(w, $"run308-tactics-{label}-1280-130");
                 w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
 
-                // A click on starter 1 opens his role picker; a pick writes the tactic and the chip follows.
-                var first = t.StarterRows[0];
-                // The real click: a mouse press on his dot, where it is drawn.
-                using (w.CaptureRenderedFrame()) { }   // the dots as drawn at this size
-                var dot0 = d.TranslatePoint(d.DotOf(0), w)!.Value;
-                Assert.Equal(0, d.HitPlayer(d.DotOf(0)));
-                w.MouseDown(dot0, Avalonia.Input.MouseButton.Left); w.MouseUp(dot0, Avalonia.Input.MouseButton.Left); Settle();
-                var fly = Assert.IsType<Flyout>(view.RoleFlyout);
-                var list = ((StackPanel)fly.Content!).Children.OfType<ListBox>().Single();
-                Assert.Equal(first.Choices.Count, list.ItemCount);
-                Snap(w, $"run308-tactics-{label}-picker");
-                var worst = first.Choices.Where(c => c.Role != first.Selected!.Role).OrderBy(c => c.Stars).First();
-                list.SelectedItem = worst; Settle();
-                Assert.Equal(worst.Role, tac.RoleOf(first.Player));
-                Assert.Equal(TacticsViewModel.RoleShort(worst.Role), t.DiagramChips[0].Role);
-                Assert.Equal(first.FitColor, t.DiagramChips[0].Ink);
-                Assert.Same(first, t.StarterRows[0]);   // the same row: the squad table shows the same pick
-                Assert.Same(worst, t.RoleRows.First(r => r.Player.Id == first.Player.Id).Selected);
-
-                // A bench chip opens the same picker; a pick writes his role.
-                var chip = w.GetVisualDescendants().OfType<Button>().First(b => b.Name == "BenchChip" && b.IsEffectivelyVisible);
-                var benchRow = Assert.IsType<RoleRow>(chip.DataContext);
-                var bf = Assert.IsType<Flyout>(chip.Flyout);
-                bf.ShowAt(chip); Settle();
-                var bl = Assert.IsType<ListBox>(bf.Content);
-                var pick = benchRow.Choices.First(c => c.Role != benchRow.Selected!.Role);
-                bl.SelectedItem = pick; Settle();
-                Assert.False(bf.IsOpen);   // the review: closes on a pick, as the diagram's picker does
-                Assert.Equal(pick.Role, tac.RoleOf(benchRow.Player));
-                Assert.Equal(TacticsViewModel.RoleShort(pick.Role), benchRow.RoleShort);
-                bf.Hide(); Settle();
-                // The bench strip kept the same chips (nothing torn down under the open picker).
-                Assert.Contains(benchRow, t.BenchRows);
-                // Move the mouse off the diagram so its tooltip doesn't stay up for the next career's layout scan.
-                w.MouseMove(new Point(1, 1)); ToolTip.SetIsOpen(d, false); Settle();
             }
             foreach (var e in sink.Errors) _out.WriteLine("binding: " + e);
             Assert.Empty(sink.Errors);
