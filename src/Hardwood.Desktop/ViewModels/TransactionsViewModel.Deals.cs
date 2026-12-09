@@ -203,7 +203,8 @@ public sealed partial class TransactionsViewModel
         _held = true;   // whatever he costs now, the answer is about him
         Update();
         DealReply = reply.Text;
-        if (reply.Answer == BidAnswer.Countered) BidFee = Math.Round((decimal)(reply.Fee / 1e6), 2);
+        // H309 (run 381, review): a counter the owner won't fund isn't typed into the fee box for you.
+        if (reply.Answer == BidAnswer.Countered && reply.Fee <= Session.TransferBudgetLeft(p)) BidFee = Math.Round((decimal)(reply.Fee / 1e6), 2);
         if (reply.Answer == BidAnswer.Accepted) OpenTalks(p);
         _held = true;
     }

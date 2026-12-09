@@ -80,7 +80,7 @@ public class Run381BugBatchTests
             var reply = s.Bid(p, (long)(ask * 0.8));
             if (reply.Answer != BidAnswer.Countered) continue;
             seen++;
-            if (reply.Fee > s.TransferBudgetLeft(p)) Assert.Contains("the owner won't fund it", reply.Text);
+            if (reply.Fee > s.TransferBudgetLeft(p)) { Assert.Contains("the owner won't fund it", reply.Text); Assert.Equal("More than you can fund", s.MyBids[0].Reaction); }
             else Assert.DoesNotContain("won't fund", reply.Text);
             if (seen >= 3) break;
         }
