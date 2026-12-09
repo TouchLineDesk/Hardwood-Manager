@@ -76,6 +76,9 @@ public class Run96ConferenceStyleTests
             double pts = 0, poss = 0, fta = 0, hw = 0;
             for (int i = 0; i < n; i++)
             {
+                // Run 380: a simulated game leaves injuries behind (run 333's lesson), and 800 games of one style used to
+                // hand the next style a battered pair of rosters; every game starts healthy now.
+                foreach (var pl in home.Roster.Concat(away.Roster)) pl.Injury = null;
                 var g = sim.Simulate(home, away, rules, (ulong)(1000 + i), false, new DateOnly(2027, 1, 15));
                 pts += g.Home.Points + g.Away.Points; poss += g.Home.Possessions + g.Away.Possessions;
                 fta += g.Home.FTA + g.Away.FTA; if (g.Home.Points > g.Away.Points) hw++;

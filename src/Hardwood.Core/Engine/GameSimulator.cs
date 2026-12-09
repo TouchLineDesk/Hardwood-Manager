@@ -380,6 +380,8 @@ public sealed class GameSimulator
         private double _elapsed;      // seconds played so far in the game
         private Side _offense, _defense;
         private bool _transition;     // next possession starts in transition (after live-ball turnover)
+        private bool _afterRebound;   // D83 A (run 380): next possession follows a defensive rebound the side didn't run out
+        private int _halfCourtTrips, _reboundTrips;   // D83 A: this game's half-court trips, and those after a defensive rebound
         private bool _pressed;        // run 194: this possession comes against a full-court press (until its first shot)
 
         public GameState(Side home, Side away, Rules rules, Rng rng, EngineConfig cfg, GameResult result, bool log)
@@ -481,6 +483,7 @@ public sealed class GameSimulator
             // Alternate opening possession by period (jump ball simplified).
             if (_period % 2 == 1) { _offense = _home; _defense = _away; } else { _offense = _away; _defense = _home; }
             _transition = false;
+            _afterRebound = false;
 
             // Fresh legs at period start: substitute tired players at the break.
             CheckSubstitutions(_home, force: true);
@@ -726,6 +729,7 @@ public sealed class GameSimulator
         {
             side.TimeoutsLeft--; side.Box.Timeouts = side.TimeoutsLeft; side.Box.TimeoutsUsed++;
             side.RunAgainst = 0; side.AfterTimeout = true;
+            _afterRebound = false;   // run 380 review: after a timeout the defence is set, so no quick trip off the rebound
             Rest(_to.Seconds);
             // K38: a bench's timeout under a media mark is that mark's media timeout.
             if (_to.HasMediaTimeouts && _period <= _rules.Periods)
@@ -798,9 +802,18 @@ public sealed class GameSimulator
                           + (def.Tac.FullCourtPress ? Tactics.PressPace : 0); // run 194: a pressing defence speeds the game up
             // Pace is possessions per 48 minutes (Tactic.Pace), so a 40-minute FIBA game has 5/6 as many possessions.
             double meanSeconds = 48 * 60.0 / (2.0 * pace * _rules.PaceScale);
+            // D83 A (run 380): a trip after a defensive rebound gets into its offence quicker than one after a make (the
+            // defence isn't set); the other half-court trips take up the time it saves, so pace still sets the possessions.
+            // The same single draw either way.
+            bool afterRebound = _afterRebound;
+            _afterRebound = false;
+            double r = (_reboundTrips + _cfg.ReboundTripPrior * _cfg.ReboundTripPriorWeight) / (_halfCourtTrips + _cfg.ReboundTripPriorWeight);
+            double stretch = 1 + r * (1 - _cfg.ReboundTripShare) / Math.Max(0.2, 1 - r);
+            double tripMean = meanSeconds * (afterRebound ? _cfg.ReboundTripShare : stretch);
+            if (!_transition) { _halfCourtTrips++; if (afterRebound) _reboundTrips++; }
             double seconds = _transition
                 ? Math.Clamp(_rng.NextGaussian(_cfg.TransitionSeconds, 2.0), 2, 12)
-                : Math.Clamp(_rng.NextGaussian(meanSeconds, _cfg.SecondsPerPossessionSd), 3, _rules.ShotClockSeconds);
+                : Math.Clamp(_rng.NextGaussian(tripMean, _cfg.SecondsPerPossessionSd), 3, _rules.ShotClockSeconds);
             bool wasTransition = _transition;
             _transition = false;
 
@@ -1358,6 +1371,7 @@ public sealed class GameSimulator
                 def.Line(r).DReb++;
                 Play(PlayKind.DefensiveRebound, def, r);
                 if (_rng.Chance(0.18)) _transition = true; // outlet and run
+                else _afterRebound = true;                 // D83 A: no run-out, but a quick trip into the half court
                 return false;
             }
         }

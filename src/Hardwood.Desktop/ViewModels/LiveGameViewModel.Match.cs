@@ -278,6 +278,9 @@ public sealed partial class LiveGameViewModel
         _logCalls = _pendingCalls.ToList();
         // Review (run 152): a possession that ends a period or the game has no next possession to say its calls, so
         // they follow the period's last line, 2 s each.
+        // Run 380: not after the game's last horn, where only the result call and what it meant are said (a 31-point
+        // milestone on the last trip came between the horn and "Final"); the log still gets them after the plays.
+        if (_live.Complete) _pendingCalls = new();
         if (_scriptEndsPeriod && _pendingCalls.Count > 0)
         {
             foreach (var line in _pendingCalls) { _script.Lines.Add(new CommentaryLine(_script.Length, line, true)); _script.Length += PossessionChoreographer.NoteTime; }

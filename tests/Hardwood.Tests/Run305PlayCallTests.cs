@@ -45,6 +45,7 @@ public class Run305PlayCallTests
             if (set == null)
             {
                 bool walked = !c.Pushed && !c.Hurried && c.Input.How != PossessionStart.AfterStop
+                    && c.Input.StartClock - c.Input.EndClock > 0.5   // run 380: a period's last 0.4 s heave isn't a walk-up (the choreographer's own D > 0.5)
                     && c.Input.Events.FirstOrDefault() is { Kind: PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal };
                 if (walked) { noSet++; if (c.Call == PlayCalls.Early && c.Sample(c.CallFrom + 0.05).Call == PlayCalls.Early) earlyShown++; }
                 else other++;

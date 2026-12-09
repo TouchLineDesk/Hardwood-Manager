@@ -92,7 +92,12 @@ public class Run353PreGameTests
             await page.Watch(); Settle(window);
             var live = Assert.IsType<LiveGameViewModel>(vm.CurrentPage);
             Assert.True(vm.InLiveGame); Assert.Equal(2, live.SpeedIndex); Assert.False(live.PauseAtBreaks);
-            Assert.Contains(s.Media.Studio.Picks, p => p.Date == picksDay);
+            // Run 380: the picks go on the record on a national night only (a regional night is your own desk's show); which
+            // nights are national follows the clubs' records (`Spotlit`), so the test asks the session rather than a seed.
+            var pg = s.MyGames().First(g => g.Date == picksDay);
+            var (ph, pa) = pg.Home ? (s.HumanTeam, pg.Opponent) : (pg.Opponent, s.HumanTeam);
+            if (s.NationalDeskOn(ph, pa, picksDay)) Assert.Contains(s.Media.Studio.Picks, p => p.Date == picksDay);
+            else Assert.DoesNotContain(s.Media.Studio.Picks, p => p.Date == picksDay);
             live.SimToEnd(); live.Continue(); Settle(window);
             Assert.IsType<BoxScoreViewModel>(vm.CurrentPage);
 

@@ -129,9 +129,10 @@ public sealed class BracketView : Canvas
     /// nickname says little on its own ("United", "City", "FC"), when it's the city.</summary>
     /// <para>H87 (run 106): a nickname another club in the same bracket or league also uses ("Mustangs" for Houston and
     /// Indianapolis) is never shown alone: the city is, or the code and nickname when the city is shared too.</para>
-    public static string Label(Team t, IEnumerable<Team>? peers = null)
+    /// <param name="fits">Run 380: the longest full name the place has room for (a leader card beside a five-character value: 15).</param>
+    public static string Label(Team t, IEnumerable<Team>? peers = null, int fits = 18)
     {
-        if (t.FullName.Length <= 18) return t.FullName;
+        if (t.FullName.Length <= fits) return t.FullName;
         bool generic = t.Name.Length <= 4 || t.Name is "United" or "City" or "Athletic" or "Club" or "Basket" or "Basketball" || t.Name.EndsWith(" Club");
         var others = peers?.Where(p => p != t && p.Id != t.Id).ToList();
         bool sharedName = others?.Any(p => p.Name == t.Name) == true;
