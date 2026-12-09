@@ -309,7 +309,7 @@ public static class Assistant
         // ---- game day
         if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
-                "The Tactics page has the scouting report and your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
+                "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.
         bool firstWeek = FirstWeek.Owns(s, progress);
@@ -547,8 +547,8 @@ public static class Assistant
                       "Sort by CA to see the real pecking order; watch contract years for who to extend or sell."),
         ["Rotation"] = ("Who starts and how many minutes each player plays. Leave it on automatic to let your assistant choose, or set it yourself. About 240 minutes are shared between the players each game.",
                         "Starters around 30-34 minutes, an 8-9 man rotation, and real minutes for prospects you want to grow."),
-        ["Tactics"] = ("How we play. Pick an offensive system and a defence; each player gets a role, and the stars show how well he suits it. The scouting report shows the next opponent.",
-                       "Match the system to your best two players, then tweak pace and three-point emphasis to the opponent."),
+        ["Tactics"] = ("How we play, in five steps: offence, defence, matchups, roles and game day. More stars mean your players suit it better.",
+                       "Match the system to your best two players, then set the pace and how many threes you want."),
         ["Squad"] = ("Morale (how happy each player is) and chemistry (how well they play together). Talk to players here; promises raise morale but must be kept.",
                      "Fix the unhappy ones early; low morale spreads and costs games."),
         ["Board"] = ("What the owner expects this season, how confident they are in you (let it fall too low and you can be sacked), and the club's money: revenue, wage budget and balance.",

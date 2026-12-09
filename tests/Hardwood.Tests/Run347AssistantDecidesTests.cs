@@ -131,7 +131,7 @@ public class Run347AssistantDecidesTests
                 Assert.All(t.AssignmentRows, r => Assert.Equal(DefAssignment.HeadCoach, r.Selected!.Value));
                 Assert.False(t.CanAssign);
                 // Run 377: the step's buttons are the locked controls now.
-                var locked = Part("StepRowsList")!.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "ChoiceButton").ToList();
+                var locked = Part("StepRowsList")!.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "ChoiceButton").Take(t.StepRows[0].Choices.Count).ToList();   // the system's
                 Assert.NotEmpty(locked); Assert.All(locked, b => Assert.False(b.IsEffectivelyEnabled));
                 Assert.Equal(t.LockedReason, ToolTip.GetTip(locked[0]));
                 Assert.NotNull(Part("AssistantBanner"));

@@ -67,7 +67,7 @@ public static class TacticsGuide
         // How fit is judged: Systems.Parts / Fit and CoachAi.Rotation.
         sections.Add(new TacticsGuideSection("How fit is judged", new List<string>
         {
-            "Each system and scheme needs a few things (a ball handler and a roll man, shooters, a rim protector …). The \"Why this fit\" lines name them, and your player who supplies each.",
+            "Each system and scheme needs a few things (a ball handler and a roll man, shooters, a rim protector …). Hover over a choice to see them, and your player who supplies each.",
             college
                 ? "The stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty."
                 : "The stars compare your nine best healthy players with an average pro rotation: 2½ stars is average, 5 is about the best in fifty.",
@@ -87,7 +87,7 @@ public static class TacticsGuide
         // The assistant: CoachAi.AssistantSetup, BestSystem/BestScheme, TheirStar, Presses, the halftime read.
         var assistant = new List<string>
         {
-            "\"Fill it in for me\" sets his system, scheme and double-team call for the next opponent, the best matchups and everyone's best role. Your pace, pressure and other picks stay.",
+            "\"Fill it in for me\" sets his system, scheme and double-team call for the next opponent, the best matchups and everyone's best role. Your pace and other picks stay.",
             "His call weighs fit against tonight's matchup: a clear counter to what they'll run can beat a better fit.",
             "In a game plan he puts your best on-ball defender on their go-to scorer, and doubles him only when he's a star (ability 150+) at least 22 better than anyone else they play.",
         };

@@ -33,10 +33,10 @@
     <DataTemplate x:Key="ChoiceButton" x:DataType="vm:Choice">
       <Button Name="ChoiceButton" Classes="choice" Classes.on="{Binding On}" Command="{Binding PickCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Tip="{Binding Tip}" c:Greyed.Reason="{Binding Locked}">
         <StackPanel Spacing="3">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <TextBlock Text="✓ " IsVisible="{Binding On}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-            <TextBlock Name="ChoiceLabel" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="92" VerticalAlignment="Center"/>
-          </StackPanel>
+          <DockPanel HorizontalAlignment="Center">
+            <TextBlock DockPanel.Dock="Left" Text="✓ " IsVisible="{Binding On}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Name="ChoiceLabel" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
+          </DockPanel>
           <c:StarRow Value="{Binding Stars}" StarSize="11" IsVisible="{Binding HasStars}" HorizontalAlignment="Center"/>
           <TextBlock Text="{Binding Sub}" IsVisible="{Binding HasSub}" Foreground="{Binding SubBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
         </StackPanel>
@@ -84,7 +84,7 @@
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       </ItemsControl>
       <Button x:Name="FillButton" Classes="primary" Content="Fill it in for me" Command="{Binding FillInCommand}" IsEnabled="{Binding CanPickPlan}" Margin="0,0,14,0" VerticalAlignment="Center"
-              c:Greyed.Tip="Your assistant picks the system, the defence, the matchups and everyone's role. You can change any of it." c:Greyed.Reason="{Binding LockedReason}"/>
+              c:Greyed.Tip="Your assistant picks the system, the defence, the matchups and everyone's role (and the press in college). You can change any of it." c:Greyed.Reason="{Binding LockedReason}"/>
       <Button x:Name="GuideButton" Classes="link" Content="{Binding GuideButton}" Command="{Binding ToggleGuideCommand}" VerticalAlignment="Center"/>
     </WrapPanel>
 
@@ -97,6 +97,10 @@
           </StackPanel>
         </Grid>
       </Border>
+      <StackPanel x:Name="UndoLine" Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasUndo}" Margin="0,0,0,8">
+        <TextBlock Text="You're starting from your assistant's plan." FontSize="12" VerticalAlignment="Center"/>
+        <Button x:Name="UndoButton" Content="Go back to my plan" Command="{Binding UndoKeepHisCommand}" ToolTip.Tip="The plan you had before your assistant took over."/>
+      </StackPanel>
       <TextBlock x:Name="StatusLine" Text="{Binding Status}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,6"/>
     </StackPanel>
 
@@ -161,7 +165,7 @@
               <TextBlock x:Name="StepHintText" Text="{Binding StepHint}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
             </StackPanel>
             <Button x:Name="StepActionButton" Grid.Column="1" Content="{Binding StepAction}" IsVisible="{Binding HasStepAction}" IsEnabled="{Binding CanStepAction}" Command="{Binding DoStepActionCommand}"
-                    Margin="10,0,6,0" VerticalAlignment="Center" c:Greyed.Reason="{Binding LockedReason}"/>
+                    Margin="10,0,6,0" VerticalAlignment="Center" c:Greyed.Reason="{Binding StepActionReason}"/>
           </Grid>
           <ItemsControl x:Name="StepRowsList" ItemsSource="{Binding StepRows}" ItemTemplate="{StaticResource ChoiceTemplate}"/>
 
@@ -180,7 +184,7 @@
             <WrapPanel Grid.Column="1">
               <TextBox Text="{Binding NewPresetName}" Watermark="Name, e.g. Small ball" Width="200" MaxLength="24" Margin="0,0,8,6"/>
               <Button Content="Save" Command="{Binding SavePresetCommand}" IsEnabled="{Binding Employed}" Margin="0,0,8,6"/>
-              <Button x:Name="DeletePlan" Content="{Binding DeletePresetText}" Command="{Binding DeleteInUseCommand}" IsVisible="{Binding CanDeletePreset}" Margin="0,0,0,6"/>
+              <Button x:Name="DeletePlan" Content="{Binding DeletePresetText}" Command="{Binding ToggleDeleteCommand}" IsVisible="{Binding CanDeletePreset}" Margin="0,0,0,6"/>
             </WrapPanel>
           </Grid>
 

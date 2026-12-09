@@ -168,10 +168,11 @@ public class Run377TacticsStepsTests
                 t.NewPresetName = "Small ball"; t.SavePresetCommand.Execute(null); Settle();
                 Press("Close game, late?", "Small ball"); Assert.Equal("Small ball", tac.LateGamePreset);
                 tac.System = OffensiveSystem.Isolation; t.Refresh(); Settle();
-                Assert.False(t.CanDeletePreset);
                 Press("Use a saved plan?", "Small ball"); Assert.Equal(OffensiveSystem.Motion, tac.System);
                 Check(w, $"{label} saved plan", problems); Snap(w, $"run377-{label}-saved");
                 Named("DeletePlan").Command!.Execute(null); Settle();
+                Assert.Single(tac.Presets);   // the first press only asks which
+                t.StepRows.Single(r => r.Ask == "Delete which plan?").Choices[0].PickCommand.Execute(null); Settle();
                 Assert.Empty(tac.Presets); Assert.Null(tac.LateGamePreset);
 
                 // One button fills it in; a second press changes nothing and says so.
@@ -180,14 +181,44 @@ public class Run377TacticsStepsTests
                 Named("FillButton").Command!.Execute(null); Settle();
                 Assert.Contains("Nothing changed", t.Status);
 
-                // My assistant: steps 1 to 3 lock and say why; roles and game day stay yours.
+                // My assistant: his choices lock and say why; the rest stay yours.
                 t.WhoRow.Choices[1].PickCommand.Execute(null); Settle();
                 Assert.True(tac.AssistantPlans);
-                foreach (var tab in new[] { 0, 1, 2 }) { t.SelectedTab = tab; Assert.All(t.StepRows.SelectMany(r => r.Choices), c => { Assert.False(c.Enabled); Assert.NotEqual("", c.Locked); }); }
+                // What he never touches stays yours.
+                var yours = new[] { "How many threes?", "Who shoots?", "After you miss?", "Full-court press?" };
+                foreach (var tab in new[] { 0, 1, 2 })
+                {
+                    t.SelectedTab = tab;
+                    Assert.All(t.StepRows, r => Assert.All(r.Choices, c => { Assert.Equal(yours.Contains(r.Ask), c.Enabled); Assert.NotEqual("", c.Locked); }));
+                    if (tab == 0) Assert.Equal(t.ShownSystem, t.DiagramSystem);
+                }
                 Settle(); Check(w, $"{label} assistant", problems); Snap(w, $"run377-{label}-assistant");
                 foreach (var tab in new[] { 3, 4 }) { t.SelectedTab = tab; Assert.All(t.StepRows.Where(r => r.Ask != "Use a saved plan?").SelectMany(r => r.Choices), c => Assert.True(c.Enabled)); }
                 t.WhoRow.Choices[0].PickCommand.Execute(null); Settle();
                 Assert.False(tac.AssistantPlans);
+
+                // Me starts from his plan, and your own is still one press away.
+                tac.Pace = t.PaceNormal + 5; tac.Matchups = new() { [-1] = -1 }; t.Refresh(); Settle();
+                t.WhoRow.Choices[1].PickCommand.Execute(null); t.WhoRow.Choices[0].PickCommand.Execute(null); Settle();
+                Assert.Equal(t.PaceNormal, tac.Pace); Assert.True(t.HasUndo);
+                Check(w, $"{label} undo", problems);
+                Named("UndoButton").Command!.Execute(null); Settle();
+                Assert.Equal(t.PaceNormal + 5, tac.Pace); Assert.False(t.HasUndo);
+                // Filling in keeps other opponents' matchups.
+                Named("FillButton").Command!.Execute(null); Settle();
+                Assert.True(tac.Matchups!.ContainsKey(-1));
+
+                // A role clearly below a man's best is counted, with automatic minutes too.
+                t.SelectedTab = TacticsViewModel.RolesTab; Settle();
+                Assert.Equal("All fine", t.Steps[3].Now);
+                t.StarterRows[0].Selected = t.StarterRows[0].Choices.MinBy(c => c.Stars); Settle();
+                Assert.Equal("1 to fix", t.Steps[3].Now);
+
+                // Delegated to the staff: roles and halftime aren't yours either (the staff reset them).
+                tac.Auto = true; t.Refresh(); Settle();
+                Assert.False(t.CanStepAction);
+                Assert.All(t.StepRows.SelectMany(r => r.Choices).Where(c => c.HasStars), c => Assert.False(c.Enabled));
+                tac.Auto = false; t.Refresh(); Settle();
             }
             Assert.Empty(sink.Errors);
         }

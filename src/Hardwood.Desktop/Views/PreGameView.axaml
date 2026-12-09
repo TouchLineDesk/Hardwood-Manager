@@ -199,7 +199,7 @@
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
                   <Button x:Name="RotationLink" Classes="gold" Content="Change rotation" Command="{Binding ChangeRotationCommand}" ToolTip.Tip="Squad › Rotation. Press Continue to come back here"/>
-                  <Button x:Name="MatchupsLink" Classes="gold" Content="Change matchups" Command="{Binding ChangeMatchupsCommand}" ToolTip.Tip="Tactics › Defence. Press Continue to come back here"/>
+                  <Button x:Name="MatchupsLink" Classes="gold" Content="Change matchups" Command="{Binding ChangeMatchupsCommand}" ToolTip.Tip="Tactics, step 3. Press Continue to come back here"/>
                 </StackPanel>
               </StackPanel>
             </StackPanel>

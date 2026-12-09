@@ -116,7 +116,11 @@ public sealed partial class TacticsViewModel
         Status = "";
         var next = NextGame;
         if (on) CoachAi.HandOver(Me, next?.Opponent, next?.Date ?? Session.Today, College, PaceNormal);
-        else CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: true, College);
+        else
+        {
+            _undo = Tac.Own is { } own ? (own, Me, Session.Today) : null;
+            CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: true, College);
+        }
         Session.SaveNow();
         Refresh();   // the banner and the controls are the feedback (less text, danny-less-text-fm-layout-dec2)
     }
@@ -131,6 +135,7 @@ public sealed partial class TacticsViewModel
     {
         if (!Working || Tac.Auto || !Tac.AssistantPlans) return;
         var next = NextGame;
+        Status = "";
         CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: false, College);
         Session.SaveNow();
         Refresh();
@@ -149,7 +154,7 @@ public sealed partial class TacticsViewModel
             if (!AssistantDecides) return "";
             string who = Tac.Auto ? "Your staff run the tactics (delegated on Staff & Training)." : "Your assistant is in charge.";
             var next = NextGame;
-            if (next == null) return $"{who} He sets steps 1 to 3 before every game.";
+            if (next == null) return $"{who} He sets the plan before every game.";
             var his = HisPlanForNext(Me);
             string sys = Hardwood.Core.Model.Systems.Name(his?.System ?? Tac.System), sch = Hardwood.Core.Model.Systems.Name(his?.Scheme ?? Tac.Scheme);
             var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
@@ -200,7 +205,7 @@ public sealed partial class TacticsViewModel
     public bool CanPickPlan => !AssistantDecides && Working;
     public string AssistantStripTip => Tac.Auto
         ? "Your staff run the tactics (delegated on Staff & Training): the assistant sets the system, scheme and star matchup before every game."
-        : "Before every game your assistant sets steps 1 to 3 for that opponent. Roles and game day stay yours.";
+        : "Before every game your assistant picks the system, pace, defence and matchups. Anything not greyed out stays yours.";
     /// <summary>Review: with the assistant deciding, the boxes show the system and scheme he'll play next, not the saved ones.</summary>
     private bool ShowsHisPlan => AssistantDecides && NextGame != null;
     public OffensiveSystem ShownSystem => ShowsHisPlan ? PlannedSystem : Tac.System;
@@ -231,7 +236,7 @@ public sealed partial class TacticsViewModel
     private bool SetIfEmployed(Action set)
     {
         if (!Working) return false;   // H52: out of work the page shows, it doesn't change
-        set(); Session.SaveNow(); return true;
+        Status = ""; set(); Session.SaveNow(); return true;
     }
 
     /// <summary>TX1: the Strategy tab's levers, meters and matchups, from the tactic in use.</summary>

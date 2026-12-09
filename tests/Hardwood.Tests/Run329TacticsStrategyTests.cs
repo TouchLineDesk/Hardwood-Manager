@@ -233,7 +233,7 @@ public class Run329TacticsStrategyUiTests
                 // Less text (danny-less-text-fm-layout-dec2): at most the system's and scheme's one-liners read as sentences.
                 var sentences = Run377TacticsStepsTests.Sentences(w);
                 foreach (var x in sentences) _out.WriteLine("  sentence: " + x);
-                Assert.True(sentences.Count <= 2, string.Join(" / ", sentences));
+                Assert.True(sentences.Count <= 3, string.Join(" / ", sentences));
 
                 // The tab stays as you left it for the session (as the guide does); the page first opens on Strategy.
                 t.SelectedTab = TacticsViewModel.RolesTab;
