@@ -121,7 +121,7 @@ public class Run347AssistantDecidesTests
                 Assert.True(t.PossessionRows.First(r => r.Name == TacticLevers.Name(PossessionLever.PostUp)).Step == 2);
 
                 // On: his plan in every control, locked, lightly dimmed; the banner names it.
-                ((Avalonia.Controls.Primitives.ToggleButton)Part("AssistantToggle")!).IsChecked = true; Settle(window);
+                t.WhoRow.Choices[1].PickCommand.Execute(null); Settle(window);
                 Assert.True(tac.AssistantPlans);
                 var next = s.NextMyGame!;
                 var (ps, pd) = CoachAi.PlanFor(team, next.Opponent, next.Date, college);
@@ -130,17 +130,17 @@ public class Run347AssistantDecidesTests
                 Assert.All(t.LocationRows.Concat(t.PossessionRows).Append(t.PickAndRollRow!), r => { Assert.Equal(0, r.Step); Assert.False(r.Enabled); });
                 Assert.All(t.AssignmentRows, r => Assert.Equal(DefAssignment.HeadCoach, r.Selected!.Value));
                 Assert.False(t.CanAssign);
-                // Run 348: the Offence tab's system cards, plays and pace steps are the locked controls now.
-                Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep" or "PlayPlus" or "PlayMinus"), b => Assert.False(b.IsEnabled));
-                Assert.Equal(t.LockedReason, ToolTip.GetTip(window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "PaceStep")));
-                Assert.Equal(0.85, Part("SystemCards")!.Opacity, 3);
+                // Run 377: the step's buttons are the locked controls now.
+                var locked = Part("StepRowsList")!.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "ChoiceButton").ToList();
+                Assert.NotEmpty(locked); Assert.All(locked, b => Assert.False(b.IsEffectivelyEnabled));
+                Assert.Equal(t.LockedReason, ToolTip.GetTip(locked[0]));
                 Assert.NotNull(Part("AssistantBanner"));
                 var line = ((TextBlock)Part("AssistantBannerText")!).Text!;
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(ps), line);
                 Assert.Contains(Hardwood.Core.Model.Systems.Name(pd), line);
-                Assert.NotNull(Part("TakeControlMine")); Assert.NotNull(Part("TakeControlHis"));
+                Assert.NotNull(Part("TakeControlMine"));
                 // Review: the page's other plan buttons are held too (a preset or a setup card can't change his plan).
-                Assert.False(((Button)Part("AssistantButton")!).IsEnabled);
+                Assert.False(((Button)Part("FillButton")!).IsEnabled);
                 var before = Key(tac);
                 t.AssistantSetup();
                 if (t.Setups.Count > 0) t.ApplySetup(t.Setups[0].Setup);
@@ -164,13 +164,12 @@ public class Run347AssistantDecidesTests
                 // (the stopper is kept by id; the reloaded roster has the same ids)
                 Assert.Equal(mine, Key(tac));
                 Assert.Equal(OffensiveSystem.Isolation, t.SelectedSystem!.System);
-                Assert.All(window.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "SystemCard" or "PaceStep"), b => Assert.True(b.IsEnabled));
+                Assert.All(t.StepRows.SelectMany(r => r.Choices), c => Assert.True(c.Enabled));
                 Assert.Null(Part("AssistantBanner"));
-                Assert.Equal(1.0, Part("SystemCards")!.Opacity, 3);
 
                 // On again, then "keep his": his plan stays, unlocked.
                 t.LetAssistantDecide = true; Settle(window);
-                ((Button)Part("TakeControlHis")!).Command!.Execute(null); Settle(window);
+                t.WhoRow.Choices[0].PickCommand.Execute(null); Settle(window);
                 Assert.False(tac.AssistantPlans); Assert.Null(tac.Own);
                 Assert.Equal(ps, tac.System); Assert.Equal(pd, tac.Scheme); Assert.Null(tac.Levers);
                 Assert.True(t.CanPickPlan);
@@ -179,7 +178,7 @@ public class Run347AssistantDecidesTests
                 tac.Auto = true; t.Refresh(); Settle(window);
                 Assert.NotNull(Part("AssistantBanner"));
                 Assert.StartsWith("Your staff run the tactics", t.AssistantBannerLine);
-                Assert.Null(Part("TakeControlHis"));
+                Assert.Null(Part("TakeControlMine"));
                 tac.Auto = false;
             }
         });

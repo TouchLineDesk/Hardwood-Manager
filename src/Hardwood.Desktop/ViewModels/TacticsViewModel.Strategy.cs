@@ -94,18 +94,6 @@ public sealed partial class TacticsViewModel
 {
     // ---- TX1 (run 329, `claude/team-overview-tactics-design.md`): the redone page's Strategy tab ----
 
-    /// <summary>TX1: the page's two tabs. Strategy is the new layout; "Roles &amp; plans" keeps run 306's rail, diagram,
-    /// squad, editors and suggested setups (#TX-c). The page first opens on Strategy; the tab then stays as you left it for the session.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowStrategy), nameof(ShowRoles))]
-    private int _selectedTab;
-    /// <summary>Run 348: three tabs as drawn (Offence, Defence, Roles &amp; plans); <see cref="StrategyTab"/> is the Offence tab.</summary>
-    public const int StrategyTab = 0, RolesTab = 2;
-    public bool ShowStrategy => SelectedTab != RolesTab;
-    public bool ShowRoles => SelectedTab == RolesTab;
-    [RelayCommand] private void ShowStrategyTab() => SelectedTab = StrategyTab;
-    [RelayCommand] private void ShowRolesTab() => SelectedTab = RolesTab;
-
     /// <summary>The engine slices that make each group of levers play (TX2: location; TX3: possession and pick &amp; roll;
     /// TX4: assignments). Until then the controls show their saved value and are locked; nothing on screen promises a build.</summary>
     public const bool LocationLive = true, PossessionLive = true, AssignmentsLive = true;   // TX2 (run 330): location plays; TX3 (run 331): possession and P&R play; TX4 (run 333): assignments play
@@ -125,6 +113,7 @@ public sealed partial class TacticsViewModel
     private void SetAssistantDecides(bool on)
     {
         if (!Working || Tac.Auto || on == Tac.AssistantPlans) { Refresh(); return; }
+        Status = "";
         var next = NextGame;
         if (on) CoachAi.HandOver(Me, next?.Opponent, next?.Date ?? Session.Today, College, PaceNormal);
         else CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: true, College);
@@ -160,7 +149,7 @@ public sealed partial class TacticsViewModel
             if (!AssistantDecides) return "";
             string who = Tac.Auto ? "Your staff run the tactics (delegated on Staff & Training)." : "Your assistant is in charge.";
             var next = NextGame;
-            if (next == null) return $"{who} He sets the plan before every game; the controls show it, locked.";
+            if (next == null) return $"{who} He sets steps 1 to 3 before every game.";
             var his = HisPlanForNext(Me);
             string sys = Hardwood.Core.Model.Systems.Name(his?.System ?? Tac.System), sch = Hardwood.Core.Model.Systems.Name(his?.Scheme ?? Tac.Scheme);
             var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
@@ -190,7 +179,7 @@ public sealed partial class TacticsViewModel
     }
     /// <summary>Run 347: why a locked control is greyed.</summary>
     public string LockedReason => !Working ? "Out of work: the page shows, it doesn't change"
-        : Tac.Auto ? "Delegated to your staff on Staff & Training" : "Your assistant decides: press Take control to change it";
+        : Tac.Auto ? "Delegated to your staff on Staff & Training" : "Your assistant sets this: choose Me at the top to change it";
     /// <summary>Run 347: the plan's controls are lightly dimmed (about 85%) while he decides, so his plan stays readable.</summary>
     public double PlanOpacity => AssistantDecides && Working ? 0.85 : 1.0;
 
@@ -211,7 +200,7 @@ public sealed partial class TacticsViewModel
     public bool CanPickPlan => !AssistantDecides && Working;
     public string AssistantStripTip => Tac.Auto
         ? "Your staff run the tactics (delegated on Staff & Training): the assistant sets the system, scheme and star matchup before every game."
-        : "On: before every game your assistant sets the system, scheme and star matchup from his scouting report; the system and scheme below show his plan. Your pace, roles and sliders stay yours.";
+        : "Before every game your assistant sets steps 1 to 3 for that opponent. Roles and game day stay yours.";
     /// <summary>Review: with the assistant deciding, the boxes show the system and scheme he'll play next, not the saved ones.</summary>
     private bool ShowsHisPlan => AssistantDecides && NextGame != null;
     public OffensiveSystem ShownSystem => ShowsHisPlan ? PlannedSystem : Tac.System;

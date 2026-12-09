@@ -81,24 +81,24 @@ public static class TacticsGuide
         {
             "Switching kills pick-and-roll but gives up post mismatches; the 2-3 zone stops the post and isolation but motion and shooters beat it; drop coverage concedes pull-ups.",
             $"Opponents scout you: run the same system or scheme {CoachAi.FilmReadGames} games running and they read it from film and counter it. Until then they guess from your players.",
-            "The matchup board shows tonight's two sides: your system against their scheme, and theirs against yours.",
+            "The line under your system and scheme says when it's good or bad against what they'll probably run.",
         }));
 
         // The assistant: CoachAi.AssistantSetup, BestSystem/BestScheme, TheirStar, Presses, the halftime read.
         var assistant = new List<string>
         {
-            "\"Assistant: set up for me\" picks the system and scheme your roster fits best, ignoring the opponent, puts every player in his best role, and clears your star matchup and double team.",
-            "\"Use the assistant's game plan\" weighs fit against tonight's matchup: a clear counter to what they'll run can beat a better fit. It keeps your roles and sliders.",
+            "\"Fill it in for me\" sets his system, scheme and double-team call for the next opponent, the best matchups and everyone's best role. Your pace, pressure and other picks stay.",
+            "His call weighs fit against tonight's matchup: a clear counter to what they'll run can beat a better fit.",
             "In a game plan he puts your best on-ball defender on their go-to scorer, and doubles him only when he's a star (ability 150+) at least 22 better than anyone else they play.",
         };
         if (college) assistant.Add($"He leans to man-to-man, as most programs do, and turns the full-court press on only when your rotation suits it {StarWords(CoachAi.PressFitToPress)} (off otherwise).");
-        assistant.Add("\"Assistant plans every game\" lets him set the system, scheme and star matchup before each game; \"Halftime read\" lets him switch to the counter at half. Watching live, the halftime card can undo it, and a system or scheme you changed yourself stands.");
+        assistant.Add("\"My assistant\" lets him set the system, scheme and star matchup before each game; \"Adjust at halftime\" lets him switch to the counter at half. Watching live, the halftime card can undo it, and a system or scheme you changed yourself stands.");
         sections.Add(new TacticsGuideSection("What your assistant does", assistant));
 
         // The late-game preset: GameSimulator.SetTactics.
         sections.Add(new TacticsGuideSection("Late games", new List<string>
         {
-            "Save a preset, then pick it under Late-game tactics: it takes over in the last 5 minutes of the last period (and overtime) when the score is within 6.",
+            "Save a plan in step 5, then pick it under \"Close game, late?\": it takes over in the last 5 minutes of the last period (and overtime) when the score is within 6.",
         }));
         return sections;
     }

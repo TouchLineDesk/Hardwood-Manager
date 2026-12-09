@@ -77,9 +77,6 @@ public sealed partial class TacticsViewModel
 {
     // ---- Run 348 (queue item 6, Tactics part 2, `danny-tactics-mockup-dec5`): the tiles and the Offence chain ----
 
-    /// <summary>Run 348: the page's three tabs (the mock-up's Offence, Defence, Roles &amp; plans).</summary>
-    public const int OffenceTab = 0, DefenceTab = 1;
-
     /// <summary>The five tiles over the tabs.</summary>
     [ObservableProperty] private IReadOnlyList<TacticTile> _tiles = Array.Empty<TacticTile>();
     /// <summary>1 · SYSTEM: a card per system.</summary>
@@ -293,7 +290,7 @@ public sealed partial class TacticsViewModel
         var c = TacticProjection.Take(Me, TacticProjection.DefenceDefault(plan), next.Opponent, next.Date);   // run 349: how they usually shoot
         if (a == null || b == null || c == null) { _proj = _dflt = _defDflt = null; _resultKey = ""; Projecting = false; ProjectionNote = "Not enough healthy players to project."; ApplyProjection(); return; }
         Projecting = true; ProjectionNote = "";
-        Tiles = BuildTiles();   // review: the net tile says "Projecting…" while the new plan plays, not the old plan's number
+        Tiles = BuildTiles(); BuildExpected();   // review: the net tile says "Projecting…" while the new plan plays, not the old plan's number
         ProjectionTask = Task.Run(async () =>
         {
             await Task.Delay(200);   // review: a burst of clicks or a dragged slider plays only the last plan
@@ -354,7 +351,7 @@ public sealed partial class TacticsViewModel
         WhyLines = why;
         ApplyDefenceProjection();   // run 349: the Defence chain's rows
         RefreshPaceLines();
-        Tiles = BuildTiles();
+        Tiles = BuildTiles(); BuildExpected();
         OnPropertyChanged(nameof(ShotsFoot));
     }
 
@@ -370,6 +367,13 @@ public sealed partial class TacticsViewModel
             tip + " The change is against the system's own mix of plays at normal pace, shown when it's clear of the games' ups and downs.");
     }
 
+    /// <summary>H424: the projection the page shows: this plan's, or the first one tried when it isn't clearly different from it.</summary>
+    private (TacticProjection.Line? Line, bool Same) ShownNet()
+    {
+        bool same = _proj != null && _netYard is { } yard && _resultKey != _netYardPlan && !TacticProjection.ClearNet(_proj, yard);
+        return (same ? _netYard : _proj, same);
+    }
+
     /// <summary>Run 348: the five tiles: three fits (stars and the number), the projected net rating, and the next opponent's read.</summary>
     private IReadOnlyList<TacticTile> BuildTiles()
     {
@@ -381,9 +385,8 @@ public sealed partial class TacticsViewModel
             new("ROLES FIT", RolesFitText, RoleRows.Count(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5) is var mis and > 0 ? $"{mis} misfit{(mis == 1 ? "" : "s")}" : "No misfits",
                 Controls.StarRow.TierColor(RolesFit / 20), RolesTip, RolesFitText == "—" ? -1 : RolesFit / 20),
         };
-        var p = _proj; var next = NextGame;
-        bool same = p != null && _netYard is { } yard && _resultKey != _netYardPlan && !TacticProjection.ClearNet(p, yard);
-        if (same) p = _netYard;
+        var next = NextGame;
+        var (p, same) = ShownNet();
         bool known = p != null && Math.Abs(p.Net) > 2 * p.NetSe;
         list.Add(p == null
             ? new TacticTile("PROJECTED NET", Projecting ? "…" : "—", Projecting ? "Projecting…" : ProjectionNote, white, "Points per 100 possessions you're projected to score, less those you allow, against the next opponent.")
@@ -398,7 +401,7 @@ public sealed partial class TacticsViewModel
             list.Add(new TacticTile($"VS {next.Opponent.Abbreviation}", mismatch ? "Plan at risk" : "Ready",
                 $"Attack: {MatchupRead.Words(a)} · Defence: {MatchupRead.Words(d)}", mismatch ? Controls.StatChip.Bad : Controls.StatChip.Good,
                 $"Your plan against what {next.Opponent.FullName} will probably run ({Hardwood.Core.Model.Systems.Name(read.TheirSystem)}, {Hardwood.Core.Model.Systems.Name(read.TheirScheme)})."
-                + (mismatch ? " This is about the two plans, not the two teams. One side is a disadvantage: see the Game plan box on Roles & plans." : "")));
+                + (mismatch ? " This is about the two plans, not the two teams. One side is a disadvantage: see the lines under steps 1 and 2." : "")));
         }
         return list;
     }

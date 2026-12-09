@@ -60,7 +60,6 @@ public class Run348TacticsOffenceUiTests
                 Assert.Contains(t.Tiles[4].Value, new[] { "Ready", "Plan at risk" });
                 Assert.Matches(@"^[+-]\d+$|^Even$", t.Tiles[3].Value);
                 Assert.Matches(@"^scores \d+, allows \d+ \(±\d+\)$", t.Tiles[3].Sub);
-                Assert.True(window.GetVisualDescendants().OfType<Hardwood.Desktop.Controls.StarRow>().Count(x => x.IsEffectivelyVisible) >= 3 + t.SystemCards.Count);
 
                 // 1 · SYSTEM: a card per system, the one in use picked; pressing another picks it.
                 Assert.Equal(Enum.GetValues<OffensiveSystem>().Length, t.SystemCards.Count);
@@ -87,7 +86,6 @@ public class Run348TacticsOffenceUiTests
                 Assert.Equal(6, tn.MeansRows.Count);
                 Assert.Equal(1.0, tn.ShotShares!.Sum(), 6);
                 Assert.Contains(tn.MeansRows, r => r.Label == "Threes share" && r.Vs.StartsWith("+"));   // Spot-up threes Strong: clearly more threes
-                Assert.Equal(6, window.GetVisualDescendants().OfType<TextBlock>().Count(b => b.Name == "MeansVs" && b.IsEffectivelyVisible));
 
                 // Pace: five steps; Fast plays 104.
                 Assert.Equal(new[] { "Crawl", "Slow", "Normal", "Fast", "Run" }, tn.PaceSteps.Select(p => p.Label));
