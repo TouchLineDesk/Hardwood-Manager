@@ -178,7 +178,11 @@ public sealed partial class InternationalViewModel
     private void BuildComing(GameSession s, NationalTeam? me, QualifyingGroup? group)
     {
         bool first = true;
+        // H525 (run 383): a window that's running but holds none of your nation's games left (all played, or a bye) isn't
+        // "Next": the Road beside it is already on to the next one.
+        var left = me == null ? null : s.MyNationalWindowGames;
         foreach (var e in FibaCalendar.From(s.Today, 4).Where(e => e.End > s.Today
+                     && !(left != null && e.Kind == FibaEventKind.Window && e.Start <= s.Today && !left.Any(g => g.Fixture.Day >= e.Start && g.Fixture.Day <= e.End))
                      && (e.Kind != FibaEventKind.Continental || me == null || e.Name.StartsWith(Continentals.Events.First(x => x.Zone == me.Nation.Zone).Prefix, StringComparison.Ordinal))).Take(5))
         {
             bool window = e.Kind == FibaEventKind.Window;

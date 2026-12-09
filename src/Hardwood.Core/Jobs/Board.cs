@@ -311,7 +311,9 @@ public static class Board
             SeasonGoal.Finals => "reached the Finals",
             SeasonGoal.ConferenceFinals => "reached the conference finals",
             SeasonGoal.SecondRound => "won a playoff round",
-            SeasonGoal.Playoffs => "made the playoffs",
+            // H527 (run 383): in a division league the goal below the playoffs is "your division's top three", so the result says
+            // where in the division the playoffs put you.
+            SeasonGoal.Playoffs => ctx.DivisionFormat && !wonDivision ? "made the playoffs, top two in your division" : "made the playoffs",
             SeasonGoal.PlayIn => ctx.DivisionFormat ? "third in your division (the third-place tournament)" : "reached the play-in",
             _ => "missed the playoffs",
         };

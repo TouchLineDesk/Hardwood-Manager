@@ -64,6 +64,19 @@ public sealed partial class StandingsViewModel
     [ObservableProperty] private IReadOnlyList<ViewTab> _views = Array.Empty<ViewTab>();
     [ObservableProperty] private bool _hasViews;
     [ObservableProperty] private IReadOnlyList<DrawnPill> _tiers = Array.Empty<DrawnPill>();
+    private List<string> _tierKeys = new();
+    private bool _compact;
+    /// <summary>Run 383 (H272): on a narrow page (1280 px at 130%) the league chips use the leagues' short names, so the five
+    /// tiers stay on one row; the full name is the chip's tooltip. Set by the view from the table's width.</summary>
+    public bool Compact { get => _compact; set { if (_compact == value) return; _compact = value; OnPropertyChanged(); if (_tierKeys.Count > 0) Tiers = TierPills(); } }
+
+    private List<DrawnPill> TierPills() => _tierKeys.Select(k =>
+    {
+        string full = k == LeagueBook.NablKey ? Hardwood.Core.Names.Brand.TopShort : LeagueBook.Get(Session, k)?.Name ?? k;
+        string? shortName = k == LeagueBook.NablKey ? null : Session.World.Competitions.FirstOrDefault(c => c.Key == k)?.Profile.Short;
+        bool small = Compact && !string.IsNullOrEmpty(shortName) && shortName.Length < full.Length;
+        return new DrawnPill(small ? shortName! : full, k == LeagueKey, new RelayCommand(() => ShowLeague(k)), true, small ? full : null);
+    }).ToList();
     [ObservableProperty] private IReadOnlyList<DrawnPill> _conferences = Array.Empty<DrawnPill>();
     [ObservableProperty] private bool _hasConferences;
     [ObservableProperty] private IReadOnlyList<EndZone> _ends = Array.Empty<EndZone>();
@@ -117,7 +130,8 @@ public sealed partial class StandingsViewModel
         }
         if (!keys.Contains(LeagueKey)) LeagueKey = home;
         var book = LeagueBook.Get(s, LeagueKey)!;
-        Tiers = keys.Select(k => new DrawnPill(k == LeagueBook.NablKey ? Hardwood.Core.Names.Brand.TopShort : LeagueBook.Get(s, k)!.Name, k == LeagueKey, new RelayCommand(() => ShowLeague(k)), true)).ToList();
+        _tierKeys = keys;
+        Tiers = TierPills();
         bool top = LeagueKey == LeagueBook.NablKey;
         var profile = top ? null : s.World.Competitions.First(c => c.Key == LeagueKey).Profile;
         Brand = profile == null ? CompetitionBrand.League(Hardwood.Core.Names.Brand.TopShort, Hardwood.Core.Names.Brand.TopShort, true)

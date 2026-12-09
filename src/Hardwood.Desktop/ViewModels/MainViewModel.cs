@@ -675,7 +675,7 @@ public sealed partial class MainViewModel : ViewModelBase
             : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
             ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageTextFor(s.HumanTeam.Id)))}"
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
-            ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
+            ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? LeagueOpensLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
             : s.Phase switch
         {
                         // H96 (run 109): on opening night itself the season isn't still to open.
@@ -764,6 +764,15 @@ public sealed partial class MainViewModel : ViewModelBase
         if (last.Loser == s.HumanTeam) return $"{name} · out in the {round}";
         return last.Round == Hardwood.Core.Season.Postseason.ThirdFinal ? $"{name} · winners"
             : $"{name} · through to the {(last.Round == Hardwood.Core.Season.Postseason.ThirdQuarters ? "semi-finals" : "final")}";
+    }
+
+    /// <summary>H524 (run 383): before a league's first game the top bar says when it opens ("ABA League · opens Sep 28"), as the
+    /// NBA's does ("Preseason · opens Oct 21"), not "regular season".</summary>
+    internal static string? LeagueOpensLine(GameSession s, Hardwood.Core.World.CompetitionSeason season)
+    {
+        if (season.Stage != Hardwood.Core.World.CompetitionSeason.RegularSeason || season.Fixtures.Count == 0 || season.Fixtures.Any(f => f.Played)) return null;
+        var first = season.Fixtures.Min(f => f.Date);
+        return s.Today >= first ? "opening night" : $"opens {first:MMM d}";   // no longer than "regular season" (Run318: the bar stays one row)
     }
 
     /// <summary>H269 (run 263): the same for a club in a lower tier's (or abroad's) third-place tournament, after the
