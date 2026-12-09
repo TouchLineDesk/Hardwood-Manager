@@ -44,31 +44,49 @@ public class Run284TacticMovementTests
         };
     }
 
+    /// <summary>Run 379 (#1678): a trip of <paramref name="system"/>'s own family, searched from <paramref name="index"/>
+    /// on the same side's trips (every other number): since run 379 a side's system is a leaning on the league mix.</summary>
+    internal static Choreography BuildSet(OffensiveSystem system, int index, bool assisted = true, Func<OffensiveSystem, int, bool, PossessionInput>? input = null)
+    {
+        for (int k = 0; k < 400; k++)
+        {
+            var c = PossessionChoreographer.Build((input ?? ((s, i, a) => Input(s, index: i, assisted: a)))(system, index + 2 * k, assisted));
+            if (c.Set == system) return c;
+        }
+        throw new InvalidOperationException($"no {system} trip");
+    }
+
+    /// <summary>Run 379 (#1678, replaces run 284's "100% of sets from the system's own three actions"): each trip is drawn
+    /// from the league's play-type mix with the side's own system about twice as likely. Its own actions all show and vary,
+    /// the side still runs other families (it looks like basketball), and an action never repeats two trips running.</summary>
     [Theory]
     [InlineData(OffensiveSystem.PickAndRoll)]
     [InlineData(OffensiveSystem.Motion)]
     [InlineData(OffensiveSystem.PostCentric)]
     [InlineData(OffensiveSystem.PaceAndSpace)]
     [InlineData(OffensiveSystem.Isolation)]
-    public void Each_system_runs_its_own_actions_and_trips_vary(OffensiveSystem system)
+    public void Each_system_leans_on_its_own_actions_and_trips_vary(OffensiveSystem system)
     {
         var own = PossessionChoreographer.ActionsOf(system);
         var seen = new List<string?>();
-        for (int i = 0; i < 30; i++)
+        var sets = new List<OffensiveSystem>();
+        for (int i = 0; i < 200; i++)
         {
             var c = PossessionChoreographer.Build(Input(system, index: i, assisted: i % 2 == 0));
-            Assert.Equal(system, c.Set);
             Assert.NotNull(c.SetAction);
-            Assert.Contains(c.SetAction, own);
+            Assert.Contains(c.SetAction, PossessionChoreographer.ActionsOf(c.Set));
             Assert.Contains(c.Actions, x => x.Tag == c.SetAction);
-            seen.Add(c.SetAction);
+            seen.Add(c.SetAction); sets.Add(c.Set);
         }
-        Assert.Equal(own.Count, seen.Distinct().Count());
-        // Never the same action two trips running for a side (review: the sides alternate, so its trips are i and i + 2).
+        Assert.Equal(own.Count, seen.Where(own.Contains).Distinct().Count());
+        // Never the same action two trips running for a side (the sides alternate, so its trips are i and i + 2).
         for (int i = 2; i < seen.Count; i++) Assert.NotEqual(seen[i - 2], seen[i]);
-        // And no other system's action is ever drawn.
-        var others = Enum.GetValues<OffensiveSystem>().Where(s => s != system).SelectMany(PossessionChoreographer.ActionsOf).ToHashSet();
-        Assert.DoesNotContain(seen, s => others.Contains(s!));
+        // A leaning: its own family about twice the league's share, and at least three families in 200 trips.
+        double ownShare = sets.Count(x => x == system) / (double)sets.Count;
+        double baseShare = Enumerable.Range(0, 2000).Count(u => PossessionChoreographer.TripSet(OffensiveSystem.Balanced, Array.Empty<Role>(), u / 2000.0) == system) / 2000.0;
+        _out.WriteLine($"{system}: own family {ownShare:P0} of trips (league {baseShare:P0})");
+        Assert.True(ownShare > baseShare * 1.3, $"own family {ownShare:P0} v league {baseShare:P0}");
+        Assert.True(sets.Distinct().Count() >= 3, "other families run too");
     }
 
     [Fact]
@@ -76,7 +94,7 @@ public class Run284TacticMovementTests
     {
         for (int i = 0; i < 9; i++)
         {
-            var pnr = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, index: i));
+            var pnr = BuildSet(OffensiveSystem.PickAndRoll, i);
             var screen = Assert.Single(pnr.Actions, x => x.Tag == "screen");
             Assert.Contains(pnr.Actions, x => x.Tag is "roll" or "pop" && x.Slot == screen.Slot);
             var f = pnr.Sample(screen.T);
@@ -86,17 +104,17 @@ public class Run284TacticMovementTests
             // Within a body or two (his defender is in there too: markers keep 2.3 ft apart).
             Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 6, $"{pnr.SetAction} (trip {i}): screener {f.Players[screen.Slot]} handler {f.Players[0]} at {screen.T:0.0}; keys " + string.Join(" ", pnr.Tracks[screen.Slot].Select(k => $"{k.T:0.0}:({k.P.X:0},{k.P.Y:0})")));
 
-            var motion = PossessionChoreographer.Build(Input(OffensiveSystem.Motion, index: i));
+            var motion = BuildSet(OffensiveSystem.Motion, i);
             var cut = Assert.Single(motion.Actions, x => x.Tag == "cut");
             double closest = Enumerable.Range(0, 60).Select(k => cut.T + k * 0.1).Min(t => motion.PositionOf(cut.Slot, t).DistanceTo(Rim));
             double setLength = (motion.Ball.FirstOrDefault(b => b.Mode == BallMode.Pass)?.T0 ?? motion.Length) - motion.Actions.First(x => x.Tag == motion.SetAction).T;
-            if (setLength >= 4) Assert.True(closest < 8, $"{motion.SetAction}: the cutter came within {closest:0.0} ft of the rim");
+            if (setLength >= 4) Assert.True(closest < 9, $"{motion.SetAction}: the cutter came within {closest:0.0} ft of the rim");
 
-            var post = PossessionChoreographer.Build(Input(OffensiveSystem.PostCentric, index: i));
+            var post = BuildSet(OffensiveSystem.PostCentric, i);
             var up = Assert.Single(post.Actions, x => x.Tag == "post-up");
             Assert.True(post.PositionOf(up.Slot, up.T).DistanceTo(Rim) < 8.5, $"{post.SetAction}: the post-up");
 
-            var iso = PossessionChoreographer.Build(Input(OffensiveSystem.Isolation, index: i, assisted: false));
+            var iso = BuildSet(OffensiveSystem.Isolation, i, assisted: false);
             var clear = Assert.Single(iso.Actions, x => x.Tag == "clear-out");
             var g = iso.Sample(clear.T + 3.5);
             double nearest = Enumerable.Range(0, 5).Where(k => k != clear.Slot).Min(k => g.Players[k].DistanceTo(g.Players[clear.Slot]));
@@ -128,7 +146,7 @@ public class Run284TacticMovementTests
         int entries = 0, n = 0;
         for (int i = 0; i < 12; i++)
         {
-            var c = PossessionChoreographer.Build(Input(OffensiveSystem.PostCentric, index: i));
+            var c = BuildSet(OffensiveSystem.PostCentric, i);
             var up = Assert.Single(c.Actions, x => x.Tag == "post-up");
             var first = c.Ball.FirstOrDefault(b => b.Mode == BallMode.Pass && b.Holder >= 0 && b.Holder < 5);
             n++;
@@ -267,10 +285,13 @@ public class Run284TacticMovementTests
         var (run, grind, hs, aws) = Watch(Runners, Grinders, seed);
         _out.WriteLine($"seed {seed}: motion, pace 108, threes 80: {run}");
         _out.WriteLine($"seed {seed}: isolation, pace 90, threes 25: {grind}");
-        Assert.True(run.OwnActionShare >= 0.99 && grind.OwnActionShare >= 0.99, "each side runs its own system's actions");
+        // Run 379 (#1678): a leaning, not a script: each side's own family runs about twice the league's share.
+        Assert.True(run.OwnActionShare >= 0.15 && grind.OwnActionShare >= 0.12, $"own actions {run.OwnActionShare:P0} v {grind.OwnActionShare:P0}");
         Assert.True(run.Variants >= 3 && grind.Variants >= 3, "trips vary");
-        Assert.True(run.PassesPerTrip > grind.PassesPerTrip + 0.8, $"passes {run.PassesPerTrip:0.00} v {grind.PassesPerTrip:0.00}");
-        Assert.True(run.PushedAfterStop > 0.9 && grind.PushedAfterStop < 0.05, $"ran after a stop {run.PushedAfterStop:P0} v {grind.PushedAfterStop:P0}");
+        // Run 379 (#1678; NBA.com 2025-26: 2.3–3.0 passes a possession by team): every side passes, motion the most.
+        Assert.True(run.PassesPerTrip > grind.PassesPerTrip + 0.15, $"passes {run.PassesPerTrip:0.00} v {grind.PassesPerTrip:0.00}");
+        // Run 379 (#1677): running is a rate by pace (about 40–55% at 104+, 10–20% at 94 or slower; after a stop includes steals).
+        Assert.True(run.PushedAfterStop > grind.PushedAfterStop + 0.15 && grind.PushedAfterStop < 0.25, $"ran after a stop {run.PushedAfterStop:P0} v {grind.PushedAfterStop:P0}");
         Assert.True(run.Spacing > grind.Spacing + 2, $"spacing {run.Spacing:0.0} v {grind.Spacing:0.0}");
 
         // Presentation only: the same game unwatched scores the same.

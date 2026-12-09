@@ -98,6 +98,9 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// <summary>K25 (run 174): who had the ball as the last possession ended (the outlet's target, a stealer), so the push
     /// after a stop starts with him. Null: the point guard.</summary>
     public Player? BallWith { get; init; }
+    /// <summary>Run 379 (#1677): the last possession ended on a steal (a pace-100 side runs after about 2 in 5 steals,
+    /// against about 1 in 4 defensive rebounds). False: a rebound or an old caller.</summary>
+    public bool AfterSteal { get; init; }
     /// <summary>Run 237 (K25's crowd lines): the most the home side has trailed by earlier in the game, so the crowd's
     /// "gone quiet" line is said the first time the home side falls <see cref="CrowdCalls.BlowoutDeficit"/> behind, not
     /// every time the gap swings back over it.</summary>
@@ -171,6 +174,8 @@ public sealed class Choreography
     public PossessionStart Next { get; set; } = PossessionStart.DeadBall;
     /// <summary>K25 (run 174): who holds the ball as the possession ends, or null (the next push starts with him).</summary>
     public Player? EndHolder { get; set; }
+    /// <summary>Run 379 (#1677): the possession ended on a steal (the next one's break is likelier than after a rebound).</summary>
+    public bool EndedOnSteal { get; set; }
 
     /// <summary>The Dunk rating at which a made shot at the rim is called (and heard) as a dunk (run 157).</summary>
     public const int DunkRating = 14;
@@ -194,6 +199,10 @@ public sealed class Choreography
     /// <summary>Run 292 (B3): keys a man runs through on time and carries straight on from (the outlet's catch, the
     /// steal, a quick inbound), by their time: he never arrives early and dawdles on the spot (see <see cref="Motion.Run10"/>).</summary>
     public HashSet<(int Slot, double T)> CarryKeys { get; } = new();
+    /// <summary>Run 379 (#1677): keys run at their own pace (ft/s), by their time: the walk-up (9), the push (15), a lane in
+    /// transition and the get-back (17). The rest run at <see cref="TopSpeed"/> (12 in the half court) or, for a key the
+    /// play needs, <see cref="Motion.HardRun"/>.</summary>
+    public Dictionary<(int Slot, double T), double> KeyCaps { get; } = new();
     /// <summary>Run 291 (B2): who guards whom over time (defender k, slot defence base + k, guards the offence's slot
     /// offence base + G[k]), so the view can turn each defender to his man and the ball.</summary>
     public List<(double T, int[] G)> Guards { get; } = new();
@@ -221,7 +230,9 @@ public sealed class Choreography
     private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
         Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
         FollowKeys, ChopKeys,
-        CarryKeys.Select(ck => (ck.Slot, Tracks[ck.Slot].FindIndex(k => Math.Abs(k.T - ck.T) < 1e-9))).Where(ck => ck.Item2 >= 0).ToHashSet());
+        CarryKeys.Select(ck => (ck.Slot, Tracks[ck.Slot].FindIndex(k => Math.Abs(k.T - ck.T) < 1e-9))).Where(ck => ck.Item2 >= 0).ToHashSet(),
+        KeyCaps.Select(kc => (Key: (kc.Key.Slot, Tracks[kc.Key.Slot].FindIndex(k => Math.Abs(k.T - kc.Key.T) < 1e-9)), kc.Value))
+            .Where(kc => kc.Key.Item2 >= 0).GroupBy(kc => kc.Key).ToDictionary(g => g.Key, g => g.Min(x => x.Value)));
 
     /// <summary>Run 290 (B1; review): a trip carries the last one's speeds only when the ball changed hands in live play
     /// (after a stop or a make) with no stoppage said first (a timeout, a change): a new period, a dead ball or a timeout
@@ -481,7 +492,7 @@ public static class PossessionChoreographer
     // Dead-ball and flight times on screen (seconds at 1×; the game clock is stopped for them).
     /// <summary>M3: how long each bench-change line stays up on the commentary bar before the next line.</summary>
     public const double NoteTime = 2.0;
-    public const double ShotFlight = 1.0, ReboundTime = 0.8, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
+    public const double ShotFlight = 1.15, ReboundTime = 0.9, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
         PeriodEndTime = 1.6, Epilogue = 0.8,
         /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
         OutTime = 0.7;
@@ -514,6 +525,7 @@ public static class PossessionChoreographer
         double bx = homeOff ? RimRight : RimLeft;
         double o = bx > 47 ? -1 : 1;   // from the basket out towards midcourt
         Spot S(double outFt, double y) => new Spot(bx + o * outFt, y).Clamp();
+        bool Front(Spot p) => Math.Abs(p.X - bx) < 47;   // run 379: in the half the offence attacks
         var rim = new Spot(bx, 25);
         string offName = homeOff ? input.HomeName : input.AwayName;
         string defName = homeOff ? input.AwayName : input.HomeName;
@@ -524,7 +536,12 @@ public static class PossessionChoreographer
         int offBase0 = homeOff ? 0 : 5;
         // Run 284 (V2, #1362): Balanced mixes the systems by the five's roles (a post scorer brings post-ups, rim runners and
         // stretch bigs the pick-and-roll, shooters four out, slashers isolations), one draw as before.
-        var set = system != OffensiveSystem.Balanced ? system : BalancedSet(Enumerable.Range(offBase0, 5).Select(RoleAt).ToList(), rng.NextDouble());
+        // Run 379 (#1678, NBA.com 2025-26): every side's trip is drawn from the league's play-type mix, its system making its
+        // own actions about twice as likely (a leaning, not a script). Its own draw (seed and number); a Balanced side still
+        // takes the one draw from the shared stream it always took, so the rest of the picture doesn't move.
+        if (system == OffensiveSystem.Balanced) rng.NextDouble();
+        var set = TripSet(system, Enumerable.Range(offBase0, 5).Select(RoleAt).ToList(),
+            Mix(input.Seed ^ 0x1678_0000UL ^ (ulong)(input.Index * 0x2545F491L + 17)) % 1_000_000 / 1_000_000.0);
         var scheme = homeOff ? input.AwayScheme : input.HomeScheme;
         c.Set = set; c.Scheme = scheme;
         // Run 284 (V2): which of the system's actions this trip runs. Its own generator (the possession's number and the
@@ -589,11 +606,11 @@ public static class PossessionChoreographer
         // Run 304 (note A): the transition's get-back, guarded (see `GetBack`).
         var backs = new List<(double A, double B, Spot[] Back)>();
         var locks = new List<(int Slot, double From, double To)>();
-        void Shade(int slot, double t0, double t1, Spot to)
+        void Shade(int slot, double t0, double t1, Spot to, double cap = 0)
         {
             // Review (run 285): only the wait this move adds is movable, never a key already there (a get-back sprint).
             bool hold = t0 > c.Tracks[slot][^1].T;
-            Drift(slot, t0, t1, to);
+            Drift(slot, t0, t1, to, cap);
             soft.Add((slot, c.Tracks[slot][^1].T));
             if (hold) soft.Add((slot, t0));
         }
@@ -603,12 +620,13 @@ public static class PossessionChoreographer
             locks.Add((slot, from, at + 1.5));
             Go(slot, Math.Min(from, c.Tracks[slot][^1].T), Math.Max(at, from + 0.3), to);
         }
-        void Go(int slot, double t0, double t1, Spot to, bool hard = true)
+        void Go(int slot, double t0, double t1, Spot to, bool hard = true, double cap = 0)
         {
             var k = c.Tracks[slot];
             double leave = Math.Max(t0, Math.Min(ready[slot], k[^1].T));
             double dist = cur[slot].DistanceTo(to.Clamp());
-            ready[slot] = Math.Max(t1, Math.Max(leave, ready[slot]) + (dist < 0.5 ? 0 : dist / (0.85 * (hard ? Motion.HardRun : c.TopSpeed[slot])) + 0.9));
+            double pace = cap > 0 ? Math.Min(Motion.Sprint, cap * c.TopSpeed[slot] / Motion.Run) : hard ? Motion.HardRun : c.TopSpeed[slot];
+            ready[slot] = Math.Max(t1, Math.Max(leave, ready[slot]) + (dist < 0.5 ? 0 : dist / (0.85 * pace) + 0.9));
             // Run 290 (B1): after a change of possession nobody waits where the last trip left him before his first move:
             // he is already running (the carried speed), so he leaves at once and paces himself to arrive on time.
             if (t0 > k[^1].T && !(carry && k.Count == 1))
@@ -619,11 +637,12 @@ public static class PossessionChoreographer
             }
             k.Add((Math.Max(t1, k[^1].T + 0.05), to.Clamp()));
             if (hard) c.HardKeys.Add((slot, k.Count - 1));
+            if (cap > 0) c.KeyCaps[(slot, k[^1].T)] = cap;
             cur[slot] = to.Clamp();
         }
         // An off-ball move: a fresh player gets there with time to spare, a tired one only just (never later than t1,
         // so the picture still meets the engine's play on time).
-        void Drift(int slot, double t0, double t1, Spot to) => Go(slot, t0, t0 + (t1 - t0) * (0.7 + 0.3 * Tired(slot)), to, hard: false);
+        void Drift(int slot, double t0, double t1, Spot to, double cap = 0) => Go(slot, t0, t0 + (t1 - t0) * (0.7 + 0.3 * Tired(slot)), to, hard: false, cap: cap);
         for (int i = 0; i < 10; i++) c.TopSpeed[i] = Motion.Run * (1 - Motion.TiredDrop * Tired(i));
 
         // Run 284 (V2): the man a post team plays through: its post scorer, else the centre, else the four.
@@ -647,6 +666,10 @@ public static class PossessionChoreographer
                 else if (role == Role.StretchBig && k >= 3) sp[k] = S(21, low ? 11 : 39);
                 else if (role == Role.RimRunner && k >= 3 && set != OffensiveSystem.PaceAndSpace) sp[k] = S(3, low ? 17 : 33);
             }
+            // Run 379 (#1677; 2025-26: mid-range is 10% of shots, threes 41.5%): the spacers (the two wings) hold the arc
+            // and the corners by default; the lever moves the four out too (Hunt threes) or everyone in (Attack the paint).
+            if (threes > 30)
+                for (int k = 1; k < 3; k++) { if (sp[k].DistanceTo(rim) < 23.5 && Math.Abs(sp[k].Y - 25) < 22) sp[k] = Toward(rim, sp[k], 24); }
             // M3: Hunt threes spreads the wings and the four to the arc (four out); Attack the paint pulls everyone in.
             if (threes >= 70)
                 for (int k = 1; k < 4; k++) { if (sp[k].DistanceTo(rim) < 23.5) sp[k] = Toward(rim, sp[k], 24); }
@@ -677,9 +700,10 @@ public static class PossessionChoreographer
             Spot s;
             if (onBall)
             {
-                // On the ball: between him and the rim, the gap set by aggression (about 5 ft at 0, 2 at 100); a press
-                // picks him up tight.
-                double gap = fullCourt ? 2.5 : 5.2 - 3.2 * agg;
+                // On the ball: between him and the rim. Run 379 (#1677, SportVU): the gap grows with his distance from
+                // the rim (2.5 / 4.2 / 5.8 / 7.9 ft inside 15 / 15–23 / 23–30 / beyond 30) and shrinks with aggression
+                // (× 1.25 − 0.5 × aggression); a press picks him up tight.
+                double gap = fullCourt ? 2.5 : OnBallGap(man.DistanceTo(rim)) * (1.25 - 0.5 * agg);
                 if (scheme == DefensiveScheme.SwitchEverything) gap *= 0.9;
                 s = Toward(man, rim, Math.Min(gap, man.DistanceTo(rim) * 0.5));
             }
@@ -689,15 +713,24 @@ public static class PossessionChoreographer
                 if (fullCourt) s = Spot.Lerp(man, ball, 0.15);   // the press denies the next pass
                 else if (weak)
                 {
-                    // Help side: off his man to the nail and the lane, less far the more aggressive the defence.
-                    var nail = S(13, 25 + Math.Sign(ball.Y - 25) * 2);
-                    s = Spot.Lerp(Spot.Lerp(man, rim, 0.3), nail, 0.5 - 0.25 * agg);
+                    // Help side. Run 379 (SportVU: 9.1 ft off, 7.9 inside his man): about 8 ft inside him towards the
+                    // rim, a little towards the middle (it was halfway to the nail: the defence overshifted).
+                    s = Toward(man, rim, Math.Min(8 * (1.15 - 0.3 * agg), man.DistanceTo(rim) * 0.6));
+                    s = s with { Y = s.Y + (25 - s.Y) * 0.15 };
                 }
                 else
                 {
-                    // One pass away: in the passing lane when the defence denies (aggression 60+), sagging when it doesn't.
-                    s = agg >= 0.6 ? Spot.Lerp(Spot.Lerp(man, ball, 0.22), rim, 0.1) : Spot.Lerp(man, rim, 0.3 - 0.1 * agg);
+                    // One pass away. Run 379 (SportVU: 6.3 ft off, 4.9 inside; level with him or above about 10% of the
+                    // time): a step inside him, a little towards the ball; denial only at aggression 70+, and then only
+                    // on some trips (10% at 70, 40% at 100: the trip's own draw).
+                    bool deny = agg >= 0.7 && Mix(input.Seed ^ (ulong)(input.Index * 7919 + k * 104729 + 3)) % 100 < (ulong)Math.Round((agg - 0.6) * 100);
+                    s = deny ? Spot.Lerp(Spot.Lerp(man, ball, 0.22), rim, 0.1)
+                        : Spot.Lerp(Toward(man, rim, Math.Min(5 * (1.15 - 0.3 * agg), man.DistanceTo(rim) * 0.45)), ball, 0.08);
                 }
+                // Run 379 (#1677: about 2 defenders in the paint at a jumper): in a man defence the man guarding their centre
+                // stays in the paint while his man is off the ball (one fixed man, so the target never hops between two).
+                if (scheme is DefensiveScheme.Man or DefensiveScheme.SwitchEverything && g[k] == 4 && s.DistanceTo(rim) > PaintAnchor)
+                    s = Toward(rim, s, PaintAnchor);
                 if (scheme == DefensiveScheme.Drop && g[k] >= 3) s = Spot.Lerp(s, rim, 0.3);   // the drop big stays home
                 if (scheme == DefensiveScheme.SwitchEverything) s = Spot.Lerp(s, man, 0.15);   // switchers stay attached
             }
@@ -796,6 +829,13 @@ public static class PossessionChoreographer
 
         // 1. The start: an inbound after a make, a push after a stop, or a walk up.
         bool slow = paceK <= -SlowPace, fast = paceK >= SlowPace;
+        // Run 379 (#1677, SportVU 2015-16): whether this side runs is a rate, not a rule. At pace 100 a side runs after
+        // about 1 in 4 defensive rebounds and 2 in 5 steals and almost never after a make; a fast side (104+) about 40% /
+        // 55% / 15%, a walk-up side (94 or slower) 10% / 20% / 0%. The draw is the trip's own (seed and number), so the
+        // shared stream doesn't move.
+        double paceNow = (homeOff ? input.HomePace : input.AwayPace) + Engine.Tactics.PaceShift(system);
+        bool runs = Mix(input.Seed ^ 0x379_0000UL ^ (ulong)(input.Index * 0x9E37 + 5)) % 10_000 / 10_000.0 < RunRate(input.How, input.AfterSteal, paceNow);
+        slow = !runs && input.How == PossessionStart.AfterStop; fast = runs && input.How == PossessionStart.AfterMake;
         if (firstBall != null)
         {
             if (input.How == PossessionStart.AfterMake && D > 3)
@@ -862,7 +902,9 @@ public static class PossessionChoreographer
             double bring = Math.Max(walk, t + 0.5);
             // Run 285 (V3): the bring-up takes the time the ball-handler needs to get there at a dribble (it was set by the
             // clock alone, so he could arrive 20 ft late), as long as the set keeps a moment.
-            bring = Math.Max(bring, Math.Min(t + Math.Max(Motion.TimeFor(cur[handler], S(26, 25)), Motion.TimeFor(cur[offBase], S(26, 25))) * (transition ? 0.8 : 0.95), Math.Max(walk, lead + D - 1.5)));
+            // Run 379: at the pace he brings it (a walk-up about 9 ft/s, a push about 15).
+            double Bring(Spot from) => from.DistanceTo(S(26, 25)) / (transition ? Motion.Push : Motion.WalkUp) + 0.6;
+            bring = Math.Max(bring, Math.Min(t + Math.Max(Bring(cur[handler]), Bring(cur[offBase])), Math.Max(walk, lead + D - 1.5)));
             if (transition && bring - t > 1.2)
             {
                 // Transition: the wings fill the wide lanes and the big runs to the rim, while the defence sprints back.
@@ -873,14 +915,14 @@ public static class PossessionChoreographer
                 {
                     // Run 292 (B3): the man who caught it on the run carries straight on (no stop where he caught it).
                     if (k == 0 && pushOn.Contains(offBase)) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
-                    if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, mid, S(30, 25));
-                    else Drift(offBase + k, t, mid, lanes[k]);
+                    if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, mid, S(30, 25), cap: Motion.Push);
+                    else Drift(offBase + k, t, mid, lanes[k], Motion.Lane);
                 }
                 var back = new[] { S(16, 25), S(10, 12), S(10, 38), S(6, 19), S(4, 27) };
                 // Run 304 (Danny's note A): the get-back is guarded too (`GetBack`): the man on the ball stops it in front
                 // of the rim, the others sprint to the back spots and then find their men as the break slows, instead of
                 // all five running to fixed spots while the ball comes up the floor unguarded.
-                for (int k = 0; k < 5; k++) Shade(defBase + k, t, mid, back[k]);
+                for (int k = 0; k < 5; k++) Shade(defBase + k, t, mid, back[k], Motion.Lane);
                 // Review (run 304): after a make the half-court window already guards the push from the inbound (the
                 // defence picks up as it comes: the ball stopped on 77% of those frames), so only a break after a stop
                 // gets the get-back window.
@@ -896,7 +938,8 @@ public static class PossessionChoreographer
                 var to = k == 0 ? S(26, 25) : spots[k];
                 // Review (run 292): a quick inbound caught on the run carries on here too when there's no break.
                 if (k == 0 && pushOn.Contains(offBase) && c.Tracks[offBase][^1].T < t) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
-                if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to); else Drift(offBase + k, t, bring, to);
+                if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to, cap: transition ? Motion.Push : Motion.WalkUp);
+                else Drift(offBase + k, t, bring, to, transition || !Front(cur[offBase + k]) ? Motion.Lane : 0);
             }
             // Ball with the handler from wherever it was.
             if (c.Ball.Count == 0) c.Ball.Add(new BallSegment(0, bring, BallMode.Held, handler, -1, default, default, 0));
@@ -966,8 +1009,10 @@ public static class PossessionChoreographer
                 int extra = span > 9 ? 2 : span > 4 ? 1 : 0;
                 // Run 284 (V2): the system decides how much the ball moves. Isolation hardly passes; motion swings it
                 // round; a post team's first pass is the entry to the block.
-                if (set == OffensiveSystem.Isolation) extra = 0;
-                else if (set == OffensiveSystem.Motion) extra = span > 11 ? 3 : span > 5.5 ? 2 : span > 3 ? 1 : 0;
+                // Run 379 (#1678; NBA.com 2025-26: 2.3–3.0 passes a possession by team): an isolation still swings it once
+                // before the entry; a motion side (its system, whatever this trip's action) moves it most.
+                if (set == OffensiveSystem.Isolation) extra = span > 4 ? 1 : 0;
+                else if (set == OffensiveSystem.Motion || system == OffensiveSystem.Motion) extra = span > 11 ? 3 : span > 5.5 ? 2 : span > 3 ? 1 : 0;
                 int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried ? PostMan(from) : -1;
                 if (entry >= 0 && entry != from && entry != target && entry != assister) { chain.Add(entry); extra = Math.Max(0, extra - 1); }
                 else if (entry >= 0 && entry == target) extra = 0;   // the man on the block gets it and goes to work
@@ -983,14 +1028,23 @@ public static class PossessionChoreographer
                 // never the post entry or the assist.
                 if (firstChance && !hurried && span >= 5)
                 {
-                    int fit = Math.Max(1, (int)((span - 0.4 - 2.7) / 1.6));
+                    // Run 379 (#1678): at least two passes a trip when the clock gives the set its time.
+                    int fit = Math.Max(span >= 6 ? 2 : 1, (int)((span - 0.4 - 2.7) / 1.6));
                     for (int x = chain.Count - 2; x >= 0 && chain.Count > fit; x--)
                         if (chain[x] != assister && chain[x] != entry) chain.RemoveAt(x);
                     // Review (run 284): never a pass to the man who has it (an unassisted shooter keeps it).
                     if (chain.Count > 0 && chain[0] == from) chain.RemoveAt(0);
                     for (int x = chain.Count - 1; x > 0; x--) if (chain[x] == chain[x - 1]) chain.RemoveAt(x);
+                    // Run 379 (#1678): even an isolation swings it first when the clock allows (real iso sides pass 2.3+
+                    // times a trip): a pass to the nearest free teammate, by the trip's own number.
+                    if (span >= 6 && chain.Count < 2 && entry < 0)   // a post trip's first pass stays the entry
+                    {
+                        var free = Enumerable.Range(offBase, 5).Where(q => q != from && (chain.Count == 0 || q != chain[0]) && q != target).ToList();
+                        if (free.Count > 0) chain.Insert(0, free.OrderBy(q => cur[q].DistanceTo(cur[from])).ThenBy(q => q).ElementAt(input.Index % Math.Min(2, free.Count)));
+                    }
                 }
-                double passTime = 0.55;
+                // Run 379 (#1677, SportVU: a pass flies 0.48 s median at 29 ft/s).
+                double passTime = PassTime;
                 double firstPass = setStart + Math.Max(0.5, span - chain.Count * 1.6 - 0.4);
                 // The set's signature, in the time before the passes (first chance only, when there's time for it).
                 double setDone = 0;
@@ -1100,7 +1154,8 @@ public static class PossessionChoreographer
                         }
                         else
                         {
-                            double flight = three ? ShotFlight : e.Zone == ShotZone.Rim ? 0.45 : 0.8;
+                            // Run 379 (#1677, SportVU: 1.16 s to the rim for a three, 0.96 for a mid-range).
+                            double flight = three ? ShotFlight : e.Zone == ShotZone.Rim ? 0.45 : MidFlight;
                             bool buzzer = AtTheBuzzer(ev, i);
                             // Run 295 (A2): now and then a missed three is drawn short (an airball): it lands in front of
                             // the rim and the rebound comes off the floor there. A presentation pick only (the engine has no
@@ -1345,6 +1400,8 @@ public static class PossessionChoreographer
                 }
             }
         }
+        // Run 379: a trip that ends on a steal (the next one's break is likelier).
+        c.EndedOnSteal = c.Next == PossessionStart.AfterStop && ev.Count > 0 && ev.LastOrDefault(e => e.Kind != PlayKind.PeriodEnd)?.Kind == PlayKind.Steal;
         // K25: who has the ball as the possession ends (the next push starts with him).
         c.EndHolder = c.Ball.Count == 0 ? null
             : c.Ball[^1] is { Mode: BallMode.Pass, To: >= 0 } pass ? players[pass.To]
@@ -1698,8 +1755,9 @@ public static class PossessionChoreographer
             }
             if (e.Kind != PlayKind.Shot) return;
             int man = zone ? Nearest(shotSpot) : DefOf(target);
-            // The gap he gives a shooter: about 4.5 ft for a sagging side, under 3 for an aggressive one.
-            double gap = 2.8 + 1.7 * (1 - agg);
+            // The gap he gives a shooter. Run 379 (#1677, SportVU: the nearest defender at a catch-and-shoot jumper is 6.0
+            // ft, p25–p75 4.8–7.6): he pulls up 7.5 − 3.5 × aggression short (about 5.7 at 50; it was 3.6).
+            double gap = CloseoutShort(aggression);
             // Review (run 285): any catch-and-shoot (a miss has no assister, but the ball still came to him).
             if (lastPass >= 0 && e.Zone != ShotZone.Rim)
             {
@@ -1835,6 +1893,22 @@ public static class PossessionChoreographer
     /// be to walk it up after a stop (slow) or push after a make (fast): about 94 or 104 possessions.</summary>
     public const double SlowPace = 0.33;
 
+    /// <summary>Run 379 (#1677; SportVU 2015-16 and NBA.com 2025-26): how often a side at <paramref name="pace"/>
+    /// (possessions a 48, its system's lean included) runs after a defensive rebound, a steal or a make: at 100 about 25% /
+    /// 40% / 0%; at 104 or faster 40% / 55% / 15%; at 94 or slower 10% / 20% / 0%; linear between.</summary>
+    public static double RunRate(PossessionStart how, bool steal, double pace)
+    {
+        (double Slow, double Mid, double Fast) r = how switch
+        {
+            PossessionStart.AfterStop when steal => (0.20, 0.40, 0.55),
+            PossessionStart.AfterStop => (0.10, 0.25, 0.40),
+            PossessionStart.AfterMake => (0.0, 0.0, 0.15),
+            _ => (0, 0, 0),
+        };
+        return pace <= 94 ? r.Slow : pace >= 104 ? r.Fast
+            : pace <= 100 ? r.Slow + (r.Mid - r.Slow) * (pace - 94) / 6 : r.Mid + (r.Fast - r.Mid) * (pace - 100) / 4;
+    }
+
     /// <summary>Run 291 (B2): how often the guarding pass redraws a defender's target (s), and the half-width of the
     /// blend over its neighbours (s).</summary>
     public const double GuardStep = 0.1, GuardBlend = 0.3;
@@ -1842,6 +1916,22 @@ public static class PossessionChoreographer
     public const double StopBall = 4.5;
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>
     public const int ChopBelow = 65;
+    /// <summary>Run 379 (#1677): a pass's flight (s) and a mid-range shot's (s).</summary>
+    public const double PassTime = 0.5, MidFlight = 1.0;
+    /// <summary>Run 379 (#1677): how far short of a catch-and-shoot jumper the closeout pulls up (ft).</summary>
+    public static double CloseoutShort(double aggression) => 7.5 - 3.5 * Math.Clamp(aggression, 0, 100) / 100;
+    /// <summary>Run 379: how far from the rim the man defence's anchor in the paint may stand (ft).</summary>
+    public const double PaintAnchor = 9;
+    /// <summary>Run 379 (#1677, SportVU 2015-16): the on-ball gap at aggression 50 by the handler's distance from the rim
+    /// (ft): 2.5 inside 15 ft, 4.2 at 15–23, 5.8 at 23–30, 7.9 beyond 30, joined smoothly between the bands' middles.</summary>
+    public static double OnBallGap(double fromRim)
+    {
+        (double D, double G)[] p = { (10, 2.5), (19, 4.2), (26.5, 5.8), (33, 7.9) };
+        if (fromRim <= p[0].D) return p[0].G;
+        for (int i = 1; i < p.Length; i++)
+            if (fromRim <= p[i].D) return p[i - 1].G + (p[i].G - p[i - 1].G) * (fromRim - p[i - 1].D) / (p[i].D - p[i - 1].D);
+        return p[^1].G;
+    }
 
     /// <summary>Run 284 (V2): how many of the offence go to the glass on a shot, by the lever (0–100): none at 30 or
     /// less, all four at 70 or more, one to three between.</summary>
@@ -1898,6 +1988,38 @@ public static class PossessionChoreographer
         for (int i = 1; i <= k; i++) v = (v + 1 + (int)(Raw(i) % (ulong)(n - 1))) % n;
         return v;
     }
+
+    /// <summary>Run 379 (#1678, NBA.com 2025-26 Synergy play types, share of half-court sets: P&amp;R handler 15.3 + roll man
+    /// 5.4, spot-up 24.3 + handoff 4.5, isolation 7.2, cut 6.8 + off screen 3.7, post-up 3.4): the action family a trip runs.
+    /// A side's own system counts twice; a Balanced side weights each family by the five's roles (<see cref="BalancedSet"/>'s
+    /// weights against their base). <paramref name="u"/> is one draw in [0, 1).</summary>
+    public static OffensiveSystem TripSet(OffensiveSystem system, IReadOnlyList<Role> roles, double u)
+    {
+        int Count(params Role[] r) => roles.Count(r.Contains);
+        var w = new (OffensiveSystem S, double W)[]
+        {
+            (OffensiveSystem.PickAndRoll, 20.7), (OffensiveSystem.PaceAndSpace, 28.8), (OffensiveSystem.Isolation, 7.2),
+            (OffensiveSystem.Motion, 10.5), (OffensiveSystem.PostCentric, 3.4),
+        };
+        for (int i = 0; i < w.Length; i++)
+        {
+            if (system == OffensiveSystem.Balanced)
+                w[i].W *= Math.Min(2, w[i].S switch
+                {
+                    OffensiveSystem.PickAndRoll => 1.0 + 0.4 * Count(Role.RimRunner, Role.StretchBig) + 0.2 * Count(Role.FloorGeneral),
+                    OffensiveSystem.Motion => 1.0 + 0.3 * Count(Role.GlueGuy, Role.PointForward, Role.FloorGeneral),
+                    OffensiveSystem.PostCentric => 1.0 + 1.0 * Count(Role.PostScorer),
+                    OffensiveSystem.PaceAndSpace => 1.0 + 0.25 * Count(Role.SpotUpShooter, Role.ThreeAndD, Role.StretchBig),
+                    _ => 1.0 + 0.5 * Count(Role.ScoringGuard, Role.Slasher),
+                });
+            else if (w[i].S == system) w[i].W *= SystemLean;
+        }
+        double x = Math.Clamp(u, 0, 0.999999) * w.Sum(p => p.W);
+        foreach (var (s, wt) in w) { if (x < wt) return s; x -= wt; }
+        return w[^1].S;
+    }
+    /// <summary>Run 379 (#1678): how much likelier a side's own system makes its actions.</summary>
+    public const double SystemLean = 2.0;
 
     /// <summary>Run 284 (V2): what a Balanced side runs this trip, weighted by the five's roles (<paramref name="u"/> is
     /// one draw in [0, 1)). Every system keeps some weight, so a Balanced side still mixes them.</summary>

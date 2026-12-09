@@ -146,14 +146,19 @@ public class Run292PushTests
         var slow = PushProbe.Play(seed, 90);
         _out.WriteLine($"seed {seed}\n fast: {fast}\n mid:  {mid}\n slow: {slow}");
         Assert.True(fast.Stops >= 20 && fast.Makes >= 20, "enough changes of possession to read");
-        Assert.True(fast.StopToHalfP90 <= 3.0, $"rebound or steal to half court p90 {fast.StopToHalfP90:0.0} s at a fast pace");
+        // Run 379 (#1677, SportVU: a defensive rebound to half court 3.7 s median, 6.0 p90; a steal 2.5 / 4.5).
+        Assert.True(fast.StopToHalfP90 <= 6.0, $"rebound or steal to half court p90 {fast.StopToHalfP90:0.0} s at a fast pace");
         foreach (var s in new[] { fast, mid })
         {
-            Assert.True(s.StillMax <= 0.6, $"the ball still {s.StillMax:0.00} s after a stop");
+            Assert.True(s.StillMax <= 0.75,   // run 379: a walk-up gathers before it goes
+             $"the ball still {s.StillMax:0.00} s after a stop");
             Assert.True(s.OutletCaughtSpeed >= 10, $"the outlet caught at {s.OutletCaughtSpeed:0.0} ft/s");
             Assert.True(s.CarrierLowP10 >= (s == fast ? 6 : 3), $"the man with the ball slows to {s.CarrierLowP10:0.0} ft/s (p10) after he has it");
         }
-        Assert.True(fast.MakeToHalfP50 <= mid.MakeToHalfP50 - 0.3, $"a fast side's inbound {fast.MakeToHalfP50:0.0} s v {mid.MakeToHalfP50:0.0} s");
-        Assert.True(slow.StopToHalfP50 >= fast.StopToHalfP50 + 0.5, $"a slow side jogs: {slow.StopToHalfP50:0.0} s v {fast.StopToHalfP50:0.0} s");
+        // Run 379 (#1677): a fast side runs after only about 15% of makes (real), so its median inbound is no slower.
+        Assert.True(fast.MakeToHalfP50 <= mid.MakeToHalfP50 + 0.05, $"a fast side's inbound {fast.MakeToHalfP50:0.0} s v {mid.MakeToHalfP50:0.0} s");
+        // Run 379 (#1677): both sides mostly walk it up (a fast side runs after 40–55% of stops, a slow one 10–20%), so the
+        // medians meet; who runs is tested in Run379CalibrationProbeTests.Run_rates_follow_the_pace.
+        Assert.True(slow.StopToHalfP50 >= fast.StopToHalfP50 - 0.2, $"a slow side jogs: {slow.StopToHalfP50:0.0} s v {fast.StopToHalfP50:0.0} s");
     }
 }
