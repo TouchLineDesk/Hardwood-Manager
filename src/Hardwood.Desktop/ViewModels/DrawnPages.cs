@@ -30,7 +30,7 @@ internal static class Drawn
 }
 
 /// <summary>Run 361: a round filter or year pill (<paramref name="Solid"/>: gold when on, as the year and record pills are drawn).</summary>
-public sealed record DrawnPill(string Label, bool On, IRelayCommand Go, bool Solid = false)
+public sealed record DrawnPill(string Label, bool On, IRelayCommand Go, bool Solid = false, string? Tip = null)
 {
     public IBrush Bg => !On ? Drawn.Row : Solid ? Drawn.Gold : Drawn.GoldBg;
     public IBrush Fg => !On ? Drawn.Grey : Solid ? Drawn.DarkInk : Drawn.Gold;

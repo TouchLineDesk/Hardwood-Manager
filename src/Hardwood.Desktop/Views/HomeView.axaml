@@ -197,6 +197,7 @@
               <TextBlock Text="Latest Headline News" FontSize="15" FontWeight="Bold"/>
               <Button Grid.Column="1" Classes="link" Content="All news ›" Command="{Binding AllNewsCommand}" FontSize="12"/>
             </Grid>
+            <TextBlock x:Name="NewsEmptyLine" Text="{Binding NewsEmpty}" IsVisible="{Binding HasNewsEmpty}" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
             <ItemsControl x:Name="NewsList" ItemsSource="{Binding Headlines}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:NewsItem">

@@ -2,10 +2,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.StandingsView"
              x:DataType="vm:StandingsViewModel">
   <!-- Run 363 (queue item 12, `danny-pro-standings-mockup-dec5`): the pros' table as drawn. A college coach who follows a link here
        gets his conference and the Top 25 side by side; the sidebar opens run 346's drawn page. -->
+  <UserControl.Styles>
+    <!-- Run 383 (H377): in the folded table a long club name takes two lines rather than running past its column (a TeamLink styles as a Button). -->
+    <Style Selector="Border#StTable.folded Button.link /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </UserControl.Styles>
   <Panel>
   <ScrollViewer x:Name="ProScroll" IsVisible="{Binding IsPro}" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
     <StackPanel Spacing="12" Margin="0,0,8,12">
@@ -31,7 +38,7 @@
         <ItemsControl x:Name="StTiers" ItemsSource="{Binding Tiers}" VerticalAlignment="Center" Margin="0,0,12,0">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
-            <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,6,6" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}">
+            <Button Command="{Binding Go}" Height="28" Padding="10,0" Margin="0,0,6,6" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}" ToolTip.Tip="{Binding Tip}">
               <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/>
             </Button>
           </DataTemplate></ItemsControl.ItemTemplate>
@@ -65,9 +72,9 @@
         </ItemsControl>
       </WrapPanel>
       <Border x:Name="StTable" Classes="recruitCard" Padding="0" ClipToBounds="True">
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-          <StackPanel MinWidth="1066">
-            <Grid Height="34" Background="#13161D" ColumnDefinitions="44,240,40,40,54,48,58,58,114,52,54,54,60,150">
+        <ScrollViewer x:Name="StTableScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="StTableBody" MinWidth="1066">
+            <Grid Height="34" Background="#13161D" c:TableFold.Wide="{x:Static v:StandingsView.HeadWide}" c:TableFold.Narrow="{x:Static v:StandingsView.HeadNarrow}">
               <Grid.Styles><Style Selector="TextBlock"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.5"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Center"/></Style></Grid.Styles>
                 <TextBlock Text="#"/>
                 <TextBlock Grid.Column="1" Text="TEAM" HorizontalAlignment="Left"/>
@@ -93,7 +100,7 @@
                   <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ProRow">
                       <Border Background="{Binding RowBg}" BorderBrush="#20252F" BorderThickness="0,0,0,1">
-                        <Grid Height="40" ColumnDefinitions="4,40,240,40,40,54,48,58,58,114,52,54,54,60,150">
+                        <Grid Height="40" c:TableFold.Wide="{x:Static v:StandingsView.RowWide}" c:TableFold.Narrow="{x:Static v:StandingsView.RowNarrow}">
                           <Border Background="{Binding Zone.Edge}" ToolTip.Tip="{Binding Zone.Rule}"/>
                           <TextBlock Grid.Column="1" Text="{Binding Pos}" Foreground="{Binding Zone.Fg}" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                           <Grid Grid.Column="2" ColumnDefinitions="Auto,*" Margin="0,0,6,0">

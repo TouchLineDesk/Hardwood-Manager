@@ -122,6 +122,9 @@ public sealed partial class HomeViewModel
     [ObservableProperty] private string _likelyText = "";
     [ObservableProperty] private string _nextTip = "";
     public ObservableCollection<NewsItem> Headlines { get; } = new();
+    /// <summary>H523 (run 383): the news card's line when it has no headline (a champion's summer Home had an empty card).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNewsEmpty))] private string _newsEmpty = "";
+    public bool HasNewsEmpty => NewsEmpty.Length > 0;
     public ObservableCollection<HomeStandRow> Stand { get; } = new();
     public ObservableCollection<StandMode> StandModes { get; } = new();
     public ObservableCollection<LegendItem> Legend { get; } = new();
@@ -158,7 +161,7 @@ public sealed partial class HomeViewModel
         // RECORD: the record, and where it puts you in the zone's colour.
         var (place, zone) = MyZone(s);
         string where = rec.Games == 0 ? (s.InCollege ? "Season opens soon" : "Season hasn't started")
-            : s.InCollege ? CollegePlace(s) : $"{Ordinal(place.rank)} in {place.where}" + (zone.word.Length > 0 ? $" · {zone.word}" : "");
+            : s.InCollege ? CollegePlace(s) : $"{Ordinal(place.rank)} in {place.where}" + (zone.word.Length > 0 ? $" · {ZoneOrTitle(s, zone.word, _open)}" : "");
         Tiles.Add(new HomeTile("RECORD", $"{rec.Wins}-{rec.Losses}", Ink, where, zone.brush ?? Muted2, Subline, PanelLine));
 
         // LAST 5 GAMES: green W / red L blocks, oldest first.
@@ -208,6 +211,12 @@ public sealed partial class HomeViewModel
         Tiles.Add(new HomeTile("INJURIES", $"{hurt.Count}", hurt.Count == 0 ? SoftGreen : SoftRed, injSub, hurt.Count == 0 ? SoftGreen : SoftRed,
             string.Join("\n", Injuries.Select(p => p.Detail.Length > 0 ? $"{p.Title}: {p.Detail}" : p.Title)), injBlock ? RedBorder : PanelLine));
     }
+
+    /// <summary>H526 (run 383): once the season's titles are in, a champion's tile names the title, not the zone that led to it
+    /// ("1st in the Gulf division · NBA champions", not "· playoffs"). A relegation or promotion word still wins.</summary>
+    public static string ZoneOrTitle(GameSession s, string word, bool open) =>
+        !open && s.Job.Current?.Achieved == Hardwood.Core.Jobs.SeasonGoal.Title && s.SeasonHonours() is [var title, ..]
+        && word is "playoffs" or "third-place tournament" or "play-in" ? title : word;
 
     private static string CollegePlace(GameSession s)
     {
@@ -430,6 +439,9 @@ public sealed partial class HomeViewModel
             };
             Headlines.Add(item);
         }
+        NewsEmpty = Headlines.Count > 0 ? "" : s.Inbox.Any(m => InboxRules.IsQuestion(s, m))
+            ? "No new stories. What's waiting on you is under Needs you."
+            : "No stories yet. They arrive as the season moves.";
     }
 
     // ---------------------------------------------------------------- Standings
