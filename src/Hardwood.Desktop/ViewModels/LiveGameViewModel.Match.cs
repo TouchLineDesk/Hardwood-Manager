@@ -28,6 +28,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>K25: the result call and its context, for the play-by-play log once the last possession has played out.</summary>
     private List<string> _finalCalls = new();
     private PossessionStart _nextStart = PossessionStart.PeriodStart;
+    private bool _afterSteal;   // run 379: the last trip ended on a steal
     private readonly Stopwatch _sw = new();
     private TimeSpan _lastFrame;
 
@@ -232,7 +233,7 @@ public sealed partial class LiveGameViewModel
             HomeDouble = HomeTeam.Tactic.DoubleStar, AwayDouble = AwayTeam.Tactic.DoubleStar,
             Notes = notes ?? Array.Empty<string>(),
             Calls = calls ?? Array.Empty<string>(),
-            BallWith = _ballWith,
+            BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
             StartVelocity = _velocities,
             // Run 237: the most the home side trailed by before this possession (the crowd goes quiet once a game).
             HomeDeepestDeficit = r.Plays.Take(Math.Max(0, r.Plays.Count - events.Count)).Select(e => e.AwayScore - e.HomeScore).DefaultIfEmpty(0).Max(),
@@ -326,7 +327,7 @@ public sealed partial class LiveGameViewModel
         if (_script == null) return;
         _spots = _script.FinalSpots();
         _velocities = _script.FinalVelocities();
-        _ballWith = _script.EndHolder;
+        _ballWith = _script.EndHolder; _afterSteal = _script.EndedOnSteal;
         _nextStart = _script.Next;
         bool periodEnded = _scriptEndsPeriod;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still

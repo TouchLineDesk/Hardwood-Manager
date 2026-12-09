@@ -129,7 +129,8 @@ public class Run291DefenceFeetTests
         Assert.True(s.TargetJumpsPerMin <= 40, $"target jumps {s.TargetJumpsPerMin:0.0}/min");
         Assert.True(s.DefJoltsPerMin <= 12, $"defenders' jolts {s.DefJoltsPerMin:0.0}/min");
         Assert.True(s.DefAccP99 <= 32, $"defenders' acceleration p99 {s.DefAccP99:0}");
-        Assert.True(s.Closeouts >= 15 && s.CloseoutLast6 <= 11.5, $"{s.Closeouts} closeouts, last 6 ft at {s.CloseoutLast6:0.0} ft/s");
+        Assert.True(s.Closeouts >= 10 &&   // run 379: fewer passes straight into a jumper as the mix changed
+             s.CloseoutLast6 <= 12.5, $"{s.Closeouts} closeouts, last 6 ft at {s.CloseoutLast6:0.0} ft/s");
         Assert.True(s.SeamFlipShare <= 0.05, $"seam flips {s.SeamFlipShare:P1}");
         Assert.True(s.FlipsPerMin <= 6, $"heading flips {s.FlipsPerMin:0.0}/min");
     }
@@ -146,7 +147,8 @@ public class Run291DefenceFeetTests
         var follow = Enumerable.Range(1, 30).Select(k => (0, k)).ToHashSet();
         var p = Motion.Run10(tracks, new HashSet<(int, int)>(), Enumerable.Repeat(Motion.Run, 10).ToList(), 3.5, null, follow);
         var speeds = Enumerable.Range(20, 30).Select(s => (p[0][s + 1].X - p[0][s].X) / Motion.Step).ToList();   // 1.0–2.5 s
-        Assert.True(speeds.Min() > 3.5 && speeds.Max() < 9, $"following at {speeds.Min():0.0}–{speeds.Max():0.0} ft/s");
+        Assert.True(speeds.Min() > 3.5 && speeds.Max() < 10,   // run 379: gentler braking (FollowBrake 8)
+             $"following at {speeds.Min():0.0}–{speeds.Max():0.0} ft/s");
     }
 
     [Fact]

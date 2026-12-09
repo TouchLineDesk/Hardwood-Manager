@@ -106,7 +106,8 @@ public class Run148MatchViewTests
                 double rim = e.Home ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft;
                 double dist = Math.Sqrt((at.X - rim) * (at.X - rim) + (at.Y - 25) * (at.Y - 25));
                 if (e.Zone.IsThree()) Assert.True(dist > 21, $"a three from {dist:0.0} ft");
-                if (e.Zone == ShotZone.Rim) Assert.True(dist < 6, $"a rim shot from {dist:0.0} ft");
+                if (e.Zone == ShotZone.Rim) Assert.True(dist < 6.5,   // run 379: a defender now holds the paint, a body off the finisher
+                    $"a rim shot from {dist:0.0} ft");
                 if (!e.Made) continue;
                 var before = c.Sample(shot.T0); var after = c.Sample(shot.T1 + 0.01);
                 Assert.NotEqual((before.HomeScore, before.AwayScore), (after.HomeScore, after.AwayScore));

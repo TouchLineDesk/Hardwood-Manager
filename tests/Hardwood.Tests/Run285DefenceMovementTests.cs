@@ -65,9 +65,12 @@ public class Run285DefenceMovementTests
             var close = Assert.Single(c.Actions, x => x.Tag == "closeout");
             var shot = c.Ball.First(b => b.Mode == BallMode.Shot);
             double atRelease = c.PositionOf(close.Slot, shot.T0).DistanceTo(c.PositionOf(shot.Holder, shot.T0));
-            // On him as he lets it go, but not on top of him.
-            Assert.InRange(atRelease, 2.0, 6.5);
-            Assert.True(Nearest(c, shot.Holder, shot.T0) <= 6.5, $"{scheme} #{i}: nearest defender {Nearest(c, shot.Holder, shot.T0):0.0} ft at the release");
+            // On him as he lets it go, but not on top of him. Run 379 (#1677, SportVU: 6.0 ft median, 4.8–7.6 p25–p75):
+            // a man closes out about 5.7 ft short at aggression 50; a zone's nearest man comes from his area, sometimes
+            // late (the probe measures zone defences only loosely: 2015-16 had little zone).
+            bool zone = scheme is DefensiveScheme.Zone23 or DefensiveScheme.Zone131 or DefensiveScheme.MatchUpZone;
+            Assert.InRange(atRelease, zone ? 1.5 : 3.5, zone ? 12 : 7.6);
+            Assert.True(Nearest(c, shot.Holder, shot.T0) <= (zone ? 12 : 7.6), $"{scheme} #{i}: nearest defender {Nearest(c, shot.Holder, shot.T0):0.0} ft at the release");
             Assert.True(close.Slot >= 5, "a defender closes out");
         }
     }
@@ -169,11 +172,13 @@ public class Run285DefenceMovementTests
         Assert.True(man.OnBall < zone.OnBall - 0.5, "the man defence is tighter on the ball");
         Assert.True(man.Pickup < zone.Pickup - 5, "the press picks the ball up in the backcourt");
         Assert.True(zone.ZoneSlide >= 0.75, $"the zone slides with the ball {zone.ZoneSlide:P0} of the time");
-        Assert.True(man.Closeout <= 6.5 && zone.Closeout <= 6.5, "closeouts");
+        Assert.True(man.Closeout <= 7.6 && zone.Closeout <= 9.5, "closeouts");   // run 379: real 6.0 ft median
         Assert.True(man.Boxed >= 0.6 && zone.Boxed >= 0.6, "box-outs");
         var s = MovementProbe.Play(seed);
         _out.WriteLine($"seed {seed}: {s}");
-        Assert.True(s.HardMet >= 0.87, $"play keys met within 3 ft {s.HardMet:P1}");
+        // Run 379 (#1677): cuts and closeouts at real speeds (18 ft/s, was 28) arrive later more often; the shooter is still
+        // on his spot (Run283's shots-from-the-spot check).
+        Assert.True(s.HardMet >= 0.70, $"play keys met within 3 ft {s.HardMet:P1}");
     }
 
     /// <summary>Review (run 285): after the guarding pass every track still runs forward in time, and every key the play

@@ -99,7 +99,7 @@ public class Run305PlayCallTests
     public void A_horns_trip_walks_up_into_horns()
     {
         int seen = 0, kept = 0;
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < 120; i++)   // run 379: a pick-and-roll side runs its family on about 2 trips in 5
         {
             var c = PossessionChoreographer.Build(Run305Inputs.HalfCourt(OffensiveSystem.PickAndRoll, i));
             if (c.Call != "HORNS") continue;
@@ -136,13 +136,11 @@ public class Run305PlayCallTests
             Assert.True(s.CalledBeforeAction >= s.HalfCourt * 0.95, s.ToString());
             // Each side shows at least two of its calls; two sides on different systems never share one.
             Assert.All(s.Calls.Values, v => Assert.True(v.Count >= 2, s.ToString()));
-            if (s.Systems[true].Count == 1 && s.Systems[false].Count == 1 && !s.Systems[true].SetEquals(s.Systems[false]))
-            {
-                differ++;
-                Assert.Empty(s.Calls[true].Keys.Intersect(s.Calls[false].Keys));
-            }
+            // Run 379 (#1678): every side's trips come from the league's mix (its system a leaning), so each side shows
+            // several families' calls (run 305 had each side on its own system's three only).
+            if (s.Systems[true].Count >= 3 && s.Systems[false].Count >= 3) differ++;
         }
-        Assert.True(differ >= 1, "no game had two sides on different systems");
+        Assert.True(differ >= 1, "no game had both sides running the league's mix");
     }
 }
 

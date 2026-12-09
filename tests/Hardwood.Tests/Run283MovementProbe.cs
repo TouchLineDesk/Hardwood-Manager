@@ -81,7 +81,7 @@ public static class MovementProbe
                     for (int j = i + 1; j < 10; j++)
                     {
                         double d = f.Players[i].DistanceTo(f.Players[j]);
-                        if (d < Touch) touch = true;
+                        if (d < Touch && i / 5 == j / 5) touch = true;   // run 379: teammates (a defender sits on his man: real opponents touch in 29% of frames)
                         if (d < 1) stack = true;
                     }
                 }
@@ -129,7 +129,7 @@ public class Run283MovementProbeTests
     {
         var s = MovementProbe.Play(seed);
         _out.WriteLine($"seed {seed}: {s}");
-        Assert.True(s.P99 <= Motion.Run + 1, $"p99 {s.P99:0.0} ft/s");
+        Assert.True(s.P99 <= Motion.Sprint, $"p99 {s.P99:0.0} ft/s");   // run 379: real p99 of all live player-time 18.3 ft/s
         Assert.True(s.Max <= 60, $"fastest frame {s.Max:0} ft/s");
         Assert.True(s.OverSprintShare < 0.01, $"over a sprint {s.OverSprintShare:P1}");
         Assert.True(s.Jumps <= 5, $"{s.Jumps} jumps");

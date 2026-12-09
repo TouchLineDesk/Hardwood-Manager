@@ -178,9 +178,10 @@ public class Run304DefenceSpotsTests
     {
         var s = DefenceProbe.Play(seed);
         _out.WriteLine($"seed {seed}: {s}");
-        Assert.True(s.Share <= 0.07, $"out of position {s.Share:P1}");
+        // Run 379 (#1677): slower feet (12 ft/s off the ball, 16 following) and the real on-ball gaps (up to 7.9 ft far out).
+        Assert.True(s.Share <= 0.10, $"out of position {s.Share:P1}");
         foreach (var (scheme, v) in s.ByScheme.Where(kv => kv.Value.Frames > 5000))
-            Assert.True((double)v.Out / v.Frames <= 0.095, $"{scheme}: {(double)v.Out / v.Frames:P1}");
+            Assert.True((double)v.Out / v.Frames <= 0.12, $"{scheme}: {(double)v.Out / v.Frames:P1}");
     }
 
     [Fact]
@@ -226,13 +227,15 @@ public class Run304DefenceSpotsTests
                 int d = defBase + Array.IndexOf(g, f.Holder - offBase);
                 var me = f.Players[d]; var man = f.Players[f.Holder];
                 frames++;
-                bool ok = me.DistanceTo(man) <= 8 && me.DistanceTo(rim) < man.DistanceTo(rim) + 1;
+                // Run 379: within 10 ft (SportVU: the on-ball gap beyond 30 ft is 7.9 ft median).
+                bool ok = me.DistanceTo(man) <= 10 && me.DistanceTo(rim) < man.DistanceTo(rim) + 1;
                 if (ok) stopped++;
                 if (afterMake) { makeFrames++; if (ok) makeStopped++; }
             }
         }, home: t => t.Pace = 112, away: t => t.Pace = 112);
         _out.WriteLine($"{stopped} of {frames} get-back frames with the ball stopped; after a make {makeStopped} of {makeFrames}");
-        if (makeFrames > 50) Assert.True(makeStopped >= makeFrames * 0.6, $"after a make {makeStopped} of {makeFrames} (v0.290.0: 574 of 2,333)");
+        // Run 379 (#1677): after a make the defence picks the ball up at the real gap far out (7.9 ft beyond 30 ft), not tight.
+        if (makeFrames > 50) Assert.True(makeStopped >= makeFrames * 0.4, $"after a make {makeStopped} of {makeFrames} (v0.290.0: 574 of 2,333)");
         Assert.True(frames > 100, $"only {frames} frames");
         Assert.True(stopped >= frames * 0.6, $"{stopped} of {frames} (v0.290.0: 1,402 of 6,732)");
     }

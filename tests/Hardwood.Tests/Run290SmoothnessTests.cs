@@ -145,7 +145,8 @@ public class Run290SmoothnessTests
         Assert.True(s.SpikesPerMin <= 60, $"jolts {s.SpikesPerMin:0.0}/min");
         Assert.True(s.AccP99 <= 40, $"acceleration p99 {s.AccP99:0} ft/s²");
         Assert.True(s.ChangeStill <= 0.6, $"everyone still {s.ChangeStill:0.00} s at a change");
-        Assert.True(s.ChangeSpeed >= 8, $"mean speed around a change {s.ChangeSpeed:0.0} ft/s");
+        // Run 379 (#1677): most trips walk it up now (a side runs after about 1 in 4 rebounds at pace 100).
+        Assert.True(s.ChangeSpeed >= 6.5, $"mean speed around a change {s.ChangeSpeed:0.0} ft/s");
         Assert.True(s.ReversalsPerMin <= 1, $"double-backs {s.ReversalsPerMin:0.0}/min");
     }
 

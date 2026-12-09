@@ -11,21 +11,41 @@ namespace Hardwood.Core.Presentation;
 /// lets him run harder, up to 28 ft/s. If he still can't make it, he arrives late, as a real player would; the ball is
 /// drawn from where he actually is. No draw anywhere: the same keys always give the same paths, and nothing here can
 /// reach a result.
+/// Run 379 (#1677, `claude/movement-calibration-sportvu.md`): the speeds were set from real tracking data (SportVU 2015-16):
+/// 12 ft/s relocating in the half court, 15–18 for a cut or a closeout, 17 for a lane in transition, 10 walking it up and
+/// 15 pushing it, 22 at most; accelerate at 10 (16 for a play key), brake at 18; teammates 3 ft apart, a man and his
+/// opponent 1.75.
 /// </summary>
 public static class Motion
 {
     /// <summary>Sample step of the baked paths (s).</summary>
     public const double Step = 0.05;
-    /// <summary>A player's running speed off the ball (ft/s, about 15 mph).</summary>
-    public const double Run = 22;
-    /// <summary>The most a player runs for a key the play needs (ft/s, about 19 mph: an all-out sprint).</summary>
-    public const double HardRun = 28;
-    /// <summary>How fast a player picks up speed (ft/s²), and how fast for a key the play needs.</summary>
-    public const double Accel = 16, HardAccel = 26;
-    /// <summary>How hard he can stop (ft/s²): he starts slowing early enough to stand on his spot (about 0.8 s from a run).</summary>
-    public const double Brake = 28;
-    /// <summary>Two markers' centres stay at least this far apart (a marker is 1.05 ft across the radius, so 2.1 touch).</summary>
-    public const double Gap = 2.3;
+    /// <summary>Run 379 (#1677, SportVU 2015-16: half-court offence p90 10.9 ft/s): a player's pace relocating off the ball
+    /// in the half court (ft/s). Run 283 had 22 for everything; real players spend 90% of the half court under 11.</summary>
+    public const double Run = 12;
+    /// <summary>Run 379: a cut or a closeout, the keys the play needs (ft/s; real 15–18). Was 28.</summary>
+    public const double HardRun = 18;
+    /// <summary>Run 379: a lane in transition and the get-back (ft/s; real p90 15.2, p99 19.9).</summary>
+    public const double Lane = 17;
+    /// <summary>Run 379: the handler walking it up (real median 8.4 ft/s) and pushing it (about 15).</summary>
+    public const double WalkUp = 10, Push = 15;
+    /// <summary>Run 379: the fastest anyone is drawn (ft/s): a real player's top speed in a game is about 22 (24 the best
+    /// athletes; nobody in 250 player-games reached 28).</summary>
+    public const double Sprint = 22;
+    /// <summary>Run 379: a defender following his man in the guarding pass may run this fast (he keeps up with a push).</summary>
+    public const double FollowRun = 16;
+    /// <summary>How fast a player picks up speed (ft/s²), and how fast for a key the play needs (run 379: real p90 9.1,
+    /// p99 16.3; was 16 / 26).</summary>
+    public const double Accel = 10, HardAccel = 16;
+    /// <summary>How hard he can stop for a key the play needs (ft/s², real p99 16.7; was 28); off the ball he brakes at
+    /// 0.8 of it (about 14).</summary>
+    public const double Brake = 18;
+    /// <summary>Run 379 (real: teammates touch in 3.5% of frames, opponents in 29%): teammates' centres stay at least this
+    /// far apart (was 2.3 for everyone; a marker is 1.05 ft across the radius, so 2.1 touch) …</summary>
+    public const double Gap = 3.0;
+    /// <summary>… and a man and an opponent this far (a defender sits a body from his man: his disc is drawn behind).</summary>
+    public const double OppGap = 1.75;
+    private static double GapOf(int i, int j) => i < 5 == j < 5 ? Gap : OppGap;
     /// <summary>How long after the last key the paths run on, so everyone settles on his spot.</summary>
     public const double Settle = 2.0;
     /// <summary>A key whose next key follows within this long, and somewhere else, is run through, not stopped at.</summary>
@@ -39,14 +59,14 @@ public static class Motion
     public const double FollowGain = 5;
     /// <summary>Run 304 (note A): the braking a guarding defender closes on his moving target with (ft/s², inside the
     /// <see cref="Accel"/> he can change speed by, so he can always stop on it).</summary>
-    public const double FollowBrake = 12;
+    public const double FollowBrake = 8;   // run 379: inside the new Accel (10)
     /// <summary>Run 291 (B2): a closeout's chop: how fast he may still be going at a distance <paramref name="d"/> (ft) from
     /// his spot: about 14 ft/s as he enters the last 6 ft, falling to 5 on it; a braking curve before that.</summary>
     public static double ChopSpeed(double d) => d <= ChopDistance ? 5 + 1.5 * d : Math.Sqrt(14 * 14 + 2 * Brake * (d - ChopDistance));
     public const double ChopDistance = 6;
 
     /// <summary>A drive or a sprint to a spot with the ball coming (ft/s), for planning how long a move takes.</summary>
-    public const double Drive = 18;
+    public const double Drive = 15;   // run 379: a cut or drive at a real 15–18 ft/s (was 18 against a 28 cap)
 
     /// <summary>How long a move from <paramref name="a"/> to <paramref name="b"/> takes at a driving pace, from a standing
     /// start to a stop on the spot (the burst and the stop cost about 0.6 s between them).</summary>
@@ -65,7 +85,7 @@ public static class Motion
 
     public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
         IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null,
-        IReadOnlySet<(int Slot, int Key)>? carry = null)
+        IReadOnlySet<(int Slot, int Key)>? carry = null, IReadOnlyDictionary<(int Slot, int Key), double>? caps = null)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -107,6 +127,9 @@ public static class Motion
                 double d = Math.Sqrt(dx * dx + dy * dy);
                 bool isHard = hard.Contains((i, k));
                 double cap = isHard ? Math.Max(top[i], HardRun) : top[i];
+                // Run 379 (#1677): a key may carry its own pace (the walk-up, the push, a lane in transition), scaled by
+                // how tired he is like his half-court pace (top / Run), never past a sprint.
+                if (caps != null && caps.TryGetValue((i, k), out var kc)) cap = Math.Min(Sprint, kc * Math.Min(1, top[i] / Run));
                 double left = keys[k].T - t;
                 // He aims to be there a little early (a key the play needs: well early, then he waits on it).
                 double want = left > Step ? Math.Min(cap, isHard ? d / left * 1.5 + 3 : d / left * 1.2) : cap;
@@ -127,7 +150,7 @@ public static class Motion
                 }
                 // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
                 bool follows = follow != null && follow.Contains((i, k)) && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
-                if (follows) through = true;
+                if (follows) { through = true; cap = Math.Max(cap, FollowRun * Math.Min(1, top[i] / Run)); }
                 priority[i] = isHard ? 2 : follows ? 0 : 1;
                 // Run 291 (B2): a closeout's last 6 ft are a chop: he brakes into it and comes in on short steps.
                 if (chop != null && chop.Contains((i, k))) want = Math.Min(want, ChopSpeed(d));
@@ -166,9 +189,10 @@ public static class Motion
                 {
                     double dx = pos[j].X - pos[i].X, dy = pos[j].Y - pos[i].Y;
                     double d = Math.Sqrt(dx * dx + dy * dy);
-                    if (d >= Gap) continue;
+                    double gap = GapOf(i, j);
+                    if (d >= gap) continue;
                     if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
-                    double push = Math.Min((Gap - Math.Max(d, 1e-6)) * 0.5, Run * Step * 0.5);
+                    double push = Math.Min((gap - Math.Max(d, 1e-6)) * 0.5, Run * Step * 0.5);
                     double ux = dx / Math.Max(d, 1e-6), uy = dy / Math.Max(d, 1e-6);
                     // Run 304 (note A): with defenders now standing on their men, a man running for his spot was held off it
                     // by the man guarding him (a stall of a second): the one with less right of way gives way.
@@ -213,10 +237,11 @@ public static class Motion
                     {
                         double dx = paths[j][s].X - paths[i][s].X, dy = paths[j][s].Y - paths[i][s].Y;
                         double d = Math.Sqrt(dx * dx + dy * dy);
-                        if (d >= Gap) continue;
+                        double gap = GapOf(i, j);
+                        if (d >= gap) continue;
                         any = true;
                         if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
-                        double push = (Gap - Math.Max(d, 1e-6)) * 0.5;
+                        double push = (gap - Math.Max(d, 1e-6)) * 0.5;
                         double ux = dx / Math.Max(d, 1e-6) * push, uy = dy / Math.Max(d, 1e-6) * push;
                         corr[i][s] = new Spot(corr[i][s].X - ux, corr[i][s].Y - uy);
                         corr[j][s] = new Spot(corr[j][s].X + ux, corr[j][s].Y + uy);
