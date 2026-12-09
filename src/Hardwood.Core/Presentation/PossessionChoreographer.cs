@@ -1037,10 +1037,17 @@ public static class PossessionChoreographer
                     for (int x = chain.Count - 1; x > 0; x--) if (chain[x] == chain[x - 1]) chain.RemoveAt(x);
                     // Run 379 (#1678): even an isolation swings it first when the clock allows (real iso sides pass 2.3+
                     // times a trip): a pass to the nearest free teammate, by the trip's own number.
-                    if (span >= 6 && chain.Count < 2 && entry < 0)   // a post trip's first pass stays the entry
+                    // Review (run 379): only for a trip with no assist to keep (the engine's assister makes the last pass) and
+                    // no post entry; a man who already has the ball gets it back, so he still takes the shot (or loses it).
+                    bool bare = chain.Count == 0 && from == target || chain.Count == 1 && chain[0] == target && from != target;
+                    if (span >= 6 && bare && assister < 0 && entry < 0)
                     {
-                        var free = Enumerable.Range(offBase, 5).Where(q => q != from && (chain.Count == 0 || q != chain[0]) && q != target).ToList();
-                        if (free.Count > 0) chain.Insert(0, free.OrderBy(q => cur[q].DistanceTo(cur[from])).ThenBy(q => q).ElementAt(input.Index % Math.Min(2, free.Count)));
+                        var free = Enumerable.Range(offBase, 5).Where(q => q != from && q != target).ToList();
+                        if (free.Count > 0)
+                        {
+                            chain.Insert(0, free.OrderBy(q => cur[q].DistanceTo(cur[from])).ThenBy(q => q).ElementAt(input.Index % Math.Min(2, free.Count)));
+                            if (chain.Count == 1) chain.Add(target);
+                        }
                     }
                 }
                 // Run 379 (#1677, SportVU: a pass flies 0.48 s median at 29 ft/s).

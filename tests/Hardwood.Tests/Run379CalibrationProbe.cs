@@ -27,6 +27,7 @@ public static class CalibrationProbe
         public int SetTrips, Trips;
         public int AfterStop, RanAfterStop, AfterMake, RanAfterMake;
         public int Home, Away;
+        public int Assists, AssistsByAssister, BallJumps;
 
         public static double Q(List<double> v, double q) { if (v.Count == 0) return double.NaN; var s = v.OrderBy(x => x).ToList(); return s[(int)Math.Min(s.Count - 1, s.Count * q)]; }
         public double Share(string prefix) => SetTrips == 0 ? 0 : Actions.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal)).Sum(kv => kv.Value) / (double)SetTrips;
@@ -132,6 +133,21 @@ public static class CalibrationProbe
             }
             prev = f;
         }
+        // Review (run 379): the engine's shooter takes the shot and its assister throws the last pass to him.
+        var shotEvents = c.Input.Events.Where(e => e.Kind == PlayKind.Shot).ToList();   // a block draws a flight too
+        var flights = c.Ball.Where(b => b.Mode == BallMode.Shot && !b.FreeThrow).ToList();
+        for (int k = 0; k < Math.Min(shotEvents.Count, flights.Count); k++)
+        {
+            var e = shotEvents[k]; var b = flights[k];
+            Assert.Equal(Array.IndexOf(c.Players, e.Actor), b.Holder);
+            if (e.Made && e.Other != null)
+            {
+                var last = c.Ball.LastOrDefault(p => p.Mode == BallMode.Pass && p.T1 <= b.T0 + 0.01);
+                if (last != null && last.To == b.Holder) { st.Assists++; if (last.Holder == Array.IndexOf(c.Players, e.Other)) st.AssistsByAssister++; }
+            }
+            var held = c.Ball.LastOrDefault(p => p.Mode == BallMode.Held && p.T0 < b.T0 - 0.01);
+            if (held != null && held.Holder >= 0 && held.Holder != b.Holder && held.T1 >= b.T0 - 0.05) st.BallJumps++;
+        }
         foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Shot && !b.FreeThrow && b.Holder >= 0))
         {
             var f = c.Sample(b.T0);
@@ -172,6 +188,9 @@ public class Run379CalibrationProbeTests
         Assert.InRange(s.PaintAtJumper.Average(), 1.4, 2.6);
         Assert.InRange(s.SideOn / (double)s.SideFrames, 0.7, 0.92);
         Assert.True(s.PassesPerTrip.Average() >= 2, $"passes a trip {s.PassesPerTrip.Average():0.00}");
+        // Review (run 379): the assist is the last pass, and the ball is never in another man's hands at the release.
+        Assert.True(s.Assists > 20 && s.AssistsByAssister == s.Assists, $"{s.AssistsByAssister} of {s.Assists} last passes by the engine's assister");
+        Assert.Equal(0, s.BallJumps);
     }
 
     /// <summary>#1678: every system is a leaning on the league mix, and every system passes at least twice a trip.</summary>
