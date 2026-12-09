@@ -182,6 +182,25 @@
     <Setter Property="Background" Value="{DynamicResource HwAccentBrush}"/>
     <Setter Property="Foreground" Value="#111"/>
   </Style>
+  <!-- Runs 377 and 378: a tactics choice (Views/ChoiceButton.axaml), on the page and in the live game. -->
+  <Style Selector="Button.choice">
+    <Setter Property="Background" Value="{StaticResource HwPanelAltBrush}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource HwBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="6,5"/>
+    <Setter Property="Margin" Value="0,0,6,6"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.choice:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A3140"/></Style>
+  <Style Selector="Button.choice.on"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/><Setter Property="Background" Value="#2A3140"/></Style>
+  <Style Selector="Button.choice.on:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/></Style>
+  <Style Selector="Button.choice:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{StaticResource HwPanelAltBrush}"/><Setter Property="Foreground" Value="{StaticResource HwMutedBrush}"/></Style>
+  <Style Selector="Button.choice.on:disabled /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/><Setter Property="Foreground" Value="{StaticResource HwTextBrush}"/></Style>
   <!-- Run 65: a transfer-market player card is a button; picked, its border takes the accent. -->
   <Style Selector="Button.marketCard">
     <Setter Property="Background" Value="{StaticResource HwPanelBrush}"/>

@@ -23,7 +23,7 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
 - **Recruiting** opens on day one with a three-step guide: scout, offer, visit. Each recruit's card says what he cares
   about and, once he's leaning elsewhere, why he says no ("Says no: Kentucky leads by 1"). Signing day is in spring.
 - **The first game** comes about three weeks in. With **Watch games** ticked, game day opens on the HSN studio show (or
-  tick **Skip the show**), then the full-screen live court with play-by-play, timeouts and shouts. The halftime desk and
+  tick **Skip the show**), then the full-screen live court with play-by-play, timeouts and live tactics. The halftime desk and
   the postgame show follow. **Sim the game** jumps to the result.
 - **Continue** plays one day; **Sim week** and **Next game** go further. A whole season to March takes under a minute
   headless.

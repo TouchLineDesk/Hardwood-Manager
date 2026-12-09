@@ -375,7 +375,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>The open tab's numbers (the others wait until they're opened).</summary>
     private void UpdatePanel()
     {
+        SettleMatchups();
         if (IsSubs) UpdateSubs();
         else if (IsPlays) UpdatePlays();
+        else if (IsCalls) BuildPlan();
     }
 }

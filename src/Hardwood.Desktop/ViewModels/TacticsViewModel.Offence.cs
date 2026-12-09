@@ -121,7 +121,7 @@ public sealed partial class TacticsViewModel
 
     /// <summary>The play rows: the mock-up's plays, each on the engine lever that plays it (#1569). Fast breaks aren't a
     /// play the engine leans (its transitions come from steals and rebounds), so they live under Pace's lines instead.</summary>
-    private static readonly (string Name, PossessionLever? Lever, string Tip)[] PlayMap =
+    internal static readonly (string Name, PossessionLever? Lever, string Tip)[] PlayMap =
     {
         ("Pick & roll", null, "Ball screens: more shots for your handlers and rolling bigs, and more at the rim."),
         ("Isolation", PossessionLever.PullUp, "One-on-one: jumpers off the dribble for your shot creators."),

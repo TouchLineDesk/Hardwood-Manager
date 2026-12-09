@@ -21,12 +21,12 @@
     <Style Selector="Button.lv.gold:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#DDB65C"/><Setter Property="Foreground" Value="#14110A"/></Style>
     <Style Selector="Button.lv:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#2C3340"/><Setter Property="Foreground" Value="#9AA3B2"/></Style>
     <Style Selector="Button.sp"><Setter Property="Width" Value="36"/><Setter Property="Padding" Value="0"/><Setter Property="CornerRadius" Value="4"/><Setter Property="FontWeight" Value="Bold"/></Style>
-    <Style Selector="Button.shout"><Setter Property="CornerRadius" Value="15"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="0,0,6,6"/></Style>
-    <Style Selector="Button.shout.on"><Setter Property="Background" Value="#2A2414"/><Setter Property="Foreground" Value="#F0C56A"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.ptab"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="0,0,0,3"/><Setter Property="CornerRadius" Value="0"/><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Height" Value="40"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
     <Style Selector="Button.ptab.on"><Setter Property="BorderBrush" Value="#C9A24A"/><Setter Property="Foreground" Value="#E8EBF0"/></Style>
   </UserControl.Styles>
   <UserControl.Resources>
+    <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Views/ChoiceButton.axaml"/></ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="FiveRow" x:DataType="vm:LiveFloorRow">
       <Grid ColumnDefinitions="*,84,40,26" Margin="0,3">
         <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center"/>
@@ -42,9 +42,20 @@
         <TextBlock Text="{Binding Line}" Foreground="#C8CDD6" FontSize="12.5"/>
       </StackPanel>
     </DataTemplate>
-    <DataTemplate x:Key="ShoutChip" x:DataType="vm:ShoutRow">
-      <Button Classes="lv shout" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}"/>
+    <DataTemplate x:Key="LiveChoiceRow" x:DataType="vm:ChoiceRow">
+      <StackPanel Name="ChoiceLine" Margin="0,0,0,8" Spacing="4">
+        <WrapPanel>
+          <TextBlock Text="{Binding Ask}" IsVisible="{Binding IsText}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,6,0"/>
+          <c:PlayerLink Player="{Binding Player}" IsVisible="{Binding IsPlayer}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,6,0"/>
+          <TextBlock Text="{Binding Sub}" IsVisible="{Binding HasSub}" Foreground="#9AA3B2" FontSize="11" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <ItemsControl ItemsSource="{Binding Choices}" ItemTemplate="{StaticResource ChoiceButton}" Margin="0,0,-4,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="86" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <TextBlock Text="{Binding Line}" IsVisible="{Binding HasLine}" Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
+      </StackPanel>
     </DataTemplate>
+    </ResourceDictionary>
   </UserControl.Resources>
   <!-- Run 355 (queue item 8): the live game as drawn in Danny's match-night mock-up ("Live court" artboard, approved Dec 5):
        the score bug and the controls on top, the court filling the left over the momentum strip, and ONE panel on the right
@@ -282,7 +293,7 @@
         <DockPanel>
           <Border DockPanel.Dock="Top" BorderBrush="#222834" BorderThickness="0,0,0,1">
             <UniformGrid x:Name="PanelTabs" Rows="1">
-              <Button x:Name="CallsTab" Classes="ptab" Classes.on="{Binding IsCalls}" Content="Calls" Command="{Binding OpenCommand}" CommandParameter="calls" ToolTip.Tip="Timeouts, shouts and your plan (T)"/>
+              <Button x:Name="CallsTab" Classes="ptab" Classes.on="{Binding IsCalls}" Content="Tactics" Command="{Binding OpenCommand}" CommandParameter="calls" ToolTip.Tip="Timeouts and your plan (T)"/>
               <Button x:Name="SubsTab" Classes="ptab" Classes.on="{Binding IsSubs}" Content="Subs" Command="{Binding OpenCommand}" CommandParameter="subs" ToolTip.Tip="Who's out there, how tired, and the bench (S)"/>
               <Button x:Name="StatsTab" Classes="ptab" Classes.on="{Binding IsStats}" Content="Stats" Command="{Binding OpenCommand}" CommandParameter="stats" ToolTip.Tip="The two sides compared, the box score, shots and game flow (A)"/>
               <Button x:Name="PlaysTab" Classes="ptab" Classes.on="{Binding IsPlays}" Content="Plays" Command="{Binding OpenCommand}" CommandParameter="plays" ToolTip.Tip="Play by play (P)"/>
@@ -313,97 +324,23 @@
                 <Border x:Name="SubChipBorder" Background="#3A2A12" BorderBrush="#F0A33A" BorderThickness="1" CornerRadius="4" Padding="8,3" IsVisible="{Binding HasSubChip}">
                   <TextBlock x:Name="SubChipText" Text="{Binding SubChip}" FontSize="11.5" Foreground="#F6E3B0" TextWrapping="Wrap"/>
                 </Border>
-                <!-- M5 (run 152): the late-game preset is playing, so the shouts move the base plan for later (run 150's review). -->
+                <!-- M5 (run 152): the late-game preset is playing, so changes move the base plan for later (run 150's review). -->
                 <Border x:Name="ClutchChipBorder" Background="#2A2440" BorderBrush="#A58CF0" BorderThickness="1" CornerRadius="4" Padding="8,3" IsVisible="{Binding HasClutchChip}">
                   <TextBlock x:Name="ClutchChipText" Text="{Binding ClutchChip}" FontSize="11.5" Foreground="#E2D9FF" TextWrapping="Wrap"/>
                 </Border>
-                <StackPanel x:Name="ShoutGroups" Spacing="4" IsEnabled="{Binding !Complete}">
-                  <TextBlock Text="OFFENCE" Classes="cap"/>
-                  <ItemsControl x:Name="OffenceShouts" ItemsSource="{Binding OffenceShoutRows}" ItemTemplate="{StaticResource ShoutChip}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  </ItemsControl>
-                  <TextBlock Text="DEFENCE" Classes="cap"/>
-                  <ItemsControl x:Name="DefenceShouts" ItemsSource="{Binding DefenceShoutRows}" ItemTemplate="{StaticResource ShoutChip}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  </ItemsControl>
+                <!-- Run 378 (Danny: match the Tactics page): the page's steps and its one control; the question sits over its buttons here. -->
+                <UniformGrid x:Name="PlanSteps" Rows="1" Margin="0,2,-4,0">
+                  <Button Classes="choice" Classes.on="{Binding PlanOffence}" Content="Offence" Command="{Binding GoPlanCommand}" CommandParameter="Offence" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
+                  <Button Classes="choice" Classes.on="{Binding PlanDefence}" Content="Defence" Command="{Binding GoPlanCommand}" CommandParameter="Defence" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
+                  <Button Classes="choice" Classes.on="{Binding PlanMatchups}" Content="Matchups" Command="{Binding GoPlanCommand}" CommandParameter="Matchups" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
+                  <Button Classes="choice" Classes.on="{Binding PlanRoles}" Content="Roles" Command="{Binding GoPlanCommand}" CommandParameter="Roles" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
+                </UniformGrid>
+                <TextBlock Text="Changes are for this game only." Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
+                <ItemsControl x:Name="LivePlanRows" ItemsSource="{Binding LiveRows}" ItemTemplate="{StaticResource LiveChoiceRow}"/>
+                <StackPanel IsVisible="{Binding PlanOffence}" Spacing="8">
+                  <Button x:Name="LiveFineButton" Classes="lv" Content="{Binding PlanFineText}" Command="{Binding TogglePlanFineCommand}" HorizontalAlignment="Stretch"/>
+                  <ItemsControl x:Name="LiveFineRows" ItemsSource="{Binding LiveFineRows}" ItemTemplate="{StaticResource LiveChoiceRow}" IsVisible="{Binding ShowPlanFine}"/>
                 </StackPanel>
-                <Border x:Name="ShoutCard" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="10,8">
-                  <StackPanel Spacing="3">
-                    <TextBlock Text="{Binding ShoutHead}" FontWeight="ExtraBold"/>
-                    <ItemsControl x:Name="ShoutLineRows" ItemsSource="{Binding ShoutLines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ProCon">
-                          <Grid ColumnDefinitions="16,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                            <TextBlock Text="{Binding Sign}" Foreground="{Binding Brush}" FontWeight="ExtraBold" FontSize="12"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap"/>
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock x:Name="ActiveShoutsText" Text="{Binding ActiveShoutsLine}" IsVisible="{Binding HasActiveShouts}" FontSize="11.5" FontWeight="SemiBold" Foreground="#F0C56A" TextWrapping="Wrap" Margin="0,3,0,0" ToolTip.Tip="{Binding ActiveShoutsTip}"/>
-                  </StackPanel>
-                </Border>
-                <TextBlock Text="YOUR PLAN" Classes="cap" Margin="0,4,0,0"/>
-                <!-- Run 309 (T5): the Tactics rail's OFFENCE and DEFENCE boxes, live; each "› Change" opens that box's controls. -->
-          <Border x:Name="LiveOffenceBox" Classes="panel" Padding="0">
-            <StackPanel>
-              <Border Background="{Binding RailHeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
-                <TextBlock Text="OFFENCE" Foreground="{Binding RailHeaderInk}" FontWeight="Bold" FontSize="12"/>
-              </Border>
-              <StackPanel Spacing="4" Margin="12,6,12,8">
-                <TextBlock x:Name="LiveOffenceName" Text="{Binding LiveOffenceName}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                <ItemsControl x:Name="LiveOffenceWords" ItemsSource="{Binding LiveOffenceWords}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TacticWord">
-                      <Grid ColumnDefinitions="64,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                        <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button x:Name="LiveChangeOffence" Classes="link" Content="› Change" Command="{Binding EditLiveOffenceCommand}" HorizontalAlignment="Left"/>
-                <StackPanel x:Name="LiveOffenceEditor" Spacing="4" IsVisible="{Binding LiveOffenceOpen}">
-                  <ComboBox ItemsSource="{Binding SystemChoices}" SelectedItem="{Binding OffenseChoice}" HorizontalAlignment="Stretch" ToolTip.Tip="The offensive system">
-                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pace" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="-11" Maximum="11" Value="{Binding PaceOffset}"/></Grid>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="3PT" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding ThreeEmphasis}"/></Grid>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Glass" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding CrashGlass}"/></Grid>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Stars" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding StarUsage}"/></Grid>
-                </StackPanel>
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <Border x:Name="LiveDefenceBox" Classes="panel" Padding="0">
-            <StackPanel>
-              <Border Background="{Binding RailHeaderBrush}" CornerRadius="6,6,0,0" Padding="12,4">
-                <TextBlock Text="DEFENCE" Foreground="{Binding RailHeaderInk}" FontWeight="Bold" FontSize="12"/>
-              </Border>
-              <StackPanel Spacing="4" Margin="12,6,12,8">
-                <TextBlock x:Name="LiveDefenceName" Text="{Binding LiveDefenceName}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                <ItemsControl x:Name="LiveDefenceWords" ItemsSource="{Binding LiveDefenceWords}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TacticWord">
-                      <Grid ColumnDefinitions="64,*" Margin="0,1" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                        <TextBlock Text="{Binding Label}" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button x:Name="LiveChangeDefence" Classes="link" Content="› Change" Command="{Binding EditLiveDefenceCommand}" HorizontalAlignment="Left"/>
-                <StackPanel x:Name="LiveDefenceEditor" Spacing="4" IsVisible="{Binding LiveDefenceOpen}">
-                  <ComboBox ItemsSource="{Binding SchemeChoices}" SelectedItem="{Binding DefenseChoice}" HorizontalAlignment="Stretch" ToolTip.Tip="The defensive scheme">
-                    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SystemOption"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <Grid ColumnDefinitions="64,*"><TextBlock Text="Pressure" Classes="muted" FontSize="11.5" VerticalAlignment="Center"/><Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Aggression}"/></Grid>
-                  <CheckBox Content="Double their best scorer" IsChecked="{Binding DoubleStar}"/>
-                  <CheckBox Content="Press full court" IsChecked="{Binding FullCourtPress}" IsVisible="{Binding IsCollegeGame}"/>
-                </StackPanel>
-              </StackPanel>
-            </StackPanel>
-          </Border>
               </StackPanel>
             </ScrollViewer>
 

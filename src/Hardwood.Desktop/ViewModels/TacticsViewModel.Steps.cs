@@ -44,10 +44,6 @@ public sealed partial class TacticsViewModel
     /// <summary>The steps (<see cref="SelectedTab"/>).</summary>
     public const int OffenceTab = 0, DefenceTab = 1, MatchupsTab = 2, RolesTab = 3, GameDayTab = 4;
     private static readonly string[] StepNames = { "Offence", "Defence", "Matchups", "Roles", "Game day" };
-    /// <summary>The low and high ends of the three-way choices on the engine's 0–100 scales: just past where
-    /// <see cref="RailWords"/> changes its word, so this page and the live game name a setting the same way.</summary>
-    private const int Low = 30, Mid = 50, High = 70;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StepTitle), nameof(StepHint), nameof(NextText), nameof(HasNext), nameof(HasBack), nameof(OnOffence), nameof(OnGameDay), nameof(ShowCourt), nameof(ShowFine), nameof(StepAction), nameof(HasStepAction), nameof(CanStepAction), nameof(StepActionReason))]
     private int _selectedTab;
@@ -201,42 +197,23 @@ public sealed partial class TacticsViewModel
     private Choice Pick(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null, bool yours = false) =>
         new(label, on, pick, tip, stars, sub, color, yours ? Working : CanPickPlan, LockedReason);
 
-    /// <summary>A low / middle / high choice on one of the engine's 0–100 settings, in the live game's words.</summary>
-    private ChoiceRow Three(string ask, double value, Func<double, string> word, Action<double> set, string low, string mid, string high, string tip, bool yours = false)
+    private Choice Mine(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => Pick(label, on, pick, tip, stars, sub, color, yours: true);
+    private Choice His(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => Pick(label, on, pick, tip, stars, sub, color);
+    private string? Against => NextGame?.Opponent.Abbreviation;
+
+    private IReadOnlyList<ChoiceRow> OffenceRows() => new[]
     {
-        string now = word(value);
-        return new ChoiceRow(ask, new[] { Low, Mid, High }.Select(v => Pick(word(v), word(v) == now, () => set(v), tip, yours: yours)).ToList(),
-            now == word(Low) ? low : now == word(High) ? high : mid);
-    }
-
-    /// <summary>The chosen system or scheme in one line: what it is, and how it does against what they'll probably run.</summary>
-    private string PlanLine(string describe, double matchup) =>
-        FirstSentence(describe).TrimEnd('.') + (NextGame is { } g && Math.Abs(matchup) >= MatchupRead.Notable ? $". {(matchup > 0 ? "Good" : "Bad")} against {g.Opponent.Abbreviation}." : ".");
-
-    private IReadOnlyList<ChoiceRow> OffenceRows()
-    {
-        double normal = PaceNormal;
-        int pi = Paces.Index(Tac.Pace, normal);
-        // Slow, Normal, Fast; a pace set further out (the live game, an older save) shows as itself until you change it.
-        var paces = Enumerable.Range(0, Paces.Steps.Length).Where(i => i is >= 1 and <= 3 || i == pi)
-            .Select(i => Pick(Paces.Steps[i].Label, i == pi, () => PickPace(normal + Paces.Steps[i].Offset), PaceTip)).ToList();
-        return new[]
-        {
-            new ChoiceRow("What do you run?", Systems.Select(o => Pick(o.Name, o.System == ShownSystem, () => PickSystem(o), CardTip(o), o.Fit * 5)).ToList(),
-                PlanLine(ShownSystemDescription, Systems.First(o => o.System == ShownSystem).Matchup)),
-            new ChoiceRow("How fast?", paces, pi < 2 ? "Fewer possessions: helps the weaker team." : pi > 2 ? "More possessions: helps the better team." : "Your league's usual tempo."),
-            Three("How many threes?", ThreeEmphasis, RailWords.Threes, v => ThreeEmphasis = v, "Fewer threes, more shots inside.", "The usual mix for your system.", "More threes, fewer shots inside.", ThreeTip, yours: true),
-            Three("Who shoots?", StarUsage, RailWords.Stars, v => StarUsage = v, "Shots are spread around.", "Better scorers shoot a bit more.", "Your best scorers take more shots.", StarsTip, yours: true),
-            Three("After you miss?", CrashGlass, RailWords.Glass, v => CrashGlass = v, "Fewer offensive rebounds.", "A normal share of offensive rebounds.", "More offensive rebounds.", GlassTip, yours: true),
-        };
-    }
-
-    private static string CardTip(SystemOption o) => o.Description + (o.HasReasons ? "\n" + string.Join("\n", o.Reasons) : "");
+        PlanRows.System(His, Systems, ShownSystem, PickSystem, Against),
+        PlanRows.Pace(His, Tac.Pace, PaceNormal, PickPace, PaceTip),
+        PlanRows.Threes(Mine, ThreeEmphasis, v => ThreeEmphasis = v),
+        PlanRows.Stars(Mine, StarUsage, v => StarUsage = v),
+        PlanRows.Glass(Mine, CrashGlass, v => CrashGlass = v),
+    };
 
     private IReadOnlyList<ChoiceRow> PlayChoices()
     {
-        ChoiceRow Row(string ask, string sub, int step, string tip, Action<int> set) => new(ask, new[] { (-2, "Less"), (0, "Normal"), (2, "More") }
-            .Select(x => Pick(x.Item2, Math.Sign(step) == Math.Sign(x.Item1), () => { SetIfEmployed(() => set(x.Item1)); UpdateFitSummary(); }, tip)).ToList(), Sub: sub);
+        ChoiceRow Row(string ask, string sub, int step, string tip, Action<int> set) =>
+            PlanRows.Play(His, ask, sub, step, tip, v => { SetIfEmployed(() => set(v)); UpdateFitSummary(); });
         var rows = PlayMap.Select(m =>
         {
             string chip = Plays.FirstOrDefault(p => p.Name == m.Name)?.Chip ?? "";
@@ -252,26 +229,14 @@ public sealed partial class TacticsViewModel
 
     private IReadOnlyList<ChoiceRow> DefenceRows()
     {
-        var star = Fives()?.Star;
-        bool dbl = ShownDouble;
         var rows = new List<ChoiceRow>
         {
-            new("How do you defend?", Schemes.Select(o => Pick(o.Name, o.Scheme == ShownScheme, () => PickSystem(o), CardTip(o), o.Fit * 5)).ToList(),
-                PlanLine(ShownSchemeDescription, Schemes.FirstOrDefault(o => o.Scheme == ShownScheme)?.Matchup ?? 0)),
-            Three("How aggressive?", Tac.DefensiveAggression, RailWords.Pressure, v => Aggression = v,
-                "You force fewer turnovers.", "A normal number of turnovers forced.", "You force more turnovers.", PressureTip),
-            new("Double their star?", new[]
-            {
-                Pick("No", !dbl, () => DoubleStar = false, "One man guards him."),
-                Pick("Yes", dbl, () => DoubleStar = true, "He shoots less and worse; his teammates get open looks."),
-            }, dbl ? $"{star?.LastName ?? "Their star"} shoots less. Others get open looks." : "One man guards him.", Sub: star?.Name ?? ""),
+            PlanRows.Scheme(His, Schemes, ShownScheme, PickSystem, Against),
+            PlanRows.Pressure(His, Tac.DefensiveAggression, v => Aggression = v, College),
+            PlanRows.Double(His, ShownDouble, v => DoubleStar = v, Fives()?.Star),
         };
         // The press is yours while your assistant plans; only a staff you've delegated tactics to call it themselves.
-        bool press = Tac.Auto ? CoachAi.Presses(CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today), true) : FullCourtPress;
-        if (IsCollege) rows.Add(new("Full-court press?", new[]
-        {
-            Pick("No", !press, () => FullCourtPress = false, PressFitText, yours: !Tac.Auto), Pick("Yes", press, () => FullCourtPress = true, PressFitText, yours: !Tac.Auto),
-        }, press ? "More turnovers, but easy layups and tired legs." : "You pick them up at half court."));
+        if (IsCollege) rows.Add(PlanRows.Press(Tac.Auto ? His : Mine, Tac.Auto ? CoachAi.Presses(CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today), true) : FullCourtPress, v => FullCourtPress = v, PressFitText));
         return rows;
     }
 
@@ -279,17 +244,7 @@ public sealed partial class TacticsViewModel
     {
         var rows = new List<ChoiceRow>();
         if (Fives() is { } f)
-            foreach (var p in Pairs)
-            {
-                var th = Threat(p.Them);
-                rows.Add(new ChoiceRow(p.Them.Name, f.Ours.Select(d =>
-                {
-                    int g = Grade(d, p.Them);
-                    var (word, color) = g >= 2 ? ("Edge", Controls.StatChip.Good) : g >= -1 ? ("Even", Controls.StatChip.Muted) : ("Mismatch", Controls.StatChip.Bad);
-                    return Pick(Lineups.Label(d, Me.Roster), d.Id == p.You.Id, () => SwapDefenders(p.You.Id, d.Id),
-                        $"{d.Name}: {(th.Interior ? "interior" : "perimeter")} defence {DefenceAgainst(d, th.Interior)} against {th.Word.ToLowerInvariant()} {th.Value}, and how good each man is overall.", sub: word, color: color);
-                }).ToList(), Sub: $"{p.Them.PrimaryPosition}{(p.Stopper ? " · best scorer" : "")}", Player: p.Them));
-            }
+            foreach (var p in Pairs) rows.Add(PlanRows.Guard(His, p.Them, p.Stopper, f.Ours, p.You, d => SwapDefenders(p.You.Id, d.Id), Me.Roster));
         // An assignment set on the old page still plays, so it shows until it's cleared.
         foreach (var a in AssignmentRows.Where(a => Tac.AssignmentOf(a.Player.Id) != DefAssignment.HeadCoach))
         {
@@ -309,16 +264,10 @@ public sealed partial class TacticsViewModel
     {
         var play = CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today).Select(p => p.Id).ToHashSet();
         var shown = StarterRows.Concat(RoleRows.Where(r => !StarterRows.Contains(r) && (play.Contains(r.Player.Id) || r.Minutes > 0 || Tac.Roles.ContainsKey(r.Player.Id))));
-        return shown.Where(r => r.Selected != null).Select(r =>
-        {
-            bool all = _allRoles.Contains(r.Player.Id);
-            var best = Roles.Best(r.Player);
-            var top = r.Choices.OrderByDescending(c => c.Role == best).Take(3).ToList();
-            if (!top.Contains(r.Selected!)) top[^1] = r.Selected!;
-            var picks = (all ? r.Choices : top).Select(c => new Choice(c.Name, c == r.Selected, () => r.Selected = c, Roles.Info(c.Role).Summary, c.Stars, Enabled: Yours, Locked: LockedReason)).ToList();
-            picks.Add(new Choice(all ? "Fewer" : "More…", false, () => { if (!_allRoles.Add(r.Player.Id)) _allRoles.Remove(r.Player.Id); BuildSteps(); }, all ? "Show his three likeliest roles" : "Show every role"));
-            return new ChoiceRow(r.Name, picks, Sub: r.Pos + (StarterRows.Contains(r) ? " · starter" : "") + (r.Minutes > 0 ? $" · {r.MinutesText} min" : ""), Player: r.Player);
-        }).ToList();
+        Choice Role(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => new(label, on, pick, tip, stars, sub, color, Yours, LockedReason);
+        return shown.Where(r => r.Selected != null).Select(r => PlanRows.Role(Role, r.Player, r.Choices, r.Selected!, _allRoles.Contains(r.Player.Id), c => r.Selected = c,
+            () => { if (!_allRoles.Add(r.Player.Id)) _allRoles.Remove(r.Player.Id); BuildSteps(); },
+            r.Pos + (StarterRows.Contains(r) ? " · starter" : "") + (r.Minutes > 0 ? $" · {r.MinutesText} min" : ""))).ToList();
     }
 
     private IReadOnlyList<ChoiceRow> GameDayRows()
