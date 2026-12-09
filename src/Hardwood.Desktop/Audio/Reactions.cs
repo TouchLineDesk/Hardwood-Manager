@@ -444,7 +444,13 @@ public static class Reactions
     private static void Dribbles(Choreography c, List<SoundCue> cues)
     {
         int bounces = 0;
-        foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow && b.T1 - b.T0 >= MinDribbleHold))
+        // Run 380: one man's hold drawn as two segments back to back (the play moved on while he kept it) is one hold:
+        // two 0.5 s halves made no bounce, and a quick inbound after a make left the court silent for 4 s.
+        var holds = new List<(int Holder, double T0, double T1)>();
+        foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder >= 0 && !b.FreeThrow))
+            if (holds.Count > 0 && holds[^1].Holder == b.Holder && Math.Abs(holds[^1].T1 - b.T0) < 0.05) holds[^1] = (b.Holder, holds[^1].T0, b.T1);
+            else holds.Add((b.Holder, b.T0, b.T1));
+        foreach (var b in holds.Where(h => h.T1 - h.T0 >= MinDribbleHold))
             for (double t = b.T0 + 0.3; t < b.T1 - 0.1; bounces++)
             {
                 var at = c.PositionOf(b.Holder, t);

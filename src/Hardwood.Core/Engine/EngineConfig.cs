@@ -138,6 +138,13 @@ public sealed class EngineConfig
     // --- Clock and fatigue
     public double SecondsPerPossessionSd { get; set; } = 5.0;
     public double TransitionSeconds { get; set; } = 7.0;
+    /// <summary>D83 A (run 380, Danny's chat Dec 9): a half-court trip after a defensive rebound (one the side doesn't run
+    /// out) takes this share of the pace's mean trip. Real SportVU 2015-16: the first shot comes 9.5 s after a defensive
+    /// rebound (27% inside 7 s) against 14.2 s after a make; the engine had 13.3 s (15%) for both kinds of trip.</summary>
+    public double ReboundTripShare { get; set; } = 0.72;
+    /// <summary>D83 A: every other half-court trip (after a make, a dead ball or a team rebound) is stretched by this much so
+    /// the game keeps its possessions: what the rebound trips save is spent in the half court, pace for pace.</summary>
+    public double HalfCourtTripStretch { get; set; } = 1.135;
     public double EnergyDrainPerPossession { get; set; } = 0.0045;
     public double EnergyRecoverPerPossession { get; set; } = 0.0055;
     public double SubOutEnergy { get; set; } = 0.70;
