@@ -110,4 +110,18 @@ public sealed class Run380ReboundPaceTests
         _out.WriteLine(t.ToString());
         Assert.InRange(Timing.Median(t.AfterRebound) / Timing.Median(t.AfterMake), 0.45, 0.70);
     }
+
+    /// <summary>Review (run 380): the stretch is fitted on NBA games, so FIBA's 40 minutes and college's 30-second clock
+    /// must keep their possessions too.</summary>
+    [Theory]
+    [InlineData("fiba")]
+    [InlineData("college")]
+    public void Other_rules_keep_their_pace(string which)
+    {
+        var rules = which == "fiba" ? Rules.Fiba : Rules.College;
+        var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0, HalfCourtTripStretch = 1.0 });
+        var after = Measure(300, rules);
+        _out.WriteLine($"{which} before: {before}\n{which} after:  {after}");
+        Assert.InRange(after.PossessionsPerGame / before.PossessionsPerGame, 0.985, 1.015);
+    }
 }

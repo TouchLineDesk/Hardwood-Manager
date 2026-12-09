@@ -728,6 +728,7 @@ public sealed class GameSimulator
         {
             side.TimeoutsLeft--; side.Box.Timeouts = side.TimeoutsLeft; side.Box.TimeoutsUsed++;
             side.RunAgainst = 0; side.AfterTimeout = true;
+            _afterRebound = false;   // run 380 review: after a timeout the defence is set, so no quick trip off the rebound
             Rest(_to.Seconds);
             // K38: a bench's timeout under a media mark is that mark's media timeout.
             if (_to.HasMediaTimeouts && _period <= _rules.Periods)
