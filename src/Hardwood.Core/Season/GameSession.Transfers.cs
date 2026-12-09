@@ -245,7 +245,13 @@ public sealed partial class GameSession
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance);
+        // H309 (run 381): a counter above what the owner will fund for fees can't be met, so the answer says so instead of
+        // reading as an invitation to raise (the owner then refused the raise).
+        bool overBudget = reply.Answer == BidAnswer.Countered && reply.Fee > TransferBudgetLeft(p);
+        if (overBudget)
+            reply = reply with { Text = reply.Text + $" That's more than the {M2(TransferBudgetLeft(p))} you have for fees, so the owner won't fund it." };
         RecordBid(p, seller, fee, reply);
+        if (overBudget) MyBids[0].Reaction = "More than you can fund";   // review: not "Close" for a counter you can't meet
         if (reply.Answer == BidAnswer.Accepted)
         {
             AgreedFees[p.Id] = fee;

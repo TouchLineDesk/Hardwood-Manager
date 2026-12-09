@@ -333,8 +333,11 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public string TimeoutsLine => $"{_live.TimeoutsLeft(false)} · TOL · {_live.TimeoutsLeft(true)}";
     /// <summary>"BONUS" (a one-and-one in college) or "DBL BONUS" beside the side that shoots free throws on a common foul.</summary>
     public static string BonusLabel(int shots, bool oneAndOne) => shots == 0 ? "" : oneAndOne && shots == 1 ? "BONUS" : oneAndOne ? "DBL BONUS" : "BONUS";
-    public string AwayBonus => _live.Complete ? "" : BonusLabel(_live.BonusFor(homeShoots: false), _live.OneAndOne);
-    public string HomeBonus => _live.Complete ? "" : BonusLabel(_live.BonusFor(homeShoots: true), _live.OneAndOne);
+    public string AwayBonus => NoBonusNow ? "" : BonusLabel(_live.BonusFor(homeShoots: false), _live.OneAndOne);
+    public string HomeBonus => NoBonusNow ? "" : BonusLabel(_live.BonusFor(homeShoots: true), _live.OneAndOne);
+    /// <summary>H471 (run 381): at a break inside regulation (a quarter's or the half's horn) the next period starts with no
+    /// team fouls, so nobody is in the bonus: "BOTH IN THE BONUS" at halftime read last period's fouls.</summary>
+    private bool NoBonusNow => _live.Complete || (_live.Clock <= 0 && _live.Period < _live.Result.Periods);
     public bool AwayInBonus => AwayBonus.Length > 0;
     public bool HomeInBonus => HomeBonus.Length > 0;
     // B2b (run 141): the jumbotron (the team comparison, live), the two "On the floor" panels with energy bars, the

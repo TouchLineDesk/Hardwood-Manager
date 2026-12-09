@@ -247,7 +247,8 @@ public sealed partial class HomeViewModel : PageViewModel
         Coaching = s.Employed;
         OutOfWork = !s.Employed;
         CardTitle = "NEXT GAME"; CardIcon = "CalendarDays";
-        Madness = !s.InCollege && s.World.College is { } college ? college.Watch(s.Today) : null;
+        // H292 (run 381): March Madness is draft news for American pro clubs (the NBA and its pyramid); a club abroad's Home skips it.
+        Madness = !s.InCollege && s.MyLevel >= 1 && s.World.College is { } college ? college.Watch(s.Today) : null;
         Glow = ThemeService.Accent;
         var conf = s.MyTable;
         int seed = s.MyRank;
@@ -378,7 +379,9 @@ public sealed partial class HomeViewModel : PageViewModel
                 Badge = m.Category.ToUpperInvariant(), BadgeBrush = HomeRow.CategoryBrush(m.Category),
             });
 
-        OnThisDay = s.League.Records.OnThisDay(s.Today).Take(3)
+        // H264 (run 381): the record book is the NBA's, so a college program's or a club abroad's Home doesn't open on NBA
+        // milestones; the American pro tiers keep them (the review: the same rule as March Madness below).
+        OnThisDay = s.InCollege || s.MyLevel < 1 ? new List<string>() : s.League.Records.OnThisDay(s.Today).Take(3)
             .Select(m => $"{(m.YearsAgo <= 0 ? "Last year" : m.YearsAgo == 1 ? "1 year ago" : $"{m.YearsAgo} years ago")}, {m.Date:MMM d}: {m.Text}").ToList();
 
         // Form: running point differential over the season's games.

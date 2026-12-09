@@ -164,19 +164,10 @@ public sealed class AwardsEngine
 
         var coy = CoachRanking()[0];
 
-        // All-League: 15 best by MVP score, slotted 2 guards / 2 forwards / 1 center per team where possible.
-        var pool = qualified.OrderByDescending(MvpScore).Take(30).Select(s => _players[s.PlayerId]).ToList();
-        var allLeague = new List<List<int>>();
-        for (int team = 0; team < 3; team++)
-        {
-            var five = new List<Player>();
-            void Take(Func<Player, bool> pred, int n) { foreach (var p in pool.Where(pred).Take(n).ToList()) { five.Add(p); pool.Remove(p); } }
-            Take(p => p.PrimaryPosition is Position.PG or Position.SG, 2);
-            Take(p => p.PrimaryPosition is Position.SF or Position.PF, 2);
-            Take(p => p.PrimaryPosition == Position.C, 1);
-            Take(_ => true, 5 - five.Count);
-            allLeague.Add(five.Select(p => p.Id).ToList());
-        }
+        // All-League: the 15 best by MVP score, five a team. H510 (run 381): the real All-NBA teams have had no positions since
+        // 2023-24; a centre slot per five put Jokić, third in the MVP vote, on the third team.
+        var pool = qualified.OrderByDescending(MvpScore).Take(15).Select(s => s.PlayerId).ToList();
+        var allLeague = Enumerable.Range(0, 3).Select(t => pool.Skip(t * 5).Take(5).ToList()).Where(t => t.Count > 0).ToList();
 
         return new SeasonAwards
         {

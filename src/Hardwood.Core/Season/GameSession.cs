@@ -1999,7 +1999,7 @@ public sealed partial class GameSession
         if (InCollege && Employed) Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", CollegeSeasonWelcomeBody(), "Board"); // K26 (run 179)
         else
         Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}",
-            $"Last season's {Hardwood.Core.Names.Brand.Top} champions: {League.TeamById(last.ChampionTeamId).FullName}. " + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.", "Board");
+            ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.", "Board");
         // Money news for your club (critic review, Nov 10): parachute payments and the debt embargo.
         var m = HumanTeam.Money;
         if (Employed && m.Embargo)
@@ -2010,6 +2010,15 @@ public sealed partial class GameSession
         if (Employed && m.Parachute > 0)
             Post("Parachute payment", ParachuteNote(m) + (FirstParachuteYear(m) ? " The relegation wage cut has brought every contract down to the new league's scale (never below half)." : "")
                 + " Use the time to bring the payroll down to what this league pays.", "Board");
+    }
+
+    /// <summary>H296 (run 381): the season Welcome's champions are your own league's: the NBA's in the NBA and its pyramid,
+    /// your league's abroad (none named before it has finished a season).</summary>
+    private string ChampionsLine(SeasonSummary last)
+    {
+        if (MyLevel == 0 && HumanLeague is { } mine)
+            return mine.History.LastOrDefault() is { } c ? $"Last season's {mine.Profile.Name} champions: {c.ChampionName}. " : "";
+        return $"Last season's {Hardwood.Core.Names.Brand.Top} champions: {League.TeamById(last.ChampionTeamId).FullName}. ";
     }
 
     /// <summary>H427 (run 374): the club moved down a league in the summer just gone (parachute money, no season played at this level yet).</summary>
