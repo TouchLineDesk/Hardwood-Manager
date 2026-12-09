@@ -102,4 +102,27 @@ public class Run382BugBatchTests
         var navy = Color.Parse("#0C2340");
         Assert.Equal(navy, MatchCourt.AwayNumberOn(white, navy));
     }
+
+    /// <summary>H471 (review): after the final horn the header's tag is raised again and names the base plan, as YOUR PLAN does.</summary>
+    [AvaloniaFact]
+    public void After_the_final_the_header_names_the_base_plan()
+    {
+        var s = GameSession.NewGame(382, 1, null);
+        var vm = new MainViewModel(); vm.AttachSession(s);
+        while (!s.HumanPlaysToday) s.AdvanceDay();
+        var t = s.HumanTeam.Tactic;
+        var other = Enum.GetValues<Hardwood.Core.Model.OffensiveSystem>().First(x => x != t.System);
+        t.Presets.Add(new Hardwood.Core.Model.TacticPreset { Name = "Late", System = other, Scheme = t.Scheme });
+        t.LateGamePreset = "Late";
+        var (game, played) = s.BeginLiveDay();
+        var live = new LiveGameViewModel(vm, game!, played) { PauseAtBreaks = false };
+        var raised = new List<string>();
+        live.PropertyChanged += (_, e) => { if (live.Complete && e.PropertyName is { } n) raised.Add(n); };
+        live.SimToEnd();
+        Assert.True(live.Complete);
+        Assert.Contains(nameof(LiveGameViewModel.OurTag), raised);
+        string tag = live.OurTag;
+        _out.WriteLine(tag);
+        if (!tag.StartsWith("PLAY:")) Assert.DoesNotContain(Hardwood.Core.Model.Systems.Name(other).ToUpperInvariant(), tag);
+    }
 }

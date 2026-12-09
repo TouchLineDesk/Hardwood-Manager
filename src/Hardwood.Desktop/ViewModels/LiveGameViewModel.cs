@@ -395,6 +395,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnCompleteChanged(bool value)
     {
         OnPropertyChanged(nameof(PlayPauseText)); OnPropertyChanged(nameof(CanStep)); OnPropertyChanged(nameof(TickerTag));
+        // H471 (run 382 review): the header's plan tags read Complete; nothing else raises them after the last frame.
+        OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
         if (value) Refresh();   // H71: the top bar's line turns to the result
         UpdateBed();
     }

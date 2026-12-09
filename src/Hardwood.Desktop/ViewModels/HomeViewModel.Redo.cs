@@ -128,6 +128,7 @@ public sealed partial class HomeViewModel
     [ObservableProperty] private string _standCaption = "";
     [ObservableProperty] private string _standMode = "div";
     partial void OnStandModeChanged(string value) { if (Session is { } s && s.Employed) BuildStandings(s); }
+    private bool _open;
 
     /// <summary>The tasks shown today, so one handled since shows as "Done ✓" until the day changes (as drawn).</summary>
     private readonly Dictionary<string, (string title, string tag)> _shownToday = new();
@@ -143,6 +144,7 @@ public sealed partial class HomeViewModel
             return;
         }
         BuildNeeds(s);
+        _open = TableOpen(s);   // review (run 382): once per refresh
         BuildTiles(s);
         BuildNext(s);
         BuildStandings(s);
@@ -219,7 +221,7 @@ public sealed partial class HomeViewModel
         var rows = Rows(s, "div");
         var mine = rows.FirstOrDefault(r => r.team == s.HumanTeam);
         if (mine.team == null) return ((s.MyRank, $"the {s.MyTableName}"), ("", null));
-        var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team, TableOpen(s));
+        var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team, _open);
         return ((mine.pos, mine.group.Length > 0 ? $"the {mine.group}" : $"the {s.MyTableName}"), (word, brush));
     }
 
@@ -438,7 +440,7 @@ public sealed partial class HomeViewModel
     {
         Stand.Clear(); StandModes.Clear(); Legend.Clear();
         var rows = Rows(s, StandMode);
-        bool open = TableOpen(s);
+        bool open = _open;
         var lead = rows.FirstOrDefault();
         foreach (var r in rows)
         {
@@ -462,7 +464,7 @@ public sealed partial class HomeViewModel
             StandModes.Add(new StandMode(key, label, on ? Gold : B("#1D222C"), on ? GoldInk : B("#C8CDD6"), new RelayCommand(() => StandMode = key)));
         }
         StandCaption = StandMode == "div" ? divLabel : otherLabel + (s.InNabl ? " (colours follow each club's division place)" : "");
-        foreach (var l in LegendFor(s, rows)) Legend.Add(l);
+        foreach (var l in LegendFor(s, rows, open)) Legend.Add(l);
     }
 
     /// <summary>The toggle's two labels: your division / your conference (NBA); conference / Top 25 (college); the
@@ -593,7 +595,7 @@ public sealed partial class HomeViewModel
         };
     }
 
-    private static IEnumerable<LegendItem> LegendFor(GameSession s, List<Row> rows)
+    private static IEnumerable<LegendItem> LegendFor(GameSession s, List<Row> rows, bool open)
     {
         if (s.InNabl)
         {
@@ -607,13 +609,13 @@ public sealed partial class HomeViewModel
                 if (rows.Any(r => r.zone == "Relegation" && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, r.team.Id)?.WinnerId == r.team.Id)) yield return new("R", SoftGreen, "Stayed up: won it");
             }
             else if (s.World.Competitions.Any(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2))
-                yield return new(stayUp ? "R" : "DOWN", Red, stayUp ? "Promotion playoff to stay up: 4th" : "Relegated: 4th");
+                yield return new(stayUp ? "R" : "DOWN", Red, stayUp ? "Promotion playoff to stay up: 4th" : open ? "Relegation place: 4th" : "Relegated: 4th");
             yield break;
         }
         var zones = rows.Select(r => r.zone).Where(z => z.Length > 0).Distinct().ToList();
         foreach (var z in new[] { "Promotion", "Playoffs", "Third place", "Relegation" }.Where(zones.Contains))
         {
-            var (inf, edge, word, _) = ZoneLook(z, s);
+            var (inf, edge, word, _) = ZoneLook(z, s, open: open);   // review (run 382): the key speaks like the rows
             yield return new(inf, edge!, char.ToUpper(word[0]) + word[1..]);
         }
     }
