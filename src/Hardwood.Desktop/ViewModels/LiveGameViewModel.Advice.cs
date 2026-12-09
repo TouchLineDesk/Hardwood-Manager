@@ -123,6 +123,7 @@ public sealed partial class LiveGameViewModel
         if (t.Matchups != null) foreach (var kv in FloorPairing(t, us, them, star)) m[kv.Key] = kv.Value.Id;
         m[c.Hot.Id] = c.In.Id; m[c.Other.Id] = c.Out.Id;
         t.Matchups = m;
+        if (_wanted != null) { _wanted[c.Hot.Id] = c.In.Id; _wanted[c.Other.Id] = c.Out.Id; }   // run 378
         if (c.Hot == star && t.StarStopperId == c.Out.Id) t.StarStopperId = _liveStopper = c.In.Id;   // the engine asks the stopper first
         Status = $"{c.Nm(c.In)} takes {c.Nm(c.Hot)}, {c.Nm(c.Out)} takes {c.Nm(c.Other)}. From the next possession, this game only.";
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {c.Nm(c.In)} switches onto {c.Nm(c.Hot)}");
@@ -139,6 +140,6 @@ public sealed partial class LiveGameViewModel
         if (_ownMatchups is not { } own) return;
         Us.Tactic.Matchups = own.Matchups;
         if (_liveStopper != null && Us.Tactic.StarStopperId == _liveStopper) Us.Tactic.StarStopperId = own.Stopper;
-        _ownMatchups = null; _liveStopper = null;
+        _ownMatchups = null; _liveStopper = null; _wanted = null; _floorKey = "";
     }
 }

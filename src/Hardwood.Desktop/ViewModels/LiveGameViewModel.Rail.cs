@@ -52,6 +52,7 @@ public sealed partial class LiveGameViewModel
         // Run 309 review: the chip reads the levers as they are now, and the halftime read names your current plan.
         foreach (var n in new[] { nameof(LiveOffenceName), nameof(LiveDefenceName), nameof(LiveOffenceWords), nameof(LiveDefenceWords), nameof(ActiveShoutsLine) })
             OnPropertyChanged(n);
+        BuildPlan();
         if (ReadSuggestion != null || ReadApplied) UpdateRead();
     }
 }

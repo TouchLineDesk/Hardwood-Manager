@@ -266,9 +266,7 @@ public class Run150ShoutTests
             vm.CurrentPage = page; Settle();
             Assert.Equal(10, page.ShoutRows.Count);
             // Click every shout's button on the page (the opposites take each other off), then put on a few to keep.
-            var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.FindAncestorOfType<ItemsControl>()?.Name is "OffenceShouts" or "DefenceShouts").ToList();   // run 309: two groups
-            Assert.Equal(10, buttons.Count);
-            foreach (var b in buttons) { b.Command!.Execute(b.CommandParameter); Settle(); }
+            foreach (var r in page.ShoutRows.ToList()) page.ToggleShout(r.Key);   // run 378: the buttons are the Tactics page's now
             Assert.Contains(page.ShoutRows, r => r.IsOn);
             foreach (var r in page.ShoutRows.Where(r => r.IsOn).ToList()) page.ToggleShout(r.Key);
             Assert.Equal(plan, TacticSnapshot.Of(home.Tactic));

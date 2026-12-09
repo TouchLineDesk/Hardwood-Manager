@@ -120,6 +120,7 @@ public sealed partial class LiveGameViewModel
         if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
         MatchFrame = TipFrame();
         InitShouts();
+        KeepPlan();   // run 378
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
         if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.BandWarm", e); } });
         // Run 296 (A3, review): Danny's private band opens with the page, so the walk-in tune is decoded by the tip.
@@ -253,6 +254,7 @@ public sealed partial class LiveGameViewModel
         int timeoutsBefore = r.Timeouts.Count, mediaBefore = r.MediaTimeouts.Count;
         _live.Step();
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
+        SettleMatchups(); BuildPlan();   // run 378: the five now on the floor
         var events = r.Plays.Skip(before).ToList();
         double duration = Math.Max(0, r.Elapsed - elapsed);
         double end = events.Count > 0 ? events[^1].Clock : _live.Clock;
@@ -439,7 +441,7 @@ public sealed partial class LiveGameViewModel
             if (on && !was) notes.Add($"{Short(t)} go to their clutch plan, {t.Tactic.LateGamePreset}");
             else if (!on && was && !_live.Complete) notes.Add($"{Short(t)} go back to their base plan");
             was = on;
-            if (t == Us) ClutchChip = on ? $"Clutch plan on: {t.Tactic.LateGamePreset}. Shouts change your base plan, which comes back if the game opens up." : "";
+            if (t == Us) ClutchChip = on ? $"Clutch plan on: {t.Tactic.LateGamePreset}. Roles, matchups and plays count now; other changes wait for your main plan, which comes back if the game opens up." : "";
         }
         return notes;
     }

@@ -252,11 +252,11 @@ public class BugFinderTests
         }
         // The live page's controls, each pressed once mid-game.
         live.Refresh();
-        // Run 355: one right panel. Each control sits on a tab (opened first), the double under DEFENCE's "› Change".
-        foreach (var (tab, label) in new[] { ("Stats", "Game flow"), ("Stats", "Close"), ("Stats", "Shot charts"), ("Stats", "Close"), ("Plays", "Plays"), ("Calls", "Double their best scorer"), ("Calls", "Stop at breaks"), ("Subs", "Apply lineup") })
+        // Run 355: one right panel. Each control sits on a tab (opened first).
+        foreach (var (tab, label) in new[] { ("Stats", "Game flow"), ("Stats", "Close"), ("Stats", "Shot charts"), ("Stats", "Close"), ("Plays", "Plays"), ("Tactics", "Defence"), ("Tactics", "Stop at breaks"), ("Subs", "Apply lineup") })
         {
             if (Find(window, tab) is { } t) { Click(t); bf.Settle(); } else bf.Add("dead end", "Live game", $"no \"{tab}\" tab mid-game", true);
-            string? first = label switch { "Double their best scorer" => "LiveChangeDefence", "Apply lineup" => "PickersToggle", _ => null };
+            string? first = label switch { "Apply lineup" => "PickersToggle", _ => null };
             var opener = first == null ? null : window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(x => x.Name == first && x.IsEffectivelyVisible);
             if (opener != null) { Click(opener); bf.Settle(); }
             var b = Find(window, label);

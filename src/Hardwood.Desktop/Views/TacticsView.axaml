@@ -9,39 +9,9 @@
        orgainzed, coherent. flows sequentially"): five numbered steps, one on screen at a time. Every decision is the same
        control (ChoiceTemplate): a question, same-sized buttons with the one in use ticked, one short line under them. Don't
        add a slider, a drop-down or a second place to set something: add a row. -->
-  <UserControl.Styles>
-    <Style Selector="Button.choice">
-      <Setter Property="Background" Value="{StaticResource HwPanelAltBrush}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource HwBorderBrush}"/>
-      <Setter Property="BorderThickness" Value="2"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="6,5"/>
-      <Setter Property="Margin" Value="0,0,6,6"/>
-      <Setter Property="MinHeight" Value="36"/>
-      <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="VerticalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="Button.choice:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A3140"/></Style>
-    <Style Selector="Button.choice.on"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/><Setter Property="Background" Value="#2A3140"/></Style>
-    <Style Selector="Button.choice.on:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/></Style>
-    <Style Selector="Button.choice:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{StaticResource HwPanelAltBrush}"/><Setter Property="Foreground" Value="{StaticResource HwMutedBrush}"/></Style>
-    <Style Selector="Button.choice.on:disabled /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource HwAccentBrush}"/><Setter Property="Foreground" Value="{StaticResource HwTextBrush}"/></Style>
-  </UserControl.Styles>
   <UserControl.Resources>
-    <DataTemplate x:Key="ChoiceButton" x:DataType="vm:Choice">
-      <Button Name="ChoiceButton" Classes="choice" Classes.on="{Binding On}" Command="{Binding PickCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Tip="{Binding Tip}" c:Greyed.Reason="{Binding Locked}">
-        <StackPanel Spacing="3">
-          <DockPanel HorizontalAlignment="Center">
-            <TextBlock DockPanel.Dock="Left" Text="✓ " IsVisible="{Binding On}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
-            <TextBlock Name="ChoiceLabel" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
-          </DockPanel>
-          <c:StarRow Value="{Binding Stars}" StarSize="11" IsVisible="{Binding HasStars}" HorizontalAlignment="Center"/>
-          <TextBlock Text="{Binding Sub}" IsVisible="{Binding HasSub}" Foreground="{Binding SubBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-        </StackPanel>
-      </Button>
-    </DataTemplate>
+    <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Views/ChoiceButton.axaml"/></ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="ChoiceTemplate" x:DataType="vm:ChoiceRow">
       <Grid Name="ChoiceLine" ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
         <StackPanel Margin="0,0,10,6" VerticalAlignment="Center">
@@ -55,6 +25,7 @@
         <TextBlock Name="ChoiceNote" Grid.Row="1" Grid.Column="1" Text="{Binding Line}" IsVisible="{Binding HasLine}" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,0"/>
       </Grid>
     </DataTemplate>
+    </ResourceDictionary>
   </UserControl.Resources>
   <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled">
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,10,12">
