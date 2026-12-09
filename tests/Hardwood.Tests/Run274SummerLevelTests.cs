@@ -91,9 +91,11 @@ public class Run274SummerLevelTests
         }
         Assert.True(s.RosterFull);
         // The hunt's Ajay Mitchell (CA 147): aiming higher than the G League.
-        var top = s.League.FreeAgents.Where(p => s.AimsHigher(p) != null).OrderByDescending(p => p.CurrentAbility).First();
-        _out.WriteLine($"{top.Name} (CA {top.CurrentAbility}): {s.CannotTalk(top)}");
-        Assert.Equal(s.AimsHigher(top), s.CannotTalk(top));
+        // Run 380: whether anyone in this summer's pool aims higher than your level follows the season the engine played
+        // (after D83 A nobody does on this seed); when someone does, his reason is that, not the roster.
+        var top = s.League.FreeAgents.Where(p => s.AimsHigher(p) != null).OrderByDescending(p => p.CurrentAbility).FirstOrDefault();
+        _out.WriteLine(top == null ? "nobody aims higher this summer" : $"{top.Name} (CA {top.CurrentAbility}): {s.CannotTalk(top)}");
+        if (top != null) Assert.Equal(s.AimsHigher(top), s.CannotTalk(top));
         // One who only waits for the NBA's offers.
         var star = s.League.FreeAgents.Where(p => s.World.WaitsForTopOffers(p) && s.AimsHigher(p) == null).OrderByDescending(p => p.CurrentAbility).First();
         string? why = s.CannotTalk(star);

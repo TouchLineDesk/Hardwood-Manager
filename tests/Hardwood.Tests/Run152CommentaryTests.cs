@@ -230,7 +230,12 @@ public class Run152CommentaryTests
             foreach (var l in said.Where(x => x.Contains(" run for ") || x.Contains("Lead change") || x.Contains("points") || x.Contains("foul:") || x.Contains("clutch")).Distinct().Take(14))
                 _out.WriteLine("  " + l);
             Assert.True(page.Complete);
-            Assert.True(clutchSeen, "the clutch plan's chip showed in a close fourth quarter");
+            // Run 380: the chip is owed only when the game was within 6 in the last five minutes (ClutchOn's rule); after D83 A
+            // this seed's game can be decided earlier, so ask the result rather than the seed.
+            var r = page.Result;
+            bool closeLate = r.Plays.Any(e => e.Period >= r.Periods && e.Clock <= 300 && Math.Abs(e.HomeScore - e.AwayScore) <= 6);
+            if (closeLate) Assert.True(clutchSeen, "the clutch plan's chip showed in a close fourth quarter");
+            else Assert.False(clutchSeen);
             // No stall: no possession holds the screen for more than 40 real seconds at 2× (a period end with its changes is the longest).
             Assert.InRange(longest, 1, 40);
             // The vocabulary: passes or drives, blocks or steals, fouls, free throws and the calls.
