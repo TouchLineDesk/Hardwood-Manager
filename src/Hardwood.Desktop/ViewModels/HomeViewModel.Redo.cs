@@ -189,8 +189,9 @@ public sealed partial class HomeViewModel
         int unhappy = team.Roster.Count(p => MoodRow.Band(p.Morale) == 0 && !s.CollegeCareerOver(p))   /* H425 (run 373): the Squad page's count */;
         string chemWord = team.Chemistry >= 75 ? "Excellent" : team.Chemistry >= 62 ? "Good" : team.Chemistry >= 48 ? "Average" : "Poor";
         var chemBrush = team.Chemistry >= 62 ? SoftGreen : team.Chemistry >= 48 ? SoftAmber : SoftRed;
+        // H141 (run 382): "everyone content" ran past the tile at 1280/130%.
         Tiles.Add(new HomeTile("TEAM CHEMISTRY", $"{team.Chemistry:0}", chemBrush,
-            chemWord + (unhappy == 0 ? " · everyone content" : $" · {unhappy} unhappy"), unhappy == 0 ? chemBrush : SoftAmber,
+            chemWord + (unhappy == 0 ? " · all content" : $" · {unhappy} unhappy"), unhappy == 0 ? chemBrush : SoftAmber,
             string.Join("\n", Pulse.Select(p => p.Detail.Length > 0 ? $"{p.Title}: {p.Detail}" : p.Title)), PanelLine));
 
         // INJURIES: how many, whether starters, and when they're back.
@@ -218,7 +219,7 @@ public sealed partial class HomeViewModel
         var rows = Rows(s, "div");
         var mine = rows.FirstOrDefault(r => r.team == s.HumanTeam);
         if (mine.team == null) return ((s.MyRank, $"the {s.MyTableName}"), ("", null));
-        var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team);
+        var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team, TableOpen(s));
         return ((mine.pos, mine.group.Length > 0 ? $"the {mine.group}" : $"the {s.MyTableName}"), (word, brush));
     }
 
@@ -437,10 +438,11 @@ public sealed partial class HomeViewModel
     {
         Stand.Clear(); StandModes.Clear(); Legend.Clear();
         var rows = Rows(s, StandMode);
+        bool open = TableOpen(s);
         var lead = rows.FirstOrDefault();
         foreach (var r in rows)
         {
-            var (inf, edge, word, tint) = ZoneLook(r.zone, s, r.team);
+            var (inf, edge, word, tint) = ZoneLook(r.zone, s, r.team, open);
             bool me = r.team == s.HumanTeam;
             double gb = ((lead.w - r.w) + (r.l - lead.l)) / 2.0;
             double diff = r.games > 0 ? (r.pf - r.pa) / r.games : 0;
@@ -550,7 +552,13 @@ public sealed partial class HomeViewModel
     }
 
     /// <summary>A zone's letters, colour, words and row tint (P / 3P / R in the NBA; UP / DOWN below it).</summary>
-    private static (string inf, IBrush? edge, string word, IBrush tint) ZoneLook(string zone, GameSession s, Team? team = null)
+    /// <summary>H519 (run 382): your league's regular season still has games to play, so a zone is a place on the table,
+    /// not a fate ("relegation place", not "relegated").</summary>
+    public static bool TableOpen(GameSession s) =>
+        !s.ShowsLastSeason && LeagueBook.HomeOf(s, s.HumanTeam) is { } book
+        && book.Games().Any(g => g.Stage == Hardwood.Core.World.CompetitionSeason.RegularSeason && !g.Played);
+
+    private static (string inf, IBrush? edge, string word, IBrush tint) ZoneLook(string zone, GameSession s, Team? team = null, bool open = false)
     {
         bool playoff = Hardwood.Core.World.UsaPyramid.PlaysPromotion(s.World, s.League);
         bool stayUpPlayoff = s.InNabl && playoff, goUpPlayoff = !s.InNabl && s.HumanLeague?.Key == Hardwood.Core.World.UsaPyramid.Tier2 && playoff;
@@ -563,6 +571,16 @@ public sealed partial class HomeViewModel
             return s.InNabl ? won ? ("R", SoftGreen, "stayed up", NoTint) : ("DOWN", Red, "relegated", TintRed)
                 : won ? ("UP", Green, "promoted", TintGreen) : ("PO", Blue, "lost the promotion playoff", NoTint);
         }
+        if (open)
+            return zone switch
+            {
+                "Promotion" when goUpPlayoff => ("PO", Green, "promotion playoff place", TintGreen),
+                "Promotion" => ("UP", Green, "promotion place", TintGreen),
+                "Playoffs" or LeagueBook.QuarterZone => ("P", Green, "playoff place", TintGreen),
+                "Third place" or "Play-in" or LeagueBook.EighthZone => ("3P", Blue, s.InNabl || zone == "Third place" ? "third-place spot" : "play-in place", TintBlue),
+                "Relegation" => (s.InNabl && stayUpPlayoff ? "R" : "DOWN", Red, "relegation place", TintRed),
+                _ => ("", null, "", NoTint),
+            };
         return zone switch
         {
             "Promotion" when goUpPlayoff => ("PO", Green, "division winner: promotion playoff", TintGreen),

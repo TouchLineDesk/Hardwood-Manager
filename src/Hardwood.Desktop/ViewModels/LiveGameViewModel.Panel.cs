@@ -193,7 +193,7 @@ public sealed partial class LiveGameViewModel
     {
         var l = box.LineFor(p);
         double e = _live.EnergyOf(p);
-        return new LiveFloorRow(p, ArenaBoard.Surname(p), (int)Math.Round(100 * e), e >= 0.85 ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
+        return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= 0.85 ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
             $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, $"{l.Points} pts");
     }
 

@@ -86,8 +86,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>Run 305 (Danny's note A): while the offence's play call is up on the floor, its tag says the call
     /// ("PLAY: HORNS") instead of the system, so the call reads even when the court is small.</summary>
     private string? CallTag => MatchFrame is { Call.Length: > 0 } f ? $"PLAY: {f.Call}" : null;
-    public string OffenceTagHome => (MatchFrame?.HomeOffense ?? true) ? CallTag ?? $"OFF: {Systems.Name(Playing(HomeTeam, _clutchHome).System).ToUpperInvariant()}" : $"DEF: {Systems.Name(Playing(HomeTeam, _clutchHome).Scheme).ToUpperInvariant()}";
-    public string OffenceTagAway => (MatchFrame?.HomeOffense ?? true) ? $"DEF: {Systems.Name(Playing(AwayTeam, _clutchAway).Scheme).ToUpperInvariant()}" : CallTag ?? $"OFF: {Systems.Name(Playing(AwayTeam, _clutchAway).System).ToUpperInvariant()}";
+    // H471 (run 382): after the final horn the clutch plan is over; the header names the plan YOUR PLAN shows.
+    public string OffenceTagHome => (MatchFrame?.HomeOffense ?? true) ? CallTag ?? $"OFF: {Systems.Name(Playing(HomeTeam, _clutchHome && !Complete).System).ToUpperInvariant()}" : $"DEF: {Systems.Name(Playing(HomeTeam, _clutchHome && !Complete).Scheme).ToUpperInvariant()}";
+    public string OffenceTagAway => (MatchFrame?.HomeOffense ?? true) ? $"DEF: {Systems.Name(Playing(AwayTeam, _clutchAway && !Complete).Scheme).ToUpperInvariant()}" : CallTag ?? $"OFF: {Systems.Name(Playing(AwayTeam, _clutchAway && !Complete).System).ToUpperInvariant()}";
     /// <summary>M5: the system and scheme in play: the clutch plan's while it's on, else the tactic's.</summary>
     private static (OffensiveSystem System, DefensiveScheme Scheme) Playing(Team t, bool clutch) =>
         clutch && t.Tactic.Presets.FirstOrDefault(p => p.Name == t.Tactic.LateGamePreset) is { } pre ? (pre.System, pre.Scheme) : (t.Tactic.System, t.Tactic.Scheme);
