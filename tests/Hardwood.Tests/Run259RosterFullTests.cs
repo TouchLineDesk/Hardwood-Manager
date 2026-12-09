@@ -76,7 +76,7 @@ public class Run259RosterFullTests
         Assert.DoesNotContain("will talk to you now", vm.FreeAgentNote);
         Assert.Contains(cards, c => c.RosterBlocked && c.Reach == 0);
         Assert.Equal(0, cards[0].Reach);
-        Assert.All(cards.Where(c => c.RosterBlocked), c => Assert.Equal("Roster full", c.FitText));
+        Assert.All(cards.Where(c => c.RosterBlocked), c => Assert.Contains(c.FitText, new[] { "Fits once room", "Over budget" }));
         Assert.All(cards.Where(c => c.RosterBlocked && c.Reach == 0), c => Assert.Contains("Once you have room, his ask fits your budget", c.FitTip));
         Assert.StartsWith("Until then you can't make offers.", vm.FreeAgentNote);
 

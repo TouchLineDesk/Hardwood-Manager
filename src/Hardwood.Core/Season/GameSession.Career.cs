@@ -20,6 +20,9 @@ public sealed partial class GameSession
     public const int MaxApproaches = 2;
     /// <summary>A college opening reaches you only if the program would seriously consider you (else 30+ a summer).</summary>
     public const double CollegeInterestFloor = 0.1;
+
+    /// <summary>H307 (run 381): an opening the summer message lists must give you at least this chance of being hired.</summary>
+    public const double JobNoticeFloor = 0.1;
     /// <summary>The most step-up openings shown to a coach in work at once (a summer's carousel opened 80 for a weak NBA coach).</summary>
     public const int MaxOpenings = 8;
     /// <summary>Of those, the most from college programs.</summary>
@@ -373,6 +376,10 @@ public sealed partial class GameSession
             offers.Add(t!);
         }
         var rest = openings.Where(x => x.v.Status == "open").Select(x => x.team!).ToList();
+        // H307 (run 381): the inbox sells only the openings that would really look at you. After Anchorage's 14-48 and Rider's
+        // 3-27 the coach was told "8 bigger jobs are open … apply there too", for clubs whose chance of hiring him was a few
+        // percent. Long shots stay on the Board page (where the chance is shown); the message names only real chances.
+        rest = rest.Where(t => HireChanceFor(t) >= JobNoticeFloor).ToList();
         if (offers.Count > 0)
             Post(offers.Count == 1 ? $"Job offer: {offers[0].FullName}" : $"{offers.Count} job offers",
                 string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name})"

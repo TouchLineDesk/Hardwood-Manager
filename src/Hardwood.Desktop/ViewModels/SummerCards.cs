@@ -94,7 +94,9 @@ public static class SummerCards
         bool rosterBlocked = why != null && s.RosterFull && s.CannotTalkWithRoom(p) == null;
         // Run 271 (review) / run 274 (H304): a full roster no longer hides a deeper reason: CannotTalk leads with the one a free
         // place wouldn't fix (he's waiting for NBA offers), for this card and the talks panel alike.
-        var fit = rosterBlocked ? ("Roster full", Grey, why + " " + FitOnceRoom(d.Wage, room))
+        // H310 (run 381): the page's banner already says the roster is full, so 24 chips repeating "Roster full" said nothing:
+        // a blocked card now says what freeing a place would get you ("Fits once room" / "Over budget"), grey until then.
+        var fit = rosterBlocked ? (d.Wage <= room ? "Fits once room" : "Over budget", Grey, why + " " + FitOnceRoom(d.Wage, room))
             : why != null ? (Blocked(why), Grey, why) : Fit(d.Wage, room);
         // H280 (run 267): while the roster is short of the league's minimum, a minimum deal fills it whatever the budget
         // (GameSession.Offer), so a player asking the minimum fits even with no wage room. A held Spurs summer said "a minimum
