@@ -40,7 +40,7 @@ public class Run321WageFitTests
     internal static GameSession RookInJanuary(string path)
     {
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-        var club = world[UsaPyramid.Tier2].Clubs.First(t => t.FullName.Contains("Portland"));
+        var club = world[UsaPyramid.Tier2].Clubs.First(t => t.Id == 5008)   /* Portland's club, a G League team since run 376 */;
         var s = GameSession.NewGame(2026, club.Id, path);
         int guard = 0;
         while (s.Today < new DateOnly(2027, 1, 2) && guard++ < 200) s.AdvanceDay();

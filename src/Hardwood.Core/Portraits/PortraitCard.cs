@@ -4,9 +4,10 @@ namespace Hardwood.Core.Portraits;
 
 /// <summary>Team crest drawn bottom-left on a card (the game's own TeamLogo design).</summary>
 /// <remarks><see cref="LogoFile"/> is an image from the logo pack that replaces the drawn crest.</remarks>
-public sealed record CrestSpec(string Abbreviation, string PrimaryColor, string SecondaryColor, int LogoStyle, string? LogoFile = null)
+public sealed record CrestSpec(string Abbreviation, string PrimaryColor, string SecondaryColor, int LogoStyle, string? LogoFile = null, string Art = "", string Frame = "", string Field = "")
 {
-    public static CrestSpec Of(Team t, Func<Team, string?>? logoOf = null) => new(t.Abbreviation, t.PrimaryColor, t.SecondaryColor, t.LogoStyle, logoOf?.Invoke(t));
+    public static CrestSpec Of(Team t, Func<Team, string?>? logoOf = null) => new(t.Abbreviation, t.PrimaryColor, t.SecondaryColor, t.LogoStyle, logoOf?.Invoke(t),
+        Graphics.ClubIdentity.ArtOf(t), Graphics.ClubIdentity.Frame(t), Graphics.ClubIdentity.Field(t));
 }
 
 /// <summary>The club jersey a player wears on his card (decision #351): colours from the club, a number that stays his.</summary>
@@ -34,7 +35,7 @@ public sealed record PortraitCard(int PlayerId, int CurrentAbility, int Potentia
     {
         var body = PortraitTiers.Body(CurrentAbility).Name;
         var badge = PortraitTiers.Badge(PotentialAbility).Name;
-        var crest = Crest is { } c ? $"{c.Abbreviation}/{c.PrimaryColor}/{c.SecondaryColor}/{c.LogoStyle}{LogoStamp(c.LogoFile)}" : "-";
+        var crest = Crest is { } c ? $"{c.Abbreviation}/{c.PrimaryColor}/{c.SecondaryColor}/{c.LogoStyle}{LogoStamp(c.LogoFile)}{(c.LogoFile == null && c.Art.Length > 0 ? $"/{c.Art}/{c.Frame}/{c.Field}" : "")}" : "-";
         var draft = Draft is { } d ? $"{d.Year}/{d.Round}/{d.Pick}" : "-";
         var kit = Jersey is { } j ? $"{j.PrimaryColor}/{j.SecondaryColor}/{j.Number}" : "-";
         var photo = Photo != null ? LogoStamp(Photo) : "-";

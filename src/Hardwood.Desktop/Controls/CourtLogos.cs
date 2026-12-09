@@ -38,7 +38,7 @@ public static class CourtLogos
             if (alternatives.Length == 0) return (null, "", "");
             var pack = LogoPackService.Pack;
             foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (pack.FindName(name) is { } file && LogoPackService.BitmapForFile(file) is { } img)
+                if ((pack.FindName(name) ?? GraphicsPackService.Rw.FindName(name)) is { } file && LogoPackService.BitmapForFile(file) is { } img)
                     return (img, $"{file}@{File.GetLastWriteTimeUtc(file).Ticks}", name);
         }
         catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.Named", e); }

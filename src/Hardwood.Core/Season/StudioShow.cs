@@ -643,7 +643,8 @@ public sealed partial class GameSession
         return lines;
     }
 
-    private static bool Mentions(DigestItem d, Team t) => d.Title.Contains(t.Name) || d.Line.Contains(t.Name) || d.Title.Contains(t.City);
+    private static bool Mentions(DigestItem d, Team t) => Hardwood.Core.World.GLeagueClubs.Of(t) != null ? d.Title.Contains(t.FullName) || d.Line.Contains(t.FullName)   // run 376: "Spurs" is San Antonio
+        : d.Title.Contains(t.Name) || d.Line.Contains(t.Name) || d.Title.Contains(t.City);
 
     private static string FirstLine(string text)
     {

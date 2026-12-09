@@ -445,7 +445,7 @@
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:KitCard">
                   <Button Command="{Binding Pick}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="8" Padding="8,10" Width="120" Margin="0,0,10,10" HorizontalContentAlignment="Center">
                     <StackPanel Spacing="6">
-                      <c:JerseyMark Body="{Binding Body}" Trim="{Binding Trim}" Word="{Binding Word}" Number="1" Width="70" Height="82" HorizontalAlignment="Center"/>
+                      <c:JerseyMark Body="{Binding Body}" Trim="{Binding Trim}" Word="{Binding Word}" Number="1" Cut="{Binding Cut}" Photo="{Binding Photo}" Shorts="True" Width="78" Height="172" HorizontalAlignment="Center"/>
                       <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="ExtraBold" HorizontalAlignment="Center"/>
                       <TextBlock Text="{Binding When}" Classes="muted" FontSize="10" TextAlignment="Center" TextWrapping="Wrap"/>
                     </StackPanel>

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Hardwood.Core.College;
+using Hardwood.Desktop.Graphics;
 using Hardwood.Core.Model;
 using Hardwood.Core.Presentation;
 using Hardwood.Desktop.ViewModels;
@@ -125,9 +126,11 @@ public sealed class MatchCourt : Control
             string eventStamp, markStamp;
             (_eventLogo, eventStamp) = CourtLogos.Named(dress.EventLogo);
             (_markLogo, markStamp, _markName) = CourtLogos.NamedAs(dress.Marks);
+            string floorStamp;   // run 376: a real NBA club's floor image
+            (_floor, floorStamp) = dress is { Look: not null, CrestTeam: { } owner } ? GraphicsPackService.FloorFor(owner) : (null, "");
             string netStamp = "";
             (_netLogo, netStamp) = dress.Broadcast is { } net ? CourtLogos.Named(NetworkMark.Names(net)) : (null, "");
-            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}|{netStamp}";
+            _logoStamp = $"{_logoStamp}|{eventStamp}|{markStamp}|{netStamp}|{floorStamp}";
             _broadcastKey = dress.Broadcast?.ToString() ?? "";
         }
         string key = StaticKey(dress, scaling);
@@ -154,7 +157,7 @@ public sealed class MatchCourt : Control
     {
         base.OnDetachedFromVisualTree(e);
         Hardwood.Desktop.Graphics.LogoPackService.Changed -= OnLogosChanged;
-        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
+        _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _floor = null; _logoStamp = "";   // a reload missed while detached can't leave a disposed logo
         _staticBitmap?.Dispose(); _staticBitmap = null;
         _staticSize = default; _staticKey = "";
     }
@@ -165,7 +168,9 @@ public sealed class MatchCourt : Control
     public int StaticBuilds { get; private set; }
 
     private ArenaDress? _logoDress;
-    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo, _netLogo;
+    private Avalonia.Media.Imaging.Bitmap? _eventLogo, _markLogo, _netLogo, _floor;
+    /// <summary>Run 376: true when the floor is the player's own image of a real club's court (tests read it).</summary>
+    public bool HasFloorImage => _floor != null;
     private string _markName = "";
     /// <summary>True when the floor drew a competition's logo file (the event's at centre court, or the wing marks; tests read them).</summary>
     public bool HasEventLogo => _eventLogo != null;
@@ -174,7 +179,7 @@ public sealed class MatchCourt : Control
     // where Changed is raised) rather than in a posted callback a resize could beat.
     private void OnLogosChanged()
     {
-        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
+        void Reset() { _logoDress = null; _logo = null; _eventLogo = null; _markLogo = null; _netLogo = null; _floor = null; _logoStamp = ""; _staticKey = ""; InvalidateVisual(); }
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) Reset(); else Avalonia.Threading.Dispatcher.UIThread.Post(Reset);
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -188,7 +193,7 @@ public sealed class MatchCourt : Control
     public bool HasLogo => _logo != null;
 
     private string StaticKey(ArenaDress d, double scaling) =>
-        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{_broadcastKey}|{scaling}";
+        $"{_logoStamp}|{d.Paint}|{d.Trim}|{d.Lettering}|{d.CrowdColour}|{d.AwayCrowdColour}|{d.Crowd}|{d.LeftBaseline}|{d.RightBaseline}|{d.Sideline}|{d.CentreText}|{d.CrestTeam?.Id}|{d.Court}|{d.Look}|{d.CrestTeam?.FullName}|{d.Neutral}|{string.Join(",", d.Boards)}|{d.TableText}|{Markings}|{HomeKit}|{AwayKit}|{HomeTrim}|{AwayTrim}|{Reserve}|{_broadcastKey}|{scaling}";
 
     /// <summary>The maple floor (Poly Haven wood_floor recoloured, CC0; asset-library.md), loaded once; null if missing.</summary>
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap?> Maple = new(() =>
@@ -257,9 +262,22 @@ public sealed class MatchCourt : Control
         // Run 356: a cup floor's wood is painted; the grain still shows through.
         if (show is { Wood.Length: > 0 } && Color.Parse(show.Wood) is var dye) ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(225, dye.R, dye.G, dye.B)), court);
 
+        var look = cs == null && show is not { Wood.Length: > 0 } ? dress.Look : null;
+        if (look != null && _floor is { } photo && dress.CrestTeam is { } floorOwner)
+        {
+            // Run 376: the player's own image of the club's court, from line to line, so its painted lines are the court's.
+            var (l0, t0, r0, b0) = Hardwood.Core.Graphics.RwPack.LinesOf(floorOwner);
+            double kx = photo.Size.Width / 1500, ky = photo.Size.Height / 675;
+            ctx.DrawImage(photo, new Rect(l0 * kx, t0 * ky, (r0 - l0) * kx, (b0 - t0) * ky), court);
+            ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(26, 255, 244, 220)), court);   // the images are a little dim
+        }
+        else Painted();
+        void Painted()
+        {
+        if (look != null) ProFloor(ctx, look, court, paint, P, s);
         // The keys in the floor's paint (a campus floor's own lane paint, or bare wood); the lines by league.
         double lane = Markings == CourtMarkings.College ? 12 : 16;
-        var laneColour = cs == null ? paint : cs.LaneFill.Length > 0 ? Color.Parse(cs.LaneFill) : (Color?)null;
+        var laneColour = look is { PaintedLanes: false } ? (Color?)null : look is { SecondLanes: true } && Luma(trim) < 0.75 ? trim : cs == null ? paint : cs.LaneFill.Length > 0 ? Color.Parse(cs.LaneFill) : (Color?)null;
         if (laneColour is { } lc)
         {
             var keyBrush = new SolidColorBrush(Color.FromArgb(230, lc.R, lc.G, lc.B));
@@ -325,8 +343,11 @@ public sealed class MatchCourt : Control
             DrawLogo(ctx, _logo, new Rect(P(47 - 8.5, 25 - 6), P(47 + 8.5, 25 + 6)));   // run 298: the club's logo file
         else if (dress.CrestTeam is { } crest)
         {
-            double crestSize = 4.2 * s;
             var c0 = P(47, 25);
+            if (dress.Look != null) ClubCrest.Draw(ctx, crest, new Rect(c0.X - 5.6 * s, c0.Y - 5.6 * s, 11.2 * s, 11.2 * s));   // run 376: the club's emblem
+            else
+            {
+            double crestSize = 4.2 * s;
             var shield = new StreamGeometry();
             using (var g = shield.Open())
             {
@@ -338,6 +359,7 @@ public sealed class MatchCourt : Control
             ctx.DrawGeometry(new SolidColorBrush(trim), null, shield);
             var letter = Text(crest.Abbreviation.Length > 0 ? crest.Abbreviation[..1] : "?", crestSize * 1.1, paint, true, "Georgia");
             ctx.DrawText(letter, new Point(c0.X - letter.Width / 2, c0.Y - letter.Height / 2));
+            }
         }
         else if (dress.CentreText.Length > 0 && _eventLogo != null)
             DrawLogo(ctx, _eventLogo, new Rect(P(47 - 9, 25 - 6.5), P(47 + 9, 25 + 6.5)));   // run 298: the event's logo file
@@ -346,9 +368,10 @@ public sealed class MatchCourt : Control
             var t = Text(dress.CentreText, Math.Max(10, s * 1.5), trim, true);
             ctx.DrawText(t, new Point(P(47, 25).X - t.Width / 2, P(47, 25).Y - t.Height / 2));
         }
+        }
         // Run 298: the competition's mark on the wings (the conference on a campus floor, the league or cup on a pro floor,
         // the NCAA at March Madness), between the three-point line and the sideline, when the logo pack has one.
-        if (_markLogo != null)
+        if (_markLogo != null && !(look != null && _floor != null))
         {
             DrawLogo(ctx, _markLogo, new Rect(P(26, 40), P(34, 45)));
             DrawLogo(ctx, _markLogo, new Rect(P(60, 5), P(68, 10)));
@@ -888,6 +911,44 @@ public sealed class MatchCourt : Control
         if (cs.Wood != WoodTone.TwoTone) { ctx.FillRectangle(tint, wood); return; }
         var inside = new GeometryGroup { Children = { ThreeArea(P, s, false), ThreeArea(P, s, true) } };
         ctx.DrawGeometry(tint, null, new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(wood), inside));
+    }
+
+    /// <summary>Run 376: a pro club's floor: the wood's tone, a pattern in it (tone on tone, under the lines) and the arena's name.</summary>
+    private void ProFloor(DrawingContext ctx, Hardwood.Core.Graphics.FloorLook look, Rect court, Color paint, Func<double, double, Point> P, double s)
+    {
+        if (look.Wood == WoodTone.Light) ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(60, 255, 246, 225)), court);
+        if (look.Wood == WoodTone.Dark) ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(120, 52, 30, 14)), court);
+        var stain = new SolidColorBrush(Color.FromArgb(look.Wood == WoodTone.Dark ? (byte)46 : (byte)30, 92, 48, 14));
+        Geometry G(string path) => Geometry.Parse(path);
+        // In feet: the court is 94 x 50.
+        using (ctx.PushClip(court))
+        using (ctx.PushTransform(Matrix.CreateScale(s, s) * Matrix.CreateTranslation(P(0, 0).X, P(0, 0).Y)))
+        {
+            void Each(int n, Func<int, string> path) { for (int i = 0; i < n; i++) ctx.DrawGeometry(stain, null, G(path(i))); }
+            switch (look.Pattern)
+            {
+                case Hardwood.Core.Graphics.FloorPattern.Rings: for (int r = 12; r < 60; r += 6) ctx.DrawEllipse(null, new Pen(stain, r % 12 == 0 ? 3 : 1.6), new Point(47, 25), r, r); break;
+                case Hardwood.Core.Graphics.FloorPattern.Sash: ctx.DrawGeometry(stain, null, G("M20 50L52 0H74L42 50Z")); break;
+                case Hardwood.Core.Graphics.FloorPattern.Strata: Each(5, i => $"M0 {i * 10 + 3}H30L38 {i * 10 + 7}H56L64 {i * 10 + 1}H94V{i * 10 + 5}H64L56 {i * 10 + 11}H38L30 {i * 10 + 7}H0Z"); break;
+                case Hardwood.Core.Graphics.FloorPattern.Chevrons: Each(6, i => $"M{i * 16} 0H{i * 16 + 7}L{i * 16 + 15} 25L{i * 16 + 7} 50H{i * 16}L{i * 16 + 8} 25Z"); break;
+                case Hardwood.Core.Graphics.FloorPattern.Diamonds: ctx.DrawGeometry(stain, null, G("M47 -8L94 25L47 58L0 25ZM47 6L74 25L47 44L20 25Z")); break;
+                case Hardwood.Core.Graphics.FloorPattern.Checks: for (int x = 0; x < 19; x++) for (int y = x % 2; y < 10; y += 2) ctx.FillRectangle(stain, new Rect(x * 5, y * 5, 5, 5)); break;
+                case Hardwood.Core.Graphics.FloorPattern.Sunburst:
+                    for (int i = 0; i < 12; i++)
+                    {
+                        double a = i * Math.PI / 6, b = a + Math.PI / 12;
+                        ctx.DrawGeometry(stain, null, G(FormattableString.Invariant($"M47 25L{47 + 70 * Math.Cos(a):0.##} {25 + 70 * Math.Sin(a):0.##}L{47 + 70 * Math.Cos(b):0.##} {25 + 70 * Math.Sin(b):0.##}Z")));
+                    }
+                    break;
+            }
+        }
+        if (look.Arena.Length == 0) return;
+        var ink = look.Wood == WoodTone.Dark ? Colors.White : Luma(paint) <= 0.45 ? paint : Color.Parse("#14171C");
+        double size = Math.Clamp(s * 1.15, 8, 20);
+        var t = Text(look.Arena, size, ink, true, heavy: true);
+        if (t.Width > 16 * s) { size *= 16 * s / t.Width; t = Text(look.Arena, size, ink, true, heavy: true); }
+        if (size < 5) return;
+        foreach (var at in new[] { P(35, 7.5), P(59, 42.5) }) ctx.DrawText(t, new Point(at.X - t.Width / 2, at.Y - t.Height / 2));
     }
 
     /// <summary>The floor inside one college three-point line (the arc and its corner straights), closed.</summary>

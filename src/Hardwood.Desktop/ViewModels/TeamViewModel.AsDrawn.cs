@@ -74,7 +74,7 @@ public sealed record TeamAwardLine(string Award, string Who, string Year, Player
 }
 
 /// <summary>Run 362: a jersey card on Club identity; clicking one says when it is worn.</summary>
-public sealed record KitCard(string Label, string When, string Word, Color Body, Color Trim, bool On, IRelayCommand Pick)
+public sealed record KitCard(string Label, string When, string Word, Color Body, Color Trim, bool On, IRelayCommand Pick, Hardwood.Core.Graphics.KitCut Cut = Hardwood.Core.Graphics.KitCut.Classic, Avalonia.Media.Imaging.Bitmap? Photo = null)
 {
     public IBrush Bg => On ? Drawn.B("#222A38") : Drawn.Row;
     public IBrush Edge => On ? Drawn.Gold : Drawn.PillLine;
@@ -556,7 +556,7 @@ public sealed partial class TeamViewModel
             int at = i;
             var j = CodeJerseys[i];
             kits.Add(new KitCard(j.Label, at < whens.Length ? whens[at] : "", j.Word,
-                j.Body, j.Trim, _kit == at, new RelayCommand(() => { _kit = at; BuildClubIdentity(Team); })));
+                j.Body, j.Trim, _kit == at, new RelayCommand(() => { _kit = at; BuildClubIdentity(Team); }), Hardwood.Core.Graphics.ClubIdentity.Kit(t), Graphics.GraphicsPackService.KitFor(t, at)));
         }
         Kits = kits;
         CourtNote = kits.Count > 0 ? $"Wearing: {kits[Math.Min(_kit, kits.Count - 1)].Label} · {kits[Math.Min(_kit, kits.Count - 1)].When}" : "";

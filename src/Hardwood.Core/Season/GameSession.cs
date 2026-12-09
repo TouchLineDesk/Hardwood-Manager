@@ -42,6 +42,8 @@ public sealed partial class GameSession
     public Jobs.Coach Coach { get; set; } = new();
     /// <summary>The name pack this career's clubs wear ("Real world 2025-26 (applied Nov 11, 2026)"), or null for the fictional names.</summary>
     public string? NamePackApplied { get; set; }
+    /// <summary>Run 376: this load turned an older career's tier 2 into the G League (not saved).</summary>
+    internal bool GLeagueJoined { get; private set; }
     /// <summary>Your job: employed, board confidence, expectations, open jobs (decisions #71-74).</summary>
     public Jobs.JobState Job { get; set; } = new();
     public bool Employed => Job.Employed;
@@ -150,6 +152,8 @@ public sealed partial class GameSession
         World = world ?? Hardwood.Core.World.GameWorld.Generate(league, seed, DefaultFullSim, new DateOnly(league.Season, 10, 1), expandTop: false);
         // Run 217 (K5): an older save's made-up clubs abroad become the real ones (a new world already has them).
         if (Names.Brand.Real) Hardwood.Core.World.RealClubs.Rename(World, League.Teams);
+        // Run 376: an older career's made-up tier 2 clubs become the G League teams (a new world already has them).
+        if (Names.Brand.Real) GLeagueJoined = Hardwood.Core.World.GLeagueClubs.Place(World, League).Count > 0;
         _rng = new Rng(rngState ?? (seed ^ 0x5E5510));
         _sim = new GameSimulator(engine);
         Standings = new Standings(league);

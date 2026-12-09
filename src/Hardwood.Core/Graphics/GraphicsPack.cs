@@ -247,6 +247,13 @@ public sealed class GraphicsPack
         return Array.Empty<string>();
     }
 
+    /// <summary>One kit by its place on the Team page: home, road and two alternates (pro), home and road (college); null when missing.</summary>
+    public string? JerseyFor(Team t, int kind)
+    {
+        if (ProKey(t) is { } pk) return _proJerseys.TryGetValue(pk, out var d) && kind is >= 0 and < 4 ? d.GetValueOrDefault(new[] { "home", "road", "alt1", "alt2" }[kind]) : null;
+        return SchoolKey(t) is { } sk && _colJerseys.TryGetValue(sk, out var c) ? c.GetValueOrDefault((kind + 1).ToString()) : null;
+    }
+
     /// <summary>A photo for a real NBA player (only names in the real-player data, so a generated namesake never gets one).</summary>
     public string? PhotoFor(Player p)
     {

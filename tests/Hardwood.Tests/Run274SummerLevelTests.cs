@@ -23,7 +23,7 @@ public class Run274SummerLevelTests
     private static GameSession Houston(string? path)
     {
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(9);
-        var club = world[UsaPyramid.Tier2].Clubs.First(t => t.FullName.Contains("Houston"));
+        var club = world[UsaPyramid.Tier2].Clubs.First(t => t.Id == 5018)   /* Houston's club, a G League team since run 376 */;
         var s = GameSession.NewGame(9, club.Id, path);
         int guard = 0;
         while (s.Phase != SessionPhase.Offseason && guard++ < 700) s.AdvanceDay();
