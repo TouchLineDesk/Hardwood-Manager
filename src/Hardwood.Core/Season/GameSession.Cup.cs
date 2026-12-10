@@ -214,8 +214,12 @@ public sealed partial class GameSession
         {
             var done = cup.Ties.Where(t => t.Round == (next[0].Round == NbaCup.Final ? NbaCup.SemiFinal : NbaCup.QuarterFinal)).ToList();
             cup.Ties.AddRange(next);
-            PostCup($"The {NbaCup.Name}: the {(next[0].Round == NbaCup.Final ? "final" : "semi-finals")}",
-                string.Join("\n", done.Select(t => NbaCup.Line(League, t))) + "\n\nNext, in " + NbaCup.Venue + ":\n" + string.Join("\n", next.Select(t => NbaCup.Line(League, t))));
+            // H529: the title names the round just drawn ("is set"), and the body leads with it; the results of the round
+            // just played follow under their own name, so the list's first line is never a semi-final called "the final".
+            bool toFinal = next[0].Round == NbaCup.Final;
+            PostCup($"The {NbaCup.Name}: the {(toFinal ? "final is set" : "semi-finals are set")}",
+                $"Next, in {NbaCup.Venue}:\n" + string.Join("\n", next.Select(t => NbaCup.Line(League, t))) +
+                $"\n\nThe {(toFinal ? "semi-finals" : "quarter-finals")}:\n" + string.Join("\n", done.Select(t => NbaCup.Line(League, t))));
             return;
         }
         if (cup.Ties.FirstOrDefault(t => t.Round == NbaCup.Final) is { Played: true } final)

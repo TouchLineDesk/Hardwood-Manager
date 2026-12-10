@@ -57,6 +57,16 @@ public sealed record DevelopmentReport(Player Player, int Age, int OldCa, int Ne
 /// </summary>
 public sealed class DevelopmentEngine
 {
+    /// <summary>H530 (run 390): from this age a player has no headroom left: his potential is his ability. Growth stops at 29
+    /// (`GapShare`) and every page shows ability / potential side by side, so a 41-year-old at 158 / 160 read as still growing.</summary>
+    public const int SettledAge = 33;
+
+    /// <summary>H530: a player of <see cref="SettledAge"/> or more is at his ceiling.</summary>
+    public static void Settle(Player p, int age)
+    {
+        if (age >= SettledAge && p.PotentialAbility > p.CurrentAbility) p.PotentialAbility = p.CurrentAbility;
+    }
+
     private readonly DevelopmentConfig _cfg;
     private readonly Rng _rng;
     private AttrGroup? _focus;
@@ -86,6 +96,7 @@ public sealed class DevelopmentEngine
         if (age >= 30) newCa = Math.Min(newCa, p.CurrentAbility + 2); // no late-career leaps
         p.CurrentAbility = newCa;
         if (p.PotentialAbility < p.CurrentAbility) p.PotentialAbility = p.CurrentAbility;
+        Settle(p, age);   // H530: from 33 the ceiling is his ability
 
         ApplyToAttributes(p, newCa - oldCa, age);
         return new DevelopmentReport(p, age, oldCa, newCa, oldPa, p.PotentialAbility, mpg);

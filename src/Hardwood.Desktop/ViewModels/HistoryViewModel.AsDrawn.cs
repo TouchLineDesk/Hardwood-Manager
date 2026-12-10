@@ -206,12 +206,14 @@ public sealed partial class HistoryViewModel
         if (own != null && _ownLeague)
         {
             Brand = CompetitionBrand.League(own.Profile.Name, "");
-            ThirdHeader = "THIRD PLACE";
+            // H534 (run 390): a league with no third-place game (the Liga ACB) kept a column of dashes: leave it blank.
+            bool thirds = own.History.Any(h => h.ThirdPlaceName != null);
+            ThirdHeader = thirds ? "THIRD PLACE" : "";
             foreach (var h in own.History.OrderByDescending(h => h.Season))
             {
                 Team? champ = s.FindTeam(h.ChampionId), runner = s.FindTeam(h.RunnerUpId);
                 string you = You(h.Season, h.ChampionId, h.RunnerUpId, out bool mine);
-                _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, h.ThirdPlaceName ?? "–", null, you, true, mine), false));
+                _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, h.ThirdPlaceName ?? (thirds ? "–" : ""), null, you, true, mine), false));
                 if (!HasLatest) Latest(champ, $"{SeasonText(h.Season)} CHAMPIONS", $"{h.ChampionName} beat {h.RunnerUpName}", "", null, "", "", Facts(h.ChampionName, h.RunnerUpName, you, mine));
             }
             // H514 (run 388): the game keeps a league abroad's or a lower tier's champions only from the world's first season,

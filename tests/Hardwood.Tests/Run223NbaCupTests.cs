@@ -103,7 +103,7 @@ public class Run223NbaCupTests
                 var w = Assert.Single(x.League.Cup.Winners);
                 Assert.Equal(c.WinnerId, w.WinnerId);
                 Assert.Single(x.Inbox, m => m.Title == $"{x.League.TeamById(w.WinnerId).FullName} win the {NbaCup.Name}");
-                Assert.Single(x.Inbox, m => m.Title == $"The {NbaCup.Name}: the final");
+                Assert.Single(x.Inbox, m => m.Title == $"The {NbaCup.Name}: the final is set");
                 // Knockout games stay out of the standings.
                 var ours = c.Ties.Count(t => (t.HomeId == x.HumanTeam.Id || t.AwayId == x.HumanTeam.Id));
                 int leagueGames = x.Schedule.Count(g => (g.Home == x.HumanTeam || g.Away == x.HumanTeam) && x.Results.ContainsKey(g.Index));

@@ -298,6 +298,7 @@ public static class RealPlayers
             Attributes = t.Attributes, Hidden = t.Hidden, Tendencies = t.Tendencies,
             RookieSeason = Rookies.Contains(r.Line.Name) ? RookieYear : null,
         };
+        Season.DevelopmentEngine.Settle(p, p.Age(ageDay));   // H530: a veteran of 33+ is at his ceiling
         Shape(p, r);
         return p;
     }
