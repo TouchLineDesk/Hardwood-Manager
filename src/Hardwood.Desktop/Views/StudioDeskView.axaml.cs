@@ -168,14 +168,13 @@ public partial class StudioDeskView : UserControl
     /// when there is room for it there; otherwise it stays where it was.</summary>
     private double ClearOfLogos(double x, double y, double bw, double tall, double w, double h, double edge)
     {
-        foreach (var logo in new Control[] { AwayLogo, HomeLogo })
-        {
-            double l = Canvas.GetLeft(logo) / 1600 * w, r = (Canvas.GetLeft(logo) + logo.Width) / 1600 * w;
-            double t = Canvas.GetTop(logo) / 900 * h, b = (Canvas.GetTop(logo) + logo.Height) / 900 * h;
-            if (double.IsNaN(l) || double.IsNaN(t) || x >= r || x + bw <= l || y >= b || y + tall <= t) continue;
-            double moved = logo == AwayLogo ? r + 6 : l - 6 - bw;
-            if (moved >= edge && moved + bw <= w - edge) x = moved;
-        }
+        var boxes = new[] { AwayLogo, HomeLogo }.Select(logo => (L: Canvas.GetLeft(logo) / 1600 * w, R: (Canvas.GetLeft(logo) + logo.Width) / 1600 * w,
+            T: Canvas.GetTop(logo) / 900 * h, B: (Canvas.GetTop(logo) + logo.Height) / 900 * h)).Where(c => !double.IsNaN(c.L) && !double.IsNaN(c.T)).ToList();
+        bool Over(double at) => boxes.Any(c => at < c.R && at + bw > c.L && y < c.B && y + tall > c.T);
+        if (boxes.Count < 2 || !Over(x)) return x;
+        // Right of the away crest or left of the home crest: a move is taken only if it clears both.
+        foreach (var moved in new[] { boxes[0].R + 6, boxes[1].L - 6 - bw })
+            if (moved >= edge && moved + bw <= w - edge && !Over(moved)) return moved;
         return x;
     }
 

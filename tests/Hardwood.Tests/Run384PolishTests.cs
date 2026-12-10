@@ -48,6 +48,13 @@ public class Run384PolishTests
         _out.WriteLine(around.Line!.Text);
         Assert.Contains("at the half", around.Line!.Text);
         Assert.DoesNotContain("final", around.Line.Text, StringComparison.OrdinalIgnoreCase);
+        // A result kept without its quarters stays a final, and the line says so.
+        var mixed = HalftimeDesk.Build(half, 0.6, new[] { "Half: LAL 50, DEN 49", "Final: PHX 110, SAS 108" }, null, DeskContext.None).Single(b => b.Kicker == "AROUND COLLEGE");
+        Assert.Equal("One other game at the half around the country, and one already final.", mixed.Line!.Text);
+        // The line counts the six rows on the screen, not the whole night.
+        var many = HalftimeDesk.Build(half, 0.6, Enumerable.Range(0, 11).Select(i => $"Half: A{i} 50, B{i} 49").ToList(), null, DeskContext.None).Single(b => b.Kicker == "AROUND COLLEGE");
+        Assert.Equal(6, many.Rows.Count);
+        Assert.StartsWith("6 other games", many.Line!.Text);
     }
 
     private static (int Home, int Away)? StudioProgram_HalfScore(GameResult r) => GameSession.HalfScore(r);
