@@ -647,7 +647,7 @@ public sealed partial class GameSession
         }
         if (real)
             foreach (var (box, opp) in new[] { (r.Home, r.Away), (r.Away, r.Home) })
-                if (RealWorld.RealRecordChase.CheckTeam(League.Records, box.Team, opp.Team.Abbreviation, box.Points, opp.Points, Today) is { } n) Chase(n);
+                if (RealWorld.RealRecordChase.CheckTeam(League.Records, box.Team, opp.Team.Abbreviation, box.Points, opp.Points, Today, r.Overtimes) is { } n) Chase(n);
         foreach (var line in League.Records.Consider(r, Today, League.Season))
             if (ours) Post("New league record", line, "League"); else PostWorld("New league record", line);
         ReportGame(r);

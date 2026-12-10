@@ -189,6 +189,7 @@ public sealed partial class OffseasonViewModel
             : open > 0 ? ($"{Drawn.Plural(open, "contract")} to decide " + (s.InNabl ? "before the draft." : "before the summer ends."), Drawn.Amber)
             : o.Phase == OffseasonPhase.ReSigning && s.InNabl ? ("Contracts decided. Continue to " + (o.CollegeDraftOn ? "the draft." : "free agency."), Drawn.Green)
             : o.Phase == OffseasonPhase.Draft ? ("The draft is under way.", Drawn.Amber)
+            : s.OverRosterMax > 0 && o.Phase == OffseasonPhase.FreeAgency ? ($"Release {Drawn.Plural(s.OverRosterMax, "player", "players")} on Your roster: {s.NextSeasonRosterMax} is the most you can carry.", Drawn.Amber)   // H341 (run 386)
             : s.MyRosterShort > 0 && s.SeasonStartHold() != null ? ($"Sign {Drawn.Plural(s.MyRosterShort, "more player", "more players")} before the season can start.", Drawn.Amber)
             : took.Count > 0 ? ($"Drafted {string.Join(" and ", took.Select(d => $"{d.Player.Name} at #{d.Pick}"))}. Free agency is open.", Drawn.Green)
             : ("Free agency is open.", Drawn.Green);

@@ -1422,7 +1422,10 @@ public sealed class GameWorld
                 if (team.Id == ManagedClubId) needs[team.Id].Clear();
                 var club = ClubOf(comp, team);
                 var locals = LocalsOf(comp.Profile, club);
-                var need = needs[team.Id].Count > 0 ? needs[team.Id].Dequeue() : new Departure(ExpectedCa(comp.Profile, team, team.Roster.Count), false);
+                // H339 (run 386): your sporting director signs at the level of your rotation (the eighth man's), not the
+                // twelfth man's: a tier-3 club left at nine signed CA 61 and 66 in a league of about 85.
+                int slot = team.Id == ManagedClubId ? Math.Min(team.Roster.Count, DirectorSlot) : team.Roster.Count;
+                var need = needs[team.Id].Count > 0 ? needs[team.Id].Dequeue() : new Departure(ExpectedCa(comp.Profile, team, slot), false);
                 if (lean.TryGetValue(comp.Key, out var shift) && shift != 0) need = need with { Ca = need.Ca + shift };
                 // Parity (critic review #2/#3: Sydney won 68 of 100 titles): a club far above its league's level can't
                 // replace like for like; the market prices it out and its replacements regress toward the league.
@@ -1488,7 +1491,7 @@ public sealed class GameWorld
             && mt.Roster.Where(p => !managedBefore.Contains(p.Id)).ToList() is { Count: > 0 } joinedByDirector)
             News.Add(($"{mt.FullName}: your sporting director's summer signings",
                 "You handed the end-of-summer signings to your sporting director (Staff page, Delegate). He made up the numbers to the league minimum of "
-                + $"{ManagedMinimum}:\n" + string.Join("\n", joinedByDirector.Select(p => $"{p.Name} ({p.PrimaryPosition}, CA {p.CurrentAbility}): "
+                + $"{ManagedMinimum} with players at the level of your rotation:\n" + string.Join("\n", joinedByDirector.Select(p => $"{p.Name} ({p.PrimaryPosition}, CA {p.CurrentAbility}): "
                     + $"{Budgets.Money(p.Contract?.Salary ?? 0)} × {p.Contract?.Years ?? 1}"))));
         // H56 (run 87): the minimum deals your sporting director signed to make up your roster are the owner's to fund.
         if (ManagedClubId is int mid && clubs.FirstOrDefault(x => x.team.Id == mid).team is { } managed)
@@ -1621,6 +1624,9 @@ public sealed class GameWorld
         double gap = home - now;
         return (int)Math.Round(Math.Clamp(gap * 3.0, -12, 20));
     }
+
+    /// <summary>H339 (run 386): the roster place your sporting director signs for (0-based: the eighth man, the end of a rotation).</summary>
+    public const int DirectorSlot = 7;
 
     /// <summary>The ability a club expects for its next roster spot: its league's slot table, shifted by how strong the club is.</summary>
     private static int ExpectedCa(CompetitionProfile profile, Team team, int slot)
