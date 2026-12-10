@@ -309,6 +309,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         CloseStopIfMovedOn();   // H323 (run 341)
         var s = Session; var o = s.Offseason;
         InOffseason = s.Phase == SessionPhase.Offseason && o != null;
+        LetAllGoText = ""; LetAllGoAsking = false;   // H489 (review): no bar left over from an earlier summer state
         Expiring.Clear(); FreeAgents.Clear(); Roster.Clear(); Overseas.Clear(); DraftPool.Clear(); DraftSlots.Clear();
         FreeAgentCards.Clear(); FreeAgentNote = DraftNote = RosterFullNote = "";
         // B3 (run 142): a college coach's draft is over in one press, so his Draft tabs stay open through free agency to

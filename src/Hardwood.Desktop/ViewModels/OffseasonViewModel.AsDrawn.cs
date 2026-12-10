@@ -276,14 +276,17 @@ public sealed partial class OffseasonViewModel
     {
         var rows = AdvisedLetGo;
         LetAllGoAsking = false;
-        LetAllGoText = rows.Count >= 2 ? $"Let go the {rows.Count} your staff wouldn't keep" : "";
+        LetAllGoText = rows.Count >= 2 ? $"Let go the {rows.Count} your staff didn't say to re-sign" : "";
         string names = string.Join(", ", rows.Select(r => r.Name));
         LetAllGoTip = rows.Count >= 2 ? $"{names}. They become free agents." : "";
-        LetAllGoAsk = rows.Count >= 2 ? $"Release {names}? They leave at once, and you can't undo it." : "";
+        // Review: say what it does to the roster, since several can go at once.
+        int left = Session.HumanTeam.Roster.Count - rows.Count, min = Session.MyRosterMin;
+        string roster = left < min ? $" That leaves {left} on the roster; you need {min} by the season." : $" That leaves {left} on the roster.";
+        LetAllGoAsk = rows.Count >= 2 ? $"Release {names}? They leave at once, and you can't undo it.{roster}" : "";
     }
 
     [RelayCommand] private void AskLetAllGo() { if (HasLetAllGo) { foreach (var r in Expiring) r.Asking = false; LetAllGoAsking = true; } }
-    [RelayCommand] private void KeepAll() => LetAllGoAsking = false;
+    [RelayCommand] private void KeepAll() { LetAllGoAsking = false; Status = "They stay on your list."; }
     [RelayCommand]
     private void LetAllGo()
     {

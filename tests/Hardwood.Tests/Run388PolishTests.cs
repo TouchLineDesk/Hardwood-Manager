@@ -54,6 +54,7 @@ public class Run388PolishTests
             Assert.True(off.HasLetAllGo);
             Assert.Contains(advised.Count.ToString(), off.LetAllGoText);
             foreach (var r in advised) Assert.Contains(r.Name, off.LetAllGoAsk);
+            Assert.Contains($"leaves {s.HumanTeam.Roster.Count - advised.Count} on the roster", off.LetAllGoAsk);
             // One row asking, then the bar: only one question at a time.
             off.AskLetGoCommand.Execute(off.Expiring[0]);
             off.AskLetAllGoCommand.Execute(null);
