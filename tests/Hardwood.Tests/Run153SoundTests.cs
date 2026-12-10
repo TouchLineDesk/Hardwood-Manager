@@ -310,7 +310,7 @@ public class Run153SoundTests
                 if (rec.Beds.Count > 0 && frames % 30 == 0)
                 {
                     if (game.Period == 1) earlyBeds.Add(rec.Beds[^1].Total);
-                    else if (page.MatchFrame is { } mf && game.Period >= game.Result.Periods && mf.Clock < 120 && Math.Abs(page.BarHomeScore - page.BarAwayScore) <= 6) { lateBeds.Add(rec.Beds[^1].Total); }
+                    else if (!game.Complete && page.MatchFrame is { } mf && (page.Script?.Input.Events.FirstOrDefault()?.Period ?? game.Period) >= game.Result.Periods && mf.Clock < 120 && Math.Abs(page.BarHomeScore - page.BarAwayScore) <= 6) { lateBeds.Add(rec.Beds[^1].Total); }   // run 391: LateAndClose's own rule: the period on screen (the engine runs a possession ahead), not after the engine's horn
                 }
             }
             Assert.True(page.Complete);

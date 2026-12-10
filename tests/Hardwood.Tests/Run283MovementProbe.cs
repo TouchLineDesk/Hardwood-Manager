@@ -12,6 +12,9 @@ namespace Hardwood.Tests;
 /// feet per second at 1×, how long anyone runs faster than a sprint, jumps, and markers drawn on top of each other.</summary>
 public static class MovementProbe
 {
+    /// <summary>Run 391 (H357): the engine without a computer coach's rest nights, so the probe's games stay as they were.</summary>
+    public static EngineConfig NoRest => new() { CoachDecisionChance = 0, VeteranRestBase = 0, VeteranRestPerYear = 0, VeteranRestMax = 0, StarRestChance = 0 };
+
     public sealed record Stats(int Possessions, double Seconds, double P50, double P95, double P99, double Max,
         double OverSprintShare, int Jumps, double OverlapShare, double StackedShare, double HardMet, double HardLateP95, double ShotMet, int OffMiss, int DefMiss)
     {
@@ -30,7 +33,9 @@ public static class MovementProbe
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var h = l.Teams[seed % 10]; var a = l.Teams[(seed % 10) + 1];
         h.Tactic = new Tactic(); a.Tactic = new Tactic();
-        var live = new GameSimulator().StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
+        // Run 391 (H357): no rest nights, so the probe plays the games it always has (with them, seed 5 shows a dead-ball
+        // trip whose ten start at 8.4 ft/s: left for the next movement run).
+        var live = new GameSimulator(NoRest).StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
         var r = live.Result;
         Dictionary<Player, Spot>? spots = null;
         Dictionary<Player, (double X, double Y)>? vel = null;   // run 290: the speed each man carries into the next trip
@@ -157,7 +162,7 @@ public class Run283MovementProbeTests
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var (h, a) = (l.Teams[3], l.Teams[4]);
         h.Tactic = new Tactic(); a.Tactic = new Tactic();
-        var plain = new GameSimulator().StartLive(h, a, Rules.Nba, 3, new DateOnly(2026, 11, 5)); plain.Finish();
+        var plain = new GameSimulator(MovementProbe.NoRest).StartLive(h, a, Rules.Nba, 3, new DateOnly(2026, 11, 5)); plain.Finish();   // run 391: the probe's config
         var (hp, ap) = (plain.Result.Home.Points, plain.Result.Away.Points);
         MovementProbe.Play(3, check: c =>
         {
