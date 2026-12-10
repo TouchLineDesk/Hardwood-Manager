@@ -1401,7 +1401,9 @@ public static class Board
             : continental ? $"{owner} is delighted: the {continentalTitle} title on top of the league goal."
             : deepRun && diff < 0 ? $"{owner} is proud of the {continentalRun!.Name} season, but the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."
             : seedOver >= 1 ? $"{owner} is delighted with the March run: {SeedPhrase(seed)} {MarchPhrase(madnessRound)}. AD confidence: {job.Confidence:0}/100."
-            : champions ? $"{owner} is delighted: the team {result}. Board confidence: {job.Confidence:0}/100."   // H346
+            // H346; H533 (run 390): the verdict names the title only. The result line above already says the rest ("stayed up,
+            // won the championship, but only division winners go up"), and the verdict repeated it word for word.
+            : champions ? $"{owner} is delighted: the team won the {(ctx.IsCollege ? "national championship" : ctx.IsNabl || ctx.PlayoffTeams > 1 ? "championship" : "league")}. Board confidence: {job.Confidence:0}/100."
             // H265 (run 375): a coach hired mid-season reads about his own games, never "the record was on target" at 29-53.
             : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
             : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? $"{owner} is {(winsVsTarget >= 0 ? "pleased" : "content")}: the goal was met, and {OwnPace()}."

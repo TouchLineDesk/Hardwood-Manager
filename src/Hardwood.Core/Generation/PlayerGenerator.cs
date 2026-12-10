@@ -125,6 +125,8 @@ public sealed class PlayerGenerator
             <= 26 => _rng.NextGaussian(10, 7),
             _ => _rng.NextGaussian(2, 2),
         };
+        // H530 (run 390): from 33 there is no headroom (the draw is still made, so the stream doesn't move).
+        if (age >= Season.DevelopmentEngine.SettledAge) return ca;
         return Math.Clamp(ca + (int)Math.Max(0, headroom), ca, 200);
     }
 

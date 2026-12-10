@@ -28,7 +28,7 @@ public sealed record TeamRankBar(string Label, string Rank, string Value, double
 public sealed record ColourSwatch(string Label, string Value, IBrush Fill);
 
 /// <summary>Run 362: a COMING UP row (the next games, with the night's channel).</summary>
-public sealed record ComingRow(string Day, Team? Team, string Opponent, string Note, IBrush Fg);
+public sealed record ComingRow(string Day, Team? Team, string Opponent, string Note, IBrush Fg, string? Tip = null);
 
 /// <summary>Run 362: a roster row as drawn (no shirt numbers: Danny closed H461).</summary>
 public sealed record DrawnRosterRow(Player Player, string Pos, string Age, string Nat, string Ca, string Pa,
@@ -352,11 +352,19 @@ public sealed partial class TeamViewModel
             "The arena's capacity and the club's following. The game doesn't count a crowd per night yet, so there is no attendance here."));
         if (!o.College && t.Money.Ready)
         {
-            long payroll = t.Roster.Sum(p => p.Contract?.Salary ?? 0);
-            long room = t.Money.WageBudget - payroll;
+            // H528: in your summer the deals that have ended aren't payroll until you re-sign them: count what the summer page
+            // counts (`MyCommittedWages` against `MySummerBudget`) and name the deals up for renewal beside it.
+            var up = IsYours ? s.MyExpiring : Array.Empty<Player>();
+            long payroll = up.Count > 0 ? s.MyCommittedWages : t.Roster.Sum(p => p.Contract?.Salary ?? 0);
+            long budget = up.Count > 0 ? s.MySummerBudget : t.Money.WageBudget;
+            long room = budget - payroll;
+            long upWages = up.Sum(p => p.Contract?.Salary ?? 0);
+            string upLine = up.Count > 0 ? $" · {Budgets.Money(upWages)} up for renewal" : "";
             tiles.Add(new("PAYROLL", Budgets.Money(payroll),
-                room >= 0 ? $"{Budgets.Money(room)} under the {(o.BossTitle == "Owner" ? "owner's" : "AD's")} {Budgets.Money(t.Money.WageBudget)}" : $"{Budgets.Money(-room)} over the budget",
-                room >= 0 ? Drawn.Green : Drawn.Red, "Wages signed against the budget the owner allows"));
+                (room >= 0 ? $"{Budgets.Money(room)} under the {(o.BossTitle == "Owner" ? "owner's" : "AD's")} {Budgets.Money(budget)}" : $"{Budgets.Money(-room)} over the budget") + upLine,
+                room >= 0 ? Drawn.Green : Drawn.Red,
+                up.Count > 0 ? $"Wages signed against the budget the owner allows. {Drawn.Plural(up.Count, "deal")} that ended this summer ({Budgets.Money(upWages)} a year as they were) count only once you re-sign them."
+                    : "Wages signed against the budget the owner allows"));
         }
         else if (o.College && s.World.College is { } cw)
         {
@@ -391,7 +399,7 @@ public sealed partial class TeamViewModel
         Coming = next.Select(g =>
         {
             var opp = g.Home == t ? g.Away : g.Home;
-            string note;
+            string note; string? tip = null;
             IBrush fg = Drawn.Muted;
             if (g.Stage.Length > 0 && g.Stage != CompetitionSeason.RegularSeason && g.Stage != "Regular season") { note = g.Stage; fg = Drawn.Amber; }
             else if (IsYours && s.Employed && s.MyGames().FirstOrDefault(mg => mg.Date == g.Date && mg.Opponent == opp && mg.Home == (g.Home == t)) is { } mg2)
@@ -399,9 +407,11 @@ public sealed partial class TeamViewModel
                 // Only your own schedule can be asked what a FUTURE night looks like: `BroadcastTonight` answers for today.
                 var night = s.BroadcastFor(mg2);
                 note = night.Code; if (night.OnNationalTv) fg = Drawn.Gold;
+                // H532 (run 390): the channel's code alone ("LES", "HSN") was unexplained: the tooltip names the channel.
+                tip = $"On {night.Outlet.Name}{(night.OnNationalTv ? ", national TV" : ", the regional channel")}";
             }
             else note = g.Home == t ? "Home" : "Away";
-            return new ComingRow(g.Date.ToString("MMM d").ToUpperInvariant(), opp, $"{(g.Home == t || g.Neutral ? "vs" : "at")} {opp.City}", note, fg);
+            return new ComingRow(g.Date.ToString("MMM d").ToUpperInvariant(), opp, $"{(g.Home == t || g.Neutral ? "vs" : "at")} {opp.City}", note, fg, tip);
         }).ToList();
         ComingEmpty = Coming.Count == 0 ? "No game drawn yet." : "";
     }
