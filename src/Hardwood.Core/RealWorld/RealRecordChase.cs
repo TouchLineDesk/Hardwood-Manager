@@ -76,14 +76,26 @@ public static class RealRecordChase
     }
 
     /// <summary>A team's points in a game against the real team record (Detroit's 186 in triple overtime, 1983).</summary>
-    public static ChaseNews? CheckTeam(RecordBook book, Team team, string opponent, int points, int against, DateOnly date)
+    public static ChaseNews? CheckTeam(RecordBook book, Team team, string opponent, int points, int against, DateOnly date, int overtimes = 0)
     {
         if (!book.RealMarks.TryGetValue("game-team-pts", out var m) || points <= m.Value) return null;
-        var news = new ChaseNews($"NBA record: {team.FullName} score {points}",
-            $"{team.FullName} scored {points} against {opponent} ({points}-{against}) on {date:MMM d}, the most points by a team in an NBA game. The old mark was {m.Value:N0} by the {m.Holder} ({m.When}).", true);
-        book.RealMarks["game-team-pts"] = new RealMark { Value = points, Holder = team.FullName, When = $"vs {opponent} ({points}-{against}), {date:MMM d, yyyy}" };
+        // H395 (run 386): a record set in overtime says so, as the old mark does ("in triple overtime").
+        string ot = OvertimeWords(overtimes);
+        var news = new ChaseNews($"NBA record: {team.FullName} score {points}" + (overtimes > 0 ? $" ({ot})" : ""),
+            $"{team.FullName} scored {points} against {opponent} ({points}-{against}{(overtimes > 0 ? ", " + ot : "")}) on {date:MMM d}, the most points by a team in an NBA game. The old mark was {m.Value:N0} by the {m.Holder} ({m.When}).", true);
+        book.RealMarks["game-team-pts"] = new RealMark { Value = points, Holder = team.FullName, When = $"vs {opponent} ({points}-{against}{(overtimes > 0 ? ", " + ot : "")}), {date:MMM d, yyyy}" };
         return news;
     }
+
+    /// <summary>H395 (run 386): "in overtime", "in double overtime" … "in 4 overtimes".</summary>
+    public static string OvertimeWords(int overtimes) => overtimes switch
+    {
+        <= 0 => "",
+        1 => "in overtime",
+        2 => "in double overtime",
+        3 => "in triple overtime",
+        _ => $"in {overtimes} overtimes",
+    };
 
     /// <summary>Seed the book from the league's players when it has no real marks yet (a save from before part 2b).</summary>
     public static void EnsureSeeded(League league)

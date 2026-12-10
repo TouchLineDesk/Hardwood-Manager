@@ -19,17 +19,38 @@ public sealed partial class GameSession
     /// </summary>
     public string? SeasonStartHold()
     {
-        if (!Employed || InCollege || Delegated.Signings) return null;
+        if (!Employed || InCollege) return null;
         if (Phase != SessionPhase.Offseason || Offseason?.Phase != OffseasonPhase.FreeAgency) return null;
         var waiting = MyExpiring;
         int have = HumanTeam.Roster.Count(p => !waiting.Contains(p)), min = NextSeasonRosterMin;
-        if (have >= min) return null;
+        // H341 (run 386): the draft can take a club over the maximum (a G League club at 14 drafted two: 16/15); the season
+        // asks you to release someone instead of starting with more than the league allows. Releasing is yours whoever signs.
+        if (OverRosterMax is int over and > 0)
+            return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season, {over} over the maximum of {NextSeasonRosterMax} in {NextSeasonLeagueName}. "
+                 + $"Release {(over == 1 ? "one" : over.ToString())} on the Your roster tab before the season can start.";
+        if (Delegated.Signings || have >= min) return null;
         int need = min - have;
         string league = NextSeasonLeagueName;
         return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season and need at least {min} to start it in {league}. "
              + $"Sign {need} more on the Free agents tab (a one-year minimum deal that fills the roster always fits the budget)"
              + (waiting.Count > 0 ? $" or renew some of the {waiting.Count} whose contracts are up" : "")
              + ", or let your sporting director make the end-of-summer signings (Staff page, Delegate).";
+    }
+
+    /// <summary>H341 (run 386): the most players your club may carry next season (the league it will play in).</summary>
+    public int NextSeasonRosterMax =>
+        InNabl ? (GoingDown() ? GameWorld.RosterMaximum : League.Finance.RosterMax)
+        : GoingUp() && HumanLeague?.Key == UsaPyramid.Tier2 ? League.Finance.RosterMax : GameWorld.RosterMaximum;
+
+    /// <summary>H341 (run 386): how many players signed for next season your club has over that maximum (0 when within it).</summary>
+    public int OverRosterMax
+    {
+        get
+        {
+            if (!Employed || InCollege) return 0;
+            var waiting = MyExpiring;
+            return Math.Max(0, HumanTeam.Roster.Count(p => !waiting.Contains(p)) - NextSeasonRosterMax);
+        }
     }
 
     /// <summary>The fewest players your club needs next season: the league it will play in (run 230).</summary>
@@ -46,7 +67,8 @@ public sealed partial class GameSession
     public void PostSeasonStartHold(string hold)
     {
         var waiting = MyExpiring;
-        string title = $"Sign {NextSeasonRosterMin - HumanTeam.Roster.Count(p => !waiting.Contains(p))} more before the season";
+        string title = OverRosterMax is int over and > 0 ? $"Release {over} before the season"
+            : $"Sign {NextSeasonRosterMin - HumanTeam.Roster.Count(p => !waiting.Contains(p))} more before the season";
         if (Inbox.Any(m => m.Date == Today && m.Title == title)) return;
         Post(title, hold, "Roster");
     }
