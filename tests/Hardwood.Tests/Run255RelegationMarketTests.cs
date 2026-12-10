@@ -31,7 +31,14 @@ public class Run255RelegationMarketTests
     [Fact]
     public void Going_down_the_room_is_the_league_below_and_stars_ask_after_the_cut()
     {
-        var s = ToFreeAgency(31);
+        // Run 387 (H432): ask the game, not the seed. With the fourth quarter no longer squeezing leads, seed 31's weakest
+        // club finished above the drop; take the first seed whose weakest club goes down.
+        GameSession s = null!;
+        foreach (var seed in new ulong[] { 31, 77, 9, 2026, 5 })
+        {
+            s = ToFreeAgency(seed);
+            if (s.GoingDown()) break;
+        }
         var down = s.RelegationOutlook();
         _out.WriteLine($"{s.HumanTeam.FullName}: going down {s.GoingDown()}, outlook {down}, budget {s.HumanTeam.Money.WageBudget}, summer {s.MySummerBudget}, committed {s.MyCommittedWages}, room {s.MyWageRoom}");
         Assert.True(s.GoingDown());
