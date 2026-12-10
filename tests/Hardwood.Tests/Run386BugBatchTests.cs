@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>Run 386, bug batch 10 (Danny's Dec 9 order): H339 (the sporting director signs at the rotation's level), H341
-/// (the season asks you to release when the draft took you over the maximum; computer clubs let their least able man go),
+/// (the season asks you to release when the draft took you over the maximum; a probe that no computer club starts a season over it),
 /// H390 (negative money reads "-$40K") and H395 (a record set in overtime says so).</summary>
 public class Run386BugBatchTests
 {
@@ -93,7 +93,7 @@ public class Run386BugBatchTests
         Assert.Null(s.SeasonStartHold());
     }
 
-    /// <summary>H341, computer clubs: no club anywhere starts the season over the maximum.</summary>
+    /// <summary>H341, computer clubs (a guard, no code change: none was found over the maximum): no club anywhere starts the season over it.</summary>
     [Fact]
     public void H341_no_club_starts_a_season_over_the_maximum()
     {

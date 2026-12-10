@@ -1625,10 +1625,10 @@ public sealed class GameWorld
         return (int)Math.Round(Math.Clamp(gap * 3.0, -12, 20));
     }
 
-    /// <summary>The ability a club expects for its next roster spot: its league's slot table, shifted by how strong the club is.</summary>
     /// <summary>H339 (run 386): the roster place your sporting director signs for (0-based: the eighth man, the end of a rotation).</summary>
     public const int DirectorSlot = 7;
 
+    /// <summary>The ability a club expects for its next roster spot: its league's slot table, shifted by how strong the club is.</summary>
     private static int ExpectedCa(CompetitionProfile profile, Team team, int slot)
     {
         double quality = team.Roster.Count >= 5 ? Strength(team) - (SlotCa.Take(8).Zip(new[] { .18, .16, .14, .13, .12, .10, .09, .08 }, (c, w) => c * w).Sum() + profile.StrengthOffset) : 0;
