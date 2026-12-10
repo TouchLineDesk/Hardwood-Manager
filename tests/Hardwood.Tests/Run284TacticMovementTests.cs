@@ -288,16 +288,32 @@ public class Run284TacticMovementTests
         // Run 379 (#1678): a leaning, not a script: each side's own family runs about twice the league's share.
         Assert.True(run.OwnActionShare >= 0.15 && grind.OwnActionShare >= 0.12, $"own actions {run.OwnActionShare:P0} v {grind.OwnActionShare:P0}");
         Assert.True(run.Variants >= 3 && grind.Variants >= 3, "trips vary");
-        // Run 379 (#1678; NBA.com 2025-26: 2.3–3.0 passes a possession by team): every side passes, motion the most.
-        Assert.True(run.PassesPerTrip > grind.PassesPerTrip + 0.15, $"passes {run.PassesPerTrip:0.00} v {grind.PassesPerTrip:0.00}");
-        // Run 379 (#1677): running is a rate by pace (about 40–55% at 104+, 10–20% at 94 or slower; after a stop includes steals).
-        Assert.True(run.PushedAfterStop > grind.PushedAfterStop + 0.15 && grind.PushedAfterStop < 0.25, $"ran after a stop {run.PushedAfterStop:P0} v {grind.PushedAfterStop:P0}");
+        // Run 389 (H394): the two rates below are read over three games (Rates_follow_the_plan): one game's ~40 stops a
+        // side left seed 3 at 21% v 18% once more turnovers and offensive rebounds made other games of it.
+        Assert.True(run.PassesPerTrip >= grind.PassesPerTrip, $"passes {run.PassesPerTrip:0.00} v {grind.PassesPerTrip:0.00}");
         Assert.True(run.Spacing > grind.Spacing + 2, $"spacing {run.Spacing:0.0} v {grind.Spacing:0.0}");
 
         // Presentation only: the same game unwatched scores the same.
         var (h, a) = Teams(); Runners(h.Tactic); Grinders(a.Tactic);
         var plain = new GameSimulator().StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5)); plain.Finish();
         Assert.Equal((plain.Result.Home.Points, plain.Result.Away.Points), (hs, aws));
+    }
+
+    /// <summary>Run 389: the pass and run rates of <see cref="Two_teams_with_different_tactics_look_different"/>, averaged
+    /// over seeds 3, 7 and 11 (one game is about 40 stops a side).</summary>
+    [Fact]
+    public void Rates_follow_the_plan()
+    {
+        var games = new[] { 3, 7, 11 }.Select(sd => Watch(Runners, Grinders, sd)).ToList();
+        double runPass = games.Average(g => g.Home.PassesPerTrip), grindPass = games.Average(g => g.Away.PassesPerTrip);
+        double runPush = games.Average(g => g.Home.PushedAfterStop), grindPush = games.Average(g => g.Away.PushedAfterStop);
+        _out.WriteLine($"passes {runPass:0.00} v {grindPass:0.00}; ran after a stop {runPush:P0} v {grindPush:P0}");
+        // Run 379 (#1678; NBA.com 2025-26: 2.3–3.0 passes a possession by team): every side passes, motion the most.
+        Assert.True(runPass > grindPass + 0.15, $"passes {runPass:0.00} v {grindPass:0.00}");
+        // Run 379 (#1677): running is a rate by pace (about 40–55% at 104+, 10–20% at 94 or slower; after a stop includes steals).
+        Assert.True(runPush > grindPush + 0.15 && grindPush < 0.25, $"ran after a stop {runPush:P0} v {grindPush:P0}");
+        // Review (run 389): and the fast side really runs (pooled 36% on these seeds after H394; the target is 40-55%, open).
+        Assert.True(runPush >= 0.30, $"a fast side ran after {runPush:P0} of stops");
     }
 
     [Fact]

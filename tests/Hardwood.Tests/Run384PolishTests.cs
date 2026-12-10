@@ -65,8 +65,16 @@ public class Run384PolishTests
     {
         var s = GameSession.NewGame(31, 1, null);
         // A national night (on a regional one your own desk shows your notebook, not the league).
-        var g = s.MyGames().First(x => !x.Played && s.NationalDeskOn(x.Home ? s.HumanTeam : x.Opponent, x.Home ? x.Opponent : s.HumanTeam, x.Date));
-        while (s.Today < g.Date) s.AdvanceDay();
+        // Run 389: which night is national is read from the season so far, so a night picked on day one can turn regional
+        // by the time it comes (seed 31 after H394): walk to the next one that is still national on the day.
+        MyGame g = null!;
+        for (int tries = 0; tries < 10; tries++)
+        {
+            g = s.MyGames().First(x => !x.Played && x.Date >= s.Today && s.NationalDeskOn(x.Home ? s.HumanTeam : x.Opponent, x.Home ? x.Opponent : s.HumanTeam, x.Date));
+            while (s.Today < g.Date) s.AdvanceDay();
+            if (s.NationalDeskOn(g.Home ? s.HumanTeam : g.Opponent, g.Home ? g.Opponent : s.HumanTeam, s.Today)) break;
+            s.AdvanceDay();
+        }
         var home = g.Home ? s.HumanTeam : g.Opponent; var away = g.Home ? g.Opponent : s.HumanTeam;
         Assert.True(s.NationalDeskOn(home, away, s.Today));
         // The rest of the night, played as the game plays it before your tip-off.

@@ -15,6 +15,9 @@ public class LiveGameTests
         var league = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var sim = new GameSimulator();
         var instant = sim.Simulate(league.Teams[0], league.Teams[1], Rules.Nba, 4242, keepLog: true, date: new DateOnly(2026, 11, 5));
+        // Run 389: the instant game's injuries stay with the players (Roll sets them); the live game must start from the
+        // same rosters, or a starter hurt in the first game sits out the second (seed 4242 after H394: Randall).
+        foreach (var (p, _) in instant.Injuries) p.Injury = null;
         var live = sim.StartLive(league.Teams[0], league.Teams[1], Rules.Nba, 4242, new DateOnly(2026, 11, 5));
         int steps = 0;
         while (live.Step()) steps++;

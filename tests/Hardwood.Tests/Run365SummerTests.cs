@@ -150,6 +150,7 @@ public class Run365SummerTests
         Assert.Equal("DONE", off.Path[2].When);
 
         // On the clock: the Draft tab, the gold row, and no free agency yet.
+        BugFinderTests.AnswerQuestions(vm);   // run 389: a question in the inbox holds Continue first (Danny's Dec 5 rule)
         vm.ContinueCommand.Execute(null); settle();
         off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
         Assert.Equal(OffseasonPhase.Draft, o.Phase);

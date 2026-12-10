@@ -99,6 +99,7 @@ public static class BalanceAudit
         var pts = new List<double>(); var poss = new List<double>(); var fg = new List<double>(); var tp = new List<double>();
         var tpRate = new List<double>(); var ftRate = new List<double>(); var home = new List<double>(); var ot = new List<double>();
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
+        var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
         var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var meanAge = new List<double>();
         var devYoung = new List<double>(); var devPrime = new List<double>(); var devOld = new List<double>();
@@ -223,6 +224,10 @@ public static class BalanceAudit
             rimShare.Add(boxes.Sum(b => b.Lines.Sum(l => l.ZoneAttempts[0])) / (double)boxes.Sum(b => b.FGA));
             astPer.Add(boxes.Average(b => b.Assists));
             andOnes.Add(boxes.Average(b => b.Lines.Sum(l => l.AndOnes)));
+            tovPer.Add(boxes.Average(b => b.Turnovers));
+            orebPer.Add(boxes.Average(b => b.OReb));
+            at28.Add(boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
+                .Count(g => g.Count() >= 50 && g.Average(l => l.Points) >= 28));
             home.Add(games.Count(g => g.Winner == g.Home) / (double)games.Count);
             ot.Add(games.Count(g => g.Overtimes > 0) / (double)games.Count);
             var table = played.Outcome.Standings.All();
@@ -263,6 +268,11 @@ public static class BalanceAudit
         m.Add(new("NABL games", "Shots at the rim (share of FGA)", "0.000", rimShare, 0.27, 0.35, "NBA 2018-25, 0-3 ft"));
         m.Add(new("NABL games", "Assists per team per game", "0.0", astPer, 24, 28, "NBA 2018-25"));
         m.Add(new("NABL games", "And-ones per team per game", "0.0", andOnes, 1.6, 3.6, "NBA 2018-25"));
+        // H394 (run 389): turnovers and offensive rebounds weren't checked (12.9-13.1 and 9.4-9.7 a team before run 389).
+        // NBA 2018-25: turnovers about 13.2-14.8 a team, offensive rebounds about 9.7-11.3; players at 28+ ppg 3-7 a season.
+        m.Add(new("NABL games", "Turnovers per team per game", "0.0", tovPer, 13.0, 15.5, "NBA 2018-25"));
+        m.Add(new("NABL games", "Offensive rebounds per team per game", "0.0", orebPer, 9.7, 12.0, "NBA 2018-25"));
+        m.Add(new("NABL competitive balance", "Players at 28+ points a game (50+ games)", "0", at28, 2, 8, "NBA 2018-25: about 3-7"));
         m.Add(new("NABL games", "Home win %", "0.000", home, 0.53, 0.60, "NBA 2018-25"));
         m.Add(new("NABL games", "Games going to overtime", "0.000", ot, 0.04, 0.08, "NBA ~5-6%"));
         // Records: NBA best record 57-68 wins, worst 15-25, spread (SD of wins) ~11-14 over recent seasons.

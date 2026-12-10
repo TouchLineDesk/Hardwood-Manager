@@ -245,6 +245,42 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "boxline")
+        {
+            // H394 (run 389): the NBA's box line and scoring spread over a real-world regular season under the engine's
+            // NBA rules: per team-game averages against real targets, how many players average 28+ (min 50 games), and the
+            // top scorers. Pro-only overrides for an A/B (college keeps its own College* values): --tov, --oreb, --sharp,
+            // --cap, --over, --starcap, --starbonus.
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--tov") is { } tv) cfg.TurnoverBase = double.Parse(tv, inv);
+            if (ArgValue(args, "--oreb") is { } ob) cfg.OffensiveReboundBase = double.Parse(ob, inv);
+            if (ArgValue(args, "--sharp") is { } sh) cfg.UsageSharpness = double.Parse(sh, inv);
+            if (ArgValue(args, "--cap") is { } cp) cfg.MaxShotShare = double.Parse(cp, inv);
+            if (ArgValue(args, "--over") is { } ov) cfg.ShotShareOverCap = double.Parse(ov, inv);
+            if (ArgValue(args, "--starcap") is { } sc) cfg.StarAbilityCap = double.Parse(sc, inv);
+            if (ArgValue(args, "--starbonus") is { } sb) cfg.StarShareBonus = double.Parse(sb, inv);
+            var rng = new Rng(seed ^ 0xABCDEF);
+            var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
+            var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);
+            var games = outcome.RegularSeason;
+            Console.WriteLine($"boxline seed {seed}: {games.Count} games");
+            Console.WriteLine(LeagueAverages.From(games).Report());
+            var tot = new Dictionary<Player, (int g, int pts, int reb, double min)>();
+            foreach (var g in games)
+            foreach (var box in new[] { g.Home, g.Away })
+            foreach (var l in box.Lines.Where(l => l.Seconds > 0))
+            {
+                var t = tot.GetValueOrDefault(l.Player);
+                tot[l.Player] = (t.g + 1, t.pts + l.Points, t.reb + l.Rebounds, t.min + l.Minutes);
+            }
+            var qual = tot.Where(kv => kv.Value.g >= 50).Select(kv => (p: kv.Key, ppg: (double)kv.Value.pts / kv.Value.g, rpg: (double)kv.Value.reb / kv.Value.g)).ToList();
+            Console.WriteLine($"28+ ppg: {qual.Count(x => x.ppg >= 28)}   25+ ppg: {qual.Count(x => x.ppg >= 25)}   20+ ppg: {qual.Count(x => x.ppg >= 20)}   12+ rpg: {qual.Count(x => x.rpg >= 12)}");
+            Console.WriteLine("top: " + string.Join(", ", qual.OrderByDescending(x => x.ppg).Take(8).Select(x => $"{x.p.LastName} {x.ppg:F1}")));
+            Console.WriteLine("reb: " + string.Join(", ", qual.OrderByDescending(x => x.rpg).Take(4).Select(x => $"{x.p.LastName} {x.rpg:F1}")));
+            return 0;
+        }
+
         if (cmd == "margins")
         {
             // H432 (run 387): how leads move in the last quarter. Random NBA pairings, FIBA games and the college schedule

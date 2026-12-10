@@ -172,7 +172,9 @@ public class Run148MatchViewTests
 
             var home = s.HumanTeam; var away = s.League.Teams.First(t => t != home);
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
+            var hurt = home.Roster.Concat(away.Roster).ToDictionary(p => p, p => p.Injury);   // run 389: the first game's injuries stay with the players
             var plain = new GameSimulator().StartLive(home, away, s.League.Rules, 314, s.Today); plain.Finish();
+            foreach (var (p, inj) in hurt) p.Injury = inj;
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
             var game = new GameSimulator().StartLive(home, away, s.League.Rules, 314, s.Today);
             var page = new LiveGameViewModel(vm, game, new());
