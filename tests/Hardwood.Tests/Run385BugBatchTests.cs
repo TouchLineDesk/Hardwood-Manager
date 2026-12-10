@@ -59,7 +59,22 @@ public class Run385BugBatchTests
         Assert.Contains(t.Roster.First(p => p.Id == 7), Lineups.StartingFive(t, null));
     }
 
-    /// <summary>H328: a newcomer leaves your plan alone and waits on the bench; an automatic rotation stays automatic.</summary>
+    /// <summary>H328 (review): a starter's slot never goes to a hurt man while a fit one is left.</summary>
+    [Fact]
+    public void A_starter_leaving_skips_the_injured()
+    {
+        var (t, chart) = Club();
+        var today = new DateOnly(2026, 11, 1);
+        var hurt = t.Roster.First(p => p.Id == 7);
+        hurt.Injury = new Injury { Name = "Ankle sprain", Occurred = today, ReturnDate = today.AddDays(10) };
+        var gone = t.Roster.First(p => p.Id == 2);
+        t.Roster.Remove(gone);
+        Lineups.Departed(t, gone, today);
+        Assert.NotEqual(7, chart.Starters[1]);
+        Assert.True(t.Roster.First(p => p.Id == chart.Starters[1]).IsAvailable(today));
+    }
+
+    /// <summary>H328: a newcomer leaves the starters alone and plays if he's good enough; an automatic rotation stays automatic.</summary>
     [Fact]
     public void A_newcomer_waits_on_the_bench_and_auto_stays_auto()
     {
@@ -69,7 +84,14 @@ public class Run385BugBatchTests
         Lineups.Joined(t, star);
         Assert.Same(chart, t.DepthChart);
         Assert.Equal(new[] { 1, 2, 3, 4, 5 }, chart.Starters);
-        Assert.Equal(0, chart.MinutesTargets.GetValueOrDefault(20));
+        // A star plays at once: he takes the weakest rotation man's 18 minutes (CA 90), who drops to the bench.
+        Assert.Equal(18.0, chart.MinutesTargets[20]);
+        Assert.False(chart.MinutesTargets.ContainsKey(9));
+        // A fringe signing (outside the top nine by ability) waits on the bench.
+        var fringe = P(21, Position.PG, 60);
+        t.Roster.Add(fringe);
+        Lineups.Joined(t, fringe);
+        Assert.Equal(0, chart.MinutesTargets.GetValueOrDefault(21));
 
         var auto = new Team { Id = 2, City = "B", Name = "B", Abbreviation = "BBB", Division = "D" };
         auto.Roster.Add(star);
