@@ -309,6 +309,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         CloseStopIfMovedOn();   // H323 (run 341)
         var s = Session; var o = s.Offseason;
         InOffseason = s.Phase == SessionPhase.Offseason && o != null;
+        LetAllGoText = ""; LetAllGoAsking = false;   // H489 (review): no bar left over from an earlier summer state
         Expiring.Clear(); FreeAgents.Clear(); Roster.Clear(); Overseas.Clear(); DraftPool.Clear(); DraftSlots.Clear();
         FreeAgentCards.Clear(); FreeAgentNote = DraftNote = RosterFullNote = "";
         // B3 (run 142): a college coach's draft is over in one press, so his Draft tabs stay open through free agency to
@@ -416,6 +417,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 Sub = $"{PosText.Of(p)} · {p.Age(s.Today)} · {StaffAdvice(s, p).Role}", Staff = StaffAdvice(s, p).Text,
             });
         }
+        DrawLetAllGo();   // H489 (run 388)
         // Review (PR #332): only the NBA's renewals are in the summer's report; elsewhere the line has no counts.
         ContractsDoneText = Expiring.Count > 0 ? "" : ContractsDone(o.Report, team, s.InNabl && renewing, freeAgency,
             counts: s.InNabl, draftNow: o.Phase == OffseasonPhase.Draft);

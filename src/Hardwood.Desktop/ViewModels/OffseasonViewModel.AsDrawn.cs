@@ -247,7 +247,7 @@ public sealed partial class OffseasonViewModel
     /// <summary>Raised when a deal is opened, so a stacked page can bring the panel into view.</summary>
     public event Action? DealOpened;
     [RelayCommand] private void OpenDeal(ExpiringRow? row) { if (row == null) return; PickExpiring(row); DealOpened?.Invoke(); }
-    [RelayCommand] private void AskLetGo(ExpiringRow? row) { if (row == null) return; foreach (var r in Expiring) r.Asking = r == row; }
+    [RelayCommand] private void AskLetGo(ExpiringRow? row) { if (row == null) return; LetAllGoAsking = false; foreach (var r in Expiring) r.Asking = r == row; }
     [RelayCommand] private void KeepHim(ExpiringRow? row) { if (row != null) { row.Asking = false; Status = $"{row.Name} stays on your list."; } }
     [RelayCommand]
     private void LetGo(ExpiringRow? row)
@@ -256,6 +256,48 @@ public sealed partial class OffseasonViewModel
         Session.ReleaseExpiring(row.Player);
         if (Talk.Player == row.Player) Talk.Show(null);
         Status = $"{row.Name} leaves as a free agent.";
+        Shell.AfterTick();
+        Refresh();
+    }
+
+    // ---- H489 (run 388, panel: Sam): the deals your staff would let go, released together (two presses, like one row)
+    /// <summary>The rows your staff wouldn't keep: "Let go" (above the minimum, or he won't sign) and "Your call" (a bench player at
+    /// about the minimum, Sam's three on $20–30K). Never a "Re-sign" or "Keep him if you can".</summary>
+    public IReadOnlyList<ExpiringRow> AdvisedLetGo => Expiring.Where(r => r.Staff.StartsWith("Let go", StringComparison.Ordinal) || r.Staff.StartsWith("Your call", StringComparison.Ordinal)).ToList();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLetAllGo))] private string _letAllGoText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(LetAllGoIdle))] private bool _letAllGoAsking;
+    /// <summary>Shown only for two or more: one is the row's own button.</summary>
+    public bool HasLetAllGo => LetAllGoText.Length > 0;
+    public bool LetAllGoIdle => !LetAllGoAsking;
+    [ObservableProperty] private string _letAllGoTip = "";
+    [ObservableProperty] private string _letAllGoAsk = "";
+
+    private void DrawLetAllGo()
+    {
+        var rows = AdvisedLetGo;
+        LetAllGoAsking = false;
+        LetAllGoText = rows.Count >= 2 ? $"Let go the {rows.Count} your staff didn't say to re-sign" : "";
+        string names = string.Join(", ", rows.Select(r => r.Name));
+        LetAllGoTip = rows.Count >= 2 ? $"{names}. They become free agents." : "";
+        // Review: say what it does to the roster, since several can go at once.
+        int left = Session.HumanTeam.Roster.Count - rows.Count, min = Session.MyRosterMin;
+        string roster = left < min ? $" That leaves {left} on the roster; you need {min} by the season." : $" That leaves {left} on the roster.";
+        LetAllGoAsk = rows.Count >= 2 ? $"Release {names}? They leave at once, and you can't undo it.{roster}" : "";
+    }
+
+    [RelayCommand] private void AskLetAllGo() { if (HasLetAllGo) { foreach (var r in Expiring) r.Asking = false; LetAllGoAsking = true; } }
+    [RelayCommand] private void KeepAll() { LetAllGoAsking = false; Status = "They stay on your list."; }
+    [RelayCommand]
+    private void LetAllGo()
+    {
+        var rows = AdvisedLetGo.Where(r => Session.MyExpiring.Contains(r.Player)).ToList();
+        if (rows.Count == 0) { LetAllGoAsking = false; return; }
+        foreach (var r in rows)
+        {
+            Session.ReleaseExpiring(r.Player);
+            if (Talk.Player == r.Player) Talk.Show(null);
+        }
+        Status = rows.Count == 1 ? $"{rows[0].Name} leaves as a free agent." : $"{Drawn.Plural(rows.Count, "player")} leave as free agents: {string.Join(", ", rows.Select(r => r.Name))}.";
         Shell.AfterTick();
         Refresh();
     }

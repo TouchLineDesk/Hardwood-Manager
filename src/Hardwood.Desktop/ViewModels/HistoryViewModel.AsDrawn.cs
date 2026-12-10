@@ -206,7 +206,7 @@ public sealed partial class HistoryViewModel
         if (own != null && _ownLeague)
         {
             Brand = CompetitionBrand.League(own.Profile.Name, "");
-            ChampionsTitle = $"EVERY {own.Profile.Name.ToUpperInvariant()} CHAMPION"; ThirdHeader = "THIRD PLACE";
+            ThirdHeader = "THIRD PLACE";
             foreach (var h in own.History.OrderByDescending(h => h.Season))
             {
                 Team? champ = s.FindTeam(h.ChampionId), runner = s.FindTeam(h.RunnerUpId);
@@ -214,7 +214,11 @@ public sealed partial class HistoryViewModel
                 _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, h.ThirdPlaceName ?? "–", null, you, true, mine), false));
                 if (!HasLatest) Latest(champ, $"{SeasonText(h.Season)} CHAMPIONS", $"{h.ChampionName} beat {h.RunnerUpName}", "", null, "", "", Facts(h.ChampionName, h.RunnerUpName, you, mine));
             }
-            ChampionsNote = own.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played." : "";
+            // H514 (run 388): the game keeps a league abroad's or a lower tier's champions only from the world's first season,
+            // so the list doesn't say "every" champion and says where it starts.
+            ChampionsTitle = $"{own.Profile.Name.ToUpperInvariant()} CHAMPIONS";
+            ChampionsNote = own.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played."
+                : $"Champions since {SeasonText(own.History.Min(h => h.Season))}, the first season of this world: earlier titles aren't kept.";
             Bars(own.History.GroupBy(h => h.ChampionId).Select(g => (s.FindTeam(g.Key), g.Last().ChampionName, 0, g.Count())).OrderByDescending(x => x.Item4).ToList());
             return;
         }

@@ -146,6 +146,19 @@
         <c:SplitPanel x:Name="DealSplit" Ratio="1.9" StackBelow="900" IsVisible="{Binding ShowDealLists}">
           <Panel x:Name="DealLists">
             <StackPanel Spacing="10" IsVisible="{Binding IsContracts}">
+              <!-- H489 (run 388): the deals the staff would let go, together; two presses, as on a row. -->
+              <Border x:Name="LetAllGoBar" Classes="recruitCard" Padding="12,8" IsVisible="{Binding HasLetAllGo}">
+                <Panel>
+                  <WrapPanel IsVisible="{Binding LetAllGoIdle}">
+                    <Button Classes="sumAct" Content="{Binding LetAllGoText}" Foreground="#F3A0A0" Command="{Binding AskLetAllGoCommand}" ToolTip.Tip="{Binding LetAllGoTip}"/>
+                  </WrapPanel>
+                  <WrapPanel IsVisible="{Binding LetAllGoAsking}">
+                    <TextBlock Text="{Binding LetAllGoAsk}" FontSize="12" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button Classes="sumAct" Content="Keep them" Command="{Binding KeepAllCommand}"/>
+                    <Button Classes="sumAct" Content="Release them now" Foreground="#F3A0A0" Command="{Binding LetAllGoCommand}"/>
+                  </WrapPanel>
+                </Panel>
+              </Border>
               <ItemsControl x:Name="ExpiringRows" ItemsSource="{Binding Expiring}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ExpiringRow">
                   <Border Classes="recruitCard" Padding="14,10" Margin="0,0,0,8">
