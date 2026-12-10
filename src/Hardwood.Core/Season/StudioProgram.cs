@@ -129,7 +129,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The ticker: your club's notebook, or the day's other games (finals once the game is on), or the other series.</summary>
-    private (string Label, List<string> Items) StudioTicker(BroadcastNight n, bool local, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals, bool? won)
+    private (string Label, List<string> Items) StudioTicker(BroadcastNight n, bool local, Team home, Team away, DateOnly date, IReadOnlyList<GameResult>? finals, bool? won, bool final = true)
     {
         var us = HumanTeam;
         if (local)
@@ -152,7 +152,7 @@ public sealed partial class GameSession
                     : $"{(x.Hi > x.Lo ? x.S.Higher : x.S.Lower).Abbreviation} lead {(x.Hi > x.Lo ? x.S.Lower : x.S.Higher).Abbreviation} {Math.Max(x.Hi, x.Lo)}-{Math.Min(x.Hi, x.Lo)}").ToList();
             if (other.Count > 0) return ("PLAYOFFS", other);
         }
-        var items = finals != null ? LeagueFinals(home, finals) : new();
+        var items = finals != null ? LeagueFinals(home, finals, half: !final) : new();   // H492: at your half, theirs too
         if (items.Count == 0)
         {
             if (InCollege) items = date == Today ? HalftimeAround(home, away).Select(x => finals == null && x.StartsWith("Final", StringComparison.Ordinal) ? "" : x).Where(x => x != "").ToList() : new();
@@ -165,9 +165,20 @@ public sealed partial class GameSession
     }
 
     /// <summary>The top league's other finals of the day, from the games already played when yours tips off.</summary>
-    private List<string> LeagueFinals(Team home, IReadOnlyList<GameResult> played) => !InNabl ? new() :
+    /// <summary>H492 (run 384): the whole day is played before your tip-off, so at your halftime the other games are shown at
+    /// their own half (from the quarters the engine kept), not as finals.</summary>
+    private List<string> LeagueFinals(Team home, IReadOnlyList<GameResult> played, bool half = false) => !InNabl ? new() :
         played.Where(r => r.Home.Team != home && r.Away.Team != home && League.Teams.Contains(r.Home.Team) && League.Teams.Contains(r.Away.Team))
-            .Select(r => $"Final: {r.Away.Team.Abbreviation} {r.Away.Points}, {r.Home.Team.Abbreviation} {r.Home.Points}").ToList();
+            .Select(r => half && HalfScore(r) is { } x ? $"Half: {r.Away.Team.Abbreviation} {x.Away}, {r.Home.Team.Abbreviation} {x.Home}"
+                : $"Final: {r.Away.Team.Abbreviation} {r.Away.Points}, {r.Home.Team.Abbreviation} {r.Home.Points}").ToList();
+
+    /// <summary>The score at the half from the kept periods; null when the game didn't keep them.</summary>
+    internal static (int Home, int Away)? HalfScore(GameResult r)
+    {
+        int n = Math.Max(1, r.Periods / 2);
+        if (r.Periods < 2 || r.Home.PointsByPeriod.Length < n || r.Away.PointsByPeriod.Length < n) return null;
+        return (r.Home.PointsByPeriod.Take(n).Sum(), r.Away.PointsByPeriod.Take(n).Sum());
+    }
 
     private string StudioWhy(BroadcastNight n, bool local, Team home, DateOnly date) => local
         ? home == HumanTeam ? $"A {date.DayOfWeek} home game on your own channel: two on the desk, all about your team." : "On the road, and the studio is still your own channel's."
@@ -187,7 +198,7 @@ public sealed partial class GameSession
             : Regex.Replace(Regex.Replace(s, @"(the )?HSN World Feed", m => m.Groups[1].Success ? n.Code : $"{n.Code} Tip-Off"), @"\bHSN\b", n.Code);
         var aired = beats.Select(b => StudioProgram.AsTable(b with { Title = Say(b.Title), Line = b.Line is { } l && Say(l.Text) is var t && t != l.Text ? l with { Text = t } : b.Line })).ToList();
         var look = StudioLook.For(p, n.Holiday, local, HumanTeam);
-        var (label, tick) = StudioTicker(n, local, home, away, date, finals, won);
+        var (label, tick) = StudioTicker(n, local, home, away, date, finals, won, final);
         var (title, line) = SeriesBox(series, home, away, final);
         string kind = local ? "REGIONAL" : n.Kind switch { BroadcastKind.Holiday => n.Holiday!.Name, BroadcastKind.Playoffs => "PLAYOFFS", BroadcastKind.Cup => n.Title, BroadcastKind.Event => n.Title, _ => "NATIONAL" };
         return new(look, Say(show).ToUpperInvariant(), $"{(local ? n.Outlet.Name.ToUpperInvariant() : n.Code)} · {kind}", StudioWhy(n, local, home, date), cast, aired, label, tick, title, line);
@@ -288,7 +299,7 @@ public sealed partial class GameSession
             .Concat(beats.Where(b => b.Line != null).Select(b => b.Line!.Speaker)).DistinctBy(a => a.Key).ToList();
     /// <summary>Vern Haskell is on the desk, as before the game: the top league's postseason and the big US holidays.</summary>
     private bool CoachNight(BroadcastNight n) => !InCollege && (InNabl && Phase == SessionPhase.Postseason || !(Abroad && MyLevel == 0) && n.Holiday is { Marquee: true });
-    private IReadOnlyList<string> Around(GameResult r, IReadOnlyList<GameResult> played) => InCollege ? HalftimeAround(r.Home.Team, r.Away.Team) : LeagueFinals(r.Home.Team, played);
+    private IReadOnlyList<string> Around(GameResult r, IReadOnlyList<GameResult> played, bool half = false) => InCollege ? HalftimeAround(r.Home.Team, r.Away.Team) : LeagueFinals(r.Home.Team, played, half);
     private DeskBeat AroundWords(DeskBeat b) => !InCollege && b.Kicker == "AROUND COLLEGE" ? b with { Kicker = "AROUND THE LEAGUE", Line = b.Line! with { Text = b.Line.Text.Replace("around the country", "around the league", StringComparison.Ordinal) } } : b;
 
     public StudioProgram StudioHalftime(GameResult r, double homeChance, Func<Team, (OffensiveSystem system, DefensiveScheme scheme)?>? read, IReadOnlyList<GameResult> played)
@@ -298,7 +309,7 @@ public sealed partial class GameSession
         var ctx = DeskContextFor(r, final: false);
         var series = StudioSeriesOf(home, away, Today);
         if (!local) ctx = ctx with { Length = DeskShowLength.Full };
-        var beats = HalftimeDesk.Build(r, homeChance, local ? null : Around(r, played), read, ctx).Select(AroundWords).ToList();
+        var beats = HalftimeDesk.Build(r, homeChance, local ? null : Around(r, played, half: true), read, ctx).Select(AroundWords).ToList();
         beats[0] = beats[0] with { Title = Scoreline(r) };
         if (!local) return Air(n, p, false, "Halftime Report", beats, DeskOf(beats, CoachNight(n)), home, away, Today, played, series);
         // Your own channel talks about your bench only, and leaves the model's pick to the national desk.

@@ -157,10 +157,25 @@ public partial class StudioDeskView : UserControl
         bool clear = x > edge + LowerThird.DesiredSize.Width + 8;   // beside the name bar, not over it
         y = shot == StudioCamera.Close ? Math.Min(0.59 * h, (clear ? h - tick : lower) - 6 - tall) : Math.Min(y, lower - 6 - tall);
         y = Math.Max(4, y);
+        if (shot is not (StudioCamera.Close or StudioCamera.Graphic)) x = ClearOfLogos(x, y, bw, tall, w, h, edge);
         Canvas.SetLeft(Bubble, x); Canvas.SetTop(Bubble, y);
         // The graphic fills what the tags and the line leave.
         double room = (shot == StudioCamera.Graphic && _vm.HasLine ? y : lower) - 8;
         GraphicBox.Margin = new Thickness(w * 0.08, tags + 2, w * 0.08, Math.Max(0, h - room));
+    }
+
+    /// <summary>H487 (run 384): on the wide shot the bubble moves sideways off a club's crest on the wall, toward the middle,
+    /// when there is room for it there; otherwise it stays where it was.</summary>
+    private double ClearOfLogos(double x, double y, double bw, double tall, double w, double h, double edge)
+    {
+        var boxes = new[] { AwayLogo, HomeLogo }.Select(logo => (L: Canvas.GetLeft(logo) / 1600 * w, R: (Canvas.GetLeft(logo) + logo.Width) / 1600 * w,
+            T: Canvas.GetTop(logo) / 900 * h, B: (Canvas.GetTop(logo) + logo.Height) / 900 * h)).Where(c => !double.IsNaN(c.L) && !double.IsNaN(c.T)).ToList();
+        bool Over(double at) => boxes.Any(c => at < c.R && at + bw > c.L && y < c.B && y + tall > c.T);
+        if (boxes.Count < 2 || !Over(x)) return x;
+        // Right of the away crest or left of the home crest: a move is taken only if it clears both.
+        foreach (var moved in new[] { boxes[0].R + 6, boxes[1].L - 6 - bw })
+            if (moved >= edge && moved + bw <= w - edge && !Over(moved)) return moved;
+        return x;
     }
 
     /// <summary>The bubble's centre in a close-up: just clear of the head, left or right of it.</summary>

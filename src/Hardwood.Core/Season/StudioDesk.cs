@@ -204,6 +204,13 @@ public static class HalftimeDesk
 
     private static string AroundLine(IReadOnlyList<string> around)
     {
+        int halves = around.Count(a => a.StartsWith("Half", StringComparison.Ordinal));   // H492: the other games at their own half
+        if (halves > 0)
+        {
+            int done = around.Count(a => a.StartsWith("Final", StringComparison.Ordinal));   // a result kept without its quarters
+            return (halves == 1 ? "One other game at the half around the country" : $"{halves} other games at the half around the country")
+                + (done == 0 ? "." : done == 1 ? ", and one already final." : $", and {done} already final.");
+        }
         int finals = around.Count(a => a.StartsWith("Final")), later = around.Count - finals;
         if (finals == 0) return later == 1 ? "One more game with a ranked team still to come tonight." : $"Still to come tonight: {later} more games with a ranked team.";
         return (finals == 1 ? "One final already in from around the country" : $"{finals} finals already in from around the country")
@@ -281,7 +288,7 @@ public static class HalftimeDesk
         if (around is { Count: > 0 } && ctx.Full)
         {
             var arows = around.Take(6).Select(s => new DeskRow("", s, "")).ToList();
-            beats.Add(new("AROUND COLLEGE", "Elsewhere tonight", arows, new StudioLine(Host, AroundLine(around))));
+            beats.Add(new("AROUND COLLEGE", "Elsewhere tonight", arows, new StudioLine(Host, AroundLine(around.Take(6).ToList()))));   // the line counts the rows on the screen (as run 145's postgame)
         }
 
         // 5. The second-half pick: the numbers desk goes with the engine's win chance.

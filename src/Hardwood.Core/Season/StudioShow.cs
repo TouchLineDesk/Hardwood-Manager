@@ -211,6 +211,8 @@ public sealed partial class GameSession
         else panel.Add(MonthGuest(date)); // run 234 (2c): the month's guest takes the chair on every other night
         string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
                          Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
+        // H468 (run 384): a college home game is at the program's arena, not at "UCLA" (a program's city is its school).
+        if (venue == "" && InCollege && !neutralFloor && cupTie is not { Neutral: true }) venue = Hardwood.Core.RealWorld.RealColleges.ArenaOf(home.City) ?? "";
 
         string zone = Abroad && !InCollege && HumanLeague is { } own && own.Profile.Country != "USA" ? "" : " ET";   // H488 (run 375): local time abroad
         var show = new StudioShow

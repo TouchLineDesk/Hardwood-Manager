@@ -469,7 +469,9 @@ public sealed partial class TeamViewModel
             ? "The book covers the seasons the game's records hold for this program."
             : s.League.Teams.Contains(t)
                 ? "The book starts with this career: records from the seasons before it aren't in the game."
-                : "Outside the top league the game keeps no past seasons' tables, so the record above is this season's.";
+                : s.Coach.SeasonLog.Any(g => !g.College && g.TeamId == t.Id)
+                    ? "Outside the top league the game keeps no past seasons' tables: the record above is this season's, and the seasons below are the ones you coached here."
+                    : "Outside the top league the game keeps no past seasons' tables, so the record above is this season's.";
 
         // ---- SEASON BY SEASON.
         var lines = new List<TeamSeasonLine>();
@@ -492,6 +494,14 @@ public sealed partial class TeamViewModel
                     string result = title ? $"{Hardwood.Core.Names.Brand.TopShort} CHAMPIONS" : h.RunnerUpTeamId == t.Id ? "Lost the final" : "";
                     lines.Add(new TeamSeasonLine($"{h.Season}-{(h.Season + 1) % 100:00}", $"{w}-{l}", w / (double)Math.Max(1, w + l) * 100, result, title, false));
                 }
+            // H513 (run 384): below the top league and abroad the game keeps no club tables, but your own seasons here are in your log.
+            foreach (var g in s.Coach.SeasonLog.Where(g => !g.College && g.TeamId == t.Id).OrderByDescending(g => g.Season))
+            {
+                string year = $"{g.Season}-{(g.Season + 1) % 100:00}";
+                if (lines.Any(l => l.Year == year)) continue;
+                lines.Add(new TeamSeasonLine(year, $"{g.Wins}-{g.Losses}", g.Wins / (double)Math.Max(1, g.Wins + g.Losses) * 100, g.Result, false, false));
+            }
+            lines = lines.OrderByDescending(l => l.Year, StringComparer.Ordinal).ToList();
         }
         // H498 (run 371): once the season is in the history it has its row; elsewhere a season that's done isn't "in progress".
         bool done = s.Phase == SessionPhase.Offseason || s.World.Competitions.FirstOrDefault(c => c.Key == LeagueBook.HomeOf(s, t)?.Key)?.Season.IsComplete == true
