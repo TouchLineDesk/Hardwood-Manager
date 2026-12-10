@@ -130,7 +130,7 @@ public class Run72ScheduleTileTests
             Snap("run72-schedule-table.png");
             page.GameView = "Cards"; Settle();
             // Back on the tiles, the side panel returns beside them (it had stayed under them for ever).
-            var side = view.GetVisualDescendants().OfType<StackPanel>().Single(x => x.Name == "Side");
+            var side = view.GetVisualDescendants().OfType<ScrollViewer>().Single(x => x.Name == "SideScroll");   // run 387: the side panel scrolls
             Assert.Equal(0, Grid.GetRow(side));
 
             // H20: play on until your club is out with the league still going.

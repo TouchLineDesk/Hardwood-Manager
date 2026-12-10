@@ -51,7 +51,7 @@ public partial class ScheduleView : UserControl
         // The tiles exist only once the list is laid out: reveal again then (the first visit, and back from a box score).
         GameTiles.Loaded += (_, _) => { if (DataContext is ScheduleViewModel vm) Reveal(vm); };
         // Tiles need room for two side by side; the table for every column.
-        var reflow = Controls.Reflow.Watch(Page, Results, Side,
+        var reflow = Controls.Reflow.Watch(Page, Results, SideScroll,
             leftNeed: () => DataContext is ScheduleViewModel { ShowCards: true } ? 2 * (204 + 14) + 20 : Controls.Reflow.TableWidth(games));
         // Stacked: the side panel spans the page and its score list stays short so the results keep the room.
         reflow.Stacking += stacked =>
@@ -62,6 +62,9 @@ public partial class ScheduleView : UserControl
             // (the series cards had squeezed the table to nothing).
             SeriesList.MaxHeight = stacked ? 170 : 440;
             Page.RowDefinitions[0].MinHeight = stacked ? 440 : 0;
+            // Run 387: stacked, the side panel takes the rest of the page and scrolls inside it (an Auto row grew past
+            // the bottom and cut the league's scores off).
+            Page.RowDefinitions[1].Height = stacked ? GridLength.Star : GridLength.Auto;
         };
     }
 
