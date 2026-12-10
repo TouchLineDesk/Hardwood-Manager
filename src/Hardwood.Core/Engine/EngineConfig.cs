@@ -112,8 +112,22 @@ public sealed class EngineConfig
     public double ShooterDenial { get; set; } = 0.85;
     /// <summary>TX4: a Ball handler-assigned defender counts this many times in the turnover pressure average.</summary>
     public double BallHandlerPressureWeight { get; set; } = 2.0;
-    /// <summary>Fourth-quarter catch-up: shot logit for a side trailing by 7+ (and 70% of it off a side leading by 7+).</summary>
-    public double CatchUpLogit { get; set; } = 0.40;
+    /// <summary>Fourth-quarter catch-up: shot logit for a side trailing by <see cref="CatchUpMinLead"/> to
+    /// <see cref="CatchUpMaxLead"/> (and <see cref="CatchUpLeaderShare"/> of it off the side leading).
+    /// H432 (run 387, Danny's approval #1613): was 0.40 on every lead of 6+, which squeezed every lead in the fourth
+    /// (NBA margin 10.2 after three, 8.3 at the end; 5.9% won by 20+). Now 0.20 on leads of 6-10: 10.2 → 11.2, 15.2%.</summary>
+    public double CatchUpLogit { get; set; } = 0.20;
+    /// <summary>H432 (run 387): the smallest lead the catch-up works on.</summary>
+    public int CatchUpMinLead { get; set; } = 6;
+    /// <summary>H432 (run 387): the biggest lead the catch-up works on. Past it the game is slipping away rather than
+    /// close: garbage time rests the leader's rotation instead (<see cref="BlowoutMargin"/>).</summary>
+    public int CatchUpMaxLead { get; set; } = 10;
+    /// <summary>H432 (run 387): the share of the catch-up taken off the side that leads.</summary>
+    public double CatchUpLeaderShare { get; set; } = 0.7;
+    /// <summary>H432 (run 387): college keeps its own catch-up (the last 10 minutes, every lead of 6+, C4 step 0, #187):
+    /// its margins and March were tuned on it, and a livelier March is its own approved slice (K64).</summary>
+    public double CollegeCatchUpLogit { get; set; } = 0.40;
+    public int CollegeCatchUpMaxLead { get; set; } = 999;
     /// <summary>H105: a star's shot weight is 1 + (CA - floor) / scale above the floor, at most +cap. Absolute, not
     /// relative to teammates, so a thin team's best player gains nothing from being the best of a thin team.</summary>
     public double StarAbilityFloor { get; set; } = 155;

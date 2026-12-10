@@ -108,8 +108,11 @@ public sealed class StudioShow
     /// <summary>K43 (run 220): fitted to the full engine (`hardwood calib --pros`, 3,000 NBA games on each of seeds 31,
     /// 2026, 77 and 9): 0.35–0.37 points of margin per strength point and a home edge of 1.3–1.8; the probit that fits the
     /// wins best is Phi(0.044–0.048 × gap + 0.14–0.20), so the spread is the margin's 0.36 over 0.046. The old line
-    /// (0.69 a point over sd 13.9, Phi(0.050 × gap + 0.18)) ran a little steep.</summary>
-    public const double ProPerPoint = 0.36, ProHomeEdge = 1.5, ProSd = 7.8;
+    /// (0.69 a point over sd 13.9, Phi(0.050 × gap + 0.18)) ran a little steep.
+    /// H432 (run 387): with the fourth quarter no longer squeezing every lead, seed 31 (3,000 games) gives 0.46 a point,
+    /// a home edge of 1.75 and a best probit of Phi(0.043 × gap + 0.14): the margin is bigger, the chances nearly the same
+    /// (0.46 / 10.7 = 0.043).</summary>
+    public const double ProPerPoint = 0.46, ProHomeEdge = 1.75, ProSd = 10.7;
 
     /// <summary>K43 (run 220): the expected home margin and its spread from the strength gap (home minus away).</summary>
     public static (double margin, double sd) Line(bool college, double gap) =>

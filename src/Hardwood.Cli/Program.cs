@@ -245,6 +245,59 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "margins")
+        {
+            // H432 (run 387): how leads move in the last quarter. Random NBA pairings, FIBA games and the college schedule
+            // under the full engine: the margin after three quarters (after the first half in college), the final margin,
+            // blowouts, close games and overtime. `--catchup X` overrides the catch-up logit for an A/B.
+            int n = int.Parse(ArgValue(args, "--games") ?? "1500");
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--catchup") is { } cu) cfg.CatchUpLogit = double.Parse(cu, inv);
+            if (ArgValue(args, "--catchup-max") is { } cm) cfg.CatchUpMaxLead = int.Parse(cm, inv);
+            if (ArgValue(args, "--catchup-min") is { } cn) cfg.CatchUpMinLead = int.Parse(cn, inv);
+            if (ArgValue(args, "--catchup-lead") is { } cl) cfg.CatchUpLeaderShare = double.Parse(cl, inv);
+            var sim = new GameSimulator(cfg); var rr = new Rng(seed + 29);
+            void Report(string name, IEnumerable<GameResult> results)
+            {
+                var list = results.ToList();
+                double Late(GameResult r)
+                {
+                    int periods = Math.Min(r.Home.PointsByPeriod.Length, r.Away.PointsByPeriod.Length);
+                    int upTo = r.Periods == 2 ? 1 : 3;
+                    if (periods < upTo) return double.NaN;
+                    return Math.Abs(r.Home.PointsByPeriod.Take(upTo).Sum() - r.Away.PointsByPeriod.Take(upTo).Sum());
+                }
+                var late = list.Select(Late).Where(x => !double.IsNaN(x)).ToList();
+                var margins = list.Select(r => Math.Abs(r.Home.Points - r.Away.Points)).ToList();
+                // Leads of 10-19 going into the last period: how many points they lose on average, and how often they're lost.
+                var mid = list.Where(r => Late(r) is >= 10 and < 20).ToList();
+                double midShrink = mid.Count == 0 ? 0 : mid.Average(r =>
+                {
+                    int upTo = r.Periods == 2 ? 1 : 3;
+                    int lead = r.Home.PointsByPeriod.Take(upTo).Sum() - r.Away.PointsByPeriod.Take(upTo).Sum();
+                    return Math.Abs(lead) - Math.Sign(lead) * (r.Home.Points - r.Away.Points);
+                });
+                int midLost = mid.Count(r =>
+                {
+                    int upTo = r.Periods == 2 ? 1 : 3;
+                    int lead = r.Home.PointsByPeriod.Take(upTo).Sum() - r.Away.PointsByPeriod.Take(upTo).Sum();
+                    return Math.Sign(lead) != Math.Sign(r.Home.Points - r.Away.Points);
+                });
+                Console.WriteLine($"{name}: {list.Count} games · margin {(list[0].Periods == 2 ? "at the half" : "after 3")} {late.Average():0.0} → final {margins.Average():0.0} · " +
+                    $"won by 20+ {100.0 * margins.Count(m => m >= 20) / list.Count:0.0}% · by 3 or less {100.0 * margins.Count(m => m <= 3) / list.Count:0.0}% · " +
+                    $"OT {100.0 * list.Count(r => r.Overtimes > 0) / list.Count:0.0}% · points a side {list.Average(r => (r.Home.Points + r.Away.Points) / 2.0):0.0} · " +
+                    $"leads of 10-19 into the last period: {mid.Count}, shrink {midShrink:0.0}, lost {100.0 * midLost / Math.Max(1, mid.Count):0.0}%");
+            }
+            var nbaTeams = league.Teams.ToList();
+            Report("NBA", Enumerable.Range(0, n).Select(_ => { var h = nbaTeams[rr.Next(nbaTeams.Count)]; var a = nbaTeams[rr.Next(nbaTeams.Count)]; if (a == h) a = nbaTeams[(nbaTeams.IndexOf(h) + 1) % nbaTeams.Count]; return sim.Simulate(h, a, Rules.Nba, rr.NextULong()); }));
+            Report("FIBA rules", Enumerable.Range(0, n / 3).Select(_ => { var h = nbaTeams[rr.Next(nbaTeams.Count)]; var a = nbaTeams[rr.Next(nbaTeams.Count)]; if (a == h) a = nbaTeams[(nbaTeams.IndexOf(h) + 1) % nbaTeams.Count]; return sim.Simulate(h, a, Rules.Fiba, rr.NextULong()); }));
+            var cw = gameWorld.College!;
+            Report("College", cw.Season.Games.Where(Hardwood.Core.College.CollegeWorld.IsRegularSeason).Take(n)
+                .Select(g => sim.Simulate(cw.Program(g.HomeId)!, cw.Program(g.AwayId)!, cw.GameRules(g), rr.NextULong())));
+            return 0;
+        }
+
         if (cmd == "lategame")
         {
             // K28 (run 177): late-game fouling under the full engine. College games from the season's own schedule; the NBA

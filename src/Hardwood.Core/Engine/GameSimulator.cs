@@ -794,8 +794,12 @@ public sealed class GameSimulator
             if (_period > _rules.Periods || (_period == _rules.Periods && _clock <= _rules.GameMinutes * 60 / 4.0))
             {
                 int lead = Score(off) - Score(def);
-                if (lead <= -6) _fitLogit += _cfg.CatchUpLogit;
-                else if (lead >= 6) _fitLogit -= _cfg.CatchUpLogit * 0.7;
+                // H432 (run 387): only while the game is within reach (6-10 in the pros); a bigger lead is left alone.
+                bool college = _rules.Periods == 2;
+                double push = college ? _cfg.CollegeCatchUpLogit : _cfg.CatchUpLogit;
+                int gap = Math.Abs(lead), most = college ? _cfg.CollegeCatchUpMaxLead : _cfg.CatchUpMaxLead;
+                if (gap >= _cfg.CatchUpMinLead && gap <= most)
+                    _fitLogit += lead < 0 ? push : -push * _cfg.CatchUpLeaderShare;
             }
 
             double pace = (off.Tac.Pace + def.Tac.Pace) / 2.0 + Tactics.PaceShift(off.Tac.System)

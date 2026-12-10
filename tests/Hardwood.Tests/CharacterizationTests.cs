@@ -108,8 +108,8 @@ public class CharacterizationTests
     // Run 118 (H110): the SuperSonics and Aces are stocked by an expansion draft of real players (every real club loses one
     // bench player), so the league's teams changed (was 22605263 / 22482269; seasons 294868 / 295503; game 5AB24971…,
     // log 24A8AB7F…, career 23333733…).
-    [InlineData(2026UL, 22967584L)]   // run 380 (D83 A): the rebound trip (was 22904708); run 168: re-pinned for timeouts (#1064), which rest the five on the floor
-    [InlineData(77UL, 22946584L)]   // run 380 (D83 A): was 22686573
+    [InlineData(2026UL, 22825459L)]   // run 387 (H432): the fourth quarter (was 22967584); run 380 (D83 A): the rebound trip (was 22904708); run 168: re-pinned for timeouts (#1064), which rest the five on the floor
+    [InlineData(77UL, 22819524L)]   // run 387 (H432): was 22946584; run 380 (D83 A): was 22686573
     public void The_bench_games_match_the_baseline(ulong seed, long expected)
     {
         // The same loop as `Bench.Run`'s game table: a warm-up game, then 200 pairs rotating through the league.
@@ -134,8 +134,8 @@ public class CharacterizationTests
     // run 113 (H105): stars take more shots (scoring -0.3%); the title goes to Philadelphia (was 295611 / 295512).
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
-    [InlineData(2026UL, "OKC", 296863L)]   // run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
-    [InlineData(77UL, "PHI", 296159L)]   // run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
+    [InlineData(2026UL, "SAS", 295664L)]   // run 387 (H432): the fourth quarter (was 296863, OKC); run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
+    [InlineData(77UL, "DET", 295617L)]   // run 387 (H432): was 296159, PHI; run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);
@@ -237,7 +237,9 @@ public class CharacterizationTests
         // Run 373 (H455): re-pinned (was 81520DB9C1CDA71D). Domestic games beside a EuroLeague or EuroCup game move to another day,
         // so the world's games are played in a different order on the shared stream. No random draw was added.
         // Run 380 (D83 A, the rebound trip): re-pinned (was 4D6199D25CDF2208); every game moves.
-        Pin("career seed 2026, 30 days, no saves", "81C411F6D637A395", Session(s));
+        // Run 387 (H432, the fourth-quarter catch-up only on leads of 6-10): re-pinned (was 81C411F6D637A395); every pro
+        // game with a fourth-quarter lead moves. College games are unchanged.
+        Pin("career seed 2026, 30 days, no saves", "4D69DFB99E26CD17", Session(s));
     }
 
     [Fact]
