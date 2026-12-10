@@ -76,6 +76,9 @@ public sealed class Run389BoxLineTests
         var a = new GameSimulator().Simulate(l.Teams[0], l.Teams[1], Rules.College, 99);
         var b = new GameSimulator(Old()).Simulate(l.Teams[0], l.Teams[1], Rules.College, 99);
         Assert.Equal((a.Home.Points, a.Away.Points, a.Home.Turnovers, a.Away.OReb), (b.Home.Points, b.Away.Points, b.Home.Turnovers, b.Away.OReb));
+        var m1 = new GameSimulator().Simulate(l.Teams[2], l.Teams[3], Rules.CollegeMadness, 7);
+        var m2 = new GameSimulator(Old()).Simulate(l.Teams[2], l.Teams[3], Rules.CollegeMadness, 7);
+        Assert.Equal((m1.Home.Points, m1.Away.Points, m1.Home.Turnovers), (m2.Home.Points, m2.Away.Points, m2.Home.Turnovers));
         // The pros and FIBA clubs take the new ones.
         Assert.Equal(0.134, d.For(Rules.Fiba).TurnoverBase, 6);
         Assert.Equal(0.25, d.For(Rules.Fiba).MaxShotShare, 6);

@@ -247,9 +247,10 @@ public static class Program
 
         if (cmd == "boxline")
         {
-            // H394 (run 389): the NBA's box line and scoring spread over a real-world regular season (+ playoffs) under the
-            // engine's NBA rules: per team-game averages against real targets, how many players average 28+ (min 50 games),
-            // and the top scorers. Overrides for an A/B: --tov, --oreb, --sharp, --cap, --over, --nba-tov, --nba-oreb.
+            // H394 (run 389): the NBA's box line and scoring spread over a real-world regular season under the engine's
+            // NBA rules: per team-game averages against real targets, how many players average 28+ (min 50 games), and the
+            // top scorers. Pro-only overrides for an A/B (college keeps its own College* values): --tov, --oreb, --sharp,
+            // --cap, --over, --starcap, --starbonus.
             var cfg = EngineConfig.Default;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             if (ArgValue(args, "--tov") is { } tv) cfg.TurnoverBase = double.Parse(tv, inv);
