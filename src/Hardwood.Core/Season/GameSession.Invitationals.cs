@@ -34,6 +34,7 @@ public sealed partial class GameSession
             var plan = c.PlanOf(me)!;
             if (plan.BidsOpenTold >= season) continue;
             plan.BidsOpenTold = season;
+            c.SnapshotPrestige(season); // review: the organisers read this spring's prestige all summer
             Post("Invitational season is open",
                 $"\"Bids are open until {CollegeWorld.BidsClose(season):MMM d}. One bracket event and one showcase game, plus a backup bracket bid. "
                 + $"I'd like a trip that sells tickets, inside the {CollegeWorld.Money(c.TravelBudget(me))} travel budget.\" Fields are set on {CollegeWorld.FieldsSetOn(season):MMM d}. "

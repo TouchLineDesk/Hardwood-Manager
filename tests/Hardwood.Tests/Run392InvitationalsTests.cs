@@ -88,8 +88,20 @@ public class Run392InvitationalsTests
         }
         else if (first.Status == BidStatus.Accepted)
             Assert.Equal(BidStatus.Withdrawn, backup.Status);
+        // Review: never two live bracket bids. A third bracket bid while one is live is only a backup.
+        var third = brackets.Skip(2).FirstOrDefault(e => c.MyBids(me.Id, 2027).All(b => b.Event != e.Key));
+        var live = c.MyBids(me.Id, 2027).Where(b => CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Pending or BidStatus.Accepted).ToList();
+        Assert.True(live.Count <= 1, string.Join(", ", live.Select(b => $"{b.Event} {b.Status}")));
+        if (third != null && live.Count == 1 && live[0].Status == BidStatus.Pending)
+        {
+            Assert.Null(c.PlaceBid(me, third.Key, BidOffer.Standard, false, new DateOnly(2027, 7, 1), 40));
+            Assert.Equal(BidStatus.Queued, c.MyBids(me.Id, 2027).Single(b => b.Event == third.Key).Status);
+        }
+        Assert.True(c.AnswerBids(me.Id, new DateOnly(2027, 8, 14)).Count >= 0);
+        Assert.True(c.MyBids(me.Id, 2027).Count(b => CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status == BidStatus.Accepted) <= 1);
+        Assert.All(c.MyBids(me.Id, 2027), b => Assert.True(b.ReplyOn < CollegeWorld.FieldsSetOn(2027)));
         // Answers stand: asking again changes nothing.
-        Assert.Empty(c.AnswerBids(me.Id, new DateOnly(2027, 7, 31)));
+        Assert.Empty(c.AnswerBids(me.Id, new DateOnly(2027, 8, 14)));
     }
 
     [Fact]
@@ -115,6 +127,13 @@ public class Run392InvitationalsTests
             Assert.Equal(inField.Count, inField.Select(r => r.ProgramId).Distinct().Count());
         }
         Assert.InRange(bidsIn, 40, 400);
+        // Review: nobody plays two events of a kind (hosts, bidders and the draw together).
+        foreach (var kind in new[] { InvitationalKind.Bracket, InvitationalKind.Showcase })
+        {
+            var ids = CollegeWorld.Catalog.Where(e => e.Kind == kind)
+                .SelectMany(e => c.Field(e, 2027, CollegeWorld.FieldsSetOn(2027)).Where(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn).Select(r => r.ProgramId)).ToList();
+            Assert.Equal(ids.Count, ids.Distinct().Count());
+        }
         // The Crown Jewel's four are the four biggest names, and invitation only.
         var crown = CollegeWorld.EventOf("crown")!;
         Assert.Equal(c.InvitedFour(), c.Field(crown, 2027, june).Select(r => r.ProgramId));

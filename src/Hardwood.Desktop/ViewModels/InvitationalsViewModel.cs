@@ -163,7 +163,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
             : $"{season}-{(season + 1) % 100:00} · bidding closed {CollegeWorld.BidsClose(season):MMM d} · fields set {CollegeWorld.FieldsSetOn(season):MMM d}";
         var mine = c.MyBids(Me, season);
         long budget = c.TravelBudget(Me), committed = c.TravelCommitted(Me, season), left = budget - committed;
-        double prestige = c.Prestige.GetValueOrDefault(Me, 50);
+        double prestige = c.InvPrestige(Me);
         var fields = CollegeWorld.Catalog.ToDictionary(e => e.Key, e => c.Field(e, season, today));
         int wantMore = CollegeWorld.Catalog.Count(e => e.MinPrestige > prestige && !e.CarolinasOrPrestige || e.CarolinasOrPrestige && c.EntryBlock(e, Me) != null);
         var pending = mine.Where(b => b.Status == BidStatus.Pending).OrderBy(b => b.ReplyOn).ToList();
@@ -325,13 +325,13 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         FieldChips = counts.Select(f => new InvTab($"{f} · {(f == "All" ? field.Count : field.Count(r => Label(r.Status) == f))}", f == _fieldFilter, true, "",
             new RelayCommand(() => { _fieldFilter = f; BuildEvent(e); }))).ToList();
         FieldRows = field.Where(r => _fieldFilter == "All" || Label(r.Status) == _fieldFilter)
-            .OrderBy(r => Label(r.Status) switch { "Accepted" => 0, "Pending" => 1, "Waitlist" => 2, _ => 3 }).ThenByDescending(r => c.Prestige.GetValueOrDefault(r.ProgramId, 50))
+            .OrderBy(r => Label(r.Status) switch { "Accepted" => 0, "Pending" => 1, "Waitlist" => 2, _ => 3 }).ThenByDescending(r => c.InvPrestige(r.ProgramId))
             .Select(r =>
             {
                 var t = c.Program(r.ProgramId)!;
                 string label = r.Status switch { BidStatus.Host => "Host", BidStatus.Drawn => "Drawn", _ => Label(r.Status) };
                 string tag = Label(r.Status) switch { "Accepted" => "MET", "Pending" => "WAIT", "Waitlist" => "INFO", _ => "SHORT" };
-                return new InvFieldRow(t, r.Mine ? $"{t.City} (you)" : t.City, CollegeWorld.ConferenceShortName(c.ConferenceOf[r.ProgramId]), $"{c.Prestige.GetValueOrDefault(r.ProgramId, 50):0}",
+                return new InvFieldRow(t, r.Mine ? $"{t.City} (you)" : t.City, CollegeWorld.ConferenceShortName(c.ConferenceOf[r.ProgramId]), $"{c.InvPrestige(r.ProgramId):0}",
                     CollegeWorld.RegionOf(CollegeWorld.HomeState(t)), label, TagBg(tag), TagFg(tag), r.Why, r.Mine ? Gold : Brushes.Transparent, r.Mine ? B("#1D1F20") : Brushes.Transparent, r.Mine);
             }).ToList();
         FieldEmpty = FieldRows.Count == 0 ? (_fieldFilter == "All" ? "No bids yet." : $"No {_fieldFilter.ToLowerInvariant()} bids.") : "";
@@ -370,19 +370,20 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         var main = e.IsBracket ? mine.FirstOrDefault(b => !b.Backup && CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Pending or BidStatus.Waitlist) : null;
         var queued = mine.FirstOrDefault(b => b.Backup && b.Status == BidStatus.Queued);
         long committed = c.TravelCommitted(Me, season, _replace && main != null ? main.Event : null);
+        if (e.IsBracket && queued != null) committed -= CollegeWorld.CostOf(CollegeWorld.EventOf(queued.Event)!, queued.Offer); // a new bracket bid replaces the queued backup
         long leftBefore = budget - committed;
         BidKicker = $"{e.When.ToUpperInvariant()} · {(e.IsBracket ? "BRACKET EVENT" : "SHOWCASE")} · {e.Where.Split(',')[0].ToUpperInvariant()}";
         BidRules = c.EntryLines(e, Me, Rep, leftBefore).Select(l => new InvRule(l.Text, l.Tag)).ToList();
         HasSlotChoice = main != null;
+        if (main is { Status: BidStatus.Waitlist }) _replace = true; // a waitlisted bid can't have a backup: only a switch
         if (main != null)
         {
             var mn = CollegeWorld.EventOf(main.Event)!.Name;
             SlotLine = $"{mn} is already {(main.Status == BidStatus.Waitlist ? "waitlisted" : "pending")} there.";
-            Slots = new[]
+            Slots = (main.Status == BidStatus.Waitlist ? new InvChoice[0] : new[]
             {
                 new InvChoice("Make it my backup", $"{(queued != null ? $"Replaces {CollegeWorld.EventOf(queued.Event)!.Name}. " : "")}Sent only if {mn} says no.", "", !_replace, new RelayCommand(() => { _replace = false; BuildBid(e); })),
-                new InvChoice($"Withdraw from {mn}, bid here", $"{mn} drops your bid today, at no cost.", "", _replace, new RelayCommand(() => { _replace = true; BuildBid(e); })),
-            };
+            }).Append(new InvChoice($"Withdraw from {mn}, bid here", $"{mn} drops your bid today, at no cost.", "", _replace, new RelayCommand(() => { _replace = true; BuildBid(e); }))).ToList();
         }
         else { SlotLine = ""; Slots = Array.Empty<InvChoice>(); _replace = false; }
         string returnLine = c.HostOf(e) is { } h && c.Program(h) is { } host ? $"{host.City} plays at your place next season. Hosts like this." : "The organisers get a return game for a team of theirs. They like this.";

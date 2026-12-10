@@ -60,8 +60,6 @@ public sealed class InvitationalBid
     public string Reason { get; set; } = "";
     /// <summary>The coach's reputation when the bid went out (the cause event's rule reads it).</summary>
     public int CoachReputation { get; set; }
-    /// <summary>The reply has been posted to the inbox.</summary>
-    public bool Told { get; set; }
 }
 
 /// <summary>Run 392: one program's line in an event's Field &amp; bids table.</summary>
@@ -118,6 +116,43 @@ public sealed partial class CollegeWorld
 
     public static InvitationalEvent? EventOf(string key) => Catalog.FirstOrDefault(e => e.Key == key);
 
+    /// <summary>
+    /// Review (run 392): prestige as the organisers read it for a season's bidding, frozen the first time that season's bids are
+    /// read (kept in the coached program's plan, so a reload or the summer's prestige moves can't change answers already given).
+    /// Without a coached program, today's prestige.
+    /// </summary>
+    public double InvPrestige(int id)
+    {
+        if (ManagedProgramId is { } me && PlanOf(me) is { SnapPrestige.Count: > 0 } plan) return plan.SnapPrestige.GetValueOrDefault(id, Prestige.GetValueOrDefault(id, 50));
+        return Prestige.GetValueOrDefault(id, 50);
+    }
+
+    /// <summary>Freezes prestige for <paramref name="season"/>'s bidding (once; a later season replaces it).</summary>
+    public void SnapshotPrestige(int season)
+    {
+        if (ManagedProgramId is not { } me || Program(me) is not { } mine) return;
+        mine.Money.Program.Schedule ??= new NonConferencePlan();
+        var plan = mine.Money.Program.Schedule;
+        if (plan.SnapSeason >= season && plan.SnapPrestige.Count > 0) return;
+        plan.SnapSeason = season;
+        plan.SnapPrestige = Programs.ToDictionary(t => t.Id, t => Math.Round(Prestige.GetValueOrDefault(t.Id, 50), 2));
+        _cpuBids.Clear();
+    }
+
+    /// <summary>A reply comes 7-14 days after a bid, and never after the day before the fields are set.</summary>
+    private static DateOnly ReplyDay(DateOnly sent, int id, string key, int season)
+    {
+        var d = sent.AddDays(7 + Stir(sent.DayNumber, id, StableKey(key) % 1000) % 8);
+        var last = FieldsSetOn(season).AddDays(-1);
+        return d > last ? (sent > last ? sent : last) : d;
+    }
+
+    /// <summary>A stable number from an event's key (FNV-1a; never string.GetHashCode).</summary>
+    private static int StableKey(string key)
+    {
+        unchecked { uint h = 2166136261; foreach (char ch in key) { h ^= ch; h *= 16777619; } return (int)(h & 0x7fffffff); }
+    }
+
     /// <summary>Bidding opens the day after signing day (Apr 16), closes Jul 31; fields are set Aug 15. All in the season's year.</summary>
     public static DateOnly BidsOpen(int season) => SigningDay(season).AddDays(1);
     public static DateOnly BidsClose(int season) => new(season, 7, 31);
@@ -136,7 +171,7 @@ public sealed partial class CollegeWorld
 
     /// <summary>The coached program's bids for <paramref name="season"/> that still count (not withdrawn).</summary>
     public List<InvitationalBid> MyBids(int id, int season) =>
-        PlanOf(id)?.Bids.Where(b => b.Season == season && b.Status != BidStatus.Withdrawn).ToList() ?? new();
+        PlanOf(id)?.Bids.Where(b => b.Season == season && b.Status != BidStatus.Withdrawn && EventOf(b.Event) != null).ToList() ?? new();
 
     /// <summary>The travel budget the coached program's live bids (pending, queued, accepted) already spend.</summary>
     public long TravelCommitted(int id, int season, string? except = null) =>
@@ -152,14 +187,14 @@ public sealed partial class CollegeWorld
         : null;
 
     /// <summary>The Crown Jewel Classic's fixed four: the four programs of highest prestige.</summary>
-    public List<int> InvitedFour() => Programs.Select(t => t.Id).OrderByDescending(i => Prestige.GetValueOrDefault(i, 50)).ThenBy(i => i).Take(4).ToList();
+    public List<int> InvitedFour() => Programs.Select(t => t.Id).OrderByDescending(i => InvPrestige(i)).ThenBy(i => i).Take(4).ToList();
 
     /// <summary>The entry rules for a program, MET / SHORT / INFO. <paramref name="coachRep"/> is the coach's reputation for
     /// the coached program (null: a computer program, read by prestige).</summary>
     public List<EntryLine> EntryLines(InvitationalEvent e, int id, int? coachRep = null, long? budgetLeft = null)
     {
         var lines = new List<EntryLine>();
-        double p = Prestige.GetValueOrDefault(id, 50);
+        double p = InvPrestige(id);
         string you = $"you: {p:0}";
         var team = Program(id);
         string region = team == null ? "" : RegionOf(HomeState(team));
@@ -200,7 +235,7 @@ public sealed partial class CollegeWorld
     public string? EntryBlock(InvitationalEvent e, int id, int? coachRep = null, long? budgetLeft = null)
     {
         if (e.InviteOnly) return InvitedFour().Contains(id) ? null : "Invite only";
-        double p = Prestige.GetValueOrDefault(id, 50);
+        double p = InvPrestige(id);
         var team = Program(id);
         if (e.CarolinasOrPrestige) { if (!(team != null && IsCarolinas(HomeState(team)) || p >= e.MinPrestige)) return $"Not a Carolinas program, and prestige under {e.MinPrestige:0}"; }
         else if (p < e.MinPrestige) return $"Prestige under {e.MinPrestige:0}";
@@ -223,6 +258,7 @@ public sealed partial class CollegeWorld
     public IReadOnlyDictionary<string, List<(int Id, DateOnly Sent, DateOnly Reply, BidOffer Offer)>> ComputerBids(int season)
     {
         if (_cpuBids.TryGetValue(season, out var have)) return have;
+        SnapshotPrestige(season);
         var byEvent = Catalog.ToDictionary(e => e.Key, _ => new List<(int, DateOnly, DateOnly, BidOffer)>());
         var crown = InvitedFour();
         int window = BidsClose(season).DayNumber - BidsOpen(season).DayNumber - 7;
@@ -234,11 +270,12 @@ public sealed partial class CollegeWorld
             {
                 int roll = Stir(season, id, kind == InvitationalKind.Bracket ? 3911 : 3912) % 100;
                 if (roll >= (kind == InvitationalKind.Bracket ? 34 : 22)) continue;
-                var best = Catalog.Where(e => e.Kind == kind && !e.InviteOnly && HostOf(e) != id && EntryBlock(e, id) == null)
-                    .OrderByDescending(e => Appeal(e, id) + Stir(season, id, e.Key.Length * 97 + e.Name[0]) % 25).FirstOrDefault();
+                if (HostsKind(id, kind)) continue; // a host plays its own event
+                var best = Catalog.Where(e => e.Kind == kind && !e.InviteOnly && EntryBlock(e, id) == null)
+                    .OrderByDescending(e => Appeal(e, id) + Stir(season, id, StableKey(e.Key) % 1000) % 25).FirstOrDefault();
                 if (best == null) continue;
                 var sent = BidsOpen(season).AddDays(Stir(season, id, best.Size + 501) % Math.Max(1, window));
-                var reply = sent.AddDays(7 + Stir(season, id, 777) % 8);
+                var reply = ReplyDay(sent, id, best.Key, season);
                 var offer = (Stir(season, id, 888) % 10) switch { 0 or 1 => BidOffer.ReturnGame, 2 => BidOffer.WaiveFee, _ => BidOffer.Standard };
                 byEvent[best.Key].Add((id, sent, reply, offer));
             }
@@ -247,13 +284,16 @@ public sealed partial class CollegeWorld
         return byEvent;
     }
 
+    /// <summary>Whether a program hosts an event of this kind (it plays that one: no other of the kind).</summary>
+    public bool HostsKind(int id, InvitationalKind kind) => Catalog.Any(e => e.Kind == kind && HostOf(e) == id);
+
     /// <summary>How much an event appeals to a program (its region, and money it doesn't have to spend).</summary>
     private double Appeal(InvitationalEvent e, int id)
     {
         var team = Program(id);
         double a = e.Fee / 10_000.0 - e.Travel / 20_000.0;
         if (team != null && e.Regions.Contains(RegionOf(HomeState(team)))) a += 10;
-        if (e.MinPrestige > 0 && Prestige.GetValueOrDefault(id, 50) >= e.MinPrestige) a += 4; // a program that can go big does
+        if (e.MinPrestige > 0 && InvPrestige(id) >= e.MinPrestige) a += 4; // a program that can go big does
         return a;
     }
 
@@ -261,7 +301,7 @@ public sealed partial class CollegeWorld
     private double BidScore(InvitationalEvent e, int id, BidOffer offer, int season)
     {
         var team = Program(id);
-        double s = Prestige.GetValueOrDefault(id, 50) + Stir(season, id, e.Key.Length * 131 + 7) % 9 - 4;
+        double s = InvPrestige(id) + Stir(season, id, StableKey(e.Key) % 1000 + 7) % 9 - 4;
         if (team != null && e.Regions.Contains(RegionOf(HomeState(team)))) s += 6;
         s += offer switch { BidOffer.ReturnGame => 8, BidOffer.WaiveFee => 5, _ => 0 };
         return s;
@@ -277,13 +317,13 @@ public sealed partial class CollegeWorld
     /// and any still open go to the conference office's draw. A reply not yet due reads Pending. The coached program's
     /// answered bids keep the answer they were given.
     /// </summary>
-    public List<FieldRow> Field(InvitationalEvent e, int season, DateOnly asOf)
+    public List<FieldRow> Field(InvitationalEvent e, int season, DateOnly asOf, bool withDraw = true)
     {
         var rows = new List<FieldRow>();
         var open = BidsOpen(season);
         if (e.InviteOnly)
         {
-            foreach (var i in InvitedFour()) rows.Add(new(i, BidStatus.Accepted, "One of the four biggest programs", open, open, i == ManagedProgramId, Prestige.GetValueOrDefault(i, 50)));
+            foreach (var i in InvitedFour()) rows.Add(new(i, BidStatus.Accepted, "One of the four biggest programs", open, open, i == ManagedProgramId, InvPrestige(i)));
             return rows;
         }
         int taken = 0;
@@ -308,7 +348,7 @@ public sealed partial class CollegeWorld
             bool due = b.Reply <= asOf || b.Mine is { Status: not BidStatus.Pending };
             rows.Add(new(b.Id, due ? st : BidStatus.Pending, due ? why : $"Reply due {b.Reply:MMM d}", b.Sent, b.Reply, b.Mine != null, score));
         }
-        if (asOf < FieldsSetOn(season)) return rows;
+        if (asOf < FieldsSetOn(season) || !withDraw) return rows;
         // Aug 15: the waitlist first, then the conference office's draw.
         foreach (var w in waitlist.OrderByDescending(w => w.Score).ToList())
         {
@@ -317,27 +357,39 @@ public sealed partial class CollegeWorld
             rows[k] = rows[k] with { Status = BidStatus.Accepted, Why = "Off the waitlist on Aug 15" };
             taken++;
         }
-        if (taken < e.Size)
-        {
-            var busy = Catalog.Where(o => o.Kind == e.Kind && o.Key != e.Key).SelectMany(o => FieldCore(o, season)).ToHashSet();
-            foreach (var r in rows) busy.Add(r.ProgramId);
-            var draw = Programs.Select(t => t.Id).Where(i => !busy.Contains(i) && i != ManagedProgramId && EntryBlock(e, i) == null)
-                .OrderBy(i => Stir(season, i, e.Key.Length * 53 + 11)).Take(e.Size - taken).ToList();
-            var day = FieldsSetOn(season);
-            foreach (var i in draw) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, false, 0));
-        }
+        var day = FieldsSetOn(season);
+        foreach (var i in Draws(season)[e.Key]) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, false, 0));
         return rows;
     }
 
-    /// <summary>The programs an event's field holds before the draw (host, accepted bids and its waitlist), for the draw's
-    /// \"already placed\" check (no recursion into other events' draws).</summary>
-    private IEnumerable<int> FieldCore(InvitationalEvent e, int season)
+    /// <summary>
+    /// Review (run 392): the conference office's draw for every event of a season at once, in catalogue order, so nobody is drawn
+    /// twice or into an event of a kind he already plays (a host, a bidder or an earlier draw).
+    /// </summary>
+    private Dictionary<string, List<int>> Draws(int season)
     {
-        if (e.InviteOnly) return InvitedFour();
-        var list = new List<int>();
-        if (HostOf(e) is { } h) list.Add(h);
-        list.AddRange(ComputerBids(season)[e.Key].Select(b => b.Id));
-        return list;
+        var result = Catalog.ToDictionary(e => e.Key, _ => new List<int>());
+        var day = FieldsSetOn(season);
+        foreach (var kind in new[] { InvitationalKind.Bracket, InvitationalKind.Showcase })
+        {
+            var events = Catalog.Where(e => e.Kind == kind).ToList();
+            var pre = events.ToDictionary(e => e.Key, e => Field(e, season, day, withDraw: false));
+            var busy = pre.Values.SelectMany(rows => rows.Select(r => r.ProgramId)).ToHashSet();
+            if (ManagedProgramId is { } me) busy.Add(me);
+            foreach (var e in events)
+            {
+                if (e.InviteOnly) continue;
+                var rows = pre[e.Key];
+                int taken = rows.Count(r => r.Status is BidStatus.Accepted or BidStatus.Host);
+                int waiting = rows.Count(r => r.Status == BidStatus.Waitlist);
+                int need = Math.Max(0, e.Size - taken - waiting);
+                var draw = Programs.Select(t => t.Id).Where(i => !busy.Contains(i) && EntryBlock(e, i) == null)
+                    .OrderBy(i => Stir(season, i, StableKey(e.Key) % 1000 + 11)).Take(need).ToList();
+                foreach (var i in draw) busy.Add(i);
+                result[e.Key] = draw;
+            }
+        }
+        return result;
     }
 
     private (BidStatus, string) Decide(InvitationalEvent e, int id, double score, int taken, int? coachRep, int season)
@@ -349,8 +401,8 @@ public sealed partial class CollegeWorld
         if (e.Regions.Length > 0 && !inRegion && !e.RegionHard && e.Travel == 0) return (BidStatus.Waitlist, "Outside the region: only if places stay open");
         if (score < Bar(e)) return (BidStatus.TurnedDown, "Not enough of a draw for the organisers");
         string why = inRegion && e.Regions.Length > 0 ? "Strong fit: region and prestige both met"
-            : Prestige.GetValueOrDefault(id, 50) >= PowerPrestige ? "A big name for TV"
-            : score - Prestige.GetValueOrDefault(id, 50) >= 5 ? "A strong bid: the terms won it" : "Meets every rule";
+            : InvPrestige(id) >= PowerPrestige ? "A big name for TV"
+            : score - InvPrestige(id) >= 5 ? "A strong bid: the terms won it" : "Meets every rule";
         return (BidStatus.Accepted, why);
     }
 
@@ -360,19 +412,20 @@ public sealed partial class CollegeWorld
     /// </summary>
     public int ChanceOf(InvitationalEvent e, int id, BidOffer offer, int season, DateOnly today, int? coachRep)
     {
+        if (HostOf(e) == id || e.InviteOnly && InvitedFour().Contains(id)) return 100;
         if (EntryBlock(e, id, coachRep) != null) return 0;
         if (id != ManagedProgramId || PlanOf(id) is not { } plan)
         {
             int left = e.Size - Field(e, season, today).Count(r => r.Status is BidStatus.Accepted or BidStatus.Host);
             return left <= 0 ? 5 : (int)Math.Clamp(50 + (BidScore(e, id, offer, season) - Bar(e)) * 2, 5, 90);
         }
-        var probe = new InvitationalBid { Event = e.Key, Season = season, Offer = offer, Sent = today, ReplyOn = today.AddDays(10), CoachReputation = coachRep ?? 0 };
+        var probe = new InvitationalBid { Event = e.Key, Season = season, Offer = offer, Sent = today, ReplyOn = ReplyDay(today, id, e.Key, season), CoachReputation = coachRep ?? 0 };
         var others = plan.Bids.Where(b => b.Season == season && b.Event == e.Key).ToList();
         foreach (var o in others) plan.Bids.Remove(o);
         plan.Bids.Add(probe);
         try
         {
-            var row = Field(e, season, today.AddDays(10)).First(r => r.Mine);
+            var row = Field(e, season, probe.ReplyOn, withDraw: false).First(r => r.Mine);
             double margin = BidScore(e, id, offer, season) - Bar(e);
             return row.Status switch
             {
@@ -399,43 +452,43 @@ public sealed partial class CollegeWorld
         if (EventOf(key) is not { } e) return "No such event.";
         if (!BiddingOpen(today)) return $"Bids are open from {BidsOpen(today.Year):MMM d} to {BidsClose(today.Year):MMM d}.";
         int season = InvitationalSeason(today);
-        Program(me.Id)!.Money.Program.Schedule ??= new NonConferencePlan();
+        SnapshotPrestige(season);
         var plan = PlanOf(me.Id)!;
         var mine = MyBids(me.Id, season);
-        if (mine.Any(b => b.Event == key && b.Status is not BidStatus.TurnedDown)) return "You've already bid for this one.";
         if (HostOf(e) == me.Id) return "You're the host: you're in.";
-        long left = TravelBudget(me.Id) - TravelCommitted(me.Id, season) + (replaceMain ? mine.Where(b => b.Backup == false && b.Status == BidStatus.Pending && EventOf(b.Event)!.IsBracket).Sum(b => CostOf(EventOf(b.Event)!, b.Offer)) : 0);
-        if (EntryBlock(e, me.Id, coachRep, left - (offer == BidOffer.WaiveFee ? e.Fee : 0)) is { } block) return block + ".";
+        if (Catalog.FirstOrDefault(o => o.Kind == e.Kind && HostOf(o) == me.Id) is { } hosted) return $"You host the {hosted.Name}: that's your {(e.IsBracket ? "bracket event" : "showcase")}.";
+        if (mine.Any(b => b.Event == key)) return "You've already bid for this one this season.";
         var same = mine.Where(b => EventOf(b.Event)!.Kind == e.Kind && b.Status is BidStatus.Pending or BidStatus.Accepted or BidStatus.Waitlist or BidStatus.Queued).ToList();
+        // Review (run 392): the live bracket bid is whichever is pending or waitlisted (a backup that went out is one).
+        var main = e.IsBracket ? same.FirstOrDefault(b => b.Status is BidStatus.Pending or BidStatus.Waitlist) : null;
+        var queued = same.Where(b => b.Status == BidStatus.Queued).ToList();
+        long freed = replaceMain && main != null ? CostOf(EventOf(main.Event)!, main.Offer) + queued.Sum(q => CostOf(EventOf(q.Event)!, q.Offer))
+                   : queued.Sum(q => CostOf(EventOf(q.Event)!, q.Offer)); // a new backup replaces the queued one
+        long left = TravelBudget(me.Id) - TravelCommitted(me.Id, season) + freed;
+        if (EntryBlock(e, me.Id, coachRep, left - (offer == BidOffer.WaiveFee ? e.Fee : 0)) is { } block) return block + ".";
         bool backup = false;
         if (e.IsBracket)
         {
             if (same.Any(b => b.Status == BidStatus.Accepted)) return "You're already in a bracket event this season.";
-            var main = same.FirstOrDefault(b => !b.Backup);
+            if (main != null && main.Status == BidStatus.Waitlist && !replaceMain) return $"The {EventOf(main.Event)!.Name} has you on its waitlist until {FieldsSetOn(season):MMM d}: withdraw from it to bid here.";
+            foreach (var q in queued) { q.Status = BidStatus.Withdrawn; q.Reason = replaceMain ? "Withdrawn" : "Replaced"; }
             if (main != null)
             {
-                if (replaceMain) { main.Status = BidStatus.Withdrawn; main.Reason = "Withdrawn"; foreach (var q in same.Where(b => b.Backup)) { q.Status = BidStatus.Withdrawn; q.Reason = "Withdrawn"; } }
-                else
-                {
-                    foreach (var q in same.Where(b => b.Backup)) { q.Status = BidStatus.Withdrawn; q.Reason = "Replaced"; }
-                    backup = true;
-                }
+                if (replaceMain) { main.Status = BidStatus.Withdrawn; main.Reason = "Withdrawn"; }
+                else backup = true;
             }
         }
         else if (same.Count > 0) return "One showcase bid at a time: withdraw the other first.";
         var bid = new InvitationalBid { Event = key, Season = season, Offer = offer, Backup = backup, CoachReputation = coachRep };
-        if (backup)
-        {
-            var main = same.First(b => !b.Backup);
-            if (main.Status is BidStatus.TurnedDown) Send(bid, today);
-            else { bid.Status = BidStatus.Queued; bid.Sent = main.ReplyOn; bid.ReplyOn = main.ReplyOn; }
-        }
-        else Send(bid, today);
+        if (backup) { bid.Status = BidStatus.Queued; bid.Sent = main!.ReplyOn; bid.ReplyOn = main.ReplyOn; }
+        else Send(bid, today, me.Id, season);
         plan.Bids.Add(bid);
-        _cpuBids.Remove(season); // no effect on computer bids; keeps the cache honest after a program change
         return null;
+    }
 
-        void Send(InvitationalBid b, DateOnly on) { b.Status = BidStatus.Pending; b.Sent = on; b.ReplyOn = on.AddDays(7 + Stir(on.DayNumber, me.Id, key.Length * 17) % 8); }
+    private static void Send(InvitationalBid b, DateOnly on, int id, int season)
+    {
+        b.Backup = false; b.Status = BidStatus.Pending; b.Sent = on; b.ReplyOn = ReplyDay(on, id, b.Event, season);
     }
 
     /// <summary>Run 392: withdraws a pending or queued bid at no cost (an accepted one stands: the AD won't pull out).</summary>
@@ -444,35 +497,36 @@ public sealed partial class CollegeWorld
         var b = MyBids(me.Id, InvitationalSeason(today)).FirstOrDefault(x => x.Event == key);
         if (b == null) return "No bid to withdraw.";
         if (b.Status is not (BidStatus.Pending or BidStatus.Queued or BidStatus.Waitlist)) return "An accepted bid stands: the AD won't pull out.";
+        bool live = b.Status is BidStatus.Pending or BidStatus.Waitlist;
         b.Status = BidStatus.Withdrawn; b.Reason = "Withdrawn";
-        // A withdrawn first bracket bid lets the backup go out today.
-        if (!b.Backup && EventOf(key)!.IsBracket)
-            foreach (var q in MyBids(me.Id, b.Season).Where(x => x.Backup && x.Status == BidStatus.Queued))
-            { q.Backup = false; q.Status = BidStatus.Pending; q.Sent = today; q.ReplyOn = today.AddDays(7 + Stir(today.DayNumber, me.Id, q.Event.Length * 17) % 8); }
+        // A withdrawn live bracket bid lets the backup go out today (while bids are open).
+        if (live && EventOf(key)!.IsBracket)
+            foreach (var q in MyBids(me.Id, b.Season).Where(x => x.Status == BidStatus.Queued))
+                if (BiddingOpen(today)) Send(q, today, me.Id, b.Season); else { q.Status = BidStatus.Withdrawn; q.Reason = "Bidding had closed"; }
         return null;
     }
 
     /// <summary>
     /// Run 392: answers the coached program's bids whose reply falls due by <paramref name="upTo"/> (in date order, so a turned-down
-    /// first bracket bid sends the backup that day). Returns the replies to post, each with its date.
+    /// bracket bid sends the backup that day). Returns the replies to post, each with its date.
     /// </summary>
     public List<(InvitationalBid Bid, InvitationalEvent Event, DateOnly On)> AnswerBids(int me, DateOnly upTo)
     {
         var told = new List<(InvitationalBid, InvitationalEvent, DateOnly)>();
         if (PlanOf(me) is not { } plan) return told;
-        for (int guard = 0; guard < 6; guard++)
+        for (int guard = 0; guard < 8; guard++)
         {
-            var due = plan.Bids.Where(b => b.Status == BidStatus.Pending && b.ReplyOn <= upTo).OrderBy(b => b.ReplyOn).FirstOrDefault();
+            var due = plan.Bids.Where(b => b.Status == BidStatus.Pending && b.ReplyOn <= upTo && EventOf(b.Event) != null).OrderBy(b => b.ReplyOn).FirstOrDefault();
             if (due == null) break;
             var e = EventOf(due.Event)!;
-            var row = Field(e, due.Season, due.ReplyOn).FirstOrDefault(r => r.Mine);
+            var row = Field(e, due.Season, due.ReplyOn, withDraw: false).FirstOrDefault(r => r.Mine);
             due.Status = row?.Status is BidStatus.Accepted or BidStatus.Waitlist or BidStatus.TurnedDown ? row.Status : BidStatus.TurnedDown;
             due.Reason = row?.Why ?? "The field was full by then";
             told.Add((due, e, due.ReplyOn));
-            if (e.IsBracket && !due.Backup)
-                foreach (var q in plan.Bids.Where(b => b.Season == due.Season && b.Backup && b.Status == BidStatus.Queued))
+            if (e.IsBracket)
+                foreach (var q in plan.Bids.Where(b => b.Season == due.Season && b.Status == BidStatus.Queued).ToList())
                 {
-                    if (due.Status == BidStatus.TurnedDown) { q.Status = BidStatus.Pending; q.Sent = due.ReplyOn; q.ReplyOn = due.ReplyOn.AddDays(7 + Stir(due.ReplyOn.DayNumber, me, q.Event.Length * 17) % 8); }
+                    if (due.Status == BidStatus.TurnedDown) Send(q, due.ReplyOn, me, due.Season);
                     else if (due.Status == BidStatus.Accepted) { q.Status = BidStatus.Withdrawn; q.Reason = $"Not needed: {e.Name} said yes"; }
                 }
         }
@@ -486,13 +540,16 @@ public sealed partial class CollegeWorld
         foreach (var b in MyBids(me, season).Where(b => b.Status == BidStatus.Waitlist))
         {
             var e = EventOf(b.Event)!;
-            b.Status = BidStatus.Pending; // read the field as if undecided, then keep the answer
             var row = Field(e, season, FieldsSetOn(season)).FirstOrDefault(r => r.Mine);
             bool inField = row?.Why == "Off the waitlist on Aug 15";
             b.Status = inField ? BidStatus.Accepted : BidStatus.TurnedDown;
             b.Reason = inField ? "Off the waitlist on Aug 15" : "The waitlist didn't reach you";
             done.Add((b, e));
         }
+        // The fields are set: a backup still waiting can't go out any more.
+        if (PlanOf(me) is { } plan)
+            foreach (var q in plan.Bids.Where(b => b.Season == season && b.Status == BidStatus.Queued))
+            { q.Status = BidStatus.Withdrawn; q.Reason = "The fields were set first"; }
         return done;
     }
 }
