@@ -10,8 +10,9 @@ namespace Hardwood.Tests;
 /// <summary>Run 389 (H394, approved by Danny #1613; panel: Priya, hunt 64): the NBA's possessions were too clean and its
 /// scoring sat with too many first options. A team turned it over 12.9-13.1 times a game (real 2024-25 about 14.6) and
 /// grabbed 9.4-9.7 offensive rebounds (about 11.3); 5-10 players a season averaged 28+ (real 3-7), several of them a thin
-/// team's best scorer. The pros' turnover and offensive-rebound bases went up and the shot-share cap down (a star of the
-/// league keeps his share through the star bonus). College keeps the numbers it was tuned on.</summary>
+/// team's best scorer. The pros' turnover and offensive-rebound bases went up. A lower shot-share cap was tried and left
+/// out (it cut first-season 28+ scorers but not over ten seasons, and loosened standings against real wins). College keeps
+/// the numbers it was tuned on.</summary>
 public sealed class Run389BoxLineTests
 {
     private readonly ITestOutputHelper _out;
@@ -39,7 +40,7 @@ public sealed class Run389BoxLineTests
 
     private static EngineConfig Old() => new()
     {
-        TurnoverBase = 0.118, OffensiveReboundBase = 0.205, MaxShotShare = 0.28, StarShareBonus = 0.05,
+        TurnoverBase = 0.118, OffensiveReboundBase = 0.205,
     };
 
     [Fact]
@@ -62,13 +63,9 @@ public sealed class Run389BoxLineTests
         var d = EngineConfig.Default;
         Assert.Equal(0.134, d.TurnoverBase, 3);
         Assert.Equal(0.245, d.OffensiveReboundBase, 3);
-        Assert.Equal(0.25, d.MaxShotShare, 3);
-        Assert.Equal(0.09, d.StarShareBonus, 3);
         var col = d.For(Rules.College);
         Assert.Equal(0.118 + Rules.College.TurnoverShift, col.TurnoverBase, 6);
         Assert.Equal(0.205 + Rules.College.OffRebShift, col.OffensiveReboundBase, 6);
-        Assert.Equal(0.28, col.MaxShotShare, 6);
-        Assert.Equal(0.05, col.StarShareBonus, 6);
         foreach (var r in new[] { Rules.CollegeNeutral, Rules.CollegeMadness })
             Assert.Equal(col.TurnoverBase, d.For(r).TurnoverBase, 6);
         // A college game plays exactly as it did: the old settings give the same box score.
@@ -81,6 +78,5 @@ public sealed class Run389BoxLineTests
         Assert.Equal((m1.Home.Points, m1.Away.Points, m1.Home.Turnovers), (m2.Home.Points, m2.Away.Points, m2.Home.Turnovers));
         // The pros and FIBA clubs take the new ones.
         Assert.Equal(0.134, d.For(Rules.Fiba).TurnoverBase, 6);
-        Assert.Equal(0.25, d.For(Rules.Fiba).MaxShotShare, 6);
     }
 }

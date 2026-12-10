@@ -140,20 +140,19 @@ public sealed class EngineConfig
     public double StarAbilityCap { get; set; } = 1.0;
     /// <summary>H105: the soft cap on one player's share of the five's shots (see GameSimulator.SoftCapShare) and the part
     /// of the share above it that he keeps.</summary>
-    /// <remarks>H394 (run 389): 0.28 → 0.25, with <see cref="StarShareBonus"/> 0.05 → 0.09: a thin team's best scorer
-    /// (Reaves, Maxey, Mitchell) is held a little nearer a real first option while a star of the league (CA 155+) keeps
-    /// his share. Players at 28+ ppg (min 50 games) 7 / 10 / 5 → 3 / 7 / 4 on seeds 2026 / 77 / 31 (real: 3-7 a season).</remarks>
-    public double MaxShotShare { get; set; } = 0.25;
+    /// <remarks>H394 (run 389) tried 0.25 with <see cref="StarShareBonus"/> 0.09: first-season 28+ scorers 7 / 10 / 5 →
+    /// 3 / 7 / 4 (seeds 2026 / 77 / 31), but over 10 seasons the count was the same (6 a season, 3-9 → 4-8) and the real-wins
+    /// correlation fell (seed 77: 0.87 → 0.79). Kept at 0.28 / 0.05.</remarks>
+    public double MaxShotShare { get; set; } = 0.28;
     public double ShotShareOverCap { get; set; } = 0.25;
     /// <summary>H105: a star's cap is higher by this much per unit of his star term (so up to +StarAbilityCap times it).</summary>
-    public double StarShareBonus { get; set; } = 0.09;
+    public double StarShareBonus { get; set; } = 0.05;
 
-    /// <summary>H394 (run 389): college keeps the box line and shot spread it was tuned on (K11's `collegebox`, March);
-    /// the pros' turnovers, offensive rebounds and shot-share cap moved without it.</summary>
+    /// <summary>H394 (run 389): college keeps the box line it was tuned on (K11's `collegebox`, March); the pros'
+    /// turnovers and offensive rebounds moved without it.</summary>
     public double CollegeTurnoverBase { get; set; } = 0.118;
     public double CollegeOffensiveReboundBase { get; set; } = 0.205;
-    public double CollegeMaxShotShare { get; set; } = 0.28;
-    public double CollegeStarShareBonus { get; set; } = 0.05;
+
     public double UsageSharpness { get; set; } = 1.4; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
 
     // --- Assists: share of made shots that are assisted, by zone
@@ -229,7 +228,6 @@ public sealed class EngineConfig
         bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
         c.OffensiveReboundBase = (college ? CollegeOffensiveReboundBase : OffensiveReboundBase) + rules.OffRebShift;
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
-        if (college) { c.MaxShotShare = CollegeMaxShotShare; c.StarShareBonus = CollegeStarShareBonus; }
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {
