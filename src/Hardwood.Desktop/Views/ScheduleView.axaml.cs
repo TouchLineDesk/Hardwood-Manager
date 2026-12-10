@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -54,6 +55,9 @@ public partial class ScheduleView : UserControl
         var reflow = Controls.Reflow.Watch(Page, Results, SideScroll,
             leftNeed: () => DataContext is ScheduleViewModel { ShowCards: true } ? 2 * (204 + 14) + 20 : Controls.Reflow.TableWidth(games));
         // Stacked: the side panel spans the page and its score list stays short so the results keep the room.
+        void FitSide(bool stacked) =>
+            SideScroll.MaxHeight = stacked && Page.Bounds.Height > 0 ? Math.Max(120, Page.Bounds.Height - 440 - 8) : double.PositiveInfinity;
+        Page.SizeChanged += (_, _) => FitSide(reflow.Stacked);
         reflow.Stacking += stacked =>
         {
             Side.Width = stacked ? double.NaN : 300;
@@ -62,9 +66,9 @@ public partial class ScheduleView : UserControl
             // (the series cards had squeezed the table to nothing).
             SeriesList.MaxHeight = stacked ? 170 : 440;
             Page.RowDefinitions[0].MinHeight = stacked ? 440 : 0;
-            // Run 387: stacked, the side panel takes the rest of the page and scrolls inside it (an Auto row grew past
-            // the bottom and cut the league's scores off).
-            Page.RowDefinitions[1].Height = stacked ? GridLength.Star : GridLength.Auto;
+            // Run 387: stacked, the side panel keeps its own height but never runs past the page's bottom: it scrolls in
+            // what the results' 440 px leave (an unbounded Auto row cut the league's scores off at 120-130%).
+            FitSide(stacked);
         };
     }
 

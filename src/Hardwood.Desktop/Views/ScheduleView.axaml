@@ -147,8 +147,8 @@
     </DockPanel>
     <!-- Run 387: the side panel scrolls. Stacked under the results at 120-130%, a tall head-to-head (a wrapped "Last
          meeting" line) pushed the league's scores off the bottom of the page, with no way to reach them. -->
-    <ScrollViewer x:Name="SideScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel x:Name="Side" Spacing="10" Width="300" Margin="16,0,0,0">
+    <ScrollViewer x:Name="SideScroll" Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel x:Name="Side" Spacing="10" Width="300">
       <!-- #529: the head-to-head with the selected game's opponent, counted from the career's start only. -->
       <Border x:Name="Rival" Classes="panel" Padding="12,10" IsVisible="{Binding HasRival}"
               BorderBrush="{Binding RivalTeam, Converter={x:Static c:Converters.TeamAccentBrush}}">
