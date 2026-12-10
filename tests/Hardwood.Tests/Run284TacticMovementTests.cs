@@ -312,6 +312,8 @@ public class Run284TacticMovementTests
         Assert.True(runPass > grindPass + 0.15, $"passes {runPass:0.00} v {grindPass:0.00}");
         // Run 379 (#1677): running is a rate by pace (about 40–55% at 104+, 10–20% at 94 or slower; after a stop includes steals).
         Assert.True(runPush > grindPush + 0.15 && grindPush < 0.25, $"ran after a stop {runPush:P0} v {grindPush:P0}");
+        // Review (run 389): and the fast side really runs (pooled 36% on these seeds after H394; the target is 40-55%, open).
+        Assert.True(runPush >= 0.30, $"a fast side ran after {runPush:P0} of stops");
     }
 
     [Fact]
