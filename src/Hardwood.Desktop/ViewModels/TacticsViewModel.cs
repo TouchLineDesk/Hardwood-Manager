@@ -336,6 +336,8 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     private Tactic Tac => Me.Tactic;
     private bool College => Session.InCollege && !ForNation;
+    /// <summary>H357 (run 391): the engine's rest rule for the opponent's five in a pro game (none in college).</summary>
+    private Hardwood.Core.Engine.EngineConfig? Rest => Session.InCollege ? null : Hardwood.Core.Engine.EngineConfig.Default;
     /// <summary>N1 (run 323): the team this page shows: your club, or your national team when the top bar's switch is on it.</summary>
     private Team Me => Shell.ActiveTeam;
     /// <summary>N1: the page is showing your national team.</summary>

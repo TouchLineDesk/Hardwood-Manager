@@ -99,7 +99,7 @@ public static class Callups
             double proneness = 0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8;
             double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
             double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5;
-            double prob = cfg.InjuryBaseRate * (a.Minutes / 30.0) * proneness * ageFactor * durability;
+            double prob = cfg.TournamentInjuryBaseRate * (a.Minutes / 30.0) * proneness * ageFactor * durability;
             if (!rng.Chance(prob)) continue;
             var kinds = InjuryCatalogue.Kinds;
             var weights = kinds.Select(k => k.Severity >= InjurySeverity.Severe ? k.Weight * proneness * (age >= 30 ? 1.3 : 1.0) : k.Weight).ToArray();

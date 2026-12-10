@@ -82,7 +82,7 @@ public class Run336LineupTests
         // No chart (a national side, or a club left automatic): the engine's own pick.
         home.DepthChart = null;
         var r = new GameSimulator().Simulate(home, away, league.Rules, 77, false, day);
-        Assert.Equal(TacticSetups.StartingFive(home, day).Select(p => p.Id).OrderBy(i => i), r.Home.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
+        Assert.Equal(TacticSetups.StartingFive(home, day, EngineConfig.Default).Select(p => p.Id).OrderBy(i => i), r.Home.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
         Assert.Equal(TacticSetups.StartingFive(away, day).Select(p => p.Id).OrderBy(i => i), r.Away.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
 
         // A chart with one starter hurt: only he is replaced (the Spurs' court dropped a healthy Vassell as well).

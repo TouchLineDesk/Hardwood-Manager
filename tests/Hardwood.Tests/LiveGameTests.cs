@@ -35,6 +35,7 @@ public class LiveGameTests
     {
         var league = new WorldGenerator(new Rng(18)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var home = league.Teams[2];
+        home.Tactic.Auto = false;   // H357 (run 391): a lineup request is a human coach's; a computer side may rest a man
         var sim = new GameSimulator();
         var live = sim.StartLive(home, league.Teams[3], Rules.Nba, 7, new DateOnly(2026, 11, 5));
         for (int i = 0; i < 20; i++) live.Step();

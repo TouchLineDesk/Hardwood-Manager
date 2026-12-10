@@ -85,7 +85,7 @@ public sealed partial class TacticsViewModel
     {
         var next = NextGame;
         if (next == null) return null;
-        var theirs = TacticSetups.StartingFive(next.Opponent, next.Date);
+        var theirs = TacticSetups.StartingFive(next.Opponent, next.Date, Rest);
         var ours = TacticSetups.StartingFive(Me, next.Date);
         if (theirs.Count < 5 || ours.Count < 5) return null;
         var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
@@ -310,7 +310,7 @@ public sealed partial class TacticsViewModel
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
         var rot = CoachAi.Rotation(Me, on);
-        var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on) : new List<Player>();
+        var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on, Rest) : new List<Player>();
 
         // The selected scheme's + and − lines, naming your players (its fit reasons), and what it does to their shots.
         var lines = new List<ProCon>();

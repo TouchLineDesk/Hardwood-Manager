@@ -173,6 +173,7 @@ public sealed partial class PreGameViewModel : PageViewModel
 
     private void Build(GameSession s, MyGame game)
     {
+        _rest = s.InCollege ? null : Hardwood.Core.Engine.EngineConfig.Default;   // H357 (run 391): the engine's rest nights
         var us = s.HumanTeam; var them = game.Opponent;
         UsTeam = us; ThemTeam = them;
         var show = s.BuildStudioShow(game.Home ? us : them, game.Home ? them : us, game.Date);
@@ -314,8 +315,12 @@ public sealed partial class PreGameViewModel : PageViewModel
         return new("REST", value, Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", EdgeGrey, "Days since each side's last game. Rest doesn't change the odds in this version of the game.");
     }
 
-    /// <summary>Who won't play: with fewer than eight fit the engine dresses the hurt too, so nobody is listed as out.</summary>
-    private static IEnumerable<Player> OutOf(Team t, DateOnly on) => t.Roster.Except(Lineups.Dressed(t, on));
+    /// <summary>Who won't play: with fewer than eight fit the engine dresses the hurt too, so nobody is listed as out.
+    /// H357 (run 391): in a pro game a computer coach's rest night too (<see cref="Lineups.Sits"/>).</summary>
+    private IEnumerable<Player> OutOf(Team t, DateOnly on) => t.Roster.Except(Lineups.Dressed(t, on, _rest));
+    private Hardwood.Core.Engine.EngineConfig? _rest;
+    /// <summary>Why a man is out: his injury or ineligibility, else a rest night.</summary>
+    private static string Why(Player p, DateOnly on) => p.OutShort(on) is { Length: > 0 } s ? s : "Resting";
 
     private BoxTile NewsTile(Team us, Team them)
     {
@@ -323,7 +328,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         var u = Out(us); var t = Out(them);
         string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => Lineups.Label(p, (u.Contains(p) ? us : them).Roster))) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
         string sub = string.Join(" · ", new[] { u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : $"{them.Abbreviation}: all fit" });
-        string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {p.OutShort(_date)}"));
+        string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {Why(p, _date)}"));
         return new("TEAM NEWS", u.Count + t.Count == 0 ? "All fit" : $"{u.Count} out · {t.Count} theirs", u.Count > 0 ? Amber : t.Count > 0 ? Green : Grey, sub,
             u.Count > 0 ? EdgeAmber : t.Count > 0 ? EdgeGreen : EdgeGrey, tip.Length > 0 ? tip : "Nobody is out on either side");
     }
@@ -421,7 +426,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         if (his && CoachAi.Rotation(us, game.Date).Count > 0) (_system, _scheme, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);
 
         _bothRosters = us.Roster.Concat(them.Roster).ToList();
-        var ours = TacticSetups.StartingFive(us, game.Date); var theirs = TacticSetups.StartingFive(them, game.Date);
+        var ours = TacticSetups.StartingFive(us, game.Date, _rest); var theirs = TacticSetups.StartingFive(them, game.Date, _rest);
         _worst = null; _best = null; _star = null; _onStar = null;
         Fives = Array.Empty<FiveRow>(); MismatchLine = ""; MismatchFg = Muted;
         var ppg = Ppg(s, us, them);
@@ -462,7 +467,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         var start = ours.Select(p => p.Id).ToHashSet();
         var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
         bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
-            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {p.OutShort(game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
+            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
         Bench = bench;
     }
 

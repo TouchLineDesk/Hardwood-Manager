@@ -264,8 +264,8 @@ public sealed partial class TacticsViewModel
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
         var five = TacticSetups.StartingFive(Me, on);
-        var board = next != null ? TacticSetups.Board(Me, next.Opponent, on).ToList() : new List<PositionMatchup>();
-        var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on) : (IReadOnlyList<Player>)Array.Empty<Player>();
+        var board = next != null ? TacticSetups.Board(Me, next.Opponent, on, Rest).ToList() : new List<PositionMatchup>();
+        var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on, Rest) : (IReadOnlyList<Player>)Array.Empty<Player>();
         var rows = new List<AssignmentRow>();
         for (int i = 0; i < five.Count; i++)
         {
