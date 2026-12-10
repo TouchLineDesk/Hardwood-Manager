@@ -85,7 +85,7 @@ public class Run71BugHuntTests
                     Assert.Equal($"{hl.Profile.Name} · {text}", vm.PhaseText);
                     // Run 266: the league's stage may be the round the club went out in ("out in the conference semi-finals"
                     // while the other semi-final plays on); only that use of it is allowed, not a stage line for a club that's out.
-                    Assert.DoesNotContain(hl.Season.Stage.ToLower(), vm.PhaseText.Replace(hl.Profile.Name, "").Replace($"out in the {hl.Season.Stage.ToLower()}", ""));
+                    Assert.DoesNotContain(hl.Season.Stage.ToLower(), System.Text.RegularExpressions.Regex.Replace(vm.PhaseText.Replace(hl.Profile.Name, ""), @"out in the [a-z -]+", ""));   // run 391: the club's own round ("out in the conference finals") isn't the league's ("final")
                     vm.Navigate("Home"); Snap("run71-topbar-out.png");
                 }
             }

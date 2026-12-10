@@ -38,6 +38,16 @@ public class Run366InternationalTests
     }
 
     private static Player Find(GameSession s, int id) => s.AnyPlayer(id)!;
+    /// <summary>H357 (run 391): the pros get hurt about 3.5 times as often, so a test about the call-up's own rules keeps the
+    /// named men fit while the days pass (a natural injury would ask for a replacement the test isn't about).</summary>
+    private static void AdvanceFit(GameSession s)
+    {
+        if (s.MyCallUp is { } c)
+            foreach (var id in c.Twelve.Concat(c.Provisional).ToList())
+                if (Find(s, id) is { Injury: not null } p && p.Injury.IsOut(s.Today.AddDays(1))) p.Injury = null;
+        s.AdvanceDay();
+    }
+
     private static void Hurt(GameSession s, int id, DateOnly back) =>
         Find(s, id).Injury = new Injury { Name = "Hamstring strain", Severity = InjurySeverity.Moderate, Occurred = s.Today, ReturnDate = back };
 
@@ -158,13 +168,14 @@ public class Run366InternationalTests
         var c = s.MyCallUp!;
         Assert.Null(s.AssistantCallUp());
         Assert.Null(s.ConfirmCallUp());
-        while (s.Today <= game) s.AdvanceDay();
+        while (s.Today <= game) AdvanceFit(s);
         Assert.True(c.Final);
         Hurt(s, c.Twelve[0], November.End.AddDays(9));
         s.AdvanceDay();
         Assert.True(c.Final);
         Assert.False(s.CallUpStopDue);
-        Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("replace "));
+        // H357 (run 391): a pick hurt in a club game before the window is asked about as before; after the game, nobody is.
+        Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("replace ") && m.Date > game);
     }
 
     [Fact]
@@ -174,11 +185,11 @@ public class Run366InternationalTests
         while (s.MyCallUp == null) s.AdvanceDay();
         var c = s.MyCallUp!;
         (c.Provisional, c.Twelve) = CallUps.Name(s.CallUpPool()!, s.NationalJobState.Picks);
-        while (s.Today < c.Deadline) s.AdvanceDay();
+        while (s.Today < c.Deadline) AdvanceFit(s);
         Assert.True(s.CallUpStopDue);
         Assert.Null(s.ConfirmCallUp());
         Assert.False(s.CallUpStopDue);
-        s.AdvanceDay();
+        AdvanceFit(s);
         Assert.True(c.Final);
         Assert.Equal(4, c.Cut.Count);
     }

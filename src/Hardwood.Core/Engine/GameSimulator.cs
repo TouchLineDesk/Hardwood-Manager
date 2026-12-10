@@ -100,14 +100,14 @@ public sealed class GameSimulator
             Neutral = rules.NeutralSite,
         };
         var cfg = _cfg.For(rules);
-        var h = new Side(home, result.Home, rng, cfg, isHome: true, date);
-        var a = new Side(away, result.Away, rng, cfg, isHome: false, date);
+        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2);
+        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2);
         var game = new GameState(h, a, rules, rng, cfg, result, keepLog);
         game.Run();
 
         if (date is { } d)
         {
-            var injuries = new InjuryEngine(_cfg);
+            var injuries = new InjuryEngine(_cfg, college: rules.Periods == 2);   // H357 (run 391)
             foreach (var box in new[] { result.Home, result.Away })
             foreach (var line in box.Lines)
             {
@@ -125,8 +125,8 @@ public sealed class GameSimulator
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);
-        var h = new Side(home, result.Home, rng, cfg, isHome: true, date);
-        var a = new Side(away, result.Away, rng, cfg, isHome: false, date);
+        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2);
+        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2);
         var game = new GameState(h, a, rules, rng, cfg, result, log: true) { Interactive = true };
         return new LiveGame(game, result, rng, cfg, date);
     }
@@ -225,7 +225,7 @@ public sealed class GameSimulator
             _finalised = true;
             if (_date is { } d)
             {
-                var injuries = new InjuryEngine(_cfg);
+                var injuries = new InjuryEngine(_cfg, college: _game.Rules.Periods == 2);   // H357 (run 391)
                 foreach (var box in new[] { Result.Home, Result.Away })
                 foreach (var line in box.Lines)
                 {
@@ -292,13 +292,15 @@ public sealed class GameSimulator
             return _clutch;
         }
 
-        public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date)
+        public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date, bool pro = false)
         {
             Tac = team.Tactic;
             TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
-            var available = Lineups.Dressed(team, date);   // H397 (run 336): one rule for every page that shows the five
+            // H397 (run 336): one rule for every page that shows the five. H357 (run 391): in a pro game a computer coach
+            // may also sit a fit man tonight (Lineups.Sits).
+            var available = Lineups.Dressed(team, date, pro ? cfg : null);
             Dressed.AddRange(available);
             // K21 (run 163): the team's shooting night (March Madness only). No draw when it's off, so other games keep their stream.
             double night = cfg.TeamFormSd > 0 ? rng.NextGaussian(0, cfg.TeamFormSd) : 0;

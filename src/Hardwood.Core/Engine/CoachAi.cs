@@ -14,6 +14,16 @@ public static class CoachAi
     public static List<Player> Rotation(Team t, DateOnly? on) =>
         t.Roster.Where(p => on == null || p.IsAvailable(on.Value)).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
 
+    /// <summary>H357 (run 391 review): <see cref="Rotation"/> without the men a computer coach sits tonight in a pro game
+    /// (<see cref="Lineups.Sits"/>), so "their star" and "our stopper" are men who will play.</summary>
+    public static List<Player> RotationTonight(Team t, DateOnly? on, bool college)
+    {
+        if (college || on is not { } d) return Rotation(t, on);
+        var dressed = Lineups.Dressed(t, d, EngineConfig.Default).ToHashSet();
+        var healthy = t.Roster.Where(p => p.IsAvailable(d)).ToList();
+        return healthy.Count < 8 ? Rotation(t, on) : healthy.Where(dressed.Contains).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
+    }
+
     /// <param name="college">Run 351: fit against college rotations.</param>
     public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false) => RankSystems(rot, against, college)[0];
 
@@ -66,7 +76,7 @@ public static class CoachAi
     /// a human-run team in the system it has set.</param>
     public static (Player? star, bool worthDoubling) TheirStar(Team opp, DateOnly? on, Team? us = null, bool college = false)
     {
-        var rot = Rotation(opp, on);
+        var rot = RotationTonight(opp, on, college);
         if (rot.Count == 0) return (null, false);
         var tac = opp.Tactic;
         OffensiveSystem system = us != null && (tac.Auto || tac.AssistantPlans) ? PlanFor(opp, us, on, college).system : tac.System;
@@ -133,7 +143,7 @@ public static class CoachAi
     public static (OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double) HisCall(Team team, Team opp, DateOnly? on, bool college = false)
     {
         var (sys, sch) = PlanFor(team, opp, on, college);
-        var rot = Rotation(team, on);
+        var rot = RotationTonight(team, on, college);
         var (star, dbl) = TheirStar(opp, on, team, college);
         if (star == null || rot.Count == 0) return (sys, sch, null, false);
         var miss = Misses(team, opp, on);

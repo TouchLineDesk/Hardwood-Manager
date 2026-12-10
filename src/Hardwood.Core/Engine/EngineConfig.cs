@@ -190,8 +190,30 @@ public sealed class EngineConfig
     /// <summary>How long a hand-picked live lineup is protected from automatic substitutions (game seconds).</summary>
     public double ManualLineupHoldSeconds { get; set; } = 240;
 
-    // --- Injuries: per player-game probability at 30 minutes for an average player (≈ 7 injuries per team per season)
-    public double InjuryBaseRate { get; set; } = 0.011;
+    // --- Injuries: per player-game probability at 30 minutes for an average player.
+    /// <summary>H357 (run 391): the pros' rate. At 0.011 a club had about 7 injuries and lost 34-42 games a season, and 177-189
+    /// players played all 82 (real 2024-25: 11 of 569; clubs lost 273-536 games). Pro clubs everywhere (the NBA, its pyramid and
+    /// abroad) use this; college keeps <see cref="CollegeInjuryBaseRate"/> and national tournaments the old rate.</summary>
+    public double InjuryBaseRate { get; set; } = 0.04;
+    /// <summary>H357 (run 391): college keeps the rate it had (about 7 injuries a team over a 30-game season's minutes).</summary>
+    public double CollegeInjuryBaseRate { get; set; } = 0.011;
+    /// <summary>H357 (run 391): national tournaments' call-up roll (<c>Callups.RollInjuries</c>) keeps the rate it had.</summary>
+    public double TournamentInjuryBaseRate { get; set; } = 0.011;
+    /// <summary>H357 (run 391): the pros' weight on the Severe and season-ending kinds, so that the extra injuries are mostly
+    /// knocks and strains and a career doesn't pick up the attribute loss of every extra roll.</summary>
+    public double SevereInjuryWeightScale { get; set; } = 0.6;
+    /// <summary>H357 (run 391): a pro injury keeps a man out at least this many days, so a knock costs the next game (games
+    /// come every one to three days; a one-day illness used to heal before the next tip-off and cost nothing).</summary>
+    public int InjuryMinDays { get; set; } = 3;
+    /// <summary>H357 (run 391): a computer coach's nights off for fit men (<c>Lineups.Sits</c>), pro games only, October to
+    /// March. The ninth and tenth men sit this share of nights on a coach's decision.</summary>
+    public double CoachDecisionChance { get; set; } = 0.30;
+    /// <summary>H357 (run 391): a veteran in the top eight rests 5% of nights at 32, 1.5 points more a year, at most 15%.</summary>
+    public double VeteranRestBase { get; set; } = 0.05;
+    public double VeteranRestPerYear { get; set; } = 0.015;
+    public double VeteranRestMax { get; set; } = 0.15;
+    /// <summary>H357 (run 391): a club's two best rest at least this share of nights (load management).</summary>
+    public double StarRestChance { get; set; } = 0.03;
 
     // --- Overtime
     public int OvertimeMinutes { get; set; } = 5;

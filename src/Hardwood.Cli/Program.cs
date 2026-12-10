@@ -281,6 +281,55 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "availability")
+        {
+            // H357 (run 391): who plays. A real-world NBA regular season under the engine (no transfers): players who play all
+            // 82, 70+ and under 60 (of those who played at all), the games of the men who average 30+ minutes, and the games
+            // each club's roster misses hurt. Real 2024-25/2025-26: 11 and 18 players at 82; 273-536 games missed a club.
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--injury") is { } ir) cfg.InjuryBaseRate = double.Parse(ir, inv);
+            if (ArgValue(args, "--dnp") is { } dn) cfg.CoachDecisionChance = double.Parse(dn, inv);
+            if (ArgValue(args, "--vet") is { } vt) { var v = vt.Split(','); cfg.VeteranRestBase = double.Parse(v[0], inv); cfg.VeteranRestPerYear = double.Parse(v[1], inv); cfg.VeteranRestMax = double.Parse(v[2], inv); }
+            if (ArgValue(args, "--star") is { } st) cfg.StarRestChance = double.Parse(st, inv);
+            if (ArgValue(args, "--mindays") is { } md) cfg.InjuryMinDays = int.Parse(md, inv);
+            if (ArgValue(args, "--severe") is { } sv) cfg.SevereInjuryWeightScale = double.Parse(sv, inv);
+            var rng = new Rng(seed ^ 0xABCDEF);
+            var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
+            var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);
+            var games = outcome.RegularSeason;
+            var gp = new Dictionary<Player, (int g, double min)>();
+            foreach (var g in games)
+            foreach (var box in new[] { g.Home, g.Away })
+            foreach (var l in box.Lines.Where(l => l.Seconds > 0))
+            {
+                var t = gp.GetValueOrDefault(l.Player);
+                gp[l.Player] = (t.g + 1, t.min + l.Minutes);
+            }
+            int injuries = games.Sum(g => g.Injuries.Count);
+            int longOnes = games.Sum(g => g.Injuries.Count(x => x.injury.Severity >= InjurySeverity.Severe));
+            int lasting = games.Sum(g => g.Injuries.Count(x => x.injury.AttributeLoss > 0));
+            // Games each injury cost: the club's games from the day after it to the day before his return.
+            var dates = games.SelectMany(g => new[] { (t: g.Home.Team, d: g.Date) , (t: g.Away.Team, d: g.Date) })
+                .Where(x => x.d != null).GroupBy(x => x.t).ToDictionary(x => x.Key, x => x.Select(y => y.d!.Value).OrderBy(d => d).ToList());
+            int missed = 0;
+            foreach (var g in games)
+            foreach (var (pl, inj) in g.Injuries)
+            {
+                var team = g.Home.Lines.Any(l => l.Player == pl) ? g.Home.Team : g.Away.Team;
+                missed += dates[team].Count(d => d > inj.Occurred && d < inj.ReturnDate);
+            }
+            var heavy = gp.Where(kv => kv.Value.min / kv.Value.g >= 30).Select(kv => kv.Value.g).ToList();
+            Console.WriteLine($"availability seed {seed}: {games.Count} games, {gp.Count} players played");
+            Console.WriteLine($"82 games: {gp.Count(kv => kv.Value.g >= 82)}   70+: {gp.Count(kv => kv.Value.g >= 70)}   under 60: {gp.Count(kv => kv.Value.g < 60)}");
+            var iron = gp.Where(kv => kv.Value.g >= 82).Select(kv => kv.Value.min / kv.Value.g).ToList();
+            Console.WriteLine($"the 82s by minutes: under 15 {iron.Count(m => m < 15)} · 15-25 {iron.Count(m => m is >= 15 and < 25)} · 25-30 {iron.Count(m => m is >= 25 and < 30)} · 30+ {iron.Count(m => m >= 30)}");
+            Console.WriteLine($"30+ mpg: {heavy.Count} players, mean games {(heavy.Count == 0 ? 0 : heavy.Average()):0.0}, at 82 {heavy.Count(x => x >= 82)}");
+            Console.WriteLine($"injuries a club {injuries / (double)league.Teams.Count:0.0}   games missed hurt a club {missed / (double)league.Teams.Count:0}   " +
+                $"severe+ {longOnes} ({lasting} with lasting loss) in the league");
+            return 0;
+        }
+
         if (cmd == "margins")
         {
             // H432 (run 387): how leads move in the last quarter. Random NBA pairings, FIBA games and the college schedule

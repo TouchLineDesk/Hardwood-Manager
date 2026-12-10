@@ -12,10 +12,60 @@ public static class Lineups
 {
     /// <summary>The players a side dresses on <paramref name="date"/>, best first: the healthy ones, or the whole roster when
     /// fewer than eight are fit (the sim must still run).</summary>
-    public static List<Player> Dressed(Team team, DateOnly? date)
+    public static List<Player> Dressed(Team team, DateOnly? date) => Dressed(team, date, null);
+
+    /// <summary>As <see cref="Dressed(Team, DateOnly?)"/>; with <paramref name="cfg"/> (a pro game the engine plays) a computer
+    /// coach also sits the men <see cref="Sits"/> names tonight (H357, run 391).</summary>
+    public static List<Player> Dressed(Team team, DateOnly? date, EngineConfig? cfg)
     {
         var healthy = (date is { } d ? team.Roster.Where(p => p.IsAvailable(d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
-        return healthy.Count >= 8 ? healthy : team.Roster.OrderByDescending(p => p.Overall).ToList();
+        if (healthy.Count < 8) return team.Roster.OrderByDescending(p => p.Overall).ToList();
+        if (cfg != null && date is { } on)
+        {
+            var sits = Sits(team, healthy, on, cfg);
+            if (sits.Count > 0) healthy = healthy.Where(p => !sits.Contains(p)).ToList();
+        }
+        return healthy;
+    }
+
+    /// <summary>
+    /// H357 (run 391): the nights a computer coach sits a fit man, as NBA coaches do: the end of the rotation (the ninth and
+    /// tenth best) on a coach's decision, and his veterans (32+) and his two best on a rest night. Only a computer-run pro club (never
+    /// yours, even when your assistant decides; not a national side)
+    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs), and never below
+    /// nine dressed. Each night is a hash of the man and the date, not a draw, so no other result's dice move and the same
+    /// night always gives the same answer. A coach's own rotation (a depth chart with minutes) is never touched.
+    /// </summary>
+    public static HashSet<Player> Sits(Team team, IReadOnlyList<Player> healthy, DateOnly on, EngineConfig cfg)
+    {
+        var sits = new HashSet<Player>();
+        if (team.Coach != null || !team.Tactic.Auto || team.DepthChart is { MinutesTargets.Count: > 0 }) return sits;   // your club: never
+        if (team.Division == "FIBA") return sits;   // a national side (NationalTeams' division): a window has no nights to spare
+        if (on.Month is >= 4 and <= 9 || healthy.Count <= 9) return sits;
+        for (int i = 0; i < healthy.Count && healthy.Count - sits.Count > 9; i++)
+        {
+            var p = healthy[i];
+            double chance = 0;
+            if (i is 8 or 9) chance = cfg.CoachDecisionChance;
+            else if (i < 8)
+            {
+                int age = p.Age(on);
+                if (age >= 32) chance = Math.Min(cfg.VeteranRestMax, cfg.VeteranRestBase + (age - 32) * cfg.VeteranRestPerYear);
+                if (i < 2) chance = Math.Max(chance, cfg.StarRestChance);
+            }
+            if (chance > 0 && Night(p.Id, on) < chance) sits.Add(p);
+        }
+        return sits;
+    }
+
+    /// <summary>A uniform number in [0, 1) from the man and the night (FNV-1a), the same every time it's asked.</summary>
+    internal static double Night(int playerId, DateOnly on)
+    {
+        ulong h = 14695981039346656037UL;
+        void Mix(int v) { unchecked { for (int b = 0; b < 4; b++) { h ^= (byte)(v >> (8 * b)); h *= 1099511628211UL; } } }
+        Mix(playerId); Mix(on.DayNumber); Mix(0x357);
+        unchecked { h ^= h >> 33; h *= 0xff51afd7ed558ccdUL; h ^= h >> 33; }
+        return (h >> 11) / (double)(1UL << 53);
     }
 
     /// <summary>The five who start from <paramref name="available"/> (best first): the chart's starters still available, then
@@ -40,10 +90,12 @@ public static class Lineups
     /// <summary>The five a team starts on <paramref name="date"/>, in slot order PG to C. With no chart, the engine's pick
     /// drawn by <see cref="BySlot"/>; with a chart, its own slots kept (as the Rotation page draws them), each hurt starter's
     /// replacement put in the slot he leaves (the best fit among the vacant slots).</summary>
-    public static List<Player> StartingFive(Team team, DateOnly? date)
+    /// <param name="rest">H357 (run 391): a pro game's config, so a page shows the five the engine will start on a computer
+    /// coach's rest night (<see cref="Sits"/>); null in college, as the engine plays it.</param>
+    public static List<Player> StartingFive(Team team, DateOnly? date, EngineConfig? rest = null)
     {
         var chart = team.DepthChart;
-        var five = Starters(chart, Dressed(team, date));
+        var five = Starters(chart, Dressed(team, date, rest));
         if (chart == null || chart.Starters.Count != 5 || five.Count != 5) return BySlot(five);
         var slots = chart.Starters.Select(id => five.FirstOrDefault(p => p.Id == id)).ToArray();
         var fills = five.Where(p => !slots.Contains(p)).ToList();

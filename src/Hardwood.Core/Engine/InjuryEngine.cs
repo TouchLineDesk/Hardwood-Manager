@@ -9,8 +9,13 @@ namespace Hardwood.Core.Engine;
 public sealed class InjuryEngine
 {
     private readonly EngineConfig _cfg;
+    private readonly bool _college;
 
-    public InjuryEngine(EngineConfig? cfg = null) => _cfg = cfg ?? EngineConfig.Default;
+    /// <param name="college">H357 (run 391): a college game rolls at the college rate with the catalogue's own weights.</param>
+    public InjuryEngine(EngineConfig? cfg = null, bool college = false) { _cfg = cfg ?? EngineConfig.Default; _college = college; }
+
+    /// <summary>The per-game rate at 30 minutes for this kind of game.</summary>
+    public double BaseRate => _college ? _cfg.CollegeInjuryBaseRate : _cfg.InjuryBaseRate;
 
     public Injury? Roll(Player p, PlayerLine line, DateOnly gameDate, Rng rng, Team? team = null)
     {
@@ -23,7 +28,7 @@ public sealed class InjuryEngine
         double proneness = 0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8;      // 0.64 .. 1.4
         double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
         double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5; // 1.2 .. 0.75
-        double prob = _cfg.InjuryBaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk;
+        double prob = BaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk;
         if (!rng.Chance(prob)) return null;
 
         var kinds = InjuryCatalogue.Kinds;
@@ -32,10 +37,10 @@ public sealed class InjuryEngine
         {
             weights[i] = kinds[i].Weight;
             // Proneness and age tilt toward the serious end.
-            if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= proneness * (age >= 30 ? 1.3 : 1.0);
+            if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= proneness * (age >= 30 ? 1.3 : 1.0) * (_college ? 1.0 : _cfg.SevereInjuryWeightScale);
         }
         var kind = kinds[rng.WeightedIndex(weights)];
-        int days = Math.Max(1, (int)Math.Round(rng.Next(kind.MinDays, kind.MaxDays + 1) * staffRecovery));
+        int days = Math.Max(_college ? 1 : Math.Max(1, _cfg.InjuryMinDays), (int)Math.Round(rng.Next(kind.MinDays, kind.MaxDays + 1) * staffRecovery));
 
         int loss = 0;
         if (kind.Physical)

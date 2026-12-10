@@ -42,12 +42,12 @@ public static class TacticSetups
 {
     /// <summary>The five a coach starts, PG to C: the same five the engine starts (<see cref="Lineups"/>, H397): the depth
     /// chart's fit starters with a hurt one replaced, or the engine's pick when there is no chart.</summary>
-    public static List<Player> StartingFive(Team team, DateOnly? on) => Lineups.StartingFive(team, on);
+    public static List<Player> StartingFive(Team team, DateOnly? on, EngineConfig? rest = null) => Lineups.StartingFive(team, on, rest);
 
-    /// <summary>Our starting five against theirs, PG to C.</summary>
-    public static List<PositionMatchup> Board(Team us, Team them, DateOnly? on)
+    /// <summary>Our starting five against theirs, PG to C. <paramref name="rest"/>: see <see cref="Lineups.StartingFive"/>.</summary>
+    public static List<PositionMatchup> Board(Team us, Team them, DateOnly? on, EngineConfig? rest = null)
     {
-        var a = StartingFive(us, on); var b = StartingFive(them, on);
+        var a = StartingFive(us, on, rest); var b = StartingFive(them, on, rest);
         return Enum.GetValues<Position>().Select((pos, i) => new PositionMatchup(pos, i < a.Count ? a[i] : null, i < b.Count ? b[i] : null)).ToList();
     }
 
