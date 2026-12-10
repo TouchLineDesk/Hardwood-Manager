@@ -135,6 +135,12 @@ public class Run361ProfileHistoryAwardsTests
                 Assert.Equal(cw.History.Count + Hardwood.Core.RealWorld.RealCollegeHistory.Tournaments.Count, history.ChampionLines.Count);
             }
             else if (s.InNabl) Assert.Equal(s.League.History.Count + Hardwood.Core.RealWorld.RealWorldData.Seasons.Count(x => x.Season < year), history.ChampionLines.Count);
+            // H514 (run 388): a league abroad keeps champions only from the world's first season, and says so.
+            if (!s.InNabl && !s.InCollege)
+            {
+                Assert.False(history.ChampionsTitle.StartsWith("EVERY"), history.ChampionsTitle);
+                Assert.StartsWith("Champions since ", history.ChampionsNote);
+            }
 
             void All(string when)
             {

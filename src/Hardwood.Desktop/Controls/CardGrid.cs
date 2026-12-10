@@ -13,6 +13,24 @@ public sealed class CardGrid : UniformGrid
     public double MinItemWidth { get => GetValue(MinItemWidthProperty); set => SetValue(MinItemWidthProperty, value); }
     public int MaxColumns { get => GetValue(MaxColumnsProperty); set => SetValue(MaxColumnsProperty, value); }
 
+    /// <summary>H512 (run 388): when set, a row of cards that would leave one card (or a short row) alone at the bottom
+    /// steps down to fewer columns that fill the rows evenly: six tiles at five columns become three by two.</summary>
+    public static readonly StyledProperty<bool> BalanceProperty = AvaloniaProperty.Register<CardGrid, bool>(nameof(Balance));
+    public bool Balance { get => GetValue(BalanceProperty); set => SetValue(BalanceProperty, value); }
+
+    /// <summary>H512 (run 388): the column count that leaves no short last row, at most <paramref name="cols"/>. All the
+    /// cards on one row stay as they are; otherwise the widest count whose last row is full or one short wins.</summary>
+    public static int Balanced(int cols, int count)
+    {
+        if (count <= cols || cols <= 2) return cols;
+        for (int c = cols; c >= 2; c--)
+        {
+            int rem = count % c;
+            if (rem == 0 || rem >= c - 1) return c;
+        }
+        return cols;
+    }
+
     /// <summary>The column count for a width (public for the tests).</summary>
     public static int ColumnsFor(double width, double minItem, int max) =>
         double.IsInfinity(width) || width <= 0 ? max : Math.Clamp((int)(width / Math.Max(1, minItem)), 1, Math.Max(1, max));
@@ -20,6 +38,7 @@ public sealed class CardGrid : UniformGrid
     protected override Size MeasureOverride(Size availableSize)
     {
         int cols = ColumnsFor(availableSize.Width, MinItemWidth, MaxColumns);
+        if (Balance) cols = Balanced(cols, Children.Count(c => c.IsVisible));
         if (Columns != cols) Columns = cols;
         return base.MeasureOverride(availableSize);
     }

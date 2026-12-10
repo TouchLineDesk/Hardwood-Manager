@@ -416,6 +416,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 Sub = $"{PosText.Of(p)} · {p.Age(s.Today)} · {StaffAdvice(s, p).Role}", Staff = StaffAdvice(s, p).Text,
             });
         }
+        DrawLetAllGo();   // H489 (run 388)
         // Review (PR #332): only the NBA's renewals are in the summer's report; elsewhere the line has no counts.
         ContractsDoneText = Expiring.Count > 0 ? "" : ContractsDone(o.Report, team, s.InNabl && renewing, freeAgency,
             counts: s.InNabl, draftNow: o.Phase == OffseasonPhase.Draft);
