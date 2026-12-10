@@ -152,7 +152,7 @@ public sealed partial class BoardViewModel
         Sum = sum;
         SumChip Chip(string label, double pts, string tip) => new(pts < -0.5 ? "−" : "+", label, $"{Math.Abs(pts):0}", pts >= 0.5 ? ChipGood : pts <= -0.5 ? ChipBad : ChipBg, pts >= 0.5 ? good : pts <= -0.5 ? bad : plain, tip);
 
-        GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(goal)}"; GoalTarget = e == null ? "" : $"around {target} wins";
+        GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(goal)}"; GoalTarget = e == null ? "" : $"about {target} wins needed";   // H248 (run 385): the yardstick, not a second goal
         GoalMax = Math.Max(1, full);
         bool mine = !hiredAfter;
         // H265: where the club would finish: what it has, and your own win rate from here.

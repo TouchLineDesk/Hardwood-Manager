@@ -13,6 +13,8 @@ public sealed partial class RotationRow : ObservableObject
     public string Name => Player.Name;
     public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
     public double Ovr => Math.Round(Player.Overall, 1);
+    /// <summary>H135 (run 385): the page shows ability as every other page does (CA), not the attribute average over ten ("OVR").</summary>
+    public int Ca => Player.CurrentAbility;
     public string Health { get; init; } = "";
     /// <summary>Fit for the next game (run 344: read at the next game's date, so a man back by then can start).</summary>
     public bool Healthy { get; init; }
@@ -49,9 +51,9 @@ public sealed partial class RotationRow : ObservableObject
     public Team? Team { get; init; }
     public string ShortName => Player.FirstName.Length > 0 ? $"{Player.FirstName[0]}. {Player.LastName}" : Player.LastName;
     /// <summary>The line under a starter's name on the court: rating and minutes, or why he can't play.</summary>
-    public string CardLine => Healthy ? $"{Ovr:0.0} OVR · {Minutes:0} min" : $"{Ovr:0.0} OVR · {Health}";
+    public string CardLine => Healthy ? $"CA {Ca} · {Minutes:0} min" : $"CA {Ca} · {Health}";
     /// <summary>A bench chip: who, where, and how much he plays.</summary>
-    public string ChipLine => $"{ShortName} · {Pos} · {Ovr:0.0} · " + (!Healthy ? Health : Minutes > 0 ? $"{Minutes:0} min" : "DNP");
+    public string ChipLine => $"{ShortName} · {Pos} · {Ca} · " + (!Healthy ? Health : Minutes > 0 ? $"{Minutes:0} min" : "DNP");
     public string ChipTip => !Healthy ? $"{Name} is out: {Player.Injury?.Name}. He can't start until he's back."
         : "Pick him to start: at the spot you picked on the court, or at his own position. He takes the starter's minutes.";
     /// <summary>Run 344 (the mock-up's bars): green, amber past 34 minutes, red for an injured player with minutes.</summary>

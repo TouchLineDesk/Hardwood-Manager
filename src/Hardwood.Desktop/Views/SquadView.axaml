@@ -27,7 +27,7 @@
             <TextBlock Text="Player" Classes="muted" FontSize="12"/>
             <TextBlock Grid.Column="1" Text="Pos" Classes="muted" FontSize="12"/>
             <TextBlock Grid.Column="2" Text="Age" Classes="muted" FontSize="12"/>
-            <TextBlock Grid.Column="3" Text="OVR" Classes="muted" FontSize="12"/>
+            <TextBlock Grid.Column="3" Text="CA" Classes="muted" FontSize="12" ToolTip.Tip="Current ability"/>
             <TextBlock Grid.Column="4" Text="Club" Classes="muted" FontSize="12"/>
             <TextBlock Grid.Column="5" Text="Role" Classes="muted" FontSize="12" ToolTip.Tip="From your national rotation (Rotation page)"/>
             <TextBlock Grid.Column="6" Text="Capt." Classes="muted" FontSize="12" ToolTip.Tip="Up to two captains"/>

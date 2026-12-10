@@ -57,6 +57,40 @@ public static class Lineups
         return slots.Where(p => p != null).Cast<Player>().ToList();
     }
 
+    /// <summary>
+    /// H328 (run 385): a player left <paramref name="team"/> (sold, released, let go or gone on a release clause). Before,
+    /// every roster move threw the whole rotation away, so one sale undid the coach's plan. Now only his line goes: his
+    /// minutes are shared out by the engine as an injured man's are, and if he started, his slot goes to the best fit left
+    /// on the roster who isn't starting (as <see cref="StartingFive"/> fills a hurt starter's), who takes his minutes if he
+    /// had fewer. No chart (an automatic rotation) stays automatic.
+    /// </summary>
+    public static void Departed(Team team, Player gone)
+    {
+        if (team.DepthChart is not { } chart) return;
+        double mins = chart.MinutesTargets.GetValueOrDefault(gone.Id);
+        chart.MinutesTargets.Remove(gone.Id);
+        int slot = chart.Starters.IndexOf(gone.Id);
+        if (slot < 0) return;
+        var pool = team.Roster.Where(p => p.Id != gone.Id && !chart.Starters.Contains(p.Id)).ToList();
+        if (chart.Starters.Count != 5 || slot > 4 || pool.Count == 0) { chart.Starters.RemoveAt(slot); return; }
+        var next = pool.OrderByDescending(p => SlotFit(p, (Position)slot)).ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id))
+            .ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
+        chart.Starters[slot] = next.Id;
+        if (chart.MinutesTargets.GetValueOrDefault(next.Id) < mins) chart.MinutesTargets[next.Id] = mins;
+    }
+
+    /// <summary>
+    /// H328 (run 385): a player joined <paramref name="team"/>. The rotation you set stays as it is; he starts on the bench
+    /// with no minutes until you give him some on the Rotation page (as a new signing in Football Manager waits for you to
+    /// pick him). No chart stays automatic, so the engine plays him on merit.
+    /// </summary>
+    public static void Joined(Team team, Player p)
+    {
+        if (team.DepthChart is not { } chart) return;
+        chart.MinutesTargets.Remove(p.Id);
+        chart.Starters.Remove(p.Id);
+    }
+
     /// <summary>How well a man suits a slot: his main position 3, his second 2, next to his main one 1; a guard at centre or
     /// a centre at point guard is the worst place he can be drawn.</summary>
     public static int SlotFit(Player p, Position slot)

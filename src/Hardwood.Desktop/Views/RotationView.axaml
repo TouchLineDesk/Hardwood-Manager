@@ -165,7 +165,7 @@
             <DataGrid.Columns>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170" IsReadOnly="True"/>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76" IsReadOnly="True"/>
-              <DataGridTextColumn Header="OVR" Binding="{Binding Ovr}" Width="66" IsReadOnly="True"/>
+              <DataGridTextColumn Header="CA" Binding="{Binding Ca}" Width="66" IsReadOnly="True"/>
               <DataGridCheckBoxColumn Header="Starter" Binding="{Binding IsStarter}" Width="80" IsReadOnly="True"/>
               <DataGridTemplateColumn Header="Minutes" Width="*">
                 <DataGridTemplateColumn.CellTemplate>

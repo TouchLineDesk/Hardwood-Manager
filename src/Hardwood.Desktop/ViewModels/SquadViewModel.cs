@@ -75,7 +75,7 @@ public sealed class NationalSquadRow
     public string Name => Player.Name;
     public string ShortName => Player.FirstName.Length > 0 ? $"{Player.FirstName[0]}. {Player.LastName}" : Player.LastName;
     public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
-    public string Ovr => Player.Overall.ToString("0.0");
+    public string Ovr => Player.CurrentAbility.ToString();   // H135 (run 385): ability (CA), as every page shows it
     public string Role => Starter ? "Starter" : "Bench";
     public bool CanToggle => Blocked == null;
     public string CaptainLabel => Captain ? "C" : "+C";
@@ -134,7 +134,7 @@ public sealed partial class SquadViewModel : PageViewModel
                     "The window's twelve: NBA clubs keep their players through the FIBA windows. Kept: "
                     + string.Join(", ", held.Select(x => $"{x.Player.Name} ({x.Club?.Abbreviation})")) + ". They're back for the summer tournaments.")
                 : new("Called up", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "the federation's twelve", side.Roster.Count >= 12 ? "good" : "warn", "Players in your national squad for its next games: a full squad is twelve"),
-            new("Avg OVR", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.Overall).ToString("0.0"), "the twelve's average", "", "The average overall rating of the players called up"),
+            new("Avg CA", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.CurrentAbility).ToString("0"), "the twelve's average", "", "The average current ability (CA) of the players called up"),
             new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : "", $"Captains named, out of {Hardwood.Core.College.Captaincy.Count}. Your national captains aren't your club's"),
             new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", "Your nation's next qualifier"),
         };

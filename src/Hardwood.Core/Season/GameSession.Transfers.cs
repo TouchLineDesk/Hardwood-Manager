@@ -301,7 +301,7 @@ public sealed partial class GameSession
         if (to == HumanTeam) TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         p.DraftRightsTeamId = null;
         to.Roster.Add(p);
-        from.DepthChart = null; to.DepthChart = null;
+        Engine.Lineups.Departed(from, p); Engine.Lineups.Joined(to, p);   // H328 (run 385): one line changes, not the whole rotation
         People.PeopleEngine.Joined(p);
         to.Money.TransferBudget = Math.Max(0, to.Money.TransferBudget - fee);
         to.Money.Balance -= fee;

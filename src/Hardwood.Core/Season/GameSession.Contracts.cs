@@ -280,7 +280,7 @@ public sealed partial class GameSession
         team.Roster.Remove(p);
         p.TeamId = null; p.Contract = null;
         League.FreeAgents.Add(p);
-        team.DepthChart = null;
+        Engine.Lineups.Departed(team, p);   // H328 (run 385)
         Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.", "Transactions");
         SaveNow();
         return null;
@@ -478,7 +478,7 @@ public sealed partial class GameSession
         p.DraftRightsTeamId = null;
         team.Roster.RemoveAll(x => x.Id == p.Id && x != p);   // H28: never a stale copy beside him
         if (!team.Roster.Contains(p)) team.Roster.Add(p);
-        team.DepthChart = null;
+        Engine.Lineups.Joined(team, p);   // H328 (run 385): your rotation stays; he waits on the bench
         People.PeopleEngine.Joined(p);
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
@@ -540,7 +540,7 @@ public sealed partial class GameSession
             if (!League.FreeAgents.Contains(p)) League.FreeAgents.Add(p);
         }
         _talks.Remove(p.Id);
-        HumanTeam.DepthChart = null;
+        Engine.Lineups.Departed(HumanTeam, p);   // H328 (run 385)
         Post($"{p.Name} released", $"{p.Name} leaves as a free agent.", "Roster");
         SaveNow();
     }
