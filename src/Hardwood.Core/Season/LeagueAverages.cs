@@ -57,12 +57,12 @@ public sealed class LeagueAverages
             ("3P%", ThreePM / ThreePA * 100, 36.5),
             ("FTA", FTA, 22.0),
             ("FT%", FTM / FTA * 100, 78.0),
-            ("Off reb", OReb, 10.5),
+            ("Off reb", OReb, 11.0),   // H394 (run 389): NBA 2024-25 about 11.3
             ("Def reb", DReb, 33.0),
             ("Assists", Assists, 26.5),
             ("Steals", Steals, 7.5),
             ("Blocks", Blocks, 5.0),
-            ("Turnovers", Turnovers, 13.5),
+            ("Turnovers", Turnovers, 14.5), // H394 (run 389): NBA 2024-25 about 14.6
             ("Fouls", Fouls, 19.0),
             ("Rim FG%", ZoneMakes[0] / ZoneAttempts[0] * 100, 65.0),
             ("Short mid FG%", ZoneMakes[1] / ZoneAttempts[1] * 100, 44.0),

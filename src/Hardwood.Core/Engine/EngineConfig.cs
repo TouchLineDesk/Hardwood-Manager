@@ -60,14 +60,18 @@ public sealed class EngineConfig
     public double FtSkillBeta { get; set; } = 0.09;
 
     // --- Possession flow
-    public double TurnoverBase { get; set; } = 0.118;
+    /// <summary>H394 (run 389, Danny's approval #1613): 0.118 → 0.134. The NBA turned it over 12.9-13.1 times a team-game
+    /// (real 2024-25 about 14.6); now 14.5-14.7 on seeds 2026, 77 and 31. College keeps <see cref="CollegeTurnoverBase"/>.</summary>
+    public double TurnoverBase { get; set; } = 0.134;
     public double TurnoverSkillBeta { get; set; } = 0.0085; // per point of (ball security - defence pressure)
     public double LiveBallTurnoverShare { get; set; } = 0.58;
     public double NonShootingFoulRate { get; set; } = 0.065;
     public double[] ShootingFoulRateByZone { get; set; } = { 0.175, 0.065, 0.040, 0.016, 0.016 };
     /// <summary>A fouled shot goes in at this share of its normal chance (Nov 11: and-ones were 4-8 a team a game).</summary>
     public double AndOneRate { get; set; } = 0.45;
-    public double OffensiveReboundBase { get; set; } = 0.205;
+    /// <summary>H394 (run 389): 0.205 → 0.245. Offensive rebounds were 9.4-9.7 a team-game (real 2024-25 about 11.3,
+    /// defensive 35 against 33); now 11.1-11.3. College keeps <see cref="CollegeOffensiveReboundBase"/>.</summary>
+    public double OffensiveReboundBase { get; set; } = 0.245;
     /// <summary>Share of misses that become a team rebound or go out of bounds (no individual credit, possession flips).</summary>
     public double TeamReboundShare { get; set; } = 0.08;
     public double ReboundSkillBeta { get; set; } = 0.012;
@@ -136,10 +140,20 @@ public sealed class EngineConfig
     public double StarAbilityCap { get; set; } = 1.0;
     /// <summary>H105: the soft cap on one player's share of the five's shots (see GameSimulator.SoftCapShare) and the part
     /// of the share above it that he keeps.</summary>
-    public double MaxShotShare { get; set; } = 0.28;
+    /// <remarks>H394 (run 389): 0.28 → 0.25, with <see cref="StarShareBonus"/> 0.05 → 0.09: a thin team's best scorer
+    /// (Reaves, Maxey, Mitchell) is held a little nearer a real first option while a star of the league (CA 155+) keeps
+    /// his share. Players at 28+ ppg (min 50 games) 7 / 10 / 5 → 3 / 7 / 4 on seeds 2026 / 77 / 31 (real: 3-7 a season).</remarks>
+    public double MaxShotShare { get; set; } = 0.25;
     public double ShotShareOverCap { get; set; } = 0.25;
     /// <summary>H105: a star's cap is higher by this much per unit of his star term (so up to +StarAbilityCap times it).</summary>
-    public double StarShareBonus { get; set; } = 0.05;
+    public double StarShareBonus { get; set; } = 0.09;
+
+    /// <summary>H394 (run 389): college keeps the box line and shot spread it was tuned on (K11's `collegebox`, March);
+    /// the pros' turnovers, offensive rebounds and shot-share cap moved without it.</summary>
+    public double CollegeTurnoverBase { get; set; } = 0.118;
+    public double CollegeOffensiveReboundBase { get; set; } = 0.205;
+    public double CollegeMaxShotShare { get; set; } = 0.28;
+    public double CollegeStarShareBonus { get; set; } = 0.05;
     public double UsageSharpness { get; set; } = 1.4; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
 
     // --- Assists: share of made shots that are assisted, by zone
@@ -212,8 +226,10 @@ public sealed class EngineConfig
         // K11 (run 134): the college profile. Threes are zones 3 and 4 (corner, above the break).
         if (rules.ThreeLogitShift != 0) c.ZoneBaseLogit = c.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + rules.ThreeLogitShift : x).ToArray();
         if (rules.ThreeRateScale != 1.0) c.ZoneBaseWeight = ZoneBaseWeight.Select((x, z) => z >= 3 ? x * rules.ThreeRateScale : x).ToArray();
-        c.OffensiveReboundBase = OffensiveReboundBase + rules.OffRebShift;
-        c.TurnoverBase = TurnoverBase + rules.TurnoverShift;
+        bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
+        c.OffensiveReboundBase = (college ? CollegeOffensiveReboundBase : OffensiveReboundBase) + rules.OffRebShift;
+        c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
+        if (college) { c.MaxShotShare = CollegeMaxShotShare; c.StarShareBonus = CollegeStarShareBonus; }
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {
