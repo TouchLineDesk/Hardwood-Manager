@@ -204,6 +204,8 @@ public static class HalftimeDesk
 
     private static string AroundLine(IReadOnlyList<string> around)
     {
+        int halves = around.Count(a => a.StartsWith("Half", StringComparison.Ordinal));   // H492: the other games at their own half
+        if (halves > 0) return halves == 1 ? "One other game at the half around the country." : $"{halves} other games at the half around the country.";
         int finals = around.Count(a => a.StartsWith("Final")), later = around.Count - finals;
         if (finals == 0) return later == 1 ? "One more game with a ranked team still to come tonight." : $"Still to come tonight: {later} more games with a ranked team.";
         return (finals == 1 ? "One final already in from around the country" : $"{finals} finals already in from around the country")

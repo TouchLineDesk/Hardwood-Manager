@@ -68,13 +68,14 @@
                             <Run Text="{Binding StarsOn}" Foreground="{Binding StarBrush}"/><Run Text="{Binding StarsOff}" Foreground="#3D4350"/>
                           </TextBlock>
                         </WrapPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <!-- H470 (run 384): wraps rather than running under the crests at 130%. -->
+                        <WrapPanel x:Name="RecruitInterestLine">
                           <ProgressBar Width="70" Height="6" MinHeight="6" Minimum="0" Maximum="100" Value="{Binding Interest}" Foreground="{Binding InterestBrush}"
-                                       Background="#262C38" VerticalAlignment="Center" CornerRadius="3"/>
-                          <TextBlock Text="{Binding InterestText}" FontSize="11" Foreground="#C8CDD6"/>
-                          <TextBlock Text="{Binding Delta}" FontSize="11" FontWeight="ExtraBold" Foreground="{Binding DeltaBrush}"/>
+                                       Background="#262C38" VerticalAlignment="Center" CornerRadius="3" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding InterestText}" FontSize="11" Foreground="#C8CDD6" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding Delta}" FontSize="11" FontWeight="ExtraBold" Foreground="{Binding DeltaBrush}" Margin="0,0,6,0"/>
                           <TextBlock Text="{Binding RankText}" FontSize="11" Classes="muted"/>
-                        </StackPanel>
+                        </WrapPanel>
                       </StackPanel>
                       <StackPanel Grid.Column="2" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
                         <Border Background="{Binding ChipBg}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">

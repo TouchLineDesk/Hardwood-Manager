@@ -7,6 +7,13 @@
   <!-- The Selection Show (B1, run 139): the HSN studio (a Blender frame, tools/Render/selection_studio.py), the big screen
        filled with the game being revealed and its region's board, the presenter's line in a speech bubble, and the controls. -->
   <StackPanel Spacing="8">
+    <!-- H493 (run 384): the controls sit above the stage, so they are on screen at 1480x900 without scrolling. -->
+    <WrapPanel x:Name="ShowControls">
+      <Button Content="Next matchup" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"/>
+      <Button Content="{Binding AutorunText}" Command="{Binding ShowAutorunCommand}" IsEnabled="{Binding CanShowNext}" Margin="0,0,8,4"/>
+      <Button Content="Advance to the bracket" Command="{Binding ShowAdvanceCommand}" Margin="0,0,16,4"/>
+      <TextBlock Text="{Binding ShowProgress}" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,4"/>
+    </WrapPanel>
     <Border CornerRadius="10" ClipToBounds="True" Background="#07090D" MaxWidth="1400" HorizontalAlignment="Left">
       <Viewbox Stretch="Uniform">
         <Canvas x:Name="Stage" Width="1440" Height="810" ClipToBounds="True">
@@ -98,11 +105,5 @@
         </Canvas>
       </Viewbox>
     </Border>
-    <WrapPanel>
-      <Button Content="Next matchup" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"/>
-      <Button Content="{Binding AutorunText}" Command="{Binding ShowAutorunCommand}" IsEnabled="{Binding CanShowNext}" Margin="0,0,8,4"/>
-      <Button Content="Advance to the bracket" Command="{Binding ShowAdvanceCommand}" Margin="0,0,16,4"/>
-      <TextBlock Text="{Binding ShowProgress}" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,4"/>
-    </WrapPanel>
   </StackPanel>
 </UserControl>
