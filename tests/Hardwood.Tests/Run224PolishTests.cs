@@ -33,7 +33,7 @@ public class Run224PolishTests
         Assert.True(Words(welcome.Body) < 120, $"{Words(welcome.Body)} words");
         var first = Assert.IsType<MyGame>(s.NextMyGame);
         Assert.Contains(first.Opponent.TheFullName, welcome.Body);
-        Assert.Contains($"around {s.Job.Current!.TargetWins} wins", welcome.Body);
+        Assert.Contains($"about {s.Job.Current!.TargetWins} wins", welcome.Body);
         Assert.DoesNotContain("checked", welcome.Body);
         // The data's provenance moved to its own message, below the Welcome and the goal.
         var about = Assert.Single(s.Inbox, m => m.Title == "About this world");

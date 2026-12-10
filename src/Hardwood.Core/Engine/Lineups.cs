@@ -57,6 +57,49 @@ public static class Lineups
         return slots.Where(p => p != null).Cast<Player>().ToList();
     }
 
+    /// <summary>
+    /// H328 (run 385): a player left <paramref name="team"/> (sold, released, let go, traded or gone on a release clause).
+    /// Before, every roster move threw the whole rotation away, so one sale undid the coach's plan. Now only his line goes: his
+    /// minutes are shared out by the engine as an injured man's are, and if he started, his slot goes to the best fit left on
+    /// the roster who isn't starting, fit men first (review: never a hurt or ineligible man, who would hold the game with
+    /// "Fix rotation first"), who takes his minutes if he had fewer. No chart (an automatic rotation) stays automatic.
+    /// </summary>
+    public static void Departed(Team team, Player gone, DateOnly? on = null)
+    {
+        if (team.DepthChart is not { } chart) return;
+        double mins = chart.MinutesTargets.GetValueOrDefault(gone.Id);
+        chart.MinutesTargets.Remove(gone.Id);
+        int slot = chart.Starters.IndexOf(gone.Id);
+        if (slot < 0) return;
+        var pool = team.Roster.Where(p => p.Id != gone.Id && !chart.Starters.Contains(p.Id)).ToList();
+        if (chart.Starters.Count != 5 || slot > 4 || pool.Count == 0) { chart.Starters.RemoveAt(slot); return; }
+        var next = pool.OrderByDescending(p => on is not { } d || p.IsAvailable(d)).ThenByDescending(p => SlotFit(p, (Position)slot))
+            .ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
+        chart.Starters[slot] = next.Id;
+        if (chart.MinutesTargets.GetValueOrDefault(next.Id) < mins && (on is not { } day || next.IsAvailable(day))) chart.MinutesTargets[next.Id] = mins;
+    }
+
+    /// <summary>
+    /// H328 (run 385): a player joined <paramref name="team"/>. The rotation you set stays as it is, starters included. A fit
+    /// newcomer good enough for the top nine by ability takes the minutes of the weakest man in your rotation (who drops to the
+    /// bench), so a star you buy plays at once (review: with no line at all he'd never play, and nothing would say so); anyone
+    /// else waits on the bench until you give him minutes. No chart stays automatic, so the engine plays him on merit.
+    /// </summary>
+    public static void Joined(Team team, Player p, DateOnly? on = null)
+    {
+        if (team.DepthChart is not { } chart) return;
+        if (chart.Starters.Contains(p.Id) || chart.MinutesTargets.GetValueOrDefault(p.Id) > 0) return;   // already in your plan
+        if (on is { } d && !p.IsAvailable(d)) return;
+        bool topNine = team.Roster.Where(x => x.Id != p.Id).Count(x => x.CurrentAbility > p.CurrentAbility) < 9;
+        if (!topNine) return;
+        var weakest = team.Roster.Where(x => x.Id != p.Id && !chart.Starters.Contains(x.Id) && chart.MinutesTargets.GetValueOrDefault(x.Id) > 0
+                && x.CurrentAbility < p.CurrentAbility)
+            .OrderBy(x => x.CurrentAbility).ThenBy(x => x.Id).FirstOrDefault();
+        if (weakest == null) return;
+        chart.MinutesTargets[p.Id] = chart.MinutesTargets[weakest.Id];
+        chart.MinutesTargets.Remove(weakest.Id);
+    }
+
     /// <summary>How well a man suits a slot: his main position 3, his second 2, next to his main one 1; a guard at centre or
     /// a centre at point guard is the worst place he can be drawn.</summary>
     public static int SlotFit(Player p, Position slot)

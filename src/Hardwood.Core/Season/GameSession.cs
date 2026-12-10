@@ -902,7 +902,7 @@ public sealed partial class GameSession
         var e = Job.Current!;
         var o = HumanTeam.Owner;
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
-            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} (around {e.TargetWins} {(InCollege ? "regular-season " : "")}wins)."
+            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} (that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning)."   // H248 (run 385)
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
             + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
     }

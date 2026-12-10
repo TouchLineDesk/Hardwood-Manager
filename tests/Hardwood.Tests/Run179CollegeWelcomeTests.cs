@@ -29,7 +29,7 @@ public class Run179CollegeWelcomeTests
         Assert.StartsWith($"You're the new head coach of {s.HumanTeam.TheFullName} (", welcome);
         Assert.Contains(s.MyConference!.Name, welcome);
         Assert.Contains($"Athletic director {s.HumanTeam.Owner.Name} wants you to", welcome);
-        Assert.Contains($"around {s.Job.Current!.TargetWins} regular-season wins", welcome);
+        Assert.Contains($"about {s.Job.Current!.TargetWins} regular-season wins", welcome);
         Assert.Contains("Virginia", welcome[(welcome.IndexOf("rival is", StringComparison.Ordinal))..]);
         Assert.Contains("Your first game is", welcome);
         Assert.Contains(s.NextMyGame!.Opponent.TheFullName, welcome);

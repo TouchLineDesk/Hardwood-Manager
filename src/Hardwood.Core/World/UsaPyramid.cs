@@ -1221,7 +1221,7 @@ public static class UsaPyramid
     private static void Release(League nabl, Team t, Player p)
     {
         t.Roster.Remove(p); p.TeamId = null; p.Contract = null;
-        t.DepthChart = null; t.Tactic.Roles.Remove(p.Id);
+        Engine.Lineups.Departed(t, p); t.Tactic.Roles.Remove(p.Id);   // H328 (run 385)
         if (!nabl.FreeAgents.Contains(p)) nabl.FreeAgents.Add(p);
     }
 

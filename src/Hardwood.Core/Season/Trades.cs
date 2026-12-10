@@ -189,8 +189,9 @@ public sealed class TradeEngine
         foreach (var p in t.ToPlayers) { t.To.Roster.Remove(p); t.From.Roster.Add(p); p.TeamId = t.From.Id; }
         foreach (var pk in t.FromPicks) pk.OwnerTeamId = t.To.Id;
         foreach (var pk in t.ToPicks) pk.OwnerTeamId = t.From.Id;
-        t.From.DepthChart = null;
-        t.To.DepthChart = null;
+        // H328 (run 385 review): a trade changes the lines it moves, not the whole rotation.
+        foreach (var p in t.FromPlayers) { Engine.Lineups.Departed(t.From, p); Engine.Lineups.Joined(t.To, p); }
+        foreach (var p in t.ToPlayers) { Engine.Lineups.Departed(t.To, p); Engine.Lineups.Joined(t.From, p); }
     }
 
     /// <summary>Suggest what the other team would want added from the human roster to accept, if anything simple works.</summary>
