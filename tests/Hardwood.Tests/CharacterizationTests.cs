@@ -135,8 +135,8 @@ public class CharacterizationTests
     // run 113 (H105): stars take more shots (scoring -0.3%); the title goes to Philadelphia (was 295611 / 295512).
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
-    [InlineData(2026UL, "SAS", 294139L)]   // run 389 (H394): was 295664; run 387 (H432): the fourth quarter (was 296863, OKC); run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
-    [InlineData(77UL, "PHI", 293133L)]   // run 389 (H394): was 295617, DET (PHI: another playoff draw); run 387 (H432): was 296159, PHI; run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
+    [InlineData(2026UL, "PHI", 294139L)]   // run 389 (H394): was 295664, SAS (PHI: another playoff draw); run 387 (H432): the fourth quarter (was 296863, OKC); run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
+    [InlineData(77UL, "SAS", 293133L)]   // run 389 (H394): was 295617, DET (SAS: another playoff draw); run 387 (H432): was 296159, PHI; run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);

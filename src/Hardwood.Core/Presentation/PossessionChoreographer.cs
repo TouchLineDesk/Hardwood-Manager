@@ -1072,7 +1072,7 @@ public static class PossessionChoreographer
                 }
 
                 // Shot spot for the shooter, so he gets there as the ball does.
-                Spot shotSpot = e.Kind == PlayKind.Shot ? ShotSpot(e.Zone, bx, rng) : cur[target];
+                Spot shotSpot = e.Kind == PlayKind.Shot ? ShotSpot(e.Zone, bx, rng, cur[target]) : cur[target];
                 double tt = firstPass;
                 double lastPassT = -1, driveAt = -1;
                 int holder = from;
@@ -2074,7 +2074,10 @@ public static class PossessionChoreographer
     }
 
     /// <summary>A spot inside the engine's shot zone, for the side attacking the basket at <paramref name="bx"/>.</summary>
-    public static Spot ShotSpot(ShotZone zone, double bx, Random rng)
+    /// <param name="near">Run 389: where the shooter stands now. A corner three is taken from his side's corner; a coin
+    /// for the corner sent a man already in one corner along the baseline to the other, and the shot left before he got
+    /// there (a "three" drawn from 15 ft, seed 4242 once H394's extra offensive rebounds moved the plays).</param>
+    public static Spot ShotSpot(ShotZone zone, double bx, Random rng, Spot? near = null)
     {
         double o = bx > 47 ? -1 : 1;
         double r, a;
@@ -2086,7 +2089,8 @@ public static class PossessionChoreographer
             case ShotZone.CornerThree:
             {
                 double along = 1 + rng.NextDouble() * 7;
-                double y = rng.NextDouble() < 0.5 ? 2.2 : 47.8;
+                double y = rng.NextDouble() < 0.5 ? 2.2 : 47.8;   // drawn either way, so the stream is unchanged
+                if (near is { } n && Math.Abs(n.Y - 25) > 4) y = n.Y < 25 ? 2.2 : 47.8;
                 return new Spot(o < 0 ? 94 - along : along, y);
             }
             default: r = 24.5 + rng.NextDouble() * 2.5; a = (rng.NextDouble() - 0.5) * 1.8; break;

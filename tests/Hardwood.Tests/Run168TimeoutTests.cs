@@ -85,6 +85,7 @@ public class Run168TimeoutTests
         var league = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var sim = new GameSimulator();
         var a = sim.Simulate(league.Teams[0], league.Teams[1], Rules.Nba, 4242, keepLog: true, date: Day);
+        foreach (var (p, _) in a.Injuries) p.Injury = null;   // run 389: the first game's injuries stay with the players (seed 4242: Randall)
         var b = sim.Simulate(league.Teams[0], league.Teams[1], Rules.Nba, 4242, keepLog: false, date: Day);
         Assert.Equal(a.Summary(), b.Summary());
         Assert.Equal(a.Timeouts, b.Timeouts);

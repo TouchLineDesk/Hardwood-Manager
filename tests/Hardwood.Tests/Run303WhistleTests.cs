@@ -111,6 +111,14 @@ public sealed class Run303WhistleTests
 
     private static Rules RulesOf(string name) => name switch { "College" => Rules.College, "FIBA" => Rules.Fiba, _ => Rules.Nba };
 
+    [Fact]
+    public void Timeouts_are_whistled_across_the_games()
+    {
+        int timeouts = 0;
+        foreach (var row in Games()) { var g = WhistleProbe.Play((int)row[1], RulesOf((string)row[0])); timeouts += g.Timeouts; Assert.Equal(g.Stoppages, g.Whistled); }
+        Assert.True(timeouts > 0);
+    }
+
     [Theory]
     [MemberData(nameof(Games))]
     public void Every_stoppage_has_a_whistle(string league, int seed)
@@ -119,8 +127,9 @@ public sealed class Run303WhistleTests
         _out.WriteLine($"{league} seed {seed}: {s}");
         Assert.Equal(s.Stoppages, s.Whistled);
         Assert.Equal(0, s.StrayWhistles);
-        // Every kind Danny named turns up in a whole game.
-        Assert.True(s.Fouls > 0 && s.Timeouts > 0 && s.OutOfBounds > 0 && s.PeriodEnds > 0, s.ToString());
+        // Every kind Danny named turns up in a whole game. Run 389 (H394): timeouts are checked over the set below (NBA seed
+        // 31 is now a game neither bench stopped: 105-124, no run long enough to call one).
+        Assert.True(s.Fouls > 0 && s.OutOfBounds > 0 && s.PeriodEnds > 0, s.ToString());
     }
 
     [Fact]

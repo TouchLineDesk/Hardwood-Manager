@@ -115,6 +115,9 @@ public class Run341SummerStopTests
             window.Show();
             vm.AttachSession(s);
             void Settle() { for (int i = 0; i < 3; i++) { window.UpdateLayout(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); } }
+            // Run 389: a question in the inbox holds Continue first (Danny's Dec 5 rule); this test is about the summer stop.
+            BugFinderTests.AnswerQuestions(vm);
+            up = s.MyExpiring.Count;
             vm.Navigate("Home"); Settle();
 
             // Continue: the summer doesn't move; the stop opens on the Offseason page with every open deal.

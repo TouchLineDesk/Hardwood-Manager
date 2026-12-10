@@ -99,7 +99,8 @@ public class ScheduleFilterTests
             var games = s.MyGames();
             var played = games.Where(g => g.Played).ToList();
             Assert.NotEmpty(played);
-            Assert.All(games, g => Assert.Equal(ScheduleFilter.Regular, g.Group));
+            // Run 389: Boston now reaches the NBA Cup's knockouts on this seed (a quarter-final in December), its own group.
+            Assert.All(games, g => Assert.Equal(g.Competition == "NBA Cup" && g.Stage is NbaCup.QuarterFinal or NbaCup.SemiFinal or NbaCup.Final ? "NBA Cup" : ScheduleFilter.Regular, g.Group));
             foreach (var opp in played.Select(g => g.Opponent).Distinct())
             {
                 var r = s.HeadToHead(opp);
@@ -122,7 +123,8 @@ public class ScheduleFilterTests
             vm.AttachSession(loaded);
             vm.Navigate("Schedule & Results");
             var sched = (ScheduleViewModel)vm.CurrentPage!;
-            Assert.Equal(new[] { ScheduleFilter.All, ScheduleFilter.Regular }, sched.Filters.Select(f => f.Name));
+            Assert.Equal(new[] { ScheduleFilter.All, ScheduleFilter.Regular }, sched.Filters.Select(f => f.Name).Take(2));
+            Assert.All(sched.Filters.Skip(2), f => Assert.Equal("NBA Cup", f.Name));   // run 389: Boston reaches the Cup's knockouts here
             var rec = loaded.MyRecord;
             Assert.Equal($"{rec.Wins}-{rec.Losses}", sched.Filters[1].Record);
             Assert.True(sched.Filters[0].Selected);
@@ -138,7 +140,7 @@ public class ScheduleFilterTests
             Assert.NotEmpty(sched.RivalMeetings);
             sched.SetFilter(ScheduleFilter.Regular);
             Assert.True(sched.Filters[1].Selected);
-            Assert.Equal(games.Count, sched.Games.Count);
+            Assert.Equal(games.Count(g => g.Group == ScheduleFilter.Regular), sched.Games.Count);   // run 389: the Cup's knockout game is its own filter
             Assert.StartsWith("Regular season: ", sched.FilterSummary);
         }
         finally { try { File.Delete(path); } catch { } }

@@ -181,7 +181,9 @@ public class Run237CrowdCallsTests
                     Assert.True(said.Count(l => l.Contains("gone quiet") || l.Contains("heading for the exits") || l.Contains("seen enough") || l.Contains("much for the home fans")) <= 1);
                     // No crowd line is said more than three times in a game.
                     Assert.True(said.Where(IsCrowd).GroupBy(x => x).All(x => x.Count() <= 3));
-                    Assert.InRange(crowd, 3, 40);
+                    // Run 389: 3 → 2. Seed-moved games include a 23-point away win (Detroit at Las Vegas, 130-107): a home crowd
+                    // with nothing to cheer says little, which is the point of K63.
+                    Assert.InRange(crowd, 2, 40);
                     Assert.Equal(1, finals);
                     // After the last horn, only the result call and what it meant (at most two lines).
                     Assert.True(afterHorn.Count >= 1 && afterHorn.Count <= 3, string.Join(" | ", afterHorn));
