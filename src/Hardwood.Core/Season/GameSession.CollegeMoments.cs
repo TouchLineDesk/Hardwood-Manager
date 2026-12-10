@@ -47,6 +47,7 @@ public sealed partial class GameSession
         OneShiningMoment(c);
         AcademicCalendar(c); // CS7 part 2c (run 175)
         RecruitingRoad(c); // run 197: evaluation periods, the summer camp, the Midnight Madness visit weekend
+        InvitationalDays(Today, Today); // run 392 (I1): invitational bids' replies and fields
     }
 
     // ------------------------------------------------------------------------------------------

@@ -5,6 +5,8 @@ namespace Hardwood.Desktop.Controls;
 
 public static class Converters
 {
+    /// <summary>Run 392: upper-case text (the invitationals' condensed titles).</summary>
+    public static readonly IValueConverter Upper = new FuncValueConverter<string?, string>(t => t?.ToUpperInvariant() ?? "");
     /// <summary>Bold when true (your own team in a table).</summary>
     public static readonly IValueConverter BoldIf = new FuncValueConverter<bool, FontWeight>(b => b ? FontWeight.Bold : FontWeight.Normal);
 
