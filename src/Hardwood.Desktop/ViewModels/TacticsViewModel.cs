@@ -460,7 +460,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             TheirAttack = $"Their {Hardwood.Core.Model.Systems.Name(ts).ToLower()} vs {whose.ToLower()} {Hardwood.Core.Model.Systems.Name(PlannedScheme).ToLower()}";
             OurAttackEdge = EdgeWords(ours); OurAttackBrush = EdgeBrushOf(ours);
             TheirAttackEdge = EdgeWords(theirs); TheirAttackBrush = EdgeBrushOf(theirs);
-            foreach (var m in TacticSetups.Board(team, opp, on)) Board.Add(new MatchupRow { M = m });
+            foreach (var m in TacticSetups.Board(team, opp, on, Rest)) Board.Add(new MatchupRow { M = m });
         }
         else BoardTitle = "Matchup board: no game scheduled";
         Advice = PlanAdvice.For(suggested, Tac, currentValue, assistantSets, next?.Opponent.Abbreviation, read, Working);
