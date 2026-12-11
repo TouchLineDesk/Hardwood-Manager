@@ -62,7 +62,7 @@ public class Run351CollegeSystemFitTests
         var a = lg.Teams[0].Tactic; var b = lg.Teams[1].Tactic;
         var five = CoachAi.Rotation(lg.Teams[0], null).Take(5).ToList(); var five2 = CoachAi.Rotation(lg.Teams[1], null).Take(5).ToList();
         a.System = OffensiveSystem.PickAndRoll;
-        double expected = Tactics.Matchup(a.System, b.Scheme) + EngineConfig.Default.SystemFitLogit * (Systems.Fit(a.System, five) - 0.5)
+        double expected = EngineConfig.Default.MatchupLogit * Tactics.Matchup(a.System, b.Scheme) + EngineConfig.Default.SystemFitLogit * (Systems.Fit(a.System, five) - 0.5)
                           - (b.Scheme == DefensiveScheme.Man ? 0 : EngineConfig.Default.SchemeFitLogit * (Systems.Fit(b.Scheme, five2) - 0.5));
         Assert.Equal(expected, Tactics.FitLogit(a, b, five, five2, EngineConfig.Default), 12);
     }

@@ -25,16 +25,17 @@ public class Run279TacticsGuideTests
     {
         var cfg = EngineConfig.Default;
         Assert.Equal(cfg.SystemFitLogit * 0.5, TacticsGuide.SystemFitSwing());
-        Assert.Equal(2.0, TacticsGuide.Points(TacticsGuide.SystemFitSwing()));   // 0.08 logit on a 50% shot
-        Assert.Equal(1.5, TacticsGuide.Points(TacticsGuide.BestMatchup(false))); // post-centric against switching, 0.06
-        Assert.Equal(0.06, TacticsGuide.BestMatchup(false), 6);
+        Assert.Equal(4.0, TacticsGuide.Points(TacticsGuide.SystemFitSwing()));   // 0.16 logit on a 50% shot (D82 B: was 0.08)
+        Assert.Equal(3.0, TacticsGuide.Points(TacticsGuide.BestMatchup(false))); // post-centric against switching, 0.06 × 2 (D82 B)
+        Assert.Equal(0.12, TacticsGuide.BestMatchup(false), 6);
+        Assert.Equal(0.06, TacticsGuide.BestMatchup(true), 6);                   // college keeps its old weight
         Assert.Equal(1.5, TacticsGuide.Points(TacticsGuide.RoleSwing()));
         Assert.True(TacticsGuide.SchemeFitSwing(true) < TacticsGuide.SchemeFitSwing(false));
 
         var pro = TacticsGuide.HowItWorks(false, 15);
         Assert.Equal(new[] { "What tactics change", "How fit is judged", "Matchups and film", "What your assistant does", "Late games" }, pro.Select(s => s.Heading));
         var all = string.Join(" ", pro.SelectMany(s => s.Lines));
-        Assert.Contains("up to about 2 points of shooting percentage", all);
+        Assert.Contains("up to about 4 points of shooting percentage", all);   // D82 B (run 403): fit counts twice (was 2)
         Assert.Contains("Your Tactics attribute (15) scales the fit and matchup on your team's possessions by 1.25×", all);   // Coach.FitMultiplier
         Assert.Contains($"{CoachAi.FilmReadGames} games running", all);
         Assert.Contains("ability 150+", all);
