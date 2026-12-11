@@ -242,7 +242,7 @@ public class CharacterizationTests
         // Run 380 (D83 A, the rebound trip): re-pinned (was 4D6199D25CDF2208); every game moves.
         // Run 387 (H432, the fourth-quarter catch-up only on leads of 6-10): re-pinned (was 81C411F6D637A395); every pro
         // game with a fourth-quarter lead moves. College games are unchanged.
-        Pin("career seed 2026, 30 days, no saves", "43F11E1E78FCA682", Session(s));   // run 391 (H357): was F016326806632DA3
+        Pin("career seed 2026, 30 days, no saves", "DC8C00F14786CE1E", Session(s));   // run 393 (I2): the season draw reads no random numbers for the invitationals; was 43F11E1E78FCA682
     }
 
     [Fact]

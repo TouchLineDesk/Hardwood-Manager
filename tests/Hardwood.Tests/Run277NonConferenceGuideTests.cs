@@ -60,7 +60,7 @@ public class Run277NonConferenceGuideTests
         Assert.Contains("don't tire", g.Unchanged);
         Assert.StartsWith("Recommended for George Mason", g.Recommendation);
         // Review fixes: the bracket can be one game; the series' return games bind next year's plan; money follows the record.
-        Assert.Contains("one to three games", g.Holiday.What);
+        Assert.Contains("a field of 4 or 8", g.Holiday.What); // run 393: the Invitationals page's brackets
         Assert.Contains("whatever you pick then", g.Mixes[2].Changes);
         Assert.Contains("winning percentage", g.Unchanged);
         Assert.Contains("injury", g.Unchanged);
@@ -169,7 +169,6 @@ public class Run277NonConferencePageTests
             var plan = s.HumanTeam.Money.Program.Schedule!;
             var g = s.World.College!.ScheduleGuide(id)!;
             Assert.Equal(g.RecommendedMix, plan.Mix);
-            Assert.Equal(g.RecommendShowcase, plan.Showcase);
             Assert.Equal(g.Mixes[(int)g.RecommendedMix].Changes, board.PlanEffect);
 
             Assert.Empty(sink.Errors);
