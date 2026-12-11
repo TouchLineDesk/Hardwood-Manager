@@ -31,7 +31,9 @@ public sealed class Recruit
     /// <summary>Goodwill toward that program, 0-100: calls, visits and an offer. Fades 1% a week.</summary>
     public double Interest { get; set; }
     public bool OnBoard { get; set; }
-    public bool Scouted { get; set; }
+    /// <summary>Scouting was removed (Danny, Dec 11, 2026): every prospect is known, so this is always true. Old saves'
+    /// values are read and ignored (still written, as true, so an older build reads the same key).</summary>
+    public bool Scouted { get => true; set { } }
     public int Calls { get; set; }
     /// <summary>The Monday of the week he was last called (one call a week counts).</summary>
     public DateOnly? CalledWeek { get; set; }

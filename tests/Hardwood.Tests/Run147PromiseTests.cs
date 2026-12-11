@@ -236,7 +236,6 @@ public class Run147PromiseTests
         var targets = c.Fits(me, cls, null, 6, -4);
         var (p, r) = targets[0];
         FreshHours(s);
-        s.ScoutProspect(p);
         s.PitchProspect(p, null);
         c.TrailWeek = monday; c.TrailHours = CollegeWorld.WeeklyHours;
         c.AutoRecruit(me, monday);
@@ -264,7 +263,6 @@ public class Run147PromiseTests
             col.Tab = 5; col.TrailView = "All uncommitted"; col.BoardView = "Cards"; Settle();
             var row = col.TrailCards.Last();
             col.PickTrail(row); Settle();
-            col.ScoutTrailCommand.Execute(null);
             col.PromiseTrailCommand.Execute(null); Settle();
             Assert.StartsWith("You promised", col.TrailReply);
             Assert.Contains(col.ProspectChips, ch => ch.Label == "Promise" && ch.Value == "Starting role" && ch.Tone == "good");

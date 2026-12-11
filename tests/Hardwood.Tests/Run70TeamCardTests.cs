@@ -71,10 +71,10 @@ public class Run70TeamCardTests
             Assert.True(page.ShowRosterCards);
             Assert.Equal(other.Roster.Count, page.Players.Count);
             Assert.All(page.Players, r => Assert.Same(other, r.Club));
-            Assert.Contains(page.Players, r => r.Knowledge < 0.999);   // not your player: ranges, not the truth
+            Assert.All(page.Players, r => Assert.Equal(1.0, r.Knowledge, 3));   // no scouting fog (Dec 11, 2026): the truth
             Assert.Contains(page.Players, r => r.CardFooter.Contains(" pts · "));   // November: his line in this league
             Assert.StartsWith($"{other.Roster.Count} players, most minutes first", page.RosterNote);
-            Assert.Contains("scouts believe", page.RosterNote);
+            Assert.DoesNotContain("scouts", page.RosterNote);
             var view = window.GetVisualDescendants().OfType<TeamView>().First(v => v.DataContext == page && v.IsEffectivelyVisible);
             var cardsHost = view.GetVisualDescendants().OfType<ScrollViewer>().Single(x => x.Name == "TeamRosterCards");
             Assert.True(cardsHost.IsEffectivelyVisible);

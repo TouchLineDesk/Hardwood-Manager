@@ -22,7 +22,7 @@ public sealed class RoadChoice
 /// <summary>
 /// Recruiting on the road (run 197, `danny-college-complete-nov22` item 6): the spring evaluation period (late April), the
 /// summer camp (mid-June), the July evaluation period and the official-visit weekend at Midnight Madness, as calendar
-/// events with a choice each for the coached program. They act on the coached program's courting only (scouting,
+/// events with a choice each for the coached program. They act on the coached program's courting only (its board,
 /// interest, official visits): no random draw, no computer school touched, so `madness`, `collegebox` and the audits are
 /// unchanged. An event the coach leaves unpicked runs on his staff's default. Saved as <see cref="Road"/>.
 /// </summary>
@@ -108,11 +108,11 @@ public sealed partial class CollegeWorld
     /// <summary>What a choice does, in a line (the panel's tip).</summary>
     public static string RoadHelp(RoadEvent e) => e switch
     {
-        RoadEvent.Camp => $"{EliteCamp}: the {EliteCampInvites} best seniors on your board come to campus (scouted, interest +{EliteCampInterest:0}). "
-                        + $"{TeamCamp}: your staff see {TeamCampLooks} of the best seniors from your state and region (scouted); those from your state join your board with interest +{TeamCampInterest:0}.",
+        RoadEvent.Camp => $"{EliteCamp}: the {EliteCampInvites} best seniors on your board come to campus (interest +{EliteCampInterest:0}). "
+                        + $"{TeamCamp}: your staff see {TeamCampLooks} of the best seniors from your state and region; those from your state join your board with interest +{TeamCampInterest:0}.",
         RoadEvent.VisitWeekend => $"Up to {VisitWeekendGuests} seniors with your offer take their official visit around Midnight Madness, free of coach hours; a loud crowd helps. "
                         + $"{BringStars}: the highest-ranked. {BringLikely}: the ones closest to saying yes.",
-        _ => $"Your staff watch the {EvaluationLooks} best uncommitted prospects of the class you recruit (rising seniors) in one region: each is scouted, your board's prospects there see you courtside (interest +{CourtsideInterest:0}), and sleepers the services missed join your board.",
+        _ => $"Your staff watch the {EvaluationLooks} best uncommitted prospects of the class you recruit (rising seniors) in one region: your board's prospects there see you courtside (interest +{CourtsideInterest:0}), and sleepers the services missed join your board.",
     };
 
     public RoadChoice? RoadEntry(int programId, int classOf, RoadEvent e) =>
@@ -136,25 +136,25 @@ public sealed partial class CollegeWorld
         RoadEvent.Camp => BoardSeniors(t, cls).Count() >= 4 ? EliteCamp : TeamCamp,
         RoadEvent.VisitWeekend => BringStars,
         RoadEvent.SpringEvaluation => RegionOf(HomeState(t)) is { Length: > 0 } home ? home : RoadRegions[0],
-        // July: wherever the most of the class's best 150 are still unscouted (ties: the home region first).
+        // July: wherever the most of the class's best 150 are still off your board (ties: the home region first).
         _ => RoadRegions.OrderByDescending(reg => ClassOf(cls).Count(p => Recruits[p.Id] is var r && r.Rank <= 150 && r.CommittedTo == null
-                                                                  && RegionOf(r.State) == reg && !(r.CourtedBy == t.Id && r.Scouted)))
+                                                                  && RegionOf(r.State) == reg && !(r.CourtedBy == t.Id && r.OnBoard)))
                         .ThenByDescending(reg => reg == RegionOf(HomeState(t))).First(),
     };
 
     /// <summary>Run 346 (the year calendar): what an evaluation region holds for a program's class, read-only: the uncommitted
-    /// seniors on its board there, and the class's best 150 there it hasn't scouted (the July default's own count).</summary>
-    public (int OnBoard, int Unscouted) RegionLook(Team t, int cls, string region)
+    /// seniors on its board there, and the class's best 150 there not on its board (the July default's own count).</summary>
+    public (int OnBoard, int OffBoard) RegionLook(Team t, int cls, string region)
     {
-        int board = 0, unscouted = 0;
+        int board = 0, offBoard = 0;
         foreach (var p in ClassOf(cls))
         {
             var r = Recruits[p.Id];
             if (r.CommittedTo != null || RegionOf(r.State) != region) continue;
             if (r.CourtedBy == t.Id && r.OnBoard) board++;
-            if (r.Rank <= 150 && !(r.CourtedBy == t.Id && r.Scouted)) unscouted++;
+            if (r.Rank <= 150 && !(r.CourtedBy == t.Id && r.OnBoard)) offBoard++;
         }
-        return (board, unscouted);
+        return (board, offBoard);
     }
 
     /// <summary>Run 346: the number of uncommitted seniors on a program's board (the elite camp's guest list is up to
@@ -201,24 +201,22 @@ public sealed partial class CollegeWorld
             .Where(x => x.r.CommittedTo == null && RegionOf(x.r.State) == region && !Signed(x.r, today))
             .OrderBy(x => x.r.Rank).Take(EvaluationLooks).ToList();
         if (seen.Count == 0) return $"No uncommitted senior in the Class of {cls} was left to watch in the {region}.";
-        int scouted = 0, courtside = 0;
+        int courtside = 0;
         var sleepers = new List<string>();
         foreach (var (p, r) in seen)
         {
             bool mine = r.CourtedBy == t.Id;
-            bool known = mine && (r.Scouted || r.Interest > 0); // review: one he already knew (or took off his board) isn't a new sleeper
+            bool known = mine && (r.OnBoard || r.Interest > 0 || r.OfferPulled); // review: one he already knew (or took off his board) isn't a new sleeper
             Courting(r, t);
-            if (!r.Scouted) { r.Scouted = true; scouted++; }
             if (mine && r.OnBoard) { Gain(r, CourtsideInterest * ContactScale(r)); courtside++; }
-            if (r.Stars <= 3 && StaffProjection(p, r) - r.Projection >= SleeperEdge && sleepers.Count < 3 && !r.OnBoard && !known)
+            if (r.Stars <= 3 && Ceiling(p) - r.Projection >= SleeperEdge && sleepers.Count < 3 && !r.OnBoard && !known)
             {
                 r.OnBoard = true;
-                sleepers.Add($"{StarText(r.Stars)} {p.PrimaryPosition} {p.Name} (No. {r.Rank}, {StateName(r.State)}): your staff project {StaffProjection(p, r)}, the services {r.Projection}");
+                sleepers.Add($"{StarText(r.Stars)} {p.PrimaryPosition} {p.Name} (No. {r.Rank}, {StateName(r.State)}): potential {Ceiling(p)}, the services {r.Projection}");
             }
         }
         var best = seen[0];
-        string text = $"They watched {seen.Count} of the {region}'s best uncommitted seniors, led by {StarText(best.r.Stars)} {best.p.Name} (No. {best.r.Rank}); "
-            + $"{scouted} {(scouted == 1 ? "is" : "are")} newly scouted.";
+        string text = $"They watched {seen.Count} of the {region}'s best uncommitted seniors, led by {StarText(best.r.Stars)} {best.p.Name} (No. {best.r.Rank}).";
         if (courtside > 0) text += $" {courtside} on your board saw your staff courtside (interest +{CourtsideInterest:0} each, less for the stars).";
         text += sleepers.Count > 0
             ? $" Sleepers the services missed, now on your board: {string.Join("; ", sleepers)}."
@@ -234,7 +232,6 @@ public sealed partial class CollegeWorld
         foreach (var (p, r) in guests)
         {
             double before = r.Interest;
-            r.Scouted = true;
             Gain(r, EliteCampInterest * ContactScale(r));
             lines.Add($"{p.Name} ({StarText(r.Stars)}, {before:0} → {r.Interest:0})");
         }
@@ -255,10 +252,9 @@ public sealed partial class CollegeWorld
         foreach (var (p, r) in seen)
         {
             Courting(r, t);
-            r.Scouted = true;
             if (r.State == home) { r.OnBoard = true; Gain(r, TeamCampInterest * ContactScale(r)); local++; }
         }
-        return $"Your staff ran the camp for {seen.Count} of the best uncommitted seniors from {StateName(home)} and the {region}, all now scouted"
+        return $"Your staff ran the camp for {seen.Count} of the best uncommitted seniors from {StateName(home)} and the {region}"
             + (local > 0 ? $"; the {local} from {StateName(home)} are on your board (interest +{TeamCampInterest:0})." : "; none was from your own state.");
     }
 

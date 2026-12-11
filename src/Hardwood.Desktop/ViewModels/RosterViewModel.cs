@@ -167,8 +167,7 @@ public sealed partial class RosterViewModel : PageViewModel
         if (roster.Count > 0)
         {
             var best = roster.OrderByDescending(p => p.CurrentAbility).First();
-            var k = team == s.HumanTeam ? 1.0 : StaffEffects.ScoutingKnowledge(s.HumanTeam);
-            chips.Add(new("Best player", best.Name.Split(' ').Last(), $"{best.PrimaryPosition} · ability {Scouting.Ability(best, k)}", "info"));
+            chips.Add(new("Best player", best.Name.Split(' ').Last(), $"{best.PrimaryPosition} · ability {best.CurrentAbility}", "info"));
             int unhappy = roster.Count(p => p.TradeRequested || p.Morale < 50); // "Unhappy" or worse in the Mood column
             chips.Add(new("Unhappy", unhappy.ToString(), unhappy == 0 ? "nobody is unsettled" : s.InCollege ? "unhappy" : "unhappy or want out",
                 roster.Any(p => p.TradeRequested || p.Morale < 35) ? "bad" : unhappy > 0 ? "warn" : "good"));
@@ -195,7 +194,7 @@ public sealed partial class RosterViewModel : PageViewModel
         var fin = Session.League.Finance;
         long payroll = ContractMarket.Payroll(team);
         Summary = team == Session.HumanTeam ? ""
-            : $"{(Session.Employed ? $"Viewing {team.TheFullName}, not your club · " : "")}{(Session.Standings.Has(team) ? Session.Trades.Direction(team) + " · " : "")}scouting knowledge {StaffEffects.ScoutingKnowledge(Session.HumanTeam) * 100:F0}% (ranges show what your scouts believe)";
+            : $"{(Session.Employed ? $"Viewing {team.TheFullName}, not your club · " : "")}{(Session.Standings.Has(team) ? Session.Trades.Direction(team) : "")}".TrimEnd(' ', '·');
         Chips = BuildChips(team, payroll);
         OnPropertyChanged(nameof(Accent));
         OnPropertyChanged(nameof(ViewingOther));

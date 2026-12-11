@@ -23,7 +23,7 @@ public sealed partial class TargetRow : ObservableObject
     public required IRelayCommand<TargetRow> Pick { get; init; }
 
     private FeeRange? _fee;
-    /// <summary>What your scouts expect the fee to be (zero for a free agent).</summary>
+    /// <summary>What your front office expects the fee to be (zero for a free agent).</summary>
     public FeeRange Fee => _fee ??= Club == null ? default
         : TransferMarket.LikelyFee(Player, TransferMarket.Ask(Player, Club, Session.Today, Scale, Session.League.Finance), Scouting.Knowledge(Session.HumanTeam, Player));
     private StanceInfo? _stance;
@@ -62,7 +62,7 @@ public sealed partial class TargetRow : ObservableObject
     public string FeeText => Club == null ? "No fee" : Range(Fee);
     public bool FeeOver => Club != null && Fee.Low > Session.TransferBudgetLeft(Player);
     public IBrush FeeFg => Club == null ? Drawn.Muted : FeeOver ? Drawn.Red : Drawn.Ink;
-    public string FeeTip => Club == null ? "A free agent costs no fee" : "What your scouts expect his club to want" + (FeeOver ? $": over your transfer budget of {Budgets.Money(Session.TransferBudgetLeft(Player))}" : "");
+    public string FeeTip => Club == null ? "A free agent costs no fee" : "What your front office expects his club to want" + (FeeOver ? $": over your transfer budget of {Budgets.Money(Session.TransferBudgetLeft(Player))}" : "");
     public string Come => WontCome is not { } why ? "Yes" : why.Contains("weaker league") ? "Weaker league" : SummerCards.Blocked(why);
     public string ComeTip => WontCome ?? (Club == null ? "He'd talk about a contract now" : "He'd talk about a contract once the fee is agreed");
     public IBrush ComeFg => WontCome == null ? Drawn.Green : Drawn.Red;

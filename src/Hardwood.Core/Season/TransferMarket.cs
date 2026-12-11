@@ -16,7 +16,7 @@ public enum TransferStance { WontSell, WouldListen, WantsHimGone }
 /// <summary>The selling club's stance, with a short label for a chip or column and the reason behind it.</summary>
 public sealed record StanceInfo(TransferStance Stance, string Label, string Why);
 
-/// <summary>What your scouts expect the fee to be: a range that holds the club's real price, narrower with a better head scout.</summary>
+/// <summary>What your front office expects the fee to be: a range that holds the club's real price.</summary>
 public readonly record struct FeeRange(long Low, long High)
 {
     public string Text => Low == High ? $"${Low / 1e6:F2}M" : $"${Low / 1e6:F2}–{High / 1e6:F2}M";
@@ -98,8 +98,8 @@ public static class TransferMarket
     }
 
     /// <summary>
-    /// What your scouts expect the club to want: a range around the real asking price, ±6% with a top scout and up to ±30%
-    /// with a poor one, centred on a stable per-player misjudgement (like <see cref="Scouting"/>). The real ask always lies
+    /// What your front office expects the club to want: a range around the real asking price, ±6% at full knowledge (every
+    /// caller passes 1 since scouting was removed) and up to ±30% at none, centred on a stable per-player misjudgement. The real ask always lies
     /// inside it, so a bid at the top end is accepted; a release clause caps it.
     /// </summary>
     public static FeeRange LikelyFee(Player p, long ask, double knowledge)

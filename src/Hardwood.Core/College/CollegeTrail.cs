@@ -17,7 +17,7 @@ public sealed partial class CollegeWorld
 {
     /// <summary>Coach hours a week for recruiting (the head coach and his assistants on the road).</summary>
     public const int WeeklyHours = 24;
-    public const int ScoutHours = 1, CallHours = 1, HomeVisitHours = 4, OfficialVisitHours = 8, OfferHours = 2;
+    public const int CallHours = 1, HomeVisitHours = 4, OfficialVisitHours = 8, OfferHours = 2;
 
     /// <summary>Hours left this week (saved; refilled each Monday by <see cref="NewTrailWeek"/>).</summary>
     public int TrailHours { get; set; }
@@ -137,19 +137,9 @@ public sealed partial class CollegeWorld
         return $"{p.Name} is on your board.";
     }
 
-    /// <summary>Scout him (1 hour): your staff's own read of his ceiling, and what he cares about most.</summary>
-    public string Scout(Team t, Player p, Recruit r, DateOnly today)
-    {
-        if (NotASenior(p, r, today) is { } junior) return junior;
-        Courting(r, t);
-        if (r.Scouted) return $"You've already scouted {p.Name}.";
-        if (Spend(ScoutHours, today) is { } no) return no;
-        r.Scouted = true; r.OnBoard = true;
-        return $"Scouted {p.Name}: your staff project him at {StaffProjection(p, r)} by 22. He cares most about {PriorityText(PriorityOf(p))}.";
-    }
-
-    /// <summary>Your staff's projection once scouted: closer to the truth than the services' (a third of their blind spot).</summary>
-    public int StaffProjection(Player p, Recruit r) => Destined.GetValueOrDefault(p.Id, p.PotentialAbility) + r.Bias / 3;
+    /// <summary>What he will be at 22: his true ceiling (no scouting fog since Dec 11, 2026; the services' <see cref="Recruit.Projection"/>
+    /// is still their public guess).</summary>
+    public int Ceiling(Player p) => Destined.GetValueOrDefault(p.Id, p.PotentialAbility);
 
     /// <summary>A phone call (1 hour, once a week): a little goodwill, less each time.</summary>
     public string Call(Team t, Player p, Recruit r, DateOnly today)
@@ -292,9 +282,8 @@ public sealed partial class CollegeWorld
                 foreach (var act in new Func<string>[]
                 {
                     () => cls == senior ? Offer(t, p, r, day) : "",
-                    // K15a (run 146): he scouts each target (1 hour) and sells him what he cares about.
-                    () => r.CourtedBy == t.Id && !r.Scouted ? Scout(t, p, r, day) : "",
-                    () => { if (r.CourtedBy == t.Id && r.Scouted && r.Pitch == null && !r.PitchChosen) r.Pitch = PriorityOf(p); return ""; },
+                    // K15a (run 146): he sells each target what he cares about (known since scouting was removed).
+                    () => { if (r.CourtedBy == t.Id && r.Pitch == null && !r.PitchChosen) r.Pitch = PriorityOf(p); return ""; },
                     () => cls == senior && day >= CommitmentsOpen(cls) ? OfficialVisit(t, p, r, day) : "",
                     () => VisitHome(t, p, r, day),
                     () => Call(t, p, r, day),

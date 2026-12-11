@@ -34,8 +34,8 @@ public sealed partial class GameSession
         CollegeKnowledgeOf(p) is { } k ? Scouting.CollegePotential(p, k) : null;
 
     /// <summary>
-    /// H119 (run 176, its college half's last part): a college player's current ability as your scouts read it, a range that
-    /// narrows with the same knowledge as his potential; null for anyone a college coach knows exactly (pros, #119).
+    /// A college player's current ability (exact since scouting was removed, Dec 11, 2026; it was a scouts' range from run 176);
+    /// null for anyone who isn't a college player or recruit.
     /// </summary>
     public Scouting.Range? CollegeAbilityOf(Player p) =>
         CollegeKnowledgeOf(p) is { } k ? Scouting.CollegeAbility(p, k) : null;
@@ -49,7 +49,7 @@ public sealed partial class GameSession
         // This summer's graduates in the pros' draft are still read as college players (the review of PR #196): the draft
         // board and his page agree (college careers only; a pro coach keeps exact numbers). Your own graduate is known as a senior.
         if (cy == null && r == null && InCollege && p.TeamId == null && Offseason?.Prospects.Contains(p) == true && c.Alumni.TryGetValue(p.Id, out var a))
-            return a.ProgramId == HumanTeam.Id ? 0.85 : Scouting.CollegeKnowledge(HumanTeam, p, 0);
+            return 1.0;
         if (cy == null && r == null) return null;
         bool scouted = r is { Scouted: true } && r.CourtedBy == HumanTeam.Id;
         return Scouting.CollegeKnowledge(HumanTeam, p, (cy?.Year ?? 1) - 1, scouted);

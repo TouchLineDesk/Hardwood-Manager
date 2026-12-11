@@ -57,24 +57,22 @@ public class StaffTests
     }
 
     [Fact]
-    public void Scouting_fog_is_exact_for_own_players_and_ranged_for_others()
+    public void There_is_no_scouting_fog_every_rating_is_exact()
     {
+        // Danny, Dec 11, 2026: "no more scouting in the game. attributes and abilities are known".
         var league = new WorldGenerator(new Rng(2)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var us = league.Teams[0]; var them = league.Teams[1];
-        var ours = us.Roster[0]; var theirs = them.Roster[0];
-        Assert.Equal(1.0, Scouting.Knowledge(us, ours));
-        var k = Scouting.Knowledge(us, theirs);
-        Assert.InRange(k, 0.3, 0.95);
-        var r = Scouting.Attribute(theirs, Attr.ThreePoint, k);
-        Assert.InRange(theirs.Attributes[Attr.ThreePoint], r.Low, r.High);
-        Assert.True(Scouting.Attribute(ours, Attr.ThreePoint, 1.0).Exact);
-        // Stable: same range every call.
-        Assert.Equal(r, Scouting.Attribute(theirs, Attr.ThreePoint, k));
-        // A better scout narrows it.
-        var wide = Scouting.Attribute(theirs, Attr.ThreePoint, 0.3); var narrow = Scouting.Attribute(theirs, Attr.ThreePoint, 0.9);
-        Assert.True(wide.High - wide.Low > narrow.High - narrow.Low);
-        // CA and PA are shown exactly for everyone (Nov 10).
-        Assert.True(Scouting.Ability(theirs, 0.3).Exact && Scouting.Potential(theirs, 0.3).Exact);
+        var theirs = them.Roster[0];
+        Assert.Equal(1.0, Scouting.Knowledge(us, theirs));
+        foreach (var a in AttrInfo.All)
+        {
+            var r = Scouting.Attribute(theirs, a, 0.3);
+            Assert.True(r.Exact); Assert.Equal(theirs.Attributes[a], r.Low);
+        }
+        Assert.Equal(theirs.CurrentAbility.ToString(), Scouting.Ability(theirs, 0.3).ToString());
+        Assert.Equal(theirs.PotentialAbility.ToString(), Scouting.Potential(theirs, 0.3).ToString());
+        Assert.Equal(theirs.CurrentAbility.ToString(), Scouting.CollegeAbility(theirs, 0).ToString());
+        Assert.Equal(theirs.Attributes.Average(AttrGroup.Shooting).ToString("0.0"), Scouting.GroupAverage(theirs, AttrGroup.Shooting, 0.3));
     }
 
     [Fact]

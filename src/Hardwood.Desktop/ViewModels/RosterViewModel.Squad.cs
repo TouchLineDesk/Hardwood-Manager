@@ -337,7 +337,7 @@ public sealed partial class RosterViewModel
         }
         else
         {
-            note = $"{team.FullName} · scouting knowledge {StaffEffects.ScoutingKnowledge(s.HumanTeam) * 100:F0}%"; noteBrush = SquadHeaderModel.Muted;
+            note = $"{team.FullName}"; noteBrush = SquadHeaderModel.Muted;
             action = "Open full profile"; tip = "His page"; act = () => Shell.ShowPlayer(p);
         }
         return new SquadSummary

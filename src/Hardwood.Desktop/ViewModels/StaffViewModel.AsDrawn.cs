@@ -69,9 +69,9 @@ public sealed partial class StaffViewModel
         (double Average, int Rank, int Of)? Rank(Func<Team, double> f, bool high) => StaffRanks.RankOf(t, league, f, high);
         string Place((double Average, int Rank, int Of)? r) => r is { } x ? $"{Drawn.Ord(x.Rank)} of {x.Of}" : "";
 
-        double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t), rec = StaffEffects.RecoveryFactor(t), sc = StaffEffects.ScoutingKnowledge(t);
+        double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t), rec = StaffEffects.RecoveryFactor(t);
         var tr = Rank(x => StaffEffects.TrainingQuality(x), true); var ir = Rank(x => StaffEffects.InjuryRiskFactor(x), false);
-        var rr = Rank(x => StaffEffects.RecoveryFactor(x), false); var sr = Rank(x => StaffEffects.ScoutingKnowledge(x), true);
+        var rr = Rank(x => StaffEffects.RecoveryFactor(x), false);
         double injury = inj / (ir?.Average ?? 1) - 1, layoff = rec / (rr?.Average ?? 1) - 1;
         string than = ir != null ? "than average" : "than normal";
         string Compare(double change, string less, string more) => Math.Round(change * 100) == 0 ? (ir != null ? "about the league's average" : "about normal") : $"{(change < 0 ? less : more)} {than}";
@@ -84,9 +84,8 @@ public sealed partial class StaffViewModel
                 $"Injury risk ×{inj:0.00}" + (ir is { } i ? $" · the league's average is ×{i.Average:0.00} · {Place(ir)}" : " · 1.00 is normal") + ". Your strength coach, the week's intensity and the medical centre set it."),
             new("RECOVERY", Signed(layoff), Fewer(layoff), Compare(layoff, "shorter layoffs", "longer layoffs"), Drawn.Line,
                 $"Time out injured ×{rec:0.00}" + (rr is { } q ? $" · the league's average is ×{q.Average:0.00} · {Place(rr)}" : " · 1.00 is normal") + $". Your {Staff.RoleWords(StaffRole.Physio, college)} and the medical centre set it."),
-            new("SCOUTING", $"{sc * 100:F0}%", sc >= 0.8 ? Drawn.Green : sc < 0.5 ? Drawn.Red : Drawn.Amber,
-                (s.InCollege ? "of recruits' and rivals' ratings known" : "of other players' ratings known") + (sr is { } k ? " · " + Drawn.Ord(k.Rank) : ""), Drawn.Line,
-                $"How exactly you see players who aren't yours. Your {Staff.RoleWords(StaffRole.Scout, college)} and the analytics department set it."),
+            new("RATINGS", "Exact", Drawn.Green, s.InCollege ? "every recruit's and rival's ratings known" : "every player's ratings known", Drawn.Line,
+                $"There is no scouting: every player's attributes, ability and potential are exact on every page. Your {Staff.RoleWords(StaffRole.Scout, college)} keeps his recruiting work."),
         };
 
         var lines = new List<StaffLine>();
@@ -112,7 +111,7 @@ public sealed partial class StaffViewModel
             // "Find better" is a promise: somebody better is on the market and would come.
             bool better = isWeak && s.League.FreeStaff.Any(x => x.Role == role && x.KeyAttribute > st.KeyAttribute && s.Interview(x).Willing);
             var open = new RelayCommand(() => PickOurs(row));
-            var (text, fg) = EffectOf(st, rank?.Average, league, sc, sr?.Rank);
+            var (text, fg) = EffectOf(st, rank?.Average, league);
             bool ending = s.StaffDealEnding(st);
             lines.Add(new(st.Name, Initials(st), StaffCards.RoleBrush(role), title, key, st.KeyAttribute, rank is { } r2 ? r2.Average * 5 : -1, rank is { } r3 ? Drawn.Ord(r3.Rank) : "",
                 rank is { } r4 ? $"{key} {st.KeyAttribute}: {Drawn.Ord(r4.Rank)} of {r4.Of} in the league · average {r4.Average:0.0}" : $"{key} {st.KeyAttribute} of 20. Other {(college ? "programs" : "clubs in this league")} aren't rated coach by coach.",
@@ -135,7 +134,7 @@ public sealed partial class StaffViewModel
 
     /// <summary>"What it does for you": his own part, in plain words, against the league's average man in the post (the NBA) or the
     /// game's normal (10 of 20).</summary>
-    private (string Text, IBrush Fg) EffectOf(Staff st, double? average, IReadOnlyList<Team> league, double known, int? knownRank)
+    private (string Text, IBrush Fg) EffectOf(Staff st, double? average, IReadOnlyList<Team> league)
     {
         double normal = average ?? 10;
         int side = st.KeyAttribute >= normal + 2 ? 1 : st.KeyAttribute <= normal - 2 ? -1 : 0;
@@ -158,7 +157,7 @@ public sealed partial class StaffViewModel
                 double r = StaffEffects.PhysioShare(st) / Average(StaffEffects.PhysioShare) - 1;
                 return (Math.Round(r * 100) == 0 ? "Layoffs: about average" : $"{Signed(r)} {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
             default:
-                return ($"{known * 100:F0}% of ratings known", fg);
+                return (side > 0 ? "Recruiting work: above average" : side < 0 ? "Recruiting work: below average" : "Recruiting work: average", fg);
         }
     }
 

@@ -559,7 +559,7 @@
             <ComboBox ItemsSource="{Binding Ages}" SelectedItem="{Binding Age}" MinWidth="220" Margin="0,0,8,4"/>
             <ComboBox ItemsSource="{Binding Positions}" SelectedItem="{Binding Position}" MinWidth="80" Margin="0,0,8,4"/>
             <Button Content="Open player" Command="{Binding OpenProspectCommand}" IsEnabled="{Binding SelectedProspect, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first" ToolTip.ShowOnDisabled="True" Margin="0,0,8,4"/>
-            <TextBlock Text="Players turn pro at 22, after four years, and join free agency in the summer. Ranges show what your scouts believe." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+            <TextBlock Text="Players turn pro at 22, after four years, and join free agency in the summer." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
           </WrapPanel>
           <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding !HasProspects}">
             <TextBlock Text="{Binding ProspectsEmpty}" Classes="muted" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"/>
@@ -921,7 +921,6 @@
                     </Grid>
                     <TextBlock Text="{Binding TrailPitchNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                     <WrapPanel>
-                      <Button Content="Scout (1 h)" Command="{Binding ScoutTrailCommand}" Margin="0,0,6,6"/>
                       <Button Content="Call (1 h)" Command="{Binding CallTrailCommand}" Margin="0,0,6,6"/>
                       <Button Content="Home visit (4 h)" Command="{Binding HomeVisitTrailCommand}" Margin="0,0,6,6"/>
                       <Button Content="Official visit (8 h)" Command="{Binding OfficialVisitTrailCommand}" Margin="0,0,6,6"/>

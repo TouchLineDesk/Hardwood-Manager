@@ -71,9 +71,12 @@ public sealed partial class GameSession
         if (b.PointsMonth == month) return;
         b.PointsMonth = month;
         var head = HumanTeam.Staff.FirstOrDefault(s => s.Role == StaffRole.Scout);
-        int scout = head?.Scouting ?? 5;
-        b.Points = Math.Min(RecruitingBoard.PointsCap, b.Points + 6 + scout / 4 + (head?.Is("Networker") == true ? 2 : 0));
+        b.Points = Math.Min(RecruitingBoard.PointsCap, b.Points + MonthlyRecruitingPoints(head));
     }
+
+    /// <summary>The recruiting points a month with this head scout (null: the post empty): 6 plus his Scouting / 4, +2 for a
+    /// Networker. Since scouting was removed (Dec 11, 2026) this is the scout's only number on the Staff page.</summary>
+    public static int MonthlyRecruitingPoints(Staff? head) => 6 + (head?.Scouting ?? 5) / 4 + (head?.Is("Networker") == true ? 2 : 0);
 
     public string Shortlist(Player p)
     {

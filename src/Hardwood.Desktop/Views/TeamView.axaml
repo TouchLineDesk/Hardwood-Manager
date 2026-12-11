@@ -136,11 +136,11 @@
           <TextBlock Grid.Column="1" Text="{Binding RosterNote}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0" IsVisible="{Binding !ShowRosterTable}"/>
           <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="10,0,0,0" IsVisible="{Binding ShowRosterTable}">
             <Button Content="Open player" Command="{Binding OpenPlayerCommand}" IsEnabled="{Binding SelectedPlayer, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first" ToolTip.ShowOnDisabled="True"/>
-            <TextBlock Grid.Column="1" Text="Ability ranges are what your scouts believe. Click a name to open the player." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0"/>
+            <TextBlock Grid.Column="1" Text="Click a name to open the player." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="10,0,0,0"/>
           </Grid>
         </Grid>
         <c:ColumnPicker DockPanel.Dock="Top" Key="team-roster" Target="{Binding #TeamRosterGrid}" IsVisible="{Binding ShowRosterTable}"
-                        Presets="Scouting=Pos,Age,Nat,CA,PA|Stats=Pos,G,PPG,RPG,APG|Contracts=Pos,Age,CA,Contract"/>
+                        Presets="Ratings=Pos,Age,Nat,CA,PA|Stats=Pos,G,PPG,RPG,APG|Contracts=Pos,Age,CA,Contract"/>
         <Panel>
           <Border x:Name="DrawnRosterPanel" Classes="recruitCard" Padding="12" IsVisible="{Binding ShowRosterDrawn}">
             <ScrollViewer HorizontalScrollBarVisibility="Auto">

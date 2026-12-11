@@ -39,7 +39,6 @@ public class Run146PitchTests
         var c = s.TrailWorld!; var me = s.HumanTeam;
         r.CourtedBy = null; CollegeWorld.Courting(r, me);
         c.TrailWeek = CollegeWorld.MondayOf(s.Today); c.TrailHours = CollegeWorld.WeeklyHours;
-        Assert.StartsWith("Scouted", s.ScoutProspect(p));
         s.PitchProspect(p, pitch);
         Assert.Equal(pitch, r.Pitch);
         Assert.StartsWith("You called", s.CallProspect(p));
@@ -90,19 +89,19 @@ public class Run146PitchTests
     }
 
     [Fact]
-    public void An_unscouted_prospect_gives_nothing_away_when_the_pitch_changes()
+    public void A_pitch_weighs_without_scouting_since_what_he_cares_about_is_known()
     {
-        // Run 146 review: the pitch is free to change, so before scouting it must not move the appeal (or it would
-        // reveal what he cares about for nothing).
+        // Scouting was removed (Danny, Dec 11, 2026): what he cares about is known, so once he has heard a pitch it weighs
+        // with no scout first: the right one more than a wrong one.
         var s = Career("Providence");
         var c = s.TrailWorld!; var me = s.HumanTeam;
         var (p, r) = Target(c, me, s.Today, 3);
         s.CallProspect(p);
-        Assert.False(r.Scouted);
         var board = c.BoardFor(r.ClassOf);
-        var appeals = CollegeWorld.Pitches.Select(k => { s.PitchProspect(p, k); return c.Appeal(me, p, r, board); }).ToList();
-        Assert.All(appeals, a => Assert.Equal(appeals[0], a, 6));
-        Assert.Contains("Scout him", s.PitchProspect(p, null) + s.PitchProspect(p, CollegeWorld.Pitches[0]));
+        var right = CollegeWorld.PriorityOf(p); var wrong = CollegeWorld.Pitches.First(k => k != right);
+        s.PitchProspect(p, wrong); double miss = c.Appeal(me, p, r, board);
+        Assert.Contains("That is what he cares about most", s.PitchProspect(p, right));
+        Assert.True(c.Appeal(me, p, r, board) > miss);
     }
 
     [Fact]
@@ -113,7 +112,6 @@ public class Run146PitchTests
         {
             var s = Career("Providence", path: path);
             var (p, r) = Target(s.TrailWorld!, s.HumanTeam, s.Today, 3);
-            s.ScoutProspect(p);
             var reply = s.PitchProspect(p, CollegeWorld.PriorityOf(p));
             Assert.Contains("That is what he cares about most", reply);
             s.SaveNow();
@@ -166,7 +164,6 @@ public class Run146PitchTests
             // A 5-star he can't win yet: pick him, scout him, offer, and pitch the wrong thing.
             var row = col.TrailCards.First(x => x.StarCount == 5);
             col.PickTrail(row); Settle();
-            col.ScoutTrailCommand.Execute(null);
             col.OfferTrailCommand.Execute(null);
             var p = col.SelectedTrail!.Player;
             var miss = CollegeWorld.Pitches.First(k => k != CollegeWorld.PriorityOf(p));

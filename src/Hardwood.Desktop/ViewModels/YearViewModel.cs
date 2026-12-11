@@ -203,7 +203,7 @@ public sealed partial class YearViewModel : PageViewModel
             var a = CollegeWorld.RoadStart(e, cls + 1); var b = CollegeWorld.RoadDay(e, cls + 1);
             string text = e == RoadEvent.Camp
                 ? "A recruiting event, not training: high-school prospects come to your campus for three days. Your own players aren't involved and their ratings don't change. "
-                  + "You get every camper scouted (his true level and what he cares about) and his interest in you rises."
+                  + "Every camper's interest in you rises."
                 : CollegeWorld.RoadHelp(e);
             list.Add(new(id, "recruit", name, a, b > a ? b : null, text, e, cls + 1));
         }
@@ -445,14 +445,14 @@ public sealed partial class YearViewModel : PageViewModel
         {
             case RoadEvent.Camp:
                 return option == CollegeWorld.EliteCamp
-                    ? $"The {CollegeWorld.EliteCampInvites} best seniors on your board ({Math.Min(CollegeWorld.EliteCampInvites, c.BoardSeniorCount(me, cls))} today) come to campus: scouted, +{CollegeWorld.EliteCampInterest:0} interest each. Best for targets you already want."
-                    : $"Your staff see {CollegeWorld.TeamCampLooks} of the best seniors from your state and region: all scouted; your state's join your board at +{CollegeWorld.TeamCampInterest:0}. Best for finding new names.";
+                    ? $"The {CollegeWorld.EliteCampInvites} best seniors on your board ({Math.Min(CollegeWorld.EliteCampInvites, c.BoardSeniorCount(me, cls))} today) come to campus: +{CollegeWorld.EliteCampInterest:0} interest each. Best for targets you already want."
+                    : $"Your staff see {CollegeWorld.TeamCampLooks} of the best seniors from your state and region; your state's join your board at +{CollegeWorld.TeamCampInterest:0}. Best for finding new names.";
             case RoadEvent.VisitWeekend:
                 return option == CollegeWorld.BringStars ? $"Up to {CollegeWorld.VisitWeekendGuests} offered seniors, the highest-ranked first." : $"Up to {CollegeWorld.VisitWeekendGuests} offered seniors, the closest to saying yes first.";
             default:
-                var (board, unscouted) = c.RegionLook(me, cls, option);
+                var (board, offBoard) = c.RegionLook(me, cls, option);
                 bool home = CollegeWorld.RegionOf(CollegeWorld.HomeState(me)) == option;
-                return $"{(home ? "Home region · " : "")}{board} on your board · {unscouted} of the top 150 unscouted";
+                return $"{(home ? "Home region · " : "")}{board} on your board · {offBoard} of the top 150 not on it";
         }
     }
 

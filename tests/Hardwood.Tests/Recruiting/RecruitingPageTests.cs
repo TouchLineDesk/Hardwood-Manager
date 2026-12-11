@@ -60,7 +60,7 @@ public class RecruitingPageTests
             Assert.True(rp.Board.First(r => r.Player == row.Player).Selected);
             Assert.NotEmpty(rp.Schools);
             Assert.Contains(rp.Schools, x => x.Team == s.HumanTeam);
-            Assert.Equal(new[] { "Offer a scholarship", "Call him", "Home visit", "Official visit", "Scout him" }.Length, rp.Actions.Count);
+            Assert.Equal(new[] { "Offer a scholarship", "Call him", "Home visit", "Official visit" }.Length, rp.Actions.Count);
             Assert.False(string.IsNullOrEmpty(rp.When));
             Assert.InRange(rp.LineToday, 0, 1);
             _out.WriteLine($"{row.Name}: {rp.CurPlace} | {rp.CurChance} | {rp.When} | " + string.Join(", ", rp.Weighs.Select(w => $"{w.Factor} {w.Tag}")));

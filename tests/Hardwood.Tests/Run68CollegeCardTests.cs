@@ -75,7 +75,7 @@ public class Run68CollegeCardTests
             var rival = roster.Teams.First(t => t != s.HumanTeam && s.World.College!.Programs.Contains(t));
             roster.Team = rival; Settle();
             Assert.Same(rival, roster.Team);
-            Assert.Contains("scouting knowledge", roster.Summary);
+            Assert.DoesNotContain("scouting", roster.Summary); // no scouting fog since Dec 11, 2026
             roster.Team = s.HumanTeam;
 
             // H18: college conferences have no divisions, so Standings shows no Div column.
@@ -139,7 +139,7 @@ public class Run68CollegeCardTests
             Assert.Equal(pick.Name, col.TrailName);
             Assert.True(pick.Picked);
             // Acting on him rebuilds the board and keeps him picked (on a card, and lit).
-            col.ScoutTrailCommand.Execute(null);
+            col.BoardTrailCommand.Execute(null);
             Assert.NotEqual("", col.TrailReply);
             Assert.Equal(pick.Player, col.SelectedTrail!.Player);
             Assert.True(col.SelectedTrail.Picked);

@@ -3,39 +3,21 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.College;
 
 /// <summary>
-/// Run 164 (critic review #21 item 5; Danny's college order, step 2): the recruiting trail's first week. Three parts, all
+/// Run 164 (critic review #21 item 5; Danny's college order, step 2): the recruiting trail's first week. Two parts, both
 /// read-only (no RNG, no save fields):
 /// <list type="bullet">
-/// <item>a three-step guide on the Recruiting tab (scout, offer, visit) that ticks itself off as you do each one;</item>
-/// <item>"the word" on what a prospect cares about before your staff scouts him: the recruiting services' read, right
-/// about <see cref="WordAccuracy"/> of the time, fixed per prospect (a hash of his id, never the game's RNG); scouting
-/// confirms or corrects it;</item>
+/// <item>a three-step guide on the Recruiting tab (pitch, offer, visit) that ticks itself off as you do each one (the
+/// scout step and the services' "word" went with scouting, Dec 11, 2026: what he cares about is on his card);</item>
 /// <item>the reason he would say no to you today, in one line on his card (<see cref="SaysNo"/>).</item>
 /// </list>
 /// </summary>
 public sealed partial class CollegeWorld
 {
-    /// <summary>How often the recruiting services' word on what a prospect cares about is right.</summary>
-    public const double WordAccuracy = 0.7;
-
-    /// <summary>
-    /// What the word is on what he cares about most: <see cref="PriorityOf"/> about 7 times in 10, otherwise one of the other
-    /// three. A separate hash of his id from <see cref="PriorityOf"/>'s, so it is the same every day and in every save.
-    /// </summary>
-    public static RecruitPriority WordOf(Player p)
-    {
-        uint h = (uint)p.Id;
-        h ^= h >> 16; h *= 0x7FEB352Du; h ^= h >> 15; h *= 0x846CA68Bu; h ^= h >> 16;
-        var k = PriorityOf(p);
-        if (h % 100 < (uint)Math.Round(WordAccuracy * 100)) return k;
-        return (RecruitPriority)(((int)k + 1 + (int)(h / 100 % 3)) % 4);
-    }
-
     /// <summary>One step of the first-week guide.</summary>
     public sealed record GuideStep(string Title, string How, bool Done);
 
     /// <summary>
-    /// The first-week guide for a class (scout, offer, visit), each done once you have done it to any prospect in the
+    /// The first-week guide for a class (pitch, offer, visit), each done once you have done it to any prospect in the
     /// class. Empty when the class can't be recruited today or has no scholarship open.
     /// </summary>
     public List<GuideStep> FirstWeekGuide(Team me, int classOf, DateOnly today)
@@ -46,8 +28,8 @@ public sealed partial class CollegeWorld
         bool seniorsVisit = today >= opens;
         return new()
         {
-            new("Scout a best fit", $"Scout ({ScoutHours} h): your staff's projection, and what he really cares about. Then set your pitch to it.",
-                ours.Any(r => r.Scouted)),
+            new("Pitch a best fit", "His card says what he cares about most: set your pitch to it before you call or visit.",
+                ours.Any(r => r.Pitch != null)),
             new("Offer him a scholarship", $"Offer ({OfferHours} h): no offer, no commitment. You can have your open scholarships + 3 out.",
                 ours.Any(r => r.Offered || r.CommittedTo == me.Id)),
             new("Visit him", $"A home visit ({HomeVisitHours} h) is worth more than two calls" + (seniorsVisit ? $"; an official visit ({OfficialVisitHours} h) is the biggest push." : $". Official visits open on {opens:MMM d}.")

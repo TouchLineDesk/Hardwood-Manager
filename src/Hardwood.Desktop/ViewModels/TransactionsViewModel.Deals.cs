@@ -319,7 +319,7 @@ public sealed partial class TransactionsViewModel
                 Bid = b, Player = p, From = from,
                 Facts = new[]
                 {
-                    new DrawnFact("THEIR BID", Budgets.Money(b.Fee), b.Fee >= value ? Drawn.Green : Drawn.Amber), new DrawnFact("YOUR SCOUTS VALUE HIM AT", Budgets.Money(value), Drawn.Ink),
+                    new DrawnFact("THEIR BID", Budgets.Money(b.Fee), b.Fee >= value ? Drawn.Green : Drawn.Amber), new DrawnFact("YOUR VALUE ON HIM", Budgets.Money(value), Drawn.Ink),
                     new DrawnFact("WAGES IT FREES", $"{Budgets.Money(p.Contract?.Salary ?? 0)} a year", Drawn.Green),
                 },
                 Advice = Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),

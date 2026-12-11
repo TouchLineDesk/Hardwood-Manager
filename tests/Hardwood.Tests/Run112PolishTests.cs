@@ -71,6 +71,7 @@ public class Run112PolishTests
         Assert.Equal("For you: training quality +0.4", Franchise.ClubEffect(FacilityKind.Practice, 1.0));
         Assert.Contains("more injuries", Franchise.ClubEffect(FacilityKind.Medical, -1));
         Assert.StartsWith("Level with the league", Franchise.ClubEffect(FacilityKind.Analytics, 0.02));
+        Assert.StartsWith("No effect", Franchise.ClubEffect(FacilityKind.Analytics, 1.5)); // scouting was removed (Dec 11, 2026)
         Assert.StartsWith("Level with the league", Franchise.ClubEffect(FacilityKind.Medical, 1 / 15.0));   // never "about 0%"
     }
 

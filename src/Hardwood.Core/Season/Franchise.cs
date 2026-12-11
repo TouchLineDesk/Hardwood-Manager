@@ -29,7 +29,7 @@ public static class Franchise
             "Injuries: about 5% fewer and 6% shorter a level above average", 0.045, 9, 1),
         new(FacilityKind.Analytics, "Analytics & scouting", "Analytics",
             "Tracking data, a video team and scouts on every continent.",
-            "Scouting knowledge: +3 points a level above average", 0.03, 7, 1),
+            "No effect on results since scouting was removed (Dec 11, 2026)", 0.03, 7, 1),
         new(FacilityKind.Arena, "Arena & premium seating", "Arena",
             "Suites, courtside clubs, a new scoreboard and concourses: the fan experience, and the money it brings.",
             "Revenue +2% and the fan base +0.6 a season, a level above average", 0.16, 15, 1),
@@ -52,7 +52,7 @@ public static class Franchise
         {
             FacilityKind.Practice => $"For you: training quality {S(0.4 * edge, "0.0")}",
             FacilityKind.Medical => $"For you: about {Math.Abs(5 * edge):0}% {(edge > 0 ? "fewer" : "more")} injuries, {Math.Abs(6 * edge):0}% {(edge > 0 ? "shorter" : "longer")}",
-            FacilityKind.Analytics => $"For you: scouting knowledge {S(3 * edge, "0")} points",
+            FacilityKind.Analytics => "No effect: every player's ratings are known (scouting was removed)",
             _ => $"For you: revenue {S(2 * edge, "0.#")}% and the fan base {S(0.6 * edge, "0.0")} a season",
         };
     }
@@ -103,8 +103,20 @@ public static class Franchise
     public static double MaxEdge(Jobs.Owner o) => o.Ambition >= AmbitiousOwner ? 9 : o.Ambition <= CarefulOwner ? -0.5 : 0.25;
 
     /// <summary>Running costs a season.</summary>
-    public static long Upkeep(ClubFacilities f, long leagueRevenue) =>
-        Round(ClubFacilities.Kinds.Sum(k => f.Get(k).Level * f.Get(k).Level) * UpkeepPerLevel * leagueRevenue);
+    public static long Upkeep(ClubFacilities f, long leagueRevenue, bool yours = false) =>
+        Round(Kept(yours).Sum(k => f.Get(k).Level * f.Get(k).Level) * UpkeepPerLevel * leagueRevenue);
+
+    /// <summary>
+    /// The facilities a club runs and builds. Since scouting was removed (Danny, Dec 11, 2026) the analytics department's only
+    /// effect is gone, so the club you run neither pays its running costs nor gets
+    /// proposals for it (delegated or not), and the Board page leaves it out. Computer clubs keep it as before, so the world's money
+    /// plays as it did.
+    /// </summary>
+    public static IEnumerable<FacilityKind> Kept(bool yours) =>
+        yours ? ClubFacilities.Kinds.Where(k => k != FacilityKind.Analytics) : ClubFacilities.Kinds;
+
+    /// <summary>The club you coach (<see cref="Team.Coach"/> is you).</summary>
+    public static bool Yours(Team t) => t.Coach != null;
 
     /// <summary>The cash the owner keeps in the bank, as a share of revenue: ambitious owners keep less.</summary>
     public static double ReserveShare(Jobs.Owner o) => Math.Clamp(0.55 - (o.Ambition - 10) * 0.025, 0.3, 0.8);
@@ -150,7 +162,10 @@ public static class Franchise
         if (clubs.Count == 0) return;
         foreach (var k in ClubFacilities.Kinds)
         {
-            double avg = clubs.Average(t => (double)t.Money.Facilities.Get(k).Level);
+            // The club you coach no longer runs analytics (scouting was removed): leave its level out of the league's average,
+            // so the computer clubs' edges (and what they build) don't drift as yours dates.
+            var by = Kept(true).Contains(k) ? clubs : clubs.Where(t => !Yours(t)).DefaultIfEmpty(clubs[0]).ToList();
+            double avg = by.Average(t => (double)t.Money.Facilities.Get(k).Level);
             foreach (var t in clubs) t.Money.Facilities.Get(k).Edge = t.Money.Facilities.Get(k).Level - avg;
         }
     }
@@ -164,7 +179,7 @@ public static class Franchise
         var m = t.Money; var f = m.Facilities;
         Seed(t, typicalArena);
         f.LastNews.Clear(); f.LastInvested = 0; f.LastDistribution = 0;
-        f.LastUpkeep = Upkeep(f, leagueRevenue);
+        f.LastUpkeep = Upkeep(f, leagueRevenue, Yours(t));
         m.Balance -= f.LastUpkeep;
 
         // Projects: one season nearer; finished ones open, the rest take their next instalment.
@@ -193,7 +208,7 @@ public static class Franchise
         }
 
         // Ageing: a facility past its lifespan dates and loses a level (unless it's being renewed).
-        foreach (var k in ClubFacilities.Kinds)
+        foreach (var k in Kept(Yours(t)))
         {
             var fac = f.Get(k);
             fac.Age++;
@@ -208,10 +223,10 @@ public static class Franchise
         // Deep in debt: the owner cuts running costs, and the dearest facility to run slips a level.
         if (m.Balance < -m.Revenue * 0.25)
         {
-            var dear = ClubFacilities.Kinds.Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
+            var dear = Kept(Yours(t)).Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
             if (dear != null)
             {
-                var k = ClubFacilities.Kinds.First(x => f.Get(x) == dear);
+                var k = Kept(Yours(t)).First(x => f.Get(x) == dear);
                 dear.Level--;
                 f.LastNews.Add($"In debt, the owner cut running costs: {Info(k).Name.ToLower()} down to level {dear.Level}.");
             }
@@ -262,7 +277,7 @@ public static class Franchise
         var f = t.Money.Facilities; var o = t.Owner;
         var list = new List<(FacilityProject p, double score)>();
         if (spendable <= 0 || t.Money.Embargo) return new();
-        foreach (var k in ClubFacilities.Kinds)
+        foreach (var k in Kept(Yours(t)))
         {
             if (f.IsBuilding(k)) continue;
             var fac = f.Get(k); var info = Info(k);

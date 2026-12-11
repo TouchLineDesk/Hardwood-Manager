@@ -63,12 +63,11 @@ public class Run286StaffOverviewTests
         var t = Club(1, (StaffRole.AssistantCoach, 14), (StaffRole.DevelopmentCoach, 16), (StaffRole.StrengthCoach, 15), (StaffRole.Physio, 13), (StaffRole.Scout, 17));
         foreach (var st in t.Staff.ToList())
         {
-            double q = StaffEffects.TrainingQuality(t, st), inj = StaffEffects.InjuryRiskFactor(t, st), rec = StaffEffects.RecoveryFactor(t, st), sc = StaffEffects.ScoutingKnowledge(t, st);
+            double q = StaffEffects.TrainingQuality(t, st), inj = StaffEffects.InjuryRiskFactor(t, st), rec = StaffEffects.RecoveryFactor(t, st);
             t.Staff.Remove(st);
             Assert.Equal(StaffEffects.TrainingQuality(t), q, 9);
             Assert.Equal(StaffEffects.InjuryRiskFactor(t), inj, 9);
             Assert.Equal(StaffEffects.RecoveryFactor(t), rec, 9);
-            Assert.Equal(StaffEffects.ScoutingKnowledge(t), sc, 9);
             t.Staff.Add(st);
         }
         // And with nobody left out it's the plain reading.

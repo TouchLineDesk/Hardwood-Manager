@@ -86,14 +86,13 @@ public sealed partial class ProspectRow : ObservableObject
     public string CA => CaText ?? Scouting.Ability(Player, Knowledge).ToString();
     /// <summary>H119 (run 176): in a college career a graduate's current ability is a scouting range too.</summary>
     public string? CaText { get; init; }
-    /// <summary>CP3 (run 132, H119's college half): in a college career the graduates' ability is a scouting range (potential is exact since run 289).</summary>
+    /// <summary>CP3 (run 132): a college career's graduates read through the college helpers (exact since scouting was removed, Dec 11, 2026).</summary>
     public string? PaText { get; init; }
     public string PA => PaText ?? Scouting.Potential(Player, Knowledge).ToString();
     /// <summary>H18 (run 100): the side panel's scouting card on the Draft tab.</summary>
     public int Of { get; init; }
     public string BoardLine => $"No. {Rank} of {Of} on your scouts' board · {Pos} · age {Age} · {Height}";
-    public string ScoutLine => Knowledge >= 0.999 ? "Your scouts know him well: these are his true ratings."
-        : $"Your scouts' read ({Knowledge * 100:0}% known): ratings are ranges until they see more of him.";
+    public string ScoutLine => "His true ratings: every player's numbers are exact.";
 }
 
 /// <summary>A player under contract overseas whom an NABL team could buy out (decision #53).</summary>

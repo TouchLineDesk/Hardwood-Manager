@@ -63,7 +63,7 @@ public sealed partial class CollegeViewModel
     [ObservableProperty] private string _recruitStarsOff = "";
     [ObservableProperty] private Avalonia.Media.IBrush? _recruitInterestBrush;
     public bool HasRecruitFactors => RecruitFactors.Count > 0;
-    public string RecruitInterestTip => "His goodwill toward your program, 0 to 100: calls, visits, an offer and your road trips raise it (scouting doesn't), and it fades 1% a week while he's undecided. "
+    public string RecruitInterestTip => "His goodwill toward your program, 0 to 100: calls, visits, an offer and your road trips raise it, and it fades 1% a week while he's undecided. "
         + "It is one part of what he weighs (the courting line below): prestige, home, playing time and winning count too.";
 
     /// <summary>Open the picked prospect's recruiting screen (a card press or a table row).</summary>
@@ -103,7 +103,7 @@ public sealed partial class CollegeViewModel
         RecruitPosition = $"{p.PrimaryPosition}";
         string tag = CollegeWorld.ProspectTag(r);
         RecruitBio = $"{PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · Class of {r.ClassOf}"
-                     + (ours && r.Scouted ? $" · your staff: {c.StaffProjection(p, r)} at 22" : $" · the services: {r.Projection} at 22") + (tag != "" ? $" · {tag}" : "");
+                     + $" · potential {c.Ceiling(p)} at 22 (the services: {r.Projection})" + (tag != "" ? $" · {tag}" : "");
 
         // Your interest, on its scale.
         double interest = CollegeWorld.InterestIn(r, me);
@@ -186,10 +186,9 @@ public sealed partial class CollegeViewModel
         OnPropertyChanged(nameof(HasRecruitFactors));
 
         // What he cares about.
-        var k = ours && r.Scouted ? CollegeWorld.PriorityOf(p) : CollegeWorld.WordOf(p);
-        RecruitCares = ours && r.Scouted ? $"Cares most about {CollegeWorld.PriorityText(k)}" : $"The word: {CollegeWorld.PriorityText(k)}?";
-        RecruitCaresSub = (ours && r.Scouted ? $"Your scouts found out. With him, {CollegeWorld.PriorityWeight(k)}."
-            : $"The recruiting services are right about {CollegeWorld.WordAccuracy * 10:0} times in 10. Scout him (1 h) to be sure; if they're right, {CollegeWorld.PriorityWeight(k)}.");
+        var k = CollegeWorld.PriorityOf(p);
+        RecruitCares = $"Cares most about {CollegeWorld.PriorityText(k)}";
+        RecruitCaresSub = $"With him, {CollegeWorld.PriorityWeight(k)}.";
 
         // When he decides (the weekly step's rule).
         RecruitDecision = r.CommittedTo != null ? ""
@@ -199,7 +198,6 @@ public sealed partial class CollegeViewModel
 
         // What you've done.
         var did = new List<string>();
-        if (ours && r.Scouted) did.Add("scouted");
         if (ours && r.Calls > 0) did.Add($"{r.Calls} call{(r.Calls == 1 ? "" : "s")}");
         if (ours && r.HomeVisit) did.Add("home visit");
         if (ours && r.OfficialVisit) did.Add("official visit");

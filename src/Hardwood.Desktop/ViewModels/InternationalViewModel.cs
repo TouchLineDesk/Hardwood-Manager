@@ -25,7 +25,7 @@ public sealed class NationRow
     public bool Mine { get; init; }
 }
 
-/// <summary>One player in the selected nation's twelve, as your scouts see him.</summary>
+/// <summary>One player in the selected nation's twelve (exact ratings).</summary>
 public sealed class NationPlayerRow
 {
     public int No { get; init; }
@@ -446,7 +446,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         int colleges = t.Pool.Count(x => x.College);
         SquadNote = (t.CoachPicked ? $"Your twelve (you're the head coach) from {t.Pool.Count} eligible players" : $"The federation's best twelve from {t.Pool.Count} eligible players")
                     + (colleges > 0 ? $" ({colleges} in college)" : "")
-                    + (abroad > 0 ? $" · {abroad} play abroad" : "") + $" · strength {t.Strength:F1}" + CupLine(t.Nation.Code) + " · ability as your scouts believe";
+                    + (abroad > 0 ? $" · {abroad} play abroad" : "") + $" · strength {t.Strength:F1}" + CupLine(t.Nation.Code);
     }
 
     private static string Cap(string t) => t.Length > 0 && char.IsLower(t[0]) ? char.ToUpperInvariant(t[0]) + t[1..] : t;

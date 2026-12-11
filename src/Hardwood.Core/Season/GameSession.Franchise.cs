@@ -20,7 +20,7 @@ public sealed partial class GameSession
         {
             double scale = InNabl ? 1 : HumanLeague?.Profile.SalaryScale ?? 1;
             IReadOnlyList<Team> clubs = InNabl ? League.Teams : HumanLeague?.Clubs ?? (IReadOnlyList<Team>)Array.Empty<Team>();
-            return Franchise.Upkeep(MyFacilities, clubs.Count == 0 ? MyLeagueRevenue : (long)(MyLeagueRevenue * Budgets.MarketFactor(clubs, scale)));
+            return Franchise.Upkeep(MyFacilities, yours: true, leagueRevenue: clubs.Count == 0 ? MyLeagueRevenue : (long)(MyLeagueRevenue * Budgets.MarketFactor(clubs, scale)));
         }
     }
 
@@ -33,6 +33,8 @@ public sealed partial class GameSession
         foreach (var t in League.Teams) t.Money.Facilities.YouDecide = false;
         foreach (var t in World.Clubs) t.Money.Facilities.YouDecide = false;
         if (HasFacilities) HumanTeam.Money.Facilities.YouDecide = !Delegated.Facilities;
+        // Scouting was removed (Dec 11, 2026): an analytics project proposed to your club before then is dropped (no money moves).
+        if (HasFacilities) HumanTeam.Money.Facilities.Proposals.RemoveAll(p => p.Kind == FacilityKind.Analytics);
     }
 
     /// <summary>Let the general manager decide (or take it back). Takes effect from the next summer; today's proposals stay yours.</summary>

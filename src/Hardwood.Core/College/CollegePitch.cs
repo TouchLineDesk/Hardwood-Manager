@@ -8,7 +8,7 @@ namespace Hardwood.Core.College;
 /// prospect can care most about, <see cref="RecruitPriority"/>). A pitch that matches what he cares about lands better
 /// (each call and visit gains <see cref="PitchMatch"/>× the interest, and the message adds <see cref="PitchMatchAppeal"/>
 /// appeal once he has heard it); a pitch that misses lands worse (<see cref="PitchMiss"/>×, <see cref="PitchMissAppeal"/>).
-/// No pitch is the old, neutral courting. Scouting him tells you what he cares about; without it a pitch is a guess.
+/// No pitch is the old, neutral courting. What he cares about is shown on his card (no scouting since Dec 11, 2026).
 /// Only the coached program pitches, so the computer schools (and March Madness) are unchanged.
 /// </summary>
 public sealed partial class CollegeWorld
@@ -24,9 +24,9 @@ public sealed partial class CollegeWorld
     /// <summary>How much of a call's or a visit's interest lands under the current pitch.</summary>
     public static double PitchFactor(Player p, Recruit r) => PitchMatches(p, r) switch { true => PitchMatch, false => PitchMiss, _ => 1 };
 
-    /// <summary>He has heard the pitch once you've called or visited him; it weighs in your appeal only once your staff
-    /// has scouted him (run 146 review: otherwise cycling the free pitch on an unscouted prospect would reveal what he cares about).</summary>
-    public static bool HeardPitch(Recruit r) => r.Pitch != null && r.Scouted && (r.Calls > 0 || r.HomeVisit || r.OfficialVisit);
+    /// <summary>He has heard the pitch once you've called or visited him (scouting him is no longer needed: what he cares
+    /// about is known).</summary>
+    public static bool HeardPitch(Recruit r) => r.Pitch != null && (r.Calls > 0 || r.HomeVisit || r.OfficialVisit);
 
     /// <summary>The pitch's own weight in the coached program's appeal (0 for anyone else, or before he has heard it).</summary>
     public static double PitchAppeal(Player p, Recruit r, Team t) =>
@@ -60,7 +60,6 @@ public sealed partial class CollegeWorld
         r.Pitch = pitch; r.PitchChosen = true; r.OnBoard = true;
         if (pitch == null) return $"No pitch for {p.Name}: your calls and visits sell nothing in particular.";
         string what = $"Your calls and visits now sell {p.Name} on {PriorityText(pitch.Value)}.";
-        if (!r.Scouted) return what + " Scout him to learn whether that is what he cares about.";
         return what + (pitch == PriorityOf(p)
             ? $" That is what he cares about most: each call and visit lands {(PitchMatch - 1) * 100:0}% better."
             : $" He cares most about {PriorityText(PriorityOf(p))}: each call and visit lands {(1 - PitchMiss) * 100:0}% worse.");
@@ -68,8 +67,8 @@ public sealed partial class CollegeWorld
 
     private static string PitchedText(Player p, Recruit r) => r.Pitch is { } k ? $", selling him on {PriorityText(k)}" : "";
 
-    /// <summary>After a scouted contact, a word on how the pitch landed.</summary>
-    private static string PitchHint(Player p, Recruit r) => !r.Scouted || r.Pitch == null ? ""
+    /// <summary>After a contact, a word on how the pitch landed.</summary>
+    private static string PitchHint(Player p, Recruit r) => r.Pitch == null ? ""
         : PitchMatches(p, r) == true ? " The pitch landed: it's what he cares about." : $" The pitch fell flat: he cares most about {PriorityText(PriorityOf(p))}.";
 
     /// <summary>
@@ -121,7 +120,7 @@ public sealed partial class CollegeWorld
         var youLead = diffs.Where(x => x.Lead < 0).OrderBy(x => x.Lead).Take(3).ToList();
         string Fmt(IEnumerable<(string Factor, double Lead)> xs) => string.Join(", ", xs.Select(x => $"{x.Factor} {Math.Abs(x.Lead):+0;+0}"));
         string care = $" He cares most about {PriorityText(PriorityOf(p))}.";
-        string known = r.CourtedBy == me.Id && r.Scouted ? care : "";
+        string known = care; // what he cares about is known (no scouting fog since Dec 11, 2026)
         if (gap > 0)
             return $"{rival.City} leads you by {gap:0}" + (theyLead.Count > 0 ? $": {Fmt(theyLead)}." : ".")
                    + (youLead.Count > 0 ? $" You lead on {Fmt(youLead)}." : "") + known;

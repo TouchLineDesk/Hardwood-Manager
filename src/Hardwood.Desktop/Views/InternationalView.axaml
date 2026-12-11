@@ -441,7 +441,7 @@
                       <c:PlayerLink Player="{Binding Player}" FontWeight="{Binding Mine, Converter={x:Static c:Converters.BoldIf}}" HorizontalAlignment="Left"/>
                       <TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="3" Text="{Binding Ability}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Ability, as your scouts believe"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Ability}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Ability"/>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
