@@ -183,7 +183,7 @@ public sealed partial class GameSession
         League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
             .Where(t => t != HumanTeam).SelectMany(t => t.Roster.Select(p => (p, t)));
 
-    /// <summary>The fee a club would want for its player (what your scouts expect).</summary>
+    /// <summary>The fee a club would want for its player (what your front office expects).</summary>
     public long AskingPrice(Player p) =>
         FindTeam(p.TeamId ?? 0) is { } club ? TransferMarket.Ask(p, club, Today, ScaleOf(club), League.Finance) : 0;
 
@@ -413,6 +413,6 @@ public sealed partial class GameSession
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         IncomingBids.Add(bid);
         Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}. "
-            + $"Your scouts value him at about ${value / 1e6:F2}M. Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
+            + $"Your front office values him at about ${value / 1e6:F2}M. Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
     }
 }

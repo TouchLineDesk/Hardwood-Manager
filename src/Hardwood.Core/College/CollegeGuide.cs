@@ -3,13 +3,11 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.College;
 
 /// <summary>
-/// Run 164 (critic review #21 item 5; Danny's college order, step 2): the recruiting trail's first week. Three parts, all
+/// Run 164 (critic review #21 item 5; Danny's college order, step 2): the recruiting trail's first week. Two parts, both
 /// read-only (no RNG, no save fields):
 /// <list type="bullet">
-/// <item>a three-step guide on the Recruiting tab (scout, offer, visit) that ticks itself off as you do each one;</item>
-/// <item>"the word" on what a prospect cares about before your staff scouts him: the recruiting services' read, right
-/// about <see cref="WordAccuracy"/> of the time, fixed per prospect (a hash of his id, never the game's RNG); scouting
-/// confirms or corrects it;</item>
+/// <item>a three-step guide on the Recruiting tab (pitch, offer, visit) that ticks itself off as you do each one (the
+/// scout step and the services' "word" went with scouting, Dec 11, 2026: what he cares about is on his card);</item>
 /// <item>the reason he would say no to you today, in one line on his card (<see cref="SaysNo"/>).</item>
 /// </list>
 /// </summary>

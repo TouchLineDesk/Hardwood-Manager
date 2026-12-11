@@ -117,7 +117,7 @@
                     <Button Grid.Column="2" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="age" ToolTip.Tip="Sort by age"><TextBlock Text="{Binding AgeHead}" Foreground="{Binding AgeHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
                     <Button Grid.Column="3" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="ability" ToolTip.Tip="Sort by ability now"><TextBlock Text="{Binding AbilityHead}" Foreground="{Binding AbilityHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
                     <TextBlock Grid.Column="4" Text="THEIR CLUB" Classes="drawnHead" VerticalAlignment="Bottom"/>
-                    <Button Grid.Column="5" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="fee" ToolTip.Tip="Sort by the fee your scouts expect"><TextBlock Text="{Binding FeeHead}" Foreground="{Binding FeeHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
+                    <Button Grid.Column="5" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="fee" ToolTip.Tip="Sort by the expected fee"><TextBlock Text="{Binding FeeHead}" Foreground="{Binding FeeHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
                     <TextBlock Grid.Column="6" Text="WOULD HE COME?" Classes="drawnHead" VerticalAlignment="Bottom"/><TextBlock Grid.Column="7" Text="FITS YOU?" Classes="drawnHead" VerticalAlignment="Bottom" Margin="6,0,0,0"/>
                   </Grid>
                   <ScrollViewer x:Name="FinderScroll" MaxHeight="560" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
@@ -184,8 +184,8 @@
                       <NumericUpDown x:Name="BidFeeBox" Grid.Column="1" Value="{Binding BidFee}" ShowButtonSpinner="False" Minimum="0" Maximum="999" Increment="0.05" FormatString="0.00" FontSize="18" FontWeight="Black" HorizontalContentAlignment="Center" Margin="8,0"/>
                       <Button Grid.Column="2" Classes="txBig" Content="+" Command="{Binding BidUpCommand}" ToolTip.Tip="Raise the bid"/>
                     </Grid>
-                    <c:BidRangeBar Height="14" Low="{Binding RangeLow}" High="{Binding RangeHigh}" Mark="{Binding BidMark}" MarkBrush="{Binding ReadFg}" ToolTip.Tip="Shaded: the fee your scouts expect. The top of it is always enough."/>
-                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Shaded: your scouts' range" Classes="muted" FontSize="11" TextWrapping="Wrap"/><TextBlock x:Name="ReadText" Grid.Column="1" Text="{Binding ReadText}" Foreground="{Binding ReadFg}" FontSize="11" FontWeight="ExtraBold" Margin="8,0,0,0"/></Grid>
+                    <c:BidRangeBar Height="14" Low="{Binding RangeLow}" High="{Binding RangeHigh}" Mark="{Binding BidMark}" MarkBrush="{Binding ReadFg}" ToolTip.Tip="Shaded: the fee your front office expects. The top of it is always enough."/>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Shaded: the expected fee" Classes="muted" FontSize="11" TextWrapping="Wrap"/><TextBlock x:Name="ReadText" Grid.Column="1" Text="{Binding ReadText}" Foreground="{Binding ReadFg}" FontSize="11" FontWeight="ExtraBold" Margin="8,0,0,0"/></Grid>
                   </StackPanel>
                 </Border>
                 <StackPanel Spacing="4" IsVisible="{Binding HasDesk}">

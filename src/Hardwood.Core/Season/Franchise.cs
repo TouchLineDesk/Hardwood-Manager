@@ -162,7 +162,10 @@ public static class Franchise
         if (clubs.Count == 0) return;
         foreach (var k in ClubFacilities.Kinds)
         {
-            double avg = clubs.Average(t => (double)t.Money.Facilities.Get(k).Level);
+            // The club you coach no longer runs analytics (scouting was removed): leave its level out of the league's average,
+            // so the computer clubs' edges (and what they build) don't drift as yours dates.
+            var by = Kept(true).Contains(k) ? clubs : clubs.Where(t => !Yours(t)).DefaultIfEmpty(clubs[0]).ToList();
+            double avg = by.Average(t => (double)t.Money.Facilities.Get(k).Level);
             foreach (var t in clubs) t.Money.Facilities.Get(k).Edge = t.Money.Facilities.Get(k).Level - avg;
         }
     }
@@ -205,7 +208,7 @@ public static class Franchise
         }
 
         // Ageing: a facility past its lifespan dates and loses a level (unless it's being renewed).
-        foreach (var k in ClubFacilities.Kinds)
+        foreach (var k in Kept(Yours(t)))
         {
             var fac = f.Get(k);
             fac.Age++;
@@ -220,10 +223,10 @@ public static class Franchise
         // Deep in debt: the owner cuts running costs, and the dearest facility to run slips a level.
         if (m.Balance < -m.Revenue * 0.25)
         {
-            var dear = ClubFacilities.Kinds.Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
+            var dear = Kept(Yours(t)).Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
             if (dear != null)
             {
-                var k = ClubFacilities.Kinds.First(x => f.Get(x) == dear);
+                var k = Kept(Yours(t)).First(x => f.Get(x) == dear);
                 dear.Level--;
                 f.LastNews.Add($"In debt, the owner cut running costs: {Info(k).Name.ToLower()} down to level {dear.Level}.");
             }

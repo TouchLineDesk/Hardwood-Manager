@@ -33,6 +33,8 @@ public sealed partial class GameSession
         foreach (var t in League.Teams) t.Money.Facilities.YouDecide = false;
         foreach (var t in World.Clubs) t.Money.Facilities.YouDecide = false;
         if (HasFacilities) HumanTeam.Money.Facilities.YouDecide = !Delegated.Facilities;
+        // Scouting was removed (Dec 11, 2026): an analytics project proposed to your club before then is dropped (no money moves).
+        if (HasFacilities) HumanTeam.Money.Facilities.Proposals.RemoveAll(p => p.Kind == FacilityKind.Analytics);
     }
 
     /// <summary>Let the general manager decide (or take it back). Takes effect from the next summer; today's proposals stay yours.</summary>

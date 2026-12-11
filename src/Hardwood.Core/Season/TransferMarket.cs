@@ -16,7 +16,7 @@ public enum TransferStance { WontSell, WouldListen, WantsHimGone }
 /// <summary>The selling club's stance, with a short label for a chip or column and the reason behind it.</summary>
 public sealed record StanceInfo(TransferStance Stance, string Label, string Why);
 
-/// <summary>What your scouts expect the fee to be: a range that holds the club's real price, narrower with a better head scout.</summary>
+/// <summary>What your front office expects the fee to be: a range that holds the club's real price.</summary>
 public readonly record struct FeeRange(long Low, long High)
 {
     public string Text => Low == High ? $"${Low / 1e6:F2}M" : $"${Low / 1e6:F2}–{High / 1e6:F2}M";
