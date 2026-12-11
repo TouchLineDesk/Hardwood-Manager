@@ -104,7 +104,7 @@ public class Run194ZonePressTests
         {
             def.Tactic.Scheme = d;
             double corner = 0, fga = 0, orb = 0, misses = 0;
-            for (int i = 0; i < 300; i++)
+            for (int i = 0; i < 900; i++)   // H453 (run 402): 900 games (was 300), so the zone's edge stands clear of the noise
             {
                 var r = sim.Simulate(def, off, Rules.College, (ulong)(5000 + i));
                 corner += r.Away.Lines.Sum(l => l.ZoneAttempts[(int)ShotZone.CornerThree]); fga += r.Away.FGA;
@@ -114,7 +114,9 @@ public class Run194ZonePressTests
         }
         var man = Run(DefensiveScheme.Man); var z = Run(DefensiveScheme.Zone131);
         _out.WriteLine($"man: corner share {man.corner:P1}, ORB {man.orb:P1}; 1-3-1: {z.corner:P1}, {z.orb:P1}");
-        Assert.True(z.corner > man.corner * 1.1);
+        // H453 (run 402): with shot creation leading who shoots, the 1-3-1's extra corner threes go 10.8% → 8.3% over the
+        // same 900 games (its own zone tilt is unchanged; more of the five's shots go to men who rarely shoot corners).
+        Assert.True(z.corner > man.corner * 1.05, $"corner share {man.corner:P1} → {z.corner:P1}");
         Assert.True(z.orb > man.orb);
     }
 
