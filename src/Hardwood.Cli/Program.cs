@@ -379,8 +379,9 @@ public static class Program
             var cfg = EngineConfig.Default;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             if (ArgValue(args, "--fitk") is { } fk) { double k = double.Parse(fk, inv); cfg.SystemFitLogit *= k; cfg.SchemeFitLogit *= k; }
-            if (ArgValue(args, "--mk") is { } mk) cfg.MatchupLogit = double.Parse(mk, inv);
             bool college = args.Contains("--college");
+            if (ArgValue(args, "--mk") is { } mk) { if (college) cfg.CollegeMatchupLogit = double.Parse(mk, inv); else cfg.MatchupLogit = double.Parse(mk, inv); }   // review L1: college reads its own
+            if (college && gameWorld.College == null) { Console.WriteLine("planrange --college: this world has no college game"); return 1; }
             var rules = Rules.Nba;
             List<Team> teams;
             if (college)
@@ -421,10 +422,11 @@ public static class Program
                     bests.Add(b); worsts.Add(w); bases.Add(z); fitOnly.Add(f);
                 }
             }
+            if (bests.Count < 2) { Console.WriteLine($"planrange: only {bests.Count} pairings played; try more --opps"); return 1; }   // review L2
             double Se(IEnumerable<double> x) { var a = x.ToList(); double m = a.Average(); return Math.Sqrt(a.Sum(y => (y - m) * (y - m)) / (a.Count - 1) / a.Count); }
             var bw = bests.Zip(worsts, (a, b) => a - b).ToList(); var bz = bests.Zip(bases, (a, b) => a - b).ToList(); var fz = fitOnly.Zip(bases, (a, b) => a - b).ToList();
             var bf = bests.Zip(fitOnly, (a, b) => a - b).ToList();
-            Console.WriteLine($"planrange {(college ? "college" : "NBA")} seed {seed}: {bests.Count} pairings x {per} games · fit x{cfg.SystemFitLogit / 0.16:0.##} (system {cfg.SystemFitLogit:0.###}, scheme {cfg.SchemeFitLogit:0.###}) · matchup x{cfg.MatchupLogit:0.##}");
+            Console.WriteLine($"planrange {(college ? "college" : "NBA")} seed {seed}: {bests.Count} pairings x {per} games · fit x{cfg.SystemFitLogit / 0.16:0.##} (system {cfg.SystemFitLogit:0.###}, scheme {cfg.SchemeFitLogit:0.###}) · matchup x{(college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit):0.##}");
             Console.WriteLine($"net per 100: best {bests.Average():+0.00;-0.00} · fit only {fitOnly.Average():+0.00;-0.00} · baseline {bases.Average():+0.00;-0.00} · worst {worsts.Average():+0.00;-0.00}");
             Console.WriteLine($"best - worst {bw.Average():0.00} (se {Se(bw):0.00}) · best - baseline {bz.Average():0.00} (se {Se(bz):0.00}) · fit only - baseline {fz.Average():0.00} (se {Se(fz):0.00}) · matchup's part (best - fit only) {bf.Average():0.00} (se {Se(bf):0.00})");
             return 0;
