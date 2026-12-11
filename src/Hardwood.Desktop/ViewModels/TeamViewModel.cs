@@ -280,6 +280,8 @@ public sealed partial class TeamViewModel : PageViewModel
         OverviewChips = chips;
         var info = o.Info.Select(x => new OverviewLine(x.Label, x.Value)).ToList();
         info.Insert(0, new OverviewLine("Head coach", t.Coach?.Name ?? (t.CoachName.Length > 0 ? t.CoachName : "-")));
+        // Career ties step 6: a coach from your tree, or a former player of yours, runs your system.
+        if (t.Lean is { } lean) info.Insert(1, new OverviewLine("Plays like you", $"{Systems.Name(lean.System)} · {Systems.Name(lean.Scheme).ToLowerInvariant()}"));
         if (t.Money.Ready && !o.College) info.Add(new OverviewLine("Revenue", $"{PlayerViewModel.Money(t.Money.Revenue)} a season"));
         OverviewInfo = info;
         BossTitle = o.BossTitle == "Owner" ? "Owner" : "Athletic director";

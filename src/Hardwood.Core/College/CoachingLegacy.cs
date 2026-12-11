@@ -16,6 +16,10 @@ public sealed class CoachSeason
     public int Seed { get; init; }
     /// <summary><see cref="CollegeWorld.MadnessReached"/>: -1 not in the field, 0 First Four ... 7 national champion.</summary>
     public int Reached { get; init; } = -1;
+    /// <summary>Career ties step 6: the system and scheme you ran that season (what your last games ran, on the day it was
+    /// counted). Null in a season counted before v0.387.0: the game doesn't know, so it claims nothing.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public OffensiveSystem? System { get; init; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public DefensiveScheme? Scheme { get; init; }
 }
 
 /// <summary>A milestone of your career, kept so it is told once.</summary>
@@ -36,6 +40,10 @@ public sealed class TreeBranch
     public string FromProgram { get; init; } = "";
     public int ProgramId { get; init; }
     public string Program { get; init; } = "";
+    /// <summary>Career ties step 6: the system and scheme you ran the season he left your staff, which his own benches lean
+    /// to. Null for a branch from before v0.387.0 (no lean: the game doesn't know what you ran then).</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public OffensiveSystem? System { get; init; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public DefensiveScheme? Scheme { get; init; }
 }
 
 /// <summary>

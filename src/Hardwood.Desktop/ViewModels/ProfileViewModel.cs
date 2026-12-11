@@ -202,9 +202,10 @@ public sealed partial class ProfileViewModel : PageViewModel
         foreach (var b in book.Tree)
         {
             var now = cw!.BenchNamed(b.Name);
+            string runs = b.System is { } bs && b.Scheme is { } bd ? $" {(now != null ? "Runs" : "Ran")} your {Hardwood.Core.Season.GameSession.LeanWords(bs, bd)}." : "";   // career ties step 6
             MyCareerTree.Add(now != null && cw.Program(now.ProgramId) is { } t
-                ? $"{b.Name}: head coach at {t.FullName}, {now.SeasonText} ({now.Record}; reputation {cw.ReputationOf(now)}). From your staff, spring {b.Year}."
-                : $"{b.Name}: left your staff for {b.Program} in spring {b.Year}; no longer a head coach.");
+                ? $"{b.Name}: head coach at {t.FullName}, {now.SeasonText} ({now.Record}; reputation {cw.ReputationOf(now)}). From your staff, spring {b.Year}.{runs}"
+                : $"{b.Name}: left your staff for {b.Program} in spring {b.Year}; no longer a head coach.{runs}");
         }
         HasMyMilestones = MyCareerMilestones.Count > 0;
         HasMyTree = MyCareerTree.Count > 0;

@@ -31,6 +31,14 @@ public sealed class SecondCareer
     /// <summary>Whether the inbox has told you about the job (a market candidate who is yours is told once, unsigned).</summary>
     public bool ToldOnMarket { get; set; }
 
+    /// <summary>Career ties step 6: the system and scheme he played in under you (his last season with your club, or his
+    /// college seasons with you), kept the summer he retired; a bench of his leans to them. Null when he never played for you,
+    /// or when the game doesn't know what you ran then.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public Hardwood.Core.Model.OffensiveSystem? LeanSystem { get; set; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public Hardwood.Core.Model.DefensiveScheme? LeanScheme { get; set; }
+    /// <summary>"played his last season for you", "played for you at Duke Blue Devils, 2027-29": where he learned it.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] public string? LeanFrom { get; set; }
+
     [System.Text.Json.Serialization.JsonIgnore] public bool IsYours => Yours.Length > 0;
 }
 

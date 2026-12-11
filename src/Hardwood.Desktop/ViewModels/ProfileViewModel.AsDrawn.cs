@@ -33,8 +33,10 @@ public sealed record CareerRow(string Season, Team? Team, string TeamName, strin
     public IBrush Fg => Big ? Drawn.Gold : Now ? Drawn.Blue : Drawn.Grey;
 }
 public sealed record MilestoneRow(string When, string Text);
-public sealed record TreeCard(string Name, string Job, string Record, bool Ready)
+public sealed record TreeCard(string Name, string Job, string Record, bool Ready, string Runs = "", string RunsTip = "")
 {
+    /// <summary>Career ties step 6: "Runs your Motion · man-to-man" for a branch that took your system with him.</summary>
+    public bool HasRuns => Runs.Length > 0;
     public IBrush Fg => Ready ? Drawn.Amber : Drawn.SoftGold;
     public IBrush Edge => Ready ? Drawn.AmberBg : Drawn.GoldLine;
 }
@@ -276,8 +278,14 @@ public sealed partial class ProfileViewModel
         if (cw != null)
         {
             foreach (var b in book.Tree)
-                tree.Add(cw.BenchNamed(b.Name) is { } now && cw.Program(now.ProgramId) is { } t ? new TreeCard(b.Name, $"Head coach, {t.City}", $"{(now.ProgramId == b.ProgramId ? $"Since {b.Year}" : $"Left you in {b.Year}")} · {now.Record}", false)
-                    : new TreeCard(b.Name, $"Took the {b.Program} job", $"{b.Year} · no longer a head coach", false));
+            {
+                // Career ties step 6: what he took from you, and whether a bench of his plays it.
+                bool benched = cw.BenchNamed(b.Name) != null;
+                string runs = b.System is { } bs && b.Scheme is { } bd ? $"{(benched ? "Runs" : "Ran")} your {Systems.Name(bs)} · {Systems.Name(bd).ToLowerInvariant()}" : "";
+                string runsTip = runs.Length == 0 ? "" : $"He was your assistant at {b.FromProgram} until spring {b.Year}: his teams lean to the system and scheme you ran then. A roster that suits something else can still overrule it.";
+                tree.Add(cw.BenchNamed(b.Name) is { } now && cw.Program(now.ProgramId) is { } t ? new TreeCard(b.Name, $"Head coach, {t.City}", $"{(now.ProgramId == b.ProgramId ? $"Since {b.Year}" : $"Left you in {b.Year}")} · {now.Record}", false, runs, runsTip)
+                    : new TreeCard(b.Name, $"Took the {b.Program} job", $"{b.Year} · no longer a head coach", false, runs, runsTip));
+            }
             if (s.Employed && s.InCollege)
             {
                 int here = book.Seasons.Count(x => x.ProgramId == s.HumanTeam.Id) + (s.CoachingThisCollegeSeason && !book.Seasons.Any(x => x.Year == s.League.Season) ? 1 : 0);
@@ -291,7 +299,7 @@ public sealed partial class ProfileViewModel
         TreeCards = tree;
         HasTree = cw != null && (s.Employed && s.InCollege || book.Tree.Count > 0);
         TreeRoot = s.Employed ? $"You · {s.HumanTeam.City}" : "You";
-        TreeNote = $"After {CoachingLegacy.TreeSeasons} seasons at your program, an assistant of yours with Coaching {CoachingLegacy.TreeCoaching}+ may take a head job in the spring.";
+        TreeNote = $"After {CoachingLegacy.TreeSeasons} seasons at your program, an assistant of yours with Coaching {CoachingLegacy.TreeCoaching}+ may take a head job in the spring. He takes your system with him.";
     }
 
     internal static string Reach(int r) => r switch { 7 => "National champions", 6 => "National final", 5 => "Final Four", 4 => "Elite Eight", 3 => "Sweet 16", 2 => "Round of 32", 1 => "Round of 64", 0 => "First Four", _ => "No NCAA bid" };

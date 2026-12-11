@@ -25,25 +25,36 @@ public static class CoachAi
     }
 
     /// <param name="college">Run 351: fit against college rotations.</param>
-    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false) => RankSystems(rot, against, college)[0];
+    /// <param name="lean">Career ties step 6: the system his coaching tree taught him (<see cref="Team.Lean"/>), or null.</param>
+    public static OffensiveSystem BestSystem(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false, CoachLean? lean = null) => RankSystems(rot, against, college, lean)[0];
 
     /// <summary>Run 350: every system, best first, by the sum <see cref="BestSystem"/> maximises (the assistant's second-best
-    /// pick is <c>[1]</c>).</summary>
-    public static List<OffensiveSystem> RankSystems(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false) =>
+    /// pick is <c>[1]</c>). Career ties step 6: a coach from your tree adds <see cref="TreeLean"/> to the system you taught him.</summary>
+    public static List<OffensiveSystem> RankSystems(IReadOnlyCollection<Player> rot, DefensiveScheme? against = null, bool college = false, CoachLean? lean = null) =>
         Enum.GetValues<OffensiveSystem>()
-            .OrderByDescending(s => (Systems.Fit(s, rot, college) - 0.5) * 5 + (against is { } d ? Tactics.Matchup(s, d) * 25 : 0) - (s == OffensiveSystem.Balanced ? 0.25 : 0))
+            .OrderByDescending(s => (Systems.Fit(s, rot, college) - 0.5) * 5 + (against is { } d ? Tactics.Matchup(s, d) * 25 : 0) - (s == OffensiveSystem.Balanced ? 0.25 : 0)
+                                    + (lean != null && lean.System == s ? TreeLean : 0))
             .ToList();
+
+    /// <summary>Career ties step 6 (`docs/career-ties-plan.md`, "runs your system"): how far a head coach from your coaching
+    /// tree, or a former player of yours, leans to the system and scheme you ran, in the units of these sums (a fit step of 0.2
+    /// is 1.0; a college bench's lean to man-to-man is 1.0). Half a fit step: measured on seed 9's college programs, Motion
+    /// goes from 36% of plans to 74% with the lean, the 2-3 zone from 1% to 6%; a roster that suits something else still
+    /// overrules it. No random draw.</summary>
+    public const double TreeLean = 0.5;
 
     /// <param name="college">Run 194: college benches choose from every scheme (<see cref="Tactics.Schemes"/>), fit against
     /// college rotations, and lean further to man-to-man (<see cref="CollegeManLean"/>): most real programs play man.</param>
-    public static DefensiveScheme BestScheme(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false) =>
-        RankSchemes(rot, against, college)[0];
+    public static DefensiveScheme BestScheme(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false, CoachLean? lean = null) =>
+        RankSchemes(rot, against, college, lean)[0];
 
-    /// <summary>Run 350: every scheme open to the bench, best first, by the sum <see cref="BestScheme"/> maximises.</summary>
-    public static List<DefensiveScheme> RankSchemes(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false) =>
+    /// <summary>Run 350: every scheme open to the bench, best first, by the sum <see cref="BestScheme"/> maximises. Career ties
+    /// step 6: plus <see cref="TreeLean"/> for the scheme his tree taught him, when it is open to his bench.</summary>
+    public static List<DefensiveScheme> RankSchemes(IReadOnlyCollection<Player> rot, OffensiveSystem? against = null, bool college = false, CoachLean? lean = null) =>
         Tactics.Schemes(college)
             .OrderByDescending(d => (Systems.Fit(d, rot, college) - 0.5) * 5 - (against is { } s ? Tactics.Matchup(s, d) * 25 : 0)
-                                    - (d == DefensiveScheme.Man ? 0.25 : 0) + (college ? CollegeLean(d) : 0))
+                                    - (d == DefensiveScheme.Man ? 0.25 : 0) + (college ? CollegeLean(d) : 0)
+                                    + (lean != null && lean.Scheme == d ? TreeLean : 0))
             .ToList();
 
     /// <summary>Run 194: how far a college bench leans to man-to-man (in the same units as a fit step of 0.2 = 1.0). Tuned
@@ -107,8 +118,8 @@ public static class CoachAi
     {
         var t = opp.Tactic;
         var oppRot = Rotation(opp, on);
-        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot, null, college) : t.System);
-        var sch = Repeated(t.RecentSchemes) ?? (oppRot.Count > 0 ? BestScheme(oppRot, null, college) : t.Scheme);
+        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot, null, college, opp.Lean) : t.System);
+        var sch = Repeated(t.RecentSchemes) ?? (oppRot.Count > 0 ? BestScheme(oppRot, null, college, opp.Lean) : t.Scheme);
         return (sys, sch);
     }
 
@@ -133,7 +144,7 @@ public static class CoachAi
         if (rot.Count == 0) return (team.Tactic.System, team.Tactic.Scheme);
         var (theirSystem, theirScheme) = TheirPlan(opp, team, on, college);
         var miss = Misses(team, opp, on);
-        var sys = RankSystems(rot, theirScheme, college); var sch = RankSchemes(rot, theirSystem, college);
+        var sys = RankSystems(rot, theirScheme, college, team.Lean); var sch = RankSchemes(rot, theirSystem, college, team.Lean);
         return (sys[miss.WrongSystem ? Pick(sys.Count, miss.SystemPick) : 0], sch[miss.WrongScheme ? Pick(sch.Count, miss.SchemePick) : 0]);
     }
 
@@ -166,7 +177,7 @@ public static class CoachAi
         if (!miss.Misread) return read;
         var oppRot = Rotation(opp, on);
         if (oppRot.Count == 0) return read;
-        var sys = RankSystems(oppRot, null, college); var sch = RankSchemes(oppRot, null, college);
+        var sys = RankSystems(oppRot, null, college, opp.Lean); var sch = RankSchemes(oppRot, null, college, opp.Lean);
         var roster = (sys[0], sch[0]);
         if (roster != read) return roster;   // the film said one thing; he went with what their roster suits
         return (sys[Pick(sys.Count, miss.ReadPick)], sch[Pick(sch.Count, 1 - miss.ReadPick)]);   // a wrong guess
@@ -381,3 +392,8 @@ public static class CoachAi
         return lines;
     }
 }
+
+/// <summary>Career ties step 6 (`docs/career-ties-plan.md`): the system and scheme a computer head coach learned from you, and
+/// why: he was your assistant (your coaching tree) or he played for you. Not saved: the session sets it each day on his bench
+/// (<c>GameSession.SyncTreeLeans</c>) from what the save keeps (the tree's branches and the second-career book).</summary>
+public sealed record CoachLean(OffensiveSystem System, DefensiveScheme Scheme, string Coach, string Why);

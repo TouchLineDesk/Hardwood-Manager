@@ -93,6 +93,14 @@ Goal: one place that tells your career as a story over decades, built mostly fro
 5. **Ask Danny before this one:** the capped free-agency pulls (home and former coach), with the balance audit's
    numbers before and after.
 6. The "runs your system" lean for your tree.
+   **Built in v0.387.0:** a head coach from your coaching tree (an assistant who took a head job) or a former player of yours
+   who coaches leans to the system and scheme you ran when he was with you: `CoachAi.TreeLean` (half a fit step) added to
+   that system and scheme in his plans (`RankSystems`/`RankSchemes`, read by `PlanFor`, `Expected` and `TheirPlan`). What you
+   ran is kept where the man already is: `TreeBranch.System/Scheme` (the spring he leaves), `CoachSeason.System/Scheme`
+   (each counted college season) and `SecondCareer.LeanSystem/LeanScheme/LeanFrom` (the summer he retires: his last season
+   with you, or his college seasons with you). `GameSession.SyncTreeLeans` sets `Team.Lean` (not saved) on their benches each
+   day; your own bench never leans. Shown on the tree's cards and the College career tab ("Runs your Motion · 2-3 zone"), the
+   Legacy tab's coaches and his Team page ("Plays like you"). Branches and seasons kept before this build claim nothing.
 
 ## Checks for every step
 
