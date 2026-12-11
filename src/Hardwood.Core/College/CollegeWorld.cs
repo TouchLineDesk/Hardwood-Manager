@@ -583,6 +583,7 @@ public sealed partial class CollegeWorld
                 {
                     t.Roster.Remove(p);
                     Alumni[p.Id] = new Alumnus(t.Id, on.Year); // CP3: the alumni tracker and the recruiting pitch
+                    CloseTie(p, t, on.Year); // career ties step 1 (run 396): his home and college, kept for his career
                     p.TeamId = null; p.Contract = null; p.RookieSeason = on.Year;
                     Destined.Remove(p.Id); WalkOnIds.Remove(p.Id);
                     freeAgents.Add(p);

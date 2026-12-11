@@ -143,5 +143,22 @@ public sealed partial class GameSession
         int? mine = Employed && InCollege ? HumanTeam.Id : null;
         foreach (var p in League.Retired)
             if (c.Alumni.TryGetValue(p.Id, out var a) && a.ProgramId != mine) c.Alumni.Remove(p.Id);
+        PruneTies();
     }
+
+    /// <summary>Career ties (run 396): a tie is kept as long as its player is anywhere in the save (retired players too);
+    /// one whose player has left the game entirely is dropped, so the save doesn't grow forever.</summary>
+    internal int PruneTies()
+    {
+        if (World.College is not { Ties.Count: > 0 } c) return 0;
+        var ids = League.AllActivePlayers.Concat(League.FreeAgents).Concat(League.Retired).Concat(World.Players).Concat(c.Players)
+            .Concat(Offseason?.Prospects ?? new List<Player>()).Select(p => p.Id).ToHashSet();
+        var gone = c.Ties.Keys.Where(id => !ids.Contains(id)).ToList();
+        foreach (var id in gone) c.Ties.Remove(id);
+        return gone.Count;
+    }
+
+    /// <summary>Career ties, step 1 (`docs/career-ties-plan.md`): a player's home and college, for his page.</summary>
+    public Hardwood.Core.People.Roots RootsOf(Player p) =>
+        Hardwood.Core.People.CareerTies.Of(p, World.College, Hardwood.Core.People.SecondCareers.IsReal(p));
 }

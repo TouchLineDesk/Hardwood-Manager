@@ -43,6 +43,9 @@ public sealed partial class PlayerViewModel : PageViewModel
     public string Bio { get; private set; } = "";
     /// <summary>Run 280 (Danny's -flags): his nationality, shown with its flag in the header.</summary>
     public string Nationality { get; private set; } = "";
+    /// <summary>Career ties step 1: "Ohio · Duke Blue Devils" (his home state when known, and his college); "" for nothing new.</summary>
+    public string Roots { get; private set; } = "";
+    public string RootsTip { get; private set; } = "";
     public string Honours { get; private set; } = "";
     /// <summary>Slice 11 (run 202): where a college player came from, and the stories told about him ("2026-27 · The freshman phenom").</summary>
     public string Story { get; private set; } = "";
@@ -83,6 +86,8 @@ public sealed partial class PlayerViewModel : PageViewModel
         var team = p.TeamId is { } id && s.FindTeam(id) is { } club ? Hardwood.Desktop.Controls.CollegeRank.Prefix(club, club.FullName) : ClubLess(p);
         Headline = $"{p.PrimaryPosition}{(p.SecondaryPosition is { } sp ? "/" + sp : "")} · {team}";
         Nationality = p.Nationality;
+        var roots = s.RootsOf(p); // career ties step 1 (run 396): his home and college, beside the flag
+        Roots = roots.Short; RootsTip = roots.Tip;
         double k = Scouting.Knowledge(s.HumanTeam, p);
         // CS3 (run 127): a college player's class year leads his line ("Senior · age 21 …").
         // H187 (run 189): after graduation day the line reads next season's class, as the card and the Class chip do.

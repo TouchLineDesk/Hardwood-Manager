@@ -35,6 +35,8 @@
             <c:FlagMark Nation="{Binding Nationality}" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding Nationality}" Foreground="#C8CDD6" VerticalAlignment="Center"/>
           </StackPanel>
+          <TextBlock x:Name="PlayerRoots" Text="{Binding Roots}" ToolTip.Tip="{Binding RootsTip}" Foreground="#8B93A1" VerticalAlignment="Center" Margin="0,0,10,0"
+                     TextWrapping="Wrap" IsVisible="{Binding Roots, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <c:TeamLink Team="{Binding Club}" IsVisible="{Binding Club, Converter={x:Static ObjectConverters.IsNotNull}}" Text="Team page" ShowRank="False" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
           <ItemsControl x:Name="PlayerTraits" ItemsSource="{Binding Traits}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

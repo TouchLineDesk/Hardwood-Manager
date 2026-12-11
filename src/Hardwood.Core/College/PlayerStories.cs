@@ -141,6 +141,31 @@ public sealed partial class CollegeWorld
     /// <summary>Slice 11 (run 202): player origins and the stories told about your players (saved; missing before v0.190.0).</summary>
     public StoryBook Stories { get; set; } = new();
 
+    /// <summary>Career ties, step 1 (run 396): every college player's home state and program, kept after he leaves (saved;
+    /// missing before v0.382.0). See <see cref="Hardwood.Core.People.CareerTies"/>.</summary>
+    public Dictionary<int, Hardwood.Core.People.PlayerTie> Ties { get; set; } = new();
+
+    /// <summary>Career ties: every rostered player with an origin gets a tie (his state, program and the summer he enrolled),
+    /// once; a tie is never changed except to close it when he leaves. No random draw.</summary>
+    internal void KeepTies()
+    {
+        foreach (var t in Programs)
+            foreach (var p in t.Roster)
+                if (!Ties.ContainsKey(p.Id) && Stories.Origins.TryGetValue(p.Id, out var o))
+                    Ties[p.Id] = new Hardwood.Core.People.PlayerTie { State = o.State, ProgramId = t.Id, From = o.ClassOf };
+    }
+
+    /// <summary>Career ties: a graduate's tie is closed the summer he leaves (made first if he had none).</summary>
+    private void CloseTie(Player p, Team t, int year)
+    {
+        if (!Ties.TryGetValue(p.Id, out var tie))
+        {
+            var o = Stories.Origins.GetValueOrDefault(p.Id);
+            Ties[p.Id] = tie = new Hardwood.Core.People.PlayerTie { State = o?.State ?? "", ProgramId = t.Id, From = o?.ClassOf ?? 0 };
+        }
+        if (tie.ProgramId == t.Id) tie.To ??= year;
+    }
+
     /// <summary>His origin, if the game knows it (every rostered college player from v0.190.0).</summary>
     public PlayerOrigin? OriginOf(int playerId) => Stories.Origins.GetValueOrDefault(playerId);
 
@@ -160,7 +185,7 @@ public sealed partial class CollegeWorld
         var ids = rostered.Select(x => x.p.Id).ToHashSet();
         foreach (var gone in Stories.Origins.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.Origins.Remove(gone);
         var missing = rostered.Where(x => !Stories.Origins.ContainsKey(x.p.Id)).ToList();
-        if (missing.Count == 0) return 0;
+        if (missing.Count == 0) { KeepTies(); return 0; }
         var summer = new DateOnly(Season.Year, 7, 1);
         var rankIn = rostered.GroupBy(x => x.p.Age(summer))
             .SelectMany(g => g.OrderByDescending(x => x.p.PotentialAbility).ThenBy(x => x.p.Id).Select((x, i) => (x.p.Id, Rank: i + 1)))
@@ -175,10 +200,14 @@ public sealed partial class CollegeWorld
             int classOf = summer.Year - (p.Age(summer) - EnrollAge);
             Stories.Origins[p.Id] = new PlayerOrigin { State = state, Stars = stars, Rank = rank <= 405 ? rank : 0, ClassOf = classOf, Seeded = true };
         }
+        KeepTies();
         return missing.Count;
     }
 
-    private static string HashedState(ulong h)
+    private static string HashedState(ulong h) => HashedStateOf(h);
+
+    /// <summary>A US state from a hash, weighted like the recruiting map (career ties step 1 uses it for pros with no recorded home).</summary>
+    internal static string HashedStateOf(ulong h)
     {
         double u = h % 10_000 / 10_000.0 * StateWeightTotal;
         foreach (var s in StateTable) { if ((u -= s.Weight) <= 0) return s.Code; }
