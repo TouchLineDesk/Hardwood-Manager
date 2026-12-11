@@ -52,6 +52,8 @@ public sealed class NonConferencePlan
     public int BigEventYear { get; set; }
     /// <summary>Run 393: the invitationals whose appearance fee has been paid ("season:key"), so a reload can't pay twice.</summary>
     public List<string> Paid { get; set; } = new();
+    /// <summary>I3: the program's own event (null: none; see HostedEvent.cs).</summary>
+    public HostedEvent? Hosted { get; set; }
 }
 
 public sealed partial class CollegeWorld

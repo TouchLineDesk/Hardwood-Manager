@@ -17,6 +17,14 @@ public sealed partial class GameSession
         return c.PlaceBid(HumanTeam, key, offer, replaceMain, Today, (int)Math.Round(Coach.Reputation));
     }
 
+    /// <summary>I3: saves the event builder's spec (see <see cref="CollegeWorld.SaveHosted"/>). Null when saved, else why not.</summary>
+    public string? SaveHostedEvent(HostedEvent spec) =>
+        InvitationalWorld is { } c ? c.SaveHosted(HumanTeam.Id, spec, Today) : "Only a college coach hosts an invitational.";
+
+    /// <summary>I3: the host accepts or turns down a bid for its own event.</summary>
+    public string? AnswerHostedBid(int programId, bool accept) =>
+        InvitationalWorld is { } c ? c.AnswerOwnBid(programId, accept, Today) : "Only a college coach hosts an invitational.";
+
     public string? WithdrawInvitationalBid(string key) =>
         InvitationalWorld is { } c ? c.WithdrawBid(HumanTeam, key, Today) : "Only a college coach bids for invitationals.";
 
@@ -51,6 +59,8 @@ public sealed partial class GameSession
             var mine = c.MyBids(me, season).Where(b => b.Status == BidStatus.Accepted).Select(b => CollegeWorld.EventOf(b.Event)!.Name).ToList();
             // Run 393: a kind you didn't bid for can put you in by the draw.
             var drawn = CollegeWorld.Catalog.Where(e => c.Field(e, season, day).Any(r => r.Mine && r.Status == BidStatus.Drawn)).Select(e => e.Name).ToList();
+            var own = c.OwnEvent(season);
+            if (own != null) mine.Insert(0, $"your own {own.Name}");
             Post("The holiday fields are set",
                 (mine.Count > 0 ? $"You're in: {string.Join(" and ", mine)}. " : "")
                 + (drawn.Count > 0 ? $"The conference office's draw put you in the {string.Join(" and the ", drawn)}. " : "")
@@ -69,6 +79,20 @@ public sealed partial class GameSession
         if (InvitationalWorld == null || c.Program(HumanTeam.Id) is not { } prog) return;
         int me = HumanTeam.Id;
         var s = c.Season;
+        // I3: the hosted event's books and standing, the day its last game is played.
+        if (c.SettleHosted(s.Year) is { } settled && c.OwnEvent(s.Year) is { } own)
+        {
+            var (moved, m) = settled;
+            var last = s.Games.Where(g => g.Event == own.Name).Max(g => g.Date);
+            Post($"{own.Name}: the books",
+                $"Gate {CollegeWorld.Money(m.Gate)} ({m.Crowd:N0} a night of {m.Seats:N0}), TV {CollegeWorld.Money(m.Tv)}"
+                + (m.BuyIns > 0 ? $", buy-ins {CollegeWorld.Money(m.BuyIns)}" : "")
+                + $"; fees {CollegeWorld.Money(m.Fees)} and the venue {CollegeWorld.Money(m.Venue)}. "
+                + $"{(m.Net >= 0 ? $"{CollegeWorld.Money(m.Net)} into the program fund." : $"{CollegeWorld.Money(-m.Net)} out of the program fund.")} "
+                + (moved > 0 ? $"A strong field and a good crowd: the event's standing rose {moved:0.#}, and your program's prestige with it."
+                   : moved < 0 ? $"A thin field or empty seats: the event's standing fell {-moved:0.#}, and your program's prestige with it."
+                   : "The event's standing held."), "Board", last);
+        }
         foreach (var e in CollegeWorld.Catalog)
         {
             var first = s.Games.Where(g => g.Event == e.Name && (g.HomeId == me || g.AwayId == me)).OrderBy(g => g.Date).FirstOrDefault();

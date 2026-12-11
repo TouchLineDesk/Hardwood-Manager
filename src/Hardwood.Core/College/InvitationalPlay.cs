@@ -40,11 +40,14 @@ public sealed partial class CollegeWorld
     /// Feast Week's card the Monday, the Thanksgiving brackets Thursday, Friday and Sunday (New York's four Wednesday and Friday),
     /// early December a Wednesday, mid-December the 20th, and Honolulu Christmas Eve, Christmas Day and the 27th.
     /// </summary>
-    public static List<DateOnly> EventDates(InvitationalEvent e, int year)
+    public static List<DateOnly> EventDates(InvitationalEvent e, int year) => EventDatesOf(e, year);
+
+    private static List<DateOnly> EventDatesOf(InvitationalEvent e, int year)
     {
         var t = Thanksgiving(year);
         var first = NonConferenceDates(year)[0];
         DateOnly Next(DateOnly from, DayOfWeek day) { var d = from; while (d.DayOfWeek != day) d = d.AddDays(1); return d; }
+        if (e.IsOwn) return HostedEventDates(e, year);
         return e.Key switch
         {
             "ignition" => new() { first.AddDays(-1) },
@@ -84,6 +87,8 @@ public sealed partial class CollegeWorld
         {
             var day = FieldsSetOn(year);
             var taken = new Dictionary<InvitationalKind, HashSet<int>> { [InvitationalKind.Bracket] = new(), [InvitationalKind.Showcase] = new() };
+            var own = OwnEvent(year);
+            if (own != null) taken[own.Kind].Add(own.HostId!.Value); // I3: the host plays its own event, no other of the kind
             foreach (var e in Catalog)
             {
                 var field = Field(e, year, day).Where(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn)
@@ -98,6 +103,12 @@ public sealed partial class CollegeWorld
                 taken[e.Kind].UnionWith(field);
                 s.InvitationalFields[e.Key] = field;
                 result.Add((e, field));
+            }
+            if (own != null && OwnPlayedField(own, year, result, me) is { } ownField)
+            {
+                s.InvitationalFields[OwnKey] = ownField;
+                s.HostedSpec = HostedFor(year)!.Copy();
+                result.Add((own, ownField));
             }
         }
         finally { if (plan != null) plan.Bids = saved!; }
@@ -139,10 +150,18 @@ public sealed partial class CollegeWorld
     public Dictionary<string, InvitationalResult> InvitationalResults(CollegeSeason s)
     {
         var d = new Dictionary<string, InvitationalResult>();
-        foreach (var e in Catalog)
+        var events = Catalog.ToList();
+        if (s.HostedSpec is { } spec && s.Year == Season.Year && OwnEvent(s.Year) is { } own) events.Add(own);
+        foreach (var e in events)
         {
             var games = s.Games.Where(g => g.Event == e.Name).ToList();
             if (games.Count == 0 || games.Any(g => !g.Played || g.WinnerId == null)) continue;
+            if (e.IsRoundRobin)
+            {
+                int champ = RoundRobinChampion(games);
+                d[e.Key] = new(champ, null, $"{ShortName(champ)} {games.Count(g => g.WinnerId == champ)}-{games.Count(g => (g.HomeId == champ || g.AwayId == champ) && g.WinnerId != champ)}", Ids(games));
+                continue;
+            }
             if (e.IsBracket)
             {
                 if (!s.EventWinners.TryGetValue(e.Name, out int champ)) continue;
