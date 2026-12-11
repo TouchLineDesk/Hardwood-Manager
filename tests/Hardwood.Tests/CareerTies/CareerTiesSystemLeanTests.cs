@@ -61,7 +61,7 @@ public class CareerTiesSystemLeanTests
         Assert.Null(old.Lean);
         Assert.Null(s.HumanTeam.Lean);
         Assert.Single(cw.Programs, t => t.Lean != null);
-        Assert.StartsWith("Runs your Motion and 2-3 zone: he was your assistant at George Mason", GameSession.LeanLine(duke));
+        Assert.StartsWith("Runs your Motion · 2-3 zone: he was your assistant at George Mason", s.LeanLine(duke));
 
         // He loses the bench: the lean goes with him.
         string keep = duke.CoachName; duke.CoachName = "Someone Else";
@@ -137,9 +137,10 @@ public class CareerTiesSystemLeanTests
         bench.CoachName = p.Name; mine.Job = "head coach"; mine.Role = "Head coach";
         s.SyncTreeLeans();
         Assert.Equal((OffensiveSystem.PaceAndSpace, DefensiveScheme.MatchUpZone), (bench.Lean!.System, bench.Lean.Scheme));
-        Assert.Equal("Runs your Pace and space and match-up zone: he played for you at George Mason Patriots, 2023-26.", GameSession.LeanLine(bench));
-        // An NBA bench has no match-up zone: the scheme lean is simply not open to it, the system lean still is.
+        // An NBA bench has no match-up zone: the scheme lean is simply not open to it (and not claimed), the system lean still is.
         Assert.DoesNotContain(DefensiveScheme.MatchUpZone, Tactics.Schemes(false));
+        Assert.Equal("Runs your Pace and space: he played for you at George Mason Patriots, 2023-26.", s.LeanLine(bench));
+        Assert.Equal(bench, s.LeanedBenchOf(p.Name));
         mine.Job = null;
         s.SyncTreeLeans();
         Assert.Null(bench.Lean);

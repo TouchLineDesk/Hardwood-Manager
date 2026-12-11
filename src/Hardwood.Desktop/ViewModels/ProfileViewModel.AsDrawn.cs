@@ -280,8 +280,8 @@ public sealed partial class ProfileViewModel
             foreach (var b in book.Tree)
             {
                 // Career ties step 6: what he took from you, and whether a bench of his plays it.
-                bool benched = cw.BenchNamed(b.Name) != null;
-                string runs = b.System is { } bs && b.Scheme is { } bd ? $"{(benched ? "Runs" : "Ran")} your {Systems.Name(bs)} · {Systems.Name(bd).ToLowerInvariant()}" : "";
+                string runs = s.LeanedBenchOf(b.Name) is { } lb ? $"Runs your {s.LeanText(lb)}"
+                    : b.System is { } bs && b.Scheme is { } bd ? $"Took your {GameSession.LeanWords(bs, bd)}" : "";
                 string runsTip = runs.Length == 0 ? "" : $"He was your assistant at {b.FromProgram} until spring {b.Year}: his teams lean to the system and scheme you ran then. A roster that suits something else can still overrule it.";
                 tree.Add(cw.BenchNamed(b.Name) is { } now && cw.Program(now.ProgramId) is { } t ? new TreeCard(b.Name, $"Head coach, {t.City}", $"{(now.ProgramId == b.ProgramId ? $"Since {b.Year}" : $"Left you in {b.Year}")} · {now.Record}", false, runs, runsTip)
                     : new TreeCard(b.Name, $"Took the {b.Program} job", $"{b.Year} · no longer a head coach", false, runs, runsTip));

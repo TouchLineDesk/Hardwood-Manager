@@ -73,10 +73,11 @@ public sealed partial class GameSession
             bench.Lean = new CoachLean(sys, sch, coach, why);
             _leaned.Add(bench);
         }
+        // A branch holds a college bench (review: by the college book, so a pro coach of the same name never takes his lean).
         if (World.College is { } cw)
             foreach (var b in cw.MyCareer.Tree)
-                if (b.System is { } sys && b.Scheme is { } sch)
-                    Give(BenchOf(b.Name), sys, sch, b.Name, $"was your assistant at {b.FromProgram} until spring {b.Year}");
+                if (b.System is { } sys && b.Scheme is { } sch && cw.BenchNamed(b.Name) is { } bc)
+                    Give(cw.Program(bc.ProgramId), sys, sch, b.Name, $"was your assistant at {b.FromProgram} until spring {b.Year}");
         foreach (var sc in League.SecondCareers.People)
             if (sc.LeanSystem is { } sys && sc.LeanScheme is { } sch && HoldsBench(sc))
                 Give(BenchOf(sc.Name), sys, sch, sc.Name, sc.LeanFrom ?? "played for you");
@@ -87,19 +88,21 @@ public sealed partial class GameSession
     private bool HoldsBench(SecondCareer sc) =>
         sc.Job == "head coach" || sc.Job == "staff" && sc.StaffId is { } id && StaffAnywhere(id) == null;
 
-    /// <summary>The line a page shows for a bench that leans to your system, or null: "Runs your Motion and man-to-man: he was
-    /// your assistant at Duke Blue Devils until spring 2029."</summary>
-    public static string? LeanLine(Team t) => t.Lean is { } l ? $"Runs your {LeanWords(l.System, l.Scheme)}: he {l.Why}." : null;
+    /// <summary>The bench whose lean came from this coach today (set by <see cref="SyncTreeLeans"/>), or null: the pages read
+    /// the lean that is played, not the one the book keeps.</summary>
+    public Team? LeanedBenchOf(string coach) => _leaned.FirstOrDefault(t => t.Lean?.Coach == coach);
 
-    /// <summary>"Motion and man-to-man".</summary>
+    /// <summary>What a leaning bench plays of yours: "Motion · 2-3 zone"; only the system when the scheme isn't open to its
+    /// bench (no match-up zone in the pros).</summary>
+    public string LeanText(Team bench) => bench.Lean is not { } l ? ""
+        : Tactics.Schemes(World.College?.Programs.Contains(bench) == true).Contains(l.Scheme)
+            ? $"{Systems.Name(l.System)} · {Systems.Name(l.Scheme).ToLowerInvariant()}" : Systems.Name(l.System);
+
+    /// <summary>The line for a leaning bench: "Runs your Motion · 2-3 zone: he was your assistant at George Mason Patriots
+    /// until spring 2028." Null for a bench with no lean.</summary>
+    public string? LeanLine(Team bench) => bench.Lean is { } l ? $"Runs your {LeanText(bench)}: he {l.Why}." : null;
+
+    /// <summary>"Motion · 2-3 zone", for what a man took from you, bench or not.</summary>
     public static string LeanWords(OffensiveSystem sys, DefensiveScheme sch) =>
-        $"{Systems.Name(sys)} and {Systems.Name(sch).ToLowerInvariant()}";
-
-    /// <summary>The lean a former coach of your tree (by name) holds, whether or not he has a bench today, for the tree's pages.</summary>
-    public (OffensiveSystem System, DefensiveScheme Scheme)? TreeLeanOf(string name)
-    {
-        if (World.College?.MyCareer.Tree.FirstOrDefault(b => b.Name == name) is { System: { } sys, Scheme: { } sch }) return (sys, sch);
-        if (League.SecondCareers.People.FirstOrDefault(x => x.Name == name) is { LeanSystem: { } s2, LeanScheme: { } d2 }) return (s2, d2);
-        return null;
-    }
+        $"{Systems.Name(sys)} · {Systems.Name(sch).ToLowerInvariant()}";
 }

@@ -86,8 +86,7 @@ public sealed partial class ProfileViewModel
             if (s.SecondCareerLine(p) is not { } line) continue;
             string what = line.Replace("After playing: ", "");
             // Career ties step 6: a head coach who played for you runs what you ran then.
-            if (sc.LeanSystem is { } ls && sc.LeanScheme is { } ld && what.StartsWith("head coach", StringComparison.Ordinal))
-                what += $" Runs your {GameSession.LeanWords(ls, ld)}.";
+            if (s.LeanedBenchOf(sc.Name) is { } lb) what += $" Runs your {s.LeanText(lb)}.";
             rows.Add(new CoachingRow(p, p.Name, char.ToUpperInvariant(what[0]) + what[1..]));
         }
         CoachingRows = rows.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();

@@ -180,6 +180,7 @@ public static class TacticProjection
             Chemistry = t.Chemistry, WeeksTogether = t.WeeksTogether, CoachName = t.CoachName, Training = t.Training,
         };
         c.Eye = t.Eye;   // run 350
+        c.Lean = t.Lean;   // career ties step 6 (review): a projected opponent from your tree plans as the real one does
         c.Roster.AddRange(roster);
         c.Staff.AddRange(t.Staff);
         foreach (var id in t.CaptainIds) c.CaptainIds.Add(id);
