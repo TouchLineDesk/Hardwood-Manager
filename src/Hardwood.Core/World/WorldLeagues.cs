@@ -60,8 +60,8 @@ public static class WorldLeagues
     {
         // ---------------------------------------------------------------- Europe
         // H539 (run 404): the real LKL's ten clubs play four rounds of nine (36 games; it was three, 27). 36 Saturdays would
-        // run into June, so Saturdays and Mondays to late April (a Monday keeps clear of the EuroLeague's Tuesdays and Thursdays
-        // and the EuroCup's Wednesdays, as the ABA does), with the playoffs in May.
+        // run into June, so Saturdays and Mondays to late April, with the playoffs in May. A Monday beside a EuroLeague
+        // Tuesday is moved by RestAroundEurope (as the ABA's are).
         League(Lithuania, "Lithuanian League", "LKL", "Lithuania", new[] { "Lithuania" }, -8, 4, 0.07, -16,
             RealClubs.Lithuania,
             robins: 4, start: (9, 25), days: new[] { DayOfWeek.Saturday, DayOfWeek.Monday }, end: (4, 27), real: "Lithuanian Basketball League"),

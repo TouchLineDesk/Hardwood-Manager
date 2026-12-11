@@ -81,6 +81,19 @@ public class WorldLeaguesTests
     }
 
     [Fact]
+    public void H539_an_old_save_s_27_game_LKL_season_is_judged_on_27_games()
+    {
+        var (_, world) = NewWorld();
+        var comp = world[WorldLeagues.Lithuania];
+        Assert.Equal(36, Hardwood.Core.Jobs.LeagueContext.Of(comp).SeasonGames);
+        // A season drawn before run 404: three passes.
+        var ids = comp.Season.Participants;
+        int i = 0;
+        comp.Season.Fixtures = GameWorld.Rounds(ids, 3).SelectMany(r => r).Select(x => new Fixture { Index = i++, Date = new DateOnly(2026, 10, 1), HomeId = x.h, AwayId = x.a }).ToList();
+        Assert.Equal(27, Hardwood.Core.Jobs.LeagueContext.Of(comp).SeasonGames);
+    }
+
+    [Fact]
     public void Every_competition_has_a_region()
     {
         Assert.All(Competitions.Current, p => Assert.Contains(Competitions.RegionOf(p), Competitions.Regions));
