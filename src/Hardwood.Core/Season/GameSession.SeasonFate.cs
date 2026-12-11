@@ -1,0 +1,257 @@
+using Hardwood.Core.Engine;
+using Hardwood.Core.Generation;
+using Hardwood.Core.Model;
+using Hardwood.Core.Persistence;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>Your job, part 1 (decisions #70-74): board expectations, the season-end review, promotion and relegation, the summer budget. (Moved out of GameSession.cs; no logic changes.)</summary>
+public sealed partial class GameSession
+{
+    // ------------------------------------------------------------------------------------------
+    // Your job (decisions #70-74)
+
+    private void PostExpectations()
+    {
+        var e = Job.Current!;
+        var o = HumanTeam.Owner;
+        Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
+            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} (that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning)."   // H248 (run 385)
+            + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
+            + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
+    }
+
+    /// <summary>K7 (run 115): a top-league club's last place is decided by the promotion playoff (run 102), not straight relegation.</summary>
+    /// <summary>The top league sends clubs down only when the world has a tier 2 (as <see cref="GoingDown"/>).</summary>
+    private bool TopLeagueDrops() => World.Competitions.Any(c => c.Key == UsaPyramid.Tier2);
+
+    private bool PromotionPlayoffFor(Team team) => League.Teams.Contains(team) && UsaPyramid.PlaysPromotion(World, League);
+
+    /// <summary>A college program's boss is its athletic director (C2): the board's wording, translated.</summary>
+    private string Boss(string text) => !InCollege ? text
+        : text.Replace("The owner", "The athletic director").Replace("the owner", "the athletic director").Replace("Board confidence", "AD confidence");
+
+    private void WeeklyBoard()
+    {
+        if (!Employed) return;
+        var rec = MyBoardRecord;
+        var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season);
+        if (title != null) Post(Boss(title), Boss(body!), "Board");
+        if (sacked) Fire();
+    }
+
+    /// <summary>H372 (run 340): the continental competition ("EuroLeague") this club won this season, or null. Read at the
+    /// season review, after every competition's final has been played.</summary>
+    internal string? ContinentalTitleWon(int teamId) =>
+        World.Competitions.FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental
+            && c.Season.ChampionId == teamId && c.Season.Stage == Hardwood.Core.World.CompetitionSeason.Complete)?.Profile.Name;
+
+    /// <summary>H385 (run 374): last in your NBA division, and the promotion playoff kept you up.</summary>
+    internal bool SavedByPlayoff => InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.WinnerId == HumanTeam.Id;
+
+    /// <summary>After the playoffs: the board reviews your season; computer-run clubs change coaches.</summary>
+    private void SeasonEndCoaching()
+    {
+        if (Abroad) PlayWorld(DateOnly.MaxValue); // every overseas season ends with the NABL's
+        bool overachieved = false;
+        // H80 (run 105): hired after your club's season ended, you aren't judged on it; the board reviews your own season.
+        bool hiredForNext = Employed && Job.Current is { } cur && cur.Season > League.Season;
+        if (Employed)
+        {
+            var rec = MyBoardRecord; var all = MyRecord;
+            var achieved = InCollege ? Jobs.Board.Achieved(World.College!, HumanTeam.Id)
+                : HumanLeague is { } c ? Jobs.Board.Achieved(HumanTeam.Id, c.Season, c.Profile) : Jobs.Board.Achieved(HumanTeam, Postseason);
+            // A division winner in tiers 2-3 goes up (#319): the board counts that as a top-three finish at least.
+            bool wonDivision = HumanLeague is { } hc && UsaPyramid.WonDivision(hc, HumanTeam);
+            if (wonDivision && achieved < Jobs.SeasonGoal.SecondRound) achieved = Jobs.SeasonGoal.SecondRound;
+            bool sacked = false;
+            // Slice 10 (run 201): your season goes in your coaching book before the review (a sacked coach's counts too).
+            if (!hiredForNext) RecordMyCollegeSeason();
+            var log = hiredForNext ? null : LogSeason(achieved, wonDivision); // run 361: read before a sacking changes your club
+            if (!hiredForNext)
+            {
+                (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
+                    relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
+                    goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
+                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
+                    savedByPlayoff: SavedByPlayoff);
+                // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
+                if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
+                Post(Boss(title), Boss(body), "Board");
+            }
+            if (RelegationTiebreak() is { } tie)
+                Post("Relegated on a tiebreak", tie + " The last club in each division goes down at the end of the summer; clubs level on record are split by point difference.", "Board");
+            if (InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.LoserId == HumanTeam.Id && FindTeam(ps.WinnerId!.Value) is { } beat)
+                Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {World[UsaPyramid.Tier2].Profile.Name} at the end of the summer.", "Board");
+            if (sacked) { Fire(); _sackedAtReview = true; }
+            else if (!hiredForNext) overachieved = Job.Current is { } e && Overachieved(e, achieved, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
+            if (log != null) Coach.SeasonLog.Add(log with { Reputation = Coach.Reputation });
+        }
+        foreach (var t in Jobs.Board.AiSeasonChanges(League, Standings, _rng, ControlledTeamId)) CoachLeaves(t, "parted ways with");
+        WorldCoachingChanges();
+        // The career path (#651): college programs change coaches too, then bigger clubs may come for you.
+        CollegeCoachingChanges();
+        _sackedAtReview = false;
+        CareerApproaches(overachieved);
+    }
+
+    /// <summary>The promotion playoffs have started (run 102): your own pairing goes to the inbox, the rest to the digest.</summary>
+    private void PostPromotionPlayoffs(List<(Team Top, Team Challenger)> pairs)
+    {
+        if (pairs.Count == 0) return;
+        string tier2 = World[UsaPyramid.Tier2].Profile.Name;
+        string list = string.Join("\n", pairs.Select(x => $"{x.Challenger.FullName} ({tier2}) vs {x.Top.FullName}"));
+        string body = $"The last club in each {Hardwood.Core.Names.Brand.Top} division plays the winner of the same division in {tier2}, best of three, "
+            + "the challenger at home in Games 1 and 3. The winner plays in the " + Hardwood.Core.Names.Brand.Top + $" next season.\n\n{list}";
+        var ours = pairs.FirstOrDefault(x => x.Challenger == HumanTeam);
+        if (ours.Top != null)
+            Post("Promotion playoff", $"You won the {HumanTeam.Division} and play {ours.Top.FullName} for a place in the {Hardwood.Core.Names.Brand.Top}: best of three, Games 1 and 3 at home. Win it and you go up at the end of the summer.\n\n{body}", "League");
+        else if (pairs.Any(x => x.Top == HumanTeam)) Post("Promotion playoffs begin", body, "League");
+        else PostWorld("Promotion playoffs begin", body);
+    }
+
+    /// <summary>
+    /// H70 (run 114): your club goes up this summer. In tier 2 a division winner must also win its promotion playoff (run 102);
+    /// in tiers 3-5 winning the division is enough (#319, D39 A). Never in the top league, college or abroad.
+    /// </summary>
+    public bool GoingUp()
+    {
+        if (InCollege || InNabl || HumanLeague is not { } c || !UsaPyramid.IsNational(c.Key) || !UsaPyramid.WonDivision(c, HumanTeam)) return false;
+        if (c.Key == UsaPyramid.Tier2 && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { } ps) return !ps.Complete || ps.WinnerId == HumanTeam.Id; // unfinished: the automatic swap, as TopLeagueDown
+        return true;
+    }
+
+    /// <summary>
+    /// Your club finished last in its division and goes down at the summer (review #14 bug #16): the top league's last in each
+    /// division and the last in each division of tiers 2-4 (UsaPyramid.Promote's rule; nobody goes down from the bottom tier).
+    /// </summary>
+    public bool GoingDown()
+    {
+        if (InCollege) return false;
+        // Run 363 (a crash): in a summer held by your nation's tournament the clubs have already moved, and last season's table doesn't
+        // know the promoted club in your division. Your club is in the league it will play in: nothing is still to come.
+        if (ShowsLastSeason) return false;
+        if (InNabl)
+        {
+            if (!Postseason.UsesDivisions(League) || World.Competitions.All(c => c.Key != UsaPyramid.Tier2)) return false;
+            // The promotion playoff decides it (run 102): down only if you lost it.
+            if (UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { } ps) return ps.Complete && ps.LoserId == HumanTeam.Id;
+            var div = League.Teams.Where(t => t.Conference == HumanTeam.Conference && t.Division == HumanTeam.Division).ToList();
+            if (div.Count < 2) return false;
+            // H33 (run 82): the same order as the Standings page and the summer's relegation (win %, then point difference).
+            var order = Standings.All().Select((r, i) => (r.Team, i)).ToDictionary(x => x.Team, x => x.i);
+            return div.OrderByDescending(t => order[t]).First() == HumanTeam;
+        }
+        if (HumanLeague is not { } c || !UsaPyramid.IsNational(c.Key) || c.Key == UsaPyramid.Tier5 || !c.Season.Fixtures.Any(f => f.Played)) return false;
+        var table = c.Season.Table().Select(r => r.TeamId).ToList();
+        var mine = UsaPyramid.Divisions(c.Key, c.Clubs).FirstOrDefault(d => d.Teams.Contains(HumanTeam)).Teams;
+        if (mine == null || mine.Count < 2) return false;
+        return table.LastOrDefault(id => mine.Any(x => x.Id == id)) == HumanTeam.Id;
+    }
+
+    /// <summary>
+    /// K1 (run 111): the clubs going down from the top league lose the players who use their relegation release clauses, at the
+    /// start of free agency. Your club's players' choices are an inbox item with names and reasons.
+    /// </summary>
+    private void UseReleaseClauses()
+    {
+        if (InCollege) return;
+        var (news, mine) = Hardwood.Core.World.UsaPyramid.UseReleaseClauses(World, League, Offseason!.Date, ControlledTeamId);
+        foreach (var (title, body) in news) World.News.Add((title, body));
+        if (mine.Count == 0) return;
+        var left = mine.Where(x => x.Left).ToList(); var stayed = mine.Where(x => !x.Left).ToList();
+        string Line((Player Player, bool Left, string Why) x) => $"{x.Player.Name} ({x.Player.PrimaryPosition}, {x.Player.CurrentAbility}): {x.Why}.";
+        Post(left.Count > 0 ? $"Relegation release: {string.Join(", ", left.Select(x => x.Player.Name))} {(left.Count == 1 ? "leaves" : "leave")}" : "Relegation release: everyone stays",
+            "Going down, the players with a relegation release clause in their contracts chose whether to use it."
+            + (left.Count > 0 ? $"\n\nLeaving on a free (their wages are off the books):\n{string.Join("\n", left.Select(Line))}" : "")
+            + (stayed.Count > 0 ? $"\n\nStaying (the clause is used up for this relegation):\n{string.Join("\n", stayed.Select(Line))}" : ""), "Roster");
+    }
+
+    /// <summary>
+    /// H69 (bug hunt; run 106): where your club plays next season when it is going down, and what its contracts come to once the
+    /// relegation clauses cut them at the end of the summer (to the new league's scale, never below half; Budgets.Rescale).
+    /// A solvent owner funds at least those contracts, so the cut payroll is the floor of next season's budget. Null when you
+    /// aren't going down.
+    /// </summary>
+    public (string League, long PayrollAfter, bool OwnerFunds, long BudgetAfter, double Keep)? RelegationOutlook()
+    {
+        if (!GoingDown()) return null;
+        string from = InNabl ? "" : HumanLeague?.Key ?? "";
+        string? below = InNabl ? UsaPyramid.Tier2 : from switch
+        {
+            UsaPyramid.Tier2 => UsaPyramid.Tier3, UsaPyramid.Tier3 => UsaPyramid.Tier4, UsaPyramid.Tier4 => UsaPyramid.Tier5, _ => null,
+        };
+        if (below == null) return null;
+        double oldScale = InNabl ? 1 : Competitions.Get(from).SalaryScale, newScale = Competitions.Get(below).SalaryScale;
+        double keep = oldScale > newScale ? Math.Max(0.5, newScale / oldScale) : 1;
+        long after = HumanTeam.Roster.Where(p => !MyExpiring.Contains(p))
+            .Sum(p => p.Contract is { } c ? (long)Math.Round(c.Salary * keep / 1000) * 1000 : 0);
+        var clubs = World.Competitions.FirstOrDefault(c => c.Key == below)?.Clubs;
+        double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
+        long budgetAfter = Budgets.ProjectedWageBudget(HumanTeam, newScale, arena, oldScale, after);
+        return (Competitions.Get(below).Name, after, HumanTeam.Money.Balance >= 0, budgetAfter, keep);
+    }
+
+    /// <summary>Run 360: your club plays in another league next season (up or down).</summary>
+    public bool ChangingLeague => Employed && !InCollege && (GoingDown() || GoingUp());
+
+    /// <summary>
+    /// H129/K47 (run 229): the wage budget the summer's deals answer to. Normally this league's budget; in a relegation summer
+    /// the room next season's budget leaves after the cut, at today's wages (a deal signed now is cut by the same clause), so
+    /// "to spend", "Fits your budget" and the owner's yes all use the league you're going to. Never more than this league's.
+    /// </summary>
+    public long MySummerBudget
+    {
+        get
+        {
+            long budget = HumanTeam.Money.WageBudget;
+            if (Phase != SessionPhase.Offseason) return budget;
+            // Review (run 229): pages read this many times a refresh; the room depends only on the day, the summer's step,
+            // the roster's contracts and the money, so it's kept until one of them changes.
+            long committed = MyCommittedWages;
+            var key = (Today, Offseason?.Phase, HumanTeam.Id, HumanTeam.Roster.Count, committed, budget, HumanTeam.Money.Balance >= 0);
+            if (_summerRoomKey != key)
+            {
+                _summerRoom = RelegationOutlook() is { } down
+                    ? (long)Math.Round(Math.Max(0, down.BudgetAfter - down.PayrollAfter) / Math.Max(0.01, down.Keep) / 1000) * 1000
+                    : (long?)null;
+                _summerRoomKey = key;
+            }
+            return _summerRoom is long room ? Math.Min(budget, committed + room) : budget;
+        }
+    }
+    private (DateOnly, OffseasonPhase?, int, int, long, long, bool)? _summerRoomKey;
+    private long? _summerRoom;
+
+    /// <summary>
+    /// H33 (bug hunt, Nov 16; run 82): when your club goes down level on record with others in its division, the tiebreak
+    /// that decided it, in words ("Level at 35-27 with … : point difference decided it (… −40, … +12)."). Null when it
+    /// wasn't a tie, or you aren't going down.
+    /// </summary>
+    public string? RelegationTiebreak()
+    {
+        if (!GoingDown()) return null;
+        if (InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) != null) return null;   // the playoff decided it, not the tie
+        List<(string Name, int W, int L, int Diff)> rows;
+        if (InNabl)
+            rows = Standings.All().Where(r => r.Team.Conference == HumanTeam.Conference && r.Team.Division == HumanTeam.Division)
+                .Select(r => (r.Team.FullName, r.Wins, r.Losses, r.PointsFor - r.PointsAgainst)).ToList();
+        else if (HumanLeague is { } c && UsaPyramid.Divisions(c.Key, c.Clubs).FirstOrDefault(d => d.Teams.Contains(HumanTeam)).Teams is { } mine)
+        {
+            var names = mine.ToDictionary(t => t.Id, t => t.FullName);
+            rows = c.Season.Table().Where(r => names.ContainsKey(r.TeamId)).Select(r => (names[r.TeamId], r.Wins, r.Losses, r.Diff)).ToList();
+        }
+        else return null;
+        if (rows.Count < 2) return null;
+        var last = rows[^1];
+        var level = rows.Where(r => r.W == last.W && r.L == last.L).ToList();
+        if (level.Count < 2) return null;
+        static string Signed(int d) => d > 0 ? $"+{d}" : d < 0 ? $"\u2212{-d}" : "0";
+        string others = string.Join(" and ", level.Where(r => r.Name != last.Name).Select(r => r.Name));
+        bool sameDiff = level.Count(r => r.Diff == last.Diff) > 1;
+        return $"Level at {last.W}-{last.L} with {others}: "
+             + (sameDiff ? "point difference was level too, so the league's draw order decided it" : "point difference decided it")
+             + $" ({string.Join(", ", level.Select(r => $"{r.Name} {Signed(r.Diff)}"))}).";
+    }
+}
