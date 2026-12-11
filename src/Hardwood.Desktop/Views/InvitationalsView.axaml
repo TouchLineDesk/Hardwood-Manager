@@ -463,7 +463,7 @@
                 <c:InvitationalCrest x:Name="InvBuilderCrest" Event="{Binding BuilderPreview}" Width="72" Height="72"/>
                 <StackPanel Grid.Column="1" Margin="16,0" Spacing="6" VerticalAlignment="Center">
                   <TextBlock Text="{Binding BuilderKicker}" Foreground="{Binding BuilderPreview.Trim, FallbackValue=#E2C172}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1" TextWrapping="Wrap"/>
-                  <TextBox x:Name="InvBuilderName" Text="{Binding BuilderName}" MaxLength="40" FontSize="22" FontWeight="Black" Watermark="Name your event" Background="#33000000" BorderBrush="#55FFFFFF" MinWidth="200"/>
+                  <TextBox x:Name="InvBuilderName" Text="{Binding BuilderName}" MaxLength="40" TextWrapping="Wrap" FontSize="22" FontWeight="Black" Watermark="Name your event" Background="#33000000" BorderBrush="#55FFFFFF" MinWidth="200"/>
                 </StackPanel>
                 <Button Grid.Column="2" Content="✕" Command="{Binding CloseBuilderCommand}" Width="32" Height="32" Background="#4D000000" CornerRadius="6" VerticalAlignment="Top"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Close without saving"/>

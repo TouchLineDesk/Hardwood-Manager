@@ -1404,7 +1404,14 @@ public sealed partial class CollegeWorld
     public string StageTextFor(int teamId)
     {
         string world = StageText;
-        if (Season.ChampionId != null || !world.StartsWith(Madness, StringComparison.Ordinal) && world != Nit) return world;
+        if (Season.ChampionId != null) return world;
+        if (!world.StartsWith(Madness, StringComparison.Ordinal) && world != Nit)
+        {
+            // H535 (run 400): before March the world's next game can be another program's invitational while yours is a
+            // conference game: read your own next game's stage (the world's when you have none left before March).
+            var next = GamesOf(teamId).FirstOrDefault(g => !g.Played);
+            return next == null || next.Event is Madness or Nit ? world : next.Stage == "Showcase" ? "Non-conference" : next.Stage;
+        }
         var mine = GamesOf(teamId).LastOrDefault(g => g.Event is Madness or Nit);
         if (mine == null) return MadnessReached(teamId) == 1 ? $"{Madness}: {RoundName(1)}" : Madness;   // in the field, waiting for the First Four
         bool nit = mine.Event == Nit;

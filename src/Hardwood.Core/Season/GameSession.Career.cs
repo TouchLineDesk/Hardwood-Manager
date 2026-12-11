@@ -237,7 +237,23 @@ public sealed partial class GameSession
 
     /// <summary>A job worth leaving yours for: eligible, and clearly more prestigious than your club.</summary>
     public bool IsStepUp(Team t) =>
-        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin;
+        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t) && JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin;
+
+    /// <summary>
+    /// H538 (run 400): a club with a EuroLeague licence is judged by its own league's table (Žalgiris 5th strongest in the LKL),
+    /// so a weaker league's club could rank as a "bigger job" (the New Zealand Breakers, the Shanghai Sharks). A job abroad
+    /// without a licence is never a step up from one with it.
+    /// </summary>
+    private bool LicenceDown(Team t) =>
+        !IsCollegeProgram(t) && !InCollege && PyramidLevelOf(HumanTeam) == 0 && PyramidLevelOf(t) == 0
+        && HoldsLicence(HumanTeam) && !HoldsLicence(t);
+
+    /// <summary>H538: a licensed member of a continental cup (the EuroLeague's long-term licences).</summary>
+    public bool HoldsLicence(Team t)
+    {
+        string key = t.City + "|" + t.Name;
+        return World.Competitions.Any(c => c.Profile.Members.Contains(key));
+    }
 
     /// <summary>
     /// A move up never means a lower league: in the USA pyramid a job in your tier or above; a club abroad only for a coach

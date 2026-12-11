@@ -119,7 +119,7 @@ public sealed partial class BoardViewModel
             new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
         };
         bool unmet = games >= 5 && Demands.Any(d => !d.Met);
-        string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "Nothing needs you.";
+        string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "The board needs nothing from you.";   // H536 (run 400): only what the board needs; the top bar and the assistant count the rest
         BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             : done ? "The regular season is over: the owner's review comes after the playoffs."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;

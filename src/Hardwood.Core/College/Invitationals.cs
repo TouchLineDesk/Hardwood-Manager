@@ -470,6 +470,23 @@ public sealed partial class CollegeWorld
     // The coached program's bids.
 
     /// <summary>
+    /// H540 (run 400): the event that already fills a program's bracket or showcase slot this season without a bid of its own:
+    /// one it hosts (a rotating host or its own I3 event), the Crown Jewel invitation (showcases), or a place the conference
+    /// office's draw gave it. Null when the slot is empty. <paramref name="fields"/> are the season's fields as of today.
+    /// </summary>
+    public (string Name, string How)? SlotTakenBy(int id, InvitationalKind kind, int season, IReadOnlyDictionary<string, List<FieldRow>> fields)
+    {
+        if (HostsOwnKind(id, kind, season)) return (HostedFor(season)!.Name, "your own event");
+        foreach (var e in EventsOf(season).Where(e => e.Kind == kind))
+        {
+            if (HostOf(e) == id) return (e.Name, "you're the host");
+            if (e.InviteOnly && InvitedFour().Contains(id)) return (e.Name, "invited");
+            if (fields.TryGetValue(e.Key, out var f) && f.Any(r => r.ProgramId == id && r.Status == BidStatus.Drawn)) return (e.Name, "the conference office's draw");
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Run 392: sends a bid (or queues it as the backup bracket bid). One bracket bid at a time plus one backup, and one showcase.
     /// <paramref name="replaceMain"/> withdraws the pending bracket bid first (no cost). Returns null when sent, else why not.
     /// </summary>
