@@ -108,7 +108,9 @@ public class Run143StudioDeskTests
             start.SelectedTeam = start.Teams[1];
             start.NewGame();
             var session = vm.Session!;
-            while (!session.HumanPlaysToday) session.AdvanceDay();
+            // Run 393: the season can open with an invitational night (a national card), so wait for a campus game.
+            bool EventNight() => session.World.College!.Season.Games.Any(g => g.Date == session.Today && (g.HomeId == session.HumanTeam.Id || g.AwayId == session.HumanTeam.Id) && g.Stage is "Invitational" or "Showcase");
+            while (!session.HumanPlaysToday || EventNight()) session.AdvanceDay();
             vm.AfterTick();
             var (game, played) = session.BeginLiveDay();
 

@@ -13,7 +13,7 @@
     <ResourceDictionary>
     <ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Views/ChoiceButton.axaml"/></ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="ChoiceTemplate" x:DataType="vm:ChoiceRow">
-      <Grid Name="ChoiceLine" ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
+      <Grid Name="ChoiceLine" ColumnDefinitions="160,*" RowDefinitions="Auto,Auto" Margin="0,0,0,8">
         <StackPanel Margin="0,0,10,6" VerticalAlignment="Center">
           <TextBlock Text="{Binding Ask}" IsVisible="{Binding IsText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <c:PlayerLink Player="{Binding Player}" IsVisible="{Binding IsPlayer}" FontSize="13" FontWeight="SemiBold"/>
@@ -150,7 +150,7 @@
           </StackPanel>
 
           <!-- Game day: name the plan and keep it. -->
-          <Grid x:Name="SavePlan" IsVisible="{Binding OnGameDay}" ColumnDefinitions="150,*" Margin="0,4,0,0">
+          <Grid x:Name="SavePlan" IsVisible="{Binding OnGameDay}" ColumnDefinitions="160,*" Margin="0,4,0,0">
             <TextBlock Text="Save this plan?" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <WrapPanel Grid.Column="1">
               <TextBox Text="{Binding NewPresetName}" Watermark="Name, e.g. Small ball" Width="200" MaxLength="24" Margin="0,0,8,6"/>
