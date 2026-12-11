@@ -47,8 +47,7 @@ public sealed class GameSimulator
         * Math.Clamp(1 + (p.HeightCm - 203) / 15.0, 0.4, 2.5);
 
 
-    /// <summary>How readily a player shoots before the system tilt and fatigue (his attributes and tendencies).</summary>
-    /// <summary>H453 (run 402): how much a player looks for his own shot. Shot creation leads (weight
+    /// <summary>How readily a player shoots before the system tilt and fatigue (his attributes and tendencies). H453 (run 402): shot creation leads (weight
     /// <see cref="EngineConfig.ShotCreationUsageWeight"/>, was 1.2): measured against real shots per 36 it is the one rating that
     /// tracks real volume (r 0.78), while the others only follow how good he is.</summary>
     private static double BaseUsage(EngineConfig cfg, Player p, bool transition = false)
@@ -94,7 +93,8 @@ public sealed class GameSimulator
 
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
     {
-        CoachAi.Prepare(home, away, date, rules.OneAndOne); CoachAi.Prepare(away, home, date, rules.OneAndOne); CoachAi.Remember(home); CoachAi.Remember(away);
+        // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
+        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult
         {
@@ -126,7 +126,8 @@ public sealed class GameSimulator
     /// <summary>Begin a game that the caller steps through; call <see cref="LiveGame.Finish"/> or step to the end, then read Result.</summary>
     public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null)
     {
-        CoachAi.Prepare(home, away, date, rules.OneAndOne); CoachAi.Prepare(away, home, date, rules.OneAndOne); CoachAi.Remember(home); CoachAi.Remember(away);
+        // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
+        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);

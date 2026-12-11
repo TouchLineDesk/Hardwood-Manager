@@ -85,14 +85,15 @@ public static class CoachAi
     /// <param name="us">The team they play. Given, an AI opponent is judged in the system it will pick against us
     /// (<see cref="PlanFor"/>, the same choice its own <see cref="Prepare"/> makes, whichever bench is prepared first);
     /// a human-run team in the system it has set.</param>
-    public static (Player? star, bool worthDoubling) TheirStar(Team opp, DateOnly? on, Team? us = null, bool college = false)
+    /// <param name="cfg">H453 review: the engine config the game plays with, so the bench keys on the man that config makes the go-to man (null = the default).</param>
+    public static (Player? star, bool worthDoubling) TheirStar(Team opp, DateOnly? on, Team? us = null, bool college = false, EngineConfig? cfg = null)
     {
         var rot = RotationTonight(opp, on, college);
         if (rot.Count == 0) return (null, false);
         var tac = opp.Tactic;
         OffensiveSystem system = us != null && (tac.Auto || tac.AssistantPlans) ? PlanFor(opp, us, on, college).system : tac.System;
         // Highest weight first; a tie goes to the better player.
-        var star = rot.OrderByDescending(p => GameSimulator.GoToWeight(p, tac, system)).ThenByDescending(p => p.CurrentAbility).First();
+        var star = rot.OrderByDescending(p => GameSimulator.GoToWeight(p, tac, system, cfg)).ThenByDescending(p => p.CurrentAbility).First();
         if (rot.Count < 2) return (star, false);
         int nextBest = rot.Where(p => p != star).Max(p => p.CurrentAbility);
         return (star, star.CurrentAbility >= 150 && star.CurrentAbility - nextBest >= 22);
@@ -151,11 +152,11 @@ public static class CoachAi
     /// <summary>Run 350: the whole plan a bench writes for a game: <see cref="PlanFor"/>'s system and scheme, the man it puts
     /// on their go-to scorer and whether it doubles him. For the human's team it is his assistant's call, misses and all
     /// (the page, the banner, the scouting report and the game all read this one function).</summary>
-    public static (OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double) HisCall(Team team, Team opp, DateOnly? on, bool college = false)
+    public static (OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double) HisCall(Team team, Team opp, DateOnly? on, bool college = false, EngineConfig? cfg = null)
     {
         var (sys, sch) = PlanFor(team, opp, on, college);
         var rot = RotationTonight(team, on, college);
-        var (star, dbl) = TheirStar(opp, on, team, college);
+        var (star, dbl) = TheirStar(opp, on, team, college, cfg);
         if (star == null || rot.Count == 0) return (sys, sch, null, false);
         var miss = Misses(team, opp, on);
         var stoppers = StopperOrder(rot);
@@ -255,7 +256,7 @@ public static class CoachAi
 
     /// <summary>Set up an AI team's tactics for a game against <paramref name="opp"/>. Leaves human-run teams alone.</summary>
     /// <param name="college">Run 194: college rules (the zones and the press are open to the bench).</param>
-    public static void Prepare(Team team, Team opp, DateOnly? on, bool college = false)
+    public static void Prepare(Team team, Team opp, DateOnly? on, bool college = false, EngineConfig? cfg = null)
     {
         var t = team.Tactic;
         if (!t.Auto && !t.AssistantPlans) return;
@@ -266,7 +267,7 @@ public static class CoachAi
         if (t.Auto) t.FullCourtPress = Presses(rot, college);
         if (t.Auto) t.Roles.Clear();
         t.Matchups = null;   // run 349 review: his matchups are by position, with his stopper on their star (the page shows them so)
-        (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college);   // run 350: the same call the page shows
+        (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);   // run 350: the same call the page shows
     }
 
     /// <summary>Put what both teams ran at tip-off on film. Call after both <see cref="Prepare"/> calls.</summary>

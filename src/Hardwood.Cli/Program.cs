@@ -312,7 +312,7 @@ public static class Program
                         return string.Join(",", p.Name.Replace(",", ""), kv.Value.team.Abbreviation, tac.RoleOf(p), kv.Value.g, (kv.Value.min / kv.Value.g).ToString("F1", inv),
                             (kv.Value.fga / kv.Value.min * 36).ToString("F2", inv), r.Rates["FGA"].ToString("F2", inv), r.Rates["FTA"].ToString("F2", inv), r.Rates["Min"].ToString("F0", inv), r.Minutes.ToString("F1", inv),
                             p.CurrentAbility, a[Attr.ShotCreation], a[Attr.ThreePoint], a[Attr.CloseShot], a[Attr.BallHandling], a[Attr.PostMoves], a[Attr.MidRange], a[Attr.Layup], p.Tendencies.PassFirst,
-                            GameSimulator.GoToWeight(p, tac).ToString("F2", inv));
+                            GameSimulator.GoToWeight(p, tac, null, cfg).ToString("F2", inv));
                     })));
             Console.WriteLine(Hardwood.Core.Audit.FirstOptionCheck.Report(tot.Select(kv => (kv.Key, kv.Value.g, kv.Value.fga, kv.Value.min, kv.Value.team)).ToList(), real, seed));
             return 0;
