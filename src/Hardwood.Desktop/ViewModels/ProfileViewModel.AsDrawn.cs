@@ -96,7 +96,7 @@ public sealed partial class ProfileViewModel
         new(20, Color.Parse("#3D4350")), new(15, Color.Parse("#565E6D")), new(15, Color.Parse("#6B7383")), new(15, Color.Parse("#8C7A4A")), new(15, Color.Parse("#B08A3A")), new(20, Color.Parse("#C9A24A")),
     };
 
-    partial void OnViewChanged(int value) => BuildTabs();
+    partial void OnViewChanged(int value) { BuildTabs(); BuildLegacy(); }
     private void BuildTabs() => Tabs = new[] { "You as a coach", Session.InCollege && !Session.Coach.SeasonLog.Any(x => !x.College) ? "College career" : "Your seasons", "Rival coaches", "Legacy" }
         .Select((t, i) => new ViewTab(t, View == i, new RelayCommand(() => View = i))).ToList();
 

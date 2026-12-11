@@ -54,9 +54,10 @@ public sealed partial class GameSession
         var league = League.HallOfFame.Select(h => h.PlayerId).ToHashSet();
 
         var list = new List<FormerPlayer>();
+        var yours = Employed ? HumanTeam.Roster.Select(p => p.Id).ToHashSet() : new HashSet<int>(); // your roster today: not a former player
         foreach (var p in pool)
         {
-            if (PlayedForYou(p) is not { } pf) continue;
+            if (yours.Contains(p.Id) || PlayedForYou(p) is not { } pf) continue;
             Team? club = null; int level; string now;
             if (clubOf.TryGetValue(p.Id, out var c))
             {
@@ -70,9 +71,10 @@ public sealed partial class GameSession
             }
             else if (retired.Contains(p.Id)) { level = 4; now = "Retired"; }
             else if (free.Contains(p.Id)) { level = 3; now = "Free agent"; }
-            else if (Offseason?.Prospects.Contains(p) == true) { level = 3; now = "In the draft"; }
-            else { level = 3; now = "Free agent"; }
-            string drafted = p.Draft is { } d ? $"Pick {d.Pick}, {d.Year}" : level == 2 ? "" : "Undrafted";
+            else if (Offseason?.Prospects.Contains(p) == true) { level = 3; now = "In this draft"; }
+            else { level = 3; now = "Not on a roster"; }
+            // "Undrafted" only once a draft he was in is over: not for a man still in college or in this summer's draft.
+            string drafted = p.Draft is { } d ? $"Pick {d.Pick}, {d.Year}" : level == 2 || now == "In this draft" ? "" : "Undrafted";
             string hall = league.Contains(p.Id) ? "League Hall of Fame"
                 : cw.LegacyOf(pf.ProgramId).Hall.Any(h => !h.IsCoach && h.PlayerId == p.Id) ? $"{pf.Program} Hall of Fame" : "";
             list.Add(new FormerPlayer(p, pf, club, level, now, drafted, level == 4 ? SecondCareerLine(p) : null, hall));

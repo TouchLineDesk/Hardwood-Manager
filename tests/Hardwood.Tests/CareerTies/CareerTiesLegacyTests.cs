@@ -122,6 +122,7 @@ public class CareerTiesLegacyTests
             Assert.Equal("3", page.LegacyFacts[0].Value);
             Assert.Equal("1", page.LegacyFacts[1].Value);
             Assert.Equal("NOT YET", page.HallCaseRows.Single().Status);
+            page.View = 0; Assert.True(page.IsCoach); page.View = 3; Assert.Equal(3, page.FormerRows.Count); // rebuilt when reopened
             Assert.StartsWith("Long road: 2/10 seasons · .677/.600 · 1/5 bids", page.HallCaseRows[0].Route1);
             Assert.Equal("", page.FormerEmpty);
             Assert.True(w.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "FormerPlayersPanel").IsEffectivelyVisible);
