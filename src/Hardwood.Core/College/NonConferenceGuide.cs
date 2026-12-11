@@ -104,16 +104,17 @@ public sealed partial class CollegeWorld
                 $"At home they're usually {powerQuadHome} games, away {powerQuadAway}: the games the bubble's résumé line counts. The AD allows one win for them in a season you're on home-and-homes (when two or more are booked), and your strength of schedule rises. The return games are booked the season after whatever you pick then, and the AD only allows for them if you stay on home-and-homes."),
         };
 
-        var holiday = new ScheduleOptionGuide("Holiday tournament (Thanksgiving week)",
-            $"An eight-team bracket on a neutral floor: one to three games (lose and you're out). The three biggest ({string.Join(", ", Invitationals.Take(MajorHolidays))}) invite only programs of prestige {PrestigeLetter(MajorHolidayPrestige)} or better; the others take anyone. \"Take an invitation\" keeps whatever the organisers offer; \"No holiday tournament\" turns it down.",
-            "No home edge for either side. A bigger bracket means better opponents, so bigger NET moves either way (a neutral win over a top-50 team is Quad 1). The AD's target doesn't change for it.");
+        // Run 393 (I2): the holiday events are bid for on the Invitationals page (the old drop-down and showcase box are gone).
+        var holiday = new ScheduleOptionGuide("Holiday events (the Invitationals page)",
+            $"Bid for one bracket event (a field of 4 or 8 on a neutral floor; lose and you're out) and one showcase game, from {BidsOpen(Season.Year + 1):MMM d} to {BidsClose(Season.Year + 1):MMM d}. Each event has its own entry rules; the fields are set {FieldsSetOn(Season.Year + 1):MMM d}, and open places go to the conference office's draw.",
+            $"No home edge for either side. A bigger event means better opponents, so bigger NET moves either way (a neutral win over a top-50 team is Quad 1). The AD allows one win for a season in a big event (an entry bar of prestige {BigEventPrestige:0} or more, or invite only). The appearance fee goes into the program fund.");
 
-        var showcaseGuide = new ScheduleOptionGuide("The December showcase",
-            "An extra game on December 19-21, on a neutral floor, against one of the best-rated programs in the country from another conference (the top programs play in these anyway; asking puts you in one). It's asked for now and drawn with next season's schedule.",
-            $"You'd win about {Pct(pShow)} of the time. A win moves you about {Signed(showWin)} NET {Places(showWin)}, and it is a Quad 1 win the committee looks for; a loss about {Signed(showLoss)} NET {Places(showLoss)}. " +
-            "It's one more game, so it can only add wins to the AD's count (the target doesn't change), but a loss counts against the winning record an at-large bid needs.");
+        var showcaseGuide = new ScheduleOptionGuide("A showcase game",
+            "One extra game on a neutral floor, on one of the showcase nights (opening night to mid-December), against another program in the same card. Bid for it on the Invitationals page.",
+            $"Against one of the best-rated programs you'd win about {Pct(pShow)} of the time. A win moves you about {Signed(showWin)} NET {Places(showWin)}; a loss about {Signed(showLoss)} NET {Places(showLoss)}. " +
+            "It's one more game, so it can only add wins to the AD's count, but a loss counts against the winning record an at-large bid needs.");
 
-        string unchanged = "Money moves only through your record: the program's money comes from the boosters, whose mood (and so their summer gift) follows your winning percentage, March runs and rivalry wins, not home dates or guarantee cheques. " +
+        string unchanged = "Money moves mostly through your record: the program's money comes from the boosters, whose mood (and so their summer gift) follows your winning percentage, March runs and rivalry wins, not home dates or guarantee cheques; an invitational's appearance fee is the one cheque. " +
                            "Recruits don't read your schedule either, only your rating, which the results move (12 rating points are worth one point of a recruit's \"winning\" appeal). Extra games don't tire your players, though every game carries the usual injury risk.";
 
         // The pick. The NET moves on results against what was expected, so no slate lifts it by itself on average; what a
@@ -135,12 +136,9 @@ public sealed partial class CollegeWorld
         // The showcase: one more game, so it can only add to the wins the AD counts; it's worth it when a win is a real chance
         // or when NET places matter (a seed or the bubble). Otherwise it is mostly one more loss against a winning record.
         bool show = contender || pShow >= 0.25;
-        string holidayPick = prestige >= MajorHolidayPrestige
-            ? $"ask for the {Invitationals[0]} (the biggest bracket you can enter)"
-            : "take an invitation if one comes (the three biggest brackets need prestige " + PrestigeLetter(MajorHolidayPrestige) + ")";
         string pickName = pick switch { ScheduleMix.BuyGames => mixes[1].Title, ScheduleMix.Tough => mixes[2].Title, _ => mixes[0].Title };
-        string rec = $"Recommended for {Program(id)!.FullName}: {pickName}; {holidayPick}; " +
-                     (show ? $"ask for the showcase ({Signed(showWin)} NET {Places(showWin)} for a win, {Signed(showLoss)} for a loss)." : $"skip the showcase (you'd win about {Pct(pShow)}: mostly one more loss against a winning record).");
+        string rec = $"Recommended for {Program(id)!.FullName}: {pickName}; " +
+                     (show ? $"bid for a showcase on the Invitationals page ({Signed(showWin)} NET {Places(showWin)} for a win, {Signed(showLoss)} for a loss)." : $"skip the showcases (you'd win about {Pct(pShow)}: mostly one more loss against a winning record).");
 
         string standing = $"Where you stand today: {Ordinal(net)} of {of} in the NET (the committee's rating), prestige {PrestigeLetter(prestige)}. " +
                           "The committee takes at-large teams by the NET, and only with a winning record. The NET is a rating every result moves against what was expected: beating a strong team moves it most, losing to a weak one costs most, so a hard schedule doesn't lift it by itself; winning those games does. " +

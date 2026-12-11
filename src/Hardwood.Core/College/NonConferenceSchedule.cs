@@ -24,9 +24,9 @@ public sealed record HomeAndHome(int OpponentId, int FirstYear, bool HomeFirst);
 public sealed class NonConferencePlan
 {
     public ScheduleMix Mix { get; set; } = ScheduleMix.Balanced;
-    /// <summary>The holiday tournament: null takes an invitation if one comes (as before), "" plays none, else the event's name.</summary>
+    /// <summary>Run 192's holiday choice. Not read since run 393 (I2: the Invitationals page's bids decide); kept for old saves.</summary>
     public string? Holiday { get; set; }
-    /// <summary>Ask for a December showcase game against a top-30 program (neutral floor).</summary>
+    /// <summary>Run 192's showcase request. Read only for a season begun before v0.380.0 (the old December showcases).</summary>
     public bool Showcase { get; set; }
     /// <summary>Series signed and not yet finished.</summary>
     public List<HomeAndHome> Series { get; set; } = new();
@@ -47,6 +47,11 @@ public sealed class NonConferencePlan
     /// <summary>Review (run 392): prestige as the organisers read it for <see cref="SnapSeason"/>'s bidding (see CollegeWorld.InvPrestige).</summary>
     public int SnapSeason { get; set; }
     public Dictionary<int, double> SnapPrestige { get; set; } = new();
+    /// <summary>Run 393 (I2): the big event the program plays in <see cref="BigEventYear"/> ("" none): the AD allows a win for it.</summary>
+    public string BigEvent { get; set; } = "";
+    public int BigEventYear { get; set; }
+    /// <summary>Run 393: the invitationals whose appearance fee has been paid ("season:key"), so a reload can't pay twice.</summary>
+    public List<string> Paid { get; set; } = new();
 }
 
 public sealed partial class CollegeWorld
@@ -57,23 +62,11 @@ public sealed partial class CollegeWorld
     /// <summary>Run 192: new home-and-home series a <see cref="ScheduleMix.Tough"/> plan signs a season, and the prestige a partner needs.</summary>
     public const int NewSeriesCount = 3;
     public const double PowerPrestige = 62;
-    /// <summary>Run 192: the three biggest holiday events invite only programs of this prestige (B) or more.</summary>
-    public const double MajorHolidayPrestige = 62;
-    public const int MajorHolidays = 3;
     /// <summary>Run 192: non-conference dates always left to the draw, so the plan never fills a whole slate.</summary>
     public const int DrawLeft = 2;
 
-    /// <summary>The November holiday tournaments (Thanksgiving week), biggest first.</summary>
-    public static IReadOnlyList<string> HolidayEvents => Invitationals;
-    public static bool IsMajorHoliday(string name) => Array.IndexOf(Invitationals, name) is >= 0 and < MajorHolidays;
-
     /// <summary>Run 192: the coached program's plan (null: none chosen, the draw as before).</summary>
     public NonConferencePlan? PlanOf(int id) => Program(id)?.Money.Program.Schedule;
-
-    /// <summary>Run 192: why the program can't enter a holiday event (null: it can).</summary>
-    public string? HolidayBlocked(int id, string name) =>
-        IsMajorHoliday(name) && Prestige.GetValueOrDefault(id, 50) < MajorHolidayPrestige
-            ? $"The {name} invites programs of prestige {PrestigeLetter(MajorHolidayPrestige)} or better." : null;
 
     /// <summary>A stable mix of three numbers (no RNG: the plan's choices never move the world's stream).</summary>
     private static int Stir(int a, int b, int c)
@@ -84,30 +77,6 @@ public sealed partial class CollegeWorld
             h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
             return (int)(h & 0x7fffffff);
         }
-    }
-
-    /// <summary>Run 192: the holiday choice changes who is invited, before the non-conference count is set. No random draws.</summary>
-    private void ApplyHoliday(List<int> invited, int year)
-    {
-        if (ManagedProgramId is not { } me || PlanOf(me) is not { Holiday: { } choice } plan) return;
-        int at = invited.IndexOf(me);
-        if (choice.Length == 0)
-        {
-            plan.HolidayResult = "No holiday tournament";
-            if (at < 0) return;
-            var sub = Programs.Select(t => t.Id).Where(i => !invited.Contains(i) && i != me)
-                .OrderByDescending(i => Prestige[i]).ThenBy(i => i).First();
-            invited[at] = sub;
-            return;
-        }
-        int e = Array.IndexOf(Invitationals, choice);
-        if (e < 0 || HolidayBlocked(me, choice) != null) { plan.HolidayResult = at >= 0 ? $"Invited: {Invitationals[at / 8]}" : ""; return; }
-        if (at / 8 == e && at >= 0) { plan.HolidayResult = choice; return; }
-        // The bracket's smallest name gives up its place (or swaps brackets with us, if we were invited elsewhere).
-        int slot = Enumerable.Range(e * 8, 8).OrderBy(k => Prestige[invited[k]]).ThenBy(k => invited[k]).First();
-        if (at >= 0) (invited[at], invited[slot]) = (invited[slot], invited[at]);
-        else invited[slot] = me;
-        plan.HolidayResult = choice;
     }
 
     /// <summary>
@@ -148,7 +117,7 @@ public sealed partial class CollegeWorld
             }
         }
         plan.SeriesGamesBooked = games.Count - plan.BuyGamesBooked;
-        plan.DrawnYear = year; plan.DrawnMix = plan.Mix; plan.DrawnShowcase = plan.Showcase;
+        plan.DrawnYear = year; plan.DrawnMix = plan.Mix; plan.DrawnShowcase = false;
         return games;
     }
 
@@ -157,7 +126,7 @@ public sealed partial class CollegeWorld
     private void BookPlanned(int year, int ncRounds, Dictionary<int, int> owed, List<HashSet<int>> booked, List<(int Round, int Home, int Away)> fixedGames)
     {
         if (ManagedProgramId is not { } me || Program(me) == null || PlanOf(me) is not { } plan) return;
-        plan.DrawnYear = year; plan.DrawnMix = plan.Mix; plan.DrawnShowcase = plan.Showcase;
+        plan.DrawnYear = year; plan.DrawnMix = plan.Mix; plan.DrawnShowcase = false; // run 393: the old December showcase request is gone
         var left = owed.ToDictionary(kv => kv.Key, kv => kv.Value - fixedGames.Count(x => x.Home == kv.Key || x.Away == kv.Key));
         var games = PlannedGames(me, year, left);
         for (int n = 0; n < games.Count; n++)
@@ -178,18 +147,36 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>Run 192: the AD's target moves with the plan drawn this season: one more win for a slate of buy games, one fewer
-    /// for a season of power series.</summary>
-    public int ScheduleTargetShift(int id, int year) => PlanOf(id) is { } p && p.DrawnYear == year
-        ? p.DrawnMix switch { ScheduleMix.BuyGames when p.BuyGamesBooked >= 3 => 1, ScheduleMix.Tough when p.SeriesGamesBooked >= 2 => -1, _ => 0 }
-        : 0;
+    /// for a season of power series. Run 393 (I2): one fewer for a big invitational (<see cref="BigEventPrestige"/>); the two
+    /// together move it by one at most.</summary>
+    public int ScheduleTargetShift(int id, int year)
+    {
+        if (PlanOf(id) is not { } p) return 0;
+        int mix = p.DrawnYear == year ? MixShift(p) : 0;
+        int ev = p.BigEventYear == year && p.BigEvent.Length > 0 ? -1 : 0;
+        return Math.Clamp(mix + ev, -1, 1);
+    }
+
+    private static int MixShift(NonConferencePlan p) =>
+        p.DrawnMix switch { ScheduleMix.BuyGames when p.BuyGamesBooked >= 3 => 1, ScheduleMix.Tough when p.SeriesGamesBooked >= 2 => -1, _ => 0 };
 
     /// <summary>Run 192: the AD's line on this season's schedule (null: nothing to say).</summary>
-    public string? ScheduleTargetNote(int id, int year) => ScheduleTargetShift(id, year) switch
+    public string? ScheduleTargetNote(int id, int year)
     {
-        1 => $"The schedule has {PlanOf(id)!.BuyGamesBooked} buy games at home, so the AD expects one more win.",
-        -1 => $"The schedule has {PlanOf(id)!.SeriesGamesBooked} games against power programs, so the AD allows one win for it.",
-        _ => null,
-    };
+        if (PlanOf(id) is not { } p) return null;
+        int mix = p.DrawnYear == year ? MixShift(p) : 0;
+        bool big = p.BigEventYear == year && p.BigEvent.Length > 0;
+        string ev = big ? $"the {p.BigEvent} is a big field" : "";
+        return (mix, big) switch
+        {
+            (1, false) => $"The schedule has {p.BuyGamesBooked} buy games at home, so the AD expects one more win.",
+            (-1, false) => $"The schedule has {p.SeriesGamesBooked} games against power programs, so the AD allows one win for it.",
+            (0, true) => $"The {p.BigEvent} is a big field, so the AD allows one win for it.",
+            (-1, true) => $"The schedule has {p.SeriesGamesBooked} games against power programs and {ev}, so the AD allows one win for them.",
+            (1, true) => $"The schedule has {p.BuyGamesBooked} buy games at home, but {ev}: the AD's target stays as it was.",
+            _ => null,
+        };
+    }
 
     /// <summary>
     /// Run 192: strength of schedule, the average rating of every regular-season opponent on the schedule (played or to come),

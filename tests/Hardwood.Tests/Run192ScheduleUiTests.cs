@@ -45,29 +45,14 @@ public class Run192ScheduleUiTests
             Assert.True(page.HasPlan);
             Assert.Equal("Your non-conference schedule for 2027-28", page.PlanTitle);
             Assert.Equal(BoardViewModel.MixDraw, page.PlanMix);
-            Assert.Equal(BoardViewModel.HolidayAny, page.PlanHoliday);
+            Assert.Matches("invitationals this season|This season: ", page.PlanEvents); // run 393: a line and a link to the Invitationals page
             Assert.Contains("Strength of schedule", page.PlanNow);
             _out.WriteLine(page.PlanNow);
             Assert.Null(s.HumanTeam.Money.Program.Schedule); // nothing chosen yet: the draw as before
 
             page.PlanMix = BoardViewModel.MixTough;
-            page.PlanShowcase = true;
-            var open = page.PlanHolidays.First(h => CollegeWorld.HolidayEvents.Contains(h) && !CollegeWorld.IsMajorHoliday(h));
-            page.PlanHoliday = open;
-            var plan = s.HumanTeam.Money.Program.Schedule!;
-            Assert.Equal(ScheduleMix.Tough, plan.Mix);
-            Assert.True(plan.Showcase);
-            Assert.Equal(open, plan.Holiday);
+            Assert.Equal(ScheduleMix.Tough, s.HumanTeam.Money.Program.Schedule!.Mix);
             Assert.Contains("allows one win", page.PlanEffect);
-            // George Mason (prestige under B) can't enter the biggest events: the page says why and keeps the open event.
-            var cw = s.World.College!;
-            Assert.True(cw.Prestige[s.HumanTeam.Id] < CollegeWorld.MajorHolidayPrestige);
-            page.PlanHoliday = page.PlanHolidays.First(h => h.StartsWith(CollegeWorld.HolidayEvents[0]));
-            Assert.Contains("invites programs of prestige", page.PlanHolidayNote);
-            Assert.Equal(open, plan.Holiday);
-            Assert.Equal(open, page.PlanHoliday);
-            _out.WriteLine(page.PlanHolidayNote);
-
             Settle(window);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Board planner | {p}");
             Snap(window, "run192-board-plan-1480");
@@ -80,8 +65,6 @@ public class Run192ScheduleUiTests
             vm.Navigate("Home"); vm.Navigate("Board");
             page = (BoardViewModel)vm.CurrentPage!;
             Assert.Equal(BoardViewModel.MixTough, page.PlanMix);
-            Assert.True(page.PlanShowcase);
-            Assert.Equal(open, page.PlanHoliday);
         }
         finally
         {

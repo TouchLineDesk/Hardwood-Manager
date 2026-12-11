@@ -51,15 +51,16 @@ public class Run277NonConferenceGuideTests
         Assert.Matches(@"[+]\d+ NET place", g.Mixes[2].Changes);
         Assert.Contains("one more win", g.Mixes[1].Changes);     // the AD's +1 (ScheduleTargetShift)
         Assert.Contains("allows one win", g.Mixes[2].Changes);   // the AD's -1
-        Assert.Contains("December 19-21", g.Showcase.What);
+        Assert.Contains("Invitationals page", g.Showcase.What); // run 393: bid for on the Invitationals page
+        Assert.Contains("allows one win for a season in a big event", g.Holiday.Changes);
         Assert.Contains("neutral floor", g.Showcase.What);
-        Assert.Contains("target doesn't change", g.Showcase.Changes);
+        Assert.Contains("only add wins to the AD's count", g.Showcase.Changes);
         Assert.Contains("no money changes hands", g.Mixes[1].What);
         Assert.Contains("boosters", g.Unchanged);
         Assert.Contains("don't tire", g.Unchanged);
         Assert.StartsWith("Recommended for George Mason", g.Recommendation);
         // Review fixes: the bracket can be one game; the series' return games bind next year's plan; money follows the record.
-        Assert.Contains("one to three games", g.Holiday.What);
+        Assert.Contains("a field of 4 or 8", g.Holiday.What); // run 393: the Invitationals page's brackets
         Assert.Contains("whatever you pick then", g.Mixes[2].Changes);
         Assert.Contains("winning percentage", g.Unchanged);
         Assert.Contains("injury", g.Unchanged);
@@ -148,7 +149,7 @@ public class Run277NonConferencePageTests
             Assert.StartsWith("Recommended for Clemson", board.PlanRecommendation);
             Assert.Equal(5, board.PlanGuideRows.Count);
             Assert.False(board.PlanGuideOpen);
-            Assert.Contains("NET place", board.PlanShowcaseNote);
+            Assert.Contains(board.PlanGuideRows, r => r.Changes.Contains("NET place") && r.Title.Contains("showcase")); // run 393: the showcase is bid for on the Invitationals page
             Assert.Matches(@"about \d+%", board.PlanEffect);
             Assert.Contains("in the NET", board.PlanWhy);
 
@@ -168,7 +169,6 @@ public class Run277NonConferencePageTests
             var plan = s.HumanTeam.Money.Program.Schedule!;
             var g = s.World.College!.ScheduleGuide(id)!;
             Assert.Equal(g.RecommendedMix, plan.Mix);
-            Assert.Equal(g.RecommendShowcase, plan.Showcase);
             Assert.Equal(g.Mixes[(int)g.RecommendedMix].Changes, board.PlanEffect);
 
             Assert.Empty(sink.Errors);

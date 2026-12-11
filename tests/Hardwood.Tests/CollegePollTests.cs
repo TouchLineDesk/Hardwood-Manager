@@ -35,7 +35,8 @@ public class CollegePollTests
 
             for (int i = 0; i < 24; i++) s.AdvanceDay();
             // K35 (run 193): on to the first Monday release after the preseason poll.
-            for (int i = 0; i < 40 && cw.Season.PollDay?.DayOfWeek != DayOfWeek.Monday; i++) s.AdvanceDay();
+            // Run 393: opening night can fall on a Monday (Nov 2, 2026), so wait for a Monday release with a week before it.
+            for (int i = 0; i < 40 && (cw.Season.PollDay?.DayOfWeek != DayOfWeek.Monday || cw.Season.PollBefore.Count == 0); i++) s.AdvanceDay();
             var monday = cw.Season.PollDay;
             for (int i = 0; i < 5 && !cw.Season.Games.Any(g => g.Played && g.Date >= monday); i++) s.AdvanceDay();
             Assert.Equal(monday, cw.Season.PollDay);

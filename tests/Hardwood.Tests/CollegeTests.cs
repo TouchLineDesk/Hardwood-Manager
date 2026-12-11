@@ -59,7 +59,8 @@ public class CollegeTests
         Assert.NotNull(s.ChampionId);
         Assert.Equal(c.Active.Count(), s.ConferenceChampions.Count);
         Assert.All(s.ConferenceChampions.Values, id => Assert.Contains(id, s.Seeds.Keys)); // automatic bids
-        Assert.Equal(8, s.Games.Where(g => g.Stage == "Invitational").Select(g => g.Event).Distinct().Count());
+        Assert.Equal(5, s.Games.Where(g => g.Stage == "Invitational").Select(g => g.Event).Distinct().Count()); // run 393: the five bracket events
+        Assert.Equal(5, s.Games.Where(g => g.Stage == "Showcase").Select(g => g.Event).Distinct().Count());     // and the five showcase nights
         var records = c.Programs.Select(t => c.Record(t.Id)).Select(r => r.wins + r.losses).ToList();
         // Run 193: the NIT adds up to five games for 32 programs (about 0.3 a program on average).
         Assert.InRange(records.Average(), 24, 33);

@@ -60,6 +60,9 @@ public sealed class InvitationalBid
     public string Reason { get; set; } = "";
     /// <summary>The coach's reputation when the bid went out (the cause event's rule reads it).</summary>
     public int CoachReputation { get; set; }
+
+    /// <summary>Run 393: a copy (the season's fields answer the bids on a copy first).</summary>
+    public InvitationalBid Copy() => (InvitationalBid)MemberwiseClone();
 }
 
 /// <summary>Run 392: one program's line in an event's Field &amp; bids table.</summary>
@@ -271,6 +274,7 @@ public sealed partial class CollegeWorld
                 int roll = Stir(season, id, kind == InvitationalKind.Bracket ? 3911 : 3912) % 100;
                 if (roll >= (kind == InvitationalKind.Bracket ? 34 : 22)) continue;
                 if (HostsKind(id, kind)) continue; // a host plays its own event
+                if (kind == InvitationalKind.Showcase && crown.Contains(id)) continue; // run 393: the invited four play the Crown Jewel
                 var best = Catalog.Where(e => e.Kind == kind && !e.InviteOnly && EntryBlock(e, id) == null)
                     .OrderByDescending(e => Appeal(e, id) + Stir(season, id, StableKey(e.Key) % 1000) % 25).FirstOrDefault();
                 if (best == null) continue;
@@ -352,13 +356,23 @@ public sealed partial class CollegeWorld
         // Aug 15: the waitlist first, then the conference office's draw.
         foreach (var w in waitlist.OrderByDescending(w => w.Score).ToList())
         {
-            if (taken >= e.Size) break;
             int k = rows.FindIndex(r => r.ProgramId == w.Id);
+            // Run 393: a waitlisted bid the field didn't reach is answered too (it read "Waitlist" all season).
+            if (taken >= e.Size) { rows[k] = rows[k] with { Status = BidStatus.TurnedDown, Why = "The waitlist didn't reach them" }; continue; }
             rows[k] = rows[k] with { Status = BidStatus.Accepted, Why = "Off the waitlist on Aug 15" };
             taken++;
         }
         var day = FieldsSetOn(season);
-        foreach (var i in Draws(season)[e.Key]) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, false, 0));
+        if (PlayedOldEvents(season)) return rows; // review (run 393): an older build's season has no draw of these events
+        // Run 393 (I2): once the season is drawn, the places the draw filled are the ones played (a new career's first season
+        // was drawn before there was a coached program; a short field was made up).
+        if (Season.Year == season && Season.InvitationalFields.TryGetValue(e.Key, out var played))
+        {
+            var placed = rows.Where(r => r.Status is BidStatus.Accepted or BidStatus.Host).Select(r => r.ProgramId).ToHashSet();
+            foreach (var i in played.Where(i => !placed.Contains(i))) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, i == ManagedProgramId, 0));
+            return rows;
+        }
+        foreach (var i in Draws(season)[e.Key]) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, i == ManagedProgramId, 0));
         return rows;
     }
 
@@ -375,7 +389,8 @@ public sealed partial class CollegeWorld
             var events = Catalog.Where(e => e.Kind == kind).ToList();
             var pre = events.ToDictionary(e => e.Key, e => Field(e, season, day, withDraw: false));
             var busy = pre.Values.SelectMany(rows => rows.Select(r => r.ProgramId)).ToHashSet();
-            if (ManagedProgramId is { } me) busy.Add(me);
+            // Run 393: the coached program is drawn like any other when it didn't bid for an event of this kind (one that bid is in
+            // the bidders' rows above, so it isn't drawn).
             foreach (var e in events)
             {
                 if (e.InviteOnly) continue;
@@ -452,12 +467,15 @@ public sealed partial class CollegeWorld
         if (EventOf(key) is not { } e) return "No such event.";
         if (!BiddingOpen(today)) return $"Bids are open from {BidsOpen(today.Year):MMM d} to {BidsClose(today.Year):MMM d}.";
         int season = InvitationalSeason(today);
+        // Review (run 393): once the season is drawn (a national coach's summer walks on into June), the fields are played.
+        if (Season.Year >= season) return $"The {season}-{(season + 1) % 100:00} fields are already drawn into the schedule.";
         SnapshotPrestige(season);
         var plan = PlanOf(me.Id)!;
         var mine = MyBids(me.Id, season);
         if (HostOf(e) == me.Id) return "You're the host: you're in.";
         if (Catalog.FirstOrDefault(o => o.Kind == e.Kind && HostOf(o) == me.Id) is { } hosted) return $"You host the {hosted.Name}: that's your {(e.IsBracket ? "bracket event" : "showcase")}.";
         if (mine.Any(b => b.Event == key)) return "You've already bid for this one this season.";
+        if (!e.IsBracket && InvitedFour().Contains(me.Id)) return "You're in the Crown Jewel Classic: that's your showcase."; // run 393
         var same = mine.Where(b => EventOf(b.Event)!.Kind == e.Kind && b.Status is BidStatus.Pending or BidStatus.Accepted or BidStatus.Waitlist or BidStatus.Queued).ToList();
         // Review (run 392): the live bracket bid is whichever is pending or waitlisted (a backup that went out is one).
         var main = e.IsBracket ? same.FirstOrDefault(b => b.Status is BidStatus.Pending or BidStatus.Waitlist) : null;
@@ -496,6 +514,7 @@ public sealed partial class CollegeWorld
     {
         var b = MyBids(me.Id, InvitationalSeason(today)).FirstOrDefault(x => x.Event == key);
         if (b == null) return "No bid to withdraw.";
+        if (Season.Year >= b.Season) return "The fields are already drawn into the schedule."; // review (run 393)
         if (b.Status is not (BidStatus.Pending or BidStatus.Queued or BidStatus.Waitlist)) return "An accepted bid stands: the AD won't pull out.";
         bool live = b.Status is BidStatus.Pending or BidStatus.Waitlist;
         b.Status = BidStatus.Withdrawn; b.Reason = "Withdrawn";

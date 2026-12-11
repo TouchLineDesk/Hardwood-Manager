@@ -47,7 +47,8 @@ public class Run187LaunchPrepTests
             s.Delegated.Recruiting = true;
 
             // Opening night: no form yet, so the wall carries strength, injuries and each side's style.
-            while (!s.HumanPlaysToday) s.AdvanceDay();
+            // Run 393: the season can open with an invitational night (a national card), so wait for a campus game.
+            while (!s.HumanPlaysToday || s.World.College!.Season.Games.Any(g => g.Date == s.Today && (g.HomeId == s.HumanTeam.Id || g.AwayId == s.HumanTeam.Id) && g.Stage is "Invitational" or "Showcase")) s.AdvanceDay();
             vm.AfterTick();
             var (game, played) = s.BeginLiveDay();
             var studio = new StudioShowViewModel(vm, game, played);
@@ -57,7 +58,7 @@ public class Run187LaunchPrepTests
             Assert.Equal("TONIGHT", open.Kicker);   // run 359: the program's own channel
             Assert.True(open.Rows.Count >= HalftimeDesk.MinRows, $"the opening screen has {open.Rows.Count} rows");
             Assert.True(open.Rows.Count <= HalftimeDesk.MaxRows);
-            Assert.Contains(open.Rows, r => r.Label == "Record" && r.Away == "0-0" && r.Home == "0-0");
+            Assert.Contains(open.Rows, r => r.Label == "Record" && System.Text.RegularExpressions.Regex.IsMatch(r.Away + " " + r.Home, @"^\d+-\d+ \d+-\d+$")); // run 393: the first campus game can follow an invitational night
             Assert.Contains(open.Rows, r => r.Label == "Win chance");
             Assert.Equal(open.Rows.Count, open.Rows.Select(r => r.Label).Distinct().Count());
             // The review of PR #256: an AI side shows the plan it will run tonight, not its last game's (or the default).

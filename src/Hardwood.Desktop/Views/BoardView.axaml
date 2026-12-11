@@ -323,15 +323,13 @@
             <TextBlock Text="Non-conference games" Classes="muted" FontSize="11.5"/>
             <ComboBox x:Name="PlanMixBox" ItemsSource="{Binding PlanMixes}" SelectedItem="{Binding PlanMix}" HorizontalAlignment="Stretch" ToolTip.Tip="How your open dates are filled"/>
             <TextBlock Text="{Binding PlanEffect}" TextWrapping="Wrap" FontSize="12.5"/>
-            <TextBlock Text="Holiday tournament (Thanksgiving week)" Classes="muted" FontSize="11.5"/>
-            <ComboBox x:Name="PlanHolidayBox" ItemsSource="{Binding PlanHolidays}" SelectedItem="{Binding PlanHoliday}" HorizontalAlignment="Stretch" ToolTip.Tip="An eight-team bracket on a neutral floor: one to three games (lose and you're out)"/>
-            <TextBlock Text="{Binding PlanHolidayNote}" Foreground="{DynamicResource HwAccentBrush}" TextWrapping="Wrap" FontSize="12.5"
-                       IsVisible="{Binding PlanHolidayNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <CheckBox x:Name="PlanShowcaseBox" IsChecked="{Binding PlanShowcase}" ToolTip.Tip="An extra game on December 19-21, on a neutral floor, against one of the best-rated programs from another conference">
-              <TextBlock Text="Ask for a December showcase game" TextWrapping="Wrap"/>
-            </CheckBox>
-            <TextBlock x:Name="PlanShowcaseNoteText" Text="{Binding PlanShowcaseNote}" Classes="muted" TextWrapping="Wrap" FontSize="11.5"
-                       IsVisible="{Binding PlanShowcaseNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <!-- Run 393 (I2): holiday events are bid for on the Invitationals page (the old drop-down and showcase box are gone) -->
+            <TextBlock Text="Holiday events" Classes="muted" FontSize="11.5"/>
+            <Grid ColumnDefinitions="*,Auto" x:Name="PlanEventsRow">
+              <TextBlock x:Name="PlanEventsText" Text="{Binding PlanEvents}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" x:Name="PlanEventsGo" Classes="link" Content="Invitationals ›" Command="{Binding OpenInvitationalsCommand}" Margin="8,0,0,0"
+                      VerticalAlignment="Center" ToolTip.Tip="Bid for a bracket event and a showcase game; see the fields and brackets"/>
+            </Grid>
             <TextBlock Text="{Binding PlanSeries}" TextWrapping="Wrap" FontSize="12.5" IsVisible="{Binding PlanSeries, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding PlanNow}" Classes="muted" TextWrapping="Wrap" FontSize="11.5" IsVisible="{Binding PlanNow, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>

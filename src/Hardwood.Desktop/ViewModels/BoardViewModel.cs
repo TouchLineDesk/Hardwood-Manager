@@ -510,17 +510,13 @@ public sealed partial class BoardViewModel : PageViewModel
     public const string MixDraw = "The conference office's draw";
     public const string MixBuy = "Buy games: 5 at home";
     public const string MixTough = "Home-and-homes: 3 series";
-    public const string HolidayAny = "Take an invitation if one comes";
-    public const string HolidayNone = "No holiday tournament";
     public string[] PlanMixes { get; } = { MixDraw, MixBuy, MixTough };
-    public ObservableCollection<string> PlanHolidays { get; } = new();
     [ObservableProperty] private bool _hasPlan;
     [ObservableProperty] private string _planTitle = "";
     [ObservableProperty] private string? _planMix;
-    [ObservableProperty] private string? _planHoliday;
-    [ObservableProperty] private bool _planShowcase;
+    /// <summary>Run 393 (I2): this season's holiday events in one line (the Invitationals page has the bids and brackets).</summary>
+    [ObservableProperty] private string _planEvents = "";
     [ObservableProperty] private string _planEffect = "";
-    [ObservableProperty] private string _planHolidayNote = "";
     [ObservableProperty] private string _planNow = "";
     [ObservableProperty] private string _planSeries = "";
     // Run 277 (Danny's Dec 1 note `-nonconference`): every choice explained, in this program's own numbers, with a pick.
@@ -528,7 +524,6 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private string _planRecommendation = "";
     [ObservableProperty] private string _planWhy = "";
     [ObservableProperty] private string _planUnchanged = "";
-    [ObservableProperty] private string _planShowcaseNote = "";
     [ObservableProperty] private bool _planGuideOpen;
     public ObservableCollection<PlanGuideRow> PlanGuideRows { get; } = new();
     private Hardwood.Core.College.NonConferenceGuide? _guide;
@@ -536,23 +531,19 @@ public sealed partial class BoardViewModel : PageViewModel
     partial void OnPlanGuideOpenChanged(bool value) => OnPropertyChanged(nameof(PlanGuideToggleText));
     [RelayCommand] private void TogglePlanGuide() => PlanGuideOpen = !PlanGuideOpen;
 
-    /// <summary>Run 277: sets the plan to the guide's pick (the mix and the showcase; the holiday choice is left as it is).</summary>
+    /// <summary>Run 277: sets the plan to the guide's pick (the mix; holiday events are bid for on the Invitationals page).</summary>
     [RelayCommand]
     private void UsePlanRecommendation()
     {
         if (_guide is not { } g) return;
         PlanMix = g.RecommendedMix switch { Hardwood.Core.College.ScheduleMix.BuyGames => MixBuy, Hardwood.Core.College.ScheduleMix.Tough => MixTough, _ => MixDraw };
-        PlanShowcase = g.RecommendShowcase;
     }
+
+    /// <summary>Run 393: the Invitationals page.</summary>
+    [RelayCommand] private void OpenInvitationals() => Shell.Navigate("Invitationals");
     private bool _planLoading;
 
     partial void OnPlanMixChanged(string? value) => SavePlan();
-    partial void OnPlanHolidayChanged(string? value) => SavePlan();
-    partial void OnPlanShowcaseChanged(bool value) => SavePlan();
-
-    private static string HolidayLabel(string name) =>
-        Hardwood.Core.College.CollegeWorld.IsMajorHoliday(name)
-            ? $"{name} ({Hardwood.Core.College.CollegeWorld.PrestigeLetter(Hardwood.Core.College.CollegeWorld.MajorHolidayPrestige)} or better)" : name;
 
     private void SavePlan()
     {
@@ -560,15 +551,19 @@ public sealed partial class BoardViewModel : PageViewModel
         var books = s.HumanTeam.Money.Program;
         var plan = books.Schedule ??= new Hardwood.Core.College.NonConferencePlan();
         plan.Mix = PlanMix switch { MixBuy => Hardwood.Core.College.ScheduleMix.BuyGames, MixTough => Hardwood.Core.College.ScheduleMix.Tough, _ => Hardwood.Core.College.ScheduleMix.Balanced };
-        plan.Showcase = PlanShowcase;
-        string? pick = PlanHoliday switch { null or HolidayAny => null, HolidayNone => "", var h => Hardwood.Core.College.CollegeWorld.HolidayEvents.FirstOrDefault(e => h.StartsWith(e)) };
-        if (pick is { Length: > 0 } ev && c.HolidayBlocked(s.HumanTeam.Id, ev) is { } why)
-        {
-            PlanHolidayNote = why + " The choice stays as it was.";
-            _planLoading = true; PlanHoliday = plan.Holiday == null ? HolidayAny : plan.Holiday.Length == 0 ? HolidayNone : HolidayLabel(plan.Holiday); _planLoading = false;
-        }
-        else { plan.Holiday = pick; PlanHolidayNote = ""; }
         PlanEffect = EffectText(plan.Mix);
+    }
+
+    /// <summary>Run 393 (I2): the coached program's invitationals this season, or its bids for the coming one.</summary>
+    private static string EventsLine(Hardwood.Core.Season.GameSession s, Hardwood.Core.College.CollegeWorld c, int me)
+    {
+        var playing = Hardwood.Core.College.CollegeWorld.Catalog.Where(e => c.Season.InvitationalFields.TryGetValue(e.Key, out var f) && f.Contains(me)).ToList();
+        int season = Hardwood.Core.College.CollegeWorld.InvitationalSeason(s.Today);
+        var bids = c.MyBids(me, season).Where(b => b.Status is not Hardwood.Core.College.BidStatus.TurnedDown).ToList();
+        string Bid(Hardwood.Core.College.InvitationalBid b) => $"{Hardwood.Core.College.CollegeWorld.EventOf(b.Event)!.Name} ({b.Status switch { Hardwood.Core.College.BidStatus.Accepted => "in", Hardwood.Core.College.BidStatus.Waitlist => "waitlist", Hardwood.Core.College.BidStatus.Queued => "backup", _ => "bid out" }})";
+        if (season > c.Season.Year)
+            return bids.Count > 0 ? $"{season}-{(season + 1) % 100:00}: {string.Join(", ", bids.Select(Bid))}." : $"No bids yet for {season}-{(season + 1) % 100:00}.";
+        return playing.Count > 0 ? $"This season: {string.Join(" and ", playing.Select(e => e.Name))}." : "No invitationals this season.";
     }
 
     /// <summary>Run 277: the chosen mix's own line from the guide (its numbers), else the fixed text.</summary>
@@ -602,18 +597,12 @@ public sealed partial class BoardViewModel : PageViewModel
         PlanRecommendation = _guide?.Recommendation ?? "";
         PlanWhy = _guide?.Why ?? "";
         PlanUnchanged = _guide?.Unchanged ?? "";
-        PlanShowcaseNote = _guide?.Showcase.Changes ?? "";
         _planLoading = true;
         PlanTitle = $"Your non-conference schedule for {next}-{(next + 1) % 100:00}";
-        PlanHolidays.Clear();
-        PlanHolidays.Add(HolidayAny); PlanHolidays.Add(HolidayNone);
-        foreach (var h in Hardwood.Core.College.CollegeWorld.HolidayEvents) PlanHolidays.Add(HolidayLabel(h));
         PlanMix = plan?.Mix switch { Hardwood.Core.College.ScheduleMix.BuyGames => MixBuy, Hardwood.Core.College.ScheduleMix.Tough => MixTough, _ => MixDraw };
-        PlanHoliday = plan?.Holiday switch { null => HolidayAny, "" => HolidayNone, var h => HolidayLabel(h) };
-        PlanShowcase = plan?.Showcase == true;
         _planLoading = false;
         PlanEffect = EffectText(plan?.Mix ?? Hardwood.Core.College.ScheduleMix.Balanced);
-        PlanHolidayNote = "";
+        PlanEvents = EventsLine(s, c, me);
         var st = c.ScheduleStrength(me);
         string slate = c.NonConferenceSummary(me);
         PlanNow = slate.Length == 0 ? "" : $"This season: {slate}" + (st is { } x ? $" Strength of schedule {Hardwood.Core.Presentation.GameCalls.Ordinal(x.Rank)} of {x.Of} (non-conference {Hardwood.Core.Presentation.GameCalls.Ordinal(x.NonConfRank)})." : "");

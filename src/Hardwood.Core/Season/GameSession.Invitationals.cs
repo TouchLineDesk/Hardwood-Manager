@@ -49,9 +49,44 @@ public sealed partial class GameSession
             plan.FieldsTold = season;
             foreach (var (bid, e) in c.SettleWaitlist(me, season)) Post(ReplyTitle(bid, e), ReplyBody(c, bid, e), "Board", day);
             var mine = c.MyBids(me, season).Where(b => b.Status == BidStatus.Accepted).Select(b => CollegeWorld.EventOf(b.Event)!.Name).ToList();
+            // Run 393: a kind you didn't bid for can put you in by the draw.
+            var drawn = CollegeWorld.Catalog.Where(e => c.Field(e, season, day).Any(r => r.Mine && r.Status == BidStatus.Drawn)).Select(e => e.Name).ToList();
             Post("The holiday fields are set",
-                (mine.Count > 0 ? $"You're in: {string.Join(" and ", mine)}. " : "None of your bids got you in, so the conference office's draw decides your holiday games. ")
-                + "Open places in every field went to the conference office's draw.", "Board", day);
+                (mine.Count > 0 ? $"You're in: {string.Join(" and ", mine)}. " : "")
+                + (drawn.Count > 0 ? $"The conference office's draw put you in the {string.Join(" and the ", drawn)}. " : "")
+                + (mine.Count + drawn.Count == 0 ? "You're in no invitational this season, so your holiday dates are filled with non-conference games. " : "")
+                + "Open places in every field went to the conference office's draw. The brackets and dates are on each event's page.", "Board", day);
+        }
+    }
+
+    /// <summary>
+    /// Run 393 (I2): the day the coached program plays its first game at an invitational, the event pays its appearance fee into
+    /// the program fund (none for the host, or with the fee given up in the bid); travel and any donation came out of the travel
+    /// budget. Posted once per event and season (the plan keeps what was paid, so a reload can't pay twice).
+    /// </summary>
+    private void InvitationalPayouts(CollegeWorld c)
+    {
+        if (InvitationalWorld == null || c.Program(HumanTeam.Id) is not { } prog) return;
+        int me = HumanTeam.Id;
+        var s = c.Season;
+        foreach (var e in CollegeWorld.Catalog)
+        {
+            var first = s.Games.Where(g => g.Event == e.Name && (g.HomeId == me || g.AwayId == me)).OrderBy(g => g.Date).FirstOrDefault();
+            if (first is not { Played: true }) continue;
+            prog.Money.Program.Schedule ??= new NonConferencePlan();
+            var plan = prog.Money.Program.Schedule;
+            string tag = $"{s.Year}:{e.Key}";
+            if (plan.Paid.Contains(tag)) continue;
+            plan.Paid.Add(tag);
+            var (fee, travel, donation) = c.PayoutOf(e, me, s.Year);
+            prog.Money.Program.Fund += fee;
+            string body = c.HostOf(e) == me
+                ? $"You host the {e.Name}: the gate is the athletic department's, and there's no appearance fee or travel."
+                : $"{(fee > 0 ? $"The {e.Name} paid its {CollegeWorld.Money(fee)} appearance fee into the program fund." : "No appearance fee: you gave it up in your bid.")}"
+                  + (travel > 0 ? $" The trip to {e.Where.Split(',')[0]} cost {CollegeWorld.Money(travel)} of the travel budget."
+                     : e.Travel > 0 ? " The draw placed you, so the event covered the trip." : " The event paid travel and the hotel.")
+                  + (donation > 0 ? $" {CollegeWorld.Money(donation)} went to the cause." : "");
+            Post($"{e.Name}: the payout", body, "Board", first.Date);
         }
     }
 
