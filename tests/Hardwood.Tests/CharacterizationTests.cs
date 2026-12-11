@@ -75,7 +75,7 @@ public class CharacterizationTests
         // Run 380 (D83 A): re-pinned with the box (was F6D03B0160A19F8A).
         Pin("play-by-play, seed 12345", "8E5250331C5B2272", r.PlayLog);   // run 403 (D82 B): was 114CE9AE55949283; run 402 (H453): who shoots (was E379467D0195A9BA); run 391 (H357): was CAAF13659905AF47 (rest nights)
         // The game flow (the chart's points) is part of what the live screen shows.
-        Pin("game flow, seed 12345", "FED59E884270BEF8" /* run 402 (H453): was 8820E3B99A43BCB7; run 391 (H357): was 58777DD8BE63CE3F */, r.Flow.Select(f => $"{f.Elapsed:F1} {f.Period} {f.Home}-{f.Away} {f.Scorer?.Id}").ToList());
+        Pin("game flow, seed 12345", "B159D4D7E54C39D6" /* run 403 (D82 B): was FED59E884270BEF8; run 402 (H453): was 8820E3B99A43BCB7; run 391 (H357): was 58777DD8BE63CE3F */, r.Flow.Select(f => $"{f.Elapsed:F1} {f.Period} {f.Home}-{f.Away} {f.Scorer?.Id}").ToList());
     }
 
     [Fact]
