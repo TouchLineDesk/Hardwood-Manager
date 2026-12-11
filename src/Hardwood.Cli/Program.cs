@@ -281,6 +281,43 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "firstoption")
+        {
+            // H453: who takes the shots. A real-world NBA regular season under the engine, set against each player's real
+            // shooting volume (Basketball-Reference, this season and last, per 36): how many clubs' first option (the most
+            // shots a game, 40+ games) is the man who leads them in real life, how often he is in their real top two, the
+            // correlation of shots per 36, the order of each club's eight busiest men, and the misses. Overrides for an A/B:
+            // --sc (shot creation's weight), --rolepow (how hard a role steers shots); --dump file.csv writes every player.
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--sc") is { } sc) cfg.ShotCreationUsageWeight = double.Parse(sc, inv);
+            if (ArgValue(args, "--rolepow") is { } rp) cfg.RoleUsagePower = double.Parse(rp, inv);
+            var real = Hardwood.Core.RealWorld.RealPlayers.Rate().ToDictionary(r => r.Line.Name, r => r);
+            var rng = new Rng(seed ^ 0xABCDEF);
+            var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
+            var games = new SeasonSimulator(rng, cfg).Run(league, schedule).RegularSeason;
+            var tot = new Dictionary<Player, (int g, int fga, double min, Team team)>();
+            foreach (var g in games)
+            foreach (var box in new[] { g.Home, g.Away })
+            foreach (var l in box.Lines.Where(l => l.Seconds > 0))
+            {
+                var t = tot.GetValueOrDefault(l.Player);
+                tot[l.Player] = (t.g + 1, t.fga + l.FGA, t.min + l.Minutes, box.Team);
+            }
+            if (ArgValue(args, "--dump") is { } dump)
+                File.WriteAllLines(dump, new[] { "name,team,role,g,min,simfga36,realfga36,realfta36,realmin,realmpg,ca,sc,tp,cs,bh,pm,mr,lay,pf,gotow" }
+                    .Concat(tot.Where(kv => kv.Value.g >= 40 && real.ContainsKey(kv.Key.Name)).Select(kv =>
+                    {
+                        var p = kv.Key; var r = real[p.Name]; var a = p.Attributes; var tac = kv.Value.team.Tactic;
+                        return string.Join(",", p.Name.Replace(",", ""), kv.Value.team.Abbreviation, tac.RoleOf(p), kv.Value.g, (kv.Value.min / kv.Value.g).ToString("F1", inv),
+                            (kv.Value.fga / kv.Value.min * 36).ToString("F2", inv), r.Rates["FGA"].ToString("F2", inv), r.Rates["FTA"].ToString("F2", inv), r.Rates["Min"].ToString("F0", inv), r.Minutes.ToString("F1", inv),
+                            p.CurrentAbility, a[Attr.ShotCreation], a[Attr.ThreePoint], a[Attr.CloseShot], a[Attr.BallHandling], a[Attr.PostMoves], a[Attr.MidRange], a[Attr.Layup], p.Tendencies.PassFirst,
+                            GameSimulator.GoToWeight(p, tac, null, cfg).ToString("F2", inv));
+                    })));
+            Console.WriteLine(Hardwood.Core.Audit.FirstOptionCheck.Report(tot.Select(kv => (kv.Key, kv.Value.g, kv.Value.fga, kv.Value.min, kv.Value.team)).ToList(), real, seed));
+            return 0;
+        }
+
         if (cmd == "availability")
         {
             // H357 (run 391): who plays. A real-world NBA regular season under the engine (no transfers): players who play all

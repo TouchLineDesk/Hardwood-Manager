@@ -55,7 +55,7 @@ public class Run163MarchTests
         var sim = new GameSimulator();
         (double mean, double sd, double favWins) Run(Rules rules)
         {
-            var m = Enumerable.Range(0, 300).Select(i =>
+            var m = Enumerable.Range(0, 900).Select(i =>   // H453 (run 402): 300 games a side left the spread's own noise (about ±0.6) near the 1.0 the test asks for
             {
                 foreach (var pl in fav.Roster.Concat(dog.Roster)) pl.Injury = null;   // run 380: every game healthy (run 333's lesson)
                 var r = sim.Simulate(fav, dog, rules, 1000UL + (ulong)i, false, new DateOnly(2027, 3, 20));
