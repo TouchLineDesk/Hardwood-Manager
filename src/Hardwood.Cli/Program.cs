@@ -367,6 +367,71 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "planrange")
+        {
+            // D82 B (run 403): what a plan is worth. Every NBA club against opponents in turn (copies, no date, so no injuries;
+            // paired game seeds), under three plans: the computer coach's best (CoachAi.PlanFor), its worst (the last system and
+            // scheme of its own ranking against the opponent's expected plan) and the baseline (Balanced, man-to-man). Net points
+            // per 100 for each, and the gaps. Overrides for an A/B: --fitk (multiplies both fit logits), --mk (MatchupLogit).
+            // Add --college to play college programs from the season's schedule instead.
+            int per = int.Parse(ArgValue(args, "--games") ?? "40");
+            int opps = int.Parse(ArgValue(args, "--opps") ?? "6");
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--fitk") is { } fk) { double k = double.Parse(fk, inv); cfg.SystemFitLogit *= k; cfg.SchemeFitLogit *= k; }
+            bool college = args.Contains("--college");
+            if (ArgValue(args, "--mk") is { } mk) { if (college) cfg.CollegeMatchupLogit = double.Parse(mk, inv); else cfg.MatchupLogit = double.Parse(mk, inv); }   // review L1: college reads its own
+            if (college && gameWorld.College == null) { Console.WriteLine("planrange --college: this world has no college game"); return 1; }
+            var rules = Rules.Nba;
+            List<Team> teams;
+            if (college)
+            {
+                var cw = gameWorld.College!;
+                teams = cw.Programs.OrderBy(p => p.Name).Where((_, i) => i % 12 == 0).ToList();
+                rules = cw.GameRules(cw.Season.Games.First(Hardwood.Core.College.CollegeWorld.IsRegularSeason));
+            }
+            else teams = league.Teams.ToList();
+            Tactic Plan(Team us, OffensiveSystem sys, DefensiveScheme sch)
+            {
+                var t = TacticProjection.Clone(us.Tactic);
+                t.Auto = false; t.AssistantPlans = false; t.HalftimeAdjust = false;
+                t.System = sys; t.Scheme = sch; t.Roles.Clear(); t.StarStopperId = null; t.DoubleStar = false;
+                t.Matchups = null; t.Assignments = null; t.FullCourtPress = false;
+                return t;
+            }
+            var bests = new List<double>(); var worsts = new List<double>(); var bases = new List<double>();
+            var fitOnly = new List<double>();
+            for (int i = 0; i < teams.Count; i++)
+            {
+                var us = teams[i];
+                var rot = CoachAi.Rotation(us, null);
+                if (rot.Count < 5) continue;
+                for (int j = 1; j <= opps; j++)
+                {
+                    var opp = teams[(i + j * 7) % teams.Count];
+                    if (opp == us) continue;
+                    var (theirSys, theirSch) = CoachAi.PlanFor(opp, us, null, college);
+                    var best = CoachAi.PlanFor(us, opp, null, college);
+                    var worst = (CoachAi.RankSystems(rot, theirSch, college)[^1], CoachAi.RankSchemes(rot, theirSys, college)[^1]);
+                    var byFit = (CoachAi.RankSystems(rot, null, college)[0], CoachAi.RankSchemes(rot, null, college)[0]);
+                    double Net(OffensiveSystem s, DefensiveScheme d) =>
+                        TacticProjection.Project(us, Plan(us, s, d), opp, rules, null, per, cfg) is { } l ? l.ScoredPer100 - l.AllowedPer100 : double.NaN;
+                    double b = Net(best.system, best.scheme), w = Net(worst.Item1, worst.Item2), z = Net(OffensiveSystem.Balanced, DefensiveScheme.Man);
+                    double f = Net(byFit.Item1, byFit.Item2);
+                    if (double.IsNaN(b) || double.IsNaN(w) || double.IsNaN(z) || double.IsNaN(f)) continue;
+                    bests.Add(b); worsts.Add(w); bases.Add(z); fitOnly.Add(f);
+                }
+            }
+            if (bests.Count < 2) { Console.WriteLine($"planrange: only {bests.Count} pairings played; try more --opps"); return 1; }   // review L2
+            double Se(IEnumerable<double> x) { var a = x.ToList(); double m = a.Average(); return Math.Sqrt(a.Sum(y => (y - m) * (y - m)) / (a.Count - 1) / a.Count); }
+            var bw = bests.Zip(worsts, (a, b) => a - b).ToList(); var bz = bests.Zip(bases, (a, b) => a - b).ToList(); var fz = fitOnly.Zip(bases, (a, b) => a - b).ToList();
+            var bf = bests.Zip(fitOnly, (a, b) => a - b).ToList();
+            Console.WriteLine($"planrange {(college ? "college" : "NBA")} seed {seed}: {bests.Count} pairings x {per} games · fit x{cfg.SystemFitLogit / 0.16:0.##} (system {cfg.SystemFitLogit:0.###}, scheme {cfg.SchemeFitLogit:0.###}) · matchup x{(college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit):0.##}");
+            Console.WriteLine($"net per 100: best {bests.Average():+0.00;-0.00} · fit only {fitOnly.Average():+0.00;-0.00} · baseline {bases.Average():+0.00;-0.00} · worst {worsts.Average():+0.00;-0.00}");
+            Console.WriteLine($"best - worst {bw.Average():0.00} (se {Se(bw):0.00}) · best - baseline {bz.Average():0.00} (se {Se(bz):0.00}) · fit only - baseline {fz.Average():0.00} (se {Se(fz):0.00}) · matchup's part (best - fit only) {bf.Average():0.00} (se {Se(bf):0.00})");
+            return 0;
+        }
+
         if (cmd == "margins")
         {
             // H432 (run 387): how leads move in the last quarter. Random NBA pairings, FIBA games and the college schedule

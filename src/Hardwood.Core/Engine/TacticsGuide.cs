@@ -34,8 +34,10 @@ public static class TacticsGuide
         (cfg ?? EngineConfig.Default).SchemeFitLogit * 0.5 * (college ? Tactics.CollegeSchemeFitScale : 1);
 
     /// <summary>The largest matchup edge in <see cref="Tactics.Matchup"/> over the schemes this level plays.</summary>
-    public static double BestMatchup(bool college) =>
-        Enum.GetValues<OffensiveSystem>().SelectMany(o => Tactics.Schemes(college).Select(d => Math.Abs(Tactics.Matchup(o, d)))).Max();
+    /// <remarks>D82 B (run 403): as the engine plays it, times <see cref="EngineConfig.MatchupLogit"/> (college: <see cref="EngineConfig.CollegeMatchupLogit"/>).</remarks>
+    public static double BestMatchup(bool college, EngineConfig? cfg = null) =>
+        (college ? (cfg ?? EngineConfig.Default).CollegeMatchupLogit : (cfg ?? EngineConfig.Default).MatchupLogit)
+        * Enum.GetValues<OffensiveSystem>().SelectMany(o => Tactics.Schemes(college).Select(d => Math.Abs(Tactics.Matchup(o, d)))).Max();
 
     /// <summary>A role's swing between a 5-star and a 1-star fit (<see cref="EngineConfig.RoleFitLogit"/> per star).</summary>
     public static double RoleSwing(EngineConfig? cfg = null) => (cfg ?? EngineConfig.Default).RoleFitLogit * 4;
@@ -54,7 +56,7 @@ public static class TacticsGuide
             + (college
                 ? $"Your defensive scheme's fit does the same to their shots (up to about {Pts(SchemeFitSwing(true, cfg))} points). College fits count less than the pros' do."
                 : $"Your defensive scheme's fit does the same to their shots (up to about {Pts(SchemeFitSwing(false, cfg))} points)."),
-            $"Matchup: some systems beat some schemes, worth up to about {Pts(BestMatchup(college))} points.",
+            $"Matchup: some systems beat some schemes, worth up to about {Pts(BestMatchup(college, cfg))} points.",
             $"Roles: a shooter in a role he suits (5 stars) shoots about {Pts(RoleSwing(cfg))} points better than in one he doesn't (1 star).",
         };
         if (tacticsAttr is { } ta)

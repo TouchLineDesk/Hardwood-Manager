@@ -92,9 +92,19 @@ public sealed class EngineConfig
     public double ChemistryTurnover { get; set; } = 0.002;
 
     // Tactics (decisions #58-61).
-    /// <summary>Logit added to every shot per unit of system fit above 0.5 (offense), and subtracted per unit of scheme fit (defense).</summary>
-    public double SystemFitLogit { get; set; } = 0.16;
-    public double SchemeFitLogit { get; set; } = 0.16;
+    /// <summary>Logit added to every shot per unit of system fit above 0.5 (offense), and subtracted per unit of scheme fit (defense).
+    /// D82 B (run 403, Danny's approval #1611): 0.32 (was 0.16), with <see cref="MatchupLogit"/> 2, so a plan counts about twice
+    /// what it did (`hardwood planrange`, seed 2026: the best plan over Balanced/man 1.35 → about 2 net points per 100).</summary>
+    public double SystemFitLogit { get; set; } = 0.32;
+    public double SchemeFitLogit { get; set; } = 0.32;
+    /// <summary>D82 B (run 403): the scale on <see cref="Tactics.Matchup"/>'s table (system v scheme) as shot logit in the pros.
+    /// The table keeps its relative values (the labels, thresholds and the AI's sums read it unscaled, and the fit logits went
+    /// up by the same factor, so every bench picks the same plan as before); the engine multiplies by this.</summary>
+    public double MatchupLogit { get; set; } = 2.0;
+    /// <summary>D82 B (run 403): college keeps its old matchup weight (and <see cref="Tactics.CollegeSystemFitScale"/> keeps its
+    /// old fit logit): measured with `hardwood planrange --college`, a college bench's best plan is worth no more than
+    /// Balanced/man (its plan weighs fit at the pros' rate, run 351's review M1), so raising the stakes there waits on that.</summary>
+    public double CollegeMatchupLogit { get; set; } = 1.0;
     /// <summary>Logit per role-suitability star above 3 for the shooter.</summary>
     public double RoleFitLogit { get; set; } = 0.015;
     /// <summary>Doubled star: his shot share is multiplied by this; he faces this much extra contest; his teammates this much less.</summary>
