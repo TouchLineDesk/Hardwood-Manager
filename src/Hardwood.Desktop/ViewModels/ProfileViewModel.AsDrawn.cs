@@ -49,7 +49,7 @@ public sealed record RivalRow(string Name, Team Team, string Style, string Recor
 /// <summary>Run 361 (queue item 10, `danny-profile-mockup-dec5`): your profile as drawn, for a college and a pro coach.</summary>
 public sealed partial class ProfileViewModel
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCoach), nameof(IsCareer), nameof(IsRivals))] private int _view;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCoach), nameof(IsCareer), nameof(IsRivals), nameof(IsLegacy))] private int _view;
     public bool IsCoach => View == 0;
     public bool IsCareer => View == 1;
     public bool IsRivals => View == 2;
@@ -96,8 +96,8 @@ public sealed partial class ProfileViewModel
         new(20, Color.Parse("#3D4350")), new(15, Color.Parse("#565E6D")), new(15, Color.Parse("#6B7383")), new(15, Color.Parse("#8C7A4A")), new(15, Color.Parse("#B08A3A")), new(20, Color.Parse("#C9A24A")),
     };
 
-    partial void OnViewChanged(int value) => BuildTabs();
-    private void BuildTabs() => Tabs = new[] { "You as a coach", Session.InCollege && !Session.Coach.SeasonLog.Any(x => !x.College) ? "College career" : "Your seasons", "Rival coaches" }
+    partial void OnViewChanged(int value) { BuildTabs(); BuildLegacy(); }
+    private void BuildTabs() => Tabs = new[] { "You as a coach", Session.InCollege && !Session.Coach.SeasonLog.Any(x => !x.College) ? "College career" : "Your seasons", "Rival coaches", "Legacy" }
         .Select((t, i) => new ViewTab(t, View == i, new RelayCommand(() => View = i))).ToList();
 
     private void RefreshDrawn()
@@ -149,6 +149,7 @@ public sealed partial class ProfileViewModel
             jobs.Add(new JobRow(s.FindTeam(h.TeamId) ?? s.World.College?.Program(h.TeamId), $"{h.TeamName} · {JobRecords.Seasons(h)}", $"{h.Ended} · {h.Wins}-{h.Losses} in {JobRecords.Season(h.ToSeason)}"));
         JobRows = jobs;
         BuildRivals();
+        BuildLegacy();
     }
 
     private static (int W, int L) Split(string rec) => rec.Split('-') is { Length: 2 } p && int.TryParse(p[0], out int w) && int.TryParse(p[1], out int l) ? (w, l) : (0, 0);

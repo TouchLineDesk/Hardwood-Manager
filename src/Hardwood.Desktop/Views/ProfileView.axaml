@@ -213,6 +213,74 @@
           </ScrollViewer>
         </StackPanel>
       </Border>
+
+      <!-- Career ties step 4: Legacy mode, read-only. Your former college players now, the halls, and your own case. -->
+      <StackPanel x:Name="LegacyTab" Spacing="12" IsVisible="{Binding IsLegacy}">
+        <ItemsControl x:Name="LegacyFactsRow" ItemsSource="{Binding LegacyFacts}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+        <c:SplitPanel Ratio="1.7" StackBelow="900" Gap="12">
+          <Border x:Name="FormerPlayersPanel" Classes="recruitCard" Padding="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="YOUR PLAYERS, WHERE THEY ARE NOW" Classes="drawnHead" ToolTip.Tip="Everyone who played for you in college, from your finished seasons at his program. Read-only: nothing here changes a result."/>
+              <TextBlock Text="{Binding FormerEmpty}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding FormerEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <Grid ColumnDefinitions="2*,96,3*,92" Margin="8,6" Classes="drawnCols" IsVisible="{Binding FormerEmpty, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                <TextBlock Text="PLAYER"/><TextBlock Grid.Column="1" Text="WITH YOU"/><TextBlock Grid.Column="2" Text="NOW"/><TextBlock Grid.Column="3" Text="DRAFT"/>
+              </Grid>
+              <ItemsControl x:Name="FormerRowsList" ItemsSource="{Binding FormerRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FormerRow">
+                  <Border BorderBrush="#1F2530" BorderThickness="0,0,0,1" Padding="8,6">
+                    <Grid ColumnDefinitions="2*,96,3*,92">
+                      <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                        <c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" Text="{Binding Name}" FontWeight="ExtraBold" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding Note}" Foreground="{Binding NoteFg}" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasNote}"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Years}" ToolTip.Tip="{Binding YearsTip}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      <Grid Grid.Column="2" ColumnDefinitions="Auto,*" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <c:TeamLogo Team="{Binding Club}" Width="20" Height="20" ShowText="False" ShowRank="False" Margin="0,0,6,0" IsVisible="{Binding Club, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Now}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </Grid>
+                      <TextBlock Grid.Column="3" Text="{Binding Drafted}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding FormerMore}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding FormerMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+          <StackPanel Spacing="12">
+            <Border x:Name="HallCasePanel" Classes="recruitCard" BorderBrush="#5A4520" Padding="12">
+              <StackPanel Spacing="8">
+                <TextBlock Text="YOUR HALL OF FAME CASE" Classes="drawnHead" Foreground="#F0C56A" ToolTip.Tip="A program puts a coach in its Hall of Fame when he leaves, by one rule for every coach."/>
+                <TextBlock Text="Your case at each program you coach is kept here from your first finished college season." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasHallCases}"/>
+                <ItemsControl ItemsSource="{Binding HallCaseRows}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HallCaseRow">
+                    <Border Background="#1D222C" CornerRadius="6" Padding="9,7" Margin="0,0,0,6" ToolTip.Tip="{Binding Tip}">
+                      <Grid ColumnDefinitions="Auto,*">
+                        <c:TeamLogo Team="{Binding Program}" Width="26" Height="26" ShowText="False" ShowRank="False" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusFg}" FontSize="11" FontWeight="Black" Margin="8,0,0,0"/></Grid>
+                          <TextBlock Text="{Binding Route1}" FontSize="11" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Route2}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border x:Name="CoachingPanel" Classes="recruitCard" Padding="12">
+              <StackPanel Spacing="6">
+                <TextBlock Text="YOUR PLAYERS WHO COACH" Classes="drawnHead" ToolTip.Tip="Former players of yours on a staff or a bench: from your college teams, or a last season with you."/>
+                <TextBlock Text="None yet: your former players who take a staff job or a bench are listed here." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasCoachingRows}"/>
+                <ItemsControl ItemsSource="{Binding CoachingRows}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CoachingRow">
+                    <StackPanel Margin="0,0,0,6"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" Text="{Binding Name}" FontWeight="ExtraBold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </c:SplitPanel>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
