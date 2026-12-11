@@ -557,7 +557,7 @@ public sealed partial class BoardViewModel : PageViewModel
     /// <summary>Run 393 (I2): the coached program's invitationals this season, or its bids for the coming one.</summary>
     private static string EventsLine(Hardwood.Core.Season.GameSession s, Hardwood.Core.College.CollegeWorld c, int me)
     {
-        var playing = Hardwood.Core.College.CollegeWorld.Catalog.Where(e => c.Season.InvitationalFields.TryGetValue(e.Key, out var f) && f.Contains(me)).ToList();
+        var playing = c.EventsOf(c.Season.Year).Where(e => c.Season.InvitationalFields.TryGetValue(e.Key, out var f) && f.Contains(me)).ToList();
         int season = Hardwood.Core.College.CollegeWorld.InvitationalSeason(s.Today);
         var bids = c.MyBids(me, season).Where(b => b.Status is not Hardwood.Core.College.BidStatus.TurnedDown).ToList();
         string Bid(Hardwood.Core.College.InvitationalBid b) => $"{Hardwood.Core.College.CollegeWorld.EventOf(b.Event)!.Name} ({b.Status switch { Hardwood.Core.College.BidStatus.Accepted => "in", Hardwood.Core.College.BidStatus.Waitlist => "waitlist", Hardwood.Core.College.BidStatus.Queued => "backup", _ => "bid out" }})";

@@ -14,7 +14,7 @@
     <Style Selector="Button.ghost"><Setter Property="Background" Value="#1D222C"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Foreground" Value="#C8CDD6"/></Style>
   </UserControl.Styles>
   <Panel>
-    <ScrollViewer x:Name="InvScroll" AllowAutoHide="False" IsVisible="{Binding !ShowBid}">
+    <ScrollViewer x:Name="InvScroll" AllowAutoHide="False" IsVisible="{Binding !ShowLayer}">
       <StackPanel Spacing="14" Margin="0,0,8,12">
         <TextBlock Text="{Binding ClosedText}" IsVisible="{Binding !IsOpen}" Classes="muted" TextWrapping="Wrap"/>
         <TextBlock x:Name="InvMessage" Text="{Binding Message}" Classes="warn" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -123,10 +123,10 @@
                   <TextBlock Text="Run your own event: your name, your holiday, your rules." FontWeight="Bold" TextWrapping="Wrap"/>
                   <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Prestige 70" Foreground="#9AA3B2" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding HostPrestige}" Foreground="#F0C56A" FontWeight="Bold" FontSize="12"/></Grid>
                   <ProgressBar Value="{Binding HostPrestigeFill}" Maximum="1" Height="6" MinHeight="6" Foreground="#7C5CFF" Background="#262C38" CornerRadius="3"/>
-                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="$750K booster fund" Foreground="#9AA3B2" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding HostFund}" Foreground="#F0C56A" FontWeight="Bold" FontSize="12"/></Grid>
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Text="$750K program fund" Foreground="#9AA3B2" FontSize="12"/><TextBlock Grid.Column="1" Text="{Binding HostFund}" Foreground="#F0C56A" FontWeight="Bold" FontSize="12"/></Grid>
                   <ProgressBar Value="{Binding HostFundFill}" Maximum="1" Height="6" MinHeight="6" Foreground="#7C5CFF" Background="#262C38" CornerRadius="3"/>
-                  <Button x:Name="InvHostButton" Content="Event builder" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" IsEnabled="False"
-                          c:Greyed.Reason="The event builder comes in a later update (I3)." Background="#2A2148" Foreground="#CDB8FF" FontWeight="Bold" FontSize="12"/>
+                  <Button x:Name="InvHostButton" Content="{Binding HostButtonText}" Command="{Binding OpenBuilderCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="34" IsEnabled="{Binding CanHost}"
+                          c:Greyed.Reason="{Binding HostButtonTip}" Background="#2A2148" Foreground="#CDB8FF" FontWeight="Bold" FontSize="12"/>
                 </StackPanel>
               </Border>
               <Border x:Name="InvSlate" Classes="inv" BorderBrush="#C9A24A" CornerRadius="10" Padding="14">
@@ -258,7 +258,13 @@
                           <Border Grid.Column="5" Background="{Binding SBg}" CornerRadius="4" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Status}" Foreground="{Binding SFg}" FontSize="11" FontWeight="ExtraBold"/>
                           </Border>
-                          <TextBlock Grid.Column="6" Text="{Binding Why}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                          <StackPanel Grid.Column="6" Spacing="4" VerticalAlignment="Center" Margin="0,4,12,4">
+                            <TextBlock Text="{Binding Why}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding CanAnswer}">
+                              <Button Classes="ghost" Content="Accept" Command="{Binding Accept}" Height="24" Padding="10,0" FontSize="11" VerticalContentAlignment="Center"/>
+                              <Button Classes="ghost" Content="Turn down" Command="{Binding Decline}" Height="24" Padding="10,0" FontSize="11" VerticalContentAlignment="Center"/>
+                            </StackPanel>
+                          </StackPanel>
                         </Grid>
                       </Border>
                     </DataTemplate>
@@ -442,6 +448,227 @@
                 <Button Classes="ghost" Content="Cancel" Command="{Binding CancelBidCommand}" Height="40" Padding="16,0" VerticalContentAlignment="Center"/>
                 <Button x:Name="InvSend" Classes="primary" Content="{Binding SendText}" Command="{Binding SendBidCommand}" IsEnabled="{Binding CanSend}" c:Greyed.Reason="{Binding SendTip}" Height="40" Padding="18,0" VerticalContentAlignment="Center"/>
               </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+      </ScrollViewer>
+    </Border>
+    <!-- I3 (host your own): THE EVENT BUILDER -->
+    <Border x:Name="InvBuilderLayer" Background="#0A0C10" IsVisible="{Binding ShowBuilder}">
+      <ScrollViewer x:Name="InvBuilderScroll" VerticalAlignment="Stretch" AllowAutoHide="False">
+        <Border x:Name="InvBuilder" MaxWidth="1040" Margin="16,24,16,16" VerticalAlignment="Top" Background="#171B23" BorderBrush="#7C5CFF" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+          <StackPanel>
+            <Border Background="{Binding BuilderPreview.Main, FallbackValue=#1B2433}" Padding="20,18">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:InvitationalCrest x:Name="InvBuilderCrest" Event="{Binding BuilderPreview}" Width="72" Height="72"/>
+                <StackPanel Grid.Column="1" Margin="16,0" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding BuilderKicker}" Foreground="{Binding BuilderPreview.Trim, FallbackValue=#E2C172}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1" TextWrapping="Wrap"/>
+                  <TextBox x:Name="InvBuilderName" Text="{Binding BuilderName}" MaxLength="40" FontSize="22" FontWeight="Black" Watermark="Name your event" Background="#33000000" BorderBrush="#55FFFFFF" MinWidth="200"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="✕" Command="{Binding CloseBuilderCommand}" Width="32" Height="32" Background="#4D000000" CornerRadius="6" VerticalAlignment="Top"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Close without saving"/>
+              </Grid>
+            </Border>
+            <c:SplitPanel Ratio="1.55" StackBelow="760" Gap="16" Margin="20,18">
+              <StackPanel Spacing="18">
+                <!-- Logo -->
+                <StackPanel Spacing="8">
+                  <TextBlock Text="LOGO · A CREST OR YOUR OWN" Classes="cap"/>
+                  <ItemsControl x:Name="InvSymbols" ItemsSource="{Binding SymbolPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Width="48" Height="48" Padding="4" Margin="0,0,6,6" CornerRadius="8" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}" ToolTip.Tip="{Binding Label}">
+                          <c:InvitationalCrest Event="{Binding Preview}" Width="38" Height="38"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ItemsControl x:Name="InvShapes" ItemsSource="{Binding ShapePicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Height="34" Padding="8,0" Margin="0,0,6,6" CornerRadius="8" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <c:InvitationalCrest Event="{Binding Preview}" Width="22" Height="22"/>
+                            <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <WrapPanel>
+                    <Button x:Name="InvUpload" Classes="ghost" Content="Upload logo…" Click="UploadLogo" Height="30" Padding="12,0" Margin="0,0,8,4" VerticalContentAlignment="Center"/>
+                    <Button Classes="ghost" Content="Use the crest" Command="{Binding RemoveLogoCommand}" IsVisible="{Binding HasLogo}" Height="30" Padding="12,0" Margin="0,0,8,4" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="{Binding LogoLine}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </WrapPanel>
+                </StackPanel>
+                <!-- Colours -->
+                <StackPanel Spacing="8">
+                  <TextBlock Text="MAIN COLOUR" Classes="cap"/>
+                  <ItemsControl x:Name="InvMainSwatches" ItemsSource="{Binding MainPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Width="26" Height="26" Padding="0" Margin="0,0,5,5" CornerRadius="13" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Fill}" ToolTip.Tip="{Binding Label}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Text="Any colour" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Slider Grid.Column="1" Minimum="0" Maximum="359" Value="{Binding MainHue}" ToolTip.Tip="Hue: any colour, dark enough for the badge"/>
+                    <TextBox Grid.Column="2" x:Name="InvMainHex" Text="{Binding MainHex, Mode=OneWay}" Width="96" Margin="10,0,0,0" LostFocus="MainHexDone" KeyDown="MainHexKey" ToolTip.Tip="Or type a hex code"/>
+                  </Grid>
+                  <TextBlock Text="TRIM COLOUR" Classes="cap" Margin="0,6,0,0"/>
+                  <ItemsControl x:Name="InvTrimSwatches" ItemsSource="{Binding TrimPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Width="26" Height="26" Padding="0" Margin="0,0,5,5" CornerRadius="13" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Fill}" ToolTip.Tip="{Binding Label}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <TextBlock Text="Any colour" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Slider Grid.Column="1" Minimum="0" Maximum="359" Value="{Binding TrimHue}" ToolTip.Tip="Hue: any colour, bright enough for the trim"/>
+                    <TextBox Grid.Column="2" x:Name="InvTrimHex" Text="{Binding TrimHex, Mode=OneWay}" Width="96" Margin="10,0,0,0" LostFocus="TrimHexDone" KeyDown="TrimHexKey" ToolTip.Tip="Or type a hex code"/>
+                  </Grid>
+                  <TextBlock x:Name="InvContrast" Text="{Binding ContrastLine}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+                <!-- Slot, venue, format -->
+                <StackPanel Spacing="8">
+                  <TextBlock Text="HOLIDAY SLOT" Classes="cap"/>
+                  <ItemsControl x:Name="InvSlotPicks" ItemsSource="{Binding SlotPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Tip}" Height="30" Padding="12,0" Margin="0,0,6,6" CornerRadius="15" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="VENUE" Classes="cap"/>
+                  <ItemsControl x:Name="InvVenuePicks" ItemsSource="{Binding VenuePicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Height="30" Padding="12,0" Margin="0,0,6,6" CornerRadius="15" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="FORMAT" Classes="cap"/>
+                  <ItemsControl x:Name="InvFormatPicks" ItemsSource="{Binding FormatPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Tip}" Height="30" Padding="12,0" Margin="0,0,6,6" CornerRadius="15" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <!-- Entry and money -->
+                <StackPanel Spacing="8">
+                  <TextBlock Text="ENTRY AND MONEY" Classes="cap"/>
+                  <ItemsControl x:Name="InvRegionPicks" ItemsSource="{Binding RegionPicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostPick">
+                        <Button Command="{Binding Go}" Height="30" Padding="12,0" Margin="0,0,6,6" CornerRadius="15" BorderThickness="{Binding Ring}" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <UniformGrid x:Name="InvSteppers" Columns="2">
+                    <UniformGrid.Styles>
+                      <Style Selector="Button.step"><Setter Property="Width" Value="28"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+                    </UniformGrid.Styles>
+                    <Grid ColumnDefinitions="*,Auto,64,Auto" Margin="0,0,12,8">
+                      <TextBlock Text="Minimum prestige" Foreground="#C8CDD6" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="1" Classes="ghost step" Content="−" Command="{Binding StepDownCommand}" CommandParameter="prestige"/>
+                      <TextBlock Grid.Column="2" Text="{Binding MinPrestigeText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Button Grid.Column="3" Classes="ghost step" Content="+" Command="{Binding StepUpCommand}" CommandParameter="prestige"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto,64,Auto" Margin="0,0,12,8">
+                      <TextBlock Text="Appearance fee" Foreground="#C8CDD6" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="1" Classes="ghost step" Content="−" Command="{Binding StepDownCommand}" CommandParameter="fee"/>
+                      <TextBlock Grid.Column="2" Text="{Binding FeeText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Button Grid.Column="3" Classes="ghost step" Content="+" Command="{Binding StepUpCommand}" CommandParameter="fee"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto,64,Auto" Margin="0,0,12,8">
+                      <TextBlock Text="Buy-in" Foreground="#C8CDD6" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="1" Classes="ghost step" Content="−" Command="{Binding StepDownCommand}" CommandParameter="buyin"/>
+                      <TextBlock Grid.Column="2" Text="{Binding BuyInText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Button Grid.Column="3" Classes="ghost step" Content="+" Command="{Binding StepUpCommand}" CommandParameter="buyin"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto,64,Auto" Margin="0,0,12,8">
+                      <TextBlock Text="Ticket" Foreground="#C8CDD6" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                      <Button Grid.Column="1" Classes="ghost step" Content="−" Command="{Binding StepDownCommand}" CommandParameter="ticket"/>
+                      <TextBlock Grid.Column="2" Text="{Binding TicketText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Button Grid.Column="3" Classes="ghost step" Content="+" Command="{Binding StepUpCommand}" CommandParameter="ticket"/>
+                    </Grid>
+                  </UniformGrid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="INVITATIONS" Classes="cap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding InviteLine}" Foreground="#9AA3B2" FontSize="12"/>
+                  </Grid>
+                  <ItemsControl x:Name="InvInvites" ItemsSource="{Binding InvitePicks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostInvite">
+                        <Button Command="{Binding Go}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Tip}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="44" Padding="8,0" Margin="0,0,6,6" CornerRadius="8" BorderThickness="1" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <c:TeamLogo Team="{Binding Team}" Width="24" Height="24" ShowText="False"/>
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Text="{Binding Line}" Foreground="#9AA3B2" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+              <!-- The live projection -->
+              <Border x:Name="InvProjection" Background="#13161D" BorderBrush="#262C38" BorderThickness="1" CornerRadius="10" Padding="14" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="LIVE PROJECTION" Classes="cap"/>
+                  <TextBlock x:Name="InvBidsLine" Text="{Binding BidsLine}" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <ProgressBar Value="{Binding BidsFill}" Maximum="1" Height="8" MinHeight="8" Foreground="#7C5CFF" Background="#262C38" CornerRadius="4"/>
+                  <ItemsControl x:Name="InvMoney" ItemsSource="{Binding MoneyLines}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:HostMoney">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                          <TextBlock Text="{Binding Label}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" Margin="8,0,0,0"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Border BorderBrush="#2C3340" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="ONE SEASON" Classes="cap" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="InvNet" Grid.Column="1" Text="{Binding NetLine}" Foreground="{Binding NetFg}" FontSize="18" FontWeight="ExtraBold"/>
+                    </Grid>
+                  </Border>
+                  <TextBlock Text="A strong field and a full arena build the event's standing each year; an empty one costs it." Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </c:SplitPanel>
+            <Border Background="#13161D" BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="20,14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="InvBuilderNote" Text="{Binding BuilderNote}" Classes="warn" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <Button Classes="ghost" Content="Cancel" Command="{Binding CloseBuilderCommand}" Height="40" Padding="16,0" VerticalContentAlignment="Center"/>
+                  <Button x:Name="InvSaveHost" Classes="primary" Content="{Binding SaveHostText}" Command="{Binding SaveHostCommand}" IsEnabled="{Binding CanSaveHost}" c:Greyed.Reason="{Binding SaveHostTip}" Height="40" Padding="18,0" VerticalContentAlignment="Center"/>
+                </StackPanel>
+              </Grid>
             </Border>
           </StackPanel>
         </Border>

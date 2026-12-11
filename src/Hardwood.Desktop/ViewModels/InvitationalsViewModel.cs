@@ -48,7 +48,13 @@ public sealed record InvStep(string N, string T, string D, bool First)
 
 /// <summary>Run 392: a row of an event's Field &amp; bids table.</summary>
 public sealed record InvFieldRow(Team Team, string Name, string Conf, string Prestige, string Region, string Status, IBrush SBg, IBrush SFg, string Why,
-                                 IBrush Edge, IBrush RowBg, bool Mine);
+                                 IBrush Edge, IBrush RowBg, bool Mine)
+{
+    /// <summary>I3: on your own event's page, a bid waiting for your answer (Accept / Turn down).</summary>
+    public bool CanAnswer { get; init; }
+    public IRelayCommand? Accept { get; init; }
+    public IRelayCommand? Decline { get; init; }
+}
 
 /// <summary>Run 393 (I2): a round of an event's bracket (or a showcase's card), with its games.</summary>
 public sealed record InvRound(string Title, string When, IReadOnlyList<InvGame> Games);
@@ -90,7 +96,7 @@ public sealed record InvChoice(string T, string D, string Cost, bool On, IRelayC
 /// </summary>
 public sealed partial class InvitationalsViewModel : PageViewModel
 {
-    public InvitationalsViewModel(MainViewModel shell) : base(shell) { }
+    public InvitationalsViewModel(MainViewModel shell) : base(shell) { Controls.InvitationalCrest.LogoFolder = LogoFolder; }
     public override string Title => "Invitationals";
 
     internal static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
@@ -204,7 +210,8 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         var mine = c.MyBids(Me, season);
         long budget = c.TravelBudget(Me), committed = c.TravelCommitted(Me, season), left = budget - committed;
         double prestige = c.InvPrestige(Me);
-        var fields = CollegeWorld.Catalog.ToDictionary(e => e.Key, e => c.Field(e, season, today));
+        var events = c.EventsOf(season);
+        var fields = events.ToDictionary(e => e.Key, e => c.Field(e, season, today));
         int wantMore = CollegeWorld.Catalog.Count(e => e.MinPrestige > prestige && !e.CarolinasOrPrestige || e.CarolinasOrPrestige && c.EntryBlock(e, Me) != null);
         var pending = mine.Where(b => b.Status == BidStatus.Pending).OrderBy(b => b.ReplyOn).ToList();
         var bracket = mine.Where(b => CollegeWorld.EventOf(b.Event)!.IsBracket && !b.Backup && b.Status is not BidStatus.TurnedDown).LastOrDefault()
@@ -221,7 +228,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         };
         string Short(InvitationalBid b) => CollegeWorld.EventOf(b.Event)!.Name.Replace(" Classic", "").Replace(" Invitational", "");
 
-        var all = CollegeWorld.Catalog.Select(e => CardOf(c, e, fields[e.Key], mine, left, open)).ToList();
+        var all = events.OrderByDescending(e => e.IsOwn).Select(e => CardOf(c, e, fields[e.Key], mine, left, open)).ToList();
         bool Keep(InvCard k, string f) => f switch
         {
             "Brackets" => k.Event.IsBracket, "Showcases" => !k.Event.IsBracket, "Can bid" => k.CanBid,
@@ -253,9 +260,11 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         HostPrestigeFill = Math.Clamp(prestige / 70.0, 0, 1);
         HostFund = $"{CollegeWorld.Money(fund)} in the fund";
         HostFundFill = Math.Clamp(fund / 750_000.0, 0, 1);
+        RefreshHostPanel(c);
 
         if (ShowEvent && Event != null) BuildEvent(Event);
         if (ShowBid && BidEvent != null) BuildBid(BidEvent);
+        if (ShowBuilder) BuildBuilder();
     }
 
     private string Days(DateOnly d) { int n = d.DayNumber - Session.Today.DayNumber; return n <= 0 ? "today" : n == 1 ? "1 day" : $"{n} days"; }
@@ -290,7 +299,9 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         bool sameKindBusy = mine.Any(b => CollegeWorld.EventOf(b.Event)!.Kind == e.Kind && b.Status == BidStatus.Accepted)
                             || !e.IsBracket && mine.Any(b => !CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Pending or BidStatus.Waitlist);
         bool host = c.HostOf(e) == Me;
-        var (status, fg, border) = my != null
+        int waiting = e.IsOwn ? field.Count(r => r.Status == BidStatus.Pending && r.Why == "Waiting for your answer") : 0;
+        var (status, fg, border) = e.IsOwn ? (waiting > 0 ? $"Your event · {waiting} bid{(waiting == 1 ? "" : "s")} to answer" : "Your event", waiting > 0 ? Warn : Good, Gold)
+            : my != null
             ? (my.Status switch
             {
                 BidStatus.Pending => $"Bid sent · reply in {Days(my.ReplyOn)}",
@@ -326,7 +337,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         int season = Season;
         var field = c.Field(e, season, today);
         EventKicker = $"{e.When.ToUpperInvariant()} · {(e.IsBracket ? "BRACKET EVENT" : "SHOWCASE")}";
-        EventLine = $"{e.Where} · {e.Size} teams · {(e.IsBracket ? (e.Size == 8 ? "3 games in 4 days" : "2 games") : "one game, a doubleheader card")}";
+        EventLine = $"{e.Where} · {e.Size} teams · {(e.IsRoundRobin ? "everyone meets everyone, 3 games" : e.IsBracket ? (e.Size == 8 ? "3 games in 4 days" : "2 games") : "one game, a doubleheader card")}";
         var my = c.MyBids(Me, season).FirstOrDefault(b => b.Event == e.Key);
         (MyBidText, MyBidBg, MyBidFg) = my == null
             ? (c.HostOf(e) == Me ? ("You're the host", TagBg("MET"), Good) : ("No bid from you", Chip, Muted))
@@ -340,6 +351,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
             };
         CanChangeBid = my is { Status: BidStatus.Pending or BidStatus.Queued or BidStatus.Waitlist } || my == null && Cards.Concat(AllCards()).Any(k => k.Event.Key == e.Key && k.CanBid);
         ChangeBidText = my == null ? "Place a bid" : "Withdraw bid";
+        if (e.IsOwn) { (MyBidText, MyBidBg, MyBidFg) = ("Your event: you're the host", TagBg("MET"), Good); CanChangeBid = true; ChangeBidText = "Edit event"; }
 
         int placed = field.Count(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
         int pend = field.Count(r => r.Status == BidStatus.Pending), wait = field.Count(r => r.Status == BidStatus.Waitlist), down = field.Count(r => r.Status == BidStatus.TurnedDown);
@@ -347,7 +359,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         // Run 393: once the field is set there's nothing to bid for: you're in it or you aren't.
         bool set = today >= CollegeWorld.FieldsSetOn(season);
         bool inField = field.Any(r => r.ProgramId == Me && r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
-        int chance = set || my is { Status: not BidStatus.Pending } ? -1 : c.ChanceOf(e, Me, my?.Offer ?? BidOffer.Standard, season, today, Rep);
+        int chance = set || e.IsOwn || my is { Status: not BidStatus.Pending } ? -1 : c.ChanceOf(e, Me, my?.Offer ?? BidOffer.Standard, season, today, Rep);
         string chanceWord = set ? (inField ? "In" : "Out")
             : my?.Status switch { BidStatus.Accepted => "In", BidStatus.TurnedDown => "Out", BidStatus.Waitlist => "Waitlist", _ => CollegeWorld.ChanceWord(chance) };
         string chanceSub = set ? (field.FirstOrDefault(r => r.ProgramId == Me) is { } mine ? mine.Why : $"The field was set {CollegeWorld.FieldsSetOn(season):MMM d}")
@@ -357,9 +369,9 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         {
             new InvTile("FIELD", $"{placed} of {e.Size}", e.Size - placed > 0 ? $"{e.Size - placed} place{(e.Size - placed == 1 ? "" : "s")} open" : "Full", e.Size - placed > 0 ? Good : Muted, Good),
             new InvTile("BIDS", bids.ToString(), $"{pend} pending, {wait} waitlist, {down} out", Muted, Muted),
-            new InvTile(set ? "YOU" : "YOUR CHANCES", chanceWord, chanceSub, Good, Gold),
-            new InvTile("PAYOUT", CollegeWorld.Money(e.Fee), e.Travel > 0 ? $"You pay {CollegeWorld.Money(e.Travel)} travel" : e.Donation > 0 ? $"{CollegeWorld.Money(e.Donation)} to the cause" : "Travel and hotel paid", Muted, Muted),
-            new InvTile(set ? "FIELD SET" : "DECISION DAY", $"{decision:MMM d}", set ? "Bids for next season open " + $"{CollegeWorld.BidsOpen(season + 1):MMM d}" : "Replies 7–14 days after a bid", Warn, Warn),
+            e.IsOwn ? new InvTile("YOU", "Host", "Always in your own field", Good, Gold) : new InvTile(set ? "YOU" : "YOUR CHANCES", chanceWord, chanceSub, Good, Gold),
+            e.IsOwn ? new InvTile("YOU PAY", CollegeWorld.Money(e.Fee), "Each visitor's appearance fee", Muted, Muted) : new InvTile("PAYOUT", CollegeWorld.Money(e.Fee), e.Travel > 0 ? $"You pay {CollegeWorld.Money(e.Travel)} travel" : e.Donation > 0 ? $"{CollegeWorld.Money(e.Donation)} to the cause" : "Travel and hotel paid", Muted, Muted),
+            new InvTile(set ? "FIELD SET" : "DECISION DAY", $"{decision:MMM d}", set ? "Bids for next season open " + $"{CollegeWorld.BidsOpen(season + 1):MMM d}" : e.IsOwn ? "You answer each bid; your AD fills the rest" : "Replies 7–14 days after a bid", Warn, Warn),
         };
         EventTabs = new[] { "Field & bids", "Bracket & schedule", e.IsBracket ? "Past champions" : "Past results", "Rules" }
             .Select((t, i) => new InvTab(t, i == TabIndex(), true, "", new RelayCommand(() => ShowTab(i switch { 0 => "Field & bids", 1 => "Bracket & schedule", 2 => "Past champions", _ => "Rules" }))))
@@ -385,8 +397,13 @@ public sealed partial class InvitationalsViewModel : PageViewModel
                 var t = c.Program(r.ProgramId)!;
                 string label = r.Status switch { BidStatus.Host => "Host", BidStatus.Drawn => "Drawn", _ => Label(r.Status) };
                 string tag = Label(r.Status) switch { "Accepted" => "MET", "Pending" => "WAIT", "Waitlist" => "INFO", _ => "SHORT" };
+                int pid = r.ProgramId;
                 return new InvFieldRow(t, r.Mine ? $"{t.City} (you)" : t.City, CollegeWorld.ConferenceShortName(c.ConferenceOf[r.ProgramId]), $"{c.InvPrestige(r.ProgramId):0}",
-                    CollegeWorld.RegionOf(CollegeWorld.HomeState(t)), label, TagBg(tag), TagFg(tag), r.Why, r.Mine ? Gold : Brushes.Transparent, r.Mine ? B("#1D1F20") : Brushes.Transparent, r.Mine);
+                    CollegeWorld.RegionOf(CollegeWorld.HomeState(t)), label, TagBg(tag), TagFg(tag), r.Why, r.Mine ? Gold : Brushes.Transparent, r.Mine ? B("#1D1F20") : Brushes.Transparent, r.Mine)
+                {
+                    CanAnswer = e.IsOwn && !set && r.Status is BidStatus.Pending or BidStatus.TurnedDown or BidStatus.Accepted && r.Why is "Waiting for your answer" or "You accepted the bid" or "You turned the bid down",
+                    Accept = new RelayCommand(() => Answer(pid, true)), Decline = new RelayCommand(() => Answer(pid, false)),
+                };
             }).ToList();
         FieldEmpty = FieldRows.Count == 0 ? (_fieldFilter == "All" ? "No bids yet." : $"No {_fieldFilter.ToLowerInvariant()} bids.") : "";
     }
@@ -401,16 +418,16 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         var dates = CollegeWorld.EventDates(e, season);
         var games = c.EventGames(e, season);
         string Name(int id) => id == Me ? $"{c.ShortName(id)} (you)" : c.ShortName(id);
-        string[] titles = !e.IsBracket ? new[] { "The card" } : e.Size == 8 ? new[] { "Quarterfinals", "Semifinals", "Final" } : new[] { "Semifinals", "Final" };
+        string[] titles = e.IsRoundRobin ? new[] { "Night 1", "Night 2", "Night 3" } : !e.IsBracket ? new[] { "The card" } : e.Size == 8 ? new[] { "Quarterfinals", "Semifinals", "Final" } : new[] { "Semifinals", "Final" };
         var rounds = new List<InvRound>();
         for (int r = 0; r < titles.Length; r++)
         {
             var these = games.Where(g => g.Round == r).OrderBy(g => g.Slot).ToList();
-            int count = e.IsBracket ? e.Size >> (r + 1) : e.Size / 2;
+            int count = e.IsBracket && !e.IsRoundRobin ? e.Size >> (r + 1) : e.Size / 2;
             var rows = these.Select(g => new InvGame(Name(g.HomeId), g.Played ? $"{g.HomePts}" : "", Name(g.AwayId), g.Played ? $"{g.AwayPts}" : "",
                 g.Played && g.WinnerId == g.HomeId, g.Played && g.WinnerId == g.AwayId, g.HomeId == Me || g.AwayId == Me)).ToList();
             for (int k = rows.Count; k < count; k++)
-                rows.Add(r == 0 ? new InvGame("To be drawn", "", "To be drawn", "", false, false, false)
+                rows.Add(r == 0 || e.IsRoundRobin ? new InvGame("To be drawn", "", "To be drawn", "", false, false, false)
                     : new InvGame($"Winner of {titles[r - 1].TrimEnd('s').ToLowerInvariant()} {2 * k + 1}", "", $"Winner of {titles[r - 1].TrimEnd('s').ToLowerInvariant()} {2 * k + 2}", "", false, false, false));
             string when = r < dates.Count ? dates[r].ToString("ddd, MMM d") : "";
             rounds.Add(new InvRound(titles[r].ToUpperInvariant(), $"{when} · {e.Where}", rows));
@@ -453,13 +470,17 @@ public sealed partial class InvitationalsViewModel : PageViewModel
             : string.Join(" · ", c.EntryLines(e, Me, Rep).Where(l => l.Tag != "INFO" || l.Text.StartsWith("Host")).Select(l => l.Text));
         var rows = new List<InvRuleRow>
         {
-            new("FORMAT", e.IsBracket
+            new("FORMAT", e.IsRoundRobin ? $"A round robin of four in {e.Where}: everyone plays everyone, two games a night over three nights. The best record wins (then the game between two tied, then the margin)."
+                : e.IsOwn && e.IsBracket ? $"{e.Size} teams in {e.Where}, single elimination: seeded by rating, the best against the last.{(e.Where.EndsWith("home arena") ? " You're at home in every game you play." : "")}"
+                : e.IsBracket
                 ? $"{e.Size} teams on a neutral floor in {e.Where}, single elimination: {(e.Size == 8 ? "3" : "2")} games for the champion, 1 for a first-round loser. Seeded by rating, the best against the last."
                 : $"A one-night doubleheader in {e.Where}: four programs, two games (the best-rated against the fourth, the second against the third). One game each."),
             new("DATES", $"{SeasonText(season)}: {string.Join(", ", dates.Select(d => d.ToString("ddd, MMM d")))} ({e.When})."),
             new("ENTRY", entry.Length > 0 ? entry : "Open to any program."),
-            new("BIDS", $"Bids from {CollegeWorld.BidsOpen(season):MMM d} to {CollegeWorld.BidsClose(season):MMM d}; a reply 7–14 days after each bid. The field is set {CollegeWorld.FieldsSetOn(season):MMM d}: the waitlist first, then the conference office's draw fills open places."),
-            new("MONEY", $"An appearance fee of {CollegeWorld.Money(e.Fee)} to each visiting program, paid into the program fund the day it plays (none if the bid gives it up; none for the host)."
+            e.IsOwn ? new("BIDS", $"Bids from {CollegeWorld.BidsOpen(season):MMM d} to {CollegeWorld.BidsClose(season):MMM d}: you answer each one on the Field & bids tab. Invitations are answered in 7 days. On {CollegeWorld.FieldsSetOn(season):MMM d} your AD fills places still open with the best bids left, then the conference office's draw.")
+            : new("BIDS", $"Bids from {CollegeWorld.BidsOpen(season):MMM d} to {CollegeWorld.BidsClose(season):MMM d}; a reply 7–14 days after each bid. The field is set {CollegeWorld.FieldsSetOn(season):MMM d}: the waitlist first, then the conference office's draw fills open places."),
+            e.IsOwn ? new("MONEY", "The gate, TV and buy-ins come in; the appearance fees and the venue go out. The net goes into the program fund after the last game, and a strong field and a full arena build the event's standing (and your prestige with it).")
+            : new("MONEY", $"An appearance fee of {CollegeWorld.Money(e.Fee)} to each visiting program, paid into the program fund the day it plays (none if the bid gives it up; none for the host)."
                 + (e.Travel > 0 ? $" The program pays its own travel, {CollegeWorld.Money(e.Travel)}, from the travel budget." : " The event pays travel and the hotel.")
                 + (e.Donation > 0 ? $" {CollegeWorld.Money(e.Donation)} to the cause." : "")),
             new("SCHEDULE", e.IsBracket ? "A bracket program books two fewer non-conference games to make room." : "An extra game on top of the season's schedule."),
@@ -473,13 +494,14 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         if (C is not { } c) return Array.Empty<InvCard>();
         var mine = c.MyBids(Me, Season);
         long left = c.TravelBudget(Me) - c.TravelCommitted(Me, Season);
-        return CollegeWorld.Catalog.Select(e => CardOf(c, e, c.Field(e, Season, Session.Today), mine, left, CollegeWorld.BiddingOpen(Session.Today)));
+        return c.EventsOf(Season).Select(e => CardOf(c, e, c.Field(e, Season, Session.Today), mine, left, CollegeWorld.BiddingOpen(Session.Today)));
     }
 
     [RelayCommand]
     private void ChangeBid()
     {
         if (Event is not { } e || C is not { } c) return;
+        if (e.IsOwn) { OpenBuilder(); return; }
         var my = c.MyBids(Me, Season).FirstOrDefault(b => b.Event == e.Key);
         if (my == null) { OpenBid(e); return; }
         Message = Session.WithdrawInvitationalBid(e.Key) ?? $"Bid to the {e.Name} withdrawn.";

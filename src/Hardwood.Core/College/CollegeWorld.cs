@@ -36,7 +36,9 @@ public sealed class CollegeGame
     public int? WinnerId => !Played ? null : HomePts > AwayPts ? HomeId : AwayId;
     /// <summary>Whether the game is on a neutral floor: every event (invitationals, showcases, tournaments, March), except the
     /// NIT's first three rounds, which the better seed hosts (run 193). A method, so it isn't saved.</summary>
-    public bool IsNeutral() => Event != null && !(Event == CollegeWorld.Nit && Round < 3);
+    public bool IsNeutral() => Event != null && !AtHost && !(Event == CollegeWorld.Nit && Round < 3);
+    /// <summary>I3: a game of the coached program's own event played in its arena (the host at home, not a neutral floor).</summary>
+    public bool AtHost { get; set; }
 }
 
 /// <summary>A side's leading scorer in a March Madness game (points, then rebounds and assists break ties). The name is kept
@@ -63,6 +65,9 @@ public sealed class CollegeSeason
     public Dictionary<string, int> EventWinners { get; set; } = new();
     /// <summary>Run 393 (I2): each invitational's field as it was played (event key → programs). Empty in a season begun before v0.380.0.</summary>
     public Dictionary<string, List<int>> InvitationalFields { get; set; } = new();
+    /// <summary>I3: the coached program's own event as this season was drawn with it (null: none), and its host when it plays at home.</summary>
+    public HostedEvent? HostedSpec { get; set; }
+    public Dictionary<string, int> EventHosts { get; set; } = new();
     public int? ChampionId { get; set; }
     public int? RunnerUpId { get; set; }
     public bool Selected { get; set; }
@@ -745,6 +750,7 @@ public sealed partial class CollegeWorld
         {
             var byRating = field.OrderByDescending(i => s.Elo[i]).ThenBy(i => i).ToList();
             var dates = EventDates(e, year);
+            if (e.IsOwn) { AddOwnEvent(s, e, byRating, dates); continue; } // I3
             if (e.IsBracket) { AddKnockout(s, e.Name, "Invitational", Seeded(byRating), dates); continue; }
             // A showcase is a one-night doubleheader: the best-rated against the fourth, the second against the third.
             for (int k = 0; k < byRating.Count / 2; k++)
@@ -1069,6 +1075,7 @@ public sealed partial class CollegeWorld
                 var day = name == Madness && MarchCalendar.SplitRound(next, s.Weekdays) ? MarchCalendar.SecondDay(date, i / 2, current.Count / 2) : date;
                 var ng = new CollegeGame { Date = day, HomeId = current[i].WinnerId!.Value, AwayId = current[i + 1].WinnerId!.Value, Stage = current[i].Stage, Event = name, Round = next, Slot = i / 2 };
                 if (name == Nit) NitHost(ng);
+                if (s.EventHosts.TryGetValue(name, out int at)) AtHome(ng, at); // I3: the host's own event in its arena
                 s.Games.Add(ng);
             }
             changed = true;

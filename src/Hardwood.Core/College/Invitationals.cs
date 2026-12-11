@@ -43,8 +43,17 @@ public sealed record InvitationalEvent(string Key, string Name, InvitationalKind
     public string[] Info { get; init; } = Array.Empty<string>();
     /// <summary>The kinds of rule on the hub card's chips ("Region", "Prestige", "Money").</summary>
     public string[] Entry { get; init; } = Array.Empty<string>();
+    /// <summary>I3: the hosting program of the coached program's own event (null for the ten).</summary>
+    public int? HostId { get; init; }
+    /// <summary>I3: the own event's badge shape, uploaded logo and format (null/"" for the ten: a disc and the bracket or card).</summary>
+    public string Shape { get; init; } = "circle";
+    public string? Logo { get; init; }
+    public HostFormat? Format { get; init; }
+    public string HostSlot { get; init; } = "";
+    public bool IsOwn => HostId != null;
+    public bool IsRoundRobin => Format == HostFormat.RoundRobin;
     public bool IsBracket => Kind == InvitationalKind.Bracket;
-    public string KindText => IsBracket ? $"Bracket · {Size}" : "Showcase";
+    public string KindText => IsRoundRobin ? "Round robin · 4" : IsBracket ? $"Bracket · {Size}" : "Showcase";
 }
 
 /// <summary>Run 392: the coached program's bid. Kept in its <see cref="NonConferencePlan"/> (saved with the program's books).</summary>
@@ -184,7 +193,7 @@ public sealed partial class CollegeWorld
     private static bool IsCarolinas(string state) => state is "NC" or "SC";
 
     /// <summary>The program that hosts an event (it takes a place), if the world has one in that city.</summary>
-    public int? HostOf(InvitationalEvent e) => e.HostCity is { } city
+    public int? HostOf(InvitationalEvent e) => e.HostId is { } own ? own : e.HostCity is { } city
         ? Programs.Where(t => t.City.Equals(city, StringComparison.OrdinalIgnoreCase)).Select(t => (int?)t.Id).FirstOrDefault()
           ?? Programs.Where(t => t.City.Contains(city, StringComparison.OrdinalIgnoreCase)).OrderBy(t => t.City.Length).Select(t => (int?)t.Id).FirstOrDefault()
         : null;
@@ -323,6 +332,7 @@ public sealed partial class CollegeWorld
     /// </summary>
     public List<FieldRow> Field(InvitationalEvent e, int season, DateOnly asOf, bool withDraw = true)
     {
+        if (e.IsOwn) return HostedFor(season) != null ? OwnField(e, season, asOf, withDraw) : new List<FieldRow>(); // I3
         var rows = new List<FieldRow>();
         var open = BidsOpen(season);
         if (e.InviteOnly)
@@ -389,6 +399,7 @@ public sealed partial class CollegeWorld
             var events = Catalog.Where(e => e.Kind == kind).ToList();
             var pre = events.ToDictionary(e => e.Key, e => Field(e, season, day, withDraw: false));
             var busy = pre.Values.SelectMany(rows => rows.Select(r => r.ProgramId)).ToHashSet();
+            if (ManagedProgramId is { } host && HostsOwnKind(host, kind, season)) busy.Add(host); // I3: it plays its own event
             // Run 393: the coached program is drawn like any other when it didn't bid for an event of this kind (one that bid is in
             // the bidders' rows above, so it isn't drawn).
             foreach (var e in events)
@@ -476,6 +487,7 @@ public sealed partial class CollegeWorld
         if (Catalog.FirstOrDefault(o => o.Kind == e.Kind && HostOf(o) == me.Id) is { } hosted) return $"You host the {hosted.Name}: that's your {(e.IsBracket ? "bracket event" : "showcase")}.";
         if (mine.Any(b => b.Event == key)) return "You've already bid for this one this season.";
         if (!e.IsBracket && InvitedFour().Contains(me.Id)) return "You're in the Crown Jewel Classic: that's your showcase."; // run 393
+        if (HostsOwnKind(me.Id, e.Kind, season)) return $"You host the {HostedFor(season)!.Name}: that's your {(e.IsBracket ? "bracket event" : "showcase")}."; // I3
         var same = mine.Where(b => EventOf(b.Event)!.Kind == e.Kind && b.Status is BidStatus.Pending or BidStatus.Accepted or BidStatus.Waitlist or BidStatus.Queued).ToList();
         // Review (run 392): the live bracket bid is whichever is pending or waitlisted (a backup that went out is one).
         var main = e.IsBracket ? same.FirstOrDefault(b => b.Status is BidStatus.Pending or BidStatus.Waitlist) : null;
