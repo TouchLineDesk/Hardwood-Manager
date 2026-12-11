@@ -1122,6 +1122,14 @@ public static class PossessionChoreographer
                 }
                 // Run 283: the shot waits for the shooter to be on his spot (review: a short drive too).
                 if (e.Kind == PlayKind.Shot) playAt = Math.Max(playAt, ready[target] + 0.1);
+                // H453 (run 402): his spot is a key the play needs up to the release. A shooter whose last key is already his
+                // spot waits there; one who is late for it (a long way to come after a stop) now runs for it to the release
+                // instead of strolling toward a later key (a rim shot let go 10.5 ft out).
+                if (e.Kind == PlayKind.Shot && c.Tracks[target] is { } sk && sk[^1].T < playAt - 0.1 && sk[^1].P.DistanceTo(shotSpot.Clamp()) < 0.01)
+                {
+                    sk.Add((playAt - 0.05, shotSpot.Clamp()));
+                    c.HardKeys.Add((target, sk.Count - 1));
+                }
                 // Run 285 (V3, #1362): the defence meets the play. The shooter's man closes out to the catch (a sprint that
                 // pulls up short of him) or contests the pull-up; on a drive the help steps in at the rim and the next man
                 // rotates; a fouler is on his man as the whistle goes. The rest guard the ball and their men through the set

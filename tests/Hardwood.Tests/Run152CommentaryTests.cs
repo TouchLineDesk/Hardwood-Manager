@@ -176,7 +176,10 @@ public class Run152CommentaryTests
             // A clutch plan for us (both runs carry it, so the plain game is the same game): the chip shows while it plays.
             Tactic Ours() { var t = new Tactic(); t.Presets.Add(new TacticPreset { Name = "Closer", System = OffensiveSystem.PickAndRoll, Scheme = t.Scheme, Pace = 92 }); t.LateGamePreset = "Closer"; return t; }
             home.Tactic = Ours(); away.Tactic = new Tactic();
+            // H453 (run 402): a dated game rolls injuries; put back who was hurt before it, so the watched game is the same game.
+            var hurt = home.Roster.Concat(away.Roster).ToDictionary(p => p, p => p.Injury);
             var plain = new GameSimulator().StartLive(home, away, s.League.Rules, 152, s.Today); plain.Finish();
+            foreach (var (p, inj) in hurt) p.Injury = inj;
             home.Tactic = Ours(); away.Tactic = new Tactic();
             var game = new GameSimulator().StartLive(home, away, s.League.Rules, 152, s.Today);
             var page = new LiveGameViewModel(vm, game, new());
