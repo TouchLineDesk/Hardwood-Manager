@@ -2173,6 +2173,9 @@ public sealed partial class GameSession
                 + $"An untouched copy of the old save was kept at:\n{save.BackupPath}", "Board");
             session.SaveNow();
         }
+        // Run 392: the coached program's mark isn't saved. Mark it now, or a reload in the held summer drew next season with no
+        // coached program (its non-conference plan and invitational bids ignored; found by Run185 once a plan existed).
+        if (session.World.College is { } cw) cw.ManagedProgramId = session.Employed && session.InCollege ? session.HumanTeam.Id : null;
         return session;
     }
 
