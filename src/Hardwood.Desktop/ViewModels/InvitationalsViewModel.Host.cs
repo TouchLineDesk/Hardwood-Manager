@@ -102,6 +102,7 @@ public sealed partial class InvitationalsViewModel
         {
             Name = $"{c.Program(Me)!.City} Holiday Classic".Replace("  ", " "), Main = Hex(Session.HumanTeam.PrimaryColor, "#1B2433"), Trim = Hex(Session.HumanTeam.SecondaryColor, "#E2C172"),
         };
+        _spec.Host = Me;
         _building = true;
         BuilderName = _spec.Name;
         _building = false;
@@ -162,11 +163,17 @@ public sealed partial class InvitationalsViewModel
         var info = new FileInfo(path);
         if (!info.Exists) return "That file isn't there.";
         if (info.Length > 2_000_000) return "That file is over 2 MB: use a smaller logo.";
-        try { using var s = File.OpenRead(path); using var bmp = new Avalonia.Media.Imaging.Bitmap(s); if (bmp.PixelSize.Width < 16 || bmp.PixelSize.Height < 16) return "That image is too small (16 × 16 at least)."; }
+        try
+        {
+            // Decoded at a capped width, so a small file of huge dimensions can't eat the memory.
+            using var s = File.OpenRead(path);
+            using var bmp = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 256);
+            if (bmp.PixelSize.Width < 16 || bmp.PixelSize.Height < 16) return "That image is too small (16 × 16 at least).";
+        }
         catch (Exception) { return "That file isn't an image the game can read."; }
-        Directory.CreateDirectory(LogoFolder);
         string name = $"event-{Me}-{DateTime.UtcNow:yyyyMMddHHmmss}{(ext == ".jpeg" ? ".jpg" : ext)}";
-        File.Copy(path, Path.Combine(LogoFolder, name), overwrite: true);
+        try { Directory.CreateDirectory(LogoFolder); File.Copy(path, Path.Combine(LogoFolder, name), overwrite: true); }
+        catch (Exception ex) { return $"The logo couldn't be copied into the careers folder ({ex.Message})."; }
         _spec.Logo = name;
         BuildBuilder();
         return null;

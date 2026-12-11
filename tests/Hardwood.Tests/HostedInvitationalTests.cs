@@ -166,4 +166,30 @@ public class HostedInvitationalTests
         var extra = c.OwnBids(2027).Where(x => x.Sent <= new DateOnly(2027, 7, 1)).Skip(3 - yes).FirstOrDefault();
         if (extra.Id != 0) Assert.Contains("full", c.AnswerOwnBid(extra.Id, true, new DateOnly(2027, 7, 1)));
     }
+
+    [Fact]
+    public void Review_fixes_no_double_days_no_two_events_of_a_kind_and_only_copied_logos()
+    {
+        // The own event never falls on one of the ten events' days, in any slot or format.
+        foreach (var (slot, _) in CollegeWorld.HostSlots)
+            foreach (var f in new[] { HostFormat.Bracket4, HostFormat.Bracket8, HostFormat.RoundRobin, HostFormat.Showcase })
+            {
+                var ten = CollegeWorld.Catalog.SelectMany(e => CollegeWorld.EventDates(e, 2027)).ToHashSet();
+                Assert.DoesNotContain(CollegeWorld.OwnDates(slot, f, 2027), ten.Contains);
+            }
+        var (c, me) = Host();
+        var day = new DateOnly(2027, 4, 20);
+        var bracket = CollegeWorld.Catalog.First(e => e.IsBracket && c.EntryBlock(e, me.Id, 60) == null && c.HostOf(e) != me.Id);
+        Assert.Null(c.PlaceBid(me, bracket.Key, BidOffer.Standard, false, day, 60));
+        Assert.Contains("Withdraw your bid", c.SaveHosted(me.Id, Spec(), day));
+        Assert.Null(c.SaveHosted(me.Id, Spec(HostFormat.Showcase), day)); // the other kind is fine
+        var bad = Spec(HostFormat.Showcase); bad.Logo = "../../etc/passwd";
+        Assert.Contains("logo", c.SaveHosted(me.Id, bad, day));
+        // A big buy-in with no fee: invitations mostly say no.
+        var greedy = Spec(); greedy.Fee = 0; greedy.BuyIn = 200_000; greedy.Host = me.Id;
+        greedy.Invites = c.Programs.Where(t => t.Id != me.Id).Take(7).Select(t => t.Id).ToList();
+        var p = c.Project(me.Id, greedy, 2027);
+        _out.WriteLine(p.ToString());
+        Assert.True(p.BuyIns <= 2 * 200_000, $"buy-ins {p.BuyIns}");
+    }
 }

@@ -38,6 +38,8 @@ public sealed class HostedEvent
     public int Ticket { get; set; } = 30;
     /// <summary>Programs the host invites by hand (they answer 7 days later).</summary>
     public List<int> Invites { get; set; } = new();
+    /// <summary>The day each invitation went out (it's answered 7 days later; one sent before bids open is answered from then).</summary>
+    public Dictionary<int, DateOnly> InvitedOn { get; set; } = new();
     /// <summary>The host's answers to bids, "season:programId" → accepted (true) or turned down (false).</summary>
     public Dictionary<string, bool> Picks { get; set; } = new();
     public int FirstSeason { get; set; }
@@ -54,7 +56,7 @@ public sealed class HostedEvent
     public HostedEvent Copy()
     {
         var c = (HostedEvent)MemberwiseClone();
-        c.Invites = Invites.ToList(); c.Picks = new(Picks); c.Settled = Settled.ToList();
+        c.Invites = Invites.ToList(); c.InvitedOn = new(InvitedOn); c.Picks = new(Picks); c.Settled = Settled.ToList();
         return c;
     }
 }
@@ -142,6 +144,13 @@ public sealed partial class CollegeWorld
         if (!HostSlots.Any(s => s.Key == spec.Slot)) return "Pick a holiday slot.";
         if (spec.City.Length > 0 && !HostCities.Contains(spec.City)) return "Pick a city from the list.";
         if (spec.Region.Length > 0 && !HostRegions.Contains(spec.Region)) return "Pick a region from the list.";
+        if (spec.Logo != null && !System.Text.RegularExpressions.Regex.IsMatch(spec.Logo, @"^event-\d+-\d{14}\.(png|jpg|webp)$")) return "That logo file isn't one the game copied.";
+        // Review: a program already in (or bidding for) one of the ten of this kind can't host that kind the same season.
+        var kind = spec.Kind;
+        if (MyBids(id, season).FirstOrDefault(b => EventOf(b.Event)?.Kind == kind && b.Status is BidStatus.Accepted or BidStatus.Pending or BidStatus.Waitlist or BidStatus.Queued) is { } busy)
+            return busy.Status == BidStatus.Accepted
+                ? $"You're in the {EventOf(busy.Event)!.Name} in {season}-{(season + 1) % 100:00}: host a {(kind == InvitationalKind.Bracket ? "showcase" : "bracket or round robin")} that season, or wait a year."
+                : $"Withdraw your bid for the {EventOf(busy.Event)!.Name} first: you can't play two {(kind == InvitationalKind.Bracket ? "bracket events" : "showcases")} a season.";
         team.Money.Program.Schedule ??= new NonConferencePlan();
         var keep = have ?? new HostedEvent { FirstSeason = season, CreatedOn = today };
         var saved = spec.Copy();
@@ -156,6 +165,7 @@ public sealed partial class CollegeWorld
         saved.Standing = keep.Standing;
         saved.Settled = keep.Settled.ToList();
         saved.Picks = keep.Picks;
+        saved.InvitedOn = saved.Invites.ToDictionary(i => i, i => keep.InvitedOn.TryGetValue(i, out var d) ? d : today);
         saved.Host = id;
         team.Money.Program.Schedule.Hosted = saved;
         return null;
@@ -210,6 +220,7 @@ public sealed partial class CollegeWorld
         };
         int n = format switch { HostFormat.Showcase => 1, HostFormat.Bracket4 => 2, _ => 3 };
         var nc = NonConferenceDates(year).ToHashSet();
+        foreach (var ten in Catalog) nc.UnionWith(EventDates(ten, year)); // review: never on one of the ten events' days (the host can't play twice)
         var days = new List<DateOnly>();
         for (var d = anchor; days.Count < n; d = d.AddDays(1))
             if (!nc.Contains(d)) days.Add(d);
@@ -268,8 +279,9 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>Whether an invited program says yes (a stable hash; a much bigger name is less keen, and it answers 7 days after).</summary>
+    /// <remarks>Review: the money counts: every $2K of fee over the buy-in adds a point, every $2K of buy-in over the fee takes one; a smaller name's eagerness is capped at 30 points.</remarks>
     private bool InviteYes(HostedEvent h, int season, int id) =>
-        Stir(season, id, 3915) % 100 < Math.Clamp(70 - (InvPrestige(id) - InvPrestige(ManagedProgramId ?? id)) * 2 + (h.Standing - 45), 15, 95);
+        Stir(season, id, 3915) % 100 < Math.Clamp(60 + Math.Min(30, (InvPrestige(h.Host) - InvPrestige(id)) * 2) + (h.Standing - 45) + (h.Fee - h.BuyIn) / 2_000.0, 3, 95);
 
     /// <summary>
     /// The hosted event's field: the host, the invitations (yes or no 7 days after the event was made or the invite was added,
@@ -282,12 +294,12 @@ public sealed partial class CollegeWorld
         int me = ManagedProgramId!.Value;
         var open = BidsOpen(season);
         var rows = new List<FieldRow> { new(me, BidStatus.Host, "Your event: always in", open, open, true, 0) };
-        var invited = h.FirstSeason == season && h.CreatedOn > open ? h.CreatedOn : open;
         foreach (var i in h.Invites.Where(i => Program(i) != null))
         {
+            var invited = h.InvitedOn.TryGetValue(i, out var on) && on > open ? on : open;
             var reply = invited.AddDays(7);
             bool yes = InviteYes(h, season, i);
-            bool due = reply <= asOf;
+            bool due = reply <= asOf || asOf >= FieldsSetOn(season); // still unanswered on Aug 15: the answer comes with the field
             rows.Add(new(i, !due ? BidStatus.Pending : yes ? BidStatus.Accepted : BidStatus.TurnedDown,
                 !due ? $"Invited · answer due {reply:MMM d}" : yes ? "Accepted your invitation" : "Declined your invitation", invited, reply, false, InvPrestige(i)));
         }
@@ -310,8 +322,12 @@ public sealed partial class CollegeWorld
             if (taken < e.Size) { rows[w.k] = w.r with { Status = BidStatus.Accepted, Why = "Your AD filled an open place on Aug 15" }; taken++; }
             else rows[w.k] = w.r with { Status = BidStatus.TurnedDown, Why = "No place left on Aug 15" };
         }
-        if (taken < e.Size && Season.Year == season && Season.InvitationalFields.TryGetValue(OwnKey, out var played))
+        if (Season.Year == season && Season.InvitationalFields.TryGetValue(OwnKey, out var played))
         {
+            // Review: once the season is drawn the page shows the field played (a program already in another event that week was left out).
+            for (int k = 0; k < rows.Count; k++)
+                if (rows[k].Status == BidStatus.Accepted && !played.Contains(rows[k].ProgramId))
+                    rows[k] = rows[k] with { Status = BidStatus.TurnedDown, Why = "Already playing another event that week" };
             var placed = rows.Where(r => r.Status is BidStatus.Accepted or BidStatus.Host).Select(r => r.ProgramId).ToHashSet();
             var day = FieldsSetOn(season);
             foreach (var i in played.Where(i => !placed.Contains(i))) rows.Add(new(i, BidStatus.Drawn, "Placed by the conference office's draw", day, day, false, 0));
@@ -350,7 +366,7 @@ public sealed partial class CollegeWorld
         long visitors = size - 1;
         long venue = spec.City.Length > 0 ? 60_000 * nights : 15_000 * nights;
         // Only programs that came by a bid or an invitation pay the buy-in (one the draw placed didn't ask to come).
-        long paying = payers ?? Math.Min(visitors, expected + spec.Invites.Count);
+        long paying = payers ?? Math.Min(visitors, expected + spec.Invites.Count(i => InviteYes(spec, season, i)));
         return new HostProjection(expected, open, crowd, seats, gate, tv, spec.BuyIn * paying, spec.Fee * visitors, venue);
     }
 

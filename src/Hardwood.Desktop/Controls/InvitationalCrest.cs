@@ -53,7 +53,7 @@ public sealed class InvitationalCrest : Control
 
     public static Bitmap? LogoOf(string? file)
     {
-        if (file == null || LogoFolder == null) return null;
+        if (file == null || LogoFolder == null || Path.GetFileName(file) != file) return null; // a bare file name in the logo folder only
         if (Logos.TryGetValue(file, out var have)) return have;
         Bitmap? bmp = null;
         try { var path = Path.Combine(LogoFolder, file); if (File.Exists(path)) bmp = new Bitmap(path); } catch (Exception) { bmp = null; }
