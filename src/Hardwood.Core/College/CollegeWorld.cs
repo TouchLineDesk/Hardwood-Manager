@@ -61,6 +61,8 @@ public sealed class CollegeSeason
     public Dictionary<int, int> Seeds { get; set; } = new();
     public Dictionary<string, int> ConferenceChampions { get; set; } = new();
     public Dictionary<string, int> EventWinners { get; set; } = new();
+    /// <summary>Run 393 (I2): each invitational's field as it was played (event key → programs). Empty in a season begun before v0.380.0.</summary>
+    public Dictionary<string, List<int>> InvitationalFields { get; set; } = new();
     public int? ChampionId { get; set; }
     public int? RunnerUpId { get; set; }
     public bool Selected { get; set; }
@@ -85,7 +87,12 @@ public sealed class CollegeSeason
     public bool Weekdays { get; set; }
 }
 
-public sealed record CollegeChampion(int Year, int ChampionId, string Champion, int RunnerUpId, string RunnerUp);
+public sealed record CollegeChampion(int Year, int ChampionId, string Champion, int RunnerUpId, string RunnerUp)
+{
+    /// <summary>Run 393 (I2): the season's invitationals, event key → what happened ("Duke beat Kansas 81-74" or a showcase's
+    /// two results), for an event's Past champions. Null in seasons kept before v0.380.0.</summary>
+    public Dictionary<string, InvitationalResult>? Invitationals { get; init; }
+}
 
 /// <summary>
 /// College basketball (decisions #76, #82-85, #95-98): about 120 computer-run programs whose rosters hold every
@@ -671,7 +678,6 @@ public sealed partial class CollegeWorld
     // ------------------------------------------------------------------------------------------
     // The season (decision #96).
 
-    private static readonly string[] Invitationals = { "Island Classic", "Empire Invitational", "Bayou Shootout", "Desert Showdown", "Pacific Rim Classic", "Lakeshore Invitational", "Smoky Mountain Classic", "Sunshine Showcase" };
     private static readonly string[] Showcases = { "Liberty Bowl Showcase", "Gateway Classic", "Peach Showcase", "Lone Star Classic", "Rose Garden Showcase", "Motor City Classic", "Crescent City Showcase", "Bluegrass Classic", "Golden Gate Showcase", "Windy City Classic", "Mile High Showcase", "Music City Classic" };
 
     public void StartSeason(int year, Rng rng)
@@ -680,11 +686,11 @@ public sealed partial class CollegeWorld
         foreach (var t in Programs)
             s.Elo[t.Id] = 1500 + (QuickSim.Strength(t) - 85) * 8 + (Prestige[t.Id] - 50) * 2;
         var ids = Programs.Select(t => t.Id).ToList();
-        // Invitationals (Thanksgiving week): eight brackets of eight, invited by prestige with some luck. H159 (run 156): drawn
-        // before the non-conference rounds, so an invited program's non-conference count can allow for its bracket games.
-        var invited = ids.OrderByDescending(i => Prestige[i] + rng.NextGaussian(0, 15)).Take(64).OrderBy(_ => rng.NextDouble()).ToList();
-        ApplyHoliday(invited, year); // run 192: the coached program's holiday choice (no random draws)
-        var invitedSet = invited.ToHashSet();
+        // Run 393 (I2, `danny-invitationals-dec10`): the ten invitationals' fields, as the bids and the Aug 15 draw set them (no
+        // random draws). H159 (run 156): drawn before the non-conference rounds, so a bracket program's non-conference count can
+        // allow for its bracket games.
+        var events = PlayedFields(year, s);
+        var invitedSet = events.Where(x => x.Event.IsBracket).SelectMany(x => x.Field).ToHashSet();
         // H159 (run 156): non-conference games fill each program's season to about 30 regular-season games (real D-I plays
         // 29-32), not a flat ten (a small conference's season was 24-28 games). Dates: Tuesdays and Fridays from November 3
         // to December 18 (not Thanksgiving week), then the days between the December showcases and conference play.
@@ -735,11 +741,14 @@ public sealed partial class CollegeWorld
                 owed[a]--; owed[b]--;
             }
         }
-        for (int e = 0; e < Invitationals.Length; e++)
+        foreach (var (e, field) in events)
         {
-            var field = invited.Skip(e * 8).Take(8).OrderByDescending(i => s.Elo[i]).ToList();
-            var idates = new List<DateOnly> { new(year, 11, 25), new(year, 11, 26), new(year, 11, 27) };
-            AddKnockout(s, Invitationals[e], "Invitational", Seeded(field), idates);
+            var byRating = field.OrderByDescending(i => s.Elo[i]).ThenBy(i => i).ToList();
+            var dates = EventDates(e, year);
+            if (e.IsBracket) { AddKnockout(s, e.Name, "Invitational", Seeded(byRating), dates); continue; }
+            // A showcase is a one-night doubleheader: the best-rated against the fourth, the second against the third.
+            for (int k = 0; k < byRating.Count / 2; k++)
+                s.Games.Add(new CollegeGame { Date = dates[0], HomeId = byRating[k], AwayId = byRating[byRating.Count - 1 - k], Stage = "Showcase", Event = e.Name, Round = 0, Slot = k });
         }
         // Conference play: a single round robin, Tuesdays and Saturdays from early January. R3: a real conference of ten
         // or fewer plays home and away (as the Ivy and most small leagues do), so every program plays about 30 games.
@@ -1068,7 +1077,7 @@ public sealed partial class CollegeWorld
 
         // December showcases once the non-conference season and invitationals are done.
         // H159 (run 156): non-conference games now run on after the showcases (December 22-30), so only those before them count.
-        if (!s.Games.Any(g => g.Stage == "Showcase") && s.Games.Where(g => g.Stage is "Non-conference" or "Invitational" && g.Date < new DateOnly(s.Year, 12, 19)).All(g => g.Played))
+        if (!s.Games.Any(g => g.Stage == "Showcase") && !s.Games.Any(g => IsCatalogEvent(g.Event)) && s.Games.Where(g => g.Stage is "Non-conference" or "Invitational" && g.Date < new DateOnly(s.Year, 12, 19)).All(g => g.Played))
         {
             var top = Programs.Select(t => t.Id).OrderByDescending(i => s.Elo[i]).Take(30).ToList();
             // Run 192: a coached program that asked for a showcase when the schedule was drawn gets a top-30 opponent (neutral floor).
@@ -1119,7 +1128,7 @@ public sealed partial class CollegeWorld
             var final = s.Games.Where(g => g.Event == Madness).OrderBy(g => g.Round).Last();
             s.ChampionId = champ; s.RunnerUpId = final.HomeId == champ ? final.AwayId : final.HomeId;
             var c = Program(champ)!; var r = Program(s.RunnerUpId.Value)!;
-            History.Add(new CollegeChampion(s.Year, champ, c.FullName, r.Id, r.FullName));
+            History.Add(new CollegeChampion(s.Year, champ, c.FullName, r.Id, r.FullName) { Invitationals = InvitationalResults(s) }); // run 393: past champions
             News.Add(ChampionNews(final));
             // CS5 (run 135): the season's honours are voted with the title decided (their own random stream, #972).
             // Review (run 136): the honours are voted on the poll as the regular season left it, not the final (March) poll,
@@ -1376,7 +1385,9 @@ public sealed partial class CollegeWorld
             if (s.ChampionId != null) return "Season complete";
             var next = s.Games.Where(g => !g.Played).OrderBy(g => g.Date).FirstOrDefault();
             if (next == null) return "Between stages";
-            return next.Event == Madness ? $"March Madness: {RoundName(next.Round)}" : next.Stage;
+            // Run 393: a showcase is one night inside the non-conference season, not a stage of its own (opening night's card is
+            // the season's first game, and the top bar read "showcase" all October).
+            return next.Event == Madness ? $"March Madness: {RoundName(next.Round)}" : next.Stage == "Showcase" ? "Non-conference" : next.Stage;
         }
     }
 

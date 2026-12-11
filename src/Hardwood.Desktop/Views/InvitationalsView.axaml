@@ -25,7 +25,6 @@
             <TextBlock Text="Invitationals" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
             <TextBlock x:Name="InvStatus" Text="{Binding StatusLine}" Foreground="#E2C172" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </WrapPanel>
-          <TextBlock x:Name="InvPlayNote" Text="{Binding PlayNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsOpen}"/>
           <ItemsControl x:Name="InvTiles" ItemsSource="{Binding Tiles}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="128" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -225,7 +224,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-          <ItemsControl x:Name="InvChips" ItemsSource="{Binding FieldChips}">
+          <ItemsControl x:Name="InvChips" ItemsSource="{Binding FieldChips}" IsVisible="{Binding ShowFieldTab}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InvTab">
@@ -235,7 +234,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Border x:Name="InvField" Classes="inv" Padding="0" ClipToBounds="True">
+          <Border x:Name="InvField" Classes="inv" Padding="0" ClipToBounds="True" IsVisible="{Binding ShowFieldTab}">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
               <StackPanel MinWidth="900">
                 <Grid Height="36" Background="#13161D" ColumnDefinitions="2.2*,1.3*,0.8*,1.2*,1.1*,2.4*" Margin="12,0">
@@ -267,6 +266,83 @@
                 <TextBlock Text="{Binding FieldEmpty}" Classes="muted" Margin="12" IsVisible="{Binding FieldEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               </StackPanel>
             </ScrollViewer>
+          </Border>
+          <!-- Run 393 (I2): Bracket & schedule -->
+          <StackPanel x:Name="InvBracketTab" Spacing="10" IsVisible="{Binding ShowBracketTab}">
+            <TextBlock x:Name="InvBracketNote" Text="{Binding BracketNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding BracketNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <ItemsControl x:Name="InvRounds" ItemsSource="{Binding Rounds}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:InvRound">
+                  <Border Classes="inv" Padding="12,10" Margin="0,0,10,10">
+                    <StackPanel Spacing="8">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Title}" Classes="cap"/>
+                        <TextBlock Text="{Binding When}" Foreground="#E2C172" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <ItemsControl ItemsSource="{Binding Games}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:InvGame">
+                            <Border Background="#13161D" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                              <StackPanel Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Text="{Binding Top}" FontWeight="{Binding TopWeight}" Foreground="{Binding TopFg}" TextTrimming="CharacterEllipsis"/>
+                                  <TextBlock Grid.Column="1" Text="{Binding TopScore}" FontWeight="Bold" Foreground="{Binding TopFg}" Margin="8,0,0,0"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Text="{Binding Bottom}" FontWeight="{Binding BottomWeight}" Foreground="{Binding BottomFg}" TextTrimming="CharacterEllipsis"/>
+                                  <TextBlock Grid.Column="1" Text="{Binding BottomScore}" FontWeight="Bold" Foreground="{Binding BottomFg}" Margin="8,0,0,0"/>
+                                </Grid>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <!-- Run 393: Past champions -->
+          <Border x:Name="InvPastTab" Classes="inv" Padding="0" ClipToBounds="True" IsVisible="{Binding ShowPastTab}">
+            <StackPanel>
+              <Grid Height="36" Background="#13161D" ColumnDefinitions="80,*" Margin="12,0">
+                <Grid.Styles><Style Selector="TextBlock"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="LetterSpacing" Value="0.5"/><Setter Property="VerticalAlignment" Value="Center"/></Style></Grid.Styles>
+                <TextBlock Text="SEASON"/><TextBlock Grid.Column="1" Text="{Binding PastHeader}"/>
+              </Grid>
+              <ItemsControl x:Name="InvPastRows" ItemsSource="{Binding PastRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:InvPast">
+                    <Border BorderBrush="#222834" BorderThickness="0,1,0,0" Background="{Binding RowBg}">
+                      <Grid MinHeight="40" ColumnDefinitions="3,77,*">
+                        <Border Background="{Binding Edge}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Season}" FontWeight="Bold" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                        <StackPanel Grid.Column="2" Spacing="1" VerticalAlignment="Center" Margin="0,6,12,6">
+                          <TextBlock Text="{Binding Champion}" FontWeight="Bold" TextWrapping="Wrap" IsVisible="{Binding Champion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                          <TextBlock Text="{Binding Line}" Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="InvPastEmpty" Text="{Binding PastEmpty}" Classes="muted" Margin="12" TextWrapping="Wrap" IsVisible="{Binding PastEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+          <!-- Run 393: Rules -->
+          <Border x:Name="InvRulesTab" Classes="inv" Padding="14" IsVisible="{Binding ShowRulesTab}">
+            <ItemsControl x:Name="InvRuleRows" ItemsSource="{Binding RuleRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:InvRuleRow">
+                  <Grid ColumnDefinitions="130,*" Margin="0,0,0,10">
+                    <TextBlock Text="{Binding Label}" Classes="cap" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </Border>
         </StackPanel>
       </StackPanel>

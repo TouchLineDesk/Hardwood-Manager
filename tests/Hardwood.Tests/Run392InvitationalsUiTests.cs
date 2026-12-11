@@ -95,7 +95,7 @@ public class Run392InvitationalsUiTests
             Assert.True(page.ShowEvent);
             Assert.Contains(page.FieldRows, r => r.Mine && r.Status == "Pending");
             Assert.Equal("Withdraw bid", page.ChangeBidText);
-            Assert.All(page.EventTabs.Skip(1), t => Assert.False(t.Enabled));
+            Assert.All(page.EventTabs, t => Assert.True(t.Enabled)); // run 393: the bracket, past champions and rules are built
             Check("event page");
             page.BackToHubCommand.Execute(null);
             Assert.True(page.ShowHub);

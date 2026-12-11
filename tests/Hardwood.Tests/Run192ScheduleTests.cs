@@ -31,20 +31,20 @@ public class Run192ScheduleTests
     private static int Opp(CollegeGame g, int me) => g.HomeId == me ? g.AwayId : g.HomeId;
 
     [Fact]
-    public void Buy_games_home_and_homes_and_the_holiday_choice_are_drawn_into_the_schedule()
+    public void Buy_games_and_home_and_homes_are_drawn_into_the_schedule()
     {
         var (c, me) = World("George Mason");
         var books = c.Program(me)!.Money.Program;
 
         // Buy games: five low-majors come to our gym; no holiday tournament.
-        books.Schedule = new NonConferencePlan { Mix = ScheduleMix.BuyGames, Holiday = "" };
+        books.Schedule = new NonConferencePlan { Mix = ScheduleMix.BuyGames };
         c.StartSeason(2027, new Rng(31));
         var nc = Mine(c, me, "Non-conference");
         var buys = nc.Where(g => g.HomeId == me && c.Prestige[g.AwayId] < CollegeWorld.BuyGameMaxPrestige).ToList();
         _out.WriteLine(c.NonConferenceSummary(me));
         Assert.Equal(CollegeWorld.BuyGameCount, books.Schedule.BuyGamesBooked);
         Assert.True(buys.Count >= CollegeWorld.BuyGameCount, $"{buys.Count} buy games at home");
-        Assert.Empty(Mine(c, me, "Invitational"));
+        Assert.Empty(Mine(c, me, "Invitational").Where(g => CollegeWorld.IsBigEvent(CollegeWorld.EventNamed(g.Event)!))); // run 393: no big field to soften the AD
         Assert.Equal(1, c.ScheduleTargetShift(me, 2027));
         Assert.Contains("one more win", c.ScheduleTargetNote(me, 2027));
         Assert.All(nc, g => Assert.NotEqual(c.ConferenceOf[me], c.ConferenceOf[Opp(g, me)]));
@@ -53,9 +53,8 @@ public class Run192ScheduleTests
         Assert.InRange(total, 29, 32);
         var weak = c.ScheduleStrength(me)!.Value;
 
-        // Home-and-homes with power programs, and a holiday tournament we pick.
-        string holiday = CollegeWorld.HolidayEvents.First(h => !CollegeWorld.IsMajorHoliday(h));
-        books.Schedule = new NonConferencePlan { Mix = ScheduleMix.Tough, Holiday = holiday };
+        // Home-and-homes with power programs (run 393: holiday events are bid for on the Invitationals page).
+        books.Schedule = new NonConferencePlan { Mix = ScheduleMix.Tough };
         c.StartSeason(2028, new Rng(31));
         var series = books.Schedule.Series.Where(s => s.FirstYear == 2028).ToList();
         Assert.Equal(CollegeWorld.NewSeriesCount, series.Count);
@@ -66,7 +65,6 @@ public class Run192ScheduleTests
             Assert.Equal(s.HomeFirst, g.HomeId == me);
             Assert.True(c.Prestige[s.OpponentId] >= CollegeWorld.PowerPrestige);
         }
-        Assert.Contains(Mine(c, me, "Invitational"), g => g.Event == holiday);
         Assert.Equal(-1, c.ScheduleTargetShift(me, 2028));
         var tough = c.ScheduleStrength(me)!.Value;
         _out.WriteLine($"{c.NonConferenceSummary(me)} SOS {tough.Rank} (non-conf {tough.NonConfRank}) vs buy games {weak.Rank} (non-conf {weak.NonConfRank})");
@@ -87,40 +85,17 @@ public class Run192ScheduleTests
     }
 
     [Fact]
-    public void A_major_holiday_needs_prestige_and_no_plan_draws_exactly_as_before()
-    {
-        var (c, me) = World("George Mason");
-        string major = CollegeWorld.HolidayEvents[0];
-        Assert.True(CollegeWorld.IsMajorHoliday(major));
-        if (c.Prestige[me] < CollegeWorld.MajorHolidayPrestige) Assert.NotNull(c.HolidayBlocked(me, major));
-        var (big, duke) = World("Duke");
-        Assert.Null(big.HolidayBlocked(duke, major));
-        big.Program(duke)!.Money.Program.Schedule = new NonConferencePlan { Holiday = major };
-        big.StartSeason(2027, new Rng(7));
-        Assert.Contains(Mine(big, duke, "Invitational"), g => g.Event == major);
-
-        // No plan: the draw is the one every program got before run 192.
-        var (a, ma) = World("George Mason");
-        var (b, _) = World("George Mason");
-        b.ManagedProgramId = null;
-        a.StartSeason(2027, new Rng(11));
-        b.StartSeason(2027, new Rng(11));
-        Assert.Equal(b.Season.Games.Select(g => (g.Date, g.HomeId, g.AwayId, g.Stage)), a.Season.Games.Select(g => (g.Date, g.HomeId, g.AwayId, g.Stage)));
-    }
-
-    [Fact]
-    public void A_showcase_request_puts_us_in_December_and_the_welcome_shows_the_schedule()
+    public void A_buy_game_plan_moves_the_AD_next_season_and_the_welcome_shows_the_schedule()
     {
         var (_, world0) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(9, 2026, GameSession.DefaultFullSim);
         int id = world0.College!.Programs.First(p => p.FullName.StartsWith("George Mason")).Id;
         var s = GameSession.NewGame(9, id, null);
         var c = s.World.College!;
         Assert.DoesNotContain(c.Programs.Select(t => t.Id).OrderByDescending(i => c.Season.Elo[i]).Take(30), i => i == id);
-        // Ticked during the season: the request waits for next season's draw (the AD's target is already set).
-        s.HumanTeam.Money.Program.Schedule = new NonConferencePlan { Showcase = true, Mix = ScheduleMix.BuyGames };
+        // Chosen during the season: the plan waits for next season's draw (the AD's target is already set).
+        s.HumanTeam.Money.Program.Schedule = new NonConferencePlan { Mix = ScheduleMix.BuyGames };
         int guard = 0;
         while (s.Today < new DateOnly(2026, 12, 22) && guard++ < 120) s.AdvanceDay();
-        Assert.DoesNotContain(c.Season.Games, g => g.Stage == "Showcase" && (g.HomeId == id || g.AwayId == id));
         string? line = s.ScheduleLine();
         _out.WriteLine(line);
         Assert.NotNull(line);
@@ -136,7 +111,6 @@ public class Run192ScheduleTests
         Assert.Equal(2027, c.Season.Year);
         var plan = s.HumanTeam.Money.Program.Schedule;
         Assert.Equal(2027, plan.DrawnYear);
-        Assert.True(plan.DrawnShowcase);
         Assert.Equal(CollegeWorld.BuyGameCount, plan.BuyGamesBooked);
         Assert.Equal(1, s.Job.Current!.ScheduleShift);
         var goal = s.Inbox.Last(m => m.Title.StartsWith("Expectations for 2027"));
@@ -146,11 +120,5 @@ public class Run192ScheduleTests
         _out.WriteLine(welcome.Body);
         Assert.Contains("Your schedule:", welcome.Body);
 
-        // December: the showcase asked for at the draw, against a top-30 program on a neutral floor.
-        guard = 0;
-        while (s.Today < new DateOnly(2027, 12, 22) && guard++ < 200) s.AdvanceDay();
-        var show = c.Season.Games.Where(g => g.Stage == "Showcase" && (g.HomeId == id || g.AwayId == id)).ToList();
-        Assert.Single(show);
-        _out.WriteLine($"{show[0].Event}: {c.Program(show[0].HomeId)!.FullName} v {c.Program(show[0].AwayId)!.FullName}");
     }
 }

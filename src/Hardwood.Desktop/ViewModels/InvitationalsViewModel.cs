@@ -50,6 +50,29 @@ public sealed record InvStep(string N, string T, string D, bool First)
 public sealed record InvFieldRow(Team Team, string Name, string Conf, string Prestige, string Region, string Status, IBrush SBg, IBrush SFg, string Why,
                                  IBrush Edge, IBrush RowBg, bool Mine);
 
+/// <summary>Run 393 (I2): a round of an event's bracket (or a showcase's card), with its games.</summary>
+public sealed record InvRound(string Title, string When, IReadOnlyList<InvGame> Games);
+
+/// <summary>Run 393: one game on the Bracket &amp; schedule tab (top = the home side as booked; a winner in bold).</summary>
+public sealed record InvGame(string Top, string TopScore, string Bottom, string BottomScore, bool TopWon, bool BottomWon, bool Mine)
+{
+    public FontWeight TopWeight => TopWon ? FontWeight.ExtraBold : FontWeight.Normal;
+    public FontWeight BottomWeight => BottomWon ? FontWeight.ExtraBold : FontWeight.Normal;
+    public IBrush TopFg => BottomWon ? InvitationalsViewModel.Muted : InvitationalsViewModel.Ink;
+    public IBrush BottomFg => TopWon ? InvitationalsViewModel.Muted : InvitationalsViewModel.Ink;
+    public IBrush Edge => Mine ? InvitationalsViewModel.Gold : InvitationalsViewModel.Line;
+}
+
+/// <summary>Run 393: a season on the Past champions tab.</summary>
+public sealed record InvPast(string Season, string Champion, string Line, bool Mine)
+{
+    public IBrush Edge => Mine ? InvitationalsViewModel.Gold : Brushes.Transparent;
+    public IBrush RowBg => Mine ? InvitationalsViewModel.B("#1D1F20") : Brushes.Transparent;
+}
+
+/// <summary>Run 393: a line of the Rules tab.</summary>
+public sealed record InvRuleRow(string Label, string Text);
+
 /// <summary>Run 392: a choice in the bid dialog (slot or offer).</summary>
 public sealed record InvChoice(string T, string D, string Cost, bool On, IRelayCommand Go)
 {
@@ -87,8 +110,6 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<InvSlate> _slate = Array.Empty<InvSlate>();
     [ObservableProperty] private string _adLine = "";
     [ObservableProperty] private string _cardsEmpty = "";
-    /// <summary>What the game does with the fields today (I1): kept, and played from the next slice (I2).</summary>
-    public string PlayNote => "The fields are kept with your save. Until they're played into the season (the next update), this season's holiday games are drawn as before, from the Program page's plan.";
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private string _hostPrestige = "";
     [ObservableProperty] private string _hostFund = "";
@@ -122,6 +143,21 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<InvFieldRow> _fieldRows = Array.Empty<InvFieldRow>();
     [ObservableProperty] private string _fieldEmpty = "";
     private string _fieldFilter = "All";
+    // Run 393 (I2): the event page's other tabs.
+    private string _eventTab = "Field & bids";
+    [ObservableProperty] private bool _showFieldTab = true;
+    [ObservableProperty] private bool _showBracketTab;
+    [ObservableProperty] private bool _showPastTab;
+    [ObservableProperty] private bool _showRulesTab;
+    [ObservableProperty] private string _bracketNote = "";
+    [ObservableProperty] private IReadOnlyList<InvRound> _rounds = Array.Empty<InvRound>();
+    [ObservableProperty] private string _pastHeader = "CHAMPION";
+    [ObservableProperty] private IReadOnlyList<InvPast> _pastRows = Array.Empty<InvPast>();
+    [ObservableProperty] private string _pastEmpty = "";
+    [ObservableProperty] private IReadOnlyList<InvRuleRow> _ruleRows = Array.Empty<InvRuleRow>();
+
+    /// <summary>Run 393: shows one of the event page's tabs (tests press the tab's button or call this).</summary>
+    public void ShowTab(string name) { _eventTab = name; if (Event != null) BuildEvent(Event); }
 
     // The bid dialog.
     [ObservableProperty] private bool _showBid;
@@ -277,7 +313,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     // ------------------------------------------------------------------------------------------
     // The event page.
 
-    public void OpenEvent(InvitationalEvent e) { Event = e; _fieldFilter = "All"; ShowEvent = true; ShowBid = false; Message = ""; BuildEvent(e); }
+    public void OpenEvent(InvitationalEvent e) { Event = e; _fieldFilter = "All"; _eventTab = "Field & bids"; ShowEvent = true; ShowBid = false; Message = ""; BuildEvent(e); }
     [RelayCommand] private void BackToHub() { ShowEvent = false; Event = null; Refresh(); }
 
     private void BuildEvent(InvitationalEvent e)
@@ -305,25 +341,33 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         int placed = field.Count(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
         int pend = field.Count(r => r.Status == BidStatus.Pending), wait = field.Count(r => r.Status == BidStatus.Waitlist), down = field.Count(r => r.Status == BidStatus.TurnedDown);
         int bids = field.Count(r => r.Status is not (BidStatus.Host or BidStatus.Drawn));
-        int chance = my is { Status: not BidStatus.Pending } ? -1 : c.ChanceOf(e, Me, my?.Offer ?? BidOffer.Standard, season, today, Rep);
-        string chanceWord = my?.Status switch { BidStatus.Accepted => "In", BidStatus.TurnedDown => "Out", BidStatus.Waitlist => "Waitlist", _ => CollegeWorld.ChanceWord(chance) };
+        // Run 393: once the field is set there's nothing to bid for: you're in it or you aren't.
+        bool set = today >= CollegeWorld.FieldsSetOn(season);
+        bool inField = field.Any(r => r.ProgramId == Me && r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
+        int chance = set || my is { Status: not BidStatus.Pending } ? -1 : c.ChanceOf(e, Me, my?.Offer ?? BidOffer.Standard, season, today, Rep);
+        string chanceWord = set ? (inField ? "In" : "Out")
+            : my?.Status switch { BidStatus.Accepted => "In", BidStatus.TurnedDown => "Out", BidStatus.Waitlist => "Waitlist", _ => CollegeWorld.ChanceWord(chance) };
+        string chanceSub = set ? (field.FirstOrDefault(r => r.ProgramId == Me) is { } mine ? mine.Why : $"The field was set {CollegeWorld.FieldsSetOn(season):MMM d}")
+            : my == null ? (c.EntryBlock(e, Me, Rep) is { } why ? why : "If you bid today") : my.Reason.Length > 0 ? my.Reason : "Your bid is in";
         var decision = field.Where(r => r.Mine && r.Status == BidStatus.Pending).Select(r => (DateOnly?)r.ReplyOn).FirstOrDefault() ?? CollegeWorld.FieldsSetOn(season);
         EventTiles = new[]
         {
             new InvTile("FIELD", $"{placed} of {e.Size}", e.Size - placed > 0 ? $"{e.Size - placed} place{(e.Size - placed == 1 ? "" : "s")} open" : "Full", e.Size - placed > 0 ? Good : Muted, Good),
             new InvTile("BIDS", bids.ToString(), $"{pend} pending, {wait} waitlist, {down} out", Muted, Muted),
-            new InvTile("YOUR CHANCES", chanceWord, my == null ? (c.EntryBlock(e, Me, Rep) is { } why ? why : "If you bid today") : my.Reason.Length > 0 ? my.Reason : "Your bid is in", Good, Gold),
+            new InvTile(set ? "YOU" : "YOUR CHANCES", chanceWord, chanceSub, Good, Gold),
             new InvTile("PAYOUT", CollegeWorld.Money(e.Fee), e.Travel > 0 ? $"You pay {CollegeWorld.Money(e.Travel)} travel" : e.Donation > 0 ? $"{CollegeWorld.Money(e.Donation)} to the cause" : "Travel and hotel paid", Muted, Muted),
-            new InvTile("DECISION DAY", $"{decision:MMM d}", "Replies 7–14 days after a bid", Warn, Warn),
+            new InvTile(set ? "FIELD SET" : "DECISION DAY", $"{decision:MMM d}", set ? "Bids for next season open " + $"{CollegeWorld.BidsOpen(season + 1):MMM d}" : "Replies 7–14 days after a bid", Warn, Warn),
         };
-        const string later = "Comes when the invitationals are played in the season (the next build).";
-        EventTabs = new[]
-        {
-            new InvTab("Field & bids", true, true, "", new RelayCommand(() => { })),
-            new InvTab("Bracket & schedule", false, false, later, new RelayCommand(() => { })),
-            new InvTab("Past champions", false, false, later, new RelayCommand(() => { })),
-            new InvTab("Rules", false, false, later, new RelayCommand(() => { })),
-        };
+        EventTabs = new[] { "Field & bids", "Bracket & schedule", e.IsBracket ? "Past champions" : "Past results", "Rules" }
+            .Select((t, i) => new InvTab(t, i == TabIndex(), true, "", new RelayCommand(() => ShowTab(i switch { 0 => "Field & bids", 1 => "Bracket & schedule", 2 => "Past champions", _ => "Rules" }))))
+            .ToList();
+        ShowFieldTab = _eventTab == "Field & bids";
+        ShowBracketTab = _eventTab == "Bracket & schedule";
+        ShowPastTab = _eventTab == "Past champions";
+        ShowRulesTab = _eventTab == "Rules";
+        BuildBracket(c, e, season, field);
+        BuildPast(c, e);
+        BuildRules(c, e, season);
         string Label(BidStatus s) => s switch
         {
             BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn => "Accepted", BidStatus.Pending => "Pending", BidStatus.Waitlist => "Waitlist", _ => "Turned down",
@@ -342,6 +386,76 @@ public sealed partial class InvitationalsViewModel : PageViewModel
                     CollegeWorld.RegionOf(CollegeWorld.HomeState(t)), label, TagBg(tag), TagFg(tag), r.Why, r.Mine ? Gold : Brushes.Transparent, r.Mine ? B("#1D1F20") : Brushes.Transparent, r.Mine);
             }).ToList();
         FieldEmpty = FieldRows.Count == 0 ? (_fieldFilter == "All" ? "No bids yet." : $"No {_fieldFilter.ToLowerInvariant()} bids.") : "";
+    }
+
+    private int TabIndex() => _eventTab switch { "Bracket & schedule" => 1, "Past champions" => 2, "Rules" => 3, _ => 0 };
+
+    private static string SeasonText(int y) => $"{y}-{(y + 1) % 100:00}";
+
+    /// <summary>Run 393: the rounds with their dates and games (played scores, the next round's pairings once drawn, else who meets whom).</summary>
+    private void BuildBracket(CollegeWorld c, InvitationalEvent e, int season, List<FieldRow> field)
+    {
+        var dates = CollegeWorld.EventDates(e, season);
+        var games = c.EventGames(e, season);
+        string Name(int id) => id == Me ? $"{c.ShortName(id)} (you)" : c.ShortName(id);
+        string[] titles = !e.IsBracket ? new[] { "The card" } : e.Size == 8 ? new[] { "Quarterfinals", "Semifinals", "Final" } : new[] { "Semifinals", "Final" };
+        var rounds = new List<InvRound>();
+        for (int r = 0; r < titles.Length; r++)
+        {
+            var these = games.Where(g => g.Round == r).OrderBy(g => g.Slot).ToList();
+            int count = e.IsBracket ? e.Size >> (r + 1) : e.Size / 2;
+            var rows = these.Select(g => new InvGame(Name(g.HomeId), g.Played ? $"{g.HomePts}" : "", Name(g.AwayId), g.Played ? $"{g.AwayPts}" : "",
+                g.Played && g.WinnerId == g.HomeId, g.Played && g.WinnerId == g.AwayId, g.HomeId == Me || g.AwayId == Me)).ToList();
+            for (int k = rows.Count; k < count; k++)
+                rows.Add(r == 0 ? new InvGame("To be drawn", "", "To be drawn", "", false, false, false)
+                    : new InvGame($"Winner of {titles[r - 1].TrimEnd('s').ToLowerInvariant()} {2 * k + 1}", "", $"Winner of {titles[r - 1].TrimEnd('s').ToLowerInvariant()} {2 * k + 2}", "", false, false, false));
+            string when = r < dates.Count ? dates[r].ToString("ddd, MMM d") : "";
+            rounds.Add(new InvRound(titles[r].ToUpperInvariant(), $"{when} · {e.Where}", rows));
+        }
+        Rounds = rounds;
+        bool drawn = games.Count > 0;
+        int inField = field.Count(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
+        BracketNote = drawn
+            ? (e.IsBracket ? $"{SeasonText(season)} · a neutral floor · seeded by rating (the best against the last) · lose and you're out, no consolation games."
+                           : $"{SeasonText(season)} · one night, a doubleheader: the best-rated against the fourth, the second against the third.")
+            : Session.Today < CollegeWorld.FieldsSetOn(season)
+                ? $"{SeasonText(season)} · the field is set {CollegeWorld.FieldsSetOn(season):MMM d} ({inField} of {e.Size} places filled so far), then seeded by rating when the season's schedule is made. The dates are fixed."
+                : $"{SeasonText(season)} · the field is set; it's seeded by rating when the season's schedule is made.";
+    }
+
+    /// <summary>Run 393: past champions (a bracket) or results (a showcase), newest first, from this save.</summary>
+    private void BuildPast(CollegeWorld c, InvitationalEvent e)
+    {
+        var past = c.PastChampions(e);
+        PastHeader = e.IsBracket ? "CHAMPION · FINAL" : "RESULTS";
+        PastRows = past.Select(p => new InvPast(SeasonText(p.Year),
+            p.Result.ChampionId is { } w ? (w == Me ? $"{c.ShortName(w)} (you)" : c.ShortName(w)) : "",
+            e.IsBracket ? $"Final: {p.Result.Line}" : p.Result.Line,
+            p.Result.ChampionId == Me || p.Result.RunnerUpId == Me || p.Result.Line.Contains(c.ShortName(Me)))).ToList();
+        PastEmpty = PastRows.Count > 0 ? "" : $"No {e.Name} played in this save yet: each season's {(e.IsBracket ? "champion" : "results")} are kept here once it's played.";
+    }
+
+    /// <summary>Run 393: the event's rules, read from the event and the calendar.</summary>
+    private void BuildRules(CollegeWorld c, InvitationalEvent e, int season)
+    {
+        var dates = CollegeWorld.EventDates(e, season);
+        string entry = e.InviteOnly ? "Invite only: the four programs of highest prestige when bidding opens. No bids."
+            : string.Join(" · ", c.EntryLines(e, Me, Rep).Where(l => l.Tag != "INFO" || l.Text.StartsWith("Host")).Select(l => l.Text));
+        var rows = new List<InvRuleRow>
+        {
+            new("FORMAT", e.IsBracket
+                ? $"{e.Size} teams on a neutral floor in {e.Where}, single elimination: {(e.Size == 8 ? "3" : "2")} games for the champion, 1 for a first-round loser. Seeded by rating, the best against the last."
+                : $"A one-night doubleheader in {e.Where}: four programs, two games (the best-rated against the fourth, the second against the third). One game each."),
+            new("DATES", $"{SeasonText(season)}: {string.Join(", ", dates.Select(d => d.ToString("ddd, MMM d")))} ({e.When})."),
+            new("ENTRY", entry.Length > 0 ? entry : "Open to any program."),
+            new("BIDS", $"Bids from {CollegeWorld.BidsOpen(season):MMM d} to {CollegeWorld.BidsClose(season):MMM d}; a reply 7–14 days after each bid. The field is set {CollegeWorld.FieldsSetOn(season):MMM d}: the waitlist first, then the conference office's draw fills open places."),
+            new("MONEY", $"An appearance fee of {CollegeWorld.Money(e.Fee)} to each visiting program, paid into the program fund the day it plays (none if the bid gives it up; none for the host)."
+                + (e.Travel > 0 ? $" The program pays its own travel, {CollegeWorld.Money(e.Travel)}, from the travel budget." : " The event pays travel and the hotel.")
+                + (e.Donation > 0 ? $" {CollegeWorld.Money(e.Donation)} to the cause." : "")),
+            new("SCHEDULE", e.IsBracket ? "A bracket program books two fewer non-conference games to make room." : "An extra game on top of the season's schedule."),
+            new("THE AD", CollegeWorld.IsBigEvent(e) ? "A big field: the AD allows one win on the season's target." : "The AD's win target doesn't change for it."),
+        };
+        RuleRows = rows;
     }
 
     private IEnumerable<InvCard> AllCards()
