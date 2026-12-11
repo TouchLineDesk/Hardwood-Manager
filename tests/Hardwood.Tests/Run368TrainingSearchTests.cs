@@ -25,7 +25,7 @@ public class Run368TrainingSearchTests
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(kind == "abroad" ? 31ul : 2026ul);
         return kind switch
         {
-            "college" => Run282RecruitOutlookTests.Miami(),
+            "college" => RecruitOutlookTests.Miami(),
             "abroad" => GameSession.NewGame(31, world.Competitions.First(c => c.Profile.Name.Contains("ACB")).Clubs[0].Id, null),
             _ => GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "BOS").Id, null),
         };
@@ -187,7 +187,7 @@ var badges = st.FocusPick.Groups.Take(3).Select(g => g.Badge).ToList();
     [Fact]
     public void A_college_focus_moves_the_skills_not_the_ability()
     {
-        var s = Run282RecruitOutlookTests.Miami();
+        var s = RecruitOutlookTests.Miami();
         var cw = s.World.College!; var t = s.HumanTeam; int? me = cw.ManagedProgramId;
         var on = Hardwood.Core.College.CollegeWorld.NextSummer(s.Today);
         var grow = t.Roster.Where(p => p.Age(on) < Hardwood.Core.College.CollegeWorld.GraduateAge).ToList();

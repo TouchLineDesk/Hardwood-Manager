@@ -30,7 +30,7 @@ public class Run367StaffPlayerTests
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
         return kind switch
         {
-            "college" => Run282RecruitOutlookTests.Miami(),
+            "college" => RecruitOutlookTests.Miami(),
             "abroad" => GameSession.NewGame(31, world.Competitions.First(c => c.Profile.Name.Contains("ACB")).Clubs[0].Id, null),
             _ => Club("BOS"),
         };

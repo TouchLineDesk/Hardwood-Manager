@@ -16,10 +16,10 @@ namespace Hardwood.Tests;
 /// a detail pane that opens on the first card.
 /// </summary>
 [Collection(SharedUiState.Name)]
-public class Run164RecruitingGuideTests
+public class RecruitingGuideTests
 {
     private readonly ITestOutputHelper _out;
-    public Run164RecruitingGuideTests(ITestOutputHelper o) => _out = o;
+    public RecruitingGuideTests(ITestOutputHelper o) => _out = o;
 
     private static GameSession Career(string name, ulong seed = 77)
     {

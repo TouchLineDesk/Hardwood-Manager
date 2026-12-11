@@ -14,10 +14,10 @@ namespace Hardwood.Tests;
 /// real career in this save) join a book each summer; up to three of the summer's new staff candidates take a former
 /// player's name (ratings, age, pay and contract unchanged), and some new head coaches are former players. Yours first; one
 /// message at the start of the season; kept through a save. No random draw.</summary>
-public class Run243SecondCareersTests
+public class SecondCareersTests
 {
     private readonly ITestOutputHelper _out;
-    public Run243SecondCareersTests(ITestOutputHelper output) => _out = output;
+    public SecondCareersTests(ITestOutputHelper output) => _out = output;
 
     private static readonly string[] Firsts = { "Thaddeus", "Corwin", "Lysander", "Ambrose", "Barnaby", "Evander", "Fitzgerald", "Osric", "Percival", "Quillon" };
     private static readonly string[] Lasts = { "Quillbrook", "Marrowfield", "Tenneby", "Ashgrove", "Wexlowe", "Hollingtree", "Brackwater", "Pellridge", "Stonecrop", "Varnham", "Oakhollow", "Thistlewood" };
@@ -201,7 +201,7 @@ public class Run243SecondCareersTests
 
 /// <summary>W4 (run 243): a former player's staff card says so, on the market and on your staff.</summary>
 [Collection(SharedUiState.Name)]
-public class Run243SecondCareerCardTests
+public class SecondCareerCardTests
 {
     [Avalonia.Headless.XUnit.AvaloniaFact]
     public void A_former_players_staff_card_shows_his_playing_past()

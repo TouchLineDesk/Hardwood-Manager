@@ -15,10 +15,10 @@ namespace Hardwood.Tests;
 ///   so your calls and visits are an edge, not a debt.
 /// </summary>
 [Collection(SharedUiState.Name)] // touches app settings or the portrait service (run 131: they raced PortraitServiceTests)
-public class Run125RecruitingTests
+public class RecruitingFirstClassTests
 {
     private readonly ITestOutputHelper _out;
-    public Run125RecruitingTests(ITestOutputHelper o) => _out = o;
+    public RecruitingFirstClassTests(ITestOutputHelper o) => _out = o;
 
     private static GameSession Career(string name, ulong seed = 2026)
     {

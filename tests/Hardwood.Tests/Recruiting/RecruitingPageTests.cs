@@ -20,10 +20,10 @@ namespace Hardwood.Tests;
 /// (standing, his schools, what he weighs, when he decides) and actions greyed with their reason.
 /// </summary>
 [Collection(SharedUiState.Name)]
-public class Run345RecruitingTests
+public class RecruitingPageTests
 {
     private readonly ITestOutputHelper _out;
-    public Run345RecruitingTests(ITestOutputHelper output) => _out = output;
+    public RecruitingPageTests(ITestOutputHelper output) => _out = output;
 
     [AvaloniaFact]
     public void A_college_coach_recruits_from_one_screen_as_drawn()

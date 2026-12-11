@@ -12,10 +12,10 @@ namespace Hardwood.Tests;
 /// 22, potential 165-190) and 8-15 five-star-level prospects (118-135, potential 148-170), drawn per class so the band
 /// doesn't shrink as the world gains programs. Before, the best graduate's potential was about 140-150.
 /// </summary>
-public class Run130PipelineTests
+public class CollegePipelineTests
 {
     private readonly ITestOutputHelper _out;
-    public Run130PipelineTests(ITestOutputHelper o) => _out = o;
+    public CollegePipelineTests(ITestOutputHelper o) => _out = o;
 
     [Fact]
     public void The_top_band_has_one_or_two_franchise_prospects_and_eight_to_fifteen_five_stars()

@@ -7,7 +7,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 289, Danny's chat note `danny-pa-no-ranges-dec2` (Dec 1, about 10:10 PM Eastern): "no ranges on pa --- i know that
 /// kind of kills some of the fog of war stuff - but frankly i dont care." Potential is one exact number everywhere: the
-/// college ranges (CP3, run 132) are gone. The UI pages are covered by Run132PayoffUiTests, Run142DraftNightTests and
+/// college ranges (CP3, run 132) are gone. The UI pages are covered by Run132PayoffUiTests, DraftNightTests and
 /// Run275CardNumbersTests; this pins the session-level reads every page goes through.
 /// </summary>
 public class Run289PaExactTests

@@ -10,10 +10,10 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>Slice 8 of the revised launch plan (run 199): program legacy: the record book, the Hall of Fame and the rafters.</summary>
-public class Run199LegacyTests
+public class ProgramLegacyTests
 {
     private readonly ITestOutputHelper _out;
-    public Run199LegacyTests(ITestOutputHelper output) => _out = output;
+    public ProgramLegacyTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
     public void The_night_of_the_national_final_every_program_counts_its_season_and_its_best_graduates_are_honoured()
