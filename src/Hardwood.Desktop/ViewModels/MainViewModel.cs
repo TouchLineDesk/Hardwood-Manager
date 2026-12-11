@@ -145,6 +145,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ("Rotation", "Repeat", () => new RotationViewModel(this)),
             ("Tactics", "ClipboardList", () => new TacticsViewModel(this)),
             ("Recruiting", "Handshake", () => new RecruitingViewModel(this)),   // run 345: a college coach's own entry
+            ("Invitationals", "Trophy", () => new InvitationalsViewModel(this)),   // run 392 (I1): a college coach's holiday events
             ("Squad", "HeartHandshake", () => new SquadViewModel(this)),
             ("Board", "Shield", () => new BoardViewModel(this)),
             ("Program", "GraduationCap", () => new ProgramViewModel(this)),   // run 345: the Board's place for a college coach
@@ -740,6 +741,7 @@ public sealed partial class MainViewModel : ViewModelBase
         foreach (var item in Nav.Where(n => n.Name is "Recruiting")) item.IsVisible = s.TrailOpen;
         // Run 345 (`danny-program-mockup-dec5`): a college coach's Board is his Program page (jobs and the schedule plan are one link away).
         foreach (var item in Nav.Where(n => n.Name is "Program")) item.IsVisible = college;
+        foreach (var item in Nav.Where(n => n.Name is "Invitationals")) item.IsVisible = college;   // run 392 (I1)
         foreach (var item in Nav.Where(n => n.Name is "Board")) item.IsVisible = !college;
         // H43 (run 81): out of work there is no roster of yours to sign for, waive from or trade.
         // H52 (run 84): nor a rotation, a game plan or a training programme: those pages wrote to the old club.

@@ -1983,6 +1983,7 @@ public sealed partial class GameSession
         NationalJobState.SummerHeldOn = null;
         Today = CareerYearStart();
         RoadOverSummer(summerDay, Today); // run 197: the June camp and the July evaluation period
+        if (Today > summerDay) InvitationalDays(summerDay.AddDays(1), Today.AddDays(-1)); // run 392 (I1): replies and fields over the summer
         PlayInternationalOverSummer(summerDay, Today); // run 209 (I2): the World Cup, on its own stream
         if (NationalJobState.CallUp is { Summer: true }) { NationalJobState.CallUp = null; RefreshInternationalMoods(); } // N2: the summer's call-up is over
         // H185 (run 182): next season's goal is dated the day the season starts. The date stands still all summer, so it was
@@ -2172,6 +2173,9 @@ public sealed partial class GameSession
                 + $"An untouched copy of the old save was kept at:\n{save.BackupPath}", "Board");
             session.SaveNow();
         }
+        // Run 392: the coached program's mark isn't saved. Mark it now, or a reload in the held summer drew next season with no
+        // coached program (its non-conference plan and invitational bids ignored; found by Run185 once a plan existed).
+        if (session.World.College is { } cw) cw.ManagedProgramId = session.Employed && session.InCollege ? session.HumanTeam.Id : null;
         return session;
     }
 

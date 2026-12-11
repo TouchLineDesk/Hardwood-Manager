@@ -39,6 +39,14 @@ public sealed class NonConferencePlan
     public int BuyGamesBooked { get; set; }
     public int SeriesGamesBooked { get; set; }
     public string HolidayResult { get; set; } = "";
+    /// <summary>Run 392 (I1): the coached program's invitational bids, every season (see Invitationals.cs).</summary>
+    public List<InvitationalBid> Bids { get; set; } = new();
+    /// <summary>Run 392: the last season whose "bids are open" and "fields are set" messages were posted.</summary>
+    public int BidsOpenTold { get; set; }
+    public int FieldsTold { get; set; }
+    /// <summary>Review (run 392): prestige as the organisers read it for <see cref="SnapSeason"/>'s bidding (see CollegeWorld.InvPrestige).</summary>
+    public int SnapSeason { get; set; }
+    public Dictionary<int, double> SnapPrestige { get; set; } = new();
 }
 
 public sealed partial class CollegeWorld
