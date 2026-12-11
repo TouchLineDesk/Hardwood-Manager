@@ -335,7 +335,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
             : !open ? ("Bidding closed", Muted, Card)
             : block.Length > 0 ? ("Not eligible yet", Bad, Card)
             : placed >= e.Size ? ("Field full", Muted, Card)
-            : sameKindBusy ? (e.IsBracket ? "Bracket slot filled" : "Showcase bid already out", Muted, Card)
+            : sameKindBusy ? (e.IsBracket ? "Bracket slot filled" : _takenKinds.Contains(e.Kind) ? "Showcase slot filled" : "Showcase bid already out", Muted, Card)
             : ("You can bid", Good, Card);
         bool canBid = my == null && !host && !e.InviteOnly && open && block.Length == 0 && placed < e.Size && !sameKindBusy;
         return new InvCard(e, $"{e.When} · {e.Where}", e.Entry, rules,
