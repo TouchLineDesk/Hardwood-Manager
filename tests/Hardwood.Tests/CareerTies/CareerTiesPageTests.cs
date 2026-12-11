@@ -54,11 +54,12 @@ public class CareerTiesPageTests
                         break;
                     case "abroad":
                         Assert.Equal("", page.Roots); Assert.False(roots.IsVisible); // the flag already says it
-                        Assert.Equal($"Home: {p.Nationality}\nCollege: none", page.RootsTip);
+                        Assert.Equal($"Home: {p.Nationality}", page.RootsTip);
                         break;
                     default:
                         var team = s.World.College!.Program(p.TeamId!.Value)!;
-                        Assert.Equal($"{Hardwood.Core.College.CollegeWorld.StateName(s.World.College.OriginOf(p.Id)!.State)} · {team.FullName}", page.Roots);
+                        Assert.Equal(Hardwood.Core.College.CollegeWorld.StateName(s.World.College.OriginOf(p.Id)!.State), page.Roots); // his program is in the headline
+                        Assert.Contains($"College: {team.FullName}, since ", page.RootsTip);
                         Assert.True(roots.IsVisible);
                         break;
                 }

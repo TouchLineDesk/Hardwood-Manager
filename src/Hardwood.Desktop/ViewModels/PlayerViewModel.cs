@@ -87,7 +87,8 @@ public sealed partial class PlayerViewModel : PageViewModel
         Headline = $"{p.PrimaryPosition}{(p.SecondaryPosition is { } sp ? "/" + sp : "")} · {team}";
         Nationality = p.Nationality;
         var roots = s.RootsOf(p); // career ties step 1 (run 396): his home and college, beside the flag
-        Roots = roots.Short; RootsTip = roots.Tip;
+        // A college player's program is already in the headline: only his home beside the flag then.
+        Roots = roots.ProgramId is { } rp && rp == p.TeamId ? (roots.State != null ? roots.Home : "") : roots.Short; RootsTip = roots.Tip;
         double k = Scouting.Knowledge(s.HumanTeam, p);
         // CS3 (run 127): a college player's class year leads his line ("Senior · age 21 …").
         // H187 (run 189): after graduation day the line reads next season's class, as the card and the Class chip do.

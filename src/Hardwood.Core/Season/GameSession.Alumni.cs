@@ -143,7 +143,6 @@ public sealed partial class GameSession
         int? mine = Employed && InCollege ? HumanTeam.Id : null;
         foreach (var p in League.Retired)
             if (c.Alumni.TryGetValue(p.Id, out var a) && a.ProgramId != mine) c.Alumni.Remove(p.Id);
-        PruneTies();
     }
 
     /// <summary>Career ties (run 396): a tie is kept as long as its player is anywhere in the save (retired players too);

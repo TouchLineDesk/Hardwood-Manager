@@ -36,22 +36,23 @@ public sealed record Roots(string? State, string Country, string? College, int? 
 {
     [JsonIgnore] public string Home => State is { Length: > 0 } s ? CollegeWorld.StateName(s) : Country;
 
-    /// <summary>"2027-31", "since 2027", or "" when the years aren't known.</summary>
-    [JsonIgnore] public string Years => From is not { } f || f <= 0 ? "" : To is { } t ? $"{f}-{t % 100:00}" : $"since {f}";
+    /// <summary>"2027-31", "since 2027", "until 2027" (an older save kept only the year he left), or "" when unknown.</summary>
+    [JsonIgnore] public string Years => From is { } f && f > 0 ? (To is { } t ? $"{f}-{t % 100:00}" : $"since {f}") : To is { } u ? $"until {u}" : "";
 
     /// <summary>The header's short line beside the flag: "Ohio · Duke Blue Devils". A home that is only a country is left
     /// out (the flag already says it); "" when there is nothing more to say.</summary>
     [JsonIgnore] public string Short =>
         string.Join(" · ", new[] { State != null ? Home : null, College }.Where(x => !string.IsNullOrEmpty(x)));
 
-    /// <summary>The tooltip: "Home: Ohio\nCollege: Duke Blue Devils, 2027-31".</summary>
+    /// <summary>The tooltip: "Home: Ohio\nCollege: Duke Blue Devils, 2027-31" (the college line only when one is on record).</summary>
     public string Tip
     {
         get
         {
             var lines = new List<string> { $"Home: {Home}" };
+            // Only what the game knows: no college line when it has none on record (a real player missing from the
+            // alumni lists did go somewhere; "none" would be a made-up fact).
             if (College != null) lines.Add($"College: {College}" + (Years.Length > 0 ? $", {Years}" : ""));
-            else lines.Add("College: none");
             return string.Join("\n", lines);
         }
     }
@@ -62,11 +63,11 @@ public static class CareerTies
 {
     private static readonly Lazy<IReadOnlyDictionary<string, string>> _realCollege = new(() =>
         RealWorld.RealCollegeHistory.Alumni.SelectMany(kv => kv.Value.Select(n => (Name: n, School: kv.Key)))
-            .GroupBy(x => x.Name).Where(g => g.Select(x => x.School).Distinct().Count() == 1)
+            .GroupBy(x => RealWorld.RealNames.Key(x.Name)).Where(g => g.Select(x => x.School).Distinct().Count() == 1)
             .ToDictionary(g => g.Key, g => g.First().School));
 
     /// <summary>The real college of a real player, from the real history's alumni lists (null if none or ambiguous).</summary>
-    public static string? RealCollegeOf(string name) => _realCollege.Value.GetValueOrDefault(name);
+    public static string? RealCollegeOf(string name) => _realCollege.Value.GetValueOrDefault(RealWorld.RealNames.Key(name));
 
     /// <summary>
     /// A player's roots. Home: his college origin or kept tie when he came through the college game; otherwise his country
@@ -88,7 +89,7 @@ public static class CareerTies
         string? collegeName = null; int? programId = null, from = null, to = null;
         if (now != null) { programId = now.Id; from = origin?.ClassOf is > 0 ? origin.ClassOf : tie?.From; }
         else if (tie != null) { programId = tie.ProgramId; from = tie.From > 0 ? tie.From : null; to = tie.To; }
-        else if (college?.Alumni.GetValueOrDefault(p.Id) is { } a) { programId = a.ProgramId; to = a.Year > 0 ? a.Year : null; from = a.Year > 0 ? a.Year - 4 : null; }
+        else if (college?.Alumni.GetValueOrDefault(p.Id) is { } a) { programId = a.ProgramId; to = a.Year > 0 ? a.Year : null; } // the enrolment year wasn't kept: no guess
         if (programId is { } pid && college?.Program(pid) is { } prog) collegeName = prog.FullName;
         else programId = null;
         if (collegeName == null && isReal && RealCollegeOf(p.Name) is { } school)

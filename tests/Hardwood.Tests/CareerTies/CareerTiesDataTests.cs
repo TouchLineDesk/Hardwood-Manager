@@ -27,7 +27,7 @@ public class CareerTiesDataTests
         // A player from abroad: his country, no state, no college.
         var es = CareerTies.Of(P(1, "Spain"), null, isReal: false);
         Assert.Null(es.State); Assert.Equal("Spain", es.Home); Assert.Null(es.College); Assert.Equal("", es.Short);
-        Assert.Equal("Home: Spain\nCollege: none", es.Tip);
+        Assert.Equal("Home: Spain", es.Tip); // no college on record: no line, never a made-up "none"
 
         // A made-up American with no college past: a state from a fixed hash of his id, the same every time.
         var us = CareerTies.Of(P(4242), null, isReal: false);
@@ -53,6 +53,8 @@ public class CareerTiesDataTests
         Assert.Contains($"College: {school}", r.Tip);
         // A made-up namesake is never given it (only a real player is looked up).
         Assert.Null(CareerTies.Of(P(9, "USA", parts[0], parts[1]), null, isReal: false).College);
+        // Matched the way real names are matched everywhere (accents, dots and suffixes don't split a man in two).
+        Assert.Equal(school, CareerTies.RealCollegeOf(name.ToUpperInvariant()));
     }
 
     [Fact]
@@ -63,8 +65,9 @@ public class CareerTiesDataTests
         Assert.Equal("2027-31", r.Years);
         Assert.Equal("Home: Ohio\nCollege: Duke Blue Devils, 2027-31", r.Tip);
         Assert.Equal("since 2027", (r with { To = null }).Years);
-        Assert.Equal("", (r with { From = null }).Years);
-        Assert.Equal("Home: Ohio\nCollege: Duke Blue Devils", (r with { From = null }).Tip);
+        Assert.Equal("until 2031", (r with { From = null }).Years);
+        Assert.Equal("", (r with { From = null, To = null }).Years);
+        Assert.Equal("Home: Ohio\nCollege: Duke Blue Devils", (r with { From = null, To = null }).Tip);
     }
 
     /// <summary>A real college world (seed 9, George Mason) from day one to the summer after the first graduation and a reload:
