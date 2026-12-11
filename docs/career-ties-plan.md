@@ -83,6 +83,13 @@ Goal: one place that tells your career as a story over decades, built mostly fro
    never guessed, and a real American with no home state on record never gets a homecoming.
 3. The scouting edge for your own former players (no balance effect on AI teams).
 4. The career page and coaching tree view (Legacy mode, read-only).
+   **Built in v0.385.0:** your profile's **Legacy** tab (`ProfileViewModel.Legacy.cs`; `GameSession.FormerPlayers / HallCases`
+   in `GameSession.CareerPage.cs`): every player who played for you in college and where he is now (top league first, then
+   the rest of the pros, college, free agents and the retired), with his draft pick and any Hall of Fame; your case for each
+   program's Hall of Fame by the coaches' rule (`CoachingLegacy.HallWorthy`: the long road and the title road, your numbers
+   against each); and your former players who coach (the second-career book). Seasons, milestones and the assistants' tree
+   stay on the College career tab. Read-only: nothing is saved and nothing draws a number. Not yet: a running Hall of Fame
+   score across a whole career (a coaches' Hall of Fame doesn't exist yet), the tree beyond college benches.
 5. **Ask Danny before this one:** the capped free-agency pulls (home and former coach), with the balance audit's
    numbers before and after.
 6. The "runs your system" lean for your tree.
