@@ -214,7 +214,9 @@ public sealed partial class GameSession
                     successor = asst.Name;
                     staffOf = HumanTeam.FullName;
                     HumanTeam.Staff.Remove(asst); asst.TeamId = null;
-                    branch = new TreeBranch { Name = asst.Name, Year = year, FromProgramId = HumanTeam.Id, FromProgram = HumanTeam.FullName, ProgramId = t.Id, Program = t.FullName };
+                    var ran = YourPlanNow();   // career ties step 6: what he takes with him
+                    branch = new TreeBranch { Name = asst.Name, Year = year, FromProgramId = HumanTeam.Id, FromProgram = HumanTeam.FullName, ProgramId = t.Id, Program = t.FullName,
+                                              System = ran?.System, Scheme = ran?.Scheme };
                     cw.MyCareer.Tree.Add(branch);
                 }
                 t.CoachName = successor;

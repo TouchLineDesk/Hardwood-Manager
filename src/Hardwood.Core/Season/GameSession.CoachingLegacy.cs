@@ -26,10 +26,12 @@ public sealed partial class GameSession
         if (book.Seasons.Any(x => x.Year == League.Season)) return;
         var all = MyRecord;
         if (all.Wins + all.Losses == 0) return;
+        var ran = YourPlanNow();   // career ties step 6: what you ran, for the players and assistants who learned it
         book.Seasons.Add(new CoachSeason
         {
             Year = League.Season, ProgramId = HumanTeam.Id, Program = HumanTeam.FullName, Wins = all.Wins, Losses = all.Losses,
             Seed = cw.SeedOf(HumanTeam.Id), Reached = cw.MadnessReached(HumanTeam.Id),
+            System = ran?.System, Scheme = ran?.Scheme,
         });
         ReportMilestones();
     }

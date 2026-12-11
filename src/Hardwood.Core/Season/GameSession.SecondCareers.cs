@@ -29,7 +29,7 @@ public sealed partial class GameSession
         var book = League.SecondCareers;
         if (book.Summers.Contains(summer)) return;
         book.Summers.Add(summer);
-        SecondCareers.Enrol(League, book, summer, YoursText, TeamNameOf);
+        KeepLeansOf(SecondCareers.Enrol(League, book, summer, YoursText, TeamNameOf));   // career ties step 6
         var fresh = League.FreeStaff.Where(s => s.Id >= firstNewStaffId).ToList();
         SecondCareers.ToStaff(League, book, fresh, Today, RetiredPlayer);
     }

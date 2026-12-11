@@ -37,6 +37,11 @@ public sealed class Team
     [System.Text.Json.Serialization.JsonIgnore]
     public Engine.CoachAi.AssistantEye? Eye { get; set; }
 
+    /// <summary>Career ties step 6: the system and scheme this bench's head coach learned from you (your coaching tree, or a
+    /// former player of yours), which his plans lean to (<see cref="Engine.CoachAi.TreeLean"/>). Not saved; the session sets it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Engine.CoachLean? Lean { get; set; }
+
     /// <summary>Human-set rotation. When null or empty the engine picks starters and minutes itself.</summary>
     public DepthChart? DepthChart { get; set; }
 
