@@ -68,7 +68,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>A signing's stories: a reunion with a former college player of yours, and "coming home" when your club plays
-    /// where he grew up (and his last club didn't). Called when a player joins your club by signing or transfer.</summary>
+    /// where he grew up (and his last club on record didn't). Called when a player joins your club by signing or transfer.</summary>
     internal void TieStoriesOnSigning(Player p, Team team, Team? from)
     {
         if (team != HumanTeam || World.College is not { } c) return;
@@ -77,9 +77,19 @@ public sealed partial class GameSession
                 $"{p.Name} played for you at {pf.Program} ({pf.Years}). Now he joins you again, at {team.TheFullName}.");
         var r = RootsOf(p);
         var here = PlaceOf(team);
-        if (!IsHome(r, here) || from != null && IsHome(r, PlaceOf(from)) || c.Stories.Has(p.Id, $"home-{team.Id}")) return;
+        if (!IsHome(r, here) || c.Stories.Has(p.Id, $"home-{team.Id}")) return;
+        // His last club (review of PR #476): a free agent's is looked up; with none on record no claim is made.
+        var last = from ?? LastClubOf(p) ?? (r.ProgramId is { } pid ? c.Program(pid) : null);
+        if (last == null || last == team || IsHome(r, PlaceOf(last))) return;
         TellTie(c, p, $"home-{team.Id}", $"Coming home: {p.Name}",
             $"{p.Name} grew up in {r.Home}, and he signs with {team.TheFullName}: he's coming home.");
+    }
+
+    /// <summary>The club a player last played for: his last game this season, else the club he left this summer; null if none on record.</summary>
+    private Team? LastClubOf(Player p)
+    {
+        if (LastClubs().TryGetValue(p.Id, out var id) && FindTeam(id) is { } t) return t;
+        return World.LeftClub.LastOrDefault(x => x.player.Id == p.Id).from;
     }
 
     private void TellTie(CollegeWorld c, Player p, string key, string title, string body)

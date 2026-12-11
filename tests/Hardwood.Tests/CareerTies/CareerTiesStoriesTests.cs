@@ -80,6 +80,10 @@ public class CareerTiesStoriesTests
         Assert.Equal(before, s.Inbox.Count);
         s.TieStoriesOnSigning(local, s.HumanTeam, s.HumanTeam); // his last club played in Massachusetts too: not "coming home"
         Assert.Equal(before, s.Inbox.Count);
+        // A free agent with no last club on record: no claim either way (review of PR #476).
+        var unknown = pool.First(p => p != local && s.RootsOf(p).State == "MA" && !s.LastClubs().ContainsKey(p.Id) && !s.World.LeftClub.Any(x => x.player.Id == p.Id));
+        s.TieStoriesOnSigning(unknown, s.HumanTeam, null);
+        Assert.Equal(before, s.Inbox.Count);
         s.TieStoriesOnSigning(local, s.HumanTeam, away);
         Assert.Equal(before + 1, s.Inbox.Count);
         Assert.Equal($"Coming home: {local.Name}", s.Inbox[0].Title);
