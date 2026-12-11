@@ -206,7 +206,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         foreach (var (p, r) in list) Board.Add(Row(c, me, p, r, board, ranks, today));
         EmptyText = Board.Count > 0 ? "" : View switch
         {
-            "My board" => $"Your board for the Class of {Year} is empty. Open \"Best fits\" and scout, call or offer the prospects you want.",
+            "My board" => $"Your board for the Class of {Year} is empty. Open \"Best fits\" and call or offer the prospects you want.",
             "Leaning to you" => "Nobody on your board leans to you yet: calls, visits and an offer move them.",
             "Committed" => $"Nobody in the Class of {Year} has committed to you yet. A prospect can only commit once you've offered.",
             _ => $"No prospects in \"{View}\" for the Class of {Year}.",
@@ -283,7 +283,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             new("COACH HOURS", $"{hours} / {CollegeWorld.WeeklyHours}", hours > 8 ? SquadHeaderModel.SoftGreen : hours > 0 ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed,
                 s.Delegated.Recruiting ? "Your assistant spends what you leave" : "Unspent hours are lost on Monday",
                 hours > 8 ? SquadHeaderModel.Green : hours > 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Red,
-                $"Hours for calls, visits, offers and scouting this week; they refill to {CollegeWorld.WeeklyHours} each Monday (study hall holds some back)."),
+                $"Hours for calls, visits and offers this week; they refill to {CollegeWorld.WeeklyHours} each Monday (study hall holds some back)."),
             new("SCHOLARSHIPS", $"{open} open", open == 0 ? SquadHeaderModel.SoftAmber : Grey, $"{roster} on the roster · {seniors} senior{(seniors == 1 ? "" : "s")} leave",
                 open == 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line, $"Places left in the Class of {Year} after returning players and commitments."),
             new("OFFERS OUT", $"{outNow} of {limit}", outNow >= limit && limit > 0 ? SquadHeaderModel.SoftAmber : Grey,
@@ -310,7 +310,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             .OrderBy(x => x.by ?? DateOnly.MaxValue).ThenBy(x => x.r.Rank).FirstOrDefault();
         if (mine.p == null)
         {
-            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : "Your board is empty: open Best fits and start with a scout or a call.";
+            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : "Your board is empty: open Best fits and start with a call.";
             HeadlineBrush = SquadHeaderModel.Muted; return;
         }
         var st = c.Standing(me, mine.p, mine.r, board, ranks);
@@ -342,17 +342,14 @@ public sealed partial class RecruitingViewModel : PageViewModel
     {
         if (Picked is not { } p || c.RecruitOf(p) is not { } r) { ClearCurrent(); return; }
         bool ours = r.CourtedBy == me.Id;
-        bool scouted = ours && r.Scouted;
         var (stateRank, posRank) = c.ClassPlaces(p, r);
         CurInitials = Initials(p.Name);
         CurStarsOn = CollegeCards.On(r.Stars); CurStarsOff = CollegeCards.Off(r.Stars); CurStarBrush = CollegeCards.StarEdge(r.Stars);
         CurRanks = $"No. {r.Rank} nationally · No. {stateRank} in {CollegeWorld.StateName(r.State)} · No. {posRank} at {p.PrimaryPosition}";
         CurBio = $"{PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · Class of {r.ClassOf}";
-        var k = scouted ? CollegeWorld.PriorityOf(p) : CollegeWorld.WordOf(p);
-        CurProjection = scouted
-            ? $"Your staff: could reach {c.StaffProjection(p, r)} by 22 · cares most about {CollegeWorld.PriorityShort(k)} (★)"
-            : $"Not scouted: the services say {r.Projection} by 22 and \"{CollegeWorld.PriorityShort(k)}\"? (right {CollegeWorld.WordAccuracy * 10:0} times in 10)";
-        CurProjectionBrush = scouted ? SquadHeaderModel.Muted : SquadHeaderModel.SoftAmber;
+        var k = CollegeWorld.PriorityOf(p);
+        CurProjection = $"Potential {c.Ceiling(p)} by 22 (the services say {r.Projection}) · cares most about {CollegeWorld.PriorityShort(k)} (★)";
+        CurProjectionBrush = SquadHeaderModel.Muted;
 
         // Your standing and his schools (the outlook's own 2,000 draws).
         var o = c.Outlook(me, p, r, today, board);
@@ -412,9 +409,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 double d = you - them;
                 bool cares = factor == star;
                 var (tag, tbg, tfg) = Math.Abs(d) < 0.5 ? ("Even", ChipGreyBg, Grey) : d > 0 ? ("You lead", ChipGreenBg, SquadHeaderModel.SoftGreen) : ("Behind", ChipRedBg, SquadHeaderModel.SoftRed);
-                weighs.Add(new RecruitWeighLine(RecruitingText.Cap(factor) + (cares ? (scouted ? " ★" : " ★?") : ""), $"You {RecruitingText.Num(you)} · {rival.City} {RecruitingText.Num(them)}",
+                weighs.Add(new RecruitWeighLine(RecruitingText.Cap(factor) + (cares ? " ★" : ""), $"You {RecruitingText.Num(you)} · {rival.City} {RecruitingText.Num(them)}",
                     tag, tbg, tfg, cares ? FontWeight.Bold : FontWeight.SemiBold,
-                    $"{RecruitingText.Cap(factor)}: what it adds to each school's appeal with him today" + (cares ? (scouted ? " (he cares most about it, so it weighs more)" : " (the services' word is that he cares most about it)") : "")));
+                    $"{RecruitingText.Cap(factor)}: what it adds to each school's appeal with him today" + (cares ? " (he cares most about it, so it weighs more)" : "")));
             }
             WeighsHeader = $"WHAT HE WEIGHS · YOU AGAINST {rival.City.ToUpperInvariant()}";
         }
@@ -465,8 +462,6 @@ public sealed partial class RecruitingViewModel : PageViewModel
             Act("Official visit", "Official visit done ✓", ours && r.OfficialVisit, CollegeWorld.OfficialVisitHours, Gain(Capped(18 * scale * pitch)), " · once, from Sep 1",
                 ours && r.OfficialVisit ? "Done" : closed ?? (today < CollegeWorld.CommitmentsOpen(r.ClassOf) ? $"Opens {CollegeWorld.CommitmentsOpen(r.ClassOf):MMM d}" : null),
                 hours, () => Session.OfficialVisitProspect(p), "Official visit"),
-            Act("Scout him", "Scouted ✓", scouted, CollegeWorld.ScoutHours, "Learn what he cares about", "",
-                scouted ? "You know what he cares about" : c.NotASenior(p, r, today) != null ? "Seniors only" : null, hours, () => Session.ScoutProspect(p), "Scout"),
         };
         Actions = acts;
         Log = _logs.TryGetValue(p.Id, out var lg) ? lg.ToList() : Array.Empty<string>();

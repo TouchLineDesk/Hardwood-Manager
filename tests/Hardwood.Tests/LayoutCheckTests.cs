@@ -545,7 +545,6 @@ public class LayoutCheckTests
                     if (col.SelectedTrail == null && col.TrailRows.Count > 0)
                     {
                         col.SelectedTrail = col.TrailRows[0];
-                        col.ScoutTrailCommand.Execute(null);
                         col.OfferTrailCommand.Execute(null);
                         // K15a (run 146): a pitch that misses, then a call, for the longest reply and the "why" line.
                         var miss = CollegeWorld.Pitches.First(k => k != CollegeWorld.PriorityOf(col.SelectedTrail!.Player));

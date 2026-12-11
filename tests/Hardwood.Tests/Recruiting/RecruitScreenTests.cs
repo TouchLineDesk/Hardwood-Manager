@@ -56,7 +56,7 @@ public class RecruitOutlookTests
 
         // The offer's real lift is the one the outlook added: after it, your appeal is what the row said.
         double predicted = o.Mine.Appeal;
-        s.ScoutProspect(p); s.OfferProspect(p);
+        s.OfferProspect(p);
         Assert.Equal(predicted, c.Appeal(me, p, r, c.BoardFor(r.ClassOf), null, c.PrestigeRanks()), 6);
         Assert.Equal(0, CollegeWorld.OfferLift(r, me));
         // After an offer you're on his list, at the place the rule gives.
@@ -76,7 +76,7 @@ public class RecruitOutlookTests
         var s = Miami();
         var c = s.TrailWorld!; var me = s.HumanTeam;
         var (p, r) = c.Fits(me, c.SeniorClass, want: 3)[0];
-        s.ScoutProspect(p); s.OfferProspect(p);
+        s.OfferProspect(p);
         var board = c.BoardFor(r.ClassOf);
         var o = c.Outlook(me, p, r, s.Today, board);
         var field = c.Considering(p, r, board).Select(x => x.Program).ToList();
@@ -153,9 +153,9 @@ public class RecruitScreenTests
             Snap(w, "run282-recruit-screen-1280");
 
             // Acting on him keeps you on his screen, with the reply; an offer puts you on his list.
-            col.ScoutTrailCommand.Execute(null); Settle();
+            col.CallTrailCommand.Execute(null); Settle();
             Assert.True(col.RecruitOpen);
-            Assert.StartsWith("Scouted ", col.TrailReply);
+            Assert.StartsWith("You called ", col.TrailReply);
             Assert.StartsWith("Cares most about ", col.RecruitCares);
             col.OfferTrailCommand.Execute(null); Settle();
             col.CallTrailCommand.Execute(null); Settle();
@@ -202,7 +202,7 @@ public class RecruitScreenTests
             col.PickTrail(col.TrailRows[0]); Settle();
             shown = col.SelectedTrail!.Player;
             s.TrailWorld!.RecruitOf(shown)!.CommittedTo = s.TrailWorld.Programs.First(t => t != s.HumanTeam).Id;
-            col.ScoutTrailCommand.Execute(null); Settle();        // any refresh: he's gone from "All uncommitted"
+            col.BoardTrailCommand.Execute(null); Settle();        // any refresh: he's gone from "All uncommitted"
             Assert.False(col.RecruitOpen);
             Assert.NotEqual(shown, col.SelectedTrail?.Player);
             col.CloseRecruitCommand.Execute(null);

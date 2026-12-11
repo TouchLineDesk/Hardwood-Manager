@@ -73,11 +73,11 @@ public class ScreenshotTests
             liveVm.Continue();
             if (session.TrailOpen)
             {
-                // A college coach's recruiting trail (C3) in season, with a prospect scouted and offered.
+                // A college coach's recruiting trail (C3) in season, with a prospect offered.
                 vm.Navigate("College");
                 var trail = (CollegeViewModel)vm.CurrentPage!;
                 trail.Tab = 5;
-                if (trail.TrailRows.Count > 0) { trail.SelectedTrail = trail.TrailRows[0]; trail.ScoutTrailCommand.Execute(null); trail.OfferTrailCommand.Execute(null); }
+                if (trail.TrailRows.Count > 0) { trail.SelectedTrail = trail.TrailRows[0]; trail.OfferTrailCommand.Execute(null); }
                 Snap(window, Path.Combine(dir, $"{n++:00}-college-trail.png"));
                 trail.TrailView = "My board";
                 Snap(window, Path.Combine(dir, $"{n++:00}-college-trail-board.png"));

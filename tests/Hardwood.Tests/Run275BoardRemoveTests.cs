@@ -34,7 +34,7 @@ public class Run275BoardRemoveTests
         Assert.Contains("off your board.", s.BoardProspect(p));   // plain board: off, nothing else
         Assert.False(r.OnBoard);
 
-        s.ScoutProspect(p); s.OfferProspect(p);
+        s.OfferProspect(p);
         Assert.True(r.Offered && r.OnBoard);
         double interest = r.Interest;
         var reply = s.BoardProspect(p);
@@ -52,7 +52,7 @@ public class Run275BoardRemoveTests
 
         // Review (Medium): a starting-role promise can't be taken back, so he keeps the offer and his place.
         var (q, rq) = c.Fits(me, c.SeniorClass, want: 3)[1];
-        s.ScoutProspect(q); s.OfferProspect(q); rq.Promised = true;
+        s.OfferProspect(q); rq.Promised = true;
         Assert.Contains("can't be taken back", s.BoardProspect(q));
         Assert.True(rq.Offered && rq.OnBoard);
 
@@ -74,7 +74,7 @@ public class Run275BoardRemoveTests
             var s = Miami();
             var c = s.TrailWorld!; var me = s.HumanTeam;
             var fits = c.Fits(me, c.SeniorClass, want: 3);
-            foreach (var (fp, _) in fits.Take(2)) { s.ScoutProspect(fp); s.OfferProspect(fp); }
+            foreach (var (fp, _) in fits.Take(2)) { s.OfferProspect(fp); }
             var p = fits[0].p;
 
             var vm = new MainViewModel();

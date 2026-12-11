@@ -234,7 +234,6 @@ public sealed partial class StartViewModel
     public string SummerWhy => "Greyed out: a summer start comes later. Careers start before the season for now";
     public IReadOnlyList<WorldOption> Advanced { get; } = new WorldOption[]
     {
-        new("Show true ratings", "No scouting ranges: every number is exact.", "Greyed out: comes later. Potential is already exact; scouting still blurs other teams' attributes and college players' current ability"),
         new("Quiet first window", "Computer clubs don't buy or sell until the first January window.", "Greyed out: comes later"),
         new("Start without a team", "Build the world first, then apply for jobs.", "Greyed out: comes later. Pick a team for now"),
     };

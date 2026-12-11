@@ -36,7 +36,7 @@ public static class ContractRules
     {
         if (team.Money is not { Ready: true, Balance: >= 0 } m) return 0;
         long staff = team.Staff.Sum(s => s.Salary);
-        long upkeep = Franchise.Upkeep(m.Facilities, Budgets.LeagueRevenue(1.0));
+        long upkeep = Franchise.Upkeep(m.Facilities, Budgets.LeagueRevenue(1.0), Franchise.Yours(team));
         long bank = (long)Math.Min(Franchise.Spendable(team) / (double)BankYears, m.Income * BankCapOfIncome);
         return Math.Max(0, m.Income - staff - upkeep + bank);
     }

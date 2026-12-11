@@ -28,14 +28,11 @@ public sealed partial class TrailRow : ObservableObject
     public string HighSchool { get; init; } = "";
     /// <summary>K15a (run 146): what he cares about most, once your staff has scouted him ("" before).</summary>
     public string Cares { get; init; } = "";
-    /// <summary>Run 164: before your staff scouts him, the recruiting services' word on what he cares about ("" once scouted).</summary>
-    public string Word { get; init; } = "";
-    public bool HasCares => Cares.Length > 0 || Word.Length > 0;
-    public string CaresText => Cares.Length > 0 ? $"Cares about {Cares}" : Word.Length > 0 ? $"Word is: {Word}?" : "";
-    public string CaresTip => Cares.Length > 0 ? "What he weighs most when he picks a school (your scouts found out)"
-        : $"The recruiting services' word on what he weighs most. It's right about {CollegeWorld.WordAccuracy * 10:0} times in 10: scout him to be sure.";
-    /// <summary>The table's "Cares about" column: confirmed, or the word with a question mark.</summary>
-    public string CaresCell => Cares.Length > 0 ? Cares : Word.Length > 0 ? $"{Word}?" : "";
+    public bool HasCares => Cares.Length > 0;
+    public string CaresText => Cares.Length > 0 ? $"Cares about {Cares}" : "";
+    public string CaresTip => "What he weighs most when he picks a school";
+    /// <summary>The table's "Cares about" column (known for every prospect since scouting was removed, Dec 11, 2026).</summary>
+    public string CaresCell => Cares;
     /// <summary>Run 164 (critic review #21 item 5): why he'd say no to you today, on his card ("" when he wouldn't).</summary>
     public string NoReason { get; init; } = "";
     public bool HasNoReason => NoReason.Length > 0;
@@ -212,8 +209,7 @@ public sealed partial class CollegeViewModel
             {
                 Player = p, Rank = r.Rank, Stars = r.Stars > 0 ? new string('★', r.Stars) : "–", State = r.State,
                 StarCount = r.Stars, LeaningTeam = lean, HighSchool = r.HighSchool,
-                Cares = r.CourtedBy == me.Id && r.Scouted ? CollegeWorld.PriorityShort(CollegeWorld.PriorityOf(p)) : "",
-                Word = r.CourtedBy == me.Id && r.Scouted ? "" : CollegeWorld.PriorityShort(CollegeWorld.WordOf(p)),
+                Cares = CollegeWorld.PriorityShort(CollegeWorld.PriorityOf(p)),
                 NoReason = n++ < CollegeCards.CardCount || p == keep ? c.SaysNo(me, p, r, board, lean, ranks) : "",
                 Interest = interest, InterestText = $"{interest:0}",
                 Leaning = lean == null ? "-" : lean == me ? "You" : lean.City,
@@ -334,7 +330,7 @@ public sealed partial class CollegeViewModel
     }
 
     /// <summary>The assistant checkbox's tip (the trail note's old last sentence, H156).</summary>
-    public string AssistantTip => "You recruit high-school seniors only. With this on, your assistant spends the hours you leave unused each week on the best fits, sells each scouted prospect what he cares about, and from March withdraws offers that won't be accepted. With it off, hours you don't use are lost.";
+    public string AssistantTip => "You recruit high-school seniors only. With this on, your assistant spends the hours you leave unused each week on the best fits, sells each prospect what he cares about, and from March withdraws offers that won't be accepted. With it off, hours you don't use are lost.";
 
     private void FillTrailPanel()
     {
@@ -351,12 +347,11 @@ public sealed partial class CollegeViewModel
         {
             new("Your interest", $"{interest:0}", ours ? $"{r.Calls} call{(r.Calls == 1 ? "" : "s")}{(r.HomeVisit ? " · home visit" : "")}{(r.OfficialVisit ? " · official visit" : "")}" : "not recruited yet", interest >= 50 ? "good" : interest > 0 ? "" : "warn"),
             new("Leaning", lean == null ? "-" : lean == me ? "You" : lean.City, r.CommittedTo != null ? "committed" : "if he chose today", lean == me ? "good" : "warn"),
-            new("Cares most about", ours && r.Scouted ? CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p)) : $"{CollegeWorld.PriorityShort(CollegeWorld.WordOf(p))}?",
-                ours && r.Scouted ? "it weighs extra with him" : $"the word (right {CollegeWorld.WordAccuracy * 10:0} in 10) · scout to be sure", "info"),
-            new("Your staff project", ours && r.Scouted ? $"{c.StaffProjection(p, r)}" : "?", ours && r.Scouted ? "ability at 22" : $"services: {r.Projection}", ""),
+            new("Cares most about", CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p)), "it weighs extra with him", "info"),
+            new("Potential", $"{c.Ceiling(p)}", $"ability at 22 · services: {r.Projection}", ""),
             new("Your pitch", ours && r.Pitch is { } pk ? CollegeWorld.PitchName(pk) : "None",
-                !(ours && r.Pitch != null) ? "pick one below" : !r.Scouted ? "scout him to know if it fits" : CollegeWorld.PitchMatches(p, r) == true ? $"fits · contacts land {(CollegeWorld.PitchMatch - 1) * 100:0}% better" : $"misses · contacts land {(1 - CollegeWorld.PitchMiss) * 100:0}% worse",
-                !(ours && r.Pitch != null && r.Scouted) ? "" : CollegeWorld.PitchMatches(p, r) == true ? "good" : "warn"),
+                !(ours && r.Pitch != null) ? "pick one below" : CollegeWorld.PitchMatches(p, r) == true ? $"fits · contacts land {(CollegeWorld.PitchMatch - 1) * 100:0}% better" : $"misses · contacts land {(1 - CollegeWorld.PitchMiss) * 100:0}% worse",
+                !(ours && r.Pitch != null) ? "" : CollegeWorld.PitchMatches(p, r) == true ? "good" : "warn"),
             new("Offer", ours && r.Offered ? "Made" : "None", ours && r.Offered ? (r.CommittedTo is { } ct && ct != me.Id ? "a verbal commit elsewhere" : "he can commit to you") : "needed before he commits", ours && r.Offered ? "good" : ""),
             // K15b (run 147): a starting-role promise (two a class), and whether the trail still believes you.
             new("Promise", ours && r.Promised ? "Starting role" : "None",
@@ -375,9 +370,8 @@ public sealed partial class CollegeViewModel
         // K15a (run 146): why you trail (or lead), factor by factor, and what your calls and visits sell him.
         TrailWhy = c.WhyTrails(me, p, r, board);
         _pitchLoading = true; TrailPitch = CollegeWorld.PitchName(ours ? r.Pitch : null); _pitchLoading = false;
-        TrailPitchNote = "What your calls and visits sell him. " + (ours && r.Scouted
-            ? $"He cares most about {CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p))}: the right pitch lands {(CollegeWorld.PitchMatch - 1) * 100:0}% better, a wrong one {(1 - CollegeWorld.PitchMiss) * 100:0}% worse."
-            : $"The word is he cares about {CollegeWorld.PriorityText(CollegeWorld.WordOf(p))}, and it's right about {CollegeWorld.WordAccuracy * 10:0} times in 10. Scout him to be sure: a wrong pitch lands worse than none.");
+        TrailPitchNote = "What your calls and visits sell him. "
+            + $"He cares most about {CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p))}: the right pitch lands {(CollegeWorld.PitchMatch - 1) * 100:0}% better, a wrong one {(1 - CollegeWorld.PitchMiss) * 100:0}% worse.";
     }
 
     private void AfterTrail(string reply, Player? acted = null)
@@ -410,7 +404,6 @@ public sealed partial class CollegeViewModel
         : PickedOnBoard && PickedRecruit is { Offered: true } ? "Takes him off your board and withdraws your scholarship offer (his interest in you stays; offering again later brings no new lift)."
         : PickedOnBoard ? "Takes him off your board." : "Puts him on your board, so your assistant and the road trips keep him in mind.";
 
-    [RelayCommand] private void ScoutTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.ScoutProspect(p), p); }
     [RelayCommand] private void CallTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.CallProspect(p), p); }
     [RelayCommand] private void HomeVisitTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.HomeVisitProspect(p), p); }
     [RelayCommand] private void OfficialVisitTrail() { if (SelectedTrail?.Player is { } p) AfterTrail(Session.OfficialVisitProspect(p), p); }

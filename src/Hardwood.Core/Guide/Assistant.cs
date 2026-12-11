@@ -36,7 +36,7 @@ public sealed class GuideProgress
 /// <summary>
 /// The in-game assistant (decisions #115-118): reads your situation and says what to do next, explains the page you're
 /// on, and offers strategy, in the voice of your assistant coach. Everything comes from the save; nothing is hidden
-/// information (players' potential is what your scouts believe).
+/// information (every player's ratings are exact: there is no scouting fog).
 /// </summary>
 public static class Assistant
 {
@@ -285,7 +285,7 @@ public static class Assistant
         var missing = Enum.GetValues<StaffRole>().Where(r => team.Staff.All(st => st.Role != r)).ToList();
         if (missing.Count > 0)
             yield return new($"staff-{string.Join('.', missing)}", 25, $"Hire {Article(Staff.RoleWords(missing[0], s.CollegeWords))}",
-                $"{string.Join(", ", missing.Select(r => Staff.RoleName(r, s.CollegeWords)))} {(missing.Count == 1 ? "is" : "are")} missing. Staff improve training, development, fitness and scouting; hire on the Staff & Training page.", "Staff & Training");
+                $"{string.Join(", ", missing.Select(r => Staff.RoleName(r, s.CollegeWords)))} {(missing.Count == 1 ? "is" : "are")} missing. Staff improve training, development, fitness and recruiting; hire on the Staff & Training page.", "Staff & Training");
 
         // Staff part 2: contracts you have to extend yourself, raised from February so there's time.
         if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && today.Month is >= 2 and <= 6 && s.StaffExpiring is { Count: > 0 } ending)
@@ -342,14 +342,14 @@ public static class Assistant
     /// <summary>CS4 (run 129): the first steps a college coach reads where the pros' wording (the owner, the club's money) is wrong.</summary>
     private static readonly Dictionary<string, string> CollegeFirstSteps = new()
     {
-        ["Squad"] = "Who we have: ability, potential (as your scouts see it), class year, health and morale. Nobody is paid.",
+        ["Squad"] = "Who we have: ability, potential, class year, health and morale. Nobody is paid.",
         ["Board"] = "What the athletic director expects this season, how confident the AD is in you, and the program's prestige.",
         ["Staff & Training"] = "Your assistants, physio and scouts, and the training plan.",
     };
 
     private static readonly (string Page, string Why)[] FirstSteps =
     {
-        ("Squad", "Who we have: ability, potential (as your scouts see it), contracts, health, morale and chemistry."),
+        ("Squad", "Who we have: ability, potential, contracts, health, morale and chemistry."),
         ("Rotation", "Who starts and how many minutes each player gets."),
         ("Tactics", "How we play: the offensive system, the defence, pace, and each player's role."),
         ("Board", "What the owner expects this season, how confident they are in you, and the club's money."),
@@ -495,7 +495,7 @@ public static class Assistant
         "The board judges the season against the goal they set, not the table. Know the target.",
         "Depth matters in the playoffs: injuries pile up, and an eight-man rotation needs eight real players.",
         "Pace up when you have the athletes and the depth; slow down to hide a short bench.",
-        "Scouts' ranges on attributes narrow as they watch a player more. Don't pay for skills you can't see yet.",
+        "Every player's ratings are exact on his page: compare the attributes you need before you pay for a name.",
     };
 
     /// <summary>College coaching in a sentence each (C2): no money, four-year players, March Madness.</summary>
@@ -523,7 +523,7 @@ public static class Assistant
     /// <summary>Page tips for a college coach (C2), where they differ from the pros'.</summary>
     private static readonly Dictionary<string, (string Beginner, string Experienced)> CollegePages = new()
     {
-        ["College"] = ("The Recruiting tab is yours: 24 coach hours a week for high-school prospects. Scout to learn what a kid wants, call, visit, then offer. No offer, no commitment.",
+        ["College"] = ("The Recruiting tab is yours: 24 coach hours a week for high-school prospects. Pitch what a kid wants (it's on his card), call, visit, then offer. No offer, no commitment.",
                        "Look at Leaning before you spend hours: a prospect who prefers three schools to you needs an official visit, not a call."),
         ["Home"] = ("Your program at a glance: the overall record, the conference race (from January), the next game and news. Press Continue to move a day forward.",
                     "Non-conference games set your rating; conference games decide the conference tournament's seeds."),
@@ -553,16 +553,16 @@ public static class Assistant
                      "Fix the unhappy ones early; low morale spreads and costs games."),
         ["Board"] = ("What the owner expects this season, how confident they are in you (let it fall too low and you can be sacked), and the club's money: revenue, wage budget and balance.",
                      "Track the target wins and any extra demands. The wage budget is the ceiling for signings."),
-        ["Staff & Training"] = ("Your assistant, development and strength coaches, physio and scout. Better staff mean better training, faster development, fewer injuries and clearer scouting.",
+        ["Staff & Training"] = ("Your assistant, development and strength coaches, physio and scout. Better staff mean better training, faster development, fewer injuries and, in college, more recruiting.",
                                 "Development coaches pay off with young rosters; a good physio matters for older ones."),
         ["Schedule & Results"] = ("Every game this season. Click a played game for its box score.",
                                   "Look ahead for back-to-backs and tough stretches."),
         ["Standings"] = ($"The league table. In the {Hardwood.Core.Names.Brand.Top} the top teams make the playoffs; in leagues without playoffs the table decides it.",
                          "Watch the teams around you and the playoff line."),
         ["Leagues"] = ("Every league in the game, ours included: standings, schedule and results, stat leaders, the rules and format, and past champions. Pick a region, then a league. Click any team or player name to open their page.",
-                     "Scout other clubs' rosters from here: a team's page shows its players as your scouts see them."),
+                     "Look at other clubs' rosters from here: a team's page shows its players' exact ratings."),
         ["International"] = ("National teams: every country with twelve players anywhere in the world (pros, clubs abroad, college and free agents) fields a team, ranked in the FIBA world ranking (results in the qualifying windows, the World Cup, the Olympics and the continental championships move it). Pick a nation to see its twelve; the champions, the medal table and the FIBA calendar are here too.",
-                             "Each twelve is the federation's pick on true ability; the ratings you see are your scouts' view. The tournaments are played over the summer; your club keeps its players."),
+                             "Each twelve is the federation's pick on true ability; every rating you see is exact. The tournaments are played over the summer; your club keeps its players."),
         ["College"] = ("College basketball: the Top 25, conferences, March Madness, prospects and the high-school recruiting classes. Seniors sign by mid-April, enroll at 18 and turn pro at 22, after four years.",
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
         ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks."),

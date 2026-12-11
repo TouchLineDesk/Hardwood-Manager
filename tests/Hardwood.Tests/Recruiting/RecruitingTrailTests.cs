@@ -41,14 +41,14 @@ public class RecruitingTrailTests
         var fit = c.Fits(me, c.SeniorClass, want: 5);
         Assert.NotEmpty(fit);
         var (p, r) = fit[0];
-        Assert.Contains("Scouted", s.ScoutProspect(p));
-        Assert.True(r.Scouted && r.OnBoard && r.CourtedBy == me.Id);
+        Assert.Contains("on your board", s.BoardProspect(p));
+        Assert.True(r.OnBoard && r.CourtedBy == me.Id);
         Assert.Contains("called", s.CallProspect(p));
         Assert.Contains("already called", s.CallProspect(p)); // once a week
         s.HomeVisitProspect(p);
         s.OfficialVisitProspect(p); // seniors: official visits open on September 1, before the career starts
         Assert.True(r.HomeVisit && r.OfficialVisit);
-        Assert.Equal(CollegeWorld.WeeklyHours - 1 - 1 - 4 - 8, s.TrailHoursLeft);
+        Assert.Equal(CollegeWorld.WeeklyHours - 1 - 4 - 8, s.TrailHoursLeft); // no scout hour since Dec 11, 2026
         Assert.InRange(r.Interest, 20, 36); // 5 + 12 + 18, less for a 4- or 5-star
 
         // No offer yet: he can't be leaning to (or commit to) you, however much he likes you.
@@ -102,7 +102,7 @@ public class RecruitingTrailTests
             var s = GameSession.NewGame(13, MidProgram(13), path);
             var c = s.TrailWorld!;
             var (p, r) = c.Fits(s.HumanTeam, c.SeniorClass, want: 1)[0];
-            s.ScoutProspect(p); s.OfferProspect(p);
+            s.OfferProspect(p);
             int left = s.TrailHoursLeft;
             s.SaveNow();
             var back = GameSession.Load(path);
@@ -133,10 +133,10 @@ public class RecruitingTrailTests
         var junior = c.ClassOf(senior + 1).OrderBy(p => c.Recruits[p.Id].Rank).First();
         var jr = c.Recruits[junior.Id];
         int hours = s.TrailHoursLeft;
-        foreach (var reply in new[] { s.BoardProspect(junior), s.ScoutProspect(junior), s.CallProspect(junior), s.HomeVisitProspect(junior), s.OfferProspect(junior) })
+        foreach (var reply in new[] { s.BoardProspect(junior), s.CallProspect(junior), s.HomeVisitProspect(junior), s.OfferProspect(junior) })
             Assert.Contains("seniors only", reply);
         Assert.Equal(hours, s.TrailHoursLeft);
-        Assert.False(jr.OnBoard || jr.Scouted || jr.Offered);
+        Assert.False(jr.OnBoard || jr.Offered);
         Assert.NotEqual(me.Id, jr.CourtedBy);
 
         // Through signing day: no one below the senior class commits, the assistant courts seniors only, and the class
@@ -150,7 +150,7 @@ public class RecruitingTrailTests
 
         // After signing day the rising seniors are the class to recruit (they commit from September 1).
         Assert.Equal(senior + 1, c.RecruitingClass(s.Today));
-        Assert.Contains("Scouted", s.ScoutProspect(junior));
+        Assert.Contains("on your board", s.BoardProspect(junior));
         Assert.Contains("Signing day has passed", s.CallProspect(c.ClassOf(senior).First(p => c.Recruits[p.Id].CommittedTo == null)));
         var younger = c.ClassOf(senior + 2).First();
         Assert.Contains("seniors only", s.CallProspect(younger));

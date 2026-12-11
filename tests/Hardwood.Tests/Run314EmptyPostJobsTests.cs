@@ -39,11 +39,7 @@ public class Run314EmptyPostJobsTests
                 Assert.True(StaffEffects.TrainingQuality(t) > StaffEffects.TrainingQuality(t, asst), $"assistant {rating}");
                 Assert.True(StaffEffects.InjuryRiskFactor(t) < StaffEffects.InjuryRiskFactor(t, sc), $"strength {rating}");
                 Assert.True(StaffEffects.RecoveryFactor(t) < StaffEffects.RecoveryFactor(t, ph), $"physio {rating}");
-                Assert.True(StaffEffects.ScoutingKnowledge(t) > StaffEffects.ScoutingKnowledge(t, scout), $"scout {rating}");
             }
-            // No scout sees what the summary always said: 30% (plus the analytics edge and a film junkie, within the clamp).
-            Assert.Equal(Math.Clamp(0.3 + (Post(StaffRole.AssistantCoach).Is("Film junkie") ? 0.03 : 0) + 0.03 * t.Money.Facilities.Analytics.Edge, 0.3, 0.97),
-                StaffEffects.ScoutingKnowledge(t, Post(StaffRole.Scout)), 6);
 
             // A club you don't coach keeps the old standard for a vacancy (7; scouting 4), so the world plays as before.
             var ai = s.League.Teams.First(x => x != t);
@@ -51,9 +47,6 @@ public class Run314EmptyPostJobsTests
             double q7 = 7 * 0.7 + (ai.Staff.Single(x => x.Role == StaffRole.AssistantCoach).Coaching) * 0.3
                 + StaffEffects.IntensityQuality(ai.Training.Intensity) + 0.4 * ai.Money.Facilities.Practice.Edge;
             Assert.Equal(q7, StaffEffects.TrainingQuality(ai, aiDev), 9);
-            var aiScout = ai.Staff.Single(x => x.Role == StaffRole.Scout);
-            Assert.Equal(Math.Clamp(0.3 + 4 / 20.0 * 0.65 + (ai.Staff.Single(x => x.Role == StaffRole.AssistantCoach).Is("Film junkie") ? 0.03 : 0)
-                + 0.03 * ai.Money.Facilities.Analytics.Edge, 0.3, 0.97), StaffEffects.ScoutingKnowledge(ai, aiScout), 9);
             // And the club you leave goes back to it.
             var dev0 = Post(StaffRole.DevelopmentCoach);
             s.Fire();

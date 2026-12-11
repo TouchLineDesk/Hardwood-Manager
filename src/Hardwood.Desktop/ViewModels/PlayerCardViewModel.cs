@@ -77,7 +77,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
                 int v = (int)Math.Round(r.Mid);
                 return new CardAttr { Label = Pretty(a), Value = v, Text = r.Low == r.High ? r.Low.ToString() : r.ToString() };
             }).ToList())).ToList();
-        AttrHeading = k >= 0.999 ? "ATTRIBUTES · 1 TO 20" : $"ATTRIBUTES · 1 TO 20 · YOUR SCOUTS' VIEW ({k * 100:0}% KNOWN)";
+        AttrHeading = "ATTRIBUTES · 1 TO 20";
         StaffNote = Note(s, p, k, Groups);
     }
 
@@ -202,7 +202,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         var avg = groups.Select(g => (g.Name, Avg: g.Attrs.Average(a => a.Value))).ToList();
         var best = avg.MaxBy(x => x.Avg);
         var worst = avg.MinBy(x => x.Avg);
-        string known = p.TeamId == s.HumanTeam.Id ? "Your player." : k >= 0.999 ? "Fully scouted." : $"Scouted {k * 100:0}%: the numbers are your scouts' best guess.";
+        string known = p.TeamId == s.HumanTeam.Id ? "Your player." : "His true ratings.";
         string inj = p.Injury is { } i && i.IsOut(s.Today) ? $" Out {i.DaysOut(s.Today)} days ({i.Name})." : "";
         return $"{known} Best at {best.Name.ToLowerInvariant()} ({best.Avg:0.#}), weakest at {worst.Name.ToLowerInvariant()} ({worst.Avg:0.#}).{inj}";
     }

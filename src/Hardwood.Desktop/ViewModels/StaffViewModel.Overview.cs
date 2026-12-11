@@ -73,7 +73,8 @@ public sealed partial class StaffViewModel
             case StaffRole.Physio:
                 return $"Medical {st.Medical}: time out injured ×{StaffEffects.RecoveryFactor(t):0.00} with him, ×{StaffEffects.RecoveryFactor(t, st):0.00} with the post empty.";
             default:
-                return $"Scouting {st.Scouting}: you see {StaffEffects.ScoutingKnowledge(t) * 100:F0}% of other players' ratings with him, {StaffEffects.ScoutingKnowledge(t, st) * 100:F0}% with the post empty.";
+                return $"Scouting {st.Scouting}: +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(st)} recruiting points a month with him, +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(null)} with the post empty; he also courts the seniors when you hand recruiting over. "
+                     + "He no longer changes what you see: every player's ratings are exact (scouting was removed).";
         }
     }
 
@@ -92,7 +93,7 @@ public sealed partial class StaffViewModel
             case StaffRole.Physio:
                 return $"Time out ×{StaffEffects.RecoveryFactor(t):0.00} · empty ×{StaffEffects.RecoveryFactor(t, st):0.00}";
             default:
-                return $"Sees {StaffEffects.ScoutingKnowledge(t) * 100:F0}% · empty {StaffEffects.ScoutingKnowledge(t, st) * 100:F0}%";
+                return $"Recruiting +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(st)} · empty +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(null)}";
         }
     }
 

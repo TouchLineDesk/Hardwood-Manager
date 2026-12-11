@@ -122,7 +122,7 @@ public static class StaffCards
         (StaffRole.DevelopmentCoach, "Dev", "Development: teaching young players, the main driver of growth"),
         (StaffRole.StrengthCoach, "Fit", "Fitness: lowers injury risk"),
         (StaffRole.Physio, "Med", "Medical: shortens injuries"),
-        (StaffRole.Scout, "Sco", "Scouting: how much of other players' ratings you can see"),
+        (StaffRole.Scout, "Sco", "Scouting: his recruiting work (every player's ratings are known)"),
     };
 
     private static int Value(Staff s, StaffRole r) => r switch

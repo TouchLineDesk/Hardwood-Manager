@@ -72,11 +72,11 @@ public sealed class Staff
 
     public static (string Name, string Text)[] Styles(StaffRole r) => r switch
     {
-        StaffRole.AssistantCoach => new[] { ("Mentor", "Stays late with the kids: +0.3 training quality for players 23 and under, -0.2 for the rest."), ("Film junkie", "Breaks down opponents: +3% scouting knowledge.") },
+        StaffRole.AssistantCoach => new[] { ("Mentor", "Stays late with the kids: +0.3 training quality for players 23 and under, -0.2 for the rest."), ("Film junkie", "Breaks down opponents on film: a habit, with no effect on results (scouting was removed).") },
         StaffRole.DevelopmentCoach => new[] { ("Teacher", "Lives for young players: +1 training quality for players 23 and under, -0.3 for the rest."), ("Craftsman", "Polishes finished players: +0.5 training quality for players 24 and over, -0.3 for the young.") },
         StaffRole.StrengthCoach => new[] { ("Conditioner", "Keeps legs fresh: injury risk ×0.95."), ("Builder", "Builds durable bodies: injury risk ×0.97 and recovery time ×0.97.") },
         StaffRole.Physio => new[] { ("Healer", "Gets players back sooner: recovery time ×0.93."), ("Preventer", "Catches problems early: injury risk ×0.96.") },
-        _ => new[] { ("Analyst", "Reads the numbers: +5% scouting knowledge."), ("Networker", "Knows every college coach: +2 recruiting points a month.") },
+        _ => new[] { ("Analyst", "Reads the numbers: a habit, with no effect on results (scouting was removed)."), ("Networker", "Knows every college coach: +2 recruiting points a month.") },
     };
 
     public bool Is(string style) => Style == style;
@@ -218,13 +218,4 @@ public static class StaffEffects
 
     /// <summary>Run 367: one physio's own part of <see cref="RecoveryFactor"/> (his Medical and style).</summary>
     public static double PhysioShare(Staff s) => (1.25 - s.Medical / 20.0 * 0.5) * (s.Is("Healer") ? 0.93 : 1);
-
-    /// <summary>How much of the truth the team sees about outsiders: 0.3 (no scout) to 0.95.</summary>
-    public static double ScoutingKnowledge(Team t, Staff? without = null)
-    {
-        var sc = Find(t, StaffRole.Scout, without);
-        double judge = sc?.Scouting ?? Empty(t, UnstaffedScouting); // H358: no scout sees 30%, below the worst scout
-        double style = (sc?.Is("Analyst") == true ? 0.05 : 0) + (Find(t, StaffRole.AssistantCoach, without)?.Is("Film junkie") == true ? 0.03 : 0);
-        return Math.Clamp(0.3 + judge / 20.0 * 0.65 + style + 0.03 * t.Money.Facilities.Analytics.Edge, 0.3, 0.97); // analytics (item M, #281)
-    }
 }

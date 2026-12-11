@@ -858,7 +858,7 @@ public sealed partial class BoardViewModel : PageViewModel
             new("Arena", $"{t.ArenaCapacity:N0}", $"seats · {f.ArenaYears} years old", f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "warn" : "team"),
         };
         Facilities.Clear();
-        foreach (var k in Hardwood.Core.Model.ClubFacilities.Kinds)
+        foreach (var k in Hardwood.Core.Season.Franchise.Kept(yours: true)) // the analytics department is gone with scouting (Dec 11, 2026)
         {
             var fac = f.Get(k); var info = Hardwood.Core.Season.Franchise.Info(k);
             var build = f.Building.FirstOrDefault(b => b.Kind == k || (k == Hardwood.Core.Model.FacilityKind.Arena && b.Kind == Hardwood.Core.Model.FacilityKind.NewArena));

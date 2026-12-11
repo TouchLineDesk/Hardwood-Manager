@@ -166,13 +166,12 @@ public class FranchiseTests
         var t = League()[0];
         var f = t.Money.Facilities;
         foreach (var k in ClubFacilities.Kinds) f.Get(k).Edge = 0;
-        double q0 = StaffEffects.TrainingQuality(t), i0 = StaffEffects.InjuryRiskFactor(t), r0 = StaffEffects.RecoveryFactor(t), s0 = StaffEffects.ScoutingKnowledge(t);
+        double q0 = StaffEffects.TrainingQuality(t), i0 = StaffEffects.InjuryRiskFactor(t), r0 = StaffEffects.RecoveryFactor(t);
         long rev0 = Budgets.Revenue(t, Lr, 18000, 0.5);
         foreach (var k in ClubFacilities.Kinds) f.Get(k).Edge = 1.5;
         Assert.True(StaffEffects.TrainingQuality(t) > q0);
         Assert.True(StaffEffects.InjuryRiskFactor(t) < i0);
         Assert.True(StaffEffects.RecoveryFactor(t) < r0);
-        Assert.True(StaffEffects.ScoutingKnowledge(t) > s0);
         Assert.True(Budgets.Revenue(t, Lr, 18000, 0.5) > rev0);
         foreach (var k in ClubFacilities.Kinds) f.Get(k).Edge = -1.5;
         Assert.True(StaffEffects.TrainingQuality(t) < q0);

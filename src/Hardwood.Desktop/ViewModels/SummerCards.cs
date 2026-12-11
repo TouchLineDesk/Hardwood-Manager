@@ -36,7 +36,7 @@ public static class SummerCards
             var text = Scouting.GroupAverage(p, g.Group, knowledge);
             double mid = Mid(text);
             return new SkillBar(g.Label, mid, text, StaffCards.BandBrush((int)Math.Round(mid)),
-                $"{g.Tip}: {text} of 20" + (text.Contains('-') ? " (your scouts' range; scout him to narrow it)" : ""));
+                $"{g.Tip}: {text} of 20");
         }).ToList();
 
     /// <summary>The middle of "12.5" or "11.0-14.0".</summary>

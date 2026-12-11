@@ -79,7 +79,7 @@ public sealed partial class PlayerViewModel
                 var r = Scouting.Attribute(p, a, k);
                 return new CardAttr { Label = ShortNames[(int)a], Value = (int)Math.Round(r.Mid), Text = r.ToString() };
             }).ToList())).ToList();
-        ScoutNote = k >= 0.999 ? "· out of 20" : $"· out of 20 · your scouts know {k * 100:0}% of him";
+        ScoutNote = "· out of 20";
         Strengths = CollectorCard.Areas.Select(x => (x.Name, V: x.Attrs.Average(a => Scouting.Attribute(p, a, k).Mid))).OrderByDescending(x => x.V)
             .Select(x => new PlayerBar(x.Name, x.V * 5, Drawn.B(RatingTiers.Bar((int)x.V)), $"{x.V:0.#}", $"{x.Name}: {x.V:0.0} of 20 · {RatingTiers.Word((int)x.V)}")).ToList();
         var t = p.Tendencies;

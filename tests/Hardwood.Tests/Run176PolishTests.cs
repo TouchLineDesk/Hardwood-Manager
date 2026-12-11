@@ -87,7 +87,7 @@ public class Run176PolishTests
     }
 
     [Fact]
-    public void A_college_graduates_ability_is_a_scouting_range()
+    public void A_college_graduates_ability_is_exact_with_no_scouting()
     {
         var league = new WorldGenerator(new Rng(5)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         int checkedCount = 0;
@@ -96,16 +96,14 @@ public class Run176PolishTests
             {
                 var ca = Scouting.CollegeAbility(p, k);
                 var pa = Scouting.CollegePotential(p, k);
-                Assert.InRange(p.CurrentAbility, ca.Low, ca.High);
-                Assert.True(ca.High <= Math.Max(pa.High, p.CurrentAbility), $"{p.Name}: CA {ca} PA {pa}");
-                Assert.True(ca.High - ca.Low <= 14, $"{ca}");
-                Assert.Equal(ca, Scouting.CollegeAbility(p, k)); // stable from screen to screen
+                Assert.True(ca.Exact && ca.Low == p.CurrentAbility, $"{p.Name}: CA {ca}");
+                Assert.True(pa.Exact && pa.Low == p.PotentialAbility, $"{p.Name}: PA {pa}");
                 checkedCount++;
             }
         Assert.True(checkedCount > 100);
         var any = league.Teams[0].Roster[0];
         _out.WriteLine($"{any.Name}: CA {any.CurrentAbility} → {Scouting.CollegeAbility(any, 0.55)}, PA {Scouting.CollegePotential(any, 0.55)}");
-        Assert.False(Scouting.CollegeAbility(any, 0.55).Exact);
+        Assert.True(Scouting.CollegeAbility(any, 0.55).Exact); // scouting was removed (Dec 11, 2026)
     }
 
     [Theory]

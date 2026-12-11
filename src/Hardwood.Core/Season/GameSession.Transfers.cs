@@ -190,7 +190,7 @@ public sealed partial class GameSession
     /// <summary>The selling club's stance on one of its players (roadmap 2b).</summary>
     public StanceInfo? StanceOn(Player p) => FindTeam(p.TeamId ?? 0) is { } club && club != HumanTeam ? TransferMarket.Stance(p, club) : null;
 
-    /// <summary>The fee range your scouts expect, narrower with a better head scout (roadmap 2b).</summary>
+    /// <summary>The fee range your front office expects (±6% around a stable per-player misjudgement; it no longer depends on the head scout).</summary>
     public FeeRange LikelyFee(Player p) => TransferMarket.LikelyFee(p, AskingPrice(p), Scouting.Knowledge(HumanTeam, p));
 
     /// <summary>

@@ -29,34 +29,30 @@ public class RecruitingGuideTests
     }
 
     [Fact]
-    public void The_word_is_right_about_seven_times_in_ten_and_never_changes()
+    public void Every_recruits_card_says_what_he_cares_about_without_scouting()
     {
+        // Scouting was removed (Danny, Dec 11, 2026): what a prospect cares about is known from the start, and a pitch
+        // lands without a scout first.
         var s = Career("Providence");
         var c = s.TrailWorld!;
-        int cls = c.RecruitingClass(s.Today);
-        var all = Enumerable.Range(cls, 4).SelectMany(c.ClassOf).ToList();
-        Assert.True(all.Count >= 1000, $"{all.Count} prospects");
-        double right = all.Count(p => CollegeWorld.WordOf(p) == CollegeWorld.PriorityOf(p)) / (double)all.Count;
-        _out.WriteLine($"{all.Count} prospects, the word is right {right:P1}");
-        Assert.InRange(right, 0.64, 0.76);
-        Assert.All(all.Take(200), p => Assert.Equal(CollegeWorld.WordOf(p), CollegeWorld.WordOf(p)));
-        // A wrong word is spread over the other three, not always the same neighbour.
-        var wrong = all.Where(p => CollegeWorld.WordOf(p) != CollegeWorld.PriorityOf(p))
-                       .Select(p => ((int)CollegeWorld.WordOf(p) - (int)CollegeWorld.PriorityOf(p) + 4) % 4).Distinct().Count();
-        Assert.Equal(3, wrong);
+        var (p, r) = c.Fits(s.HumanTeam, c.RecruitingClass(s.Today), c.BoardFor(c.RecruitingClass(s.Today)), 10).First();
+        Assert.True(r.Scouted);
+        var row = new Hardwood.Desktop.ViewModels.TrailRow { Player = p, Cares = CollegeWorld.PriorityShort(CollegeWorld.PriorityOf(p)) };
+        Assert.Equal(CollegeWorld.PriorityShort(CollegeWorld.PriorityOf(p)), row.CaresCell);
+        Assert.Contains("That is what he cares about most", s.PitchProspect(p, CollegeWorld.PriorityOf(p)));
     }
 
     [Fact]
-    public void The_guide_ticks_off_scout_offer_and_visit_then_goes_away()
+    public void The_guide_ticks_off_pitch_offer_and_visit_then_goes_away()
     {
         var s = Career("Providence");
         var c = s.TrailWorld!; var me = s.HumanTeam;
         int cls = c.RecruitingClass(s.Today);
         var steps = c.FirstWeekGuide(me, cls, s.Today);
-        Assert.Equal(new[] { "Scout a best fit", "Offer him a scholarship", "Visit him" }, steps.Select(x => x.Title));
+        Assert.Equal(new[] { "Pitch a best fit", "Offer him a scholarship", "Visit him" }, steps.Select(x => x.Title));
         Assert.All(steps, x => Assert.False(x.Done));
         var (p, _) = c.Fits(me, cls, c.BoardFor(cls), 10).First();
-        Assert.StartsWith("Scouted", s.ScoutProspect(p));
+        Assert.StartsWith("Your calls and visits now sell", s.PitchProspect(p, CollegeWorld.PriorityOf(p)));
         Assert.Equal(new[] { true, false, false }, c.FirstWeekGuide(me, cls, s.Today).Select(x => x.Done));
         Assert.StartsWith("You offered", s.OfferProspect(p));
         Assert.Equal(new[] { true, true, false }, c.FirstWeekGuide(me, cls, s.Today).Select(x => x.Done));
@@ -131,10 +127,10 @@ public class RecruitingGuideTests
             // H178: the detail pane opens on the first card.
             Assert.True(col.HasTrail);
             Assert.Same(col.TrailCards[0], col.SelectedTrail);
-            // The word before the first scout, on every card.
-            Assert.All(col.TrailCards, x => Assert.StartsWith("Word is: ", x.CaresText));
-            Assert.Contains(col.ProspectChips, ch => ch.Label == "Cares most about" && ch.Value.EndsWith("?") && ch.Sub.StartsWith("the word"));
-            Assert.Contains("The word is he cares about", col.TrailPitchNote);
+            // What he cares about is on every card from the start (no scouting since Dec 11, 2026).
+            Assert.All(col.TrailCards, x => Assert.StartsWith("Cares about ", x.CaresText));
+            Assert.Contains(col.ProspectChips, ch => ch.Label == "Cares most about" && !ch.Value.EndsWith("?"));
+            Assert.Contains("He cares most about", col.TrailPitchNote);
             _out.WriteLine(string.Join("\n", col.TrailCards.Take(8).Select(x => $"{x.Name}: {x.CaresText} · {x.NoReason}")));
             Assert.Contains(col.TrailCards, x => x.HasNoReason);
             Assert.Empty(LayoutCheck.Scan(window));
@@ -147,8 +143,8 @@ public class RecruitingGuideTests
                 frame?.Save(Path.Combine(dir, name));
             }
             Shot("run164-recruiting-day-one.png");
-            // Scout the first fit: his card says "Cares about", and step 1 ticks off.
-            col.ScoutTrailCommand.Execute(null); Settle();
+            // Pitch the first fit what he cares about (it's on his card): step 1 ticks off.
+            col.TrailPitch = CollegeWorld.PitchName(CollegeWorld.PriorityOf(col.SelectedTrail!.Player)); Settle();
             Assert.StartsWith("Cares about ", col.SelectedTrail!.CaresText);
             Assert.Contains("1 of 3 done", col.TrailGuideHeader);
             Assert.Equal("✓", col.TrailGuide[0].Mark);

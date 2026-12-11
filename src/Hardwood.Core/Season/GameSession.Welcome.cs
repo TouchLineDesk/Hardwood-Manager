@@ -52,7 +52,7 @@ public sealed partial class GameSession
             _ => $"You have {open} scholarships open in the Class of {cls}.",
         };
         return $"\n\nRecruiting: {spots} Signing day is {CollegeWorld.SigningDay(cls):MMMM d}. You have {CollegeWorld.WeeklyHours} coach hours a week: "
-            + "the first-week guide on the College page (Recruiting) walks you through scouting, offering and a visit. A prospect can only commit to you once you've offered. "
+            + "the first-week guide on the College page (Recruiting) walks you through a pitch, an offer and a visit. A prospect can only commit to you once you've offered. "
             + "Your assistant spends any hours you leave unused (Staff page, delegation).";
     }
 
@@ -182,7 +182,7 @@ public sealed partial class GameSession
         if (MyLeagueFormat() is { Count: > 0 } own && HumanLeague is { } mine)
             text = $"How the {mine.Profile.Name} works:\n" + string.Join("\n", own.Select(l => "• " + l))
                 + (MyLevel < 5 ? "\nThe Standings page's key marks the promotion and relegation places." : "\nThe Standings page's key marks the promotion places.") + "\n\n" + text;
-        if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Scout, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
+        if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Pitch, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
     }
 
