@@ -15,10 +15,10 @@ namespace Hardwood.Tests;
 /// <summary>Slice 10 (run 201), on screen: the Board page's "Your coaching career" panel, on day one and with a book of
 /// seasons, milestones and a tree, at 1480 and 1280 px.</summary>
 [Collection(SharedUiState.Name)]
-public class Run201CoachingLegacyUiTests
+public class CoachingLegacyUiTests
 {
     private readonly ITestOutputHelper _out;
-    public Run201CoachingLegacyUiTests(ITestOutputHelper o) => _out = o;
+    public CoachingLegacyUiTests(ITestOutputHelper o) => _out = o;
 
     [AvaloniaFact]
     public void The_board_shows_your_coaching_career()

@@ -20,10 +20,10 @@ namespace Hardwood.Tests;
 /// the greyed Free agents tab of the re-signing step says why; and the page names the season-start hold.
 /// </summary>
 [Collection(SharedUiState.Name)]   // it swaps AppSettings, app-wide state
-public class Run262ContractsDoneTests
+public class ContractsUpDoneTests
 {
     private readonly ITestOutputHelper _out;
-    public Run262ContractsDoneTests(ITestOutputHelper output) => _out = output;
+    public ContractsUpDoneTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
     public void The_done_line_counts_this_summers_decisions_and_says_what_comes_next()

@@ -8,10 +8,10 @@ namespace Hardwood.Tests;
 
 /// <summary>Run 199 in a career: three college seasons at a blue blood. The books fill, the Hall grows each spring, the coached
 /// program's class reaches the inbox, and a save keeps every book.</summary>
-public class Run199LegacySessionTests
+public class ProgramLegacySessionTests
 {
     private readonly ITestOutputHelper _out;
-    public Run199LegacySessionTests(ITestOutputHelper output) => _out = output;
+    public ProgramLegacySessionTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
     public void Three_seasons_build_a_history_and_a_reload_keeps_it()

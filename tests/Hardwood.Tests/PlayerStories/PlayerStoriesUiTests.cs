@@ -15,10 +15,10 @@ namespace Hardwood.Tests;
 /// <summary>Slice 11 (run 202), on screen: a college player's page shows where he came from and his stories, at 1480 and
 /// 1280 px, with the layout gate.</summary>
 [Collection(SharedUiState.Name)]
-public class Run202PlayerStoriesUiTests
+public class PlayerStoriesUiTests
 {
     private readonly ITestOutputHelper _out;
-    public Run202PlayerStoriesUiTests(ITestOutputHelper o) => _out = o;
+    public PlayerStoriesUiTests(ITestOutputHelper o) => _out = o;
 
     [AvaloniaFact]
     public void A_players_page_shows_his_origin_and_his_stories()

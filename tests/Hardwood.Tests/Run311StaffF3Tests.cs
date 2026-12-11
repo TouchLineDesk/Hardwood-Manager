@@ -40,7 +40,7 @@ public class Run311StaffF3Tests
         try
         {
             GameSession s;
-            if (college) s = Run282RecruitOutlookTests.Miami();
+            if (college) s = RecruitOutlookTests.Miami();
             else
             {
                 var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);

@@ -10,10 +10,10 @@ namespace Hardwood.Tests;
 /// <summary>Slice 11 of the revised launch plan (#1164, run 202): player stories over four years (the freshman phenom, the
 /// hometown hero, the walk-on, the senior's breakout, the overlooked recruit), told once from real game data, with every college
 /// player's origin kept from his recruitment.</summary>
-public class Run202PlayerStoriesTests
+public class PlayerStoriesTests
 {
     private readonly ITestOutputHelper _out;
-    public Run202PlayerStoriesTests(ITestOutputHelper output) => _out = output;
+    public PlayerStoriesTests(ITestOutputHelper output) => _out = output;
 
     private static Player P(int id = 1) => new() { Id = id, FirstName = "Jalen", LastName = "Storey", BirthDate = new DateOnly(2007, 1, 1) };
     private static Team T() => new() { Id = 5, City = "Nowhere", Name = "Owls", Abbreviation = "NOW", Division = "College" };

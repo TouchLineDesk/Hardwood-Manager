@@ -20,7 +20,7 @@ namespace Hardwood.Tests;
 /// does that rank me in his top 5 schools". A prospect's own screen: interest on its 0–100 scale, his schools ranked with the
 /// chance he'd pick each today and the top-5 line, your place, you against the leader, and the actions.
 /// </summary>
-public class Run282RecruitOutlookTests
+public class RecruitOutlookTests
 {
     internal static GameSession Miami()
     {
@@ -95,10 +95,10 @@ public class Run282RecruitOutlookTests
 }
 
 [Collection(SharedUiState.Name)]   // it swaps AppSettings, app-wide state
-public class Run282RecruitScreenTests
+public class RecruitScreenTests
 {
     private readonly ITestOutputHelper _out;
-    public Run282RecruitScreenTests(ITestOutputHelper o) => _out = o;
+    public RecruitScreenTests(ITestOutputHelper o) => _out = o;
 
     [AvaloniaFact]
     public void A_card_opens_his_own_recruiting_screen()
@@ -111,7 +111,7 @@ public class Run282RecruitScreenTests
         MainWindow? window = null;
         try
         {
-            var s = Run282RecruitOutlookTests.Miami();
+            var s = RecruitOutlookTests.Miami();
             var vm = new MainViewModel();
             window = new MainWindow { DataContext = vm, Width = 1280, Height = 800 };
             window.Show();

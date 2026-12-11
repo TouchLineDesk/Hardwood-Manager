@@ -81,7 +81,7 @@ public class Run316PolishTests(Xunit.Abstractions.ITestOutputHelper output)
         AppSettings.Use(new AppSettings { AutoPortraits = false });
         try
         {
-            var s = Run282RecruitOutlookTests.Miami();
+            var s = RecruitOutlookTests.Miami();
             var team = s.HumanTeam;
             int guard = 0;
             while (s.MyStandings[team].Games < 2 && guard++ < 220) s.AdvanceDay();
@@ -118,7 +118,7 @@ public class Run316PolishTests(Xunit.Abstractions.ITestOutputHelper output)
         MainWindow? window = null;
         try
         {
-            var s = Run282RecruitOutlookTests.Miami();
+            var s = RecruitOutlookTests.Miami();
             var vm = new MainViewModel();
             window = new MainWindow { DataContext = vm, Width = 1280, Height = 800 };
             window.Show();

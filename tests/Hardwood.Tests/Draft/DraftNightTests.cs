@@ -14,7 +14,7 @@ namespace Hardwood.Tests;
 /// graduates are flagged. It only reads the summer: nothing is re-drawn and the picks don't change.
 /// </summary>
 [Collection(SharedUiState.Name)]
-public class Run142DraftNightTests
+public class DraftNightTests
 {
     private static readonly string[] RealNames = { "ESPN", "ABC", "TNT", "NBA TV", "Adam Silver", "Mark Tatum", "Draft Day", "Wolverine" };
 

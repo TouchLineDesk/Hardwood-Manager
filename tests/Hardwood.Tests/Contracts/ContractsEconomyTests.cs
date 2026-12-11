@@ -15,10 +15,10 @@ namespace Hardwood.Tests;
 /// doesn't come, computer clubs below the top league don't sign or renew him for their scale, and he goes to the pool, where
 /// the top league's free agency comes first.
 /// </summary>
-public class Run110ContractsEconomyTests
+public class ContractsEconomyTests
 {
     private readonly ITestOutputHelper _out;
-    public Run110ContractsEconomyTests(ITestOutputHelper o) => _out = o;
+    public ContractsEconomyTests(ITestOutputHelper o) => _out = o;
 
     private static readonly DateOnly On = new(2027, 7, 1);
 

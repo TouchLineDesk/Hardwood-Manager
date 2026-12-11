@@ -12,7 +12,7 @@ namespace Hardwood.Tests;
 
 /// <summary>Run 199 on screen: the Team page's Legacy tab (the rafters, the Hall of Fame and the record book), empty and full.</summary>
 [Collection(SharedUiState.Name)]   // it swaps AppSettings, app-wide state
-public class Run199LegacyUiTests
+public class ProgramLegacyUiTests
 {
     [Avalonia.Headless.XUnit.AvaloniaFact]
     public void The_Legacy_tab_shows_the_rafters_the_hall_and_the_records_without_layout_problems()

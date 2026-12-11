@@ -23,10 +23,10 @@ namespace Hardwood.Tests;
 /// the button says why it's greyed, the columns fit at 1280 px and 130%, and the US lower tiers are their own list.
 /// </summary>
 [Collection(SharedUiState.Name)]   // it swaps AppSettings, app-wide state
-public class Run261BuyoutsTests
+public class OverseasBuyoutsTests
 {
     private readonly ITestOutputHelper _out;
-    public Run261BuyoutsTests(ITestOutputHelper output) => _out = output;
+    public OverseasBuyoutsTests(ITestOutputHelper output) => _out = output;
 
     /// <summary>The finder's `nba-contender` career: seed 2026, San Antonio, played to its first summer's free agency.</summary>
     private static GameSession SpursFreeAgency(string? path)

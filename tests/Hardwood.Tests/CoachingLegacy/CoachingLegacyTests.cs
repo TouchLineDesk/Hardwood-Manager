@@ -8,10 +8,10 @@ namespace Hardwood.Tests;
 
 /// <summary>Slice 10 of the revised launch plan (#1164, run 201): your coaching legacy (the book of your seasons, milestones),
 /// your coaching tree, and coaches in their programs' Halls of Fame.</summary>
-public class Run201CoachingLegacyTests
+public class CoachingLegacyTests
 {
     private readonly ITestOutputHelper _out;
-    public Run201CoachingLegacyTests(ITestOutputHelper output) => _out = output;
+    public CoachingLegacyTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
     public void The_coaches_hall_takes_a_long_winning_spell_or_a_title()
