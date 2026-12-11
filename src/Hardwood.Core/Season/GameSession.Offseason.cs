@@ -60,6 +60,7 @@ public sealed partial class GameSession
         bool fold = Employed && collegeBefore == null && !Abroad;
         if (!fold) FlushSummerNotes();
         PruneAlumni();
+        PruneTies(); // career ties (run 396): ties of players who left the game
         RefreshProPitch();
         if (!Employed) return; // out of work: the rest of these messages are about your team
         if (collegeBefore != null)

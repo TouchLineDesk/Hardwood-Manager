@@ -70,6 +70,9 @@ Goal: one place that tells your career as a story over decades, built mostly fro
 
 1. Home and college data on every player, saved, shown on the player page. No effects yet. Save-compatible: old saves
    fill the fields from what they already know.
+   **Built in v0.382.0:** `People/CareerTies.cs` (`Roots`, `CareerTies.Of`), `CollegeWorld.Ties` (saved with the college
+   world), `GameSession.RootsOf`; the player page's header line "Ohio · Duke Blue Devils" with a tooltip. Real players keep
+   their country (no home state in the real data) and their real college from the alumni lists.
 2. Stories and labels only: homecoming, "played for you", "coming home". Still no effect on results.
 3. The scouting edge for your own former players (no balance effect on AI teams).
 4. The career page and coaching tree view (Legacy mode, read-only).
