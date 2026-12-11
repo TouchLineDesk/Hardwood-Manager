@@ -1,0 +1,185 @@
+using Hardwood.Core.Engine;
+using Hardwood.Core.Generation;
+using Hardwood.Core.Model;
+using Hardwood.Core.Persistence;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>The weekly inbox posts: the world digest, results, recruiting and job openings. (Moved out of GameSession.cs; no logic changes.)</summary>
+public sealed partial class GameSession
+{
+    /// <summary>World headlines waiting for the weekly digest (critic review, Nov 10: 150-190 world messages a season buried the board's warnings).</summary>
+    public List<DigestItem> WorldDigest { get; } = new();
+    public DateOnly LastDigest { get; set; }
+
+    /// <summary>World news: anything about your club goes straight to the inbox; the rest waits for the weekly "Around the world".</summary>
+    /// <remarks>
+    /// K16 (run 155): a college coach's digest carries the college world only. Stories from the pros and abroad (records,
+    /// milestones, transfers, coaching changes, champions) are dropped for him unless <paramref name="college"/> says the
+    /// story is a college one (they're still on the Leagues page). College stories come from <see cref="Hardwood.Core.World.GameWorld.CollegeTitles"/>.
+    /// </remarks>
+    public void PostWorld(string title, string body, bool college = false)
+    {
+        // CS4 (run 129): a top recruit's national headline about your own program repeats the trail's "commits to you".
+        bool ownCommit = Employed && InCollege && TrailOpen && title.EndsWith($"commits to {HumanTeam.FullName}");
+        if (ownCommit) return;
+        if (!ownCommit && Employed && (title.Contains(HumanTeam.FullName) || body.Contains(HumanTeam.FullName))) { Post(title, body, "World"); return; }
+        // March Madness is a college coach's own event (C4 part 2, #306): its round-by-round stories come straight to the
+        // inbox. Pro careers read them in the world digest.
+        if (Employed && InCollege && Hardwood.Core.College.CollegeWorld.IsMadnessHeadline(title))
+        {
+            // CS4 (run 129): a Cinderella story rides in today's March Madness message instead of one of its own
+            // ("Cinderella" was 8-11 messages per three seasons).
+            // Run 129 also folds the champion and an upset into the same day's March Madness message.
+            if (Inbox.FirstOrDefault(m => m.Date == Today && m.Category == "World" && Hardwood.Core.College.CollegeWorld.IsMadnessHeadline(m.Title)) is { } round)
+            {
+                Inbox[Inbox.IndexOf(round)] = new InboxMessage { Id = round.Id, Date = round.Date, Title = round.Title, Body = round.Body + $"\n\n{title}. {body}", Category = round.Category, Read = round.Read };
+                return;
+            }
+            Post(title, body, "World"); return;
+        }
+        if (Employed && InCollege && !college && !World.CollegeTitles.Contains(title)) return;
+        WorldDigest.Add(new DigestItem(Today, title, FirstSentence(body)));
+        if (WorldDigest.Count > 200) WorldDigest.RemoveRange(0, WorldDigest.Count - 200);
+    }
+
+    /// <summary>Once a week (or when it fills up), the world's headlines arrive as one message.</summary>
+    private void MaybePostDigest(bool now = false)
+    {
+        if (WorldDigest.Count == 0 && WeekRecruiting.Count == 0) return;
+        // Review #12, Top fix 1 (run 42): during the regular season the headlines ride in the weekly results message
+        // instead of a message of their own ("Around the world" was 53 of ~280 messages per three seasons).
+        // Run 48: also between a Monday's results and the next game (WeekResults is empty then), so a burst of news early
+        // in the week waits for next Monday's message instead of arriving on its own.
+        // CS4 (run 129): a college coach's results come only while his program plays (November to March), not all through the
+        // pros' regular season, so the digest isn't held back for results that won't come.
+        bool resultsComing = WeekResults.Count > 0 || (Employed && (InCollege ? NextMyGame is { } ng && ng.Date.DayNumber - Today.DayNumber <= 7 : Phase == SessionPhase.RegularSeason
+            // H456's review (run 372): playoff games outside the NBA no longer bring a weekly message.
+            && (InNabl || World.FixturesOf(HumanTeam.Id).Any(x => !x.fixture.Played && x.fixture.Stage == CompetitionSeason.RegularSeason))));
+        if (!now && resultsComing && WorldDigest.Count < 80 && WeekRecruiting.Count < 12) return;
+        if (!now && Today.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
+        var lines = WorldDigest.Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
+        string stories = $"{WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}";
+        // CS4 (run 129): recruits you courted who chose another school lead the digest when no results message is coming.
+        string recruiting = RecruitingLines();
+        Post(WeekRecruiting.Count == 0 ? $"Around the world: {stories}"
+                : $"Recruiting: {Targets(WeekRecruiting.Count)} chose other schools" + (WorldDigest.Count > 0 ? $"; around the world: {stories}" : ""),
+            recruiting + (recruiting.Length > 0 && WorldDigest.Count > 0 ? "\n\nAround the world:\n" : "")
+            + (WorldDigest.Count > 0 ? string.Join("\n", lines) + "\n\nTables, results and leaders are on the Leagues page." : ""), WeekRecruiting.Count > 0 ? "Roster" : "World");
+        WorldDigest.Clear();
+        WeekRecruiting.Clear();
+        LastDigest = Today;
+    }
+
+    /// <summary>K18 (run 155): a freshman's potential ("PA 158"; exact since run 289, Danny's "no ranges on pa").</summary>
+    private string NewcomerPotential(Player p) => CollegePotentialOf(p) is { } r ? $"PA {r}" : "potential unknown";
+
+    private static string Targets(int n) => n == 1 ? "a target" : $"{n} targets";
+
+    /// <summary>The recruits you courted who chose another school, as a message section ("" when there are none).</summary>
+    private string RecruitingLines() => WeekRecruiting.Count == 0 ? ""
+        : "Recruiting (targets who chose other schools):\n" + string.Join("\n", WeekRecruiting.Select(k => $"• {k}")) + "\nYour board is on the College page's Recruiting tab.";
+
+    public static string FirstSentence(string body)
+    {
+        var line = body.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        int dot = -1;
+        for (int from = 0; (dot = line.IndexOf(". ", from, StringComparison.Ordinal)) > 0; from = dot + 2)
+            if (!EndsWithAbbreviation(line, dot)) break; // K10 (run 129): "The No. 3 player ..." stays whole
+        if (dot > 0) line = line[..(dot + 1)];
+        return line.Length > 180 ? line[..177] + "..." : line;
+    }
+
+    private static readonly string[] Abbreviations = { "No", "St", "Jr", "Sr", "Mt", "Dr", "vs", "Ft" };
+
+    /// <summary>True when the ". " at <paramref name="dot"/> ends an abbreviation ("No.", "St.", "Jr.") or an initial ("J."), not a sentence.</summary>
+    private static bool EndsWithAbbreviation(string line, int dot)
+    {
+        int start = dot;
+        while (start > 0 && char.IsLetter(line[start - 1])) start--;
+        var word = line[start..dot];
+        return word.Length == 1 && char.IsUpper(word[0]) || Abbreviations.Contains(word);
+    }
+
+    public void MarkAllRead() { foreach (var m in Inbox) m.Read = true; }
+
+    /// <summary>The regular-season results since the last results message, posted together every Monday (or every other, by setting).</summary>
+    public List<string> WeekResults { get; } = new();
+
+    /// <summary>Short injuries (no lasting loss, back within <see cref="KnockDays"/> days) from regular-season games, carried by the next results message.</summary>
+    public List<string> WeekKnocks { get; } = new();
+
+    /// <summary>CS4 (run 129): recruits you courted who chose another school, carried by the next results message in season.</summary>
+    public List<string> WeekRecruiting { get; } = new();
+    public const int KnockDays = 14;
+
+    /// <summary>A results message's title starts with one of these ("This week: 3-1 …", "Last two weeks: 5-2 …").</summary>
+    public static bool IsResultsTitle(string title) => title.StartsWith("This week") || title.StartsWith("Last two weeks");
+
+    /// <summary>
+    /// H374 (run 324): what the weekly title's record counts. College's record is every game; elsewhere it's the league table,
+    /// while the week lists every competition's games (Real Madrid's "3-0 (22-7 overall)" when all games were 51-15).
+    /// </summary>
+    public string WeekRecordWhere => InCollege ? "overall" : InNabl ? "in the league" : $"in the {HumanLeagueName}";
+
+    private void MaybePostResults(bool now = false)
+    {
+        // H109 (run 117): out of work there is no "this week" of yours (the fired career's inbox got the Pelicans' 0-3 and 0-4).
+        if (!Employed) { WeekResults.Clear(); WeekKnocks.Clear(); WeekRecruiting.Clear(); _resultsSince = null; return; }
+        if (WeekResults.Count == 0) return;
+        if (!now && Today.DayOfWeek != DayOfWeek.Monday) return;
+        // Every Monday again since v0.56.0 (Danny, #243): the inbox can be cleaned, so volume is his choice. The inbox
+        // settings keep the every-other-Monday rhythm (critic review #8) as an option; a press conference or
+        // locker-room moment still rides on a results message, so its week posts one anyway.
+        bool evenWeek = !InboxSettings.ResultsEveryOtherWeek || Today.DayNumber / 7 % 2 == 0;
+        bool decisionWaiting = Media.Decisions.Any(d => (d.Open || d.Created == Today) && d.MessageId == 0 && d.TeamId == HumanTeam.Id);
+        if (!now && !evenWeek && !decisionWaiting) return;
+        bool twoWeeks = WeekResults.Count > 0 && _resultsSince is { } since && Today.DayNumber - since.DayNumber > 7;
+        int w = WeekResults.Count(l => l.Contains("  W ")), l = WeekResults.Count - w;
+        string body = string.Join("\n", WeekResults) + "\n\nBox scores are on the Schedule & Results page.";
+        // Review #12, Top fix 1 (run 42): short knocks and the world's headlines ride along instead of arriving one by one.
+        if (WeekKnocks.Count > 0) body += "\n\nKnocks (back within two weeks):\n" + string.Join("\n", WeekKnocks.Select(k => $"• {k}"));
+        if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
+        if (WorldDigest.Count > 0)
+        {
+            body += $"\n\nAround the world ({WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}):\n" + string.Join("\n", WorldDigest.Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : "")));
+            WorldDigest.Clear();
+            LastDigest = Today;
+        }
+        Post($"{(twoWeeks ? "Last two weeks" : "This week")}: {w}-{l} ({MyRecord.Wins}-{MyRecord.Losses} {WeekRecordWhere})", body, "Game");
+        WeekResults.Clear();
+        WeekKnocks.Clear();
+        WeekRecruiting.Clear();
+        _resultsSince = null;
+    }
+
+    /// <summary>The day of the oldest result waiting in <see cref="WeekResults"/> (not saved: after a load the next message just says "This week").</summary>
+    private DateOnly? _resultsSince;
+
+    /// <summary>
+    /// Openings while you're out of work, posted together once a week (critic review #3: 104 separate "Job opening"
+    /// messages in one spell out of work). The vacancies themselves are on the Board page straight away.
+    /// </summary>
+    public List<string> JobOpenings { get; } = new();
+    private DateOnly _lastJobsPost;
+
+    private void MaybePostJobs()
+    {
+        if (Employed) { JobOpenings.Clear(); return; }
+        if (JobOpenings.Count == 0 || (Today.DayNumber - _lastJobsPost.DayNumber < 7 && _lastJobsPost != default)) return;
+        Post(JobOpenings.Count == 1 ? "A new job opening" : $"{JobOpenings.Count} new job openings",
+            string.Join("\n", JobOpenings) + "\n\nApply on the Board page; smaller clubs answer first.", "Board");
+        JobOpenings.Clear();
+        _lastJobsPost = Today;
+    }
+
+    private static string Count(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+    /// <param name="on">H402 (run 375): the day it happened, for news the summer's jump passes over (never after today).</param>
+    public void Post(string title, string body, string category = "News", DateOnly? on = null)
+    {
+        Inbox.Insert(0, new InboxMessage { Id = _nextMessageId++, Date = on is { } d && d < Today ? d : Today, Title = title, Body = body, Category = category });
+        if (Inbox.Count > 400) Inbox.RemoveRange(400, Inbox.Count - 400);
+    }
+}

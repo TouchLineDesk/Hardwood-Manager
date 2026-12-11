@@ -1,0 +1,308 @@
+using Hardwood.Core.Engine;
+using Hardwood.Core.Generation;
+using Hardwood.Core.Model;
+using Hardwood.Core.Persistence;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>The offseason: its start, awards, the summer's steps and its end. (Moved out of GameSession.cs; no logic changes.)</summary>
+public sealed partial class GameSession
+{
+    // ------------------------------------------------------------------------------------------
+    // Offseason
+    // ------------------------------------------------------------------------------------------
+    private void BeginOffseason()
+    {
+        LogAbility();   // run 367: before the summer's development
+        FoldRivalries(); // W5 (run 246): the finished season heats your rivalries (no random draw)
+        World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
+        var collegeBefore = Employed && InCollege ? HumanTeam.Roster.ToList() : null;
+        NewWindow();
+        var outcome = new SeasonOutcome { Standings = Standings, Midseason = Midseason };
+        outcome.RegularSeason.AddRange(Results.Values);
+        Postseason!.FillOutcome(outcome);
+
+        Phase = SessionPhase.Offseason;
+        MarkFacilityDecider();
+        Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments };
+        DraftBoard.Clear();   // run 365: a new class, a new board
+        int firstNewStaff = League.NextStaffId;
+        Offseason.Begin();
+        SecondCareersSummer(Offseason.Season + 1, firstNewStaff); // W4 (run 243): retirees join the book; some new staff candidates are former players
+        _summerNotes = new();
+        if (Employed && Offseason.Report.StaffLeft.Count > 0)
+            SummerNote($"{Count(Offseason.Report.StaffLeft.Count, "staff contract")} ran out",
+                string.Join("\n", Offseason.Report.StaffLeft.Select(st => $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has left: his contract ended without an extension."))
+                + "\n\nHire replacements on the Staff & Training page; interview candidates first.", "Staff");
+        CoachGrowth();
+        // The world's summer starts too: overseas contracts end and some players enter the shared free-agent pool.
+        var recruiting = World.College?.Season.Recruiting;
+        World.BeginSummer(Offseason.Season + 1, _sim, League.FreeAgents);
+        SecondGenerationSummer(Offseason.Season + 1); // W3 (run 231): sons of retired players in the new classes; no random draw
+        Hardwood.Core.World.WorldMarket.Attach(World, Offseason, _sim);
+        // H108 (run 112): "overseas" means clubs abroad; players leaving G League or pyramid clubs aren't listed here.
+        var abroad = World.LeftClub.Where(x => x.player.CurrentAbility >= Hardwood.Core.World.GameWorld.NablCalibre
+                && World.LeagueOf(x.from) is { } lc && !Hardwood.Core.World.UsaPyramid.IsPyramid(lc.Key)).OrderByDescending(x => x.player.CurrentAbility).Take(8).ToList();
+        if (abroad.Count > 0 && !InCollege)
+            SummerNote("Overseas free agents", "These players' overseas contracts have ended and they're free to sign anywhere:\n"
+                + string.Join("\n", abroad.Select(x => $"{x.player.Name} ({x.player.PrimaryPosition}, {x.player.Age(Offseason.Date)}, {x.player.CurrentAbility} CA), last with {x.from.FullName}")), "World");
+        Offseason.AiReSignAll(exceptTeamId: ControlledTeamId);
+        // Seniors who committed during the season sign before free agency opens (decision #157).
+        SignCommittedGraduates(recruiting);
+        // Danny's draft (D40, real careers): the lottery runs now, and the picks are made before free agency opens.
+        if (CollegeDraft.SetUp(Offseason, League, World, _rng)) AnnounceDraftLottery();
+
+        AnnounceAwards(Offseason.Summary!);
+        PostAlmanac(); // W2 (run 225): the season's almanac, after the summer's retirements and Hall of Fame
+        FacilitiesSummerNews();
+        // Run 42 (review #12, Top fix 1): in the NBA the summer's notes ride in "Contract decisions"; elsewhere they post as before.
+        bool fold = Employed && collegeBefore == null && !Abroad;
+        if (!fold) FlushSummerNotes();
+        PruneAlumni();
+        RefreshProPitch();
+        if (!Employed) return; // out of work: the rest of these messages are about your team
+        if (collegeBefore != null)
+        {
+            // College (C2): no contracts. Seniors graduate into the pros and the signed class enrolls (#162).
+            var now = HumanTeam.Roster.ToHashSet();
+            var left = collegeBefore.Where(p => !now.Contains(p)).ToList();
+            _myGraduates = left.Select(p => p.Id).ToHashSet();
+            var joined = HumanTeam.Roster.Where(p => !collegeBefore.Contains(p)).OrderByDescending(p => p.CurrentAbility).ToList();
+            BoostersSummerNote(); // CS7 (run 170)
+            Post("Graduation and enrollment",
+                (left.Count > 0 ? $"Graduated into the pros: {string.Join(", ", left.Select(p => $"{p.Name} ({p.PrimaryPosition}, {p.CurrentAbility})"))}." : "Nobody graduated this year.")
+                + "\n\n" + (joined.Count > 0 ? $"Your new class: {string.Join(", ", joined.Select(p => $"{p.Name} ({p.PrimaryPosition}, CA {p.CurrentAbility}, {NewcomerPotential(p)}{(World.College?.WalkOnIds.Contains(p.Id) == true ? ", walk-on" : "")})"))}." : "No new players enrolled.")
+                + $"\n\nNext season by class: {ClassCounts()}."
+                + $"\n\nRoster: {HumanTeam.Roster.Count} players. The pros' summer runs until the new season; your program has nothing to sign, so press Continue to move it along.", "Roster");
+            return;
+        }
+        if (Abroad)
+        {
+            _summerRoster = HumanTeam.Roster.Select(p => p.Id).ToList();
+            var waiting = MyExpiring;
+            Post("Summer: contract decisions", (waiting.Count == 0 ? "No contracts expire this summer." :
+                    $"{waiting.Count} contract{(waiting.Count == 1 ? " is" : "s are")} up: {string.Join(", ", waiting.Select(p => $"{p.Name} (asks ${DemandOf(p).Wage / 1e6:F2}M)"))}. Talk to them on the Offseason page, or let them go.")
+                + $"\n\nFree agents can be signed all summer within your budget ({MyBudgetLine}). Anyone you haven't renewed leaves when the summer ends, and the season can't start with fewer than {MyRosterMin}"
+                + (Delegated.Signings ? " (your sporting director makes up the numbers if you leave it short)." : ": sign them yourself, or hand the summer signings to your sporting director (Staff page, Delegate).") , "Roster");
+            return;
+        }
+
+        var retired = Offseason.Report.Retired.Where(p => p.InjuryHistory != null).ToList();
+        var ours = Offseason.Report.Retired.Where(p => HumanTeamHad(p)).ToList();
+        if (ours.Count > 0) Post("Retirements", string.Join(", ", ours.Select(p => p.Name)) + (ours.Count == 1 ? " has" : " have") + " retired.", "Roster");
+        // H229 (run 232, the review of PR #301): a rookie extension's raise lands on your payroll this summer, so say so.
+        var raises = Offseason.Report.RookieExtensions.Where(x => x.team == HumanTeam).ToList();
+        if (raises.Count > 0) Post(raises.Count == 1 ? $"{raises[0].player.Name}'s extension starts" : "Rookie extensions start",
+            string.Join("\n", raises.Select(x => $"{x.player.Name}'s rookie deal is over and the extension he signed starts: ${x.from / 1e6:F2}M → ${x.to / 1e6:F2}M a season for {x.player.Contract!.Years} more seasons."))
+            + $"\n\nPayroll now ${ContractMarket.Payroll(HumanTeam) / 1e6:F1}M.", "Roster");
+        if (Offseason.Report.Lottery is { } lottery)
+        {
+            int ourPick = lottery.Order.IndexOf(HumanTeam) + 1;
+            Post("Draft lottery results",
+                $"You pick {Ordinal(ourPick)} in the first round." + (lottery.Jumps.Count > 0 ? "\n" + string.Join("\n", lottery.Jumps.Select(j => $"{j.team.Abbreviation} moved from {Ordinal(j.preLotterySlot)} to {Ordinal(j.pick)}")) : ""), "League");
+        }
+        var staffGone = Offseason.Report.StaffReleased.Where(x => x.team == HumanTeam).Select(x => $"{x.staff.Name} ({Staff.RoleWords(x.staff.Role, CollegeWords)})").ToList();
+        if (staffGone.Count > 0) Post("Staff contracts expired", $"{string.Join(", ", staffGone)} left at the end of their deals. Hire replacements from the staff market.", "Staff");
+        var expiring = Offseason.Expiring[HumanTeam.Id];
+        var dev = Offseason.Report.Development.Where(d => d.Player.TeamId == HumanTeam.Id && Math.Abs(d.NewCa - d.OldCa) >= 6).OrderByDescending(d => d.NewCa - d.OldCa).ToList();
+        if (dev.Count > 0) SummerNote("Player development", string.Join("\n", dev.Select(d => $"{d.Player.Name}: {(d.NewCa > d.OldCa ? "+" : "")}{d.NewCa - d.OldCa} ability{LateBloomerNote(d)}")), "Roster");
+        var notes = _summerNotes ?? new();
+        _summerNotes = null;
+        Post("Contract decisions",
+            (expiring.Count == 0 ? "No contracts expire this summer." : $"{expiring.Count} contracts have expired: {string.Join(", ", expiring.Select(p => $"{p.Name} (asks {Budgets.Money(DemandOf(p).Wage)}{RenewalPersonalityNote(p)})"))}. Talk to each one or release him, then continue to free agency.")
+            + $"\n\nThe owner has set next season's budget: {MyBudgetLine}."
+            + string.Concat(notes.Select(n => $"\n\n{n.title}:\n{n.body}")), "Roster");
+    }
+
+    /// <summary>W7b (run 253): a late bloomer's summer jump says so (", a late bloomer at 25").</summary>
+    private static string LateBloomerNote(DevelopmentReport d) =>
+        d.NewCa - d.OldCa >= 6 && d.Age is >= 24 and <= Hardwood.Core.People.Personalities.LateBloomerShownTo && Hardwood.Core.People.Personalities.IsLateBloomer(d.Player) ? $": a late bloomer, at {d.Age}" : "";
+
+    /// <summary>W7b (run 253): why his renewal ask is what it is, only when who he is really moved it (the league's
+    /// maximum and floor can swallow the change) and only for a player who will talk at all.</summary>
+    private string RenewalPersonalityNote(Player p)
+    {
+        if (Offseason.WontReSign(p) || p.TeamId != HumanTeam.Id) return "";
+        long with = DemandOf(p).Wage;
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: true, floor: MyAskingFloor(p), personality: false).Wage;
+        if (with > without * 1.005) return "; a mercenary: he asks more to stay";
+        if (with < without * 0.995)
+        {
+            bool loyal = Hardwood.Core.People.Personalities.IsLoyal(p), home = Hardwood.Core.People.Personalities.IsHomebody(p);
+            if (loyal || home)
+                return loyal && home ? "; loyal and a homebody: a discount to stay" : loyal ? "; loyal: a discount to stay" : "; a homebody: a discount to stay";
+        }
+        return "";
+    }
+
+    /// <summary>The summer's smaller notes (staff whose deals ran out, your growth as a coach, overseas free agents, player
+    /// development), gathered while the offseason opens so an NBA summer brings one message, not five (run 42).</summary>
+    private List<(string title, string body, string category)>? _summerNotes;
+
+    private void SummerNote(string title, string body, string category)
+    {
+        if (_summerNotes != null) _summerNotes.Add((title, body, category));
+        else Post(title, body, category);
+    }
+
+    private void FlushSummerNotes()
+    {
+        var notes = _summerNotes;
+        _summerNotes = null;
+        if (notes != null) foreach (var (t, b, c) in notes) Post(t, b, c);
+    }
+
+    private void AnnounceAwards(SeasonSummary summary)
+    {
+        var a = summary.Awards;
+        if (a == null) return;
+        var all = League.AllActivePlayers.Concat(League.FreeAgents).Concat(League.Retired).ToDictionary(p => p.Id);
+        string Name(int? id) => id is { } i && all.TryGetValue(i, out var p) ? p.Name : "-";
+        string Voting(List<VoteLine> v) => string.Join("\n", v.Take(5).Select((l, i) => $"{i + 1}. {l.Name} ({l.Team}) {l.Share * 100:F0}% — {l.StatLine}"));
+        // One message for the season's awards (critic review #4: seven separate award messages a summer).
+        var parts = new List<string> { $"MVP: {Name(a.Mvp)}\n{Voting(a.MvpVoting)}" };
+        if (a.RoyVoting.Count > 0) parts.Add($"Rookie of the Year: {Name(a.Roy)}\n{Voting(a.RoyVoting)}");
+        parts.Add($"Defensive Player of the Year: {Name(a.Dpoy)}\n{Voting(a.DpoyVoting)}");
+        if (a.SixthManVoting.Count > 0) parts.Add($"Sixth Man of the Year: {Name(a.SixthMan)}\n{Voting(a.SixthManVoting)}");
+        if (a.CoachOfYearTeamId is { } coy) parts.Add($"Coach of the Year: {(a.CoachOfYearName.Length > 0 ? a.CoachOfYearName + ", " : "")}{League.TeamById(coy).FullName}. {a.CoachOfYearNote}" + (coy == HumanTeam.Id ? " That's you." : ""));
+        parts.Add(string.Join("\n", a.AllLeague.Select((t, i) => $"All-League {(i == 0 ? "first" : i == 1 ? "second" : "third")} team: {string.Join(", ", t.Select(id => Name(id)))}")));
+        if (summary.FinalsMvpPlayerId is { } fm) parts.Add($"Finals MVP: {Name(fm)} ({League.TeamById(summary.ChampionTeamId).FullName}).");
+        var ours = a.AllLeague.SelectMany(t => t).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => Name(id)).ToList();
+        if (ours.Count > 0) parts.Insert(0, $"Your All-League honourees: {string.Join(", ", ours)}.");
+        PostPro($"Season awards: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards");
+        var honours = Offseason!.Report.HallOfFame.Select(h => HallOfFameLine(h, League.Careers[h.Id]))
+            .Concat(Offseason.Report.RetiredNumbers.Select(x => $"{x.Item2.FullName} retire {x.Item1.Name}'s number.")).ToList();
+        if (honours.Count > 0) PostPro(honours.Count == 1 ? honours[0].Split(',')[0].Split(" retire ")[0] : $"Hall of Fame and retired numbers ({honours.Count})", string.Join("\n", honours), "Awards");
+    }
+
+    /// <summary>
+    /// The inbox line for a Hall of Fame induction. H36 (bug hunt, Nov 16; run 79): a real veteran's career is seeded with
+    /// his real points and MVP / Finals MVP awards only (<see cref="RealWorld.RealCareers"/>), so his titles and All-Star
+    /// selections count only the seasons played here; the line says so instead of "0 titles, 0 All-Star selections".
+    /// </summary>
+    public static string HallOfFameLine(Player h, CareerTotals c)
+    {
+        static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+        var line = $"Hall of Fame: {h.Name}, inducted after {Hardwood.Core.Presentation.Articles.With(c.Seasons)}-season career: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}";
+        // H496 (run 372): a career started since v0.359.0 counts his real titles and All-Star games too.
+        if (c.RealHonours || !RealWorld.RealCareers.Players.ContainsKey(h.Name))
+            return line + (c.FinalsMvps > 0 && c.RealHonours ? $", {N(c.FinalsMvps, "Finals MVP", "Finals MVPs")}" : "") + $", {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
+        if (c.FinalsMvps > 0) line += $", {N(c.FinalsMvps, "Finals MVP", "Finals MVPs")}";
+        line += ".";
+        if (c.Titles > 0 || c.AllStars > 0)
+            line += $" In the seasons played here: {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
+        return line;
+    }
+
+    private bool HumanTeamHad(Player p) => Stats.TryGetValue(p.Id, out var s) && s.TeamId == HumanTeam.Id;
+
+    /// <summary>Move the offseason forward one phase: re-signing → draft (AI picks until you're on the clock) → free agency → new season.</summary>
+    public void AdvanceOffseason()
+    {
+        if (Offseason == null) return;
+        LeaveLiveGame();   // K65 (run 354): a tournament game left unfinished gives the plan back
+        Offseason.HumanTeamId ??= ControlledTeamId; // a restored summer (a save made mid-draft) didn't carry it
+        Offseason.BoardPick = ScoutsPick;
+        // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
+        // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
+        if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }
+        switch (Offseason.Phase)
+        {
+            case OffseasonPhase.ReSigning:
+                Offseason.AdvanceToDraft();
+                if (Offseason.CollegeDraftOn)
+                {
+                    // D40: the computer clubs pick until you're on the clock (or the draft is over).
+                    Offseason.AutoDraftUntil(ControlledTeamId);
+                    // Review #12, Top fix 1 (run 42): no separate "on the clock" message: the lottery message says how to pick,
+                    // and the Offseason page's Draft tab and the assistant show the pick waiting.
+                    if (Offseason.DraftComplete) AdvanceOffseason();
+                    break;
+                }
+                if (League.Finance.OpenMarket)
+                {
+                    OpenFreeAgencyOnTheOpenMarket();
+                    break;
+                }
+                Offseason.AutoDraftUntil(ControlledTeamId);
+                if (Offseason.DraftComplete) AdvanceOffseason();
+                else Post("You're on the clock", $"Pick {Offseason.NextPickIndex + 1} (round {Offseason.CurrentRound}). {Offseason.Prospects.Count} prospects remain.", "Draft");
+                break;
+            case OffseasonPhase.Draft when Offseason.CollegeDraftOn:
+                // Run 365 (review): a new job taken mid-draft whose pick is still to come: the draft stops at it first.
+                if (Employed && Offseason.OnTheClock != HumanTeam && Offseason.PickOwners.Skip(Offseason.NextPickIndex).Contains(HumanTeam))
+                {
+                    Offseason.AutoDraftUntil(HumanTeam.Id);
+                    break;
+                }
+                Offseason.AdvanceToFreeAgency(); // your scouts make any pick you haven't
+                AnnounceDraft();
+                // Run 338: the real world's college draft (D40) took this path, which skipped K1's start-of-free-agency choice,
+                // so a relegated club's stars used their release clauses only at the summer's end, after every club had signed,
+                // and opened the season unsigned (Zion Williamson, Brandon Ingram, Trae Young and Darius Garland on seed 2026).
+                UseReleaseClauses();
+                OpenFreeAgencyOnTheOpenMarket();
+                break;
+            case OffseasonPhase.Draft:
+                Offseason.AdvanceToFreeAgency();
+                UseReleaseClauses();   // K1 (run 111): before anyone signs, so released stars are in the top league's pool
+                Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason, ControlledTeamId);
+                Offseason.AiFreeAgency(ControlledTeamId);
+                foreach (var (title, body) in World.News) PostWorld(title, body); MaybePostDigest(); // run 42: the summer's headlines wait (one digest a summer, at the new season)
+                World.News.Clear(); World.CollegeTitles.Clear();
+                var ours = Offseason.Report.Draft.Where(d => d.Team == HumanTeam).ToList();
+                if (InNabl && !League.Finance.OpenMarket) Post("Draft complete", string.Join("\n", ours.Select(d => $"Round {d.Round}, pick {d.Pick}: {d.Player.Name} ({d.Player.PrimaryPosition}, age {d.Player.Age(Offseason.Date)}, {d.Player.CurrentAbility}/{d.Player.PotentialAbility})")) + $"\n\nFree agency is open. You have {HumanTeam.Roster.Count} players; {League.Finance.Describe(ContractMarket.Payroll(HumanTeam))}. Rosters need {League.Finance.RosterMin} to {League.Finance.RosterMax}.", "Draft");
+                break;
+            case OffseasonPhase.FreeAgency:
+                int levelBefore = MyLevel; string leagueBefore = HumanLeagueName;
+                Offseason.DelegateSignings = Delegated.Signings;
+                Offseason.DelegateStaff = Delegated.StaffHiring;
+                if (Employed && InNabl) Offseason.HumanBudgetCap = MySummerBudget;
+                Offseason.HumanAskFloor = Employed && InNabl ? MyRelegationFloor : null;   // run 255: the director meets the same asks
+                Offseason.HumanRosterMin = Employed && InNabl && GoingDown() ? GameWorld.RosterMinimum : null;
+                World.DelegateSignings = Employed && Delegated.Signings;
+                World.HumanClubId = Employed && !InCollege ? HumanTeam.Id : null;
+                Offseason.Complete();
+                PostSummerSignings();
+                CloseSummerOpenings();
+                _summerLeagueBefore = (levelBefore, leagueBefore);
+                if (NationalJobState.Code != null) { NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore; }
+                if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
+                FinishSummer();
+                break;
+            case OffseasonPhase.Complete:
+                if (TournamentStep()) break; // N3a: your nation's next game day
+                FinishSummer();
+                break;
+        }
+        SaveNow();
+    }
+
+    /// <summary>N3a (run 326): the club's level and league before the summer's end (for the promotion message). After a held
+    /// summer they come from the save (<see cref="NationalCoaching.SummerLevelBefore"/>): the clubs have already moved.</summary>
+    private (int Level, string League)? _summerLeagueBefore;
+
+    /// <summary>The summer's end: the new season starts (after any summer tournament your nation played day by day).</summary>
+    private void FinishSummer()
+    {
+        var job = NationalJobState;
+        var (levelBefore, leagueBefore) = job is { SummerLevelBefore: { } lv, SummerLeagueBefore: { } lg } ? (lv, lg)
+            : _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
+        _summerLeagueBefore = null;
+        job.SummerLevelBefore = null; job.SummerLeagueBefore = null; job.SummerTitle = null; job.SummerNextDay = null;
+        StartNewSeason();
+        if (!Employed) CarrySummerSearch();
+        // Promotion and relegation happen at the end of the summer (decision #79).
+        if (Employed && HumanLeagueName != leagueBefore)
+        {
+            bool up = MyLevel > 0 && MyLevel < levelBefore;
+            // A relegated club's first season down is a rebuild: no mid-season sacking (critic review #5).
+            // K7 (run 115): once per job; a second relegation is no free season.
+            if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
+            Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
+                up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
+                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.", "Board");
+        }
+    }
+}
