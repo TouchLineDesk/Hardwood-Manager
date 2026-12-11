@@ -149,7 +149,7 @@ public class Run333AssignmentsTests
 }
 
 /// <summary>TX4: the Strategy tab's matchup rows are live: the picker saves, GUARDS follows the assignment, the meters move.</summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run333AssignmentsUiTests
 {
     private readonly ITestOutputHelper _out;

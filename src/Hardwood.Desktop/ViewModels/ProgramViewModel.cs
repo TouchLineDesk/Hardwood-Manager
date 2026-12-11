@@ -105,7 +105,7 @@ public sealed partial class ProgramViewModel : PageViewModel
 
         // The AD's mood, in the game's own words.
         var (label, colour) = Board.Mood(job.Confidence, BoardViewModel.WinningForMood(s));
-        string pace = e == null ? "" : BoardViewModel.PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e.TargetWins, BoardViewModel.RegularSeasonOver(s));
+        string pace = e == null ? "" : BoardViewModel.PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e.TargetWins, BoardViewModel.RegularSeasonOver(s)).TrimEnd('.');   // H544 (run 400): no ".."
         Headline = $"Your AD: {label.ToLowerInvariant()}" + (pace.Length > 0 ? $" · {pace}." : ".");
         HeadlineBrush = B(colour);
         Approval = job.Confidence; ApprovalNumber = $"{job.Confidence:0}"; ApprovalWord = label; ApprovalColor = Color.Parse(colour); ApprovalBrush = B(colour);

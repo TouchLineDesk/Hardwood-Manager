@@ -20,7 +20,7 @@ namespace Hardwood.Tests;
 /// filled stars now take the card's colour and the hollow ones are dimmed; each card shows its points (the number the GAME
 /// PLAN box compares), the pick's are the highest, and a card's tooltip says what the pick rates.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run322StarsTests
 {
     private readonly ITestOutputHelper _out;

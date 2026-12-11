@@ -125,7 +125,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         if (s.ClassYearOf(p) != null && s.World.College is { } cw)
             return cw.WalkOnIds.Contains(p.Id) ? "Walk-on" : "On scholarship";
         if (p.TeamId != null) return "No contract";
-        return IsFreeAgent(s, p) ? "No contract · free agent" : "Not with a club yet";
+        return "No contract";   // H545 (run 400): the line above already says "Free agent" or "No club yet"
     }
 
     /// <summary>This season's line once he has played (the NBA's box scores, or college's and every other competition's

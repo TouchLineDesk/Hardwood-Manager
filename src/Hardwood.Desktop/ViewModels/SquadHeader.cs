@@ -115,7 +115,7 @@ public sealed class SquadHeaderModel
         var hurt = roster.Where(p => p.IsHurt(s.Today)).OrderBy(p => p.Injury!.ReturnDate).ToList();
         string injSub = problem != null ? $"{problem.LastName} still in your rotation"
             : hurt.Count == 0 ? "everyone fit"
-            : string.Join(" · ", hurt.Take(2).Select(p => $"{p.LastName} {p.Injury!.DaysOut(s.Today)} days")) + (hurt.Count > 2 ? " …" : "");
+            : string.Join(" · ", hurt.Take(2).Select(p => $"{p.LastName} {p.Injury!.DaysOut(s.Today)} day{(p.Injury!.DaysOut(s.Today) == 1 ? "" : "s")}")) + (hurt.Count > 2 ? " …" : "");
         tiles.Add(new SquadTile("INJURED", hurt.Count.ToString(), injSub, problem != null ? SoftRed : hurt.Count > 0 ? SoftAmber : SoftGreen,
             problem != null ? Red : hurt.Count > 0 ? Amber : Green,
             hurt.Count == 0 ? "Nobody is injured" : string.Join("\n", hurt.Select(p => $"{p.Name}: {p.Injury!.Name}, back {p.Injury.ReturnDate:MMM d}")), To("Rotation")));

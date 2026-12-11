@@ -218,13 +218,25 @@ public sealed partial class InvitationalsViewModel : PageViewModel
                       ?? mine.Where(b => CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Accepted or BidStatus.Pending).LastOrDefault();
         var backup = mine.FirstOrDefault(b => b.Backup && b.Status == BidStatus.Queued);
         var showcase = mine.Where(b => !CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is not BidStatus.TurnedDown).LastOrDefault();
+        // H540 (run 400): a slot filled without a bid (you host, you're invited, the draw placed you) isn't "Open", and once
+        // bidding has closed an empty slot is closed too, not open.
+        var bracketTaken = bracket == null ? c.SlotTakenBy(Me, InvitationalKind.Bracket, season, fields) : null;
+        var showcaseTaken = showcase == null ? c.SlotTakenBy(Me, InvitationalKind.Showcase, season, fields) : null;
+        _takenKinds = new HashSet<InvitationalKind>();
+        if (bracketTaken != null) _takenKinds.Add(InvitationalKind.Bracket);
+        if (showcaseTaken != null) _takenKinds.Add(InvitationalKind.Showcase);
+        string nextOpens = $"bidding opens {CollegeWorld.BidsOpen(season + 1):MMM d}";
+        string EmptyValue() => open ? "Open" : "None";
+        string EmptySub(string kind) => open ? $"No {kind} bid" : set ? $"No event this season · {nextOpens}" : $"No {kind} bid · fields set {CollegeWorld.FieldsSetOn(season):MMM d}";
         Tiles = new[]
         {
             new InvTile("PRESTIGE", $"{prestige:0}", $"{CollegeWorld.PrestigeLetter(prestige)} · {(wantMore == 0 ? "every event's door is open" : $"{wantMore} event{(wantMore == 1 ? "" : "s")} want more")}", Muted, Muted),
             new InvTile("TRAVEL BUDGET", CollegeWorld.Money(budget), committed == 0 ? "Nothing spent on bids yet" : $"{CollegeWorld.Money(left)} left after your bids", committed == 0 ? Muted : Warn, Warn),
             new InvTile("BIDS OUT", pending.Count.ToString(), pending.Count == 0 ? (open ? "Nothing waiting" : "Bidding closed") : $"Next reply in {Days(pending[0].ReplyOn)}", pending.Count == 0 ? Muted : Warn, Gold),
-            new InvTile("BRACKET SLOT", SlotValue(bracket), bracket == null ? "No bracket bid" : Short(bracket) + (backup != null ? $", backup {CollegeWorld.EventOf(backup.Event)!.Name}" : ""), Blue, Blue),
-            new InvTile("SHOWCASE SLOT", SlotValue(showcase), showcase == null ? "No showcase bid" : Short(showcase), Purple, Purple),
+            new InvTile("BRACKET SLOT", bracket != null ? SlotValue(bracket) : bracketTaken != null ? "In" : EmptyValue(),
+                bracket != null ? Short(bracket) + (backup != null ? $", backup {CollegeWorld.EventOf(backup.Event)!.Name}" : "") : bracketTaken is { } bt ? $"{bt.Name} · {bt.How}" : EmptySub("bracket"), Blue, Blue),
+            new InvTile("SHOWCASE SLOT", showcase != null ? SlotValue(showcase) : showcaseTaken != null ? "In" : EmptyValue(),
+                showcase != null ? Short(showcase) : showcaseTaken is { } st ? $"{st.Name} · {st.How}" : EmptySub("showcase"), Purple, Purple),
         };
         string Short(InvitationalBid b) => CollegeWorld.EventOf(b.Event)!.Name.Replace(" Classic", "").Replace(" Invitational", "");
 
@@ -246,9 +258,13 @@ public sealed partial class InvitationalsViewModel : PageViewModel
 
         Slate = new[]
         {
-            new InvSlate("BRACKET EVENT", bracket is { } br ? CollegeWorld.EventOf(br.Event)!.Name : "Open", bracket is { } b1 ? StateOf(b1) : open ? "Bid for one, or the draw places you" : "The conference office's draw", bracket is { } b2 ? StateFg(b2) : Muted),
+            new InvSlate("BRACKET EVENT", bracket is { } br ? CollegeWorld.EventOf(br.Event)!.Name : bracketTaken is { } bt2 ? bt2.Name : EmptyValue(),
+                bracket is { } b1 ? StateOf(b1) : bracketTaken is { } bt3 ? Cap(bt3.How) : open ? "Bid for one, or the draw places you" : set ? $"No bracket event this season · {nextOpens}" : $"The conference office's draw, {CollegeWorld.FieldsSetOn(season):MMM d}",
+                bracket is { } b2 ? StateFg(b2) : bracketTaken != null ? Good : Muted),
             new InvSlate("BACKUP BRACKET", backup is { } bk ? CollegeWorld.EventOf(bk.Event)!.Name : "None", backup != null ? $"Goes out only if {CollegeWorld.EventOf(bracket?.Event ?? "")?.Name ?? "the first"} says no" : "Bid for a second bracket to add one", backup != null ? Blue : Muted),
-            new InvSlate("SHOWCASE GAME", showcase is { } sh ? CollegeWorld.EventOf(sh.Event)!.Name : "Open", showcase is { } s1 ? StateOf(s1) : "One showcase bid at a time", showcase is { } s2 ? StateFg(s2) : Muted),
+            new InvSlate("SHOWCASE GAME", showcase is { } sh ? CollegeWorld.EventOf(sh.Event)!.Name : showcaseTaken is { } stk ? stk.Name : EmptyValue(),
+                showcase is { } s1 ? StateOf(s1) : showcaseTaken is { } stk2 ? Cap(stk2.How) : open ? "One showcase bid at a time" : set ? $"No showcase this season · {nextOpens}" : "No showcase bid",
+                showcase is { } s2 ? StateFg(s2) : showcaseTaken != null ? Good : Muted),
         };
         var pendingNames = mine.Where(b => b.Status is BidStatus.Pending or BidStatus.Accepted).Select(b => CollegeWorld.EventOf(b.Event)!).ToList();
         var dear = pendingNames.Where(e => e.Travel > 0).OrderByDescending(e => e.Travel).FirstOrDefault();
@@ -268,6 +284,9 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     }
 
     private string Days(DateOnly d) { int n = d.DayNumber - Session.Today.DayNumber; return n <= 0 ? "today" : n == 1 ? "1 day" : $"{n} days"; }
+
+    private HashSet<InvitationalKind> _takenKinds = new();
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     private static string SlotValue(InvitationalBid? b) => b == null ? "Open" : b.Status switch
     {
@@ -299,6 +318,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         bool sameKindBusy = mine.Any(b => CollegeWorld.EventOf(b.Event)!.Kind == e.Kind && b.Status == BidStatus.Accepted)
                             || !e.IsBracket && mine.Any(b => !CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Pending or BidStatus.Waitlist);
         bool host = c.HostOf(e) == Me;
+        sameKindBusy |= !host && !e.IsOwn && _takenKinds.Contains(e.Kind);   // H540: hosting or a draw fills the slot as a bid would
         int waiting = e.IsOwn ? field.Count(r => r.Status == BidStatus.Pending && r.Why == "Waiting for your answer") : 0;
         var (status, fg, border) = e.IsOwn ? (waiting > 0 ? $"Your event · {waiting} bid{(waiting == 1 ? "" : "s")} to answer" : "Your event", waiting > 0 ? Warn : Good, Gold)
             : my != null
@@ -315,7 +335,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
             : !open ? ("Bidding closed", Muted, Card)
             : block.Length > 0 ? ("Not eligible yet", Bad, Card)
             : placed >= e.Size ? ("Field full", Muted, Card)
-            : sameKindBusy ? (e.IsBracket ? "Bracket slot filled" : "Showcase bid already out", Muted, Card)
+            : sameKindBusy ? (e.IsBracket ? "Bracket slot filled" : _takenKinds.Contains(e.Kind) ? "Showcase slot filled" : "Showcase bid already out", Muted, Card)
             : ("You can bid", Good, Card);
         bool canBid = my == null && !host && !e.InviteOnly && open && block.Length == 0 && placed < e.Size && !sameKindBusy;
         return new InvCard(e, $"{e.When} · {e.Where}", e.Entry, rules,

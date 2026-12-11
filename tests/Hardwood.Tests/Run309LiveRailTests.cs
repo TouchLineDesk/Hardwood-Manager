@@ -19,7 +19,7 @@ namespace Hardwood.Tests;
 /// live Tactics drawer is the rail's OFFENCE and DEFENCE boxes with the same words as the Tactics page; the shouts sit under
 /// the same two headers and say what they moved in the rail's words; the halftime read is two box lines.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run309LiveRailTests
 {
     private readonly ITestOutputHelper _out;

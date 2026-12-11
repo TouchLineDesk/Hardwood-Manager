@@ -18,7 +18,7 @@ namespace Hardwood.Tests;
 
 /// <summary>Run 359 (queue item 8, part 5): the studio shows as drawn. Four sets, the club's own desk on a regional night, the national desk's order,
 /// the camera, and nothing cut at 1480 and 1280 / 130%.</summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run359StudioTests
 {
     private readonly ITestOutputHelper _out;

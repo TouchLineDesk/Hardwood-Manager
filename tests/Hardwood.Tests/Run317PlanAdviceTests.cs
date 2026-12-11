@@ -21,7 +21,7 @@ namespace Hardwood.Tests;
 /// press; with the assistant setting the plan before tip-off its lines read his plan; the bars' tooltips say they rate
 /// talent against an average rotation and how much of ROLES FIT is the roles you chose.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run317PlanAdviceTests
 {
     private readonly ITestOutputHelper _out;

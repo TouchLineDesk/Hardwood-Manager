@@ -104,7 +104,7 @@ public class Run330LocationLeversTests
     }
 }
 
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run330LocationLeversUiTests
 {
     [AvaloniaFact]
