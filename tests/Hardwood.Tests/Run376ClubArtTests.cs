@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>Run 376 (Danny, Dec 8): the G League's teams in tier 2, and a logo, kits and a court for every club.</summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run376ClubArtTests
 {
     private readonly ITestOutputHelper _out;

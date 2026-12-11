@@ -19,7 +19,7 @@ namespace Hardwood.Tests;
 /// FM's role chips on the pitch. Each starter's role sits under his name on the diagram in his fit's colour; a click on
 /// him opens his role picker; the bench is a row of chips with the same picker. H352: the labels never run together.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run308DiagramRolesTests
 {
     private readonly ITestOutputHelper _out;

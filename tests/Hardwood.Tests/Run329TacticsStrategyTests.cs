@@ -127,7 +127,7 @@ public class Run329TacticsStrategyTests
 }
 
 /// <summary>TX1: the Strategy tab on screen, for a pro club and a college program.</summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run329TacticsStrategyUiTests
 {
     private readonly ITestOutputHelper _out;

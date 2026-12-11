@@ -20,7 +20,7 @@ namespace Hardwood.Tests;
 /// press to open its page or one press to hand it to the staff, and a "?" beside Home's strip, Rotation and Staff &amp;
 /// Training instead of paragraphs. The design's target: a new career's first week set in ≤ 6 presses.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run307FirstWeekTests
 {
     private readonly ITestOutputHelper _out;

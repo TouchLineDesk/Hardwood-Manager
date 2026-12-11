@@ -16,7 +16,7 @@ namespace Hardwood.Tests;
 /// Run 377 (Danny, Dec 8: "far to many options and they all have different UIs … flows sequentially"): the Tactics page is
 /// five steps in order, and every decision on it is the same row of buttons.
 /// </summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run377TacticsStepsTests
 {
     private readonly ITestOutputHelper _out;

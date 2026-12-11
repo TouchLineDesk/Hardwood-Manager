@@ -14,7 +14,7 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>Run 378 (Danny, Dec 8): the live game's Tactics tab asks what the Tactics page asks, the same way, for this game only.</summary>
-[Collection("SharedUiState")]
+[Collection(SharedUiState.Name)]
 public class Run378LivePlanTests
 {
     private readonly ITestOutputHelper _out;
