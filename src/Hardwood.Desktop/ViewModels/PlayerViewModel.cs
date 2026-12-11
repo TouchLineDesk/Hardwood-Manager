@@ -116,6 +116,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         var story = new List<string>();
         if (s.LineageLine(p) is { } lineage) story.Add(lineage); // W3 (run 231): a son's father, a father's sons
         if (s.SecondCareerLine(p) is { } after) story.Add(after); // W4 (run 243): a retired player's job now
+        if (s.PlayedForYou(p) is { } pf) story.Add(pf.Line); // career ties step 2 (run 397)
         if (s.World.College is { } cw)
         {
             if (InCollegeProgram(s, p) && cw.OriginOf(p.Id) is { } origin)

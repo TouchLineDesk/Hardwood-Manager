@@ -327,6 +327,7 @@ public sealed partial class GameSession
         else if (ours || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
             Post($"Transfer: {p.Name} to {to.Abbreviation}", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M, "
                 + $"on ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", ours ? "Roster" : InCollege ? "League" : "Transactions");
+        if (to == HumanTeam) TieStoriesOnSigning(p, to, from); // career ties step 2 (run 397): a reunion, coming home
     }
 
     /// <summary>

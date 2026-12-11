@@ -149,6 +149,16 @@ public sealed partial class CollegeWorld
         return "TX";
     }
 
+    /// <summary>Career ties, step 2: a program's home state only when the game knows it (a real program, or a place in its
+    /// name); null instead of <see cref="HomeState"/>'s Texas stand-in, so no story is told from a guess.</summary>
+    public static string? KnownHomeState(Team program)
+    {
+        if (Hardwood.Core.RealWorld.RealColleges.StateOf(program.City) is { } real) return real;
+        foreach (var place in PlacesLongestFirst)
+            if (program.City.Contains(place, StringComparison.Ordinal)) return PlaceToState[place];
+        return null;
+    }
+
     public static string StateName(string code) => StateTable.FirstOrDefault(s => s.Code == code).Name ?? code;
     private static readonly Dictionary<string, string> RegionByCode = StateTable.ToDictionary(s => s.Code, s => s.Region);
     public static string RegionOf(string code) => RegionByCode.GetValueOrDefault(code, "");

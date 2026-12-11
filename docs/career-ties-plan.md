@@ -74,6 +74,13 @@ Goal: one place that tells your career as a story over decades, built mostly fro
    world), `GameSession.RootsOf`; the player page's header line "Ohio · Duke Blue Devils" with a tooltip. Real players keep
    their country (no home state in the real data) and their real college from the alumni lists.
 2. Stories and labels only: homecoming, "played for you", "coming home". Still no effect on results.
+   **Built in v0.383.0:** `CareerTies.PlayedForYou` (your finished college seasons at his program inside his years there:
+   "Played for you at Duke Blue Devils, 2027-29") on his page, the draft board's Fit chip and the free-agent rows; the
+   homecoming (a player of yours who played tonight as a visitor where he grew up, not where his own club plays; once per
+   player); "Coming home" (you sign or buy a player from your club's state or country whose last club wasn't there; once per
+   club) and a reunion with a former college player of yours. Stories live in the college world's story book (no new save
+   field). A club's state comes from its city (`CareerTies.StateOfClub`, `CollegeWorld.KnownHomeState`): an unknown town is
+   never guessed, and a real American with no home state on record never gets a homecoming.
 3. The scouting edge for your own former players (no balance effect on AI teams).
 4. The career page and coaching tree view (Legacy mode, read-only).
 5. **Ask Danny before this one:** the capped free-agency pulls (home and former coach), with the balance audit's

@@ -63,6 +63,8 @@ public sealed partial class ProspectRow : ObservableObject
     private static readonly Avalonia.Media.IBrush ClockBlue = Drawn.B("#14243F"), PickedBg = Drawn.B("#222A38"), TopBg = Drawn.B("#1F1C14");
     public string Fit { get; init; } = "";
     public Avalonia.Media.IBrush FitFg { get; init; } = Drawn.Muted;
+    /// <summary>Career ties step 2 (run 397): the "Played for you" line, for the Fit chip's tooltip (null for none).</summary>
+    public string? FitTip { get; init; }
     public bool Gone => Taken != null && !Mine;
     public double Fade => Gone ? 0.5 : 1;
     public bool CanMove { get; init; }
@@ -462,7 +464,11 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 FreeAgentCards.Add(FreeAgents.FirstOrDefault(r => r.Player == p) ?? SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
             var squad = new TransferFit(team, s.MyRosterMax, s.Today);
             var last = LastClubNames(s);
-            foreach (var r in FreeAgentCards.Concat(FreeAgents).Distinct()) { r.Fit = squad.For(r.Player); r.Was = last.GetValueOrDefault(r.Player.Id, ""); }
+            foreach (var r in FreeAgentCards.Concat(FreeAgents).Distinct())
+            {
+                r.Fit = squad.For(r.Player); r.Was = last.GetValueOrDefault(r.Player.Id, "");
+                r.PlayedFor = s.PlayedForYou(r.Player)?.Line ?? ""; // career ties step 2 (run 397)
+            }
             int all = s.League.FreeAgents.Count;
             FreeAgentNote = all == 0 ? "No free agents are left."
                 : cardsNote + " The finder has everyone."
@@ -598,6 +604,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             string seen = range?.ToString() ?? "May go undrafted";
             var fit = college || d != null ? null : squad.For(p);
             var report = Report(s, o, p, SchoolOf(s, p));
+            var pf = grads?.Contains(p.Id) == true ? null : s.PlayedForYou(p); // career ties step 2 (run 397): a former player of yours
             DraftPool.Add(new ProspectRow
             {
                 Player = p, Rank = rank++, Of = board.Count, Age = p.Age(DraftAgeDay(s.Today)), Knowledge = Scouting.Knowledge(team, p),
@@ -606,7 +613,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
                 Tag = ours ? $"✓ Yours at #{d!.Pick}" : d != null ? $"Taken #{d.Pick} · {d.Team.Abbreviation}"
                     : range == null || next == 0 ? seen : OnTheClock && range.High < next ? seen + " · slipped to you" : !OnTheClock && range.Low > next ? seen + " · there for you" : seen,
                 RangeText = d != null ? $"#{d.Pick} · {d.Team.Abbreviation}" : seen,
-                Fit = grads?.Contains(p.Id) == true ? "Your graduate" : fit?.Text ?? "", FitFg = grads?.Contains(p.Id) == true ? Drawn.Gold : fit is { Kind: not (FitKind.Depth or FitKind.Below) } ? Drawn.Green : Drawn.Muted,
+                Fit = grads?.Contains(p.Id) == true ? "Your graduate" : pf != null ? "Played for you" : fit?.Text ?? "",
+                FitFg = grads?.Contains(p.Id) == true || pf != null ? Drawn.Gold : fit is { Kind: not (FitKind.Depth or FitKind.Below) } ? Drawn.Green : Drawn.Muted,
+                FitTip = pf?.Line,
                 Story = report.Story, Lines = report.Lines,
             });
         }
@@ -794,7 +803,10 @@ public sealed partial class FreeAgentRow : ObservableObject
     // Run 365: the row as drawn.
     public FitInfo? Fit { get; set; }
     public string Was { get; set; } = "";
-    public string Sub => $"{Pos} · {Age}" + (Graduate ? " · graduate" : Was.Length > 0 ? Was == "yours" ? " · was yours" : $" · was {Was}" : "");
+    /// <summary>Career ties step 2 (run 397): "Played for you at Duke Blue Devils, 2027-29", or "".</summary>
+    public string PlayedFor { get; set; } = "";
+    public string Sub => $"{Pos} · {Age}" + (Graduate ? " · graduate" : Was.Length > 0 ? Was == "yours" ? " · was yours" : $" · was {Was}" : "")
+        + (PlayedFor.Length > 0 ? " · played for you" : "");
     public Avalonia.Media.IBrush ReachFg => Reach == 0 ? Drawn.Green : Reach == 1 ? Drawn.Amber : Drawn.Muted;
     public Avalonia.Media.IBrush SquadFg => Fit is { Kind: not (FitKind.Depth or FitKind.Below) } ? Drawn.Green : Drawn.Muted;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ListText), nameof(ListFg))] private bool _listed;

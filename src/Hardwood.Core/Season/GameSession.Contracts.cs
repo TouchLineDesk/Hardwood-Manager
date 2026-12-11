@@ -482,6 +482,7 @@ public sealed partial class GameSession
         People.PeopleEngine.Joined(p);
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
+        if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home
     }
 
     /// <summary>
