@@ -230,6 +230,7 @@ public sealed partial class GameSession
     {
         GradeStudioPicks(played);
         PlayWorld(Today);
+        HomecomingDay(); // career ties step 2 (run 397): a player of yours plays where he grew up
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season

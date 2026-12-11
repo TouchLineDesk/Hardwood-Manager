@@ -78,4 +78,65 @@ public class CareerTiesPageTests
         }
         finally { window?.Close(); AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
+
+    /// <summary>Career ties, step 2: after a George Mason season and graduation, a graduate's page says he played for you, and a
+    /// homecoming is kept on the page of the player it was told about; nothing is cut at either window size.</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void A_graduate_s_page_says_he_played_for_you()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        MainWindow? window = null;
+        var problems = new List<string>();
+        var dir = Path.Combine(Path.GetTempPath(), $"hw-ties2p-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(9, 2026, GameSession.DefaultFullSim);
+            var me = world.College!.Programs.First(t => t.FullName.StartsWith("George Mason"));
+            var s = GameSession.NewGame(9, me.Id, Path.Combine(dir, "career.hwsave"));
+            s.Job.Current!.TargetWins = 0;
+            var cw = s.World.College!;
+            var seniors = s.HumanTeam.Roster.Where(p => cw.ClassYearOf(p, s.Today)?.Final == true).ToList();
+            while (s.Today < new DateOnly(2027, 7, 15) && s.Employed)
+            {
+                if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
+            }
+            var grad = seniors.First(p => !s.HumanTeam.Roster.Contains(p));
+            var home = cw.Stories.Told.FirstOrDefault(t => t.Key == "homecoming");
+            var vm = new MainViewModel();
+            var w = window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
+            w.Show(); vm.AttachSession(s);
+            void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
+            var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players).Concat(cw.Players)
+                .Concat(s.Offseason?.Prospects ?? new List<Hardwood.Core.Model.Player>()).Concat(s.League.Retired).DistinctBy(p => p.Id).ToList();
+            var cases = new List<(Hardwood.Core.Model.Player, string)> { (grad, "grad") };
+            if (home != null && all.FirstOrDefault(p => p.Id == home.PlayerId) is { } hp) cases.Add((hp, "home"));
+            foreach (var (p, name) in cases)
+            {
+                vm.ShowPlayer(p); Settle();
+                var page = Assert.IsType<PlayerViewModel>(vm.CurrentPage);
+                _out.WriteLine($"{name} {p.Name}: {page.Story.Replace("\n", " | ")}");
+                if (name == "grad") Assert.Contains($"Played for you at {me.FullName}, 2026-27", page.Story);
+                else Assert.Contains("Homecoming", page.Story);
+                foreach (var (wd, h, scale) in new[] { (1480.0, 900.0, 1.0), (1280.0, 800.0, 1.3) })
+                {
+                    w.ApplyScale(scale); w.Width = wd; w.Height = h; Settle();
+                    problems.AddRange(LayoutCheck.Scan(w).Select(x => $"{name} {wd}/{scale}: {x}"));
+                    if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is not { Length: > 0 } shots) continue;
+                    Directory.CreateDirectory(shots);
+                    w.CaptureRenderedFrame(); Settle();
+                    using var f = w.CaptureRenderedFrame(); f?.Save(Path.Combine(shots, $"ties2-{name}-{wd}{(scale > 1 ? "-130" : "")}.png"));
+                }
+                w.ApplyScale(1); w.Width = 1480; w.Height = 900; Settle();
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+        finally
+        {
+            window?.Close(); AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }

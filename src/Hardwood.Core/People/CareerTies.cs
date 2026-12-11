@@ -58,6 +58,16 @@ public sealed record Roots(string? State, string Country, string? College, int? 
     }
 }
 
+/// <summary>Career ties, step 2: the college seasons a player spent under you (<see cref="CareerTies.PlayedForYou"/>).</summary>
+/// <param name="Seasons">How many of your finished seasons he was there for.</param>
+public sealed record PlayedFor(string Program, int ProgramId, int First, int Last, int Seasons)
+{
+    /// <summary>"2027-29" for the seasons 2027-28 and 2028-29; "2027-28" for one.</summary>
+    [JsonIgnore] public string Years => $"{First}-{(Last + 1) % 100:00}";
+    /// <summary>"Played for you at Duke Blue Devils, 2027-29".</summary>
+    [JsonIgnore] public string Line => $"Played for you at {Program}, {Years}";
+}
+
 /// <summary>Career ties, step 1: works out <see cref="Roots"/> for any player. No random draw, nothing saved here.</summary>
 public static class CareerTies
 {
@@ -99,6 +109,55 @@ public static class CareerTies
         }
         return new Roots(state, country, collegeName, programId, from, to, known);
     }
+
+    /// <summary>
+    /// Career ties, step 2: whether a player played for you in college, from your coaching book (<see cref="CoachBook"/>)
+    /// and his roots. Only what the book and his years prove: a season you finished at his program inside his years there
+    /// (enrolment summer = his first season; graduation summer = the season after his last). No years on record: null.
+    /// </summary>
+    public static PlayedFor? PlayedForYou(Roots r, CoachBook book)
+    {
+        if (r.ProgramId is not { } pid || r.College is null) return null;
+        int? lo = r.From is { } f && f > 0 ? f : r.To is { } t0 ? t0 - 1 : null;
+        if (lo is not { } first) return null;
+        int last = r.To is { } t ? t - 1 : int.MaxValue;
+        var years = book.Seasons.Where(s => s.ProgramId == pid && s.Year >= first && s.Year <= last).Select(s => s.Year).Distinct().OrderBy(y => y).ToList();
+        return years.Count == 0 ? null : new PlayedFor(r.College, pid, years[0], years[^1], years.Count);
+    }
+
+    /// <summary>The US state a pro club plays in, from its city (NBA, G League and the pyramid's bigger towns); null when the
+    /// game doesn't know it (a made-up town, or a club outside the US). Nothing is guessed.</summary>
+    public static string? StateOfClub(Team club) => ClubState.GetValueOrDefault(club.City);
+
+    private static readonly Dictionary<string, string> ClubState = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // NBA (the game's city names) and the expansion towns
+        ["Atlanta"] = "GA", ["Boston"] = "MA", ["Brooklyn"] = "NY", ["Charlotte"] = "NC", ["Chicago"] = "IL", ["Cleveland"] = "OH",
+        ["Dallas"] = "TX", ["Denver"] = "CO", ["Detroit"] = "MI", ["Golden State"] = "CA", ["Houston"] = "TX", ["Indiana"] = "IN",
+        ["Los Angeles"] = "CA", ["LA"] = "CA", ["Memphis"] = "TN", ["Miami"] = "FL", ["Milwaukee"] = "WI", ["Minnesota"] = "MN",
+        ["New Orleans"] = "LA", ["New York"] = "NY", ["Oklahoma City"] = "OK", ["Orlando"] = "FL", ["Philadelphia"] = "PA",
+        ["Phoenix"] = "AZ", ["Portland"] = "OR", ["Sacramento"] = "CA", ["San Antonio"] = "TX", ["Utah"] = "UT", ["Washington"] = "DC",
+        ["Seattle"] = "WA", ["Las Vegas"] = "NV",
+        // the pyramid's bigger towns (UsaPyramid's map)
+        ["Indianapolis"] = "IN", ["Minneapolis"] = "MN", ["Salt Lake City"] = "UT", ["San Francisco"] = "CA", ["Oakland"] = "CA",
+        ["Providence"] = "RI", ["Hartford"] = "CT", ["Buffalo"] = "NY", ["Rochester"] = "NY", ["Pittsburgh"] = "PA", ["Baltimore"] = "MD",
+        ["Newark"] = "NJ", ["Long Island"] = "NY", ["Raleigh"] = "NC", ["Richmond"] = "VA", ["Norfolk"] = "VA", ["Nashville"] = "TN",
+        ["Birmingham"] = "AL", ["Tampa"] = "FL", ["Jacksonville"] = "FL", ["Fort Lauderdale"] = "FL", ["Columbus"] = "OH",
+        ["Cincinnati"] = "OH", ["St. Louis"] = "MO", ["Kansas City"] = "MO", ["Omaha"] = "NE", ["Fort Worth"] = "TX", ["Austin"] = "TX",
+        ["El Paso"] = "TX", ["Tulsa"] = "OK", ["Little Rock"] = "AR", ["Colorado Springs"] = "CO", ["Boise"] = "ID", ["Tucson"] = "AZ",
+        ["Albuquerque"] = "NM", ["San Diego"] = "CA", ["San Jose"] = "CA", ["Long Beach"] = "CA", ["Fresno"] = "CA", ["Spokane"] = "WA",
+        ["Tacoma"] = "WA", ["Honolulu"] = "HI", ["Anchorage"] = "AK", ["Vancouver"] = "WA", ["Arlington"] = "TX", ["Plano"] = "TX",
+        ["Lubbock"] = "TX", ["Baton Rouge"] = "LA", ["Grand Rapids"] = "MI", ["Toledo"] = "OH", ["Madison"] = "WI", ["Fort Wayne"] = "IN",
+        ["Worcester"] = "MA", ["Syracuse"] = "NY", ["Albany"] = "NY", ["Greensboro"] = "NC", ["Durham"] = "NC", ["Knoxville"] = "TN",
+        ["Chattanooga"] = "TN", ["St. Petersburg"] = "FL", ["Akron"] = "OH", ["Dayton"] = "OH", ["St. Paul"] = "MN", ["Des Moines"] = "IA",
+        ["Wichita"] = "KS", ["Corpus Christi"] = "TX", ["Norman"] = "OK", ["Aurora"] = "CO", ["Mesa"] = "AZ", ["Henderson"] = "NV",
+        ["Anaheim"] = "CA", ["Riverside"] = "CA",
+        // the G League's towns (GLeagueClubs)
+        ["Capital City"] = "DC", ["College Park"] = "GA", ["Delaware"] = "DE", ["Iowa"] = "IA", ["Maine"] = "ME", ["Motor City"] = "MI",
+        ["Noblesville"] = "IN", ["Osceola"] = "FL", ["Rio Grande Valley"] = "TX", ["Rip City"] = "OR", ["Santa Cruz"] = "CA",
+        ["Sioux Falls"] = "SD", ["South Bay"] = "CA", ["Stockton"] = "CA", ["Texas"] = "TX", ["Valley"] = "AZ", ["Westchester"] = "NY",
+        ["Windy City"] = "IL", ["Wisconsin"] = "WI",
+    };
 
     /// <summary>A plausible US home state for a player the game knows nothing about, weighted like the recruiting map.</summary>
     public static string HashedState(int playerId) => CollegeWorld.HashedStateOf(RivalCoaches.Hash($"{playerId}|home"));
