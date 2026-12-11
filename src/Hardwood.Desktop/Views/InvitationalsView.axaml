@@ -25,6 +25,7 @@
             <TextBlock Text="Invitationals" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center"/>
             <TextBlock x:Name="InvStatus" Text="{Binding StatusLine}" Foreground="#E2C172" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </WrapPanel>
+          <TextBlock x:Name="InvPlayNote" Text="{Binding PlayNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding PlayNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <ItemsControl x:Name="InvTiles" ItemsSource="{Binding Tiles}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="128" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

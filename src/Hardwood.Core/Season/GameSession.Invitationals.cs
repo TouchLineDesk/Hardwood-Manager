@@ -83,7 +83,8 @@ public sealed partial class GameSession
             string body = c.HostOf(e) == me
                 ? $"You host the {e.Name}: the gate is the athletic department's, and there's no appearance fee or travel."
                 : $"{(fee > 0 ? $"The {e.Name} paid its {CollegeWorld.Money(fee)} appearance fee into the program fund." : "No appearance fee: you gave it up in your bid.")}"
-                  + (travel > 0 ? $" The trip to {e.Where.Split(',')[0]} cost {CollegeWorld.Money(travel)} of the travel budget." : " The event paid travel and the hotel.")
+                  + (travel > 0 ? $" The trip to {e.Where.Split(',')[0]} cost {CollegeWorld.Money(travel)} of the travel budget."
+                     : e.Travel > 0 ? " The draw placed you, so the event covered the trip." : " The event paid travel and the hotel.")
                   + (donation > 0 ? $" {CollegeWorld.Money(donation)} went to the cause." : "");
             Post($"{e.Name}: the payout", body, "Board", first.Date);
         }

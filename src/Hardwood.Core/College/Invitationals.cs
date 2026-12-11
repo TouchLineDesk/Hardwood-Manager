@@ -363,6 +363,7 @@ public sealed partial class CollegeWorld
             taken++;
         }
         var day = FieldsSetOn(season);
+        if (PlayedOldEvents(season)) return rows; // review (run 393): an older build's season has no draw of these events
         // Run 393 (I2): once the season is drawn, the places the draw filled are the ones played (a new career's first season
         // was drawn before there was a coached program; a short field was made up).
         if (Season.Year == season && Season.InvitationalFields.TryGetValue(e.Key, out var played))
@@ -466,6 +467,8 @@ public sealed partial class CollegeWorld
         if (EventOf(key) is not { } e) return "No such event.";
         if (!BiddingOpen(today)) return $"Bids are open from {BidsOpen(today.Year):MMM d} to {BidsClose(today.Year):MMM d}.";
         int season = InvitationalSeason(today);
+        // Review (run 393): once the season is drawn (a national coach's summer walks on into June), the fields are played.
+        if (Season.Year >= season) return $"The {season}-{(season + 1) % 100:00} fields are already drawn into the schedule.";
         SnapshotPrestige(season);
         var plan = PlanOf(me.Id)!;
         var mine = MyBids(me.Id, season);
@@ -511,6 +514,7 @@ public sealed partial class CollegeWorld
     {
         var b = MyBids(me.Id, InvitationalSeason(today)).FirstOrDefault(x => x.Event == key);
         if (b == null) return "No bid to withdraw.";
+        if (Season.Year >= b.Season) return "The fields are already drawn into the schedule."; // review (run 393)
         if (b.Status is not (BidStatus.Pending or BidStatus.Queued or BidStatus.Waitlist)) return "An accepted bid stands: the AD won't pull out.";
         bool live = b.Status is BidStatus.Pending or BidStatus.Waitlist;
         b.Status = BidStatus.Withdrawn; b.Reason = "Withdrawn";

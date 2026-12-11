@@ -3,8 +3,12 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.College;
 
 /// <summary>Run 393 (I2): what happened at an invitational in a season. A bracket keeps its champion and the final; a showcase keeps
-/// its two results (<see cref="Line"/>).</summary>
-public sealed record InvitationalResult(int? ChampionId, int? RunnerUpId, string Line);
+/// its two results (<see cref="Line"/>, "Duke 81-74 Kansas"), and every program that played (<see cref="Ids"/>).</summary>
+public sealed record InvitationalResult(int? ChampionId, int? RunnerUpId, string Line, int[]? Ids = null)
+{
+    /// <summary>Review (run 393): whether a program played in it (by id, not by name: "Kansas" isn't "Arkansas").</summary>
+    public bool Played(int id) => ChampionId == id || RunnerUpId == id || Ids?.Contains(id) == true;
+}
 
 /// <summary>Run 393: one line of an event's Past champions (the season's year is the season's start, 2027 = 2027-28).</summary>
 public sealed record PastChampion(int Year, InvitationalResult Result);
@@ -126,6 +130,11 @@ public sealed partial class CollegeWorld
         return $"{ShortName(w)} {wp}-{lp} {ShortName(l)}";
     }
 
+    private static int[] Ids(List<CollegeGame> games) => games.SelectMany(g => new[] { g.HomeId, g.AwayId }).Distinct().ToArray();
+
+    /// <summary>Review (run 393): a season begun on a build before v0.380.0 plays the old holiday events, not these fields.</summary>
+    public bool PlayedOldEvents(int season) => Season.Year == season && Season.InvitationalFields.Count == 0 && Season.Games.Count > 0;
+
     /// <summary>What happened at each of a season's invitationals that has finished (kept in the season's history line).</summary>
     public Dictionary<string, InvitationalResult> InvitationalResults(CollegeSeason s)
     {
@@ -138,9 +147,9 @@ public sealed partial class CollegeWorld
             {
                 if (!s.EventWinners.TryGetValue(e.Name, out int champ)) continue;
                 var final = games.OrderBy(g => g.Round).Last();
-                d[e.Key] = new(champ, final.HomeId == champ ? final.AwayId : final.HomeId, ResultLine(final));
+                d[e.Key] = new(champ, final.HomeId == champ ? final.AwayId : final.HomeId, ResultLine(final), Ids(games));
             }
-            else d[e.Key] = new(null, null, string.Join(" · ", games.OrderBy(g => g.Slot).Select(ResultLine)));
+            else d[e.Key] = new(null, null, string.Join(" · ", games.OrderBy(g => g.Slot).Select(ResultLine)), Ids(games));
         }
         return d;
     }
@@ -161,6 +170,8 @@ public sealed partial class CollegeWorld
     {
         if (HostOf(e) == id) return (0, 0, 0);
         var bid = MyBids(id, season).FirstOrDefault(b => b.Event == e.Key && b.Status == BidStatus.Accepted);
-        return (bid?.Offer == BidOffer.WaiveFee ? 0 : e.Fee, e.Travel, e.Donation);
+        // Review (run 393): a program the draw placed didn't budget for the trip: the event covers it.
+        if (bid == null) return (e.Fee, 0, 0);
+        return (bid.Offer == BidOffer.WaiveFee ? 0 : e.Fee, e.Travel, e.Donation);
     }
 }

@@ -111,6 +111,8 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     [ObservableProperty] private string _adLine = "";
     [ObservableProperty] private string _cardsEmpty = "";
     [ObservableProperty] private string _message = "";
+    /// <summary>Review (run 393): set only for a season begun on an older build (its old holiday events are played).</summary>
+    [ObservableProperty] private string _playNote = "";
     [ObservableProperty] private string _hostPrestige = "";
     [ObservableProperty] private string _hostFund = "";
     [ObservableProperty] private double _hostPrestigeFill;
@@ -198,6 +200,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         StatusLine = open ? $"{season}-{(season + 1) % 100:00} · bidding open · closes {CollegeWorld.BidsClose(season):MMM d} · fields set {CollegeWorld.FieldsSetOn(season):MMM d}"
             : set ? $"{season}-{(season + 1) % 100:00} · fields set {CollegeWorld.FieldsSetOn(season):MMM d} · bidding for {season + 1}-{(season + 2) % 100:00} opens {CollegeWorld.BidsOpen(season + 1):MMM d}"
             : $"{season}-{(season + 1) % 100:00} · bidding closed {CollegeWorld.BidsClose(season):MMM d} · fields set {CollegeWorld.FieldsSetOn(season):MMM d}";
+        PlayNote = c.PlayedOldEvents(season) ? $"{season}-{(season + 1) % 100:00} was drawn by an older version of the game, with its own holiday events: these fields are played from {season + 1}-{(season + 2) % 100:00}." : "";
         var mine = c.MyBids(Me, season);
         long budget = c.TravelBudget(Me), committed = c.TravelCommitted(Me, season), left = budget - committed;
         double prestige = c.InvPrestige(Me);
@@ -414,6 +417,13 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         }
         Rounds = rounds;
         bool drawn = games.Count > 0;
+        if (c.PlayedOldEvents(season))
+        {
+            // Review (run 393): a season begun on an older build plays its old holiday events; these start next season.
+            Rounds = Array.Empty<InvRound>();
+            BracketNote = $"{SeasonText(season)} was drawn by an older version of the game, with its own holiday events (see Schedule & Results). The {e.Name} is played from {SeasonText(season + 1)}.";
+            return;
+        }
         int inField = field.Count(r => r.Status is BidStatus.Accepted or BidStatus.Host or BidStatus.Drawn);
         BracketNote = drawn
             ? (e.IsBracket ? $"{SeasonText(season)} · a neutral floor · seeded by rating (the best against the last) · lose and you're out, no consolation games."
@@ -431,7 +441,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         PastRows = past.Select(p => new InvPast(SeasonText(p.Year),
             p.Result.ChampionId is { } w ? (w == Me ? $"{c.ShortName(w)} (you)" : c.ShortName(w)) : "",
             e.IsBracket ? $"Final: {p.Result.Line}" : p.Result.Line,
-            p.Result.ChampionId == Me || p.Result.RunnerUpId == Me || p.Result.Line.Contains(c.ShortName(Me)))).ToList();
+            p.Result.Played(Me))).ToList();
         PastEmpty = PastRows.Count > 0 ? "" : $"No {e.Name} played in this save yet: each season's {(e.IsBracket ? "champion" : "results")} are kept here once it's played.";
     }
 
@@ -486,6 +496,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     {
         if (C is not { } c) return;
         int season = Season;
+        PlayNote = c.PlayedOldEvents(season) ? $"{season}-{(season + 1) % 100:00} was drawn by an older version of the game, with its own holiday events: these fields are played from {season + 1}-{(season + 2) % 100:00}." : "";
         var mine = c.MyBids(Me, season);
         long budget = c.TravelBudget(Me);
         var main = e.IsBracket ? mine.FirstOrDefault(b => !b.Backup && CollegeWorld.EventOf(b.Event)!.IsBracket && b.Status is BidStatus.Pending or BidStatus.Waitlist) : null;

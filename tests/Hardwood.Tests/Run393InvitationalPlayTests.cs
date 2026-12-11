@@ -99,6 +99,16 @@ public class Run393InvitationalPlayTests
             Assert.Equal(b.Status == BidStatus.Accepted, plays);
         }
         Assert.True(CollegeWorld.Catalog.Count(e => e.IsBracket && c.Season.InvitationalFields[e.Key].Contains(me.Id)) <= 1);
+        // Review: once the season is drawn (a national coach's summer walks on into June), no bid or withdrawal changes it.
+        var late = CollegeWorld.Catalog.First(e => !c.MyBids(me.Id, 2027).Any(b => b.Event == e.Key));
+        Assert.Contains("already drawn", c.PlaceBid(me, late.Key, BidOffer.Standard, false, new DateOnly(2027, 6, 10), 40));
+        Assert.Contains("already drawn", c.WithdrawBid(me, brackets[0].Key, new DateOnly(2027, 6, 10)));
+        // Review: a season begun on an older build (no fields kept) plays its old events, and no draw is shown for these.
+        var keep = c.Season.InvitationalFields;
+        c.Season.InvitationalFields = new();
+        Assert.True(c.PlayedOldEvents(2027));
+        Assert.All(CollegeWorld.Catalog, e => Assert.DoesNotContain(c.Field(e, 2027, CollegeWorld.FieldsSetOn(2027)), r => r.Status == BidStatus.Drawn));
+        c.Season.InvitationalFields = keep;
 
         // The same bids give the same schedule whatever else the world's stream does: fields read no random numbers.
         var (c2, _) = World("George Mason");
