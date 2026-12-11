@@ -153,6 +153,15 @@ public sealed class EngineConfig
     public double CollegeTurnoverBase { get; set; } = 0.118;
     public double CollegeOffensiveReboundBase { get; set; } = 0.205;
 
+    /// <summary>H453 (run 402): the weight of shot creation in a player's own shot volume (was 1.2). With
+    /// <see cref="RoleUsagePower"/> 0.5, real-world seasons (seeds 2026/77/31) match real shots per 36 at r 0.76/0.72/0.66
+    /// (was 0.67/0.62/0.53), a club's real top two hold its first option at 28/28/28 of 32 (was 27/28/23), and 28+ scorers
+    /// go 6/10/8 → 5/5/5 (real 3–7). 2.5–3.0 with lighter three/handle weights measured the same.</summary>
+    public double ShotCreationUsageWeight { get; set; } = 2.0;
+    /// <summary>H453 (run 402): how hard a role steers the shots: its usage multiplier is raised to this (1 = in full, as
+    /// before). At 0 roles stop moving shots (r 0.77) and a coach's role change does nothing; 0.5 keeps it a lever
+    /// (Post Scorer v Rim Protector 1.48×, was 2.2×).</summary>
+    public double RoleUsagePower { get; set; } = 0.5;
     public double UsageSharpness { get; set; } = 1.4; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
 
     // --- Assists: share of made shots that are assisted, by zone

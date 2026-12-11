@@ -48,10 +48,13 @@ public sealed class GameSimulator
 
 
     /// <summary>How readily a player shoots before the system tilt and fatigue (his attributes and tendencies).</summary>
-    private static double BaseUsage(Player p, bool transition = false)
+    /// <summary>H453 (run 402): how much a player looks for his own shot. Shot creation leads (weight
+    /// <see cref="EngineConfig.ShotCreationUsageWeight"/>, was 1.2): measured against real shots per 36 it is the one rating that
+    /// tracks real volume (r 0.78), while the others only follow how good he is.</summary>
+    private static double BaseUsage(EngineConfig cfg, Player p, bool transition = false)
     {
         var a = p.Attributes;
-        double usage = a[Attr.ShotCreation] * 1.2 + a[Attr.ThreePoint] * 0.5 + a[Attr.CloseShot] * 0.5 + a[Attr.BallHandling] * 0.4
+        double usage = a[Attr.ShotCreation] * cfg.ShotCreationUsageWeight + a[Attr.ThreePoint] * 0.5 + a[Attr.CloseShot] * 0.5 + a[Attr.BallHandling] * 0.4
                        + (100 - p.Tendencies.PassFirst) * 0.08;
         if (transition) usage += a[Attr.Speed] * 0.5;
         return usage;
@@ -60,10 +63,12 @@ public sealed class GameSimulator
     /// <summary>A player's shot weight before the system tilt and fatigue. Star usage sharpens or flattens the
     /// distribution; his role tilts it. H105 (run 112): the shot attributes top out at 20, so SGA (all 20s) shared shots evenly with good
     /// teammates while role players on thin teams led the league. A star of the league (CA above the floor) is the go-to
-    /// man wherever he plays; it isn't relative to his teammates, so a thin team's best player gains nothing.</summary>
+    /// man wherever he plays; it isn't relative to his teammates, so a thin team's best player gains nothing.
+    /// H453 (run 402): the role leans the shots (its usage to the power <see cref="EngineConfig.RoleUsagePower"/>, was 1): a big
+    /// whose best fit is Rim Protector still takes the shots his own game asks for (Embiid 7 shots per 36 against a real 20).</summary>
     internal static double ShotWeightOf(EngineConfig cfg, Role role, Player p, bool transition, double star) =>
-        Math.Pow(Math.Max(1, BaseUsage(p, transition)), cfg.UsageSharpness * star)
-        * Roles.Info(role).Usage
+        Math.Pow(Math.Max(1, BaseUsage(cfg, p, transition)), cfg.UsageSharpness * star)
+        * Math.Pow(Roles.Info(role).Usage, cfg.RoleUsagePower)
         * (1 + StarTermOf(cfg, p) * star);
 
     /// <summary>H105: how far above the league's star line a player is (0 below it, at most StarAbilityCap).</summary>
