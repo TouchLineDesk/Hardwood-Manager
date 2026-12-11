@@ -52,6 +52,11 @@ public class Run392InvitationalsUiTests
             Assert.Equal(10, page.Cards.Count);
             Assert.Contains("fields set", page.StatusLine);
             Assert.DoesNotContain(page.Cards, k => k.CanBid);
+            page.Filters.Single(f => f.Label.StartsWith("My bids")).Go.Execute(null);
+            Assert.Empty(page.Cards);
+            Assert.Contains("No bids from you", page.CardsEmpty);
+            page.Filters.Single(f => f.Label.StartsWith("All")).Go.Execute(null);
+            Assert.Equal("", page.CardsEmpty);
             Check("autumn hub");
 
             // Apr 20: bidding is open. A bracket bid, then a second bracket as the backup, then a showcase.

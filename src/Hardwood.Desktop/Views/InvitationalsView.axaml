@@ -55,6 +55,8 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Border>
+              <TextBlock x:Name="InvCardsEmpty" Text="{Binding CardsEmpty}" Classes="muted" TextWrapping="Wrap" Margin="0,8"
+                         IsVisible="{Binding CardsEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
               <ItemsControl x:Name="InvCards" ItemsSource="{Binding Cards}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="270" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>

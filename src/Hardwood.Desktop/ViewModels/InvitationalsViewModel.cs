@@ -86,6 +86,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<InvCard> _cards = Array.Empty<InvCard>();
     [ObservableProperty] private IReadOnlyList<InvSlate> _slate = Array.Empty<InvSlate>();
     [ObservableProperty] private string _adLine = "";
+    [ObservableProperty] private string _cardsEmpty = "";
     /// <summary>What the game does with the fields today (I1): kept, and played from the next slice (I2).</summary>
     public string PlayNote => "The fields are kept with your save. Until they're played into the season (the next update), this season's holiday games are drawn as before, from the Program page's plan.";
     [ObservableProperty] private string _message = "";
@@ -190,6 +191,12 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         Filters = new[] { "All", "Brackets", "Showcases", "Can bid", "My bids" }
             .Select(f => new InvTab($"{f} · {all.Count(k => Keep(k, f))}", f == _filter, true, "", new RelayCommand(() => { _filter = f; Refresh(); }))).ToList();
         Cards = all.Where(k => Keep(k, _filter)).ToList();
+        CardsEmpty = Cards.Count > 0 ? "" : _filter switch
+        {
+            "My bids" => open ? "No bids from you yet this season. Pick an event and press Place bid." : "No bids from you this season.",
+            "Can bid" => open ? "Nothing you can bid for right now: see each card for why." : $"Bidding opens {CollegeWorld.BidsOpen(today < CollegeWorld.BidsOpen(today.Year) ? today.Year : today.Year + 1):MMM d}.",
+            _ => "No events here.",
+        };
 
         Slate = new[]
         {
