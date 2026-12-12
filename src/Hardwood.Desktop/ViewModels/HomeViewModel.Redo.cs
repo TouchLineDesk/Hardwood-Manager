@@ -384,6 +384,7 @@ public sealed partial class HomeViewModel
         double us = Hardwood.Core.World.QuickSim.Strength(s.HumanTeam, next.Date), them = Hardwood.Core.World.QuickSim.Strength(next.Opponent, next.Date);
         var (margin, sd) = StudioShow.Line(s.InCollege, next.Home ? us - them : them - us);
         if (next.Neutral) margin -= s.InCollege ? 2.5 : StudioShow.ProHomeEdge;
+        else if (s.TopLeagueHomeEdge(next) is { } edge) margin += edge - StudioShow.ProHomeEdge;   // Dec 12: rest, altitude, the clock, the playoffs
         double homeChance = StudioShow.Chance(margin, sd);
         return next.Home ? homeChance : 1 - homeChance;
     }

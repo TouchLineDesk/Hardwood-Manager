@@ -668,7 +668,8 @@ public sealed class GameWorld
         }
         else
         {
-            var (hp, ap) = QuickSim.Play(home, away, f.Date, _rng, stats, comp.Profile.Rules, comp.Profile.PointsPerTeam);
+            var (hp, ap) = QuickSim.Play(home, away, f.Date, _rng, stats, comp.Profile.Rules, comp.Profile.PointsPerTeam,
+                homePoints: comp.Profile.Rules.HomePoints);   // Dec 12: each competition's own home court (abroad 3.75, the USA pyramid 2.5)
             f.HomePts = hp; f.AwayPts = ap;
         }
         AfterResult(comp, f);

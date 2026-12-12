@@ -77,10 +77,10 @@ public sealed partial class GameSession
                 if (human && clubLive)
                 {
                     _liveScheduled = g;
-                    live = _sim.StartLive(g.Home, g.Away, League.Rules, _rng.NextULong(), Today);
+                    live = _sim.StartLive(g.Home, g.Away, LeagueRulesFor(g), _rng.NextULong(), Today);
                     continue;
                 }
-                var r = _sim.Simulate(g.Home, g.Away, League.Rules, _rng.NextULong(), keepLog: human, date: Today);
+                var r = _sim.Simulate(g.Home, g.Away, LeagueRulesFor(g), _rng.NextULong(), keepLog: human, date: Today);
                 RecordRegularSeasonGame(g, r);
                 played.Add(r);
             }
@@ -96,7 +96,7 @@ public sealed partial class GameSession
             {
                 _liveSeries = mine;
                 var (home, away) = Postseason.NextMatchup(mine);
-                live = _sim.StartLive(home, away, League.Rules, _rng.NextULong(), Today);
+                live = _sim.StartLive(home, away, Postseason.RulesFor(home, away), _rng.NextULong(), Today);
             }
         }
         _inPlay = live ?? national;
@@ -109,6 +109,31 @@ public sealed partial class GameSession
     private void LeaveLiveGame() { _inPlay?.EndReads(); _inPlay = null; }
 
     private string _stageBefore = "";
+
+    /// <summary>Dec 12 (Danny's chat): a regular-season game's rules with tonight's home edge (<see cref="ProHomeCourt"/>).</summary>
+    private Rules LeagueRulesFor(ScheduledGame g) => ProHomeCourt.For(League.Rules, g.Home, g.Away, RestOf(g), false);
+
+    /// <summary>Both sides' days off before a scheduled game, from the schedule's dates (rebuilt when the schedule changes).</summary>
+    public ProHomeCourt.Rest RestOf(ScheduledGame g)
+    {
+        if (!ReferenceEquals(_restFor, Schedule) || _restBook.Count != Schedule.Count) { _restBook = ProHomeCourt.RestBook(Schedule); _restFor = Schedule; }
+        return _restBook.GetValueOrDefault(g.Index, ProHomeCourt.Rest.None);
+    }
+    private Dictionary<int, ProHomeCourt.Rest> _restBook = new();
+
+    /// <summary>Dec 12: the home side's edge in points for one of your top-league games (the regular season or the playoffs),
+    /// as the engine will play it; null for any other game (college, abroad, the cup, a national team).</summary>
+    public double? TopLeagueHomeEdge(MyGame g)
+    {
+        if (InCollege || !League.Teams.Contains(HumanTeam)) return null;
+        var (home, away) = g.Home ? (HumanTeam, g.Opponent) : (g.Opponent, HumanTeam);
+        if (Schedule.FirstOrDefault(x => x.Date == g.Date && x.Home == home && x.Away == away) is { } sg)
+            return ProHomeCourt.Points(home, away, RestOf(sg), false);
+        if (Postseason?.Series.Any(se => (se.Higher == home && se.Lower == away) || (se.Higher == away && se.Lower == home)) == true)
+            return ProHomeCourt.Points(home, away, ProHomeCourt.Rest.None, true);
+        return null;
+    }
+    private List<ScheduledGame>? _restFor;
 
     /// <summary>Record the finished live game and close the day.</summary>
     public List<GameResult> FinishLiveDay(GameSimulator.LiveGame? live, List<GameResult> played)

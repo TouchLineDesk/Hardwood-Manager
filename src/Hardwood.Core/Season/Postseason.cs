@@ -164,7 +164,7 @@ public sealed class Postseason
         {
             if (skip != null && (s.Higher == skip || s.Lower == skip)) continue;
             var (home, away) = NextMatchup(s);
-            var r = sim.Simulate(home, away, _league.Rules, rng.NextULong(), date: date);
+            var r = sim.Simulate(home, away, RulesFor(home, away), rng.NextULong(), date: date);
             RecordGame(s, r);
             results.Add(r);
         }
@@ -172,6 +172,10 @@ public sealed class Postseason
         if (skip == null) AfterDay();
         return results;
     }
+
+    /// <summary>Dec 12 (Danny's chat): a playoff game's rules, with the playoffs' bigger crowd edge, altitude and the body clock
+    /// (<see cref="ProHomeCourt"/>; no back-to-backs in the playoffs).</summary>
+    public Rules RulesFor(Team home, Team away) => ProHomeCourt.For(_league.Rules, home, away, ProHomeCourt.Rest.None, playoffs: true);
 
     public (Team home, Team away) NextMatchup(Series s) => s.HigherHostsNext ? (s.Higher, s.Lower) : (s.Lower, s.Higher);
 

@@ -97,7 +97,7 @@ public static class BalanceAudit
         var fin = league.Finance;
 
         var pts = new List<double>(); var poss = new List<double>(); var fg = new List<double>(); var tp = new List<double>();
-        var tpRate = new List<double>(); var ftRate = new List<double>(); var home = new List<double>(); var ot = new List<double>();
+        var tpRate = new List<double>(); var ftRate = new List<double>(); var home = new List<double>(); var ot = new List<double>(); var abroadHome = new List<double>();
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
@@ -206,6 +206,9 @@ public static class BalanceAudit
             foreach (var c in world.Playing)
             {
                 var regular = c.Season.Fixtures.Where(f => f.Played && f.Stage == CompetitionSeason.RegularSeason).ToList();
+                // Dec 12 (Danny's chat): leagues abroad keep a bigger home edge than the NBA's (EuroLeague's barely fell).
+                if (regular.Count > 0 && c.Profile.Kind == CompetitionKind.Domestic && UsaPyramid.Level(c.Key) == 0 && !UsaPyramid.IsPyramid(c.Key))
+                    abroadHome.Add(regular.Count(f => f.HomePts > f.AwayPts) / (double)regular.Count);
                 if (regular.Count > 0) (worldPts.TryGetValue(c.Profile.Name, out var l) ? l : worldPts[c.Profile.Name] = new()).Add(regular.Average(f => (f.HomePts!.Value + f.AwayPts!.Value) / 2.0));
                 if (c.Season.ChampionId is { } id) (report.WorldChampions.TryGetValue(c.Profile.Name, out var w) ? w : report.WorldChampions[c.Profile.Name] = new()).Add($"{year}: {world.TeamById(id)?.Abbreviation}");
             }
@@ -283,6 +286,9 @@ public static class BalanceAudit
         m.Add(new("NABL competitive balance", "Players at 12+ rebounds a game (50+ games)", "0", at12reb, 2, 8, "NBA 2018-25: about 3-6"));
         m.Add(new("NABL competitive balance", "Rebounding leader (per game)", "0.0", rebLeader, 12.5, 16.0, "NBA 2018-25: 13.5-15.6"));
         m.Add(new("NABL games", "Home win %", "0.000", home, 0.53, 0.60, "NBA 2018-25"));
+        // Dec 12 (Danny's chat): European domestic leagues 1990s-2020s about 60-65% home wins (Pollard & Gómez); EuroLeague
+        // played behind closed doors still won 56.7% at home. Each league-season counts once.
+        m.Add(new("World leagues", "Home win % abroad (domestic leagues)", "0.000", abroadHome, 0.58, 0.67, "European leagues, Pollard & Gómez"));
         m.Add(new("NABL games", "Games going to overtime", "0.000", ot, 0.04, 0.08, "NBA ~5-6%"));
         // Records: NBA best record 57-68 wins, worst 15-25, spread (SD of wins) ~11-14 over recent seasons.
         m.Add(new("NABL competitive balance", "Best record (wins)", "0", best, 56, 68, "NBA 2015-25"));
