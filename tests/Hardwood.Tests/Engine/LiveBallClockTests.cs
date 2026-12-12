@@ -19,14 +19,12 @@ public sealed class LiveBallClockTests
     public LiveBallClockTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
-    public void Only_the_48_minute_game_runs_the_clock_through_the_live_ball()
+    public void Every_game_runs_the_clock_through_the_live_ball()
     {
+        // Run 415 (D91 C part 3): college and the 40-minute games too, with the trip credit that keeps their paces.
         var cfg = new EngineConfig();
-        Assert.Equal(1.0, cfg.For(Rules.Nba).LiveBallClock);
-        Assert.Equal(0.0, cfg.For(Rules.Fiba).LiveBallClock);
-        Assert.Equal(0.0, cfg.For(Rules.FibaNational).LiveBallClock);
-        Assert.Equal(0.0, cfg.For(Rules.College).LiveBallClock);
-        Assert.Equal(0.0, cfg.For(Rules.CollegeMadness).LiveBallClock);
+        foreach (var r in new[] { Rules.Nba, Rules.Fiba, Rules.FibaNational, Rules.College, Rules.CollegeMadness })
+            Assert.Equal(1.0, cfg.For(r).LiveBallClock);
     }
 
     [Fact]
@@ -39,12 +37,12 @@ public sealed class LiveBallClockTests
         Assert.Equal(LiveBall.Blocked, LiveBall.Flight(ShotZone.CornerThree, true));
     }
 
-    /// <summary>A rebound comes the flight plus the scramble after the release on the clock (the 48-minute game only).</summary>
+    /// <summary>A rebound comes the flight plus the scramble after the release on the clock (every game from run 415).</summary>
     [Fact]
     public void A_rebound_comes_after_the_flight_and_the_scramble()
     {
         int checkedPairs = 0;
-        foreach (var (rules, charged) in new[] { (Rules.Nba, true), (Rules.College, false) })
+        foreach (var (rules, charged) in new[] { (Rules.Nba, true), (Rules.College, true), (Rules.Fiba, true) })   // run 415: all
         {
             var r = PlayOne(rules, 4100);
             for (int i = 1; i < r.Plays.Count; i++)
@@ -117,7 +115,7 @@ public static class ClockPicture
             $"fastest clock in a flight {ClockRateMax:0.00}× real; clock run during free throws {RanAtTheLine:0.00} s; markers: {Moves}";
     }
 
-    public static Stats Measure(int seed, EngineConfig? cfg)
+    public static Stats Measure(int seed, EngineConfig? cfg, Rules? rules = null)
     {
         double flight = 0, frozen = 0, jump = 0, rate = 0, line = 0;
         int seams = 0;
@@ -142,7 +140,7 @@ public static class ClockPicture
                 jump = Math.Max(jump, Math.Abs(prev.ClockAt(prev.Length) - c.Input.StartClock));
             }
             prev = c;
-        }, cfg: cfg);
+        }, cfg: cfg, rules: rules);
         return new Stats(moves, flight, flight == 0 ? 0 : frozen / flight, seams, jump, rate, line);
     }
 }

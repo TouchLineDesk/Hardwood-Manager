@@ -240,7 +240,21 @@ public sealed class EngineConfig
     /// plays at 1; college and the 40-minute FIBA games keep 0 (<see cref="CollegeLiveBallClock"/>) until their paces are
     /// refitted with it. Free throws, timeouts and whistles stop a real clock, so they are never charged. No random draw.</summary>
     public double LiveBallClock { get; set; } = 1.0;
-    public double CollegeLiveBallClock { get; set; } = 0.0;
+    /// <summary>D91 C part 3 (run 415): college and the 40-minute FIBA games run the live-ball clock too, with
+    /// <see cref="LiveBallTripCredit"/> keeping their fitted paces.</summary>
+    public double CollegeLiveBallClock { get; set; } = 1.0;
+    /// <summary>D91 C part 3 (run 415): how much of the live-ball time a game has charged so far comes back off each
+    /// half-court trip's mean (time to the first shot). College and the 40-minute FIBA games are fitted to real possession
+    /// counts, so they take it back (0.95, <see cref="CollegeLiveBallTripCredit"/>: 1 overshot their possessions by about
+    /// 0.5%, the late-game trips that skip the draw) and keep their paces with the clock running through flights and
+    /// rebounds; the 48-minute game takes none (0: D91 C's real NBA pace comes from that clock).
+    /// The credit per trip is (live-ball seconds charged + <see cref="LiveBallCreditPrior"/> × w) / (half-court trips + w),
+    /// w = <see cref="ReboundTripPriorWeight"/>: transition trips' flights are paid back by the half court too. No random draw.</summary>
+    public double LiveBallTripCredit { get; set; } = 0.0;
+    public double CollegeLiveBallTripCredit { get; set; } = 0.95;
+    /// <summary>D91 C part 3: the live-ball seconds a half-court trip is assumed to carry before a game has its own count
+    /// (run 415's measure: about 2.0 in college and the FIBA games).</summary>
+    public double LiveBallCreditPrior { get; set; } = 2.0;
     public double EnergyDrainPerPossession { get; set; } = 0.0045;
     public double EnergyRecoverPerPossession { get; set; } = 0.0055;
     public double SubOutEnergy { get; set; } = 0.70;
@@ -332,7 +346,8 @@ public sealed class EngineConfig
         // D84 B (run 409): only the 48-minute game (the NBA's rules) drops the stretch; college and every 40-minute game
         // (FIBA clubs at full detail, national teams tuned to real World Cups in run 212) keep their pace.
         if (college || rules.GameMinutes < 48) c.HalfCourtStretch = CollegeHalfCourtStretch;
-        if (college || rules.GameMinutes < 48) c.LiveBallClock = CollegeLiveBallClock;   // D91 C (run 412)
+        if (college || rules.GameMinutes < 48) c.LiveBallClock = CollegeLiveBallClock;   // D91 C (run 412; on from run 415)
+        if (college || rules.GameMinutes < 48) c.LiveBallTripCredit = CollegeLiveBallTripCredit;   // D91 C part 3 (run 415)
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {

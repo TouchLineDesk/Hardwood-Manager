@@ -202,7 +202,12 @@ public static class Program
             var cw = gameWorld.College!;
             int n = int.Parse(ArgValue(args, "--games") ?? "600");
             var games = cw.Season.Games.Where(Hardwood.Core.College.CollegeWorld.IsRegularSeason).Take(n).ToList();
-            var sim = new GameSimulator(); var rr = new Rng(seed + 7);
+            // D91 C part 3 (run 415): --liveball / --credit override college's live-ball clock and its trip credit for an A/B.
+            var ccfg = EngineConfig.Default;
+            var cinv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--liveball") is { } clb) ccfg.CollegeLiveBallClock = double.Parse(clb, cinv);
+            if (ArgValue(args, "--credit") is { } ccr) ccfg.CollegeLiveBallTripCredit = double.Parse(ccr, cinv);
+            var sim = new GameSimulator(ccfg); var rr = new Rng(seed + 7);
             double pts = 0, fga = 0, tpa = 0, fta = 0, ftm = 0, orb = 0, drb = 0, tov = 0, pf = 0, fgm = 0, tpm = 0, poss = 0, ast = 0; int teams = 0;
             int homeWins = 0; double mpp = 0, sxx = 0; var xs = new List<(double x, double y)>();
             // Run 194: who plays which scheme, who presses, and what the press does to the team facing it.
@@ -246,6 +251,34 @@ public static class Program
             if (vsN > 0)
                 Console.WriteLine($"  press: {100.0 * presses / teams:0.0}% of team-games · facing it: TOV% {100 * vsTov / vsPoss:0.0}, ORtg {100 * vsPts / vsPoss:0.0} · possessions in press games {pressPace / Math.Max(1, pressGames):0.0}"
                     + $" · pressers' wins over expectation {100 * pressWinsOver / Math.Max(1, pressDecided):+0.0;-0.0}% ({pressDecided} games)");
+            return 0;
+        }
+
+        if (cmd == "fibabox")
+        {
+            // D91 C part 3 (run 415): the 40-minute games' box line (FIBA club rules and the national-team rules) with the
+            // league's clubs, paired fixtures, so a live-ball clock A/B (--liveball, --credit) reads possessions and points.
+            int n = int.Parse(ArgValue(args, "--games") ?? "600");
+            var fcfg = EngineConfig.Default;
+            var finv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--liveball") is { } flb) fcfg.CollegeLiveBallClock = double.Parse(flb, finv);
+            if (ArgValue(args, "--credit") is { } fcr) fcfg.CollegeLiveBallTripCredit = double.Parse(fcr, finv);
+            var fsim = new GameSimulator(fcfg);
+            var clubs = league.Teams.ToList();
+            foreach (var (name, rules) in new[] { ("FIBA", Rules.Fiba), ("FIBA national", Rules.FibaNational) })
+            {
+                var fr = new Rng(seed + 13);
+                double pts = 0, poss = 0, tov = 0, orb = 0, fta = 0; int sides = 0, ot = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = clubs[i % clubs.Count]; var a = clubs[(i * 7 + 3) % clubs.Count]; if (a == h) a = clubs[(i + 1) % clubs.Count];
+                    var r = fsim.Simulate(h, a, rules, fr.NextULong());
+                    if (r.Overtimes > 0) ot++;
+                    foreach (var b in new[] { r.Home, r.Away })
+                    { sides++; pts += b.Points; poss += b.FGA - b.OReb + b.Turnovers + 0.44 * b.FTA; tov += b.Turnovers; orb += b.OReb; fta += b.FTA; }
+                }
+                Console.WriteLine($"{name}, seed {seed}, {n} games: points {pts / sides:0.0} a side · possessions {poss / sides:0.0} · turnovers {tov / sides:0.0} · OREB {orb / sides:0.0} · FTA {fta / sides:0.0} · OT {100.0 * ot / n:0.0}%");
+            }
             return 0;
         }
 

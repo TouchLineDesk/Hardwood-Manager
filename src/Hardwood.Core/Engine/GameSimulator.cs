@@ -392,6 +392,7 @@ public sealed class GameSimulator
         private double _breakEdge;    // #1350 (run 405): the trip after a defensive rebound meets a side that crashed (+1 at 100) or got back (−1 at 0)
         private double _breakNow;     // the edge of the possession being played (its first shot only)
         private int _halfCourtTrips, _reboundTrips;   // D83 A: this game's half-court trips, and those after a defensive rebound
+        private double _liveCharged;   // D91 C part 3 (run 415): live-ball seconds this game has charged to the clock
         private bool _pressed;        // run 194: this possession comes against a full-court press (until its first shot)
 
         public GameState(Side home, Side away, Rules rules, Rng rng, EngineConfig cfg, GameResult result, bool log)
@@ -829,6 +830,11 @@ public sealed class GameSimulator
             // trip (real timing), and the game's possessions rise by what the rebound trips save.
             double stretch = 1 + _cfg.HalfCourtStretch * r * (1 - _cfg.ReboundTripShare) / Math.Max(0.2, 1 - r);
             double tripMean = meanSeconds * (afterRebound ? _cfg.ReboundTripShare : stretch);
+            // D91 C part 3 (run 415): where the pace is fitted to real possessions (college, 40-minute games) the live-ball
+            // seconds the clock now runs through come back off the half-court trip, so the game keeps its possessions.
+            if (_cfg.LiveBallTripCredit > 0 && !_transition)
+                tripMean = Math.Max(3, tripMean - _cfg.LiveBallTripCredit
+                    * (_liveCharged + _cfg.LiveBallCreditPrior * _cfg.ReboundTripPriorWeight) / (_halfCourtTrips + _cfg.ReboundTripPriorWeight));
             if (!_transition) { _halfCourtTrips++; if (afterRebound) _reboundTrips++; }
             double seconds = _transition
                 ? Math.Clamp(_rng.NextGaussian(_cfg.TransitionSeconds, 2.0), 2, 12)
@@ -1468,10 +1474,13 @@ public sealed class GameSimulator
 
         // --------------------------------------------------------------------------------------
         /// <summary>D91 C (run 412): live-ball seconds (a flight, a rebound) on the clock, scaled by
-        /// <see cref="EngineConfig.LiveBallClock"/> (0 in college and 40-minute games for now). No random draw.</summary>
+        /// <see cref="EngineConfig.LiveBallClock"/> (every game from run 415). No random draw.</summary>
         private void LiveBallBurn(double seconds)
         {
-            if (_cfg.LiveBallClock > 0) BurnClock(seconds * _cfg.LiveBallClock);
+            if (_cfg.LiveBallClock <= 0) return;
+            double before = _clock;
+            BurnClock(seconds * _cfg.LiveBallClock);
+            _liveCharged += before - _clock;
         }
 
         /// <summary>Consume extra game clock inside a possession, crediting minutes and fatigue to both sides.</summary>
