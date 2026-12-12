@@ -28,6 +28,8 @@ public sealed partial class LiveGameViewModel
     /// <summary>K25: the result call and its context, for the play-by-play log once the last possession has played out.</summary>
     private List<string> _finalCalls = new();
     private PossessionStart _nextStart = PossessionStart.PeriodStart;
+    /// <summary>Run 414 (D91 C part 2): where the ball was as the last possession on screen ended (null: none played yet).</summary>
+    private Spot? _deadAt;
     private bool _afterSteal;   // run 379: the last trip ended on a steal
     private readonly Stopwatch _sw = new();
     private TimeSpan _lastFrame;
@@ -279,8 +281,7 @@ public sealed partial class LiveGameViewModel
         // D91 C part 2 (run 414): the dead ball before this trip is played out on the court (a timeout's huddle, the
         // walk back and the inbound from where the ball went dead, the clock stopped until the catch).
         bool timeout = r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore;
-        Spot? deadAt = _script is { } last && last.Length > 0 ? last.Sample(last.Length).Ball : null;
-        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = deadAt });
+        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = _deadAt });
         // The log gets this possession's calls when it has played out (after its plays), not before.
         _logCalls = _pendingCalls.ToList();
         // Review (run 152): a possession that ends a period or the game has no next possession to say its calls, so
@@ -339,6 +340,7 @@ public sealed partial class LiveGameViewModel
         _velocities = _script.FinalVelocities();
         _ballWith = _script.EndHolder; _afterSteal = _script.EndedOnSteal;
         _nextStart = _script.Next;
+        _deadAt = _script.Length > 0 ? _script.Sample(_script.Length).Ball : null;   // run 414 (review): where the ball went dead
         bool periodEnded = _scriptEndsPeriod;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still
         _script = null;

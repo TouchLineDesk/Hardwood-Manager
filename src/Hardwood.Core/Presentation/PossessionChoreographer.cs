@@ -917,7 +917,9 @@ public static class PossessionChoreographer
             for (int k = 0; k < 5; k++)
             {
                 var sp = DefSpotAt(k, take, s => cur[s], guard, false);
-                Go(defBase + k, t, t + 0.3 + cur[defBase + k].DistanceTo(sp) / StoppageWalk, sp, hard: false, cap: StoppageWalk);
+                double tk = t + 0.3 + cur[defBase + k].DistanceTo(sp) / StoppageWalk;
+                Go(defBase + k, t, tk, sp, hard: false, cap: StoppageWalk);
+                ready0 = Math.Max(ready0, tk - 0.8);   // review: the ball goes in once the defence is nearly back too
             }
             // The ball: where it went dead until the inbounder is nearly there, then over to him; he holds it, then passes in.
             // It starts where the last trip left it (through the net after a make, a rebounder's hands before a timeout).
@@ -942,8 +944,8 @@ public static class PossessionChoreographer
         // M5 (run 152): then the calls on the last possession (a run, a lead change, a milestone), one line each.
         var said = input.Said;
         for (int n = 0; n < said.Count; n++) c.Lines.Add(new(sayAt + NoteTime * n, said[n], n >= input.Notes.Count));
-        if (input.Notes.Count > 0) Act(lead, "change", -1);
-        if (input.Calls.Count > 0) Act(lead, "call", -1);
+        if (input.Notes.Count > 0) Act(sayAt, "change", -1);
+        if (input.Calls.Count > 0) Act(sayAt, "call", -1);
 
         // 1. The start: an inbound after a make, a push after a stop, or a walk up.
         bool slow = paceK <= -SlowPace, fast = paceK >= SlowPace;
@@ -1569,7 +1571,8 @@ public static class PossessionChoreographer
             t = Math.Max(t, at);
         }
         // If nothing happened on the floor (the clock ran out), let the clock run anyway.
-        if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.Count == 2 && c.ClockPoints[1].T == lead && c.ClockPoints[1].Clock == input.StartClock)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
+        // Review (run 414): a sub and an inbound before it hold the clock at two points; any number of holds counts.
+        if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.All(p => p.Clock == input.StartClock) && c.ClockPoints[^1].T == lead)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
         // Run 290 (Danny's Dec 2 note, B1: "change of possession there is an odd pause"): when the ball changes hands,
         // everyone turns and runs the other way as it happens, instead of standing through the epilogue and starting
         // the next trip from a stand. The side that lost it gets back (a pressing side after a make picks up instead);
