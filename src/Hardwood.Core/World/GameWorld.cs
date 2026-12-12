@@ -245,14 +245,13 @@ public sealed class GameWorld
             string nat = country == "Australia" && rng.Chance(0.12) ? "New Zealand" : country;
             p = gen.Generate(pos, ca, age, today, local, nat);
         }
-        // Same for potential: players who'll become NABL stars arrive through the NABL draft, not as overseas free
-        // agents. (Overseas players grew to 175-184 and then walked in as free agents; issue #9.)
-        if (p.PotentialAbility > 150) p.PotentialAbility = Math.Max(p.CurrentAbility, 150 + (int)Math.Round((p.PotentialAbility - 150) * 0.4));
-        // H123: and they don't grow past the league's reach either (a 19-year-old at 154 / 161 in the summer pool).
-        if (ceiling is int top && p.PotentialAbility > top + PotentialReach)
-            p.PotentialAbility = Math.Max(p.CurrentAbility, Math.Min(top + PotentialReach + 4, top + PotentialReach + (int)Math.Round((p.PotentialAbility - top - PotentialReach) * 0.3)));
-        // Run 338: nor do they grow past it; the world's best young talent reaches the top league through college and the draft.
-        if (p.PotentialAbility > OutsideCap) p.PotentialAbility = Math.Max(p.CurrentAbility, OutsideCap);
+        // Same for potential: players who'll become NABL stars arrive through the NABL draft, not as overseas free agents
+        // (overseas players grew to 175-184 and then walked in as free agents; issue #9), they don't grow past the league's
+        // reach (H123: a 19-year-old at 154 / 161 in the summer pool), and the world's best young talent reaches the top league
+        // through college and the draft (run 338). H522 (run 411, D85 A): one soft rule on his own headroom instead of three
+        // caps on the total. The caps put 233-264 of ~610 under-22s abroad at exactly 124 (an 18-year-old at 122 / 124 had
+        // nowhere to grow, and every young buy read the same number).
+        p.PotentialAbility = OutsidePotential(p.CurrentAbility, p.PotentialAbility - p.CurrentAbility, ceiling);
         p.TeamId = team.Id;
         p.Contract = NewContract(p, profile, rng.Next(1, 5), today, today.Year);
         return p;
@@ -268,6 +267,28 @@ public sealed class GameWorld
     /// third of the excess, never above <see cref="OutsideCap"/>.</summary>
     public static int OutsideTop(int ca) =>
         ca <= OutsideSoftTop ? ca : Math.Min(OutsideCap, OutsideSoftTop + (int)Math.Round((ca - OutsideSoftTop) / 3.0));
+
+    /// <summary>H522 (run 411): the potential a made-up pro outside the top league approaches but never reaches: the top
+    /// league's line (run 338: a player in his prime of top-league calibre plays in the top league).</summary>
+    public const int OutsidePotentialTop = ContractMarket.PrimeLine;
+    /// <summary>H522 (run 411): the headroom (raw points) over which a player closes about two thirds of his room to
+    /// <see cref="OutsidePotentialTop"/>. At 30 the under-22s abroad keep most of their old mean headroom (31.5 → 28.7 on seed 9; the loss is near the line).</summary>
+    public const double OutsidePotentialScale = 30;
+
+    /// <summary>H522 (run 411): a made-up pro's potential outside the top league, from his ability and the headroom the
+    /// generator drew for his age: he keeps 1 − e^(−headroom / <see cref="OutsidePotentialScale"/>) of the room between his
+    /// ability and <see cref="OutsidePotentialTop"/>, never more than he drew and never more than his league's reach (H123). Smooth in both, so
+    /// potentials spread instead of piling on one number. Never below his ability.</summary>
+    public static int OutsidePotential(int ca, int headroom, int? leagueCeiling)
+    {
+        int top = OutsidePotentialTop;
+        if (leagueCeiling is int c) top = Math.Min(top, c + PotentialReach + 4);
+        if (headroom <= 0 || ca >= top) return ca;
+        int pa = ca + (int)Math.Round((top - ca) * (1 - Math.Exp(-headroom / OutsidePotentialScale)));
+        // Review (run 411): a compression only. Far below the line the room is wider than the scale, and the curve would
+        // otherwise hand a bench player more headroom than the generator drew (CA 60, 28 → 39).
+        return Math.Clamp(Math.Min(pa, ca + headroom), ca, top - 1);
+    }
 
     /// <summary>How far above its league's ceiling a made-up pro abroad can be rated (H123).</summary>
     public const int CeilingReach = 6;
