@@ -152,7 +152,7 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>A reply comes 7-14 days after a bid, and never after the day before the fields are set.</summary>
-    private static DateOnly ReplyDay(DateOnly sent, int id, string key, int season)
+    private DateOnly ReplyDay(DateOnly sent, int id, string key, int season)
     {
         var d = sent.AddDays(7 + Stir(sent.DayNumber, id, StableKey(key) % 1000) % 8);
         var last = FieldsSetOn(season).AddDays(-1);
@@ -533,7 +533,7 @@ public sealed partial class CollegeWorld
         return null;
     }
 
-    private static void Send(InvitationalBid b, DateOnly on, int id, int season)
+    private void Send(InvitationalBid b, DateOnly on, int id, int season)
     {
         b.Backup = false; b.Status = BidStatus.Pending; b.Sent = on; b.ReplyOn = ReplyDay(on, id, b.Event, season);
     }

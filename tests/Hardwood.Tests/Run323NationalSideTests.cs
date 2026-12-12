@@ -121,9 +121,12 @@ public class Run323NationalSideTests
     {
         var s = NewCareer();
         var (system, starters) = MakeItYours(s.NationalSide!);
-        while (!(s.MyNationalGameToday != null && !s.ClubPlaysToday))
+        // Run 408: ask the game, not the seed. If every window game falls on a club game day (Virginia Tech's schedule moves
+        // with the world's invitational bids), coach the nation on those days (N4's choice) and play the first.
+        foreach (var c in s.MyNationalClashes) s.ChooseClash(c.Fixture, nation: true);
+        while (!(s.MyNationalGameToday is { } g && (!s.ClubPlaysToday || s.CoachesNation(g))))
         {
-            Assert.True(s.Today < new DateOnly(2026, 12, 15), "a national game on a day the club is idle");
+            Assert.True(s.Today < new DateOnly(2026, 12, 15), "a national game you coach");
             s.AdvanceDay();
         }
         var f = s.MyNationalGameToday!;

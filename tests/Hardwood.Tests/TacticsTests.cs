@@ -80,7 +80,7 @@ public class TacticsTests
         // Doubling their star cuts his share of their shots.
         a.Tactic.System = OffensiveSystem.Balanced;
         a.Tactic.DoubleStar = false;
-        // Their star is whoever takes their shots (the engine's go-to man), not simply their highest-rated player.
+        // Their star is the engine's go-to man, not simply their highest-rated player.
         // Run 406: the man the bench doubles (CoachAi.TheirStar, the engine's go-to weight), not one game's top shooter,
         // who with flatter usage can be another man.
         var star = CoachAi.TheirStar(b, On, a).star!;

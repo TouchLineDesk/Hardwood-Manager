@@ -61,7 +61,7 @@ public sealed class ReboundSpreadTests
         double now = TopShare(EngineConfig.Default, 120);
         double old = TopShare(new EngineConfig { ReboundSharePower = 2.0 }, 120);
         _out.WriteLine($"top rebounder's share of his club's boards: power 2.0 {old:P1}, now {now:P1}");
-        Assert.True(now < old - 0.012, $"now {now:P1}, old {old:P1}");
+        Assert.True(now < old - 0.015, $"now {now:P1}, old {old:P1}");
         Assert.True(now > 0.18, $"now {now:P1}: the best rebounder must still lead");
     }
 }

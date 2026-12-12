@@ -463,9 +463,9 @@ public sealed partial class CollegeWorld
     };
 
     /// <summary>Build every program with a full roster (new careers): the recruiting model (#162) unless asked for the old one.</summary>
-    public static CollegeWorld Generate(PlayerGenerator gen, Rng rng, DateOnly today, bool recruiting = true, bool real = false)
+    public static CollegeWorld Generate(PlayerGenerator gen, Rng rng, DateOnly today, bool recruiting = true, bool real = false, int worldKey = 0)
     {
-        var c = new CollegeWorld();
+        var c = new CollegeWorld { WorldKey = worldKey }; // H542 (run 408): set before the first season is drawn
         var used = new HashSet<string>();
         int id = FirstId, n = 0;
         if (real) c.AddRealPrograms(rng, ref id);

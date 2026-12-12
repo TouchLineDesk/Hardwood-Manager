@@ -70,8 +70,30 @@ public sealed partial class CollegeWorld
     /// <summary>Run 192: the coached program's plan (null: none chosen, the draw as before).</summary>
     public NonConferencePlan? PlanOf(int id) => Program(id)?.Money.Program.Schedule;
 
-    /// <summary>A stable mix of three numbers (no RNG: the plan's choices never move the world's stream).</summary>
-    private static int Stir(int a, int b, int c)
+    /// <summary>
+    /// A stable mix of three numbers and the world's key (no RNG: the plan's choices and the invitational bids never move the
+    /// world's stream). H542 (run 408): the key makes two worlds on two seeds bid and book differently; a save from before
+    /// it has key 0, so its bids and fields stay exactly as they were announced.
+    /// </summary>
+    private int Stir(int a, int b, int c) => StirRaw(a ^ WorldKey, b, c);
+
+    /// <summary>H542 (run 408): the world's key for its stable hashes, kept in the save (0 = a save from before v0.394.0).</summary>
+    public int WorldKey { get => _worldKey; set { if (_worldKey != value) { _worldKey = value; _cpuBids.Clear(); } } }
+    private int _worldKey;
+
+    /// <summary>H542 (run 408): a world's key from its seed (FNV-1a over the seed's bytes; never 0).</summary>
+    public static int KeyOf(ulong seed)
+    {
+        unchecked
+        {
+            uint h = 2166136261u;
+            for (int i = 0; i < 8; i++) { h ^= (byte)(seed >> (8 * i)); h *= 16777619u; }
+            int k = (int)(h & 0x7fffffff);
+            return k == 0 ? 1 : k;
+        }
+    }
+
+    private static int StirRaw(int a, int b, int c)
     {
         unchecked
         {
