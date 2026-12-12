@@ -81,9 +81,13 @@ public class Run336LineupTests
 
         // No chart (a national side, or a club left automatic): the engine's own pick.
         home.DepthChart = null;
+        // Run 406: the courts are read before the game, since a man hurt during it would drop out of a court read after.
+        var homeCourt = TacticSetups.StartingFive(home, day, EngineConfig.Default).Select(p => p.Id).OrderBy(i => i).ToList();
+        var awayCourt = TacticSetups.StartingFive(away, day).Select(p => p.Id).OrderBy(i => i).ToList();
         var r = new GameSimulator().Simulate(home, away, league.Rules, 77, false, day);
-        Assert.Equal(TacticSetups.StartingFive(home, day, EngineConfig.Default).Select(p => p.Id).OrderBy(i => i), r.Home.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
-        Assert.Equal(TacticSetups.StartingFive(away, day).Select(p => p.Id).OrderBy(i => i), r.Away.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
+        Assert.Equal(homeCourt, r.Home.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
+        Assert.Equal(awayCourt, r.Away.Lines.Where(l => l.Started).Select(l => l.Player.Id).OrderBy(i => i));
+        foreach (var p in home.Roster.Concat(away.Roster).Where(p => p.Injury?.Occurred == day)) p.Injury = null;   // the game's own injuries don't carry into the chart check
 
         // A chart with one starter hurt: only he is replaced (the Spurs' court dropped a healthy Vassell as well).
         var chart = RotationViewModel.Suggest(home, day);
