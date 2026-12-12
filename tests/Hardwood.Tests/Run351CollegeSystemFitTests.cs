@@ -37,7 +37,7 @@ public class Run351CollegeSystemFitTests
         foreach (var s in NonBalanced)
         {
             double pro = rots.Average(r => Systems.Fit(s, r));            // the pros' scale: what the page showed before
-            double col = rots.Average(r => Systems.Fit(s, r, college: true));
+            double col = rots.Average(r => Systems.Fit(s, r, level: true));
             int perfect = rots.Count(r => Systems.Fit(s, r, true) >= 0.999), zero = rots.Count(r => Systems.Fit(s, r, true) <= 0.001);
             _out.WriteLine($"{s}: pros' scale {pro:0.00} → college {col:0.00} (0: {zero}, 1: {perfect} of {rots.Count})");
             Assert.True(pro < 0.1, $"{s} read about 0 on the pros' scale ({pro:0.00})");
@@ -57,7 +57,7 @@ public class Run351CollegeSystemFitTests
             double[] c0 = { 0, 16.26, 12.81, 15.79, 12.85, 15.39 }, s0 = { 1, 3.7, 2.5, 3.9, 3.1, 4.3 };
             foreach (var s in Enum.GetValues<OffensiveSystem>())
                 Assert.Equal(s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Systems.Raw(s, rot) - c0[(int)s]) / s0[(int)s], 0, 1), Systems.Fit(s, rot), 12);
-            Assert.Equal(CoachAi.RankSystems(rot), CoachAi.RankSystems(rot, null, college: false));
+            Assert.Equal(CoachAi.RankSystems(rot), CoachAi.RankSystems(rot, null, level: false));
         }
         var a = lg.Teams[0].Tactic; var b = lg.Teams[1].Tactic;
         var five = CoachAi.Rotation(lg.Teams[0], null).Take(5).ToList(); var five2 = CoachAi.Rotation(lg.Teams[1], null).Take(5).ToList();
@@ -71,7 +71,7 @@ public class Run351CollegeSystemFitTests
     public void College_benches_run_a_mix_of_systems_not_only_balanced()
     {
         var c = NewWorld(31);
-        var picks = c.Programs.Select(t => CoachAi.BestSystem(CoachAi.Rotation(t, null), null, college: true)).ToList();
+        var picks = c.Programs.Select(t => CoachAi.BestSystem(CoachAi.Rotation(t, null), null, level: true)).ToList();
         double Share(OffensiveSystem s) => picks.Count(x => x == s) / (double)picks.Count;
         _out.WriteLine(string.Join(" · ", Enum.GetValues<OffensiveSystem>().Select(s => $"{s} {Share(s):P0}")));
         var before = c.Programs.Select(t => CoachAi.BestSystem(CoachAi.Rotation(t, null))).ToList();
@@ -106,7 +106,7 @@ public class Run351CollegeSystemFitTests
         var c = NewWorld(31);
         var best = c.Programs.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).First();
         var rot = CoachAi.Rotation(best, null);
-        var reasons = Systems.Reasons(OffensiveSystem.PickAndRoll, rot, college: true);
+        var reasons = Systems.Reasons(OffensiveSystem.PickAndRoll, rot, level: true);
         Assert.NotEmpty(reasons);
         Assert.Contains(reasons, r => r.Effect > 0);   // the best program is better than an average college rotation at something
         var guide = string.Join(" ", TacticsGuide.HowItWorks(true, null).SelectMany(s => s.Lines));
@@ -127,7 +127,7 @@ public class Run351CollegeSystemFitTests
         them.Tactic.System = OffensiveSystem.Balanced; them.Tactic.Scheme = DefensiveScheme.Man;
         us.Tactic.Scheme = DefensiveScheme.Man;
         var rot = CoachAi.Rotation(us, null);
-        var best = CoachAi.RankSystems(rot, DefensiveScheme.Man, college: true).First(s => s != OffensiveSystem.Balanced);
+        var best = CoachAi.RankSystems(rot, DefensiveScheme.Man, level: true).First(s => s != OffensiveSystem.Balanced);
         int games = int.TryParse(Environment.GetEnvironmentVariable("HW_AB_GAMES"), out var n) ? n : 200;
         var sim = new GameSimulator();
         double Net(OffensiveSystem s)

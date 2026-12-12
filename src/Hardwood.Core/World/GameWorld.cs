@@ -589,9 +589,24 @@ public sealed class GameWorld
         return fixtures;
     }
 
+    /// <summary>H517 (run 410): every club outside the NBA and college measures its system and scheme fits against its own
+    /// league's rotations (<see cref="Team.FitLeague"/>, from the league's strength offset); the NBA's clubs against the
+    /// NBA's. Not saved, so it is set again before every day's games and on every load, after clubs change leagues.</summary>
+    public void SyncFitLevels()
+    {
+        foreach (var t in Nabl.Teams) t.FitLeague = null;
+        foreach (var c in Competitions)
+        {
+            if (c.Profile.Kind == CompetitionKind.Continental) continue;
+            double level = Model.FitLevel.LevelOf(c.Profile.StrengthOffset);
+            foreach (var t in c.Clubs) t.FitLeague = level;
+        }
+    }
+
     /// <summary>Play every game dated on or before <paramref name="date"/> in every competition, scheduling playoffs as they come.</summary>
     public void PlayThrough(DateOnly date, GameSimulator sim)
     {
+        SyncFitLevels();
         foreach (var comp in Playing) PlayCompetition(comp, date, sim);
         if (College != null)
         {

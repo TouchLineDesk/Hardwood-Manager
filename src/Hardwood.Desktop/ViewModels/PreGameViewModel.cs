@@ -483,8 +483,8 @@ public sealed partial class PreGameViewModel : PageViewModel
         PlanTitle = his ? "YOUR PLAN · ASSISTANT DECIDES" : "YOUR PLAN";
         Plan = new[]
         {
-            new PlanRow("Offence", Systems.Name(_system), rot.Count == 0 ? -1 : Systems.Fit(_system, rot, college) * 5, "Stars: how well your rotation suits it"),
-            new PlanRow("Defence", Systems.Name(_scheme), rot.Count == 0 ? -1 : Systems.Fit(_scheme, rot, college) * 5, "Stars: how well your rotation suits it"),
+            new PlanRow("Offence", Systems.Name(_system), rot.Count == 0 ? -1 : Systems.Fit(_system, rot, FitLevel.Of(us, college)) * 5, "Stars: how well your rotation suits it"),
+            new PlanRow("Defence", Systems.Name(_scheme), rot.Count == 0 ? -1 : Systems.Fit(_scheme, rot, FitLevel.Of(us, college)) * 5, "Stars: how well your rotation suits it"),
             new PlanRow("Pace", Paces.Word(t.Pace, s.PaceNormalOf(us)), -1, "Your pace setting, against your league's normal"),
             new PlanRow("Late game", !t.Auto && t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
         };

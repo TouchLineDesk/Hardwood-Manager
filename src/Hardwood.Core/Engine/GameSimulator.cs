@@ -619,7 +619,7 @@ public sealed class GameSimulator
         {
             var rot = us.Dressed.Where(p => !us.Line(p).FouledOut).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
             if (rot.Count == 0) return null;
-            return CoachAi.Counter(rot, theirs.System, theirs.Scheme, college);
+            return CoachAi.Counter(rot, theirs.System, theirs.Scheme, FitLevel.Of(us.Team, college));
         }
 
         /// <summary>The halftime read for one side, the same one Continue applies (D75 A, run 69). Draws no random numbers.</summary>
@@ -1087,7 +1087,7 @@ public sealed class GameSimulator
             static long Key(Player[] five) { long k = 0; foreach (var p in five) k += (long)p.Id * 2654435761L; return k; }
             int tac = (int)off.Tac.System * 16 + (int)def.Tac.Scheme;
             var key = (Key(off.OnCourt), Key(def.OnCourt), tac);
-            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne);
+            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague);
             return v;
         }
         private double _fitLogit;

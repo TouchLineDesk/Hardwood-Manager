@@ -101,15 +101,15 @@ public static class PlanRows
     public static ChoiceRow Play(PlanButton b, string name, string sub, int step, string tip, Action<int> set) =>
         new(name, new[] { (-2, "Less"), (0, "Normal"), (2, "More") }.Select(x => b(x.Item2, Math.Sign(step) == Math.Sign(x.Item1), () => set(x.Item1), tip)).ToList(), Sub: sub);
 
-    public static SystemOption Option(OffensiveSystem s, IReadOnlyCollection<Player> rot, bool college, double matchup) => new()
+    public static SystemOption Option(OffensiveSystem s, IReadOnlyCollection<Player> rot, FitLevel level, double matchup) => new()
     {
-        Name = Systems.Name(s), Description = Systems.Describe(s), Fit = Systems.Fit(s, rot, college), System = s, Matchup = matchup,
-        Reasons = Systems.Reasons(s, rot, college).Select(Mark).ToList(),
+        Name = Systems.Name(s), Description = Systems.Describe(s), Fit = Systems.Fit(s, rot, level), System = s, Matchup = matchup,
+        Reasons = Systems.Reasons(s, rot, level).Select(Mark).ToList(),
     };
-    public static SystemOption Option(DefensiveScheme d, IReadOnlyCollection<Player> rot, bool college, double matchup) => new()
+    public static SystemOption Option(DefensiveScheme d, IReadOnlyCollection<Player> rot, FitLevel level, double matchup) => new()
     {
-        Name = Systems.Name(d), Description = Systems.Describe(d), Fit = Systems.Fit(d, rot, college), Scheme = d, Matchup = matchup,
-        Reasons = Systems.Reasons(d, rot, college).Select(Mark).ToList(),
+        Name = Systems.Name(d), Description = Systems.Describe(d), Fit = Systems.Fit(d, rot, level), Scheme = d, Matchup = matchup,
+        Reasons = Systems.Reasons(d, rot, level).Select(Mark).ToList(),
     };
     private static string Mark(Systems.FitReason r) => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text;
 }

@@ -47,7 +47,7 @@ public class Run194ZonePressTests
     public void College_benches_mostly_play_man_some_zone_and_a_few_press()
     {
         var c = NewWorld(31);
-        var picks = c.Programs.Select(t => CoachAi.BestScheme(CoachAi.Rotation(t, null), null, college: true)).ToList();
+        var picks = c.Programs.Select(t => CoachAi.BestScheme(CoachAi.Rotation(t, null), null, level: true)).ToList();
         double Share(DefensiveScheme d) => picks.Count(x => x == d) / (double)picks.Count;
         int presses = c.Programs.Count(t => CoachAi.Presses(CoachAi.Rotation(t, null), true));
         _out.WriteLine(string.Join(" · ", Enum.GetValues<DefensiveScheme>().Select(d => $"{d} {Share(d):P0}")) + $" · press {presses}/{c.Programs.Count}");

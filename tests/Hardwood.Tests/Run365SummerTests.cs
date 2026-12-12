@@ -180,7 +180,10 @@ public class Run365SummerTests
         Assert.Equal(OffseasonPhase.FreeAgency, o.Phase);
         Assert.Equal(OffseasonViewModel.DraftTab, off.Tab);
         Assert.Equal("PICK IN", off.ClockKicker);
-        Assert.Contains(top.Name, off.Line);
+        // Run 410: a roster still short of the minimum leads the line (the hold outranks the draft news, by design); which
+        // seeds leave it short moves with the world's summer dice (H517 moved the world abroad).
+        if (s.MyRosterShort > 0 && s.SeasonStartHold() != null) Assert.StartsWith("Sign ", off.Line);
+        else Assert.Contains(top.Name, off.Line);
         Assert.All(off.BuyoutCards, r => Assert.Equal(r.Possible, r.CanPress));
         off.Tab = OffseasonViewModel.FreeAgentsTab; settle();
         if (off.FreeAgentCards.FirstOrDefault(r => r.CanOffer) is { } fa) { off.OpenOfferCommand.Execute(fa); settle(); Assert.Same(fa.Player, off.Talk.Player); }

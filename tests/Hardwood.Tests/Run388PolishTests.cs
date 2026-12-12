@@ -36,21 +36,29 @@ public class Run388PolishTests
         try
         {
             var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-            var s = GameSession.NewGame(2026, probe.Teams.First(t => t.Abbreviation == "SAS").Id, path);
-            int guard = 0;
-            while (s.Phase != SessionPhase.Offseason && guard++ < 3000) s.AdvanceDay();
-            var vm = new MainViewModel();
-            window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
-            window.Show();
-            vm.AttachSession(s);
+            // Run 410: the bar needs two advised let-gos; which club's summer has them moves with the engine, so the test
+            // asks the game (Sam's case was San Antonio's; H517 moved the world abroad and with it the summer's dice).
+            GameSession s = null!; MainViewModel vm = null!; OffseasonViewModel off = null!; List<ExpiringRow> advised = new();
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window!.UpdateLayout(); } }
-            vm.AfterTick(); vm.Navigate("Offseason"); Settle();
-            var off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
-            off.Tab = OffseasonViewModel.ContractsTab; Settle();
-            foreach (var r in off.Expiring) _out.WriteLine($"{r.Name} {r.CA}: {r.Staff}");
-            var advised = off.AdvisedLetGo.ToList();
-            // Sam's case on this seed: three bench players at about the minimum, "Your call" each.
-            Assert.True(advised.Count >= 2, $"only {advised.Count} advised on this seed");
+            foreach (var abbr in new[] { "SAS", "BOS", "PHX", "DEN", "MIA" })
+            {
+                window?.Close();
+                path = Path.Combine(Path.GetTempPath(), $"hw-run388-{abbr}-{Guid.NewGuid():N}.hwsave");   // a fresh file each try
+                s = GameSession.NewGame(2026, probe.Teams.First(t => t.Abbreviation == abbr).Id, path);
+                int guard = 0;
+                while (s.Phase != SessionPhase.Offseason && guard++ < 3000) s.AdvanceDay();
+                vm = new MainViewModel();
+                window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
+                window.Show();
+                vm.AttachSession(s);
+                vm.AfterTick(); vm.Navigate("Offseason"); Settle();
+                off = Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
+                off.Tab = OffseasonViewModel.ContractsTab; Settle();
+                foreach (var r in off.Expiring) _out.WriteLine($"{abbr} {r.Name} {r.CA}: {r.Staff}");
+                advised = off.AdvisedLetGo.ToList();
+                if (advised.Count >= 2) break;
+            }
+            Assert.True(advised.Count >= 2, $"only {advised.Count} advised on five clubs");
             Assert.True(off.HasLetAllGo);
             Assert.Contains(advised.Count.ToString(), off.LetAllGoText);
             foreach (var r in advised) Assert.Contains(r.Name, off.LetAllGoAsk);
