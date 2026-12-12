@@ -228,8 +228,9 @@ public sealed class EngineConfig
     /// <summary>D84 B (Danny's chat Dec 9, built run 409): how much of the D83 stretch the other half-court trips take.
     /// 1 keeps the game's possessions at the pace's (what the rebound trips save is spent in the half court; a trip after a
     /// make then took 16.7 s to its first shot, real SportVU 14.2 s); 0 leaves those trips at the pace's own mean trip, so
-    /// both kinds of trip match real timing and the game has about 8% more possessions (and points). The pros play at 0;
-    /// college keeps 1 (<see cref="CollegeHalfCourtStretch"/>), its conference paces are fitted to real possessions.</summary>
+    /// both kinds of trip match real timing and the game has about 8% more possessions (and points). The 48-minute game (NBA
+    /// rules) plays at 0; college and the 40-minute FIBA games keep 1 (<see cref="CollegeHalfCourtStretch"/>): their paces
+    /// are fitted to real possessions (college conferences, run 212's World Cups).</summary>
     public double HalfCourtStretch { get; set; } = 0.0;
     public double CollegeHalfCourtStretch { get; set; } = 1.0;
     public double EnergyDrainPerPossession { get; set; } = 0.0045;
@@ -305,7 +306,7 @@ public sealed class EngineConfig
     {
         if (rules.TalentScale == 1.0 && !rules.NeutralSite && rules.HomeScale == 1.0 && rules.ShotLogitShift == 0 && rules.FoulScale == 1.0
             && rules.OffRebShift == 0 && rules.TurnoverShift == 0 && rules.ThreeRateScale == 1.0 && rules.ThreeLogitShift == 0 && rules.CommonFoulScale == 1.0
-            && rules.TeamFormSd == 0) return this;
+            && rules.TeamFormSd == 0 && rules.GameMinutes >= 48) return this;
         var c = rules.TalentScale == 1.0 ? (EngineConfig)MemberwiseClone() : ForTalentScale(rules.TalentScale);
         c.TeamFormSd = rules.TeamFormSd; // K21 (run 163)
         if (rules.NeutralSite) c.HomeLogit = 0;
@@ -320,7 +321,9 @@ public sealed class EngineConfig
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
         if (college) { c.AggressionFouls = CollegeAggressionFouls; c.GlassBackEdge = CollegeGlassBackEdge; } // #1350 (run 405)
         if (college) { c.ReboundSharePower = CollegeReboundSharePower; c.UsageSharpness = CollegeUsageSharpness; } // H537 (run 406)
-        if (college) c.HalfCourtStretch = CollegeHalfCourtStretch; // D84 B (run 409): college keeps its pace
+        // D84 B (run 409): only the 48-minute game (the NBA's rules) drops the stretch; college and every 40-minute game
+        // (FIBA clubs at full detail, national teams tuned to real World Cups in run 212) keep their pace.
+        if (college || rules.GameMinutes < 48) c.HalfCourtStretch = CollegeHalfCourtStretch;
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {

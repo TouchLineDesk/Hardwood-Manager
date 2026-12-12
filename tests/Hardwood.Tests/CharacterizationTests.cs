@@ -242,7 +242,7 @@ public class CharacterizationTests
         // Run 380 (D83 A, the rebound trip): re-pinned (was 4D6199D25CDF2208); every game moves.
         // Run 387 (H432, the fourth-quarter catch-up only on leads of 6-10): re-pinned (was 81C411F6D637A395); every pro
         // game with a fourth-quarter lead moves. College games are unchanged.
-        Pin("career seed 2026, 30 days, no saves", "538375F721C62277", Session(s));   // run 409 (D84 B): the pros' pace rises (was E14333499B217CD0); run 408 (H542): the college bids and booked games follow the seed, so the college season moves (was 77F27DE32D9C14C8); run 406 (H537): every pro game moves (was B25C7741C3F16D3C); run 404 (H539): the LKL plays 36, so the world abroad moves (was F8740E3D49E151AD); run 403 (D82 B): the plan counts twice (was F700045420D7FECC); run 402 (H453): who shoots, every game moves (was DC8C00F14786CE1E); run 393 (I2): the season draw reads no random numbers for the invitationals; was 43F11E1E78FCA682
+        Pin("career seed 2026, 30 days, no saves", "BCEFBBD2DF7A2085", Session(s));   // run 409 (D84 B): the pros' pace rises (was E14333499B217CD0); run 408 (H542): the college bids and booked games follow the seed, so the college season moves (was 77F27DE32D9C14C8); run 406 (H537): every pro game moves (was B25C7741C3F16D3C); run 404 (H539): the LKL plays 36, so the world abroad moves (was F8740E3D49E151AD); run 403 (D82 B): the plan counts twice (was F700045420D7FECC); run 402 (H453): who shoots, every game moves (was DC8C00F14786CE1E); run 393 (I2): the season draw reads no random numbers for the invitationals; was 43F11E1E78FCA682
     }
 
     [Fact]

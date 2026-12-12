@@ -40,13 +40,16 @@ public sealed class Run389BoxLineTests
 
     private static EngineConfig Old() => new()
     {
-        TurnoverBase = 0.118, OffensiveReboundBase = 0.205,
+        TurnoverBase = 0.118, OffensiveReboundBase = 0.205, HalfCourtStretch = 1.0,
     };
+    /// <summary>D84 B (run 409): the bases were tuned at the pace D83 kept (the stretch on); a per-game count rises with the
+    /// 48-minute game's extra possessions, so this check reads the rates at that pace.</summary>
+    private static EngineConfig Tuned() => new() { HalfCourtStretch = 1.0 };
 
     [Fact]
     public void The_pros_turn_it_over_and_crash_the_glass_at_real_levels()
     {
-        var now = Measure(200, EngineConfig.Default, Rules.Nba);
+        var now = Measure(200, Tuned(), Rules.Nba);
         var old = Measure(200, Old(), Rules.Nba);
         _out.WriteLine($"old: TOV {old.Turnovers:0.0} OREB {old.OReb:0.0} DREB {old.DReb:0.0} STL {old.Steals:0.0} PTS {old.Points:0.0}");
         _out.WriteLine($"now: TOV {now.Turnovers:0.0} OREB {now.OReb:0.0} DREB {now.DReb:0.0} STL {now.Steals:0.0} PTS {now.Points:0.0}");
@@ -54,7 +57,7 @@ public sealed class Run389BoxLineTests
         Assert.True(now.OReb > old.OReb + 1.0, $"offensive rebounds {old.OReb:0.0} → {now.OReb:0.0}");
         Assert.InRange(now.Turnovers, 13.5, 16.0);
         Assert.InRange(now.OReb, 10.2, 12.5);
-        Assert.InRange(now.Points, 105, 120); // scoring stays in the NBA's band
+        Assert.InRange(now.Points, 105, 120); // scoring stays in the NBA's band at the tuned pace (D84 B adds about 8%)
     }
 
     [Fact]

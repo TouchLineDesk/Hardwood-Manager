@@ -125,9 +125,9 @@ public sealed class Run380ReboundPaceTests
     public void Other_rules_keep_their_pace(string which)
     {
         var rules = which == "fiba" ? Rules.Fiba : Rules.College;
-        // D84 B (run 409): FIBA games are pros' games and now play at the pros' setting; the check is the stretch's own.
+        // D84 B (run 409): only the 48-minute game drops the stretch; FIBA and college keep theirs, so both play as built.
         var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0, HalfCourtStretch = 1.0 });
-        var after = Measure(300, rules, which == "fiba" ? Kept() : null);
+        var after = Measure(300, rules);
         _out.WriteLine($"{which} before: {before}\n{which} after:  {after}");
         Assert.InRange(after.PossessionsPerGame / before.PossessionsPerGame, 0.985, 1.015);
     }

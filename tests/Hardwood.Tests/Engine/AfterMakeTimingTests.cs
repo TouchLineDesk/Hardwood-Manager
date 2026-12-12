@@ -9,7 +9,7 @@ namespace Hardwood.Tests.Engine;
 /// rebound reaches its first shot in about 9.5 s (SportVU 2015-16), and the other half-court trips were stretched to keep
 /// the pace's possessions, so a trip after a make took 16.7 s (real 14.2). The pros now leave those trips at the pace's own
 /// mean (<see cref="EngineConfig.HalfCourtStretch"/> 0): the game has more possessions and points, as Danny chose. College
-/// keeps the stretch (its conference paces are fitted to real possessions).</summary>
+/// and the 40-minute FIBA games keep the stretch (their paces are fitted to real possessions).</summary>
 public sealed class AfterMakeTimingTests
 {
     private readonly ITestOutputHelper _out;
@@ -33,11 +33,12 @@ public sealed class AfterMakeTimingTests
     }
 
     [Fact]
-    public void College_and_the_pros_take_their_own_setting()
+    public void Only_the_48_minute_game_drops_the_stretch()
     {
         var cfg = new EngineConfig();
         Assert.Equal(0.0, cfg.For(Rules.Nba).HalfCourtStretch);
-        Assert.Equal(0.0, cfg.For(Rules.Fiba).HalfCourtStretch);
+        Assert.Equal(1.0, cfg.For(Rules.Fiba).HalfCourtStretch);
+        Assert.Equal(1.0, cfg.For(Rules.FibaNational).HalfCourtStretch);
         Assert.Equal(1.0, cfg.For(Rules.College).HalfCourtStretch);
         Assert.Equal(1.0, cfg.For(Rules.CollegeMadness).HalfCourtStretch);
     }
