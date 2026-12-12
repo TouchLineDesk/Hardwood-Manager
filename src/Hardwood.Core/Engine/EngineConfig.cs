@@ -282,6 +282,17 @@ public sealed class EngineConfig
         return c;
     }
 
+    /// <summary>H537 review (run 406): the config the benches rank "their star" by (`GameSimulator.GoToWeight`): unscaled, as
+    /// the pages read it, but with the usage sharpness the engine will feed shots by, so in college the double team and the
+    /// stopper key on the man the engine actually feeds.</summary>
+    public EngineConfig ForBench(bool college)
+    {
+        if (!college || UsageSharpness == CollegeUsageSharpness) return this;
+        var c = (EngineConfig)MemberwiseClone();
+        c.UsageSharpness = CollegeUsageSharpness;
+        return c;
+    }
+
     /// <summary>The settings a game under these rules plays with: talent scaled, and no home edge on a neutral court.</summary>
     public EngineConfig For(Model.Rules rules)
     {

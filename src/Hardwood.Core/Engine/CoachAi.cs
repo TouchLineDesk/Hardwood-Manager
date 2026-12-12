@@ -90,6 +90,7 @@ public static class CoachAi
     {
         var rot = RotationTonight(opp, on, college);
         if (rot.Count == 0) return (null, false);
+        cfg ??= EngineConfig.Default.ForBench(college); // H537 review: college feeds shots at its own sharpness
         var tac = opp.Tactic;
         OffensiveSystem system = us != null && (tac.Auto || tac.AssistantPlans) ? PlanFor(opp, us, on, college).system : tac.System;
         // Highest weight first; a tie goes to the better player.

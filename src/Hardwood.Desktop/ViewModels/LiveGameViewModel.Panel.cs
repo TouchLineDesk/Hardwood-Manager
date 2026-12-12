@@ -171,7 +171,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
     private void UpdateStar()
     {
-        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic));
+        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, EngineConfig.Default.ForBench(_live.Result.Periods == 2)));
         if (star == null) return;
         var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
         _starLine = $"More shots for {Nm(star)}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";

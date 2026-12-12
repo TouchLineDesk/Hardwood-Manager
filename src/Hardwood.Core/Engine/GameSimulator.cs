@@ -94,7 +94,7 @@ public sealed class GameSimulator
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult
         {
@@ -127,7 +127,7 @@ public sealed class GameSimulator
     public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);

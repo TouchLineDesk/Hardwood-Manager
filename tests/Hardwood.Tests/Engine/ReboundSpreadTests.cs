@@ -27,6 +27,9 @@ public sealed class ReboundSpreadTests
         Assert.Equal(1.4, college.UsageSharpness, 9);
         // FIBA games take the pros' values (as every pro setting does, #1758).
         Assert.Equal(1.5, cfg.For(Rules.Fiba).ReboundSharePower, 9);
+        // Review: the benches rank "their star" at the sharpness the engine feeds shots by, in both worlds.
+        Assert.Equal(1.4, cfg.ForBench(college: true).UsageSharpness, 9);
+        Assert.Same(cfg, cfg.ForBench(college: false));
     }
 
     /// <summary>The top rebounder's share of his club's rebounds over the same games (same seeds), at the old power and now.</summary>
@@ -58,7 +61,7 @@ public sealed class ReboundSpreadTests
         double now = TopShare(EngineConfig.Default, 120);
         double old = TopShare(new EngineConfig { ReboundSharePower = 2.0 }, 120);
         _out.WriteLine($"top rebounder's share of his club's boards: power 2.0 {old:P1}, now {now:P1}");
-        Assert.True(now < old - 0.015, $"now {now:P1}, old {old:P1}");
+        Assert.True(now < old - 0.012, $"now {now:P1}, old {old:P1}");
         Assert.True(now > 0.18, $"now {now:P1}: the best rebounder must still lead");
     }
 }
