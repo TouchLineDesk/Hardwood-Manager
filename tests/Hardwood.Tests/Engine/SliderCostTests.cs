@@ -39,6 +39,11 @@ public sealed class SliderCostTests
         Assert.DoesNotContain("doesn't change", agg100);
         Assert.Contains("about 30% fewer fouls", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 0));
         Assert.Contains("Your usual fouls", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 50));
+        // College sets its own prices (its pressure forces almost twice the turnovers).
+        var college = cfg.For(Rules.College);
+        Assert.Equal(0.45, college.AggressionFouls, 9);
+        Assert.Equal(2.2, college.GlassBackEdge, 9);
+        Assert.Contains("about 45% more fouls", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, 100, college: true));
     }
 
     private sealed record Ends(double Low, double Mid, double High, double LowFouls, double HighFouls, double LowAllowed, double HighAllowed);

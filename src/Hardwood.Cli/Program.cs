@@ -443,9 +443,9 @@ public static class Program
             var cfg = EngineConfig.Default;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             if (ArgValue(args, "--runout") is { } ro) cfg.GlassRunOut = double.Parse(ro, inv);
-            if (ArgValue(args, "--foulk") is { } fk) cfg.AggressionFouls = double.Parse(fk, inv);
-            if (ArgValue(args, "--backedge") is { } bo) cfg.GlassBackEdge = double.Parse(bo, inv);
             bool college = args.Contains("--college");
+            if (ArgValue(args, "--foulk") is { } fk) { if (college) cfg.CollegeAggressionFouls = double.Parse(fk, inv); else cfg.AggressionFouls = double.Parse(fk, inv); }
+            if (ArgValue(args, "--backedge") is { } bo) { if (college) cfg.CollegeGlassBackEdge = double.Parse(bo, inv); else cfg.GlassBackEdge = double.Parse(bo, inv); }
             if (college && gameWorld.College == null) { Console.WriteLine("slidercost --college: this world has no college game"); return 1; }
             var rules = Rules.Nba;
             List<Team> teams;
@@ -488,7 +488,7 @@ public static class Program
                     }
                 }
                 double Se(List<double> a, List<double> b) { var d = a.Zip(b, (x, y) => x - y).ToList(); double m = d.Average(); return Math.Sqrt(d.Sum(y => (y - m) * (y - m)) / Math.Max(1, d.Count - 1) / d.Count); }
-                Console.WriteLine($"slidercost {(college ? "college" : "NBA")} seed {seed} {slider}: {net[50].Count} pairings x {per} games · run-out {cfg.GlassRunOut:0.###} · back edge {cfg.GlassBackEdge:0.#} · foul k {cfg.AggressionFouls:0.###}");
+                Console.WriteLine($"slidercost {(college ? "college" : "NBA")} seed {seed} {slider}: {net[50].Count} pairings x {per} games · run-out {cfg.GlassRunOut:0.###} · back edge {(college ? cfg.CollegeGlassBackEdge : cfg.GlassBackEdge):0.#} · foul k {(college ? cfg.CollegeAggressionFouls : cfg.AggressionFouls):0.###}");
                 foreach (var v in values)
                     Console.WriteLine($"  {v,3}: net {net[v].Average():+0.00;-0.00} (v 50 {net[v].Average() - net[50].Average():+0.00;-0.00}, se {Se(net[v], net[50]):0.00}) · allowed {allowed[v].Average():0.0} · fouls {fouls[v].Average():0.0} · forced {forced[v].Average():0.0}");
             }
