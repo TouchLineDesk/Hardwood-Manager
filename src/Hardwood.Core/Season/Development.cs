@@ -45,14 +45,16 @@ public sealed class DevelopmentConfig
 
     /// <summary>D92 A (run 413): elite potential grows like elite potential. The gap share is scaled by
     /// 1 + (potential − <see cref="TalentCentre"/>) / <see cref="TalentWidth"/>, kept within [<see cref="TalentFloor"/>,
-    /// <see cref="TalentCap"/>]: potential 188 × 1.4, 180 × 1.22, 168 × 0.89, 165 and under × 0.85 (so role players grow about as
-    /// they did before D92, and the MVP-level prospects reach their ceiling).</summary>
+    /// <see cref="TalentCap"/>]: potential 188 × 1.4, 180 × 1.22, 168 × 0.89, 165 and under × 0.85 (role players grow about as
+    /// they did before D92 at 22-24 and a little more at 25-28, where their gaps are small; MVP-level prospects reach their ceiling).</summary>
     public double TalentFactor(int potential) =>
         Math.Clamp(1 + (potential - TalentCentre) / TalentWidth, TalentFloor, TalentCap);
     public double TalentCentre { get; set; } = 172;
     public double TalentWidth { get; set; } = 36;
     public double TalentFloor { get; set; } = 0.85;
     public double TalentCap { get; set; } = 1.4;
+    /// <summary>D92 review: the most of the gap one summer can close before luck.</summary>
+    public double MaxGapClosed { get; set; } = 0.6;
 
     public double NoiseSd { get; set; } = 3.0;
     /// <summary>Minutes per game at which the playing-time modifier reaches its maximum.</summary>
@@ -130,6 +132,9 @@ public sealed class DevelopmentEngine
         double profMod = 0.85 + p.Hidden.Professionalism / 20.0 * 0.30;
         double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod
                         * People.Personalities.GrowthFactor(p, age); // W7b (run 253): a late bloomer grows later
+        // D92 review (run 413): no summer closes more than MaxGapClosed of the gap, so an elite late bloomer with the best staff
+        // (×1.4 talent × 1.6 late growth) doesn't jump straight to his ceiling at 24.
+        growth = Math.Min(growth, Math.Max(0, p.PotentialAbility - p.CurrentAbility) * cfg.MaxGapClosed);
         double fitness = (p.Attributes[Attr.NaturalFitness] + p.Attributes[Attr.Durability]) / 2.0;
         double decline = cfg.Decline(age) * (1.35 - fitness / 20.0 * 0.70) * (2.0 - profMod);
         return (growth, decline);

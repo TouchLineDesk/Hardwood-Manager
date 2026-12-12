@@ -52,4 +52,14 @@ public class ProGrowthTests
         Assert.Equal(1.4, cfg.TalentFactor(200));
         Assert.True(cfg.TalentFactor(180) > 1.15 && cfg.TalentFactor(180) < 1.3);
     }
+
+    [Fact]
+    public void No_summer_closes_more_than_the_cap()
+    {
+        var league = new WorldGenerator(new Rng(413)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
+        var p = league.Teams.SelectMany(t => t.Roster).First();
+        p.Hidden.Professionalism = 20; p.CurrentAbility = 130; p.PotentialAbility = 195;
+        var (g, _) = DevelopmentEngine.Expected(p, 24, 40, 25);
+        Assert.True(g <= 65 * new DevelopmentConfig().MaxGapClosed + 1e-9, $"{g:0.0}");
+    }
 }
