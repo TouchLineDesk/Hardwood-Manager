@@ -169,9 +169,14 @@ public sealed partial class LiveGameViewModel
     }
     private string _starLine = "More shots for your best scorers";
     /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
+    private EngineConfig? _benchConfig;
+    /// <summary>H537 review (run 406): the config "their star" is ranked by in this game's world, made once (it was built per player per read).</summary>
+    private EngineConfig BenchConfig => _benchConfig ??= EngineConfig.Default.ForBench(_live.Result.Periods == 2);
+
     private void UpdateStar()
     {
-        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, EngineConfig.Default.ForBench(_live.Result.Periods == 2)));
+        var bench = BenchConfig;
+        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, bench));
         if (star == null) return;
         var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
         _starLine = $"More shots for {Nm(star)}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
