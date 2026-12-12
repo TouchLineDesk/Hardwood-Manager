@@ -508,7 +508,7 @@ public static class PossessionChoreographer
     public static readonly Spot ScorersTable = new(47, 50.5);
 
     // Dead-ball and flight times on screen (seconds at 1×). The game clock is stopped for the dead balls; D91 C (run 412):
-    // where the engine charges a shot's flight and its rebound to the clock (Engine.LiveBall, the 48-minute game), the clock
+    // where the engine charges a shot's flight and its rebound to the clock (Engine.LiveBall; every game from run 415), the clock
     // runs through them here too.
     /// <summary>M3: how long each bench-change line stays up on the commentary bar before the next line.</summary>
     public const double NoteTime = 2.0;

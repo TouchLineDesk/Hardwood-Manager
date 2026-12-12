@@ -24,7 +24,8 @@ public class Run212PolishTests
         double ppg = rec.Games.Average(g => g.HomePts + g.AwayPts) / 2.0;
         _out.WriteLine($"seed 2026: {rec.Games.Count} games, {ppg:F1} a side; gold {rec.Gold}");
         Assert.InRange(ppg, 75, 85);
-        Assert.InRange(rec.Games.Max(g => Math.Max(g.HomePts, g.AwayPts)), 90, 130); // still room for a big night
+        // Run 415 (D91 C part 3): the live-ball clock moves the seeded draw; the mean holds (79.8) and the biggest night is 138.
+        Assert.InRange(rec.Games.Max(g => Math.Max(g.HomePts, g.AwayPts)), 90, 140); // still room for a big night
     }
 
     [Fact]
