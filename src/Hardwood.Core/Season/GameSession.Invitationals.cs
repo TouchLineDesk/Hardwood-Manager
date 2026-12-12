@@ -82,16 +82,14 @@ public sealed partial class GameSession
         // I3: the hosted event's books and standing, the day its last game is played.
         if (c.SettleHosted(s.Year) is { } settled && c.OwnEvent(s.Year) is { } own)
         {
-            var (moved, m) = settled;
+            var (moved, m, fieldPart, crowdPart) = settled;
             var last = s.Games.Where(g => g.Event == own.Name).Max(g => g.Date);
             Post($"{own.Name}: the books",
                 $"Gate {CollegeWorld.Money(m.Gate)} ({m.Crowd:N0} a night of {m.Seats:N0}), TV {CollegeWorld.Money(m.Tv)}"
                 + (m.BuyIns > 0 ? $", buy-ins {CollegeWorld.Money(m.BuyIns)}" : "")
                 + $"; fees {CollegeWorld.Money(m.Fees)} and the venue {CollegeWorld.Money(m.Venue)}. "
                 + $"{(m.Net >= 0 ? $"{CollegeWorld.Money(m.Net)} into the program fund." : $"{CollegeWorld.Money(-m.Net)} out of the program fund.")} "
-                + (moved > 0 ? $"A strong field and a good crowd: the event's standing rose {moved:0.#}, and your program's prestige with it."
-                   : moved < 0 ? $"A thin field or empty seats: the event's standing fell {-moved:0.#}, and your program's prestige with it."
-                   : "The event's standing held."), "Board", last);
+                + CollegeWorld.StandingWhy(moved, fieldPart, crowdPart), "Board", last);
         }
         foreach (var e in CollegeWorld.Catalog)
         {

@@ -23,6 +23,10 @@ public sealed class GameRow
     public string ResultText => Outcome.Length > 0 ? $"{Outcome} {Score}" : Score;
     public string Record { get; init; } = "";
     public string TopPerformer { get; init; } = "";
+    /// <summary>H531 (run 404): the tile's short form ("Antetokounmpo 32p 12r 8a"): the tile is 204 px wide, so the table's
+    /// "32 pts, 12 reb, 8 ast" was cut with "…" on every card. The full line is the tile foot's tooltip and the table's column.</summary>
+    public string TopShort { get; init; } = "";
+    public string? TopTip => Played && TopPerformer.Length > 0 ? TopPerformer : null;
     /// <summary>#529: your record against this opponent since the career began, as of today.</summary>
     public string HeadToHead { get; init; } = "";
     public bool Played => Game.Played;
@@ -51,7 +55,7 @@ public sealed class GameRow
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>
-    public string TileFoot => Played ? (TopPerformer.Length > 0 ? TopPerformer : "Score only")
+    public string TileFoot => Played ? (TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
         : HeadToHead is "–" or "" ? "No meetings yet" : $"Head-to-head {HeadToHead} going in";
 }
 
@@ -99,6 +103,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
     };
     public const string NotCoachedTip = "Played before you took the job: the score is kept, but box scores only for the games you coached.";
     public const string NotCoachedText = "Before you took over (score only)";
+    /// <summary>H531 (run 404): a result tile's top scorer in the tile's width: "Antetokounmpo 32p 12r 8a".</summary>
+    public static string ShortLine(string lastName, int points, int rebounds, int assists) => $"{lastName} {points}p {rebounds}r {assists}a";
     public const string OutOfWorkTip = "Played while you were out of work: the score is kept, but box scores only for the games you coached.";
     public const string OutOfWorkText = "Not coached by you (score only)";
     /// <summary>Open box score is greyed out until a played game is picked (D71 A, bug #5).</summary>
@@ -235,7 +241,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         foreach (var g in _all.Where(g => Matches(g, Filter)))
         {
             var r = g.Result;
-            string score = "", outcome = "", top = "";
+            string score = "", outcome = "", top = "", topShort = "";
             if (g.Played)
             {
                 if (g.Won) w++; else l++;
@@ -245,6 +251,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
                 var best = ours?.Lines.OrderByDescending(x => x.Points).FirstOrDefault();
                 top = best != null ? $"{best.Player.LastName} {best.Points} pts, {best.Rebounds} reb, {best.Assists} ast"
                     : g.NotCoached ? (s.Employed ? NotCoachedText : OutOfWorkText) : "";
+                topShort = best != null ? ShortLine(best.Player.LastName, best.Points, best.Rebounds, best.Assists) : "";
             }
             // Run 223: a cup group game is tagged "CUP" (the tag), not named after the opponent (the layout gate).
             string comp = g.Competition == s.HumanLeagueName ? (g.Stage == "Regular season" || g.Stage == NbaCup.Name ? "" : g.Stage) : (g.Stage == "Regular season" ? g.Competition : $"{g.Competition}: {g.Stage}");
@@ -258,7 +265,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             Games.Add(new GameRow
             {
                 Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
-                Competition = comp, Score = score, Outcome = outcome, Record = g.Played ? $"{w}-{l}" : "", TopPerformer = top,
+                Competition = comp, Score = score, Outcome = outcome, Record = g.Played ? $"{w}-{l}" : "", TopPerformer = top, TopShort = topShort,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
             });
         }

@@ -375,7 +375,7 @@ public sealed partial class CollegeWorld
     /// crowd (the share of seats sold against 70%), and the program's prestige by a fifth of that (a strong event builds the
     /// program; an empty one costs it). Returns the change and the money, once a season (null: not finished or already done).
     /// </summary>
-    public (double Moved, HostProjection Money)? SettleHosted(int season)
+    public (double Moved, HostProjection Money, double FieldPart, double CrowdPart)? SettleHosted(int season)
     {
         if (OwnEvent(season) is not { } e || HostedFor(season) is not { } h || ManagedProgramId is not { } me) return null;
         if (Hosted(me) is not { } live || live.Settled.Contains(season) || Season.Year != season) return null;
@@ -389,11 +389,28 @@ public sealed partial class CollegeWorld
                      + OwnField(e, season, FieldsSetOn(season), true).Count(r => r.Why.StartsWith("Your AD filled") && field.Contains(r.ProgramId));
         var money = Project(me, h, season, payers);
         double sold = money.Seats == 0 ? 0 : money.Crowd / (double)money.Seats;
-        double moved = Math.Round(Math.Clamp((strength - 55) / 6.0 + (sold - 0.7) * 12, -5, 5), 1);
+        double fieldPart = (strength - 55) / 6.0, crowdPart = (sold - 0.7) * 12;
+        double moved = Math.Round(Math.Clamp(fieldPart + crowdPart, -5, 5), 1);
         live.Standing = Math.Clamp(live.Standing + moved, 20, 95);
         Prestige[me] = Math.Clamp(Prestige.GetValueOrDefault(me, 50) + moved / 5, 1, 100);
         Program(me)!.Money.Program.Fund += money.Net;
-        return (moved, money);
+        return (moved, money, fieldPart, crowdPart);
+    }
+
+    /// <summary>
+    /// H541 (run 404): why the hosted event's standing moved, naming only the causes that pushed it the way it went: the field
+    /// (its prestige against 55) and the crowd (the share of seats sold against 70%). George Mason's +0.5 at 4,900 of 12,000
+    /// read "a strong field and a good crowd"; it was the field alone, with the crowd pulling the other way.
+    /// </summary>
+    public static string StandingWhy(double moved, double fieldPart, double crowdPart)
+    {
+        if (moved == 0) return "The event's standing held.";
+        bool up = moved > 0;
+        bool field = up ? fieldPart > 0 : fieldPart < 0, crowd = up ? crowdPart > 0 : crowdPart < 0;
+        string cause = up
+            ? field && crowd ? "A strong field and a good crowd" : crowd ? "A good crowd" + (fieldPart < 0 ? ", despite a thin field" : "") : "A strong field" + (crowdPart < 0 ? ", despite empty seats" : "")
+            : field && crowd ? "A thin field and empty seats" : crowd ? "Empty seats" + (fieldPart > 0 ? ", despite a strong field" : "") : "A thin field" + (crowdPart > 0 ? ", despite a good crowd" : "");
+        return $"{cause}: the event's standing {(up ? "rose" : "fell")} {Math.Abs(moved):0.#}, and your program's prestige with it.";
     }
 
     /// <summary>

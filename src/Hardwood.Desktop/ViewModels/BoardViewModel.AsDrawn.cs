@@ -69,6 +69,15 @@ public sealed partial class BoardViewModel
 
     private static string Signed(double v) => Math.Round(v) switch { > 0 and var p => $"+{p:0}", 0 => "0", var n => $"−{-n:0}" };
 
+    /// <summary>H547 (run 404): the confidence tile's band (2 good, 1 warning, 0 bad): today's level, or where the weekly drift
+    /// is heading when that is lower. A 67 "Stable" heading to 0 (a mid-season hire at 7-46) reads as trouble, not green.</summary>
+    public static int ConfidenceBand(double now, double? heading)
+    {
+        static int Band(double c) => c >= 50 ? 2 : c >= 35 ? 1 : 0;
+        int b = Band(now);
+        return heading is { } h && h < now ? Math.Min(b, Band(h)) : b;
+    }
+
     private void FillAsDrawn(BoardOutlook? outlook, bool reviewed, bool hiredAfter, bool over)
     {
         var s = Session; var job = s.Job; var t = s.HumanTeam; var o = t.Owner; var m = t.Money; var e = job.Current; var ctx = s.ContextOf(t); var rec = s.MyBoardRecord;
@@ -95,7 +104,9 @@ public sealed partial class BoardViewModel
         string move = reviewed ? $"Season review: {Signed(job.Confidence - lastWeek)}"
             : weeks.Count == 0 ? "No weekly review yet" : back == 0 ? "One weekly review so far" : Math.Abs(moved) < 0.5 ? $"Steady for {back} week{(back == 1 ? "" : "s")}" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} in {back} week{(back == 1 ? "" : "s")}";
         if (outlook != null) move += $" · heading to {outlook.Level:0}";
-        var tone = Tone(job.Confidence);
+        // H547 (run 404): a confidence still "Stable" but heading for the sack zone isn't drawn green: the tile takes the
+        // tone of where the weekly drift is taking it when that is worse.
+        var tone = ConfidenceBand(job.Confidence, outlook?.Level) switch { 2 => good, 1 => warn, _ => bad };
 
         // The goal.
         double pace = games == 0 ? 0 : done && !judged.Own ? rec.Wins : (double)judged.Wins / games * full;

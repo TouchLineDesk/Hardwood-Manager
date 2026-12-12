@@ -102,7 +102,7 @@
                     </Viewbox>
                     <TextBlock Grid.Column="1" Text="{Binding Record}" Classes="muted" VerticalAlignment="Bottom" Margin="6,0,0,3"/>
                   </Grid>
-                  <TextBlock Text="{Binding TileFoot}" Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasEvent}"/>
+                  <TextBlock Text="{Binding TileFoot}" Classes="muted" FontSize="11.5" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasEvent}" ToolTip.Tip="{Binding TopTip}"/>
                   <TextBlock Text="{Binding Competition}" Foreground="{DynamicResource HwAccentBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasEvent}"/>
                 </StackPanel>
               </Grid>

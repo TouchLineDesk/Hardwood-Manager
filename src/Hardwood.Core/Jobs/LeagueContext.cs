@@ -29,6 +29,11 @@ public sealed record LeagueContext(string Name, IReadOnlyList<Team> Teams, int S
         var p = comp.Profile;
         int n = comp.Clubs.Count;
         int games = (n - 1) * p.RoundRobins;
+        // Review (run 404): a season saved before its league's length changed (the LKL's 27 → 36, H539) is judged on the games
+        // it actually holds: count them from its own fixtures (each club plays 2 × regular fixtures / clubs).
+        if (comp.Season is { Grouped: false } season && n > 1
+            && season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var reg and > 0)
+            games = (int)Math.Round(2.0 * reg / n);
         int playoff = p.Playoffs.Length > 0 ? p.Playoffs[0].Teams : 1;
         return new(p.Name, comp.Clubs, games, playoff, false, null, p.JobPrestige, UsaPyramid.Level(comp.Key));
     }

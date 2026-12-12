@@ -56,6 +56,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// text the button shows the mood word alone.</summary>
     [ObservableProperty] private string _jobTip = "Board confidence: open the Board page";
     [ObservableProperty] private string _continueShort = "Continue";
+    /// <summary>H396 (run 404): the board's mood in one word for the top bar at big text ("Under pressure" → "Pressure").</summary>
+    public static string ShortMood(string mood) => mood == "Under pressure" ? "Pressure" : mood;
     partial void OnContinueTextChanged(string value) => ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
     /// <summary>When the career was last saved (D74 B, #635): the game saves every 7 days, at phase changes and on quit.</summary>
     [ObservableProperty] private string _savedText = "";
@@ -663,7 +665,9 @@ public sealed partial class MainViewModel : ViewModelBase
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";
         var (jobLabel, jobColour) = s.Employed ? Hardwood.Core.Jobs.Board.Mood(s.Job.Confidence, BoardViewModel.WinningForMood(s)) : ("Looking for work", "#8B96A5");
         JobText = s.Employed ? $"{(s.InCollege ? "AD" : "Board")}: {jobLabel}" : jobLabel;
-        JobShort = jobLabel;
+        // H396 (run 404): at big text "Under pressure" with "Answer 1 first" pushed the bar's right half to 584 of 957 (Wake
+        // Forest at 1280/130%) and dropped the date and buttons to a second row: the short form is one word; the tooltip keeps it whole.
+        JobShort = ShortMood(jobLabel);
         JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD confidence: {jobLabel}. Open the Program page" : $"Board confidence: {jobLabel}. Open the Board page";
         JobBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(jobColour));
         var rec = s.MyRecord;
