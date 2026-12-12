@@ -1093,6 +1093,9 @@ public sealed class GameWorld
 
     /// <summary>The club abroad you coach (set by the session): its contracts are yours to decide, not the computer's.</summary>
     public int? ManagedClubId { get; set; }
+    /// <summary>H338 (run 407, set by the session): players the club you coach released and may not sign back yet. Your
+    /// sporting director and the summer's fill skip them. Not saved: the session keeps the list.</summary>
+    public Func<Player, bool>? BarredFromManaged { get; set; }
     /// <summary>K46 (run 230): you handed the end-of-summer signings to your sporting director (the session's
     /// <c>Delegation.Signings</c>, set before each summer's end; not saved). Off: the world signs nobody for your club in its
     /// summer refill; only the reported one-year fill to the league minimum (H88) remains, for a caller that skips the
@@ -1444,6 +1447,7 @@ public sealed class GameWorld
                     .Where(p => p.Age(date) >= comp.Profile.MinAge)
                     .Where(p => locals.Contains(p.Nationality) || (importRoom && need.Import))
                     .Where(p => !PricedOut(p, comp, date)) // H61 (run 110): a star won't sign for the league's scale
+                    .Where(p => team.Id != ManagedClubId || BarredFromManaged?.Invoke(p) != true)   // H338 (run 407)
                     .OrderBy(p => Math.Abs(p.CurrentAbility - need.Ca) + _rng.NextDouble() * 6)
                     .FirstOrDefault();
                 // K13 (run 133, critic review #18): before a club makes up a new player, it looks at this summer's college
@@ -1533,7 +1537,7 @@ public sealed class GameWorld
                 int target = ExpectedCa(myComp.Profile, team, team.Roster.Count);
                 var pick = freeAgents.Where(p => p.Age(date) <= 33 && p.Age(date) >= myComp.Profile.MinAge && Math.Abs(p.CurrentAbility - target) <= 10
                         && LocalsOf(myComp.Profile, club).Contains(p.Nationality) && (p.DraftRightsTeamId == null || p.DraftRightsTeamId == mine)
-                        && !PricedOut(p, myComp, date))
+                        && !PricedOut(p, myComp, date) && BarredFromManaged?.Invoke(p) != true)   // H338 (run 407)
                     .OrderBy(p => Math.Abs(p.CurrentAbility - target)).ThenBy(p => p.Id).FirstOrDefault();
                 Player signing;
                 if (pick != null)

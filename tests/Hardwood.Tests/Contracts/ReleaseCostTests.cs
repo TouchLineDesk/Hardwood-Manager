@@ -48,6 +48,12 @@ public class ReleaseCostTests
             var reply = s.Offer(p, 30_000_000, 1);
             Assert.False(reply.Accepted);
             Assert.DoesNotContain(p, s.HumanTeam.Roster);
+            // Nor bought back for a fee within the year (review), nor signed for you by the summer's fill or your director.
+            s.AgreedFees[p.Id] = 1_000_000;
+            Assert.StartsWith($"You released {p.Name}", s.CannotTalk(p));
+            s.AgreedFees.Remove(p.Id);
+            Assert.NotNull(s.World.BarredFromManaged);
+            Assert.True(s.World.BarredFromManaged!(p));
 
             // The bar and the bank survive a reload.
             s.SaveNow();

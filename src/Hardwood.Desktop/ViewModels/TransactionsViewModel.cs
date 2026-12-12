@@ -194,7 +194,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             {
                 Player = p, Sub = $"{p.PrimaryPosition} · {p.Age(s.Today)}", CA = p.CurrentAbility.ToString(), PA = p.PotentialAbility.ToString(),
                 Pay = p.Contract is { } c ? $"{Budgets.Money(c.Salary)} × {Math.Max(1, c.Years)}" : "No deal", Locked = why,
-                Note = why ?? (s.MyExpiring.Contains(p) ? "His deal is up: he leaves as a free agent now." : s.ReleaseCostOf(p) is { Charge: > 0 } cost ? $"Frees a roster spot · costs {Budgets.Money(cost.Charge)}, saves {Budgets.Money(cost.Saved)}." : "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
+                Note = why ?? (s.MyExpiring.Contains(p) ? "His deal is up: he leaves as a free agent now." : s.ReleaseCostOf(p) is { Charge: > 0 } cost ? (cost.Saved > 0 ? $"Frees a roster spot · costs {Budgets.Money(cost.Charge)}, saves {Budgets.Money(cost.Saved)}." : $"Frees a roster spot · costs {Budgets.Money(cost.Charge)} (this season's wages)." ): "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
                 Press = new RelayCommand(() => Waive(Ours.FirstOrDefault(r => r.Player == p))),
             });
         }

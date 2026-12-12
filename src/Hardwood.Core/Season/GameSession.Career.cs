@@ -329,8 +329,9 @@ public sealed partial class GameSession
     private void SyncManagedIds()
     {
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
+        World.BarredFromManaged = BarredFromYou;   // H338 (run 407)
         if (World.College is { } cw) cw.ManagedProgramId = Employed && InCollege ? HumanTeam.Id : null;
-        if (Offseason != null) Offseason.HumanTeamId = ControlledTeamId;
+        if (Offseason != null) { Offseason.HumanTeamId = ControlledTeamId; Offseason.BarredFromHuman = BarredFromYou; }
         RefreshProPitch(); // CP3: a new program has its own pro record (none if you left college)
     }
 

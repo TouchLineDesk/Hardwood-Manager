@@ -67,6 +67,7 @@ public sealed partial class GameSession
     {
         var cost = ReleaseCostOf(p);
         if (cost.Charge <= 0) return "";
+        if (cost.Left <= 0) return $"It costs {Budgets.Money(cost.Charge)} from the club's bank: his wages for this season, which the club owes anyway.";
         string earned = cost.Earned > 0 ? $"the {Budgets.Money(cost.Earned)} he has earned this season and " : "";
         return $"It costs {Budgets.Money(cost.Charge)} from the club's bank: {earned}half of the {Budgets.Money(cost.Left)} left on his deal.";
     }
@@ -79,6 +80,9 @@ public sealed partial class GameSession
         if (bar == null || Today >= bar.Until) return null;
         return $"You released {p.Name}: he can't sign for {HumanTeam.Name} again until {bar.Until:MMM d, yyyy}.";
     }
+
+    /// <summary>H338 (review): the bar as a rule the summer's signings read (the sporting director, the minimum fill).</summary>
+    private bool BarredFromYou(Player p) => WaiverBar(p) != null;
 
     /// <summary>Releases end on their own day; old entries are dropped.</summary>
     private void PruneWaivers() => WaivedPlayers.RemoveAll(w => Today >= w.Until);

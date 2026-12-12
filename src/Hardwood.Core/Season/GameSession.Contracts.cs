@@ -356,10 +356,10 @@ public sealed partial class GameSession
         bool renewal = MyExpiring.Contains(p);
         if (renewal) return Offseason.WontReSign(p) ? $"{p.Name} is too unhappy here to sign a new deal." : null;
         if (p.TeamId == HumanTeam.Id) return "His contract isn't up yet.";
+        if (WaiverBar(p) is { } barred) return barred;   // H338 (run 407): no waive-and-re-sign, nor a buy-back within the year
         if (AgreedFees.ContainsKey(p.Id))
             return !WindowOpen ? WindowText : !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
-        if (WaiverBar(p) is { } barred) return barred;   // H338 (run 407): no waive-and-re-sign
         // Run 274 (H304): the reasons a free place wouldn't help come before "release someone first", so the panel doesn't ask
         // for a release (which can't be undone) to talk to a player who won't sign anyway (Houston's Ajay Mitchell, waiting
         // for the NBA).
