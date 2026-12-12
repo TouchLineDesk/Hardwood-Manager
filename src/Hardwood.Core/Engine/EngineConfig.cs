@@ -233,6 +233,14 @@ public sealed class EngineConfig
     /// are fitted to real possessions (college conferences, run 212's World Cups).</summary>
     public double HalfCourtStretch { get; set; } = 0.0;
     public double CollegeHalfCourtStretch { get; set; } = 1.0;
+    /// <summary>D91 C (Danny's notebook `danny-d91-c-dec12`, run 412): the game clock runs while a shot is in the air and
+    /// while the rebound is fought for, as it does in a real game (time to the first shot, which the trip draws, stops at the
+    /// release). 1 charges <see cref="LiveBall"/>'s flight and rebound to the clock; 0 left them off (the clock stood still
+    /// through them, and the 48-minute game played about 108 possessions a side, real ~99). The 48-minute game (NBA rules)
+    /// plays at 1; college and the 40-minute FIBA games keep 0 (<see cref="CollegeLiveBallClock"/>) until their paces are
+    /// refitted with it. Free throws, timeouts and whistles stop a real clock, so they are never charged. No random draw.</summary>
+    public double LiveBallClock { get; set; } = 1.0;
+    public double CollegeLiveBallClock { get; set; } = 0.0;
     public double EnergyDrainPerPossession { get; set; } = 0.0045;
     public double EnergyRecoverPerPossession { get; set; } = 0.0055;
     public double SubOutEnergy { get; set; } = 0.70;
@@ -324,6 +332,7 @@ public sealed class EngineConfig
         // D84 B (run 409): only the 48-minute game (the NBA's rules) drops the stretch; college and every 40-minute game
         // (FIBA clubs at full detail, national teams tuned to real World Cups in run 212) keep their pace.
         if (college || rules.GameMinutes < 48) c.HalfCourtStretch = CollegeHalfCourtStretch;
+        if (college || rules.GameMinutes < 48) c.LiveBallClock = CollegeLiveBallClock;   // D91 C (run 412)
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {

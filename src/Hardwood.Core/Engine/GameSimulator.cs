@@ -1326,13 +1326,16 @@ public sealed class GameSimulator
 
             var assist = RecordFieldGoal(off, shooter, zone, made, transition);
             Play(PlayKind.Shot, off, shooter, made ? assist : blocker, zone, made, defender);
+            // D91 C (run 412): the clock runs while the ball is in the air (the shot is logged at its release).
+            LiveBallBurn(LiveBall.Flight(zone, blocker != null));
             if (made)
             {
                 _pbp?.MadeBasket(_period, _clock, off.Team.Abbreviation, Score(off), Score(def), line, shooter, assist, zone, andOne: false);
                 return false;
             }
 
-            // Rebound
+            // Rebound (D91 C: and while it is fought for)
+            LiveBallBurn(LiveBall.Rebound);
             return Rebound(off, def, zone, ref chanceIndex);
         }
 
@@ -1387,10 +1390,11 @@ public sealed class GameSimulator
                 var r = off.OnCourt[_rng.WeightedIndex(w)];
                 off.Line(r).OReb++;
                 chanceIndex++;
-                // A putback chance is quick.
-                BurnClock(Math.Clamp(_rng.NextGaussian(6, 3), 1, 14));
+                // D91 C (run 412): the board is logged when it is taken (the 2D court runs the clock from the release to
+                // it), then the second chance takes its time. A putback chance is quick.
                 Log($"Offensive rebound {r.LastName}");
                 Play(PlayKind.OffensiveRebound, off, r);
+                BurnClock(Math.Clamp(_rng.NextGaussian(6, 3), 1, 14));
                 return _clock > 0;
             }
             else
@@ -1432,7 +1436,8 @@ public sealed class GameSimulator
                 {
                     Play(PlayKind.FreeThrow, off, shooter);
                     if (i < count - 1) continue;
-                    // Missed last free throw: live rebound.
+                    // Missed last free throw: live rebound (D91 C: the clock starts as it comes off the rim).
+                    LiveBallBurn(LiveBall.Rebound);
                     int dummy = 0;
                     if (Rebound(off, def, ShotZone.Rim, ref dummy))
                     {
@@ -1462,6 +1467,13 @@ public sealed class GameSimulator
         }
 
         // --------------------------------------------------------------------------------------
+        /// <summary>D91 C (run 412): live-ball seconds (a flight, a rebound) on the clock, scaled by
+        /// <see cref="EngineConfig.LiveBallClock"/> (0 in college and 40-minute games for now). No random draw.</summary>
+        private void LiveBallBurn(double seconds)
+        {
+            if (_cfg.LiveBallClock > 0) BurnClock(seconds * _cfg.LiveBallClock);
+        }
+
         /// <summary>Consume extra game clock inside a possession, crediting minutes and fatigue to both sides.</summary>
         private void BurnClock(double seconds)
         {

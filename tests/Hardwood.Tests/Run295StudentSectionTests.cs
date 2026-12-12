@@ -55,7 +55,7 @@ public static class StudentSectionProbe
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double duration = Math.Max(0, r.Elapsed - elapsed);
-            double end = events.Count > 0 ? events[^1].Clock : live.Clock;
+            double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
             var notes = r.MediaTimeouts.Skip(mBefore).Select(LiveGameViewModel.MediaLine)
                 .Concat(r.Timeouts.Skip(tBefore).Select(t => LiveGameViewModel.TimeoutLine(t.Home ? "Home" : "Away", t))).ToList();
             var input = new PossessionInput(index++, r.Seed, events, end + duration, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(), spots,
@@ -154,7 +154,7 @@ public sealed class Run295StudentSectionTests
                 int hs = live.HomeScore, aws = live.AwayScore;
                 live.Step();
                 var events = r.Plays.Skip(before).ToList();
-                double end = events.Count > 0 ? events[^1].Clock : live.Clock;
+                double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
                 var input = new PossessionInput(index++, r.Seed, events, end + Math.Max(0, r.Elapsed - elapsed), end, live.HomeOnCourt.ToList(),
                     live.AwayOnCourt.ToList(), null, hs, aws, true, "Home", "Away", h.Tactic.Scheme, a.Tactic.Scheme, PossessionStart.DeadBall, r.Periods, false);
                 var c = PossessionChoreographer.Build(input);

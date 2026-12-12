@@ -215,7 +215,7 @@ public class Run150ShoutTests
             int before = live.Result.Plays.Count; double elapsed = live.Result.Elapsed;
             live.Step();
             var ev = live.Result.Plays.Skip(before).ToList();
-            double end = ev.Count > 0 ? ev[^1].Clock : live.Clock;
+            double end = ev.Count > 0 && ev[^1].Kind == PlayKind.PeriodEnd ? ev[^1].Clock : live.Clock;
             var c = PossessionChoreographer.Build(new PossessionInput(index++, 91, ev, end + live.Result.Elapsed - elapsed, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(),
                 spots, 0, 0, true, h.Name, a.Name, h.Tactic.Scheme, a.Tactic.Scheme, next, live.Result.Periods, false)
             {

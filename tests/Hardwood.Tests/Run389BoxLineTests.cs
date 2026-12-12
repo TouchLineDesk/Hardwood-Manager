@@ -40,11 +40,12 @@ public sealed class Run389BoxLineTests
 
     private static EngineConfig Old() => new()
     {
-        TurnoverBase = 0.118, OffensiveReboundBase = 0.205, HalfCourtStretch = 1.0,
+        TurnoverBase = 0.118, OffensiveReboundBase = 0.205, HalfCourtStretch = 1.0, LiveBallClock = 0,
     };
     /// <summary>D84 B (run 409): the bases were tuned at the pace D83 kept (the stretch on); a per-game count rises with the
-    /// 48-minute game's extra possessions, so this check reads the rates at that pace.</summary>
-    private static EngineConfig Tuned() => new() { HalfCourtStretch = 1.0 };
+    /// 48-minute game's extra possessions, so this check reads the rates at that pace. D91 C (run 412): the clock through the
+    /// live ball off too (it was not charged when the bases were tuned).</summary>
+    private static EngineConfig Tuned() => new() { HalfCourtStretch = 1.0, LiveBallClock = 0 };
 
     [Fact]
     public void The_pros_turn_it_over_and_crash_the_glass_at_real_levels()

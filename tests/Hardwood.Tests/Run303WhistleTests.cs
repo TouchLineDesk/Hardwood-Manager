@@ -49,7 +49,7 @@ public static class WhistleProbe
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double duration = Math.Max(0, r.Elapsed - elapsed);
-            double end = events.Count > 0 ? events[^1].Clock : live.Clock;
+            double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
             var notes = r.MediaTimeouts.Skip(mBefore).Select(LiveGameViewModel.MediaLine)
                 .Concat(r.Timeouts.Skip(tBefore).Select(t => LiveGameViewModel.TimeoutLine(t.Home ? "Home" : "Away", t))).ToList();
             var input = new PossessionInput(index++, r.Seed, events, end + duration, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(), spots,

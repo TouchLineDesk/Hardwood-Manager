@@ -489,10 +489,12 @@ public static class PossessionChoreographer
     /// <summary>Where substitutes walk on from: the scorer's table at midcourt.</summary>
     public static readonly Spot ScorersTable = new(47, 50.5);
 
-    // Dead-ball and flight times on screen (seconds at 1×; the game clock is stopped for them).
+    // Dead-ball and flight times on screen (seconds at 1×). The game clock is stopped for the dead balls; D91 C (run 412):
+    // where the engine charges a shot's flight and its rebound to the clock (Engine.LiveBall, the 48-minute game), the clock
+    // runs through them here too.
     /// <summary>M3: how long each bench-change line stays up on the commentary bar before the next line.</summary>
     public const double NoteTime = 2.0;
-    public const double ShotFlight = 1.15, ReboundTime = 0.9, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
+    public const double ShotFlight = Engine.LiveBall.Three, ReboundTime = Engine.LiveBall.Rebound, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
         PeriodEndTime = 1.6, Epilogue = 0.8,
         /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
         OutTime = 0.7;
@@ -966,6 +968,7 @@ public static class PossessionChoreographer
         bool inFreeThrows = false;
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
         Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
+        double? releaseAt = null;   // D91 C (run 412): when the last shot from the field left his hand (the clock runs on from there)
         // Run 303 (Danny's note `danny-playtest-dec3-v0287`, B: "need whistles to be consistent. out of bounds …"): a miss
         // that ends the trip with nobody's rebound (the engine's team rebound: the ball out of play, the other side's
         // ball) goes over the nearest line, and the whistle goes as it crosses. The line (the baseline behind this basket
@@ -1146,6 +1149,7 @@ public static class PossessionChoreographer
                 c.ClockPoints.Add((playAt, evClock));
                 clockNow = evClock;
                 t = playAt;
+                releaseAt = e.Kind == PlayKind.Shot ? playAt : null;
                 firstChance = false;
 
                 switch (e.Kind)
@@ -1255,7 +1259,15 @@ public static class PossessionChoreographer
                 case PlayKind.OffensiveRebound:
                 case PlayKind.DefensiveRebound:
                 {
-                    if (run > 0.3) { c.ClockPoints.Add((t, clockNow)); }
+                    // D91 C (run 412): the engine ran the clock through the flight and the fight for the ball, so it runs
+                    // here from the release to the rebound in hand (after a free throw: from when it comes off the rim).
+                    if (run > 0.01)
+                    {
+                        if (releaseAt == null) c.ClockPoints.Add((t, clockNow));
+                        c.ClockPoints.Add((Math.Max(t + ReboundTime, c.ClockPoints[^1].T + 0.01), evClock));
+                        clockNow = evClock;
+                    }
+                    releaseAt = null;
                     int r = Slot(e.Actor);
                     double dd = 3 + rng.NextDouble() * 4, jj = J(rng, 7);
                     var at = new Spot(bx + o * dd, 25 + jj).Clamp();
@@ -1354,6 +1366,7 @@ public static class PossessionChoreographer
                 }
                 case PlayKind.FreeThrow:
                 {
+                    releaseAt = null;
                     int sh = Slot(e.Actor);
                     if (!inFreeThrows)
                     {
@@ -1421,6 +1434,15 @@ public static class PossessionChoreographer
         c.EndHolder = c.Ball.Count == 0 ? null
             : c.Ball[^1] is { Mode: BallMode.Pass, To: >= 0 } pass ? players[pass.To]
             : c.Ball[^1] is { Mode: BallMode.Held, Holder: >= 0 } held ? players[held.Holder] : null;
+        // D91 C (run 412): a make's flight (or a miss that went out of bounds) ran the clock past the last play: it runs on
+        // from the release at the clock's own rate to where the engine left it.
+        if (c.ClockPoints.Count > 1 && c.ClockPoints[^1].Clock > input.EndClock + 0.01 && c.Next != PossessionStart.PeriodStart)
+        {
+            double lastT = c.ClockPoints[^1].T, left = c.ClockPoints[^1].Clock - input.EndClock;
+            double at = Math.Max(releaseAt is { } rel ? rel + left : t, lastT + 0.01);
+            c.ClockPoints.Add((at, input.EndClock));
+            t = Math.Max(t, at);
+        }
         // If nothing happened on the floor (the clock ran out), let the clock run anyway.
         if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.Count == 2 && c.ClockPoints[1].T == lead && c.ClockPoints[1].Clock == input.StartClock)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
         // Run 290 (Danny's Dec 2 note, B1: "change of possession there is an odd pause"): when the ball changes hands,
@@ -1932,7 +1954,7 @@ public static class PossessionChoreographer
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>
     public const int ChopBelow = 65;
     /// <summary>Run 379 (#1677): a pass's flight (s) and a mid-range shot's (s).</summary>
-    public const double PassTime = 0.5, MidFlight = 1.0;
+    public const double PassTime = 0.5, MidFlight = Engine.LiveBall.Mid;
     /// <summary>Run 379 (#1677): how far short of a catch-and-shoot jumper the closeout pulls up (ft).</summary>
     public static double CloseoutShort(double aggression) => 7.5 - 3.5 * Math.Clamp(aggression, 0, 100) / 100;
     /// <summary>Run 379: how far from the rim the man defence's anchor in the paint may stand (ft).</summary>
