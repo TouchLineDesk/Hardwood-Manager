@@ -134,7 +134,8 @@ public sealed partial class TeamViewModel
         BuildTeamTabs();
     }
 
-    private void BuildTeamTabs() => TeamTabs = new[] { "Overview", "Roster", "Legacy", "Club identity", "Stats", "Schedule & results" }
+    /// <summary>H272 (run 408): short labels ("Club", "Schedule"), so the six tabs keep one row at 1280/130% with the assistant open.</summary>
+    private void BuildTeamTabs() => TeamTabs = new[] { "Overview", "Roster", "Legacy", "Club", "Stats", "Schedule" }
         .Select((t, i) => new ViewTab(t, SelectedTab == i, new RelayCommand(() => SelectedTab = i))).ToList();
 
     /// <summary>Everything the four drawn tabs show. Called at the end of <see cref="Refresh"/>, with the overview already built.</summary>

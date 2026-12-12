@@ -134,7 +134,8 @@
           </DataGridTemplateColumn>
           <!-- Run 146: a ranked neutral-site opponent ("vs #17 North Carolina (neutral)") needs about 230 px. -->
           <DataGridTextColumn Header="Opponent" Binding="{Binding Opponent}" Width="1.25*" MinWidth="250"/>
-          <DataGridTextColumn Header="Event" Binding="{Binding Competition}" Width="186" IsVisible="False"/>
+          <!-- Run 408: 212 fits the longest of the ten events ("Orange Blossom Invitational", 209 px at 100%). -->
+          <DataGridTextColumn Header="Event" Binding="{Binding Competition}" Width="212" IsVisible="False"/>
           <!-- The result and score in one column ("W 78-66"), so the H2H column (#529) fits beside them. -->
           <!-- Run 101: 130 fits the widest result, a three-digit multi-overtime game ("W 161-158 2OT", 119 px at 100%). -->
           <DataGridTextColumn Header="Score" Binding="{Binding ResultText}" Width="130"/>

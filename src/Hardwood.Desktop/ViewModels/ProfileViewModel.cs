@@ -110,7 +110,7 @@ public sealed partial class ProfileViewModel : PageViewModel
         int jobs = coach.History.Select(h => h.TeamId).Append(s.Employed ? s.HumanTeam.Id : -1).Where(id => id >= 0).Distinct().Count();
         SummaryChips = new List<Chip>
         {
-            new("Seasons coached", seasons.ToString(), "counting this one"),
+            new("Seasons coached", seasons.ToString(), s.Employed ? "counting this one" : "out of work now"), // H317 (run 408)
             new("Clubs and programs", jobs.ToString()),
             new("Honours", Honours.Count.ToString(), "titles, finals, awards"),
         };
