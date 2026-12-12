@@ -11,8 +11,13 @@ namespace Hardwood.Tests;
 /// (SportVU 2015-16 median; the engine took 13.4 s), about 27% of them inside 7 s, while the game's possessions (pace)
 /// and points stay where they were. The other half-court trips take up the time saved, so a trip after a make goes from
 /// about 14.7 to 16.7 s to its first shot (real 14.2): the price of keeping pace, as D83 A said.</summary>
+/// D84 B (run 409): the pros no longer spend that time in the half court (<see cref="EngineConfig.HalfCourtStretch"/> 0), so
+/// the pace-holding checks here run with the stretch on (as college plays); `Engine/AfterMakeTimingTests` covers the pros.
 public sealed class Run380ReboundPaceTests
 {
+    /// <summary>The D83 A engine as built in run 380: the stretch on (college's setting).</summary>
+    private static EngineConfig Kept() => new() { HalfCourtStretch = 1.0 };
+
     private readonly ITestOutputHelper _out;
     public Run380ReboundPaceTests(ITestOutputHelper output) => _out = output;
 
@@ -72,7 +77,7 @@ public sealed class Run380ReboundPaceTests
     [Fact]
     public void Trips_after_a_defensive_rebound_are_quicker_and_pace_holds()
     {
-        var t = Measure(30);
+        var t = Measure(30, cfg: Kept());
         _out.WriteLine(t.ToString());
         // Real (SportVU 2015-16): after a make 14.2 s, after a defensive rebound 9.5 s (27% under 7 s), after a steal 8.9 s.
         Assert.InRange(Timing.Median(t.AfterRebound), 8.5, 10.5);
@@ -82,7 +87,7 @@ public sealed class Run380ReboundPaceTests
         Assert.InRange(Timing.Median(t.AfterMake), 13.0, 17.5);
         Assert.True(Timing.Median(t.AfterMake) - Timing.Median(t.AfterRebound) >= 3.5, "a rebound trip is about 4.5 s quicker than one after a make");
         // Pace holds (the 600-game A/B below is the precise check; 30 games swing about ±1.5%).
-        var before = Measure(30, cfg: new EngineConfig { ReboundTripShare = 1.0 });
+        var before = Measure(30, cfg: new EngineConfig { ReboundTripShare = 1.0, HalfCourtStretch = 1.0 });
         Assert.InRange(t.PossessionsPerGame / before.PossessionsPerGame, 0.97, 1.03);
     }
 
@@ -91,9 +96,9 @@ public sealed class Run380ReboundPaceTests
     [Fact]
     public void Only_the_timing_moves_over_600_games()
     {
-        var oldCfg = new EngineConfig { ReboundTripShare = 1.0 };
+        var oldCfg = new EngineConfig { ReboundTripShare = 1.0, HalfCourtStretch = 1.0 };
         var before = Measure(600, cfg: oldCfg);
-        var after = Measure(600);
+        var after = Measure(600, cfg: Kept());
         _out.WriteLine("before: " + before);
         _out.WriteLine("after:  " + after);
         Assert.InRange(after.PossessionsPerGame / before.PossessionsPerGame, 0.99, 1.01);
@@ -120,8 +125,9 @@ public sealed class Run380ReboundPaceTests
     public void Other_rules_keep_their_pace(string which)
     {
         var rules = which == "fiba" ? Rules.Fiba : Rules.College;
-        var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0 });
-        var after = Measure(300, rules);
+        // D84 B (run 409): FIBA games are pros' games and now play at the pros' setting; the check is the stretch's own.
+        var before = Measure(300, rules, new EngineConfig { ReboundTripShare = 1.0, HalfCourtStretch = 1.0 });
+        var after = Measure(300, rules, which == "fiba" ? Kept() : null);
         _out.WriteLine($"{which} before: {before}\n{which} after:  {after}");
         Assert.InRange(after.PossessionsPerGame / before.PossessionsPerGame, 0.985, 1.015);
     }

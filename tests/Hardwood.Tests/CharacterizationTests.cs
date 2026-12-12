@@ -54,7 +54,7 @@ public class CharacterizationTests
         // Run 389 (H394): re-pinned (was 0C8529D7A7155E06): more turnovers and offensive rebounds in the pros.
         // Run 391 (H357): re-pinned (was 6000038F72A56F31): the game is dated in the season, so a computer coach may rest a
         // man and the injury roll after it is the pros' new one.
-        Pin("box score, seed 12345", "EEB5C423C954D5C5", Box(r));   // run 406 (H537): rebounds spread and the pros' usage 1.3 (was 3C1EECD93F0358E4); run 403 (D82 B): fit and the matchup count twice (was AA90C11D1FE526DE); run 402 (H453): shot creation leads a player's shots, the role leans them (was C9164C5CCC5D06D0)
+        Pin("box score, seed 12345", "63DB28AB2C28B5A9", Box(r));   // run 409 (D84 B): the pros' pace rises (was EEB5C423C954D5C5); run 406 (H537): rebounds spread and the pros' usage 1.3 (was 3C1EECD93F0358E4); run 403 (D82 B): fit and the matchup count twice (was AA90C11D1FE526DE); run 402 (H453): shot creation leads a player's shots, the role leans them (was C9164C5CCC5D06D0)
     }
 
     [Fact]
@@ -73,9 +73,9 @@ public class CharacterizationTests
         // Run 316 (H345): re-pinned for the wording only ("to stop an 8-0 run"); undoing the article gives the old pin 6E157BF757A41AF1.
         // Run 371 (H459): re-pinned for the period recaps only (the scorer named is from the side that won the period); the box pins stand.
         // Run 380 (D83 A): re-pinned with the box (was F6D03B0160A19F8A).
-        Pin("play-by-play, seed 12345", "FCD643AB734E8D05", r.PlayLog);   // run 406 (H537): was 8E5250331C5B2272; run 403 (D82 B): was 114CE9AE55949283; run 402 (H453): who shoots (was E379467D0195A9BA); run 391 (H357): was CAAF13659905AF47 (rest nights)
+        Pin("play-by-play, seed 12345", "D8BA767772FAB3C7", r.PlayLog);   // run 409 (D84 B): the pros' pace rises (was FCD643AB734E8D05); run 406 (H537): was 8E5250331C5B2272; run 403 (D82 B): was 114CE9AE55949283; run 402 (H453): who shoots (was E379467D0195A9BA); run 391 (H357): was CAAF13659905AF47 (rest nights)
         // The game flow (the chart's points) is part of what the live screen shows.
-        Pin("game flow, seed 12345", "B159D4D7E54C39D6" /* run 403 (D82 B): was FED59E884270BEF8; run 402 (H453): was 8820E3B99A43BCB7; run 391 (H357): was 58777DD8BE63CE3F */, r.Flow.Select(f => $"{f.Elapsed:F1} {f.Period} {f.Home}-{f.Away} {f.Scorer?.Id}").ToList());
+        Pin("game flow, seed 12345", "21FEA7E996B7505E" /* run 409 (D84 B): was B159D4D7E54C39D6; run 403 (D82 B): was FED59E884270BEF8; run 402 (H453): was 8820E3B99A43BCB7; run 391 (H357): was 58777DD8BE63CE3F */, r.Flow.Select(f => $"{f.Elapsed:F1} {f.Period} {f.Home}-{f.Away} {f.Scorer?.Id}").ToList());
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public class CharacterizationTests
     // Run 118 (H110): the SuperSonics and Aces are stocked by an expansion draft of real players (every real club loses one
     // bench player), so the league's teams changed (was 22605263 / 22482269; seasons 294868 / 295503; game 5AB24971…,
     // log 24A8AB7F…, career 23333733…).
-    [InlineData(2026UL, 22685308L)]   // run 406 (H537): rebounds spread, usage 1.3 (was 22833500); run 403 (D82 B): fit and the matchup count twice (was 22772647); run 402 (H453): who shoots (was 22598498); run 389 (H394): turnovers and offensive rebounds (was 22825459); run 387 (H432): the fourth quarter (was 22967584); run 380 (D83 A): the rebound trip (was 22904708); run 168: re-pinned for timeouts (#1064), which rest the five on the floor
-    [InlineData(77UL, 22339282L)]   // run 406 (H537): was 22393378; run 403 (D82 B): was 22474205; run 402 (H453): was 22337993; run 389 (H394): was 22819524; run 387 (H432): was 22946584; run 380 (D83 A): was 22686573
+    [InlineData(2026UL, 24603153L)]   // run 409 (D84 B): the pros' pace rises (was 22685308); run 406 (H537): rebounds spread, usage 1.3 (was 22833500); run 403 (D82 B): fit and the matchup count twice (was 22772647); run 402 (H453): who shoots (was 22598498); run 389 (H394): turnovers and offensive rebounds (was 22825459); run 387 (H432): the fourth quarter (was 22967584); run 380 (D83 A): the rebound trip (was 22904708); run 168: re-pinned for timeouts (#1064), which rest the five on the floor
+    [InlineData(77UL, 24139275L)]   // run 409 (D84 B): was 22339282; run 406 (H537): was 22393378; run 403 (D82 B): was 22474205; run 402 (H453): was 22337993; run 389 (H394): was 22819524; run 387 (H432): was 22946584; run 380 (D83 A): was 22686573
     public void The_bench_games_match_the_baseline(ulong seed, long expected)
     {
         // The same loop as `Bench.Run`'s game table: a warm-up game, then 200 pairs rotating through the league.
@@ -137,8 +137,8 @@ public class CharacterizationTests
     // run 113 (H105): stars take more shots (scoring -0.3%); the title goes to Philadelphia (was 295611 / 295512).
     // Run 116: the AI doubles and shadows the go-to man the engine feeds (not simply the best-rated player): points -0.25% / -0.003%; seed 2026's title goes to Detroit (a different playoff draw).
     // Run 118 (H110): the expansion draft (see above): points +0.15% / -0.4%; the titles go to OKC / Golden State (different playoff draws).
-    [InlineData(2026UL, "OKC", 295063L)]   // run 406 (H537): rebounds spread, usage 1.3 (was 293848, OKC); run 403 (D82 B): the plan counts twice (was 292123, PHI); run 402 (H453): who shoots (was 292691, OKC); run 391 (H357): injuries and rest nights (was 294139, PHI); run 389 (H394): was 295664, SAS (PHI: another playoff draw); run 387 (H432): the fourth quarter (was 296863, OKC); run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
-    [InlineData(77UL, "DET", 294573L)]   // run 406 (H537): was 296120, SAS (DET: another playoff draw); run 403 (D82 B): was 293749, LAL; run 402 (H453): who shoots (was 293910, SAS); run 391 (H357): injuries and rest nights (was 293133; SAS again after a different playoff draw); run 389 (H394): was 295617, DET (SAS: another playoff draw); run 387 (H432): was 296159, PHI; run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
+    [InlineData(2026UL, "DET", 318027L)]   // run 409 (D84 B): the pros' pace rises (was 295063, OKC); run 406 (H537): rebounds spread, usage 1.3 (was 293848, OKC); run 403 (D82 B): the plan counts twice (was 292123, PHI); run 402 (H453): who shoots (was 292691, OKC); run 391 (H357): injuries and rest nights (was 294139, PHI); run 389 (H394): was 295664, SAS (PHI: another playoff draw); run 387 (H432): the fourth quarter (was 296863, OKC); run 380 (D83 A): the rebound trip (was 296754, SAS; OKC, a different playoff draw); run 253 (W7b): a loyal player waits longer to ask out (was 296829, run 252; 297074, run 168); SAS, was DET (a different playoff draw)
+    [InlineData(77UL, "DET", 318707L)]   // run 409 (D84 B): was 294573; run 406 (H537): was 296120, SAS (DET: another playoff draw); run 403 (D82 B): was 293749, LAL; run 402 (H453): who shoots (was 293910, SAS); run 391 (H357): injuries and rest nights (was 293133; SAS again after a different playoff draw); run 389 (H394): was 295617, DET (SAS: another playoff draw); run 387 (H432): was 296159, PHI; run 380 (D83 A): the rebound trip (was 296357, DET; PHI); run 338: the world's made-up pros rated below CA 125 move the generator's later draws (the NBA's made-up depth); was 296866, SAS (run 253, W7b); DET (a different playoff draw)
     public void The_bench_season_matches_the_baseline(ulong seed, string champion, long expected)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026);
@@ -242,7 +242,7 @@ public class CharacterizationTests
         // Run 380 (D83 A, the rebound trip): re-pinned (was 4D6199D25CDF2208); every game moves.
         // Run 387 (H432, the fourth-quarter catch-up only on leads of 6-10): re-pinned (was 81C411F6D637A395); every pro
         // game with a fourth-quarter lead moves. College games are unchanged.
-        Pin("career seed 2026, 30 days, no saves", "E14333499B217CD0", Session(s));   // run 408 (H542): the college bids and booked games follow the seed, so the college season moves (was 77F27DE32D9C14C8); run 406 (H537): every pro game moves (was B25C7741C3F16D3C); run 404 (H539): the LKL plays 36, so the world abroad moves (was F8740E3D49E151AD); run 403 (D82 B): the plan counts twice (was F700045420D7FECC); run 402 (H453): who shoots, every game moves (was DC8C00F14786CE1E); run 393 (I2): the season draw reads no random numbers for the invitationals; was 43F11E1E78FCA682
+        Pin("career seed 2026, 30 days, no saves", "538375F721C62277", Session(s));   // run 409 (D84 B): the pros' pace rises (was E14333499B217CD0); run 408 (H542): the college bids and booked games follow the seed, so the college season moves (was 77F27DE32D9C14C8); run 406 (H537): every pro game moves (was B25C7741C3F16D3C); run 404 (H539): the LKL plays 36, so the world abroad moves (was F8740E3D49E151AD); run 403 (D82 B): the plan counts twice (was F700045420D7FECC); run 402 (H453): who shoots, every game moves (was DC8C00F14786CE1E); run 393 (I2): the season draw reads no random numbers for the invitationals; was 43F11E1E78FCA682
     }
 
     [Fact]
