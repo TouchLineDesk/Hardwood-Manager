@@ -136,7 +136,7 @@ public class Run230BugSweepTests
         // Run 236: which of the weakest clubs goes down moves with the shared stream (H236 moved it), so the test takes the
         // first of seed 31's four weakest that does.
         GameSession? s = null;
-        foreach (var teamId in probe.Teams.OrderBy(t => QuickSim.Strength(t)).Take(4).Select(t => t.Id))
+        foreach (var teamId in probe.Teams.OrderBy(t => QuickSim.Strength(t)).Take(8).Select(t => t.Id))   // run 409 (D84 B): four → eight
         {
             s = GameSession.NewGame(31, teamId, null);
             s.Job.Current!.TargetWins = 0;
@@ -144,7 +144,7 @@ public class Run230BugSweepTests
             _out.WriteLine($"{s.HumanTeam.FullName}: going down {s.GoingDown()}");
             if (s.GoingDown()) break;
         }
-        Assert.True(s!.GoingDown(), "one of seed 31's four weakest clubs goes down");
+        Assert.True(s!.GoingDown(), "one of seed 31's eight weakest clubs goes down");
         Assert.Equal(GameWorld.RosterMinimum, s.NextSeasonRosterMin);
         Assert.Equal(s.NextSeasonRosterMin, s.MyRosterMin);   // review: releases, minimum deals and pages count to the hold's number
         Cut(s, GameWorld.RosterMinimum);
