@@ -34,14 +34,34 @@ public class PolishBatch408Tests
         string ba = Bids(a), bb = Bids(b);
         _out.WriteLine($"keys {a.WorldKey} / {b.WorldKey}; bids equal: {ba == bb}");
         Assert.NotEqual(ba, bb);
-        // The same seed bids the same way (stable hashes, no stream).
-        Assert.Equal(ba, Bids(a));
+        // The same seed bids the same way (stable hashes, no stream): a second world on 2026, not the first one's cache.
+        var a2 = GameSession.NewGame(2026, Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026).Item1.Teams[0].Id, null).World.College!;
+        Assert.Equal(ba, Bids(a2));
         // An older save (no key) keeps the hashes it was announced with.
         int key = a.WorldKey;
         a.WorldKey = 0; string old = Bids(a);
         a.WorldKey = key;
         Assert.NotEqual(ba, old);
         Assert.Equal(CollegeWorld.KeyOf(2026), key);
+    }
+
+    /// <summary>H542 (review Low): the world's key survives a save and load, so the announced bids don't move on reload.</summary>
+    [Fact]
+    public void The_worlds_key_survives_save_and_load()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hw-408-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = GameSession.NewGame(2026, 5, path);
+            s.SaveNow();
+            var c = s.World.College!;
+            var l = GameSession.Load(path).World.College!;
+            Assert.NotEqual(0, c.WorldKey);
+            Assert.Equal(c.WorldKey, l.WorldKey);
+            int season = c.Season.Year;
+            Assert.Equal(c.ComputerBids(season).Sum(k => k.Value.Count), l.ComputerBids(season).Sum(k => k.Value.Count));
+        }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) File.Delete(f); }
     }
 
     /// <summary>H272: at 1280 px and 130% with the assistant open, the Team page's tabs stay on one row.</summary>
