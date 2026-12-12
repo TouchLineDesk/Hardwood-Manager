@@ -47,7 +47,7 @@ public class Run148MatchViewTests
             live.Step();
             var ev = live.Result.Plays.Skip(before).ToList();
             double dur = live.Result.Elapsed - elapsed;
-            double end = ev.Count > 0 ? ev[^1].Clock : live.Clock;
+            double end = ev.Count > 0 && ev[^1].Kind == PlayKind.PeriodEnd ? ev[^1].Clock : live.Clock;
             var c = PossessionChoreographer.Build(new PossessionInput(index++, seed, ev, end + dur, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(),
                 spots, hs, aws, true, home.Name, away.Name, home.Tactic.Scheme, away.Tactic.Scheme, next, live.Result.Periods, false));
             scripts.Add(c);

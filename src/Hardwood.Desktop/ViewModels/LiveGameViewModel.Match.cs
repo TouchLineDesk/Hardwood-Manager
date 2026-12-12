@@ -259,7 +259,9 @@ public sealed partial class LiveGameViewModel
         SettleMatchups(); BuildPlan();   // run 378: the five now on the floor
         var events = r.Plays.Skip(before).ToList();
         double duration = Math.Max(0, r.Elapsed - elapsed);
-        double end = events.Count > 0 ? events[^1].Clock : _live.Clock;
+        // D91 C (run 412): the engine runs the clock through a last shot's flight, so a possession ends where the clock is
+        // (a period's end is its horn, 0).
+        double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : _live.Clock;
         double start = end + duration;
         _scriptEndsPeriod = events.Any(e => e.Kind == PlayKind.PeriodEnd);
         BarHomeScore = homeBefore; BarAwayScore = awayBefore;

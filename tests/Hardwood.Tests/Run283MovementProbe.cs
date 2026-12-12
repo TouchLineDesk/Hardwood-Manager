@@ -30,14 +30,14 @@ public static class MovementProbe
     /// <summary>A marker's radius on the court is 1.05 ft (MatchCourt), so two touch when their centres are closer than 2.1.</summary>
     public const double Touch = 2.1;
 
-    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null)
+    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null, EngineConfig? cfg = null)
     {
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var h = l.Teams[seed % 10]; var a = l.Teams[(seed % 10) + 1];
         h.Tactic = new Tactic(); a.Tactic = new Tactic();
         // Run 391 (H357): no rest nights, so the probe plays the games it always has (with them, seed 5 shows a dead-ball
         // trip whose ten start at 8.4 ft/s: left for the next movement run).
-        var live = new GameSimulator(NoRest).StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
+        var live = new GameSimulator(cfg ?? NoRest).StartLive(h, a, Rules.Nba, (ulong)seed, new DateOnly(2026, 11, 5));
         var r = live.Result;
         Dictionary<Player, Spot>? spots = null;
         Dictionary<Player, (double X, double Y)>? vel = null;   // run 290: the speed each man carries into the next trip
@@ -57,7 +57,7 @@ public static class MovementProbe
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double duration = Math.Max(0, r.Elapsed - elapsed);
-            double end = events.Count > 0 ? events[^1].Clock : live.Clock;
+            double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
             var input = new PossessionInput(index++, r.Seed, events, end + duration, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(), spots,
                 0, 0, true, "Home", "Away", h.Tactic.Scheme, a.Tactic.Scheme, next, r.Periods, false)
             {

@@ -61,7 +61,7 @@ public static class CalibrationProbe
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double duration = Math.Max(0, r.Elapsed - elapsed);
-            double end = events.Count > 0 ? events[^1].Clock : live.Clock;
+            double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
             var input = new PossessionInput(index++, r.Seed, events, end + duration, end, live.HomeOnCourt.ToList(), live.AwayOnCourt.ToList(), spots,
                 0, 0, true, "Home", "Away", h.Tactic.Scheme, a.Tactic.Scheme, next, r.Periods, false)
             {

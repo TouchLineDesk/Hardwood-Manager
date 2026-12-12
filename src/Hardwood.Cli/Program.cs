@@ -298,6 +298,7 @@ public static class Program
             if (ArgValue(args, "--starcap") is { } sc) cfg.StarAbilityCap = double.Parse(sc, inv);
             if (ArgValue(args, "--starbonus") is { } sb) cfg.StarShareBonus = double.Parse(sb, inv);
             if (ArgValue(args, "--stretch") is { } st) cfg.HalfCourtStretch = double.Parse(st, inv); // D84 B (run 409)
+            if (ArgValue(args, "--liveball") is { } lb) cfg.LiveBallClock = double.Parse(lb, inv); // D91 C (run 412)
             if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
@@ -493,6 +494,8 @@ public static class Program
             var cfg = EngineConfig.Default;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             if (ArgValue(args, "--runout") is { } ro) cfg.GlassRunOut = double.Parse(ro, inv);
+            if (ArgValue(args, "--liveball") is { } lbs) cfg.LiveBallClock = double.Parse(lbs, inv); // D91 C (run 412)
+            if (ArgValue(args, "--stretch") is { } sts) cfg.HalfCourtStretch = double.Parse(sts, inv);
             bool college = args.Contains("--college");
             if (ArgValue(args, "--foulk") is { } fk) { if (college) cfg.CollegeAggressionFouls = double.Parse(fk, inv); else cfg.AggressionFouls = double.Parse(fk, inv); }
             if (ArgValue(args, "--backedge") is { } bo) { if (college) cfg.CollegeGlassBackEdge = double.Parse(bo, inv); else cfg.GlassBackEdge = double.Parse(bo, inv); }
