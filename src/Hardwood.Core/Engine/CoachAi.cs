@@ -85,7 +85,7 @@ public static class CoachAi
     /// <param name="us">The team they play. Given, an AI opponent is judged in the system it will pick against us
     /// (<see cref="PlanFor"/>, the same choice its own <see cref="Prepare"/> makes, whichever bench is prepared first);
     /// a human-run team in the system it has set.</param>
-    /// <param name="cfg">H453 review: the engine config the game plays with, so the bench keys on the man that config makes the go-to man (null = the default).</param>
+    /// <param name="cfg">H453 review: the engine config the game plays with, so the bench keys on the man that config makes the go-to man (null = the default, at the college sharpness in college: <see cref="EngineConfig.ForBench"/>).</param>
     public static (Player? star, bool worthDoubling) TheirStar(Team opp, DateOnly? on, Team? us = null, bool college = false, EngineConfig? cfg = null)
     {
         var rot = RotationTonight(opp, on, college);
