@@ -96,6 +96,10 @@ public class Run229BugSweepTests
             CutTo(s, 8);
             var vm = new MainViewModel();
             vm.AttachSession(s);
+            // Run 409 (D84 B): seed 77's club now goes down and a job offer waits ("Answer 1 first", run 343): answer it
+            // as a player would, so Continue reaches the short-roster hold.
+            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
+            vm.AfterTick();
             vm.ContinueCommand.Execute(null);
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             var hold = Assert.Single(s.Inbox, m => m.Title.StartsWith("Sign ") && m.Title.EndsWith("before the season"));

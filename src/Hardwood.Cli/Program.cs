@@ -250,7 +250,7 @@ public static class Program
             // H394 (run 389): the NBA's box line and scoring spread over a real-world regular season under the engine's
             // NBA rules: per team-game averages against real targets, how many players average 28+ (min 50 games), and the
             // top scorers. Pro-only overrides for an A/B (college keeps its own College* values): --tov, --oreb, --sharp,
-            // --cap, --over, --starcap, --starbonus, --rebpow (H537).
+            // --cap, --over, --starcap, --starbonus, --rebpow (H537), --stretch (D84 B).
             var cfg = EngineConfig.Default;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             if (ArgValue(args, "--tov") is { } tv) cfg.TurnoverBase = double.Parse(tv, inv);
@@ -260,6 +260,7 @@ public static class Program
             if (ArgValue(args, "--over") is { } ov) cfg.ShotShareOverCap = double.Parse(ov, inv);
             if (ArgValue(args, "--starcap") is { } sc) cfg.StarAbilityCap = double.Parse(sc, inv);
             if (ArgValue(args, "--starbonus") is { } sb) cfg.StarShareBonus = double.Parse(sb, inv);
+            if (ArgValue(args, "--stretch") is { } st) cfg.HalfCourtStretch = double.Parse(st, inv); // D84 B (run 409)
             if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);

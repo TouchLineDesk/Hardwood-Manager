@@ -825,7 +825,9 @@ public sealed class GameSimulator
             bool afterRebound = _afterRebound;
             _afterRebound = false;
             double r = (_reboundTrips + _cfg.ReboundTripPrior * _cfg.ReboundTripPriorWeight) / (_halfCourtTrips + _cfg.ReboundTripPriorWeight);
-            double stretch = 1 + r * (1 - _cfg.ReboundTripShare) / Math.Max(0.2, 1 - r);
+            // D84 B (run 409): the pros don't stretch (HalfCourtStretch 0): a trip after a make keeps the pace's own mean
+            // trip (real timing), and the game's possessions rise by what the rebound trips save.
+            double stretch = 1 + _cfg.HalfCourtStretch * r * (1 - _cfg.ReboundTripShare) / Math.Max(0.2, 1 - r);
             double tripMean = meanSeconds * (afterRebound ? _cfg.ReboundTripShare : stretch);
             if (!_transition) { _halfCourtTrips++; if (afterRebound) _reboundTrips++; }
             double seconds = _transition

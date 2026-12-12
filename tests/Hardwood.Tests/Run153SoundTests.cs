@@ -237,7 +237,11 @@ public class Run153SoundTests
 
             var home = s.HumanTeam; var away = s.League.Teams.First(t => t != home);
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
+            // Run 409 (D84 B): the plain game's knocks must not carry into the watched one (run 333's lesson): both start
+            // from the same injuries.
+            var hurt = home.Roster.Concat(away.Roster).ToDictionary(p => p, p => p.Injury);
             var plain = new GameSimulator().StartLive(home, away, s.League.Rules, 153, s.Today); plain.Finish();
+            foreach (var (p, inj) in hurt) p.Injury = inj;
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
             var game = new GameSimulator().StartLive(home, away, s.League.Rules, 153, s.Today);
             var page = new LiveGameViewModel(vm, game, new());

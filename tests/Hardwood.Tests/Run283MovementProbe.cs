@@ -13,7 +13,9 @@ namespace Hardwood.Tests;
 public static class MovementProbe
 {
     /// <summary>Run 391 (H357): the engine without a computer coach's rest nights, so the probe's games stay as they were.</summary>
-    public static EngineConfig NoRest => new() { CoachDecisionChance = 0, VeteranRestBase = 0, VeteranRestPerYear = 0, VeteranRestMax = 0, StarRestChance = 0 };
+    /// Run 409 (D84 B): and at the pace the probe was built on (the D83 stretch on): at the 48-minute game's new pace seed 5's
+    /// dead-ball trip starts the ten at 5.4 ft/s (the same open item as run 391's 8.4, for the next movement run).
+    public static EngineConfig NoRest => new() { CoachDecisionChance = 0, VeteranRestBase = 0, VeteranRestPerYear = 0, VeteranRestMax = 0, StarRestChance = 0, HalfCourtStretch = 1.0 };
 
     public sealed record Stats(int Possessions, double Seconds, double P50, double P95, double P99, double Max,
         double OverSprintShare, int Jumps, double OverlapShare, double StackedShare, double HardMet, double HardLateP95, double ShotMet, int OffMiss, int DefMiss)

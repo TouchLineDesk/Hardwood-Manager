@@ -54,6 +54,9 @@ public class TacticsTests
         star ??= b.Roster.MaxBy(p => p.CurrentAbility)!;
         for (int i = 0; i < games; i++)
         {
+            // Run 409 (D84 B): every game starts healthy (more possessions, more knocks: 40 games of one plan had their star
+            // hurt for the next set; run 333's lesson).
+            foreach (var p in a.Roster.Concat(b.Roster)) p.Injury = null;
             var r = sim.Simulate(a, b, rules, (ulong)(100 + i), date: On);
             threes += r.Home.ThreePA; fga += r.Home.FGA; poss += r.Home.Possessions;
             starFga += r.Away.LineFor(star).FGA / (double)Math.Max(1, r.Away.FGA);

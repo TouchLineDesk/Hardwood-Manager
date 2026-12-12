@@ -45,7 +45,10 @@ public class Run134CollegeEngineTests
     {
         var cfg = EngineConfig.Default;
         Assert.Same(cfg, cfg.For(Rules.Nba));
-        Assert.Same(cfg, cfg.For(Rules.Fiba));
+        // D84 B (run 409): a 40-minute game keeps the D83 stretch the 48-minute game dropped; nothing else moves.
+        var fiba = cfg.For(Rules.Fiba);
+        Assert.Equal(cfg.SkillBeta, fiba.SkillBeta); Assert.Equal(cfg.OffensiveReboundBase, fiba.OffensiveReboundBase); Assert.Equal(cfg.TurnoverBase, fiba.TurnoverBase);
+        Assert.Equal(cfg.CollegeHalfCourtStretch, fiba.HalfCourtStretch);
         var col = cfg.For(Rules.College);
         Assert.True(col.OffensiveReboundBase > cfg.OffensiveReboundBase);
         Assert.True(col.TurnoverBase > cfg.TurnoverBase);
