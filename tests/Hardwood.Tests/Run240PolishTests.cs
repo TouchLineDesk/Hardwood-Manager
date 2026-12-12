@@ -40,7 +40,7 @@ public class Run240PolishTests
         var before = league.HallOfFame.Select(h => h.PlayerId).ToHashSet();
         var career = new Career(new Rng(9));
         int firstPendingSummer = -1;
-        for (int i = 0; i < 14; i++) // run 252: 14 seasons (H254's schedule moved the first class from 12 to 13)
+        for (int i = 0; i < 15; i++) // run 252: 14 seasons (H254's schedule moved the first class from 12 to 13); run 412 (D91 C): 15 (the first retiree over the line now retires in season 11, his class comes in 15)
         {
             career.PlaySeason(league);
             if (firstPendingSummer < 0 && league.HallPending.Count > 0) firstPendingSummer = i;

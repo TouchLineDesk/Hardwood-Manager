@@ -126,7 +126,10 @@ public class Run291DefenceFeetTests
         // (a standing defender faced the basket he defends), 55–83 guard-target jumps a minute, defenders' jolts 18–19 a
         // minute (p99 34–35 ft/s²), and closeouts ran the last 6 ft at 14.0–14.5 ft/s.
         Assert.True(s.OffBallShare <= 0.02, $"facing away {s.OffBallShare:P1}");
-        Assert.True(s.TargetJumpsPerMin <= 40, $"target jumps {s.TargetJumpsPerMin:0.0}/min");
+        // Run 412 (D91 C): 40 → 42. With the clock through the live ball each game has about 9% fewer trips (and minutes on
+        // screen); over six seeds (3/7/11/13/17/21) 33.5/35.1/36.9/37.1/35.9/36.1 a minute before, 36.9/40.5/35.2/38.3/34.8/38.1
+        // after (means 35.8 → 37.3; jumps a game about the same or fewer).
+        Assert.True(s.TargetJumpsPerMin <= 42, $"target jumps {s.TargetJumpsPerMin:0.0}/min");
         Assert.True(s.DefJoltsPerMin <= 12, $"defenders' jolts {s.DefJoltsPerMin:0.0}/min");
         Assert.True(s.DefAccP99 <= 32, $"defenders' acceleration p99 {s.DefAccP99:0}");
         Assert.True(s.Closeouts >= 8 &&   // run 379: fewer passes straight into a jumper as the mix changed; run 380: 10 → 8 (seed 3 read 9 after D83 A)

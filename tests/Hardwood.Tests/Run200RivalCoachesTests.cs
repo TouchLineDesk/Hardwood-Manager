@@ -98,7 +98,9 @@ public class Run200RivalCoachesTests
                     _out.WriteLine($"Spring {lastYear}: {spring.Count} changes, {fired.Count} let go (best record {fired.Select(m => m.Record).OrderByDescending(r => int.Parse(r.Split('-')[0])).FirstOrDefault()}), "
                         + $"{spring.Count(m => m.Why == "retired")} retired, {spring.Count(m => m.Why == "left")} hired away");
                     foreach (var m in fired.Take(4)) _out.WriteLine("   " + s.CarouselLine(m) + $" (seasons there: {tenure.GetValueOrDefault(m.ProgramId) + 1})");
-                    Assert.InRange(spring.Count, 20, 75);
+                    // Run 412 (D91 C): 20 → 15. The pros' games move the shared stream, so this college carousel draws other
+                    // springs: 50, 49, then 19 changes in 2029 (12 let go after a big turnover the two springs before).
+                    Assert.InRange(spring.Count, 15, 75);
                     AssertUniqueBenches(s, $"spring {lastYear}");
                     // A new coach starts at 0 seasons there; a hired-away one brings his career.
                     foreach (var m in spring.Where(m => m.FromProgramId != null && !m.OpenToYou))
