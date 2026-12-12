@@ -102,7 +102,7 @@ public static class BalanceAudit
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
-        var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var meanAge = new List<double>();
+        var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var elite170 = new List<double>(); var elite180 = new List<double>(); var meanAge = new List<double>();
         var devYoung = new List<double>(); var devPrime = new List<double>(); var devOld = new List<double>();
         var retiredN = new List<double>(); var retiredAge = new List<double>(); var firstPick = new List<double>(); var rookieTop5 = new List<double>();
         var overCap = new List<double>(); var payroll = new List<double>(); var faPool = new List<double>(); var taxTeams = new List<double>();
@@ -131,6 +131,8 @@ public static class BalanceAudit
             // club's top 13: 112.6 in 2026, 111.0-114.9 through 2033).
             topCa.Add(league.Teams.SelectMany(t => t.Roster.OrderByDescending(p => p.CurrentAbility).Take(fin.RosterMin)).Average(p => p.CurrentAbility));
             stars.Add(players.Count(p => p.CurrentAbility >= 160));
+            elite170.Add(players.Count(p => p.CurrentAbility >= 170));
+            elite180.Add(players.Count(p => p.CurrentAbility >= 180));
             meanAge.Add(players.Average(p => p.Age(start)));
             overCap.Add(league.Teams.Count(t => ContractMarket.Payroll(t) > fin.Apron + fin.MinSalary * 2));
             payroll.Add(league.Teams.Average(t => ContractMarket.Payroll(t)) / fin.SalaryCap);
@@ -312,6 +314,17 @@ public static class BalanceAudit
         m.Add(new("NABL players", "Mean ability (CA), each club's top 13", "0.0", topCa, topCa[0] - 5, topCa[0] + 5, "stable within ±5 of season 1"));
         m.Add(new("NABL players", "Mean ability (CA) of rostered players", "0.0", meanCa, null, null, "moves with roster sizes; gated on the top 13"));
         m.Add(new("NABL players", "Stars (CA 160+)", "0.0", stars, Math.Max(3, stars[0] * 0.6), stars[0] * 1.5 + 1, "stable around season 1"));
+        // D92 A (run 413, Danny's note `danny-elite-growth-dec12`): a save that spans decades must keep making MVPs. Target in any
+        // season over 50 years: about 2-4 at CA 180+, 8-12 at 170+, 12-18 at 160+. Gated on the mean; the decades print below.
+        m.Add(new("NABL players", "MVP level (CA 180+)", "0.0", elite180, seasons >= 20 ? 1.5 : null, seasons >= 20 ? 4.5 : null, "D92: about 2-4 in any season"));
+        m.Add(new("NABL players", "CA 170+", "0.0", elite170, seasons >= 20 ? 6 : null, seasons >= 20 ? 13 : null, "D92: about 8-12 in any season"));
+        for (int d = 0; d * 10 < seasons; d++)
+        {
+            var span = Enumerable.Range(d * 10, Math.Min(10, seasons - d * 10)).ToList();
+            // The name carries the 170+ and 160+ means, so one row per decade reads all three tiers.
+            m.Add(new("NABL players", $"CA 180+, seasons {d * 10 + 1}-{d * 10 + span.Count} (170+ {span.Average(i => elite170[i]):0.0} · 160+ {span.Average(i => stars[i]):0.0})", "0.0",
+                new() { span.Average(i => elite180[i]) }, null, null, "D92: a steady 2-4 / 8-12 / 12-18"));
+        }
         m.Add(new("NABL players", "Mean age", "0.0", meanAge, 25.5, 27.5, "NBA ~26-27"));
         // Peak age: the youngest age at which players, on average, stop improving (a plain "best average ability by age"
         // is skewed by survivorship: only great players are still around at 35).

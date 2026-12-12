@@ -14,13 +14,18 @@ public sealed class DevelopmentConfig
         // CP1 (run 130): ages 22-25 close more of the gap, so a graduate with a big gap reaches most of it by 26-27, as
         // top NBA picks do. Before (0.19/0.16/0.13/0.09/0.06) about half closed by 28 even with full minutes, and in the
         // 25-season audit 94% of PA 165+ graduates fell 15+ short.
-        22 => 0.25,
-        23 => 0.23,
-        24 => 0.19,
-        25 => 0.13,
-        26 => 0.07,
-        27 => 0.03,
-        28 => 0.015,
+        // D92 A (run 413, Danny's note `danny-elite-growth-dec12`): the CP1 curve closed only about two-thirds of the gap by 27-28
+        // in play (potential 187-189 graduates peaked at 160-179), so a 50-year save ran out of MVPs. These shares and the talent
+        // factor below close about 95% of a potential-188 starter's gap by 27 and about 80% of a potential-168 starter's; bench
+        // minutes and low professionalism still fall short. Shares alone at 0.36-0.05 (tried) made 24-25 players 160+ and left
+        // 3-5% of potential-165+ prospects as busts. Before: 0.25 / 0.23 / 0.19 / 0.13 / 0.07 / 0.03 / 0.015.
+        22 => 0.30,
+        23 => 0.28,
+        24 => 0.25,
+        25 => 0.19,
+        26 => 0.12,
+        27 => 0.07,
+        28 => 0.035,
         _ => 0.0,
     };
 
@@ -37,6 +42,17 @@ public sealed class DevelopmentConfig
         36 => 9.0,
         _ => 11.0,
     };
+
+    /// <summary>D92 A (run 413): elite potential grows like elite potential. The gap share is scaled by
+    /// 1 + (potential − <see cref="TalentCentre"/>) / <see cref="TalentWidth"/>, kept within [<see cref="TalentFloor"/>,
+    /// <see cref="TalentCap"/>]: potential 188 × 1.4, 180 × 1.22, 168 × 0.89, 165 and under × 0.85 (so role players grow about as
+    /// they did before D92, and the MVP-level prospects reach their ceiling).</summary>
+    public double TalentFactor(int potential) =>
+        Math.Clamp(1 + (potential - TalentCentre) / TalentWidth, TalentFloor, TalentCap);
+    public double TalentCentre { get; set; } = 172;
+    public double TalentWidth { get; set; } = 36;
+    public double TalentFloor { get; set; } = 0.85;
+    public double TalentCap { get; set; } = 1.4;
 
     public double NoiseSd { get; set; } = 3.0;
     /// <summary>Minutes per game at which the playing-time modifier reaches its maximum.</summary>
@@ -112,7 +128,7 @@ public sealed class DevelopmentEngine
         double minutesMod = cfg.MinMinutesModifier + (cfg.MaxMinutesModifier - cfg.MinMinutesModifier) * Math.Clamp(mpg / cfg.FullMinutes, 0, 1);
         double trainingMod = 0.85 + trainingQuality / 20.0 * 0.30;
         double profMod = 0.85 + p.Hidden.Professionalism / 20.0 * 0.30;
-        double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * minutesMod * trainingMod * profMod
+        double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod
                         * People.Personalities.GrowthFactor(p, age); // W7b (run 253): a late bloomer grows later
         double fitness = (p.Attributes[Attr.NaturalFitness] + p.Attributes[Attr.Durability]) / 2.0;
         double decline = cfg.Decline(age) * (1.35 - fitness / 20.0 * 0.70) * (2.0 - profMod);
