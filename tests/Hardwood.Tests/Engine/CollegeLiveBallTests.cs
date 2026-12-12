@@ -42,6 +42,19 @@ public sealed class CollegeLiveBallTests
         Assert.InRange(on / off, 0.985, 1.015);
     }
 
+    /// <summary>Review (run 415): college under its own rules keeps its possessions too, and a trip after a defensive
+    /// rebound stays quicker than one after a make (the flat credit takes the same seconds off both).</summary>
+    [Fact]
+    public void College_keeps_its_pace_and_its_trip_shape()
+    {
+        var off = Run380ReboundPaceTests.Measure(300, Rules.College, new EngineConfig { CollegeLiveBallClock = 0, CollegeLiveBallTripCredit = 0 });
+        var on = Run380ReboundPaceTests.Measure(300, Rules.College);
+        _out.WriteLine($"college off: {off}\ncollege on:  {on}");
+        Assert.InRange(on.PossessionsPerGame / off.PossessionsPerGame, 0.985, 1.015);
+        double ratio = Run380ReboundPaceTests.Timing.Median(on.AfterRebound) / Run380ReboundPaceTests.Timing.Median(on.AfterMake);
+        Assert.InRange(ratio, 0.45, 0.75);
+    }
+
     private static double Possessions(Rules rules, EngineConfig cfg)
     {
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
