@@ -156,11 +156,15 @@ public static class Tactics
     /// <summary>Shot logit from system fit, scheme fit and the matchup, for the ten players on the floor.</summary>
     /// <param name="college">Run 194: college rules, where scheme fits are measured against college rotations
     /// (<see cref="Systems.Fit(DefensiveScheme, IReadOnlyCollection{Player}, bool)"/>).</param>
-    public static double FitLogit(Tactic off, Tactic def, IReadOnlyCollection<Player> offense, IReadOnlyCollection<Player> defense, EngineConfig cfg, bool college = false)
+    /// <param name="offLeague">H517 (run 410): the offence's league level outside the NBA (<see cref="Team.FitLeague"/>), so
+    /// its fit is measured against its own league's rotations; null for the NBA's scale.</param>
+    /// <param name="defLeague">The same for the defence.</param>
+    public static double FitLogit(Tactic off, Tactic def, IReadOnlyCollection<Player> offense, IReadOnlyCollection<Player> defense, EngineConfig cfg, bool college = false,
+        double? offLeague = null, double? defLeague = null)
     {
         double l = (college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit) * Matchup(off.System, def.Scheme);
-        if (off.System != OffensiveSystem.Balanced) l += cfg.SystemFitLogit * (college ? CollegeSystemFitScale : 1) * (Systems.Fit(off.System, offense, college) - 0.5);
-        if (def.Scheme != DefensiveScheme.Man) l -= cfg.SchemeFitLogit * (college ? CollegeSchemeFitScale : 1) * (Systems.Fit(def.Scheme, defense, college) - 0.5);
+        if (off.System != OffensiveSystem.Balanced) l += cfg.SystemFitLogit * (college ? CollegeSystemFitScale : 1) * (Systems.Fit(off.System, offense, college ? true : new FitLevel(offLeague)) - 0.5);
+        if (def.Scheme != DefensiveScheme.Man) l -= cfg.SchemeFitLogit * (college ? CollegeSchemeFitScale : 1) * (Systems.Fit(def.Scheme, defense, college ? true : new FitLevel(defLeague)) - 0.5);
         return l;
     }
 }

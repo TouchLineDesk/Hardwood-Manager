@@ -85,6 +85,7 @@ public sealed partial class GameSession
         foreach (var t in League.Teams) if (t != HumanTeam) t.Eye = null;
         HumanTeam.Eye = Job.Employed ? new CoachAi.AssistantEye(AssistantEyeSeed) : null;
         SyncTreeLeans();   // career ties step 6: the benches of your tree lean to your system (and yours never does)
+        World.SyncFitLevels();   // H517 (run 410): each club's fits against its own league's rotations (not saved)
     }
 
     /// <summary>H437 (run 374): the normal pace where <paramref name="team"/> plays (a national team: the NBA's, as every nation's is).</summary>

@@ -42,6 +42,12 @@ public sealed class Team
     [System.Text.Json.Serialization.JsonIgnore]
     public Engine.CoachLean? Lean { get; set; }
 
+    /// <summary>H517 (run 410): the mean rotation CA of this club's league outside the NBA, so its system and scheme fits
+    /// are measured against its own league's rotations (<see cref="FitLevel"/>). Null for the NBA, college and national
+    /// teams. Not saved: the world sets it from the league's profile (<see cref="World.GameWorld.SyncFitLevels"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? FitLeague { get; set; }
+
     /// <summary>Human-set rotation. When null or empty the engine picks starters and minutes itself.</summary>
     public DepthChart? DepthChart { get; set; }
 

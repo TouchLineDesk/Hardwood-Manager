@@ -57,6 +57,7 @@ public sealed partial class GameSession
         _liveSeries = null; _liveScheduled = null; _liveWorld = null; _liveCup = null;
         LeaveLiveGame();
         SyncTreeLeans();   // career ties step 6: a bench changed hands since yesterday (the carousel, a hire) leans as its coach does
+        World.SyncFitLevels();   // H517 (run 410): a club that changed leagues measures its fits against its new league's
         if (Phase == SessionPhase.Offseason) return (null, played);
         if (Phase == SessionPhase.Preseason && Today >= OpeningNight) Phase = SessionPhase.RegularSeason;
         // K35 (run 193 review): a Monday's new poll is out before our game tips off, so the live game shows the ranks it is stamped with.

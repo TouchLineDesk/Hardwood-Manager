@@ -182,16 +182,16 @@ public static class TacticsGuide
         names.Count == 0 ? "" : (space ? " " : "") + $"{label}: {string.Join(", ", names)}.";
 
     /// <summary>The best fit for this rotation (what "Assistant: set up for me" would set; H426, run 374: not the assistant's plan for a game, which follows the opponent and his Coaching) and the reason that weighs most.</summary>
-    public static string AssistantPick(IReadOnlyCollection<Player> rot, bool college)
+    public static string AssistantPick(IReadOnlyCollection<Player> rot, FitLevel level)
     {
         if (rot.Count == 0) return "";
-        var s = CoachAi.BestSystem(rot, null, college); var d = CoachAi.BestScheme(rot, null, college);
+        var s = CoachAi.BestSystem(rot, null, level); var d = CoachAi.BestScheme(rot, null, level);
         // "Ball handler: a real strength (best is X, 19.7)" reads as "(ball handler: a real strength, best is X, 19.7)".
         // Only a strength is a reason to pick it (Reasons sorts by size, so the first can be a weakness: review of PR #350).
         static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault(r => r.Effect > 0) is { } r
             ? $" ({char.ToLowerInvariant(r.Text[0])}{r.Text[1..].Replace(" (", ", ").TrimEnd(')')})" : none;
-        string noScheme = college ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
-        return $"On paper this roster suits {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, college), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
-               + $"and {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, college), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
+        string noScheme = level.College ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
+        return $"On paper this roster suits {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, level), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
+               + $"and {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, level), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
     }
 }

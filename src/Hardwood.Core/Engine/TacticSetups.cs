@@ -57,7 +57,7 @@ public static class TacticSetups
     /// the first one's place). A style card that lands on a pair already shown keeps its sliders and takes the next-best
     /// scheme for its system (the lockdown, whose pitch names its scheme, takes the next-best system), or is dropped.
     /// </summary>
-    internal static List<TacticSetup> Distinct(List<TacticSetup> list, IReadOnlyList<Player> rot, Func<OffensiveSystem, DefensiveScheme, double> edge, bool college = false)
+    internal static List<TacticSetup> Distinct(List<TacticSetup> list, IReadOnlyList<Player> rot, Func<OffensiveSystem, DefensiveScheme, double> edge, FitLevel level = default)
     {
         var shown = new List<TacticSetup>();
         bool Taken(OffensiveSystem sy, DefensiveScheme sc) => shown.Any(x => x.System == sy && x.Scheme == sc);
@@ -71,12 +71,12 @@ public static class TacticSetups
             }
             if (x.Key == "lock")
             {
-                var sys = Enum.GetValues<OffensiveSystem>().Where(sy => !Taken(sy, x.Scheme)).OrderByDescending(sy => Systems.Fit(sy, rot, college)).Cast<OffensiveSystem?>().FirstOrDefault();
-                if (sys is { } sy2) shown.Add(x with { System = sy2, SystemFit = Systems.Fit(sy2, rot, college), Edge = edge(sy2, x.Scheme) });
+                var sys = Enum.GetValues<OffensiveSystem>().Where(sy => !Taken(sy, x.Scheme)).OrderByDescending(sy => Systems.Fit(sy, rot, level)).Cast<OffensiveSystem?>().FirstOrDefault();
+                if (sys is { } sy2) shown.Add(x with { System = sy2, SystemFit = Systems.Fit(sy2, rot, level), Edge = edge(sy2, x.Scheme) });
                 continue;
             }
-            var sch = Tactics.Schemes(college).Where(sc => !Taken(x.System, sc)).OrderByDescending(sc => Systems.Fit(sc, rot, college)).Cast<DefensiveScheme?>().FirstOrDefault();
-            if (sch is { } sc2) shown.Add(x with { Scheme = sc2, SchemeFit = Systems.Fit(sc2, rot, college), Edge = edge(x.System, sc2) });
+            var sch = Tactics.Schemes(level.College).Where(sc => !Taken(x.System, sc)).OrderByDescending(sc => Systems.Fit(sc, rot, level)).Cast<DefensiveScheme?>().FirstOrDefault();
+            if (sch is { } sc2) shown.Add(x with { Scheme = sc2, SchemeFit = Systems.Fit(sc2, rot, level), Edge = edge(x.System, sc2) });
         }
         return shown;
     }
@@ -89,32 +89,33 @@ public static class TacticSetups
     public static List<TacticSetup> Suggest(Team team, Team? opp, DateOnly? on, bool college = false, double paceNormal = Paces.Nba)
     {
         var rot = CoachAi.Rotation(team, on);
+        var level = FitLevel.Of(team, college);   // H517 (run 410): against this club's own league
         var five = StartingFive(team, on);
         var read = opp == null ? null : MatchupRead.Of(team, opp, on, college);
         double Edge(OffensiveSystem s, DefensiveScheme d) => read?.Edge(s, d) ?? 0;
         // K2: every card is rated on the same rotation and the same model, so the cards, the board and the assistant agree.
         TacticSetup Make(string key, string title, string pitch, OffensiveSystem s, DefensiveScheme d, double pace = 0, int three = 50, int glass = 50, int aggr = 50, int star = 50) =>
-            new(key, title, pitch, s, d, paceNormal + pace, three, glass, aggr, star, Systems.Fit(s, rot, college), Systems.Fit(d, rot, college), Edge(s, d), false);
+            new(key, title, pitch, s, d, paceNormal + pace, three, glass, aggr, star, Systems.Fit(s, rot, level), Systems.Fit(d, rot, level), Edge(s, d), false);
 
         var list = new List<TacticSetup>();
-        var bestS = CoachAi.BestSystem(rot, null, college); var bestD = CoachAi.BestScheme(rot, null, college);
+        var bestS = CoachAi.BestSystem(rot, null, level); var bestD = CoachAi.BestScheme(rot, null, level);
         list.Add(Make("fit", "Best fit", $"What your rotation suits most: {Systems.Name(bestS).ToLower()} and {Systems.Name(bestD).ToLower()}.", bestS, bestD));
         if (opp != null && read != null)
         {
-            var (cs, cd) = CoachAi.Counter(rot, read.TheirSystem, read.TheirScheme, college);
+            var (cs, cd) = CoachAi.Counter(rot, read.TheirSystem, read.TheirScheme, level);
             list.Add(Make("plan", $"Game plan: {opp.Name}", read.PlanPitch(cs, cd), cs, cd));
         }
-        var fs = CoachAi.BestSystem(five, null, college); var fd = CoachAi.BestScheme(five, null, college);
+        var fs = CoachAi.BestSystem(five, null, level); var fd = CoachAi.BestScheme(five, null, level);
         list.Add(Make("five", "Built on your starting five", $"Suits {string.Join(", ", five.Take(5).Select(p => p.LastName))}.", fs, fd));
-        list.Add(Make("threes", "Three-point barrage", "Push the pace and let it fly: spacing, corner threes and drives.", OffensiveSystem.PaceAndSpace, CoachAi.BestScheme(rot, null, college), pace: 5, three: 82, glass: 35));
+        list.Add(Make("threes", "Three-point barrage", "Push the pace and let it fly: spacing, corner threes and drives.", OffensiveSystem.PaceAndSpace, CoachAi.BestScheme(rot, null, level), pace: 5, three: 82, glass: 35));
         list.Add(Make("inside", "Inside power", "Pound it inside, crash the glass and protect the rim.", OffensiveSystem.PostCentric, DefensiveScheme.Drop, pace: -5, three: 28, glass: 75));
-        var lockScheme = Tactics.Schemes(college).Where(x => x != DefensiveScheme.Man).OrderByDescending(x => Systems.Fit(x, rot, college)).First();
+        var lockScheme = Tactics.Schemes(college).Where(x => x != DefensiveScheme.Man).OrderByDescending(x => Systems.Fit(x, rot, level)).First();
         list.Add(Make("lock", "Defensive lockdown", $"Slow it down and defend: {Systems.Name(lockScheme).ToLower()}, get back in transition.", bestS, lockScheme, pace: -6, glass: 30, aggr: 68));
         var go = rot.OrderByDescending(p => p.Attributes[Attr.ShotCreation] + p.Attributes[Attr.MidRange]).FirstOrDefault();
         list.Add(Make("star", go != null ? $"Ride {go.LastName}" : "Ride the star", "Clear out for your best scorer and feed him.", OffensiveSystem.Isolation, bestD, pace: -3, star: 82));
         list.Add(Make("move", "Ball movement", "Cut, screen and share it: more assists and open looks.", OffensiveSystem.Motion, bestD, star: 30));
 
-        list = Distinct(list, rot, Edge, college);
+        list = Distinct(list, rot, Edge, level);
 
         // On a tie (the best fit is already the counter) the game-plan card carries the pick, so the badge sits on the plan.
         var best = list.OrderByDescending(x => x.Value).ThenByDescending(x => x.Key == "plan").First();

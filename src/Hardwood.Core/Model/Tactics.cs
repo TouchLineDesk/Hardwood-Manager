@@ -258,11 +258,11 @@ public static class Systems
 
     /// <summary>Why a system fits or doesn't (the assistant explains "why", roadmap 4): each ingredient against an average rotation, biggest first.</summary>
     /// <param name="college">Run 351: measured against college rotations (as run 194 did for the schemes).</param>
-    public static List<FitReason> Reasons(OffensiveSystem s, IReadOnlyCollection<Player> players, bool college = false) =>
-        s == OffensiveSystem.Balanced || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, college), Spread(s, college));
+    public static List<FitReason> Reasons(OffensiveSystem s, IReadOnlyCollection<Player> players, FitLevel level = default) =>
+        s == OffensiveSystem.Balanced || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, level), Spread(s, level.College));
 
-    public static List<FitReason> Reasons(DefensiveScheme s, IReadOnlyCollection<Player> players, bool college = false) =>
-        s == DefensiveScheme.Man || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, college), Spread(s, college));
+    public static List<FitReason> Reasons(DefensiveScheme s, IReadOnlyCollection<Player> players, FitLevel level = default) =>
+        s == DefensiveScheme.Man || players.Count == 0 ? new() : Explain(Parts(s, players), Center(s, level), Spread(s, level.College));
 
     private static List<FitReason> Explain(List<FitPart> parts, double center, double spread) =>
         parts.Select(p =>
@@ -283,15 +283,19 @@ public static class Systems
     /// <param name="college">Run 351: measured against college rotations. Against the pros' centres every college rotation
     /// fit every system but Balanced at 0 (as the schemes did before run 194), so every college bench ran Balanced and a
     /// college coach who picked a system paid the worst fit's price in the engine.</param>
-    public static double Fit(OffensiveSystem s, IReadOnlyCollection<Player> players, bool college = false) =>
-        s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, college)) / Spread(s, college), 0, 1);
+    public static double Fit(OffensiveSystem s, IReadOnlyCollection<Player> players, FitLevel level = default) =>
+        s == OffensiveSystem.Balanced ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, level)) / Spread(s, level.College), 0, 1);
     /// <param name="college">Run 194: measured against college rotations. Against the pros' centres every college rotation
     /// fit every scheme at 0 (college players are 4-5 points lower), so every college bench played man-to-man.</param>
-    public static double Fit(DefensiveScheme s, IReadOnlyCollection<Player> players, bool college = false) =>
-        s == DefensiveScheme.Man ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, college)) / Spread(s, college), 0, 1);
+    public static double Fit(DefensiveScheme s, IReadOnlyCollection<Player> players, FitLevel level = default) =>
+        s == DefensiveScheme.Man ? 0.5 : Math.Clamp(0.5 + (Raw(s, players) - Center(s, level)) / Spread(s, level.College), 0, 1);
 
-    private static double Center(DefensiveScheme s, bool college) => (college ? DefCenterCollege : DefCenter)[(int)s];
-    private static double Center(OffensiveSystem s, bool college) => (college ? OffCenterCollege : OffCenter)[(int)s];
+    /// <summary>H517 (run 410): outside the NBA and college a club's rotation is measured against its own league's
+    /// rotations: the line every league's mean falls on, read at the league's level (<see cref="FitLevel"/>).</summary>
+    private static double Center(DefensiveScheme s, FitLevel level) =>
+        level.College ? DefCenterCollege[(int)s] : level.League is { } ca ? DefBase[(int)s] + DefSlope[(int)s] * ca : DefCenter[(int)s];
+    private static double Center(OffensiveSystem s, FitLevel level) =>
+        level.College ? OffCenterCollege[(int)s] : level.League is { } ca ? OffBase[(int)s] + OffSlope[(int)s] * ca : OffCenter[(int)s];
     private static double Spread(OffensiveSystem s, bool college) => (college ? OffSpreadCollege : OffSpread)[(int)s];
     private static double Spread(DefensiveScheme s, bool college) => (college ? DefSpreadCollege : DefSpread)[(int)s];
 
@@ -307,6 +311,14 @@ public static class Systems
     // clubs (12.9 / 3.0, 12.73 / 3.05), and every scheme on the 365 college programs (mean / 4 SD).
     internal static double[] DefCenter = { 0, 12.01, 14.56, 15.91, 12.90, 12.73 };
     internal static double[] DefSpread = { 1, 3.0, 3.1, 4.0, 3.0, 3.05 };
+    // H517 (run 410, `hardwood schemefits --leagues`, seeds 2026 and 31): every domestic league outside the NBA (27 of
+    // them, tiers 2-5 of the pyramid included) has its rotations' mean raw score on one line in the league's mean
+    // rotation CA, raw = base + slope x CA (residual SD 0.07-0.16, against spreads of 2.5-4.3). The NBA sits above the
+    // line on the star-led systems (its real players), so it keeps its own centres.
+    internal static double[] OffBase = { 0, 7.99, 4.21, 4.19, 4.17, 8.77 };
+    internal static double[] OffSlope = { 0, 0.0614, 0.0688, 0.0899, 0.0711, 0.0490 };
+    internal static double[] DefBase = { 0, 3.76, 4.19, 4.34, 4.04, 4.09 };
+    internal static double[] DefSlope = { 0, 0.0663, 0.0819, 0.0904, 0.0721, 0.0713 };
     internal static double[] DefCenterCollege = { 0, 7.92, 9.26, 10.37, 8.33, 8.11 };
     internal static double[] DefSpreadCollege = { 1, 3.62, 4.16, 4.81, 3.58, 3.46 };
 
@@ -327,4 +339,22 @@ public static class Systems
         players.Count == 0 ? new() : Explain(PressParts(players), PressCenter, PressSpread);
 
     internal static double PressCenter = 8.42, PressSpread = 3.6; // college programs (`hardwood schemefits`)
+}
+
+/// <summary>
+/// H517 (run 410): the rotations a fit is measured against. <see cref="College"/> uses the college programs' scale (runs
+/// 194, 351); <see cref="League"/> (a league's mean rotation CA) uses that league's own rotations; neither uses the NBA's
+/// (the NBA, national teams, anything without a league). Converts from the old <c>college</c> flag, so every caller that
+/// knew only "college or not" reads as before.
+/// </summary>
+public readonly record struct FitLevel(double? League = null, bool College = false)
+{
+    public static implicit operator FitLevel(bool college) => new(null, college);
+
+    /// <summary>A team's level: college, or its league's (<see cref="Team.FitLeague"/>, set by the world).</summary>
+    public static FitLevel Of(Team? team, bool college) => college ? new(null, true) : new(team?.FitLeague);
+
+    /// <summary>The mean rotation CA of a league made with this strength offset
+    /// (<see cref="World.CompetitionProfile.StrengthOffset"/>): fitted on the same 27 leagues, residual SD 1.7.</summary>
+    public static double LevelOf(int strengthOffset) => Math.Round(110.78 + 0.816 * strengthOffset, 1);
 }

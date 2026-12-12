@@ -156,6 +156,25 @@ public static class Program
             }
             Row("pros", league.Teams.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList(), false);
             Row("college", gameWorld.College!.Programs.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList(), true);
+            if (args.Contains("--leagues"))
+            {
+                // H517 (run 410): every league's rotations against its level (mean CA of the top-9), to fit the systems'
+                // and schemes' centres as a line in the league's level.
+                FitLevel Lvl(string name, int offset) => name == "NBA" ? default : new FitLevel(FitLevel.LevelOf(offset));
+                void Lv(string name, int offset, List<IReadOnlyCollection<Player>> rots)
+                {
+                    if (rots.Count == 0) return;
+                    double ca = rots.Average(r => r.Average(p => (double)p.CurrentAbility));
+                    Console.WriteLine($"LV {name} n={rots.Count} off={offset} ca={ca:0.0} lvl={FitLevel.LevelOf(offset):0.0} "
+                        + string.Join(" ", Enum.GetValues<OffensiveSystem>().Where(o => o != OffensiveSystem.Balanced).Select(o => $"{o}={rots.Average(r => Systems.Raw(o, r)):0.00}"))
+                        + " " + string.Join(" ", Enum.GetValues<DefensiveScheme>().Where(d => d != DefensiveScheme.Man).Select(d => $"{d}={rots.Average(r => Systems.Raw(d, r)):0.00}"))
+                        + " | fits " + string.Join(" ", Enum.GetValues<OffensiveSystem>().Select(o => $"{o}={rots.Average(r => Systems.Fit(o, r, Lvl(name, offset))):0.00}"))
+                        + " " + string.Join(" ", Enum.GetValues<DefensiveScheme>().Take(4).Select(d => $"{d}={rots.Average(r => Systems.Fit(d, r, Lvl(name, offset))):0.00}")));
+                }
+                Lv("NBA", 0, league.Teams.Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList());
+                foreach (var c in gameWorld.Competitions.Where(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && c.Clubs.Count > 0))
+                    Lv(c.Key, c.Profile.StrengthOffset, c.Clubs.Where(t => t.Roster.Count >= 5).Select(t => (IReadOnlyCollection<Player>)CoachAi.Rotation(t, null)).ToList());
+            }
             return 0;
         }
 
@@ -392,6 +411,16 @@ public static class Program
                 teams = cw.Programs.OrderBy(p => p.Name).Where((_, i) => i % 12 == 0).ToList();
                 rules = cw.GameRules(cw.Season.Games.First(Hardwood.Core.College.CollegeWorld.IsRegularSeason));
             }
+            else if (ArgValue(args, "--league") is { } lk)
+            {
+                // H517 (run 410): a league abroad or in the pyramid, its clubs measured against their own league (or, with
+                // --nbascale, against the NBA's rotations as before).
+                var comp = gameWorld.Competitions.FirstOrDefault(c => c.Key == lk && c.Clubs.Count > 0);
+                if (comp == null) { Console.WriteLine($"planrange --league: no league {lk}"); return 1; }
+                gameWorld.SyncFitLevels();
+                if (args.Contains("--nbascale")) foreach (var t in comp.Clubs) t.FitLeague = null;
+                teams = comp.Clubs.ToList(); rules = comp.Profile.Rules;
+            }
             else teams = league.Teams.ToList();
             Tactic Plan(Team us, OffensiveSystem sys, DefensiveScheme sch)
             {
@@ -414,8 +443,9 @@ public static class Program
                     if (opp == us) continue;
                     var (theirSys, theirSch) = CoachAi.PlanFor(opp, us, null, college);
                     var best = CoachAi.PlanFor(us, opp, null, college);
-                    var worst = (CoachAi.RankSystems(rot, theirSch, college)[^1], CoachAi.RankSchemes(rot, theirSys, college)[^1]);
-                    var byFit = (CoachAi.RankSystems(rot, null, college)[0], CoachAi.RankSchemes(rot, null, college)[0]);
+                    var lvl = FitLevel.Of(us, college);
+                    var worst = (CoachAi.RankSystems(rot, theirSch, lvl)[^1], CoachAi.RankSchemes(rot, theirSys, lvl)[^1]);
+                    var byFit = (CoachAi.RankSystems(rot, null, lvl)[0], CoachAi.RankSchemes(rot, null, lvl)[0]);
                     double Net(OffensiveSystem s, DefensiveScheme d) =>
                         TacticProjection.Project(us, Plan(us, s, d), opp, rules, null, per, cfg) is { } l ? l.ScoredPer100 - l.AllowedPer100 : double.NaN;
                     double b = Net(best.system, best.scheme), w = Net(worst.Item1, worst.Item2), z = Net(OffensiveSystem.Balanced, DefensiveScheme.Man);
@@ -428,7 +458,7 @@ public static class Program
             double Se(IEnumerable<double> x) { var a = x.ToList(); double m = a.Average(); return Math.Sqrt(a.Sum(y => (y - m) * (y - m)) / (a.Count - 1) / a.Count); }
             var bw = bests.Zip(worsts, (a, b) => a - b).ToList(); var bz = bests.Zip(bases, (a, b) => a - b).ToList(); var fz = fitOnly.Zip(bases, (a, b) => a - b).ToList();
             var bf = bests.Zip(fitOnly, (a, b) => a - b).ToList();
-            Console.WriteLine($"planrange {(college ? "college" : "NBA")} seed {seed}: {bests.Count} pairings x {per} games · fit x{cfg.SystemFitLogit / 0.16:0.##} (system {cfg.SystemFitLogit:0.###}, scheme {cfg.SchemeFitLogit:0.###}) · matchup x{(college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit):0.##}");
+            Console.WriteLine($"planrange {(college ? "college" : ArgValue(args, "--league") is { } lk2 ? lk2 + (args.Contains("--nbascale") ? " (NBA scale)" : "") : "NBA")} seed {seed}: {bests.Count} pairings x {per} games · fit x{cfg.SystemFitLogit / 0.16:0.##} (system {cfg.SystemFitLogit:0.###}, scheme {cfg.SchemeFitLogit:0.###}) · matchup x{(college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit):0.##}");
             Console.WriteLine($"net per 100: best {bests.Average():+0.00;-0.00} · fit only {fitOnly.Average():+0.00;-0.00} · baseline {bases.Average():+0.00;-0.00} · worst {worsts.Average():+0.00;-0.00}");
             Console.WriteLine($"best - worst {bw.Average():0.00} (se {Se(bw):0.00}) · best - baseline {bz.Average():0.00} (se {Se(bz):0.00}) · fit only - baseline {fz.Average():0.00} (se {Se(fz):0.00}) · matchup's part (best - fit only) {bf.Average():0.00} (se {Se(bf):0.00})");
             return 0;

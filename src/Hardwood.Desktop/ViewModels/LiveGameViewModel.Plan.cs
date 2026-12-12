@@ -136,7 +136,7 @@ public sealed partial class LiveGameViewModel
         if (PlanOffence)
         {
             var rot = CoachAi.Rotation(Us, Session.Today);
-            rows.Add(PlanRows.System(B, Enum.GetValues<OffensiveSystem>().Select(s => PlanRows.Option(s, rot, college, Tactics.Matchup(s, theirs.Scheme))).ToList(), t.System,
+            rows.Add(PlanRows.System(B, Enum.GetValues<OffensiveSystem>().Select(s => PlanRows.Option(s, rot, FitLevel.Of(Us, college), Tactics.Matchup(s, theirs.Scheme))).ToList(), t.System,
                 o => Change("system", o.Name, x => x.System = o.System!.Value), Them.Abbreviation));
             rows.Add(PlanRows.Pace(B, t.Pace, PaceNormal, v => Change("pace", "Pace: " + Paces.Word(v, PaceNormal), x => x.Pace = v), TacticsGuide.SliderLine(TacticsGuide.Slider.Pace, t.Pace, t.System, college, t.FullCourtPress, PaceNormal)));
             rows.Add(PlanRows.Threes(B, t.ThreePointEmphasis, v => Change("threes", "Threes: " + Hardwood.Core.Presentation.RailWords.Threes(v), x => x.ThreePointEmphasis = v)));
@@ -150,7 +150,7 @@ public sealed partial class LiveGameViewModel
         else if (PlanDefence)
         {
             var rot = CoachAi.Rotation(Us, Session.Today);
-            rows.Add(PlanRows.Scheme(B, Tactics.Schemes(college).Select(d => PlanRows.Option(d, rot, college, -Tactics.Matchup(theirs.System, d))).ToList(), t.Scheme,
+            rows.Add(PlanRows.Scheme(B, Tactics.Schemes(college).Select(d => PlanRows.Option(d, rot, FitLevel.Of(Us, college), -Tactics.Matchup(theirs.System, d))).ToList(), t.Scheme,
                 o => Change("scheme", o.Name, x => x.Scheme = o.Scheme!.Value), Them.Abbreviation));
             rows.Add(PlanRows.Pressure(B, t.DefensiveAggression, v => Change("pressure", "Pressure: " + Hardwood.Core.Presentation.RailWords.Pressure(v), x => x.DefensiveAggression = v), college));
             rows.Add(PlanRows.Double(B, t.DoubleStar, v => Change("double", v ? "Double-team on" : "Double-team off", x => x.DoubleStar = v), star));

@@ -249,7 +249,7 @@ public sealed partial class TacticsViewModel
         var shown = ShownScheme;
         SchemeCards = Schemes.Select(o =>
         {
-            var why = Hardwood.Core.Model.Systems.Reasons(o.Scheme!.Value, rot, College);
+            var why = Hardwood.Core.Model.Systems.Reasons(o.Scheme!.Value, rot, Lvl);
             var top = why.FirstOrDefault();
             string reason = o.Scheme == DefensiveScheme.Man ? "The baseline: asks nothing special" : top == null ? "" : Compact(Short(top.Text));
             var col = o.Scheme == DefensiveScheme.Man || top == null || Math.Abs(top.Effect) < 0.025 ? Controls.StatChip.Muted
@@ -324,7 +324,7 @@ public sealed partial class TacticsViewModel
         }
         else
         {
-            var why = Hardwood.Core.Model.Systems.Reasons(scheme, rot, College);
+            var why = Hardwood.Core.Model.Systems.Reasons(scheme, rot, Lvl);
             var good = why.Where(r => r.Effect >= 0.025).MaxBy(r => r.Effect);
             var bad = why.Where(r => r.Effect <= -0.025).MinBy(r => r.Effect);
             if (good != null) lines.Add(new ProCon(true, Compact(Short(good.Text), Who(good.Text)), good.Text));

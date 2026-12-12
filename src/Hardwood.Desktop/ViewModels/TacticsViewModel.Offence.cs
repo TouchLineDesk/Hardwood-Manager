@@ -193,7 +193,7 @@ public sealed partial class TacticsViewModel
         var rot = CoachAi.Rotation(Me, on);
         SystemCards = Systems.Select(o =>
         {
-            var why = Hardwood.Core.Model.Systems.Reasons(o.System!.Value, rot, College);
+            var why = Hardwood.Core.Model.Systems.Reasons(o.System!.Value, rot, Lvl);
             var top = why.OrderByDescending(r => Math.Abs(r.Effect)).FirstOrDefault();
             string reason = o.System == OffensiveSystem.Balanced ? "The baseline: asks nothing special" : top == null ? "" : Short(top.Text);
             var col = o.System == OffensiveSystem.Balanced || top == null || Math.Abs(top.Effect) < 0.025 ? Controls.StatChip.Muted
