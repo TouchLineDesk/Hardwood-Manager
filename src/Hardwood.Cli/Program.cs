@@ -15,6 +15,7 @@ namespace Hardwood.Cli;
 ///   hardwood roster [--seed N] [--team ABBR]
 ///   hardwood audit [--seed N] [--seasons N] [--out report.md] [--full-sim]
 ///                                        play N seasons (the NBA + world) and check the results against real basketball
+///   hardwood potentials [--seed N]      H522: the potentials of the made-up under-22s outside the NBA on day one
 ///   hardwood collegebox [--seed N] [--games N]   K11: the college box score under the full engine (ORB%, TOV%, FTA/FGA, 3PA rate)
 ///   hardwood lategame [--seed N] [--games N]   K28: intentional fouls late in college and NBA games
 ///   hardwood madness [--seed N] [--tournaments N] [--out report.md]
@@ -137,6 +138,23 @@ public static class Program
             double k = sxy / sxx;
             foreach (var (x, y) in xs) sres += (y - k * x) * (y - k * x);
             Console.WriteLine($"engine college: margin per strength point {k:0.000}, residual sd {Math.Sqrt(sres / xs.Count):0.00}, n {xs.Count}, mean gap sd {Math.Sqrt(xs.Average(t => t.x * t.x)):0.0}");
+            return 0;
+        }
+
+        if (cmd == "potentials")
+        {
+            // H522 (run 411): the potential of the made-up under-22s outside the NBA (abroad and the USA pyramid) on day one:
+            // how many share the top value, how many distinct values, and the share past the top league's prime line.
+            var day = new DateOnly(2026, 10, 1);
+            var young = gameWorld.Competitions.SelectMany(c => c.Clubs).SelectMany(t => t.Roster).DistinctBy(p => p.Id)
+                .Where(p => !Hardwood.Core.RealWorld.RealNames.IsReal(p.FirstName, p.LastName) && p.Age(day) < 22).ToList();
+            int top = young.Max(p => p.PotentialAbility);
+            Console.WriteLine($"under-22s outside the NBA: {young.Count}; potential max {top} ({young.Count(p => p.PotentialAbility == top)} at it), "
+                + $"at 124 {young.Count(p => p.PotentialAbility == 124)}, distinct {young.Select(p => p.PotentialAbility).Distinct().Count()}, "
+                + $">= {ContractMarket.PrimeLine} {young.Count(p => p.PotentialAbility >= ContractMarket.PrimeLine)}, "
+                + $"headroom (PA-CA) mean {young.Average(p => p.PotentialAbility - p.CurrentAbility):0.0}, 0-headroom {young.Count(p => p.PotentialAbility == p.CurrentAbility)}");
+            foreach (var g in young.GroupBy(p => p.PotentialAbility / 4 * 4).OrderBy(g => g.Key))
+                Console.WriteLine($"  PA {g.Key}-{g.Key + 3}: {g.Count()}");
             return 0;
         }
 
