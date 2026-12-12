@@ -732,6 +732,7 @@ public sealed class GameSimulator
             int mark = TimeoutRules.MediaMarks[_mediaNext];
             while (_mediaNext < TimeoutRules.MediaMarks.Length && _clock < TimeoutRules.MediaMarks[_mediaNext]) _mediaNext++;
             Rest(TimeoutRules.MediaSeconds);
+            _breakEdge = 0;   // #1350 review: the defence is set after the break
             _result.MediaTimeouts.Add(new MediaTimeoutCall(_period, _clock, mark, Score(_home), Score(_away)));
             if (_pbp != null) Log($"Media timeout (under {mark / 60}:00)");
         }
@@ -741,6 +742,7 @@ public sealed class GameSimulator
             side.TimeoutsLeft--; side.Box.Timeouts = side.TimeoutsLeft; side.Box.TimeoutsUsed++;
             side.RunAgainst = 0; side.AfterTimeout = true;
             _afterRebound = false;   // run 380 review: after a timeout the defence is set, so no quick trip off the rebound
+            _breakEdge = 0;          // #1350 review: nor an open first shot off the glass
             Rest(_to.Seconds);
             // K38: a bench's timeout under a media mark is that mark's media timeout.
             if (_to.HasMediaTimeouts && _period <= _rules.Periods)
@@ -1445,6 +1447,7 @@ public sealed class GameSimulator
 
         private void CommitFoul(Side def, Player fouler)
         {
+            _breakNow = 0;   // #1350 review: after any whistle the defence is set (a reach-in's inbound, a putback off a free throw)
             var l = def.Line(fouler);
             l.Fouls++;
             def.TeamFouls++;
