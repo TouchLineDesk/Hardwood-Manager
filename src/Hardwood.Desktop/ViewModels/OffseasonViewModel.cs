@@ -721,7 +721,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     public bool ConfirmingRelease => PendingRelease != null;
     partial void OnSelectedRosterPlayerChanged(PlayerRow? value) { if (value?.Player != PendingRelease) PendingRelease = null; }
     public string ReleaseQuestion => PendingRelease is { } r
-        ? $"Release {r.Name}? He becomes a free agent at once and any club can sign him. You can't undo it."
+        ? (Session.MyExpiring.Contains(r) ? $"Release {r.Name}? He becomes a free agent at once and any club can sign him. You can't undo it."
+           : $"Release {r.Name}? He becomes a free agent at once and any club but yours can sign him for a year. {Session.ReleaseCostLine(r)} You can't undo it.".Replace("  ", " "))
         : "";
 
     /// <summary>Release selected: asks first (<see cref="ConfirmRelease"/> does it).</summary>
@@ -745,9 +746,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
         if (PendingRelease is not { } p) return;
         PendingRelease = null;
         if (!Session.Employed || !Session.HumanTeam.Roster.Contains(p)) return;
-        if (Session.MyExpiring.Contains(p)) Session.ReleaseExpiring(p);
-        else if (Session.InNabl && Session.Offseason is { } summer) summer.Waive(Session.HumanTeam, p);
-        else { Session.HumanTeam.Roster.Remove(p); p.TeamId = null; p.Contract = null; Session.League.FreeAgents.Add(p); Session.SaveNow(); }
+        // H279 + H338 (run 407): one rule for every release (the cost and the year's bar live in GameSession.Waive).
+        if (Session.Waive(p, ignoreMinimum: true) is { } why) { Status = why; return; }
         Status = $"Released {p.Name}.";
         Shell.AfterTick();
         Refresh();

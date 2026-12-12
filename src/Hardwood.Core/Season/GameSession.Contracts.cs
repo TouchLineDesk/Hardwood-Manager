@@ -266,22 +266,34 @@ public sealed partial class GameSession
     /// <summary>
     /// Waive one of your players: he becomes a free agent at once (H44, run 81: moved here from the Transactions page so
     /// the checks live with the rule). Returns null when done, else why not. Reads no random numbers.
+    /// H279 + H338 (run 407, D87 B): a player under contract costs the club what he has earned this season and half of
+    /// what's left on his deal (<see cref="ReleaseCostOf"/>), and can't sign for your club again for a year
+    /// (<see cref="WaiverBar"/>). A deal that is up costs nothing and bars nothing. The summer page passes
+    /// <paramref name="ignoreMinimum"/>: the roster minimum is the season's rule, checked before the season starts.
     /// </summary>
-    public string? Waive(Player p)
+    public string? Waive(Player p, bool ignoreMinimum = false)
     {
         if (RosterMovesClosed is { } closed) return closed;
         var team = HumanTeam;
         if (!team.Roster.Contains(p)) return $"{p.Name} isn't on your roster.";
-        if (team.Roster.Count <= MyRosterMin) return $"You need at least {MyRosterMin} players.";
+        if (!ignoreMinimum && team.Roster.Count <= MyRosterMin) return $"You need at least {MyRosterMin} players.";
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
         // Run 364 (review): a player whose deal is up leaves the summer's list too. Released the plain way he stayed on it, so he
         // could "re-sign" without coming back to the roster.
         if (MyExpiring.Contains(p)) { ReleaseExpiring(p); return null; }
-        team.Roster.Remove(p);
-        p.TeamId = null; p.Contract = null;
-        League.FreeAgents.Add(p);
+        var cost = ChargeRelease(p);
+        // The NBA's summer keeps its own list of the summer's releases (its report); elsewhere the roster changes here.
+        if (InNabl && Phase == SessionPhase.Offseason && Offseason is { Phase: not OffseasonPhase.NotStarted } summer) summer.Waive(team, p);
+        else
+        {
+            team.Roster.Remove(p);
+            p.TeamId = null; p.Contract = null;
+            League.FreeAgents.Add(p);
+        }
+        _talks.Remove(p.Id);
         Engine.Lineups.Departed(team, p, Today);   // H328 (run 385)
-        Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.", "Transactions");
+        string paid = cost.Charge > 0 ? $" It cost the club {Budgets.Money(cost.Charge)}." : "";
+        Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.{paid} He can't sign for {team.Name} again for a year.", "Transactions");
         SaveNow();
         return null;
     }
@@ -347,6 +359,7 @@ public sealed partial class GameSession
         if (AgreedFees.ContainsKey(p.Id))
             return !WindowOpen ? WindowText : !ignoreRoster && RosterFullReason is { } fullFee ? fullFee : null;
         if (!League.FreeAgents.Contains(p)) return $"{p.Name} is under contract elsewhere. Agree a fee with his club first (Transactions page).";
+        if (WaiverBar(p) is { } barred) return barred;   // H338 (run 407): no waive-and-re-sign
         // Run 274 (H304): the reasons a free place wouldn't help come before "release someone first", so the panel doesn't ask
         // for a release (which can't be undone) to talk to a player who won't sign anyway (Houston's Ajay Mitchell, waiting
         // for the NBA).

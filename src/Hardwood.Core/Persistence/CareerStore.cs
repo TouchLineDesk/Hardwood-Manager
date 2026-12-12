@@ -33,7 +33,7 @@ public static class CareerStore
         Put("owners", SaveFile.ToJson(clubs.ToDictionary(t => t.Id, t => t.Owner)));
         Put("coaches", SaveFile.ToJson(clubs.ToDictionary(t => t.Id, t => t.CoachName)));
         Put("money", SaveFile.ToJson(clubs.ToDictionary(t => t.Id, t => t.Money)));
-        Put("transfers", SaveFile.ToJson(new TransferState(s.TransferLog, s.IncomingBids, s.AgreedFees, s.MyBids, s.TransferTargets, s.DraftBoard)));
+        Put("transfers", SaveFile.ToJson(new TransferState(s.TransferLog, s.IncomingBids, s.AgreedFees, s.MyBids, s.TransferTargets, s.DraftBoard, s.WaivedPlayers)));
         Put("digest", SaveFile.ToJson(new DigestState(s.WorldDigest, s.LastDigest, s.WeekResults, s.WeekKnocks, s.WeekRecruiting)));
         Put("inbox", SaveFile.ToJson(s.InboxSettings));
         Put("head_to_head", SaveFile.ToJson(s.HeadToHeadBook));
@@ -72,6 +72,7 @@ public static class CareerStore
             s.MyBids.Clear(); s.MyBids.AddRange(ts.Mine ?? new());
             s.TransferTargets.Clear(); s.TransferTargets.AddRange(ts.Targets ?? new());   // run 364; older saves have none
             s.DraftBoard.Clear(); s.DraftBoard.AddRange(ts.Board ?? new());   // run 365; older saves have none
+            s.WaivedPlayers.Clear(); s.WaivedPlayers.AddRange(ts.Waived ?? new());   // H338 (run 407); older saves have none
         }
         if (Get("digest") is { } dj && SaveFile.FromJson<DigestState>(dj) is { } ds)
         {
@@ -192,7 +193,7 @@ public static class CareerStore
         }
     }
 
-    private sealed record TransferState(List<TransferRecord>? Log, List<IncomingBid>? Incoming, Dictionary<int, long>? Agreed, List<MyBid>? Mine = null, List<int>? Targets = null, List<int>? Board = null);
+    private sealed record TransferState(List<TransferRecord>? Log, List<IncomingBid>? Incoming, Dictionary<int, long>? Agreed, List<MyBid>? Mine = null, List<int>? Targets = null, List<int>? Board = null, List<WaivedPlayer>? Waived = null);
 
     internal static void CreateSchema(SqliteConnection conn) =>
         SaveFile.Exec(conn, "CREATE TABLE IF NOT EXISTS career_meta(key TEXT PRIMARY KEY, value TEXT);");
