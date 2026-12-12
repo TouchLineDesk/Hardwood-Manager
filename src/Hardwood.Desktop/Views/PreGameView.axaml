@@ -157,10 +157,11 @@
         <Grid x:Name="Panels" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto">
           <Border x:Name="FivesPanel" Classes="panel" Padding="12" Margin="0,0,14,0" VerticalAlignment="Top">
             <StackPanel Spacing="6">
-              <WrapPanel>
-                <TextBlock Text="STARTING FIVES · WHO GUARDS WHOM" Classes="cap" Margin="0,0,16,2"/>
+              <!-- Run 406: the mismatch line has its own row (in a WrapPanel beside the caption it wrapped a line short at 1280/130%) -->
+              <StackPanel Spacing="2">
+                <TextBlock Text="STARTING FIVES · WHO GUARDS WHOM" Classes="cap"/>
                 <TextBlock x:Name="MismatchText" Text="{Binding MismatchLine}" Foreground="{Binding MismatchFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
-              </WrapPanel>
+              </StackPanel>
               <TextBlock Text="Not enough fit players to name the fives." IsVisible="{Binding NoFives}" Foreground="#9AA3B2"/>
               <ItemsControl x:Name="FivesList" ItemsSource="{Binding Fives}">
                 <ItemsControl.ItemTemplate>

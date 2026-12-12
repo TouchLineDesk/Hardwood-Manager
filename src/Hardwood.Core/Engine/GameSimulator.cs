@@ -94,7 +94,7 @@ public sealed class GameSimulator
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult
         {
@@ -127,7 +127,7 @@ public sealed class GameSimulator
     public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        CoachAi.Prepare(home, away, date, rules.OneAndOne, _cfg); CoachAi.Prepare(away, home, date, rules.OneAndOne, _cfg); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);
@@ -1381,7 +1381,7 @@ public sealed class GameSimulator
 
             if (_rng.Chance(pOff))
             {
-                var w = off.OnCourt.Select(p => Math.Pow(p.Attributes[Attr.OffensiveRebounding] + (p.HeightCm - 195) * 0.1 + p.Attributes[Attr.Vertical] * 0.3, 2) * (0.5 + p.Tendencies.CrashGlass / 100.0)).ToArray();
+                var w = off.OnCourt.Select(p => Math.Pow(Math.Max(0.5, p.Attributes[Attr.OffensiveRebounding] + (p.HeightCm - 195) * 0.1 + p.Attributes[Attr.Vertical] * 0.3), _cfg.ReboundSharePower) * (0.5 + p.Tendencies.CrashGlass / 100.0)).ToArray();
                 var r = off.OnCourt[_rng.WeightedIndex(w)];
                 off.Line(r).OReb++;
                 chanceIndex++;
@@ -1393,7 +1393,7 @@ public sealed class GameSimulator
             }
             else
             {
-                var w = def.OnCourt.Select(p => Math.Pow(p.Attributes[Attr.DefensiveRebounding] + (p.HeightCm - 195) * 0.12 + p.Attributes[Attr.Strength] * 0.2, 2)).ToArray();
+                var w = def.OnCourt.Select(p => Math.Pow(Math.Max(0.5, p.Attributes[Attr.DefensiveRebounding] + (p.HeightCm - 195) * 0.12 + p.Attributes[Attr.Strength] * 0.2), _cfg.ReboundSharePower)).ToArray();
                 var r = def.OnCourt[_rng.WeightedIndex(w)];
                 def.Line(r).DReb++;
                 Play(PlayKind.DefensiveRebound, def, r);

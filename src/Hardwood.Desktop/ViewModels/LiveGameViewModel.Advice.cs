@@ -82,7 +82,7 @@ public sealed partial class LiveGameViewModel
     private (List<Player> Us, List<Player> Them, Player? Star) Floor()
     {
         var (us, them) = UsHome ? (_live.HomeOnCourt, _live.AwayOnCourt) : (_live.AwayOnCourt, _live.HomeOnCourt);
-        return (us.ToList(), them.ToList(), them.MaxBy(p => GameSimulator.GoToWeight(p, Them.Tactic)));
+        return (us.ToList(), them.ToList(), them.MaxBy(p => GameSimulator.GoToWeight(p, Them.Tactic, null, EngineConfig.Default.ForBench(_live.Result.Periods == 2))));
     }
 
     /// <summary>The call no longer holds: one of the four has gone off, he has missed on his man, or he is now their go-to man and

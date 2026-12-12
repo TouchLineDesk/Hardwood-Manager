@@ -81,9 +81,9 @@ public class TacticsTests
         a.Tactic.System = OffensiveSystem.Balanced;
         a.Tactic.DoubleStar = false;
         // Their star is whoever takes their shots (the engine's go-to man), not simply their highest-rated player.
-        var sim = new GameSimulator();
-        var first = sim.Simulate(a, b, league.Rules, 100UL, date: On);
-        var star = b.Roster.MaxBy(p => first.Away.LineFor(p).FGA)!;
+        // Run 406: the man the bench doubles (CoachAi.TheirStar, the engine's go-to weight), not one game's top shooter,
+        // who with flatter usage can be another man.
+        var star = CoachAi.TheirStar(b, On, a).star!;
         var normal = Play(a, b, 40, league.Rules, star);
         a.Tactic.DoubleStar = true;
         var doubled = Play(a, b, 40, league.Rules, star);

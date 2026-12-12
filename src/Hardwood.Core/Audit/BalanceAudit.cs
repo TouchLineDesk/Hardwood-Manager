@@ -100,6 +100,7 @@ public static class BalanceAudit
         var tpRate = new List<double>(); var ftRate = new List<double>(); var home = new List<double>(); var ot = new List<double>();
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
+        var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
         var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var meanAge = new List<double>();
         var devYoung = new List<double>(); var devPrime = new List<double>(); var devOld = new List<double>();
@@ -228,6 +229,10 @@ public static class BalanceAudit
             orebPer.Add(boxes.Average(b => b.OReb));
             at28.Add(boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
                 .Count(g => g.Count() >= 50 && g.Average(l => l.Points) >= 28));
+            var rpg = boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
+                .Where(g => g.Count() >= 50).Select(g => g.Average(l => (double)l.Rebounds)).ToList();
+            at12reb.Add(rpg.Count(r => r >= 12));
+            rebLeader.Add(rpg.DefaultIfEmpty(0).Max());
             home.Add(games.Count(g => g.Winner == g.Home) / (double)games.Count);
             ot.Add(games.Count(g => g.Overtimes > 0) / (double)games.Count);
             var table = played.Outcome.Standings.All();
@@ -273,6 +278,10 @@ public static class BalanceAudit
         m.Add(new("NABL games", "Turnovers per team per game", "0.0", tovPer, 13.0, 15.5, "NBA 2018-25"));
         m.Add(new("NABL games", "Offensive rebounds per team per game", "0.0", orebPer, 9.7, 12.0, "NBA 2018-25"));
         m.Add(new("NABL competitive balance", "Players at 28+ points a game (50+ games)", "0", at28, 2, 8, "NBA 2018-25: about 3-7"));
+        // H537 (run 406): the boards went to the same few bigs (16-18 players at 12+ a game, leader 15+). NBA 2018-25: about
+        // 3-6 players at 12+ (50+ games), the leader 13.5-15.6 (Drummond 15.6, Gobert 14.7, Sabonis 13.9).
+        m.Add(new("NABL competitive balance", "Players at 12+ rebounds a game (50+ games)", "0", at12reb, 2, 8, "NBA 2018-25: about 3-6"));
+        m.Add(new("NABL competitive balance", "Rebounding leader (per game)", "0.0", rebLeader, 12.5, 16.0, "NBA 2018-25: 13.5-15.6"));
         m.Add(new("NABL games", "Home win %", "0.000", home, 0.53, 0.60, "NBA 2018-25"));
         m.Add(new("NABL games", "Games going to overtime", "0.000", ot, 0.04, 0.08, "NBA ~5-6%"));
         // Records: NBA best record 57-68 wins, worst 15-25, spread (SD of wins) ~11-14 over recent seasons.
