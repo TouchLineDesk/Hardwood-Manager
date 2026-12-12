@@ -30,6 +30,11 @@ public class OutsidePotentialTests
         Assert.InRange(GameWorld.OutsidePotential(100, 45, null), 115, 122);
         Assert.Equal(ContractMarket.PrimeLine, top);
         Assert.True(GameWorld.OutsidePotential(110, 30, null) < GameWorld.OutsidePotential(110, 60, null));
+        // Review (run 411): a compression only: never more headroom than the generator drew, however far below the line.
+        for (int ca = 40; ca <= 124; ca += 7)
+            for (int h = 0; h <= 80; h += 3)
+                Assert.True(GameWorld.OutsidePotential(ca, h, null) <= ca + h, $"CA {ca}, headroom {h}");
+        Assert.Equal(88, GameWorld.OutsidePotential(60, 28, null));
         // H123: a weak league's reach still binds (a ceiling of 110: reach 110 + 8 + 4).
         Assert.True(GameWorld.OutsidePotential(110, 80, 110) <= 110 + GameWorld.PotentialReach + 4);
     }
@@ -49,8 +54,8 @@ public class OutsidePotentialTests
         Assert.True(biggest.Count() < young.Count * 0.09, $"{biggest.Count()} of {young.Count} at potential {biggest.Key}");
         Assert.True(young.Select(p => p.PotentialAbility).Where(pa => pa >= 116).Distinct().Count() >= 8);
         Assert.All(young, p => Assert.InRange(p.PotentialAbility, p.CurrentAbility, ContractMarket.PrimeLine - 1));
-        // The mean headroom is kept (about 31 before and after), so young players abroad grow as much as before on average.
-        Assert.InRange(young.Average(p => p.PotentialAbility - p.CurrentAbility), 28, 35);
+        // Most of the mean headroom is kept (about 31 before, 28-29 after: the loss is near the line).
+        Assert.InRange(young.Average(p => p.PotentialAbility - p.CurrentAbility), 26, 35);
         // Ability abroad stays below the top league's line (run 338).
         Assert.All(young, p => Assert.True(p.CurrentAbility < ContractMarket.PrimeLine));
     }

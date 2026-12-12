@@ -272,12 +272,12 @@ public sealed class GameWorld
     /// league's line (run 338: a player in his prime of top-league calibre plays in the top league).</summary>
     public const int OutsidePotentialTop = ContractMarket.PrimeLine;
     /// <summary>H522 (run 411): the headroom (raw points) over which a player closes about two thirds of his room to
-    /// <see cref="OutsidePotentialTop"/>. At 30 the under-22s abroad keep their old mean headroom (about 31).</summary>
+    /// <see cref="OutsidePotentialTop"/>. At 30 the under-22s abroad keep most of their old mean headroom (31.5 → 28.7 on seed 9; the loss is near the line).</summary>
     public const double OutsidePotentialScale = 30;
 
     /// <summary>H522 (run 411): a made-up pro's potential outside the top league, from his ability and the headroom the
     /// generator drew for his age: he keeps 1 − e^(−headroom / <see cref="OutsidePotentialScale"/>) of the room between his
-    /// ability and <see cref="OutsidePotentialTop"/>, and never more than his league's reach (H123). Smooth in both, so
+    /// ability and <see cref="OutsidePotentialTop"/>, never more than he drew and never more than his league's reach (H123). Smooth in both, so
     /// potentials spread instead of piling on one number. Never below his ability.</summary>
     public static int OutsidePotential(int ca, int headroom, int? leagueCeiling)
     {
@@ -285,7 +285,9 @@ public sealed class GameWorld
         if (leagueCeiling is int c) top = Math.Min(top, c + PotentialReach + 4);
         if (headroom <= 0 || ca >= top) return ca;
         int pa = ca + (int)Math.Round((top - ca) * (1 - Math.Exp(-headroom / OutsidePotentialScale)));
-        return Math.Clamp(pa, ca, top - 1);
+        // Review (run 411): a compression only. Far below the line the room is wider than the scale, and the curve would
+        // otherwise hand a bench player more headroom than the generator drew (CA 60, 28 → 39).
+        return Math.Clamp(Math.Min(pa, ca + headroom), ca, top - 1);
     }
 
     /// <summary>How far above its league's ceiling a made-up pro abroad can be rated (H123).</summary>
