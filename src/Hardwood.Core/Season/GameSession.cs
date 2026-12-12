@@ -164,6 +164,7 @@ public sealed partial class GameSession
         // assistant's setup: the system and scheme that suit the roster, everyone in his best role.
         // A loaded career (it brings its random state) keeps its tactics as saved: Auto there means you delegated
         // tactics on the Staff page, and the load mustn't switch that off (review #14, the bug finder).
+        World.SyncFitLevels();   // H517 review: the opening setup of a club abroad reads its own league's fits
         if (HumanTeam.Tactic.Auto && rngState == null) CoachAi.AssistantSetup(HumanTeam, InCollege);
         SyncAssistantEye();   // run 350: your assistant plans your games (his Coaching rating decides how often he misreads)
         Jobs.Board.EnsureOwnersAndCoaches(League, seed);

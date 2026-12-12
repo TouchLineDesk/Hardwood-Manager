@@ -95,4 +95,28 @@ public sealed class LeagueFitTests
         // Not saved: the property is ignored by the JSON writer.
         Assert.NotNull(typeof(Team).GetProperty(nameof(Team.FitLeague))!.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), false).SingleOrDefault());
     }
+
+    [Fact]
+    public void A_new_career_abroad_opens_on_the_setup_its_own_league_suits_and_a_reload_keeps_every_level()
+    {
+        var league = new Hardwood.Core.Generation.WorldGenerator(new Hardwood.Core.Rng(3)).Generate("North American Basketball League", 2026, new DateOnly(2026, 10, 1));
+        var world = GameWorld.Generate(league, 3, GameSession.DefaultFullSim, new DateOnly(2026, 10, 1));
+        int id = world["esp"].Clubs[3].Id;
+        var dir = Path.Combine(Path.GetTempPath(), "hw-h517-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "career.hwsave");
+            var s = GameSession.NewGame(3, id, path);
+            var me = s.HumanTeam; var rot = CoachAi.Rotation(me, null);
+            Assert.NotNull(me.FitLeague);
+            Assert.Equal(CoachAi.BestSystem(rot, null, FitLevel.Of(me, false)), me.Tactic.System);
+            Assert.Equal(CoachAi.BestScheme(rot, null, FitLevel.Of(me, false)), me.Tactic.Scheme);
+            s.SaveNow();
+            var levels = s.World.Clubs.DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => t.FitLeague);
+            var back = GameSession.Load(path);
+            Assert.All(back.World.Clubs, t => Assert.Equal(levels[t.Id], t.FitLeague));
+            Assert.All(back.League.Teams.Where(t => back.World.Nabl.Teams.Contains(t)), t => Assert.Null(t.FitLeague));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
 }
