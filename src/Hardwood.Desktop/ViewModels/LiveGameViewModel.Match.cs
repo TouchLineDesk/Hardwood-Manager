@@ -276,7 +276,11 @@ public sealed partial class LiveGameViewModel
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.
         var calls = _pendingCalls;
         _pendingCalls = _calls.For(events, r.Home, r.Away, homeBefore, awayBefore, Short(HomeTeam), Short(AwayTeam), r.Periods, _live.FoulsToFoulOut);
-        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls));
+        // D91 C part 2 (run 414): the dead ball before this trip is played out on the court (a timeout's huddle, the
+        // walk back and the inbound from where the ball went dead, the clock stopped until the catch).
+        bool timeout = r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore;
+        Spot? deadAt = _script is { } last && last.Length > 0 ? last.Sample(last.Length).Ball : null;
+        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = deadAt });
         // The log gets this possession's calls when it has played out (after its plays), not before.
         _logCalls = _pendingCalls.ToList();
         // Review (run 152): a possession that ends a period or the game has no next possession to say its calls, so
