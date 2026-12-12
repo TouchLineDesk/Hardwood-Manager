@@ -40,8 +40,9 @@ public sealed class FirstOptionTests
     [Fact]
     public void A_real_season_gives_the_shots_to_the_men_who_take_them_in_real_life()
     {
-        var now = Season(31, EngineConfig.Default);
-        var old = Season(31, new EngineConfig { ShotCreationUsageWeight = 1.2, RoleUsagePower = 1.0 });
+        // D84 B (run 409): both at the pace this was tuned on (the stretch on), so only who shoots differs.
+        var now = Season(31, new EngineConfig { HalfCourtStretch = 1.0 });
+        var old = Season(31, new EngineConfig { ShotCreationUsageWeight = 1.2, RoleUsagePower = 1.0, HalfCourtStretch = 1.0 });
         _out.WriteLine($"old: same {old.Same}/{old.Clubs}, top two {old.InRealTopTwo}, r {old.Correlation:F2}, club order {old.RankCorrelation:F2}");
         _out.WriteLine($"now: same {now.Same}/{now.Clubs}, top two {now.InRealTopTwo}, r {now.Correlation:F2}, club order {now.RankCorrelation:F2}");
         foreach (var m in now.Misses) _out.WriteLine("miss " + m);

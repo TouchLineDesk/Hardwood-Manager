@@ -63,7 +63,10 @@ public class MadnessRealismTests
         Assert.Equal(cfg.HomeLogit, college.HomeLogit);
         Assert.Equal(0, cfg.For(Rules.CollegeNeutral).HomeLogit);
         Assert.Same(cfg, cfg.For(Rules.Nba)); // the pros are untouched
-        Assert.Same(cfg, cfg.For(Rules.Fiba));
+        // D84 B (run 409): a 40-minute game keeps the D83 stretch the 48-minute game dropped; nothing else moves.
+        var fiba = cfg.For(Rules.Fiba);
+        Assert.Equal(cfg.SkillBeta, fiba.SkillBeta); Assert.Equal(cfg.HomeLogit, fiba.HomeLogit); Assert.Equal(cfg.ContestBeta, fiba.ContestBeta);
+        Assert.Equal(cfg.CollegeHalfCourtStretch, fiba.HalfCourtStretch);
         Assert.Equal(Rules.CollegeMadness, CollegeWorld.RulesFor(new CollegeGame { Event = CollegeWorld.Madness })); // K21 (run 163)
         Assert.Equal(Rules.CollegeNeutral, CollegeWorld.RulesFor(new CollegeGame { Event = "Island Classic" }));
         Assert.Equal(Rules.College, CollegeWorld.RulesFor(new CollegeGame { Stage = "Conference" }));
