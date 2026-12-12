@@ -393,6 +393,10 @@ public sealed record Rules(
 
     public static readonly Rules Nba = new("NBA-style", 4, 12, 24, 6, 5, 7.24);
     public static readonly Rules Fiba = new("FIBA", 4, 10, 24, 5, 5, 6.75);
+    /// <summary>Dec 12 (Danny's chat): club leagues abroad keep a bigger home court than the NBA's: European domestic leagues
+    /// win about 60-65% at home (Pollard &amp; Gómez), and the EuroLeague's edge barely moved while the NBA's fell. 1.5 × the
+    /// pros' 2.5 is 3.75 points, about 61% home wins in the quick results (`audit`: 58% before, under the real range).</summary>
+    public static readonly Rules FibaClub = Fiba with { HomeScale = 1.5 };
     /// <summary>H219 (run 212): national-team games (the World Cup, the Olympics, their qualifiers and the continentals) on a
     /// neutral court. FIBA tournaments play slower and score less than club games full of NBA players: tuned to real
     /// tournaments: slower (pace 0.9), more physical (shots a little harder, more whistles and turnovers). Tuned with

@@ -305,14 +305,19 @@ public sealed partial class PreGameViewModel : PageViewModel
         return new(t.Abbreviation, f.Select(w => w ? new PreFormBlock("W", EdgeGreen, B("#06210F")) : new PreFormBlock("L", EdgeRed, Brushes.White)).ToList(), f.Count == 0 ? "No games yet" : "");
     }
 
-    /// <summary>REST: the days off, as facts. The engine has no tired legs from the schedule, so the tile claims no edge.</summary>
+    /// <summary>REST: the days off. Dec 12 (Danny's chat): a side on the second night of a back-to-back gives up about 1.6 points
+    /// in a top-league regular-season game (<see cref="Hardwood.Core.Season.ProHomeCourt"/>); elsewhere the tile claims no edge.</summary>
     private static BoxTile RestTile(GameSession s, MyGame game)
     {
         int? Off(Team t) => HomeViewModel.PlayedGames(s, t).LastOrDefault(g => g.Date < game.Date) is { Date: var d } && d != default ? game.Date.DayNumber - d.DayNumber - 1 : null;
         static string Words(int? d) => d switch { null => "first game", 0 => "2nd night running", 1 => "1 day off", > 13 => "2 weeks or more off", _ => $"{d} days off" };
         int? u = Off(s.HumanTeam), t = Off(game.Opponent);
         string value = u == null ? "Season opener" : u == 0 ? "Back-to-back" : Words(u);
-        return new("REST", value, Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", EdgeGrey, "Days since each side's last game. Rest doesn't change the odds in this version of the game.");
+        bool counts = s.TopLeagueHomeEdge(game) != null && s.Phase == Hardwood.Core.Season.SessionPhase.RegularSeason;
+        string tip = counts
+            ? $"Days since each side's last game. The second night of a back-to-back costs about {Hardwood.Core.Season.ProHomeCourt.BackToBack:0.0} points; the win chance above counts it."
+            : "Days since each side's last game. Rest only changes the odds in the NBA's regular season.";
+        return new("REST", value, Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", EdgeGrey, tip);
     }
 
     /// <summary>Who won't play: with fewer than eight fit the engine dresses the hurt too, so nobody is listed as out.

@@ -27,7 +27,7 @@ public sealed class SeasonSimulator
 
     private GameResult Play(Team home, Team away, Rules rules)
     {
-        var r = _sim.Simulate(home, away, rules, _rng.NextULong(), date: _date);
+        var r = _sim.Simulate(home, away, ProHomeCourt.For(rules, home, away, ProHomeCourt.Rest.None, playoffs: true), _rng.NextULong(), date: _date);
         if (_date is { } d) _date = d.AddDays(2);
         return r;
     }
@@ -48,6 +48,7 @@ public sealed class SeasonSimulator
         bool allStarDone = false;
         DateOnly? nextWeekly = null;
         var running = new Dictionary<int, PlayerSeasonStats>();
+        var rest = ProHomeCourt.RestBook(schedule);   // Dec 12 (Danny's chat): rest, altitude and the body clock
         foreach (var g in schedule)
         {
             if (!allStarDone && g.Date >= allStarDate)
@@ -63,7 +64,8 @@ public sealed class SeasonSimulator
                 People.PeopleEngine.Weekly(league, g.Date, t => standings[t].Games > 0 ? standings[t].WinPct : 0.5, running, null);
                 nextWeekly = nextWeekly.Value.AddDays(7);
             }
-            var r = _sim.Simulate(g.Home, g.Away, league.Rules, _rng.NextULong(), date: g.Date);
+            var r = _sim.Simulate(g.Home, g.Away, ProHomeCourt.For(league.Rules, g.Home, g.Away, rest.GetValueOrDefault(g.Index, ProHomeCourt.Rest.None), false),
+                _rng.NextULong(), date: g.Date);
             standings.Record(r);
             outcome.RegularSeason.Add(r);
             foreach (var box in new[] { r.Home, r.Away })

@@ -71,7 +71,7 @@ public sealed class CompetitionProfile
     /// <summary>How hard this league's jobs are to get compared with the NABL's (added to a club's prestige).</summary>
     public double JobPrestige { get; init; } = -10;
 
-    public Rules Rules { get; init; } = Rules.Fiba;
+    public Rules Rules { get; init; } = Rules.FibaClub;   // Dec 12: abroad's bigger home court
     /// <summary>Points per team per game in quick results (0: the rules' default, ~80 FIBA / ~101 NBA). Each league its own style (critic review #2).</summary>
     public double ScoringLevel { get; init; }
 
