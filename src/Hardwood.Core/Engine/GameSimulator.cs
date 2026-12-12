@@ -389,6 +389,8 @@ public sealed class GameSimulator
         private Side _offense, _defense;
         private bool _transition;     // next possession starts in transition (after live-ball turnover)
         private bool _afterRebound;   // D83 A (run 380): next possession follows a defensive rebound the side didn't run out
+        private double _breakEdge;    // #1350 (run 405): the trip after a defensive rebound meets a side that crashed (+1 at 100) or got back (−1 at 0)
+        private double _breakNow;     // the edge of the possession being played (its first shot only)
         private int _halfCourtTrips, _reboundTrips;   // D83 A: this game's half-court trips, and those after a defensive rebound
         private bool _pressed;        // run 194: this possession comes against a full-court press (until its first shot)
 
@@ -492,6 +494,7 @@ public sealed class GameSimulator
             if (_period % 2 == 1) { _offense = _home; _defense = _away; } else { _offense = _away; _defense = _home; }
             _transition = false;
             _afterRebound = false;
+            _breakEdge = 0;
 
             // Fresh legs at period start: substitute tired players at the break.
             CheckSubstitutions(_home, force: true);
@@ -828,6 +831,8 @@ public sealed class GameSimulator
                 : Math.Clamp(_rng.NextGaussian(tripMean, _cfg.SecondsPerPossessionSd), 3, _rules.ShotClockSeconds);
             bool wasTransition = _transition;
             _transition = false;
+            _breakNow = _breakEdge;
+            _breakEdge = 0;
 
             // End of the fourth quarter (and overtime): game management. A team behind by 1-6 in the last 40 seconds
             // fouls straight away to stop the clock; otherwise the team ahead runs the clock. A team that is tied or
@@ -926,7 +931,7 @@ public sealed class GameSimulator
                 if (chanceIndex == 0 && TryTurnover(off, def)) { possessionLive = false; break; }
 
                 // 2. Non-shooting foul (resets the shot clock; bonus free throws if in penalty)
-                if (_rng.Chance(_cfg.NonShootingFoulRate + (_pressed ? Tactics.PressFoulRate : 0)))
+                if (_rng.Chance(_cfg.NonShootingFoulRate * AggressionFoulScale(def) + (_pressed ? Tactics.PressFoulRate : 0)))
                 {
                     var fouler = PickDefender(def, null, ShotZone.ShortMid);
                     CommitFoul(def, fouler);
@@ -949,6 +954,7 @@ public sealed class GameSimulator
                 var defender = PickDefender(def, shooter2, zone);
                 possessionLive = ResolveShot(off, def, shooter2, defender, zone, wasTransition, ref chanceIndex);
                 wasTransition = false;
+                _breakNow = 0;
                 _pressed = false; // only the first shot comes against a broken press
             }
 
@@ -967,6 +973,9 @@ public sealed class GameSimulator
         }
 
         // --------------------------------------------------------------------------------------
+        /// <summary>#1350 (run 405): an aggressive defence reaches and bumps more; a soft one gives fewer fouls.</summary>
+        private double AggressionFoulScale(Side def) => Math.Max(0.2, 1 + _cfg.AggressionFouls * (def.Tac.DefensiveAggression - 50) / 50.0);
+
         private bool TryTurnover(Side off, Side def)
         {
             double security = off.OnCourt.Average(p => (p.Attributes[Attr.BallHandling] + p.Attributes[Attr.Decisions]) / 2.0);
@@ -1228,11 +1237,15 @@ public sealed class GameSimulator
             int z = (int)zone;
 
             // Shooting foul?
-            double foulRate = _cfg.ShootingFoulRateByZone[z] * (1 + (21 - defender.Attributes[Attr.Discipline]) / 20.0 * 0.5) * (def.Team.Coach?.FoulMultiplier ?? 1);
+            double foulRate = _cfg.ShootingFoulRateByZone[z] * (1 + (21 - defender.Attributes[Attr.Discipline]) / 20.0 * 0.5) * (def.Team.Coach?.FoulMultiplier ?? 1)
+                             * AggressionFoulScale(def);
             bool fouled = _rng.Chance(foulRate);
 
             double contest = Contest(def, defender, zone, shooter);
             if (transition) contest -= 2.5; // open looks in transition
+            // #1350 (run 405): the first shot after a defensive rebound is more open against a side that sent men to the glass,
+            // less open against one that got back.
+            contest -= _cfg.GlassBackEdge * _breakNow;
             // Doubling the star: he faces two defenders; whoever he finds is open.
             if (def.Tac.DoubleStar && _offStar != null && off.OnCourt.Contains(_offStar))
                 contest += shooter == _offStar ? _cfg.DoubleStarContest : -_cfg.DoubleStarOpenLook;
@@ -1382,8 +1395,11 @@ public sealed class GameSimulator
                 var r = def.OnCourt[_rng.WeightedIndex(w)];
                 def.Line(r).DReb++;
                 Play(PlayKind.DefensiveRebound, def, r);
-                if (_rng.Chance(0.18)) _transition = true; // outlet and run
+                // #1350 (run 405): the more the missing side crashed, the fewer men it had back.
+                double runOut = Math.Clamp(_cfg.RunOutShare + _cfg.GlassRunOut * (off.Tac.CrashGlass - 50) / 50.0, 0.04, 0.5);
+                if (_rng.Chance(runOut)) _transition = true; // outlet and run
                 else _afterRebound = true;                 // D83 A: no run-out, but a quick trip into the half court
+                _breakEdge = (off.Tac.CrashGlass - 50) / 50.0;
                 return false;
             }
         }

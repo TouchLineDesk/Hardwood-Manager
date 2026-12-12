@@ -432,6 +432,69 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "slidercost")
+        {
+            // #1350 (run 405): what the offensive glass and defensive aggression sliders are worth. Every NBA club (or, with
+            // --college, every 12th program) against opponents in turn, playing its own tactic with one slider moved to 0, 50 or
+            // 100 (paired game seeds, copies, no injuries). Prints net points per 100, points allowed per 100, fouls and turnovers
+            // forced, per setting. Overrides for an A/B: --runout, --backedge, --foulk.
+            int per = int.Parse(ArgValue(args, "--games") ?? "40");
+            int opps = int.Parse(ArgValue(args, "--opps") ?? "4");
+            var cfg = EngineConfig.Default;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--runout") is { } ro) cfg.GlassRunOut = double.Parse(ro, inv);
+            if (ArgValue(args, "--foulk") is { } fk) cfg.AggressionFouls = double.Parse(fk, inv);
+            if (ArgValue(args, "--backedge") is { } bo) cfg.GlassBackEdge = double.Parse(bo, inv);
+            bool college = args.Contains("--college");
+            if (college && gameWorld.College == null) { Console.WriteLine("slidercost --college: this world has no college game"); return 1; }
+            var rules = Rules.Nba;
+            List<Team> teams;
+            if (college)
+            {
+                var cw = gameWorld.College!;
+                teams = cw.Programs.OrderBy(p => p.Name).Where((_, i) => i % 12 == 0).ToList();
+                rules = cw.GameRules(cw.Season.Games.First(Hardwood.Core.College.CollegeWorld.IsRegularSeason));
+            }
+            else teams = league.Teams.ToList();
+            int[] values = { 0, 50, 100 };
+            foreach (var slider in new[] { "glass", "aggression" })
+            {
+                var net = values.ToDictionary(v => v, _ => new List<double>());
+                var fouls = values.ToDictionary(v => v, _ => new List<double>());
+                var forced = values.ToDictionary(v => v, _ => new List<double>());
+                var allowed = values.ToDictionary(v => v, _ => new List<double>());
+                for (int i = 0; i < teams.Count; i++)
+                {
+                    var us = teams[i];
+                    if (CoachAi.Rotation(us, null).Count < 5) continue;
+                    for (int j = 1; j <= opps; j++)
+                    {
+                        var opp = teams[(i + j * 7) % teams.Count];
+                        if (opp == us) continue;
+                        var lines = new Dictionary<int, TacticProjection.Line>();
+                        foreach (var v in values)
+                        {
+                            var t = TacticProjection.Clone(us.Tactic);
+                            t.Auto = false; t.AssistantPlans = false; t.HalftimeAdjust = false;
+                            if (slider == "glass") t.CrashGlass = v; else t.DefensiveAggression = v;
+                            if (TacticProjection.Project(us, t, opp, rules, null, per, cfg) is { } l) lines[v] = l;
+                        }
+                        if (lines.Count < values.Length) continue;
+                        foreach (var v in values)
+                        {
+                            net[v].Add(lines[v].Net); fouls[v].Add(lines[v].Fouls); forced[v].Add(lines[v].TheirTurnovers);
+                            allowed[v].Add(lines[v].AllowedPer100);
+                        }
+                    }
+                }
+                double Se(List<double> a, List<double> b) { var d = a.Zip(b, (x, y) => x - y).ToList(); double m = d.Average(); return Math.Sqrt(d.Sum(y => (y - m) * (y - m)) / Math.Max(1, d.Count - 1) / d.Count); }
+                Console.WriteLine($"slidercost {(college ? "college" : "NBA")} seed {seed} {slider}: {net[50].Count} pairings x {per} games · run-out {cfg.GlassRunOut:0.###} · back edge {cfg.GlassBackEdge:0.#} · foul k {cfg.AggressionFouls:0.###}");
+                foreach (var v in values)
+                    Console.WriteLine($"  {v,3}: net {net[v].Average():+0.00;-0.00} (v 50 {net[v].Average() - net[50].Average():+0.00;-0.00}, se {Se(net[v], net[50]):0.00}) · allowed {allowed[v].Average():0.0} · fouls {fouls[v].Average():0.0} · forced {forced[v].Average():0.0}");
+            }
+            return 0;
+        }
+
         if (cmd == "margins")
         {
             // H432 (run 387): how leads move in the last quarter. Random NBA pairings, FIBA games and the college schedule

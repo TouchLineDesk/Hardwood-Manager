@@ -184,6 +184,23 @@ public sealed class EngineConfig
     // --- Clock and fatigue
     public double SecondsPerPossessionSd { get; set; } = 5.0;
     public double TransitionSeconds { get; set; } = 7.0;
+
+    /// <summary>The share of defensive rebounds run out in transition when the side that missed crashes the glass at the
+    /// middle (50).</summary>
+    public double RunOutShare { get; set; } = 0.18;
+
+    /// <summary>#1350 (run 405): crashing the glass leaves fewer men back. The run-out share moves by this much per 50 points
+    /// of the missing side's offensive glass slider away from 50 (100: +this, 0: −this).</summary>
+    public double GlassRunOut { get; set; } = 0.15;
+
+    /// <summary>#1350 (run 405): an aggressive defence fouls more. Every foul the defence commits (shooting and common) is
+    /// scaled by 1 + this × (aggression − 50) / 50.</summary>
+    public double AggressionFouls { get; set; } = 0.3;
+
+    /// <summary>#1350 (run 405): the first shot of the trip after a defensive rebound (a run-out or not) is contested this
+    /// much less against a side that crashed the glass at 100, and this much more against one that got everyone back (0);
+    /// linear in between, nothing at 50.</summary>
+    public double GlassBackEdge { get; set; } = 3.0;
     /// <summary>D83 A (run 380, Danny's chat Dec 9): a half-court trip after a defensive rebound (one the side doesn't run
     /// out) takes this share of the pace's mean trip. Real SportVU 2015-16: the first shot comes 9.5 s after a defensive
     /// rebound (27% inside 7 s) against 14.2 s after a make; the engine had 13.3 s (15%) for both kinds of trip.</summary>
