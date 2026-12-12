@@ -109,6 +109,17 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// running as the last possession ended (ft/s), so the next one carries on from it instead of starting from a stand.
     /// Null (the tip, an old caller): everyone starts still.</summary>
     public IReadOnlyDictionary<Player, (double X, double Y)>? StartVelocity { get; init; }
+    /// <summary>D91 C part 2 (run 414, Danny's note `danny-d91-c-dec12`: "the stoppages play out on the 2D court, not
+    /// skipped"): play the dead balls out. A timeout (<see cref="Timeout"/>) sends both fives to their huddles; after it, and
+    /// after any dead ball (a turnover out of bounds, a whistle), the ten walk back and the ball is inbounded from where it
+    /// went dead (<see cref="DeadBallAt"/>) with the game clock stopped until the catch. False (tests built before run 414,
+    /// old callers): the trip starts as it did.</summary>
+    public bool ShowStoppages { get; init; }
+    /// <summary>Run 414: a timeout (a coach's or a media timeout) was taken at the dead ball before this possession.</summary>
+    public bool Timeout { get; init; }
+    /// <summary>Run 414: where the ball was when the last possession ended (the inbound is taken from the nearest line).
+    /// Null: from the backcourt sideline.</summary>
+    public Spot? DeadBallAt { get; init; }
 }
 
 /// <summary>How the possession began: from the tip or a period's start, after a make (an inbound under the basket),
@@ -176,6 +187,13 @@ public sealed class Choreography
     public Player? EndHolder { get; set; }
     /// <summary>Run 379 (#1677): the possession ended on a steal (the next one's break is likelier than after a rebound).</summary>
     public bool EndedOnSteal { get; set; }
+    /// <summary>Run 414 (D91 C part 2): the dead ball played out before the clock starts: when both fives reached their
+    /// huddles (a timeout; null without one), and when the inbound was caught (the clock starts; null: no inbound drawn).</summary>
+    public double? HuddleAt { get; set; }
+    public double? InboundCaught { get; set; }
+    /// <summary>Run 414: where the inbound was taken from (out of bounds by a step) and who took it out.</summary>
+    public Spot? InboundFrom { get; set; }
+    public int Inbounder { get; set; } = -1;
 
     /// <summary>The Dunk rating at which a made shot at the rim is called (and heard) as a dunk (run 157).</summary>
     public const int DunkRating = 14;
@@ -498,6 +516,10 @@ public static class PossessionChoreographer
         PeriodEndTime = 1.6, Epilogue = 0.8,
         /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
         OutTime = Engine.LiveBall.OutOfBounds;
+    /// <summary>Run 414 (D91 C part 2): the dead balls on the court, with the clock stopped: a jog to the huddle and back,
+    /// a walk back after a whistle (ft/s; real players walk at 4–6 and jog at 8–10), the huddle's hold on screen (a real
+    /// timeout is 75–100 s; the court gives it a beat) and how far the five stand round its middle (ft).</summary>
+    public const double StoppageJog = 8, StoppageWalk = 7, HuddleHold = 2.2, HuddleRadius = 3.0;
     /// <summary>Run 292 (B3): how long the rebounder holds a defensive rebound before the outlet (he lands and turns).</summary>
     public const double OutletHold = 0.25;
 
@@ -821,13 +843,109 @@ public static class PossessionChoreographer
             t = lead;
         }
 
+        // D91 C part 2 (run 414, Danny's note `danny-d91-c-dec12`): the dead ball is played out, with the game clock stopped.
+        // A timeout sends both fives to their huddles in front of their benches; then (and after any dead ball: a turnover out
+        // of bounds, a whistle) the ten walk back, a man steps out where the ball went dead and inbounds it, and the clock
+        // starts on the catch. Before, the ball appeared in the point guard's hands and the clock ran from the first frame.
+        // No draw: nothing here moves the shared stream.
+        double sayAt = lead;   // the benches' changes and the timeout's line are read from the whistle, through the huddle
+        bool stopped = input.ShowStoppages && input.Start != null && firstBall != null && input.How != PossessionStart.PeriodStart
+            && (input.Timeout || input.How == PossessionStart.DeadBall);
+        if (stopped)
+        {
+            if (input.Timeout)
+            {
+                // To the huddle: each side round a point in front of its bench (home left of the scorer's table, as the
+                // period-end walk), at a jog.
+                double reach = t;
+                for (int k = 0; k < 10; k++)
+                {
+                    var hub = new Spot(47 + (k < 5 ? -12 : 12), 44.0);
+                    double ang = Math.PI * (0.15 + 0.175 * (k % 5));   // an arc open to the bench
+                    var at = new Spot(hub.X + HuddleRadius * Math.Cos(ang) * (k < 5 ? 1 : -1), hub.Y - HuddleRadius * Math.Sin(ang) + HuddleRadius * 0.6);
+                    double tk = t + 0.3 + cur[k].DistanceTo(at) / StoppageJog;
+                    Go(k, t, tk, at, hard: false, cap: StoppageJog);
+                    reach = Math.Max(reach, tk);
+                }
+                Act(t, "huddle", -1);
+                c.HuddleAt = reach;
+                t = reach + HuddleHold;
+            }
+            // Where the ball is taken out: under the basket just scored on (after a make), or by a step out over the line
+            // nearest where it went dead; with no dead-ball spot (after a timeout on a stop), from the backcourt sideline
+            // across from the benches.
+            double own = homeOff ? 0 : 94;   // the offence's own baseline
+            Spot from;
+            bool baselineIn = false;
+            if (input.How == PossessionStart.AfterMake) { from = new Spot(homeOff ? 0.8 : 93.2, 22); baselineIn = true; }
+            else if (input.How == PossessionStart.DeadBall && input.DeadBallAt is { } dead)
+            {
+                var d0 = dead.Clamp();
+                double toSide = Math.Min(d0.Y, 50 - d0.Y), toBase = Math.Min(d0.X, 94 - d0.X);
+                if (toBase < toSide && toBase < 4)
+                {
+                    // Over the baseline: out of the lane's way (the inbounder stands beside the basket, not under it).
+                    double y = Math.Abs(d0.Y - 25) < 7 ? 25 + (d0.Y < 25 ? -7 : 7) : d0.Y;
+                    from = new Spot(d0.X < 47 ? 0.8 : 93.2, y);
+                    baselineIn = true;
+                }
+                else from = new Spot(Math.Clamp(d0.X, 4, 90), d0.Y < 25 ? 0.8 : 49.2);
+            }
+            else from = new Spot(own + (homeOff ? 28 : -28), 0.8);
+            // The catch: about 9 ft in from the line, towards the middle of the floor.
+            double dx = 47 - from.X, dy = 25 - from.Y, dl = Math.Max(0.1, Math.Sqrt(dx * dx + dy * dy));
+            var take = new Spot(from.X + dx / dl * 9, from.Y + dy / dl * 9).Clamp();
+            // The man nearest the ball takes it out (not the ball-handler, who comes to it).
+            if (input.How == PossessionStart.DeadBall && handler != offBase) handler = offBase;
+            int inbr = Enumerable.Range(offBase, 5).Where(s => s != handler).OrderBy(s => cur[s].DistanceTo(from)).ThenBy(s => s).First();
+            double tIn = t + 0.3 + cur[inbr].DistanceTo(from) / StoppageWalk;
+            double tH = t + 0.3 + cur[handler].DistanceTo(take) / StoppageWalk;
+            Go(inbr, t, tIn, from, hard: false, cap: StoppageWalk);
+            Go(handler, t, tH, take, hard: false, cap: StoppageWalk);
+            // The other three walk out to the floor (spread across it, in the half they will attack), the defence to its
+            // men as the ball comes in.
+            var outSpots = new[] { S(30, 8), S(30, 42), S(22, 18), S(22, 32) };
+            double ready0 = Math.Max(tIn, tH);
+            foreach (int k in Enumerable.Range(offBase, 5).Where(s => s != handler && s != inbr))
+            {
+                var sp = outSpots.OrderBy(q => q.DistanceTo(cur[k])).ThenBy(q => q.Y).First();
+                outSpots = outSpots.Where(q => q != sp).ToArray();
+                double tk = t + 0.3 + cur[k].DistanceTo(sp) / StoppageWalk;
+                Go(k, t, tk, sp, hard: false, cap: StoppageWalk);
+                ready0 = Math.Max(ready0, tk - 0.8);   // the pass goes in as the last of them gets near his spot
+            }
+            for (int k = 0; k < 5; k++)
+            {
+                var sp = DefSpotAt(k, take, s => cur[s], guard, false);
+                double tk = t + 0.3 + cur[defBase + k].DistanceTo(sp) / StoppageWalk;
+                Go(defBase + k, t, tk, sp, hard: false, cap: StoppageWalk);
+                ready0 = Math.Max(ready0, tk - 0.8);   // review: the ball goes in once the defence is nearly back too
+            }
+            // The ball: where it went dead until the inbounder is nearly there, then over to him; he holds it, then passes in.
+            // It starts where the last trip left it (through the net after a make, a rebounder's hands before a timeout).
+            var ballFrom = input.DeadBallAt ?? from;
+            double toHim = Math.Max(t, tIn - 0.8);
+            if (toHim > 0) c.Ball.Add(new BallSegment(0, toHim, BallMode.Loose, -1, -1, ballFrom, ballFrom, 0));
+            c.Ball.Add(new BallSegment(toHim, Math.Max(tIn, toHim + 0.05), BallMode.Loose, -1, -1, ballFrom, from, 0.4));
+            double passAt = Math.Max(Math.Max(tIn, toHim + 0.05) + 0.4, ready0);
+            c.Ball.Add(new BallSegment(Math.Max(tIn, toHim + 0.05), passAt, BallMode.Held, inbr, -1, default, default, 0));
+            const double fly = 0.6;
+            c.Ball.Add(new BallSegment(passAt, passAt + fly, BallMode.Pass, inbr, handler, from, default, 0.2));
+            c.Inbounder = inbr; c.InboundFrom = from;
+            Act(passAt, baselineIn ? "baseline-in" : "side-in", inbr);
+            t = passAt + fly;
+            c.InboundCaught = t;
+            lead = t;
+            c.ClockPoints.Add((lead, input.StartClock));
+        }
+
         // M3: what the benches changed, one line each (2 s apart, so both sides' changes are read), before the bring-up line.
         // Review (run 150): said even when the possession has no plays on the floor, so no change goes unannounced.
         // M5 (run 152): then the calls on the last possession (a run, a lead change, a milestone), one line each.
         var said = input.Said;
-        for (int n = 0; n < said.Count; n++) c.Lines.Add(new(lead + NoteTime * n, said[n], n >= input.Notes.Count));
-        if (input.Notes.Count > 0) Act(lead, "change", -1);
-        if (input.Calls.Count > 0) Act(lead, "call", -1);
+        for (int n = 0; n < said.Count; n++) c.Lines.Add(new(sayAt + NoteTime * n, said[n], n >= input.Notes.Count));
+        if (input.Notes.Count > 0) Act(sayAt, "change", -1);
+        if (input.Calls.Count > 0) Act(sayAt, "call", -1);
 
         // 1. The start: an inbound after a make, a push after a stop, or a walk up.
         bool slow = paceK <= -SlowPace, fast = paceK >= SlowPace;
@@ -838,9 +956,11 @@ public static class PossessionChoreographer
         double paceNow = (homeOff ? input.HomePace : input.AwayPace) + Engine.Tactics.PaceShift(system);
         bool runs = Mix(input.Seed ^ 0x379_0000UL ^ (ulong)(input.Index * 0x9E37 + 5)) % 10_000 / 10_000.0 < RunRate(input.How, input.AfterSteal, paceNow);
         slow = !runs && input.How == PossessionStart.AfterStop; fast = runs && input.How == PossessionStart.AfterMake;
+        // Run 414: after a timeout or an inbound nobody runs: the ball comes in and is walked up.
+        if (stopped) { slow = input.How == PossessionStart.AfterStop; fast = false; }
         if (firstBall != null)
         {
-            if (input.How == PossessionStart.AfterMake && D > 3)
+            if (input.How == PossessionStart.AfterMake && D > 3 && !stopped)
             {
                 // The inbounder steps out under the basket the other side just scored on.
                 var inbAt = new Spot(homeOff ? 1.0 : 93.0, 22);
@@ -863,7 +983,7 @@ public static class PossessionChoreographer
                 t = passAt + fly;
                 if (quick) pushOn.Add(handler);
             }
-            c.Lines.Add(new(lead + NoteTime * said.Count, input.How switch
+            c.Lines.Add(new(Math.Max(lead, sayAt + NoteTime * said.Count), input.How switch
             {
                 // K25 (run 174): the same walk-up said three ways (by the possession's number, never the random stream),
                 // one with the score, so the bar doesn't read the same line every trip.
@@ -1451,7 +1571,8 @@ public static class PossessionChoreographer
             t = Math.Max(t, at);
         }
         // If nothing happened on the floor (the clock ran out), let the clock run anyway.
-        if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.Count == 2 && c.ClockPoints[1].T == lead && c.ClockPoints[1].Clock == input.StartClock)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
+        // Review (run 414): a sub and an inbound before it hold the clock at two points; any number of holds counts.
+        if (c.ClockPoints.Count == 1 || (lead > 0 && c.ClockPoints.All(p => p.Clock == input.StartClock) && c.ClockPoints[^1].T == lead)) { c.ClockPoints.Add((Math.Max(t, D + lead), input.EndClock)); t = Math.Max(t, D + lead); }
         // Run 290 (Danny's Dec 2 note, B1: "change of possession there is an odd pause"): when the ball changes hands,
         // everyone turns and runs the other way as it happens, instead of standing through the epilogue and starting
         // the next trip from a stand. The side that lost it gets back (a pressing side after a make picks up instead);
@@ -2100,7 +2221,7 @@ public static class PossessionChoreographer
     /// <summary>Where a player stands in front of his bench at a break: home to the left of the scorer's table, away to the right.</summary>
     public static Spot BenchSpot(int slot) => new(47 + (slot < 5 ? -1 : 1) * (7 + (slot % 5) * 2.4), 47.5);
 
-    private static double ExtraBefore(Choreography c) => c.Ball.Count > 0 && c.Ball[0].Mode == BallMode.Loose ? 1.2 : 0;
+    private static double ExtraBefore(Choreography c) => c.Ball.Count > 0 && c.Ball[0].Mode == BallMode.Loose && c.InboundCaught == null ? 1.2 : 0;
 
     private static double LastEnd(Choreography c) => c.Ball.Count == 0 ? 0 : c.Ball[^1].T1;
 
