@@ -100,6 +100,7 @@ public sealed class LiveBallClockTests
         Assert.True(on.FrozenFlightShare < 0.10, $"{on.FrozenFlightShare:P0} of flight time with the clock stopped");
         Assert.True(off.FrozenFlightShare > 0.8, "before, the clock stood still through the flights");
         Assert.True(on.SeamJumpMax < 0.05, $"the clock jumped {on.SeamJumpMax:0.00} s between two possessions");
+        Assert.True(on.RanAtTheLine < 0.01, $"the clock ran {on.RanAtTheLine:0.00} s while men were at the line");
         Assert.True(on.ClockRateMax <= 1.05, $"the clock ran {on.ClockRateMax:0.0}× real time somewhere in a flight");
         Assert.True(on.Moves.P99 <= Motion.Sprint, $"p99 {on.Moves.P99:0.0} ft/s");
         Assert.True(on.Moves.Max <= 60, $"fastest frame {on.Moves.Max:0} ft/s");
@@ -109,16 +110,16 @@ public sealed class LiveBallClockTests
 /// <summary>D91 C (run 412): the game clock as the 2D court shows it.</summary>
 public static class ClockPicture
 {
-    public sealed record Stats(MovementProbe.Stats Moves, double FlightSeconds, double FrozenFlightShare, int Seams, double SeamJumpMax, double ClockRateMax)
+    public sealed record Stats(MovementProbe.Stats Moves, double FlightSeconds, double FrozenFlightShare, int Seams, double SeamJumpMax, double ClockRateMax, double RanAtTheLine)
     {
         public override string ToString() =>
             $"flights {FlightSeconds:0} s on screen, clock stopped through {FrozenFlightShare:P0} of it; {Seams} seams, largest clock jump {SeamJumpMax:0.00} s; " +
-            $"fastest clock in a flight {ClockRateMax:0.00}× real; markers: {Moves}";
+            $"fastest clock in a flight {ClockRateMax:0.00}× real; clock run during free throws {RanAtTheLine:0.00} s; markers: {Moves}";
     }
 
     public static Stats Measure(int seed, EngineConfig? cfg)
     {
-        double flight = 0, frozen = 0, jump = 0, rate = 0;
+        double flight = 0, frozen = 0, jump = 0, rate = 0, line = 0;
         int seams = 0;
         Choreography? prev = null;
         var moves = MovementProbe.Play(seed, c =>
@@ -132,6 +133,9 @@ public static class ClockPicture
                 if (ran < 0.01) frozen += len;
                 if (c.ClockAt(b.T1) > 0.01) rate = Math.Max(rate, ran / len);   // a shot at the horn runs out the period
             }
+            // Review (run 412): a free throw stops the clock, also before a miss that goes out of bounds.
+            foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Shot && b.FreeThrow))
+                line += Math.Max(0, c.ClockAt(b.T0 - 0.9) - c.ClockAt(b.T1));
             if (prev != null && prev.Next != PossessionStart.PeriodStart)
             {
                 seams++;
@@ -139,6 +143,6 @@ public static class ClockPicture
             }
             prev = c;
         }, cfg: cfg);
-        return new Stats(moves, flight, flight == 0 ? 0 : frozen / flight, seams, jump, rate);
+        return new Stats(moves, flight, flight == 0 ? 0 : frozen / flight, seams, jump, rate, line);
     }
 }

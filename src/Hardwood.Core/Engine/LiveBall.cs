@@ -10,7 +10,9 @@ namespace Hardwood.Core.Engine;
 /// </summary>
 public static class LiveBall
 {
-    public const double Three = 1.15, Mid = 1.0, Rim = 0.45, Blocked = 0.9, Rebound = 0.9;
+    public const double Three = 1.15, Mid = 1.0, Rim = 0.45, Blocked = 0.9, Rebound = 0.9,
+        /// <summary>A miss nobody takes: off the rim (or the block) and over the line (the court's out-of-bounds flight).</summary>
+        OutOfBounds = 0.7;
 
     /// <summary>Seconds from the release until the ball reaches the rim (or the block comes down).</summary>
     public static double Flight(ShotZone zone, bool blocked) =>

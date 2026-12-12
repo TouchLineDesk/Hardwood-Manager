@@ -497,7 +497,7 @@ public static class PossessionChoreographer
     public const double ShotFlight = Engine.LiveBall.Three, ReboundTime = Engine.LiveBall.Rebound, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
         PeriodEndTime = 1.6, Epilogue = 0.8,
         /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
-        OutTime = 0.7;
+        OutTime = Engine.LiveBall.OutOfBounds;
     /// <summary>Run 292 (B3): how long the rebounder holds a defensive rebound before the outlet (he lands and turns).</summary>
     public const double OutletHold = 0.25;
 
@@ -969,6 +969,7 @@ public static class PossessionChoreographer
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
         Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
         double? releaseAt = null;   // D91 C (run 412): when the last shot from the field left his hand (the clock runs on from there)
+        double? rimAt = null;       // D91 C: when a missed last free throw came off the rim (the clock starts there)
         // Run 303 (Danny's note `danny-playtest-dec3-v0287`, B: "need whistles to be consistent. out of bounds …"): a miss
         // that ends the trip with nobody's rebound (the engine's team rebound: the ball out of play, the other side's
         // ball) goes over the nearest line, and the whistle goes as it crosses. The line (the baseline behind this basket
@@ -1399,6 +1400,7 @@ public static class PossessionChoreographer
                     if (!more)
                     {
                         inFreeThrows = false;
+                        if (!e.Made) rimAt = t;   // D91 C: the clock starts as it comes off the rim
                         if (e.Made) { c.Next = PossessionStart.AfterMake; c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, new Spot(bx + o * 2, 25), 0.3)); }
                         // Run 303 (B): a missed last free throw nobody rebounds goes out of bounds.
                         else if (i == ev.Count - 1) OutOfPlay(t, rim);
@@ -1408,8 +1410,11 @@ public static class PossessionChoreographer
                 case PlayKind.PeriodEnd:
                 {
                     // K25 (run 174): the last shot's result stays up before the horn's line (the bar shows one line at a time).
+                    // D91 C (run 412): a shot whose flight ran the clock out reaches 0 as the ball gets there, not after the hold.
+                    if (releaseAt is { } relEnd && run > 0.01 && clockNow > 0 && relEnd + clockNow < t - 0.01)
+                        c.ClockPoints.Add((Math.Max(relEnd + clockNow, c.ClockPoints[^1].T + 0.01), 0));
                     if (c.Lines.Count > 0 && c.Lines.Max(l => l.T) > t - ResultHold) t = c.Lines.Max(l => l.T) + ResultHold;
-                    c.ClockPoints.Add((t, 0));
+                    c.ClockPoints.Add((Math.Max(t, c.ClockPoints[^1].T), 0));
                     clockNow = 0;
                     string name = PeriodName(e.Period, input.Periods);
                     c.Lines.Add(new(t, $"That's the end of {name}: {input.AwayName} {e.AwayScore}, {input.HomeName} {e.HomeScore}", true));
@@ -1439,7 +1444,9 @@ public static class PossessionChoreographer
         if (c.ClockPoints.Count > 1 && c.ClockPoints[^1].Clock > input.EndClock + 0.01 && c.Next != PossessionStart.PeriodStart)
         {
             double lastT = c.ClockPoints[^1].T, left = c.ClockPoints[^1].Clock - input.EndClock;
-            double at = Math.Max(releaseAt is { } rel ? rel + left : t, lastT + 0.01);
+            // Review (run 412): after a missed free throw that went out, the clock stood through the line and starts off the rim.
+            if (releaseAt == null && rimAt is { } rim0 && rim0 > lastT + 0.01) { c.ClockPoints.Add((rim0, c.ClockPoints[^1].Clock)); lastT = rim0; }
+            double at = Math.Max(releaseAt is { } rel ? rel + left : rimAt is { } rim1 ? rim1 + left : t, lastT + 0.01);
             c.ClockPoints.Add((at, input.EndClock));
             t = Math.Max(t, at);
         }
@@ -2080,9 +2087,9 @@ public static class PossessionChoreographer
     public static string Vary(int index, params string[] ways) => ways[((index % ways.Length) + ways.Length) % ways.Length];
 
     /// <summary>K25: the shot at <paramref name="i"/> is the period's last (only a rebound before the horn, with a second
-    /// or less left).</summary>
+    /// or less left; D91 C, run 412: or no more than its flight, which the 48-minute game's clock runs through).</summary>
     public static bool AtTheBuzzer(IReadOnlyList<PlayEvent> ev, int i) =>
-        ev[i].Clock <= 1.0 && ev.Skip(i + 1).Any(x => x.Kind == PlayKind.PeriodEnd)
+        ev[i].Clock <= Math.Max(1.0, Engine.LiveBall.Flight(ev[i].Zone, ev[i].Blocked) + 0.05) && ev.Skip(i + 1).Any(x => x.Kind == PlayKind.PeriodEnd)
         && ev.Skip(i + 1).TakeWhile(x => x.Kind != PlayKind.PeriodEnd).All(x => x.Kind is PlayKind.OffensiveRebound or PlayKind.DefensiveRebound);
 
     private static string PeriodWord(int period) => period switch { 2 => "second quarter", 3 => "third quarter", 4 => "fourth quarter", _ => "quarter" };

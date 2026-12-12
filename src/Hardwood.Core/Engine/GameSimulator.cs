@@ -1334,8 +1334,7 @@ public sealed class GameSimulator
                 return false;
             }
 
-            // Rebound (D91 C: and while it is fought for)
-            LiveBallBurn(LiveBall.Rebound);
+            // Rebound (D91 C: the clock runs while it is fought for; Rebound charges it)
             return Rebound(off, def, zone, ref chanceIndex);
         }
 
@@ -1373,8 +1372,10 @@ public sealed class GameSimulator
 
         private bool Rebound(Side off, Side def, ShotZone zone, ref int chanceIndex)
         {
-            // Team rebound / out of bounds: possession simply changes hands.
-            if (_rng.Chance(_cfg.TeamReboundShare)) return false;
+            // Team rebound / out of bounds: possession simply changes hands. D91 C (run 412): the clock runs until the ball
+            // is over the line (review: to the whistle, not a full scramble); a rebound taken runs the scramble.
+            if (_rng.Chance(_cfg.TeamReboundShare)) { LiveBallBurn(LiveBall.OutOfBounds); return false; }
+            LiveBallBurn(LiveBall.Rebound);
 
             double offStrength = off.OnCourt.Sum(p => p.Attributes[Attr.OffensiveRebounding] * (0.5 + p.Tendencies.CrashGlass / 100.0) + (p.HeightCm - 200) * 0.08);
             double defStrength = def.OnCourt.Sum(p => p.Attributes[Attr.DefensiveRebounding] + (p.HeightCm - 200) * 0.08);
@@ -1436,8 +1437,7 @@ public sealed class GameSimulator
                 {
                     Play(PlayKind.FreeThrow, off, shooter);
                     if (i < count - 1) continue;
-                    // Missed last free throw: live rebound (D91 C: the clock starts as it comes off the rim).
-                    LiveBallBurn(LiveBall.Rebound);
+                    // Missed last free throw: live rebound (D91 C: the clock starts as it comes off the rim; Rebound charges it).
                     int dummy = 0;
                     if (Rebound(off, def, ShotZone.Rim, ref dummy))
                     {
