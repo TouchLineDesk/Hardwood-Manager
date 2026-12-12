@@ -260,6 +260,7 @@ public static class Program
             if (ArgValue(args, "--over") is { } ov) cfg.ShotShareOverCap = double.Parse(ov, inv);
             if (ArgValue(args, "--starcap") is { } sc) cfg.StarAbilityCap = double.Parse(sc, inv);
             if (ArgValue(args, "--starbonus") is { } sb) cfg.StarShareBonus = double.Parse(sb, inv);
+            if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
             var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);

@@ -1381,7 +1381,7 @@ public sealed class GameSimulator
 
             if (_rng.Chance(pOff))
             {
-                var w = off.OnCourt.Select(p => Math.Pow(p.Attributes[Attr.OffensiveRebounding] + (p.HeightCm - 195) * 0.1 + p.Attributes[Attr.Vertical] * 0.3, 2) * (0.5 + p.Tendencies.CrashGlass / 100.0)).ToArray();
+                var w = off.OnCourt.Select(p => Math.Pow(Math.Max(0.5, p.Attributes[Attr.OffensiveRebounding] + (p.HeightCm - 195) * 0.1 + p.Attributes[Attr.Vertical] * 0.3), _cfg.ReboundSharePower) * (0.5 + p.Tendencies.CrashGlass / 100.0)).ToArray();
                 var r = off.OnCourt[_rng.WeightedIndex(w)];
                 off.Line(r).OReb++;
                 chanceIndex++;
@@ -1393,7 +1393,7 @@ public sealed class GameSimulator
             }
             else
             {
-                var w = def.OnCourt.Select(p => Math.Pow(p.Attributes[Attr.DefensiveRebounding] + (p.HeightCm - 195) * 0.12 + p.Attributes[Attr.Strength] * 0.2, 2)).ToArray();
+                var w = def.OnCourt.Select(p => Math.Pow(Math.Max(0.5, p.Attributes[Attr.DefensiveRebounding] + (p.HeightCm - 195) * 0.12 + p.Attributes[Attr.Strength] * 0.2), _cfg.ReboundSharePower)).ToArray();
                 var r = def.OnCourt[_rng.WeightedIndex(w)];
                 def.Line(r).DReb++;
                 Play(PlayKind.DefensiveRebound, def, r);

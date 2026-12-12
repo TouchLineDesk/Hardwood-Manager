@@ -75,6 +75,11 @@ public sealed class EngineConfig
     /// <summary>Share of misses that become a team rebound or go out of bounds (no individual credit, possession flips).</summary>
     public double TeamReboundShare { get; set; } = 0.08;
     public double ReboundSkillBeta { get; set; } = 0.012;
+    /// <summary>H537 (run 406, D86 A): which man on the floor gets a rebound is drawn by (rebounding + size)^power. At 2
+    /// the boards went to the same few bigs (16-18 NBA players at 12+ a game, leader 15+; real 2024-25 about 3-6 and 14).
+    /// College keeps <see cref="CollegeReboundSharePower"/>.</summary>
+    public double ReboundSharePower { get; set; } = 1.5;
+    public double CollegeReboundSharePower { get; set; } = 2.0;
     public double BlockRateRim { get; set; } = 0.26;
     public double BlockRateMid { get; set; } = 0.06;
     public double BlockSkillBeta { get; set; } = 0.012;
@@ -172,7 +177,10 @@ public sealed class EngineConfig
     /// before). At 0 roles stop moving shots (r 0.77) and a coach's role change does nothing; 0.5 keeps it a lever
     /// (Post Scorer v Rim Protector 1.48×, was 2.2×).</summary>
     public double RoleUsagePower { get; set; } = 0.5;
-    public double UsageSharpness { get; set; } = 1.4; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
+    /// <summary>H537 (run 406, D86 A): 1.4 → 1.3. A real-world first season had 7/9/6 players at 28+ points (seeds 2026, 77,
+    /// 31; real 3-7); now 7/7/5. College keeps <see cref="CollegeUsageSharpness"/>.</summary>
+    public double UsageSharpness { get; set; } = 1.3; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
+    public double CollegeUsageSharpness { get; set; } = 1.4;
 
     // --- Assists: share of made shots that are assisted, by zone
     public double[] AssistedShareByZone { get; set; } = { 0.57, 0.46, 0.49, 0.92, 0.80 };
@@ -293,6 +301,7 @@ public sealed class EngineConfig
         c.OffensiveReboundBase = (college ? CollegeOffensiveReboundBase : OffensiveReboundBase) + rules.OffRebShift;
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
         if (college) { c.AggressionFouls = CollegeAggressionFouls; c.GlassBackEdge = CollegeGlassBackEdge; } // #1350 (run 405)
+        if (college) { c.ReboundSharePower = CollegeReboundSharePower; c.UsageSharpness = CollegeUsageSharpness; } // H537 (run 406)
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {
