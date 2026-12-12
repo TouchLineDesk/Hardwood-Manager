@@ -84,6 +84,9 @@ public sealed class Offseason
 
     /// <summary>The club you manage: its staff contracts are your call (staff part 2), so they aren't renewed for you.</summary>
     public int? HumanTeamId { get; set; }
+    /// <summary>H338 (run 407, set by the session): players your club released and may not sign back yet; nothing signs them
+    /// for your club (the sporting director, the minimum fill).</summary>
+    public Func<Player, bool>? BarredFromHuman { get; set; }
     /// <summary>K46 (run 229): your sporting director makes the end-of-summer signings (Delegation.Signings). Off by default.</summary>
     public bool DelegateSignings { get; set; }
     /// <summary>H129/K47 (run 229): the wage budget your sporting director's signings answer to (GameSession.MySummerBudget).</summary>
@@ -597,6 +600,7 @@ public sealed class Offseason
     {
         if (!_league.FreeAgents.Contains(p) || team.Roster.Count >= _league.Finance.RosterMax) return false;
         if (p.DraftRightsTeamId is { } rights && rights != team.Id) return false; // another team holds his draft rights
+        if (team.Id == HumanTeamId && BarredFromHuman?.Invoke(p) == true) return false;   // H338 (run 407)
         var fin = _league.Finance;
         long ask = wage ?? ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
         var (route, salary) = SigningOption(team, ask);

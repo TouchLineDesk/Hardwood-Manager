@@ -178,7 +178,8 @@ public sealed partial class TransactionsViewModel : PageViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ConfirmingWaive), nameof(WaiveQuestion))] private ReleaseRow? _pendingWaive;
     public bool ConfirmingWaive => PendingWaive != null;
     public string WaiveQuestion => PendingWaive is { } w
-        ? $"Release {w.Name}? He becomes a free agent at once, his deal comes off your books and any club can sign him. You can't undo it." : "";
+        ? (Session.MyExpiring.Contains(w.Player) ? $"Release {w.Name}? His deal is up: he becomes a free agent at once and any club can sign him. You can't undo it."
+           : $"Release {w.Name}? He becomes a free agent at once and any club but yours can sign him for a year. {Session.ReleaseCostLine(w.Player)} You can't undo it.".Replace("  ", " ")) : "";
 
     private void FillRelease()
     {
@@ -189,12 +190,11 @@ public sealed partial class TransactionsViewModel : PageViewModel
         {
             var slot = Enum.GetValues<Position>().Where(x => squad.StarterAt(x) == p).Select(x => (Position?)x).FirstOrDefault();
             string? why = atMin ? $"You need at least {s.MyRosterMin} players." : slot is { } at ? $"He's your starting {at}. Release is for players outside your five." : null;
-            long pay = p.Contract?.Salary ?? 0;
             Ours.Add(new ReleaseRow
             {
                 Player = p, Sub = $"{p.PrimaryPosition} · {p.Age(s.Today)}", CA = p.CurrentAbility.ToString(), PA = p.PotentialAbility.ToString(),
                 Pay = p.Contract is { } c ? $"{Budgets.Money(c.Salary)} × {Math.Max(1, c.Years)}" : "No deal", Locked = why,
-                Note = why ?? (s.MyExpiring.Contains(p) ? "His deal is up: he leaves as a free agent now." : pay > 0 ? $"Frees a roster spot and {Budgets.Money(pay)} a year." : "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
+                Note = why ?? (s.MyExpiring.Contains(p) ? "His deal is up: he leaves as a free agent now." : s.ReleaseCostOf(p) is { Charge: > 0 } cost ? (cost.Saved > 0 ? $"Frees a roster spot · costs {Budgets.Money(cost.Charge)}, saves {Budgets.Money(cost.Saved)}." : $"Frees a roster spot · costs {Budgets.Money(cost.Charge)} (this season's wages)." ): "Frees a roster spot.") + (p.TradeRequested ? " He has asked to leave." : ""),
                 Press = new RelayCommand(() => Waive(Ours.FirstOrDefault(r => r.Player == p))),
             });
         }

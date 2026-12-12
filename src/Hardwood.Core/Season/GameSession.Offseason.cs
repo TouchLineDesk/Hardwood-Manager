@@ -17,6 +17,7 @@ public sealed partial class GameSession
         LogAbility();   // run 367: before the summer's development
         FoldRivalries(); // W5 (run 246): the finished season heats your rivalries (no random draw)
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
+        World.BarredFromManaged = BarredFromYou;   // H338 (run 407)
         var collegeBefore = Employed && InCollege ? HumanTeam.Roster.ToList() : null;
         NewWindow();
         var outcome = new SeasonOutcome { Standings = Standings, Midseason = Midseason };
@@ -25,7 +26,7 @@ public sealed partial class GameSession
 
         Phase = SessionPhase.Offseason;
         MarkFacilityDecider();
-        Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments };
+        Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments, BarredFromHuman = BarredFromYou };
         DraftBoard.Clear();   // run 365: a new class, a new board
         int firstNewStaff = League.NextStaffId;
         Offseason.Begin();
