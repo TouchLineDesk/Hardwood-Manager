@@ -113,6 +113,9 @@ public class Run349TacticsDefenceTests
                 t.PressureSteps[3].PickCommand.Execute(null); Settle(window);
                 Assert.Equal(70, tac.DefensiveAggression);
                 Assert.Equal(2, t.PressureLines.Count);
+                // #1350 (run 405): pressure is paid for in fouls.
+                Assert.False(t.PressureLines[1].Plus);
+                Assert.StartsWith("More fouls", t.PressureLines[1].Text);
 
                 // MATCHUPS: their five, each with one defender; two presses swap; Suggest is never worse at its worst.
                 Assert.Equal(5, t.Pairs.Count);

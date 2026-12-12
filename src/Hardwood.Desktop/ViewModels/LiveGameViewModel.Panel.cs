@@ -145,22 +145,21 @@ public sealed partial class LiveGameViewModel
     // ---------------------------------------------------------------- calls: what the last shout does
     private Shout _lastShout = Shout.PushPace;
     public string ShoutHead => Shouts.Info(_lastShout).Label;
-    /// <summary>What the last-picked shout gives and costs, as the engine plays it (#1350: the glass and the pressure cost nothing yet).</summary>
+    /// <summary>What the last-picked shout gives and costs, as the engine plays it (#1350, run 405: the glass costs run-outs, the pressure costs fouls).</summary>
     public IReadOnlyList<ProCon> ShoutLines
     {
         get
         {
-            const string free = "The engine has no price on this lever yet (#1350).";
             switch (_lastShout)
             {
                 case Shout.PushPace: return new ProCon[] { new(true, "More trips: good when you're the better side"), new(false, "They get the extra trips too") };
                 case Shout.SlowDown: return new ProCon[] { new(true, "Fewer trips: protects a lead"), new(false, "Fewer chances to catch up") };
                 case Shout.AttackPaint: return new ProCon[] { new(true, "More shots at the rim and in the mid-range"), new(false, "Fewer threes") };
                 case Shout.HuntThrees: return new ProCon[] { new(true, "More threes"), new(false, "Fewer shots at the rim") };
-                case Shout.CrashGlass: return new ProCon[] { new(true, "More second chances"), new(true, "No cost in the engine yet", free) };
-                case Shout.GetBack: return new ProCon[] { new(false, "Fewer second chances"), new(false, "No gain in the engine yet", free) };
-                case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(true, "No cost in the engine yet", free) };
-                case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(false, "No gain in the engine yet", free) };
+                case Shout.CrashGlass: return new ProCon[] { new(true, "More second chances"), new(false, "They run out more, and get open looks") };
+                case Shout.GetBack: return new ProCon[] { new(false, "Fewer second chances"), new(true, "Fewer run-outs, and tougher first shots") };
+                case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(false, "More fouls: more free throws for them") };
+                case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(true, "Fewer fouls") };
                 case Shout.FeedStar:
                     return new ProCon[] { new(true, _starLine), new(false, "Fewer touches for the rest") };
                 default:

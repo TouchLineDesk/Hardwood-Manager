@@ -342,15 +342,16 @@ public sealed partial class TacticsViewModel
         }
         SchemeLines = lines;
 
-        // Pressure: what the engine's pressure does (turnovers forced); nothing else moves with it yet (#1350).
+        // Pressure: what the engine's pressure does: more turnovers forced, paid for in fouls (#1350, run 405).
         int pi = PressureIndex(ShowsHisPlan ? CoachAi.AssistantPressure : Tac.DefensiveAggression);
         string tov = p != null ? $"{p.TheirTurnovers:0.0} a game" : "";
-        const string freeTip = "In this engine pressure moves only the turnovers you force: fouls, fatigue and open looks don't move with it yet. Whether it should cost something is Danny's call (#1350).";
+        string fls = p != null ? $": {p.Fouls:0.0} a game" : "";
+        const string pressTip = "Pressure moves the turnovers you force and the fouls you commit together: more of both above the middle, fewer of both below it. Your defenders' steals, perimeter defence and discipline matter more.";
         PressureLines = pi switch
         {
-            2 => new[] { new ProCon(true, "No trade-offs" + (tov.Length > 0 ? $": {tov} turnovers" : ""), freeTip) },
-            > 2 => new[] { new ProCon(true, (pi == 4 ? "The most turnovers forced" : "More turnovers forced") + (tov.Length > 0 ? $": {tov}" : ""), freeTip), new ProCon(false, "No cost in the engine yet (#1350)", freeTip) },
-            _ => new[] { new ProCon(false, (pi == 0 ? "Almost no turnovers forced" : "Fewer turnovers forced") + (tov.Length > 0 ? $": {tov}" : ""), freeTip), new ProCon(true, "No gain in the engine yet (#1350)", freeTip) },
+            2 => new[] { new ProCon(true, "The usual balance" + (tov.Length > 0 ? $": {tov} turnovers" : ""), pressTip) },
+            > 2 => new[] { new ProCon(true, (pi == 4 ? "The most turnovers forced" : "More turnovers forced") + (tov.Length > 0 ? $": {tov}" : ""), pressTip), new ProCon(false, "More fouls" + fls, pressTip) },
+            _ => new[] { new ProCon(false, (pi == 0 ? "Almost no turnovers forced" : "Fewer turnovers forced") + (tov.Length > 0 ? $": {tov}" : ""), pressTip), new ProCon(true, "Fewer fouls" + fls, pressTip) },
         };
 
         // 3 · WHAT THEY'LL GET: their shots against your defence, against how they shoot against a plain one.

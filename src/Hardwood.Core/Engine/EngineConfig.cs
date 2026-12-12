@@ -184,6 +184,29 @@ public sealed class EngineConfig
     // --- Clock and fatigue
     public double SecondsPerPossessionSd { get; set; } = 5.0;
     public double TransitionSeconds { get; set; } = 7.0;
+
+    /// <summary>The share of defensive rebounds run out in transition when the side that missed crashes the glass at the
+    /// middle (50).</summary>
+    public double RunOutShare { get; set; } = 0.18;
+
+    /// <summary>#1350 (run 405): crashing the glass leaves fewer men back. The run-out share moves by this much per 50 points
+    /// of the missing side's offensive glass slider away from 50 (100: +this, 0: −this).</summary>
+    public double GlassRunOut { get; set; } = 0.15;
+
+    /// <summary>#1350 (run 405): an aggressive defence fouls more. Every foul the defence commits (shooting and common) is
+    /// scaled by 1 + this × (aggression − 50) / 50.</summary>
+    public double AggressionFouls { get; set; } = 0.3;
+
+    /// <summary>#1350 (run 405): the first shot of the trip after a defensive rebound (a run-out or not) is contested this
+    /// much less against a side that crashed the glass at 100, and this much more against one that got everyone back (0);
+    /// linear in between, nothing at 50.</summary>
+    public double GlassBackEdge { get; set; } = 3.0;
+
+    /// <summary>#1350 (run 405): college's <see cref="AggressionFouls"/> and <see cref="GlassBackEdge"/>. College pressure
+    /// forces almost twice the turnovers (its talent scale) and its bonus comes sooner, so its prices are set on their own
+    /// (`hardwood slidercost --college`).</summary>
+    public double CollegeAggressionFouls { get; set; } = 0.45;
+    public double CollegeGlassBackEdge { get; set; } = 2.2;
     /// <summary>D83 A (run 380, Danny's chat Dec 9): a half-court trip after a defensive rebound (one the side doesn't run
     /// out) takes this share of the pace's mean trip. Real SportVU 2015-16: the first shot comes 9.5 s after a defensive
     /// rebound (27% inside 7 s) against 14.2 s after a make; the engine had 13.3 s (15%) for both kinds of trip.</summary>
@@ -269,6 +292,7 @@ public sealed class EngineConfig
         bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
         c.OffensiveReboundBase = (college ? CollegeOffensiveReboundBase : OffensiveReboundBase) + rules.OffRebShift;
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
+        if (college) { c.AggressionFouls = CollegeAggressionFouls; c.GlassBackEdge = CollegeGlassBackEdge; } // #1350 (run 405)
         c.NonShootingFoulRate = NonShootingFoulRate * rules.CommonFoulScale; // college: more reach-ins and holds before the bonus
         if (rules.FoulScale != 1.0)
         {

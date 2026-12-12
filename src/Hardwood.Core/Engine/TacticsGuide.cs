@@ -109,8 +109,8 @@ public static class TacticsGuide
 
     /// <summary>
     /// What a fine-tuning slider does at <paramref name="value"/>, from the engine lines that read it: pace in
-    /// <c>GameSimulator</c>'s possession clock, three-point emphasis in <c>PickZone</c>, the glass in <c>Rebound</c>,
-    /// aggression in <c>TryTurnover</c>, star usage in <c>PickShooter</c>.
+    /// <c>GameSimulator</c>'s possession clock, three-point emphasis in <c>PickZone</c>, the glass in <c>Rebound</c> (its price there and in
+    /// <c>ResolveShot</c>), aggression in <c>TryTurnover</c> (its price in <c>AggressionFoulScale</c>), star usage in <c>PickShooter</c>.
     /// </summary>
     /// <param name="college">College games play with <see cref="Rules.College"/>'s talent scale, which multiplies
     /// <see cref="EngineConfig.TurnoverSkillBeta"/> (review of PR #350).</param>
@@ -133,14 +133,25 @@ public static class TacticsGuide
             case Slider.CrashGlass:
             {
                 double pts = (value - 50) / 50.0 * 0.05 * 100;
+                // #1350 (run 405): the price, from Rebound and ResolveShot.
+                double runOut = Math.Clamp(cfg.RunOutShare + cfg.GlassRunOut * (value - 50) / 50.0, 0.04, 0.5) * 100;
+                string price = Math.Abs(value - 50) < 5
+                    ? $"They run out on about {runOut:0}% of the misses they rebound."
+                    : value > 50
+                        ? $"The price: they run out on about {runOut:0}% of the misses they rebound (about {cfg.RunOutShare * 100:0}% at 50), and their first shot after one of your misses is more open."
+                        : $"The gain: they run out on about {runOut:0}% of the misses they rebound (about {cfg.RunOutShare * 100:0}% at 50), and their first shot after one of your misses is better guarded.";
                 return $"Offensive glass ({value:0}): {(Math.Abs(pts) < 0.5 ? "the usual chance" : $"about {pts:+0.#;-0.#} offensive rebounds per 100 of your misses")}. "
-                       + "Your players' own crashing habit and size matter more. It doesn't change how often they run on you.";
+                       + price + " Your players' own crashing habit and size matter more.";
             }
             case Slider.Aggression:
             {
                 double tov = (value - 50) / 25.0 * cfg.TurnoverSkillBeta * 100;
+                // #1350 (run 405): the price, from AggressionFoulScale.
+                double fouls = (Math.Max(0.2, 1 + cfg.AggressionFouls * (value - 50) / 50.0) - 1) * 100;
+                string price = Math.Abs(fouls) < 1 ? "Your usual fouls."
+                    : fouls > 0 ? $"The price: about {fouls:0}% more fouls, so more free throws for them." : $"The gain: about {-fouls:0}% fewer fouls.";
                 return $"Defensive aggression ({value:0}): {(Math.Abs(tov) < 0.1 ? "the usual pressure on the ball" : $"about {tov:+0.#;-0.#} turnovers forced per 100 possessions")}. "
-                       + "Your defenders' steals and perimeter defence matter more. It doesn't change your fouls.";
+                       + price + " Your defenders' steals and perimeter defence matter more.";
             }
             default:
                 return $"Star usage ({value:0}): {(value > 55 ? "more" : value < 45 ? "fewer" : "the usual share of")} shots for your best scorers, "
