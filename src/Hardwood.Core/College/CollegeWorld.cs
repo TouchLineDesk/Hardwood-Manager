@@ -752,6 +752,8 @@ public sealed partial class CollegeWorld
 
     private static readonly string[] Showcases = { "Liberty Bowl Showcase", "Gateway Classic", "Peach Showcase", "Lone Star Classic", "Rose Garden Showcase", "Motor City Classic", "Crescent City Showcase", "Bluegrass Classic", "Golden Gate Showcase", "Windy City Classic", "Mile High Showcase", "Music City Classic" };
 
+    private static (int, int) Pair(int a, int b) => a < b ? (a, b) : (b, a);
+
     public void StartSeason(int year, Rng rng)
     {
         var s = new CollegeSeason { Year = year, Weekdays = true };
@@ -763,6 +765,14 @@ public sealed partial class CollegeWorld
         // allow for its bracket games.
         var events = PlayedFields(year, s);
         var invitedSet = events.Where(x => x.Event.IsBracket).SelectMany(x => x.Field).ToHashSet();
+        // A showcase is a new opponent (run 373's rule): the pairs the showcases will set (best v fourth, second v third, by
+        // the same ratings) aren't drawn again in the non-conference rounds (run 426: seed 77's Wisconsin v Providence twice).
+        var showPairs = new HashSet<(int, int)>();
+        foreach (var (e, field) in events.Where(x => !x.Event.IsOwn && !x.Event.IsBracket))
+        {
+            var byRating = field.OrderByDescending(i => s.Elo[i]).ThenBy(i => i).ToList();
+            for (int k = 0; k < byRating.Count / 2; k++) showPairs.Add(Pair(byRating[k], byRating[byRating.Count - 1 - k]));
+        }
         // H159 (run 156): non-conference games fill each program's season to about 30 regular-season games (real D-I plays
         // 29-32), not a flat ten (a small conference's season was 24-28 games). Dates: Tuesdays and Fridays from November 3
         // to December 18 (not Thanksgiving week), then the days between the December showcases and conference play.
@@ -803,7 +813,7 @@ public sealed partial class CollegeWorld
             while (pool.Count >= 2)
             {
                 int a = pool[0]; pool.RemoveAt(0);
-                int j = pool.FindIndex(b => ConferenceOf[b] != ConferenceOf[a]);
+                int j = pool.FindIndex(b => ConferenceOf[b] != ConferenceOf[a] && !showPairs.Contains(Pair(a, b)));
                 if (j < 0) continue; // nobody from another conference is free today: he waits for the next round
                 int b = pool[j]; pool.RemoveAt(j);
                 // H159: a power program hosts a low-major (Duke opened the season at Queens). Home odds lean to the bigger name.
