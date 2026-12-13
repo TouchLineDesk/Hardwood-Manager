@@ -145,7 +145,7 @@ public static class Franchise
         f.DropRetired();
         if (f.Ready) return;
         var rng = new Rng((ulong)t.Id * 0x9E3779B97F4A7C15UL + 0x51A7);
-        double baseLevel = 2.2 + Math.Clamp(t.Money.FanBase, 0, 100) / 50.0 + (t.ArenaCapacity / Math.Max(1, typicalArena) - 1) * 2;
+        double baseLevel = 2.2 + Math.Clamp(FanBases.MoneyFans(t), 0, 100) / 50.0 + (t.ArenaCapacity / Math.Max(1, typicalArena) - 1) * 2;
         foreach (var k in ClubFacilities.Kinds)
         {
             var fac = f.Get(k);

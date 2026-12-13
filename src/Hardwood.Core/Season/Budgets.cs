@@ -101,7 +101,7 @@ public static class Budgets
     /// <summary>A season's revenue: league market × (fan base, arena size against the league's typical arena, last season's record).</summary>
     public static long Revenue(Team t, long leagueRevenue, double typicalArena, double lastWinPct)
     {
-        double fan = Math.Clamp(t.Money.FanBase, 0, 100) / 100.0;
+        double fan = Math.Clamp(FanBases.MoneyFans(t), 0, 100) / 100.0;   // H476 (run 425): a real club's at half its distance from 50
         double arena = Math.Clamp(t.ArenaCapacity / Math.Max(1, typicalArena), 0.5, 1.5);
         // Item M (#281): premium seating and a renovated arena earn more than the league's average arena.
         double premium = 0.02 * t.Money.Facilities.Arena.Edge;
@@ -111,7 +111,7 @@ public static class Budgets
 
     /// <summary>
     /// First time a club is seen (a new career, a club that just appeared, or a save from before the money model):
-    /// a fan base from its arena and a little luck, revenue, and a wage budget that at least covers the wages it already pays.
+    /// a fan base (a real club's from its market and history, H476; a made-up club's from its arena and a little luck), revenue, and a wage budget that at least covers the wages it already pays.
     /// </summary>
     public static void Initialize(IReadOnlyList<Team> clubs, double salaryScale, Rng rng)
     {
@@ -122,7 +122,8 @@ public static class Budgets
         {
             var m = t.Money;
             if (m.Ready) continue;
-            m.FanBase = Math.Clamp(50 + (t.ArenaCapacity / typical - 1) * 60 + rng.NextGaussian(0, 10), 15, 95);
+            // H476 (run 425): a real club from its market and history, a made-up one from its arena; the luck draw is taken either way.
+            m.FanBase = FanBases.FirstDay(t, typical, rng.NextGaussian(0, 10));
             m.Revenue = Revenue(t, lr, typical, 0.5);
             long payroll = ContractMarket.Payroll(t);
             m.WageBudget = Math.Max(Round(m.Revenue * WageShare(t.Owner)), Round(payroll * 1.04));
@@ -136,7 +137,8 @@ public static class Budgets
     }
 
     /// <summary>
-    /// End of a season: the books close (revenue in, wages and staff out), the fan base moves with results, and
+    /// End of a season: the books close (revenue in, wages and staff out), the fan base moves with results (and drifts toward
+    /// <see cref="FanBases.DriftTarget"/>: a real club's anchor, 50 for a made-up one), and
     /// the owner sets next season's budgets. Clubs deep in debt are made to cut back.
     /// </summary>
     /// <param name="endedSeason">The season that just finished: contracts running past it are already committed, and an
@@ -159,7 +161,7 @@ public static class Budgets
             // Item M (#281): running costs, projects, ageing, and the owner's investments (or your proposals).
             Franchise.Summer(t, lr, typical, endedSeason + 1);
             // D81 (run 169): the season's match-day plan moves the fan base (0 at standard), then next season's prices come in.
-            m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (50 - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
+            m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (FanBases.DriftTarget(t) - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
                 + Business.FanDelta(m.Business.Now), 5, 100);
             m.Business.Now = Business.Clamp(m.Business.Next);
             m.Business.BooksClosed = true;

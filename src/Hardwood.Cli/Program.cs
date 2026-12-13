@@ -15,6 +15,7 @@ namespace Hardwood.Cli;
 ///   hardwood roster [--seed N] [--team ABBR]
 ///   hardwood audit [--seed N] [--seasons N] [--out report.md] [--full-sim]
 ///                                        play N seasons (the NBA + world) and check the results against real basketball
+///   hardwood fanbases [--seed N]        H476: day-one fan bases, revenue and wage budgets (top league; real clubs abroad)
 ///   hardwood potentials [--seed N]      H522: the potentials of the made-up under-22s outside the NBA on day one
 ///   hardwood collegebox [--seed N] [--games N]   K11: the college box score under the full engine (ORB%, TOV%, FTA/FGA, 3PA rate)
 ///   hardwood lategame [--seed N] [--games N]   K28: intentional fouls late in college and NBA games
@@ -138,6 +139,35 @@ public static class Program
             double k = sxy / sxx;
             foreach (var (x, y) in xs) sres += (y - k * x) * (y - k * x);
             Console.WriteLine($"engine college: margin per strength point {k:0.000}, residual sd {Math.Sqrt(sres / xs.Count):0.00}, n {xs.Count}, mean gap sd {Math.Sqrt(xs.Average(t => t.x * t.x)):0.0}");
+            return 0;
+        }
+
+        if (cmd == "fanbases")
+        {
+            // H476 (run 425): day-one fan bases, revenue and wage budgets as a new career sets them (the session's money stream),
+            // the top league in order, then the real clubs abroad by standing.
+            Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, seed);
+            Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(gameWorld.Clubs, seed);
+            var moneyRng = new Rng(seed ^ 0x4D4F4E4559UL);
+            Budgets.Initialize(league.Teams, 1, moneyRng);
+            foreach (var c in gameWorld.Competitions.Where(c => c.Clubs.Count > 0)) Budgets.Initialize(c.Clubs, c.Profile.SalaryScale, moneyRng);
+            var nba = league.Teams.OrderByDescending(t => t.Money.FanBase).ToList();
+            foreach (var t in nba)
+                Console.WriteLine($"{t.Abbreviation,-4} fans {t.Money.FanBase,5:0.0}  anchor {FanBases.Anchor(t)?.ToString("0.0") ?? "-",5}  market {FanBases.MarketOf(t)?.ToString("0.0") ?? "-",5}  titles {FanBases.RealTitles(t)?.ToString() ?? "-",2}  seats {t.ArenaCapacity,6:N0}  revenue {Budgets.Money(t.Money.Revenue),6}  wages {Budgets.Money(t.Money.WageBudget),6}");
+            double Corr(IReadOnlyList<Team> ts, Func<Team, double> f)
+            {
+                var x = ts.Select(f).ToList(); var y = ts.Select(t => t.Money.FanBase).ToList();
+                double mx = x.Average(), my = y.Average();
+                return x.Zip(y).Sum(z => (z.First - mx) * (z.Second - my)) / Math.Sqrt(x.Sum(v => (v - mx) * (v - mx)) * y.Sum(v => (v - my) * (v - my)));
+            }
+            var withMarket = nba.Where(t => FanBases.MarketOf(t) != null).ToList();
+            Console.WriteLine($"top league: r(fans, ln market) {Corr(withMarket, t => Math.Log(FanBases.MarketOf(t)!.Value)):0.00}, r(fans, seats) {Corr(nba, t => t.ArenaCapacity):0.00}, "
+                + $"top five {string.Join(" ", nba.Take(5).Select(t => t.Abbreviation))}, bottom five {string.Join(" ", nba.TakeLast(5).Select(t => t.Abbreviation))}");
+            var abroad = gameWorld.Competitions.SelectMany(c => c.Clubs).Where(t => Hardwood.Core.World.RealClubs.Of(t) != null).DistinctBy(t => t.Id).ToList();
+            foreach (var g in abroad.GroupBy(t => Hardwood.Core.World.RealClubs.Of(t)!.Standing).OrderByDescending(g => g.Key))
+                Console.WriteLine($"abroad standing {g.Key,2}: {g.Count(),3} clubs, fans mean {g.Average(t => t.Money.FanBase):0.0} (min {g.Min(t => t.Money.FanBase):0}, max {g.Max(t => t.Money.FanBase):0})"
+                    + (g.Key >= 7 ? "  " + string.Join(", ", g.Select(t => $"{t.Abbreviation} {t.Money.FanBase:0}")) : ""));
+            if (abroad.Count > 3) Console.WriteLine($"abroad: r(fans, standing) {Corr(abroad, t => Hardwood.Core.World.RealClubs.Of(t)!.Standing):0.00}, r(fans, seats) {Corr(abroad, t => t.ArenaCapacity):0.00}");
             return 0;
         }
 
