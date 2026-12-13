@@ -441,7 +441,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         HoursBrush = hours > 8 ? SquadHeaderModel.SoftGreen : hours > 0 ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
         ActionsBorder = done && r.CommittedTo == me.Id ? PillLine : SquadHeaderModel.Gold;
         string? closed = Closed(c, p, r, today);
-        double pitch = CollegeWorld.PitchFactor(p, r) is var pf && ours ? pf : 1;
+        double pitch = ours ? c.PitchFactor(me, p, r) : 1;
         double scale = CollegeWorld.ContactScale(r);
         double have = CollegeWorld.InterestIn(r, me);
         double Capped(double g) => Math.Min(100, have + g) - have;   // review: the core's Gain caps at 100

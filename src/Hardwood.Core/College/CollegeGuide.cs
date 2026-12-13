@@ -28,7 +28,7 @@ public sealed partial class CollegeWorld
         bool seniorsVisit = today >= opens;
         return new()
         {
-            new("Pitch a best fit", "His card says what he cares about most: set your pitch to it before you call or visit.",
+            new("Pitch a best fit", "His card says what he cares about most: pitch it before you call or visit, if it's true here. A false pitch backfires.",
                 ours.Any(r => r.Pitch != null)),
             new("Offer him a scholarship", $"Offer ({OfferHours} h): no offer, no commitment. You can have your open scholarships + 3 out.",
                 ours.Any(r => r.Offered || r.CommittedTo == me.Id)),

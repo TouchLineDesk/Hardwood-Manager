@@ -326,8 +326,9 @@ public sealed partial class BoxScoreViewModel
         {
             int rest = Result.Date is { } d ? next.Date.DayNumber - d.DayNumber - 1 : -1;
             string restText = rest < 0 ? "" : rest == 0 ? "Back-to-back" : rest == 1 ? "1 day rest" : $"{rest} days rest";
-            AfterTiles.Add(new("NEXT", $"{next.Versus(next.Opponent.Abbreviation)}, {next.Date:ddd}", Grey,
-                $"{next.Date:MMM d} · {s.BroadcastFor(next).Code}" + (restText.Length > 0 ? $" · {restText}" : ""), rest == 0 ? EdgeRed : EdgeGrey,
+            // Run 426: "vs KU (neutral), Thu" cut 6 px at 1280; the neutral floor reads in the line under it.
+            AfterTiles.Add(new("NEXT", $"{next.At} {next.Opponent.Abbreviation}, {next.Date:ddd}", Grey,
+                $"{next.Date:MMM d}{(next.Neutral ? " · neutral" : "")} · {s.BroadcastFor(next).Code}" + (restText.Length > 0 ? $" · {restText}" : ""), rest == 0 ? EdgeRed : EdgeGrey,
                 $"{next.Competition} · {next.Stage}"));
         }
         else if (s.KnockoutNext(Result) is { } ko) AfterTiles.Add(new("NEXT", ko.Short, Grey, ko.Detail, EdgeGrey, "What comes after this game"));   // H478 (run 371)
