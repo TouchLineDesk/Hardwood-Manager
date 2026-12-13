@@ -105,7 +105,9 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
   **From v0.201.0 call-ups count:** a player picked for (or left out of) a tournament comes back happier (or not), injuries
   picked up there carry to his club, and from 2030 there's a U23 Nations Cup. **From v0.202.0 you can coach a nation:**
   federations call from Oct 15 by your reputation (smaller nations first); accept on the International page and pick your
-  twelve there. **From v0.203.0 you coach its qualifiers live** on days your club is idle (your assistant takes them on club
+  twelve there. **From v0.406.0 you pick every squad your nation sends:** the windows, the World Cup, the Olympics and their
+  July qualifying tournaments, the continental championships and the U23 Nations Cup (under-23s only, from 2030); the summer
+  waits for a confirmed twelve, and no event picks one for you. **From v0.203.0 you coach its qualifiers live** on days your club is idle (your assistant takes them on club
   days); results move your reputation, and a tournament far below the seeding ends the job. **From v0.204.0** NBA clubs
   don't release players for the November and February windows (they play the summer events), and NBA and national games no
   longer have the college band.

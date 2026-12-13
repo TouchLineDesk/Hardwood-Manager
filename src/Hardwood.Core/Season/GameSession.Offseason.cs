@@ -270,10 +270,12 @@ public sealed partial class GameSession
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);
                 if (NationalJobState.Code != null) { NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore; }
+                if (BeforeJumpCallUpStep()) break; // run 420: the Olympic qualifiers' or U23 Nations Cup's twelve first
                 if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
                 FinishSummer();
                 break;
             case OffseasonPhase.Complete:
+                if (BeforeJumpCallUpStep()) break; // run 420
                 if (TournamentStep()) break; // N3a: your nation's next game day
                 FinishSummer();
                 break;
