@@ -527,6 +527,7 @@ public sealed partial class GameSession
     private bool Overachieved(Expectations e, SeasonGoal achieved, int wins, int losses, LeagueContext ctx, bool relegated = false, bool goingUp = false)
     {
         if (SavedByPlayoff) return false;   // H385 (run 374): nobody calls the coach who finished last in his division
+        if (e.Declined == true) return false;   // H549 (run 417): a college season that went backwards beat nobody's expectations
         // H70 (run 114): the board's own judgement of the season (Board.Judge), so an offer never follows a review that read
         // "expected more" for the same reasons, and going up counts.
         // CS2 (run 126): the seed counts in college, as in the review.

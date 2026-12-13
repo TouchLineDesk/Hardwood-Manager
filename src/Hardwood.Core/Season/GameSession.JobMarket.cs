@@ -182,6 +182,7 @@ public sealed partial class GameSession
         Job.SeasonStartSeason = 0;
         Job.LastSeasonWinning = null;
         Job.LastSeasonPct = null;
+        Job.LastReviewConfidence = null; Job.LastConferencePlace = null; Job.LastMadnessRound = null;   // H549 (run 417)
         Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops(),
             // H427 (run 374): the club went down this summer, and you're hired before its season starts.
             tier2Playoff: UsaPyramid.PlaysPromotion(World, League), justDown: (Phase is SessionPhase.Preseason or SessionPhase.Offseason) && JustWentDown(team));
