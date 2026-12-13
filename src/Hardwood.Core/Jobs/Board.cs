@@ -1435,7 +1435,8 @@ public static class Board
         // H562: the season after a final warning that missed the goal and the win target without failing outright (the Aces went
         // 31-31 against 38 in the rebuild year) doesn't wipe the warning: it stands, so the next failed season ends the job
         // (they went 27-35 the year after and read only "Next season has to be better").
-        if (!sacked && !champions && !continental && !deepRun && WarnedLastSeason(job, season) && !failed && diff < 0 && winsVsTarget < 0 && job.Confidence < FutureLine
+        if (!sacked && !champions && !continental && !deepRun && !winning && !(madePost && winsVsTarget >= -CloseWins) // review: a winning or near-target playoff season lets it lapse
+            && WarnedLastSeason(job, season) && !failed && diff < 0 && winsVsTarget < 0 && job.Confidence < FutureLine
             && !verdict.Contains("final warning", StringComparison.Ordinal))
             verdict = WarningStands(verdict);
         // H305: the warning given here is the one the next review keeps.

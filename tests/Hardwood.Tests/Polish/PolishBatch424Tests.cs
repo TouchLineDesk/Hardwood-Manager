@@ -75,6 +75,13 @@ public class PolishBatch424Tests
         var (_, body, sacked) = Board.SeasonReview(job, new Coach(), gl, team, SeasonGoal.Develop, 34, 28, None, new DateOnly(2028, 5, 7), 2027);
         Assert.False(sacked, body);
         Assert.DoesNotContain("final warning", body);
+
+        // Review: a winning season short of a high target lets it lapse too (a clearly winning season is never the road to a sack).
+        var won = new JobState { Current = new Expectations { Season = 2027, Goal = SeasonGoal.Title, TargetWins = 47 }, Confidence = 22, HiredSeason = 2025, WarnedSeason = 2026, WarningLevel = 1 };
+        var (_, body2, sacked2) = Board.SeasonReview(won, new Coach(), gl, team, SeasonGoal.Develop, 38, 24, None, new DateOnly(2028, 5, 7), 2027);
+        _out.WriteLine(body2);
+        Assert.False(sacked2, body2);
+        Assert.DoesNotContain("final warning stands", body2);
     }
 
     /// <summary>H563: Lietkabelis' owner was satisfied at 10-26, raised the goal and sacked at 10-26 with no warning between. With
