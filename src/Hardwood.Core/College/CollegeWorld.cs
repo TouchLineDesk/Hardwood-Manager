@@ -150,6 +150,19 @@ public sealed partial class CollegeWorld
     public Dictionary<int, List<double>> Form { get; } = new();
     /// <summary>The seasons prestige remembers.</summary>
     public const int PrestigeMemory = 5;
+    /// <summary>K64/H417 (run 418): each summer prestige drifts this share of the way back to its baseline when it sits below
+    /// it (as before), and <see cref="DriftAboveBaseline"/> when it sits above: a program has to keep winning to stay above
+    /// its tradition. Tuned with `hardwood madness` (30-100 seasons, seeds 31 and 2026).</summary>
+    public const double DriftBelowBaseline = 0.08;
+    /// <summary>K64/H417 (run 418): was 0.08 like the drift below. With it, and gains that shrink as the square of the room
+    /// to 100 (<see cref="TopDamping"/>), the programs at prestige 85+ went 6 at the start → 29 after 25 seasons (seed 31) and the
+    /// tenth-best program sat at 95.7; now 6 → 17 and 88.</summary>
+    public const double DriftAboveBaseline = 0.15;
+    /// <summary>C4 step 0 (#186): above 70, a gain is multiplied by ((100 − prestige) / 30) to this power (K64/H417, run 418:
+    /// 1 → 2), so the very top is a run of titles, not a run of good seasons.</summary>
+    public const double TopDamping = 2;
+    /// <summary>K64/H417 (run 418): what making the March Madness field is worth in a season's mark.</summary>
+    public const double FieldMark = 1;
     /// <summary>K27 (run 180): what each remembered season counts for, newest first (they add to 1). Was a flat fifth each.</summary>
     public static readonly double[] FormWeights = { 0.40, 0.25, 0.15, 0.12, 0.08 };
     /// <summary>
@@ -194,11 +207,29 @@ public sealed partial class CollegeWorld
         var (w, l) = Record(id);
         var (cw, cl) = ConferenceRecord(id);
         int runs = Season.Games.Count(g => g.Event == Madness && g.Round >= 1 && g.WinnerId == id);
+        // K64/H417 (run 418): a program in the field is marked against its seed's usual run, not by every win.
+        if (Season.Seeds.TryGetValue(id, out var seed))
+            return SeasonMark(w, l, cw, cl, runs, Season.ChampionId == id, seed);
         return SeasonMark(w, l, cw, cl, runs, Season.ChampionId == id);
     }
     /// <summary>
+    /// K64/H417 (run 418): the mark of a season that made the March Madness field: the record as before, <see cref="FieldMark"/>
+    /// for the bid, ±1.5 a win against the wins a team on that seed line usually gets (<see cref="ExpectedMadnessWins"/>) and +4
+    /// for the title. A 1-seed's Sweet 16 is what was expected (about +0.5 with the bid); an 11-seed's Final Four is about +6.
+    /// The old mark gave every tournament win +1.5, so the same 1-seeds banked 4-6 points a March and the elite tier swelled.
+    /// </summary>
+    public static double SeasonMark(int wins, int losses, int confWins, int confLosses, int madnessWins, bool champion, int seed)
+        => SeasonMark(wins, losses, confWins, confLosses, 0, false) + FieldMark + 1.5 * (madnessWins - ExpectedMadnessWins(seed)) + (champion ? 4 : 0);
+    /// <summary>K64/H417 (run 418): the tournament wins a team on each seed line averages (NCAA 1985-2024, rounded; First
+    /// Four wins aren't counted).</summary>
+    public static double ExpectedMadnessWins(int seed) => seed switch
+    {
+        1 => 3.3, 2 => 2.4, 3 => 1.9, 4 => 1.5, 5 => 1.15, 6 => 1.1, 7 => 0.9, 8 => 0.7,
+        9 => 0.6, 10 => 0.6, 11 => 0.6, 12 => 0.5, 13 => 0.25, 14 => 0.17, 15 => 0.1, _ => 0.02,
+    };
+    /// <summary>
     /// K27 (run 180): what this summer does to a program's prestige, without changing anything: this season's mark joins the
-    /// memory, the form moves it (gains shrink near the top), then it drifts 8% toward its baseline. <see cref="Summer"/>
+    /// memory, the form moves it (gains shrink near the top), then it drifts toward its baseline (8% from below, 15% from above: K64/H417, run 418). <see cref="Summer"/>
     /// applies exactly this, and the Season review (posted the day before) quotes it.
     /// </summary>
     public (double Before, double Mark, double Form, double After) PrestigeMove(int id)
@@ -212,8 +243,11 @@ public sealed partial class CollegeWorld
         double form = FormOfMarks(marks), change = form;
         // C4 step 0 (#186): gains shrink near the top, so only a run of titles holds a program at the very top
         // (review #7: after 8 seasons eight programs sat at 99, and the Elo prestige bonus seeded them all alike).
-        if (change > 0) change *= Math.Clamp((100 - before) / 30.0, 0, 1);
-        double after = Math.Clamp(before + change + (Baseline(t, conf) - before) * 0.08, 10, 99);
+        // K64/H417 (run 418): squared, and the drift is stronger above the baseline than below it.
+        if (change > 0) change *= Math.Pow(Math.Clamp((100 - before) / 30.0, 0, 1), TopDamping);
+        double baseline = Baseline(t, conf);
+        double drift = before > baseline ? DriftAboveBaseline : DriftBelowBaseline;
+        double after = Math.Clamp(before + change + (baseline - before) * drift, 10, 99);
         return (before, mark, form, after);
     }
     /// <summary>A signed number with one decimal and a real minus sign ("+1.2", "−0.4", "0.0").</summary>

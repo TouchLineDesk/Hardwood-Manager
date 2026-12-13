@@ -421,7 +421,11 @@ public sealed record Rules(
     /// titles 59-62% (was 73-75%), 5 v 12 66-71% (72-75%), 1 v 16 97-98%, and a 5-seed-or-worse champion in every 150.</summary>
     public static readonly Rules CollegeMadness = CollegeNeutral with { TeamFormSd = MadnessTeamFormSd, TalentScale = MadnessTalentScale };
     /// <remarks>Run 169 (K21 re-check): after timeouts (run 168) 1.6 gave 1-seed titles 71% and 66% on seeds 31 and 77 (150
-    /// tournaments each), above the 45-65% band, so 1.55.</remarks>
-    public const double MadnessTalentScale = 1.55;
-    public const double MadnessTeamFormSd = 0.20;
+    /// tournaments each), above the 45-65% band, so 1.55. K64/H417 (run 418, Danny's "a less predictable March, but blue bloods
+    /// are still blue bloods"): 1.55 → 1.45 with the night 0.20 → 0.30. `hardwood madness`, 100 tournaments, seeds 31 / 2026:
+    /// 5 v 12 70 / 76% → 70 / 68% (NCAA 64%), 4 v 13 81 / 79% → 80 / 82% (79%), 2 v 15 94 / 93% → 94 / 93% (93%), 1 v 16
+    /// 98 / 97% → 96 / 96% (99%), 1-seed titles 53 / 55% → 55 / 51%. A night of 0.28 alone left 5 v 12 at 74-76%; a talent
+    /// scale of 1.38 dropped 1 v 16 to 94%.</remarks>
+    public const double MadnessTalentScale = 1.45;
+    public const double MadnessTeamFormSd = 0.30;
 }

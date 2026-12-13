@@ -73,7 +73,10 @@ public class Run173PrestigeMemoryTests
                         var (w, l) = c.Record(t.Id);
                         var (cw, cl) = c.ConferenceRecord(t.Id); // K27 (run 180): the conference record too
                         int runs = c.Season.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.WinnerId == t.Id);
-                        return CollegeWorld.SeasonMark(w, l, cw, cl, runs, c.Season.ChampionId == t.Id);
+                        // K64/H417 (run 418): a program in the field is marked against its seed.
+                        return c.Season.Seeds.TryGetValue(t.Id, out var sd)
+                            ? CollegeWorld.SeasonMark(w, l, cw, cl, runs, c.Season.ChampionId == t.Id, sd)
+                            : CollegeWorld.SeasonMark(w, l, cw, cl, runs, c.Season.ChampionId == t.Id);
                     });
                 }
                 s.AdvanceDay();
@@ -89,8 +92,10 @@ public class Run173PrestigeMemoryTests
                 // The move: 40% of the mark (K27, run 180; it was a fifth) (scaled near the top when it's a gain), then the drift toward the baseline.
                 var conf = CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[t.Id]);
                 double change = m * CollegeWorld.FormWeights[0], was = before![t.Id];
-                if (change > 0) change *= Math.Clamp((100 - was) / 30.0, 0, 1);
-                double expect = Math.Clamp(was + change + (c.Baseline(t, conf) - was) * 0.08, 10, 99);
+                if (change > 0) change *= Math.Pow(Math.Clamp((100 - was) / 30.0, 0, 1), CollegeWorld.TopDamping);
+                double baseline = c.Baseline(t, conf);
+                double drift = was > baseline ? CollegeWorld.DriftAboveBaseline : CollegeWorld.DriftBelowBaseline; // K64/H417 (run 418)
+                double expect = Math.Clamp(was + change + (baseline - was) * drift, 10, 99);
                 Assert.Equal(expect, c.Prestige[t.Id], 6);
                 checkedPrograms++;
             }
