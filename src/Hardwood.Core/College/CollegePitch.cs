@@ -69,6 +69,10 @@ public sealed partial class CollegeWorld
         : PitchMatches(p, r) == true ? PitchMissAppeal + (PitchMatchAppeal - PitchMissAppeal) * PitchTruth(r.Pitch!.Value, t, p, r, board)
         : PitchMissAppeal;
 
+    /// <summary>The class board a contact's pitch is judged against, built once per contact and only when the pitch is one
+    /// he cares about (review: <see cref="BoardFor"/> walks every roster).</summary>
+    private ClassBoard? PitchBoard(Player p, Recruit r) => PitchMatches(p, r) == true ? BoardFor(r.ClassOf) : null;
+
     /// <summary>"true", "half true" or "not true", for a truth from <see cref="PitchTruth"/>.</summary>
     public static string TruthWord(double truth) => truth >= 0.75 ? "true" : truth > 0.25 ? "half true" : "not true";
 
@@ -82,8 +86,8 @@ public sealed partial class CollegeWorld
         {
             RecruitPriority.Home => near >= 14 ? $"you're in his home state, {StateName(r.State)}"
                 : near > 0 ? $"{StateName(home)} is in his region" : $"{StateName(home)} is a long way from {StateName(r.State)}",
-            RecruitPriority.Prestige => $"your prestige is {prestige:0}",
-            RecruitPriority.Winning => winning >= WinningTrue ? "you're winning" : winning <= -WinningTrue ? "you're losing" : "you're about average",
+            RecruitPriority.Prestige => $"your prestige is {prestige:0}; a big name is {PrestigeTrue:0}+",
+            RecruitPriority.Winning => PitchTruth(k, t, p, r, board) is var w && w >= 0.75 ? "you're winning" : w <= 0.25 ? "you're losing" : "you're about average",
             _ => $"{crowd} at his position next season" + (minutes < -3 * Math.Max(0, crowd - 2) ? ", and a pile of blue-chips" : ""),
         };
     }
@@ -132,11 +136,11 @@ public sealed partial class CollegeWorld
     private static string PitchedText(Player p, Recruit r) => r.Pitch is { } k ? $", selling him on {PriorityText(k)}" : "";
 
     /// <summary>After a contact, a word on how the pitch landed (H465: a pitch he cares about must also be true).</summary>
-    private string PitchHint(Team t, Player p, Recruit r)
+    private string PitchHint(Team t, Player p, Recruit r, ClassBoard? board = null)
     {
         if (r.Pitch is not { } k) return "";
         if (PitchMatches(p, r) != true) return $" The pitch fell flat: he cares most about {PriorityText(PriorityOf(p))}.";
-        var board = BoardFor(r.ClassOf);
+        board ??= BoardFor(r.ClassOf);
         double truth = PitchTruth(k, t, p, r, board);
         string why = TruthReason(k, t, p, r, board);
         return truth >= 0.75 ? $" The pitch landed: it's what he cares about, and it's true ({why})."

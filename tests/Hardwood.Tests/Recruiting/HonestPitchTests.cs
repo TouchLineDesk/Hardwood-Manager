@@ -128,6 +128,53 @@ public class HonestPitchTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_half_true_pitch_lands_as_usual_and_the_breakdown_still_adds_up()
+    {
+        var s = Career("Drake");
+        var c = s.TrailWorld!; var me = s.HumanTeam;
+        string home = CollegeWorld.HomeState(me);
+        var (p, r) = Prospect(c, s.Today, RecruitPriority.Home,
+            x => x.State != home && CollegeWorld.RegionOf(x.State) == CollegeWorld.RegionOf(home) && x.CourtedBy == null);
+        Assert.Contains("only half true", s.PitchProspect(p, RecruitPriority.Home));
+        c.TrailWeek = CollegeWorld.MondayOf(s.Today); c.TrailHours = CollegeWorld.WeeklyHours;
+        Assert.Contains("The pitch half landed", s.CallProspect(p));
+        var board = c.BoardFor(r.ClassOf);
+        Assert.Equal(1.0, c.PitchFactor(me, p, r, board), 3);
+        var parts = c.AppealBreakdown(me, p, r, board);
+        Assert.Equal(0.5, parts.Single(x => x.Factor == "pitch").Value, 3);
+        // The breakdown sums to the appeal without its luck (the program-building part sits outside the breakdown).
+        Assert.Equal(c.Appeal(me, p, r, board) - ProgramBuilding.Appeal(me), parts.Sum(x => x.Value), 3);
+    }
+
+    [Fact]
+    public void The_assistant_drops_a_favourite_pitch_once_it_isnt_true_and_leaves_the_coachs_own()
+    {
+        var s = Career("Drake");
+        var c = s.TrailWorld!; var me = s.HumanTeam;
+        int cls = c.RecruitingClass(s.Today);
+        c.TrailWeek = CollegeWorld.MondayOf(s.Today); c.TrailHours = CollegeWorld.WeeklyHours;
+        c.AutoRecruit(me, CollegeWorld.MondayOf(s.Today));
+        var courted = c.ClassOf(cls).Select(x => (p: x, r: c.Recruits[x.Id])).Where(x => x.r.CourtedBy == me.Id && x.r.Pitch != null).ToList();
+        Assert.NotEmpty(courted);
+        var mine = courted[0];
+        mine.r.Pitch = CollegeWorld.Pitches.First(k => k != CollegeWorld.PriorityOf(mine.p)); mine.r.PitchChosen = true;
+        var chosen = mine.r.Pitch;
+        // An older save: the assistant (before run 426) set every courted target's favourite pitch, true or not.
+        var all = c.ClassOf(cls).Select(x => (p: x, r: c.Recruits[x.Id])).Where(x => x.r.CourtedBy == me.Id && !x.r.PitchChosen).ToList();
+        foreach (var x in all) x.r.Pitch = CollegeWorld.PriorityOf(x.p);
+        var calls = all.ToDictionary(x => x.p.Id, x => x.r.Calls);
+        var next = CollegeWorld.MondayOf(s.Today.AddDays(7));
+        c.TrailWeek = next; c.TrailHours = CollegeWorld.WeeklyHours;
+        c.AutoRecruit(me, next);
+        Assert.Equal(chosen, mine.r.Pitch);
+        var board = c.BoardFor(cls);
+        var worked = all.Where(x => x.r.Calls > calls[x.p.Id]).ToList();
+        Assert.NotEmpty(worked);
+        Assert.All(worked, x => Assert.True(x.r.Pitch == null || c.PitchTruth(x.r.Pitch.Value, me, x.p, x.r, board) >= 0.5,
+            $"{x.p.Name} ({x.r.State}) still hears {x.r.Pitch}"));
+    }
+
+    [Fact]
     public void Recruits_who_care_about_home_sign_closer_to_home_than_the_rest()
     {
         foreach (ulong seed in new ulong[] { 9, 31 })
