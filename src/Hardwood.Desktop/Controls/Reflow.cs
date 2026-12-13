@@ -44,6 +44,21 @@ public sealed class Reflow
         return r;
     }
 
+    /// <summary>H396 (run 422): back side by side and forget the width it had there, so the next layout decides afresh. Called
+    /// when the text size changes: the side-by-side width kept from 100% kept a 130% bar on two rows that now fit.</summary>
+    public void Reset()
+    {
+        _sideBySideWidth = 0;
+        if (!Stacked) return;
+        Stacked = false;
+        Grid.SetRow(_right, 0);
+        Grid.SetColumn(_right, _rightColumn);
+        Grid.SetColumnSpan(_right, 1);
+        _right.HorizontalAlignment = _rightAlign;
+        _right.Margin = _rightMargin;
+        Stacking?.Invoke(false);
+    }
+
     private void Fit()
     {
         if (!_grid.IsEffectivelyVisible || _grid.Bounds.Width <= 0) return;

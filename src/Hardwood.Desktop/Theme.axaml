@@ -103,6 +103,10 @@
     <Setter Property="CornerRadius" Value="4"/>
     <Setter Property="Foreground" Value="{StaticResource HwTextBrush}"/>
   </Style>
+  <!-- H560 (run 422): the left menu's rows tighten when the menu wouldn't fit (1280 px at 130%). -->
+  <Style Selector="ScrollViewer.tightNav Button.nav">
+    <Setter Property="Padding" Value="12,4"/>
+  </Style>
   <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource HwPanelAltBrush}"/>
   </Style>

@@ -15,10 +15,17 @@ public partial class MainWindow : Window
         // Run 369: 150% and 175% need a wide window; a narrower one shows the biggest size that fits.
         SizeChanged += (_, e) => { if (e.WidthChanged && _asked > UiScale.Always) ApplyScale(_asked); };
         // The top bar's buttons drop to a second row when they'd otherwise cover the team name (roadmap 1).
+        // H396 (run 422): before the buttons drop, the grey lines under the club and the record trim (FitTopLines).
+        TopBar.LayoutUpdated += (_, _) => FitTopLines();
         _topReflow = Controls.Reflow.Watch(TopBar, TopLeft, TopRight);
         PageScroll.PropertyChanged += (_, e) =>
         {
             if (e.Property == BoundsProperty) FitPage();
+        };
+        // H560 (run 422): at 1280/130% the last menu item (Awards) was half drawn above Main menu; the rows tighten first.
+        NavScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty) FitNav();
         };
         DataContextChanged += (_, _) =>
         {
@@ -50,6 +57,51 @@ public partial class MainWindow : Window
         ShellGrid.ColumnDefinitions[0].Width = new GridLength(full ? 0 : 210);
         PageHost.Padding = new Thickness(live ? 0 : 16);
         FitPage();
+    }
+
+    /// <summary>H396 (run 422): the widest and narrowest the top bar's grey lines (the stage, the next game) are drawn.</summary>
+    public const double TopLineWidth = 320, TopLineFloor = 150;
+    /// <summary>H396 (run 422): a long league line ("Latvian-Estonian Basketball League · regular season") pushed the buttons
+    /// onto a second row at 1280 px. The stage line, then the next-game line, trim (tooltips keep the whole line) until both
+    /// halves fit with room to spare, and widen again when there's room; only then do the buttons drop.</summary>
+    private void FitTopLines()
+    {
+        double bar = TopBar.Bounds.Width;
+        if (bar <= 0 || !TopBar.IsEffectivelyVisible) return;
+        double over = TopLeft.DesiredSize.Width + TopRight.DesiredSize.Width - TopRight.Margin.Left - TopRight.Margin.Right + 24 - bar;
+        if (over > -10)
+        {
+            double cut = over + 10;
+            foreach (var line in new[] { PhaseLine, NextLine })
+            {
+                double now = Math.Min(line.MaxWidth, line.DesiredSize.Width), to = Math.Max(TopLineFloor, now - cut);
+                if (to < line.MaxWidth - 0.5) { cut -= now - to; line.MaxWidth = to; }
+                if (cut <= 0) break;
+            }
+        }
+        else if (over < -30)
+        {
+            double room = -over - 30;
+            foreach (var line in new[] { NextLine, PhaseLine })
+            {
+                double to = Math.Min(TopLineWidth, line.MaxWidth + room);
+                if (to > line.MaxWidth + 0.5) { room -= to - line.MaxWidth; line.MaxWidth = to; }
+                if (room <= 0) break;
+            }
+        }
+    }
+
+    /// <summary>H560 (run 422): what tight rows take off each menu row's height (padding 8 → 4 top and bottom).</summary>
+    public const double NavTightSaving = 8;
+    /// <summary>Layout check (H560): whether the menu's rows are tightened to fit.</summary>
+    public bool NavTight => NavScroll.Classes.Contains("tightNav");
+    private void FitNav()
+    {
+        bool tight = NavTight;
+        int rows = NavScroll.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("nav") && b.IsVisible);
+        double loose = NavScroll.Extent.Height + (tight ? rows * NavTightSaving : 0);
+        bool want = NavScroll.Viewport.Height > 0 && loose > NavScroll.Viewport.Height + 0.5;
+        if (want != tight) NavScroll.Classes.Set("tightNav", want);
     }
 
     private readonly Controls.Reflow _topReflow;
@@ -91,6 +143,8 @@ public partial class MainWindow : Window
         ContinueLong.IsVisible = !big; ContinueShortText.IsVisible = big;
         SimWeekButton.Content = big ? "Week" : "Sim week";
         NextGameButton.Content = big ? "Next" : "Next game";
+        // H396 (run 422): a new text size decides the top bar's rows afresh (the width kept from 100% kept a 130% bar stacked).
+        _topReflow?.Reset();
         // H97 (run 116): a text size changed during a live game folds or opens the assistant then. (Hooked here, not in the
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);
