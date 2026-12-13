@@ -283,8 +283,9 @@ public sealed partial class CollegeWorld
     /// <summary>
     /// K64 part 2 (run 419): tradition remembers. Each summer every program's tradition (where its prestige drifts back to)
     /// leans <see cref="TraditionPull"/> of the way toward its prestige, and then the programs take the same ladder of
-    /// traditions in that order: the rungs never change, only who holds them. A program that keeps winning for a decade
-    /// climbs the ladder and raises its own floor (before, it could never pass its tradition plus its form over the drift),
+    /// traditions in that order: the rungs never change, only who holds them. A program that keeps winning climbs past
+    /// neighbours on the ladder within its lean each summer (a dense ladder in the middle, so years of winning add up; a wide
+    /// gap near the top holds it, review Low) and raises its own floor (before, it could never pass its tradition plus its form over the drift),
     /// a blue blood's slump costs it a rung only slowly, and the elite tier can't swell (the ladder is the same every summer).
     /// No random numbers. A world without traditions (fictional, older saves) is left alone.
     /// </summary>

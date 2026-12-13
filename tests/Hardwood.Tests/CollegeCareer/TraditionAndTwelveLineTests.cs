@@ -33,6 +33,9 @@ public class TraditionAndTwelveLineTests
         var climber = cw.Programs.OrderBy(p => cw.Tradition[p.Id]).ElementAt(cw.Programs.Count / 2);
         double before = cw.Tradition[climber.Id];
         var ladder = cw.Programs.Select(p => cw.Tradition[p.Id]).OrderBy(x => x).ToList();
+        var above = cw.Programs.Where(p => cw.Tradition[p.Id] > before).OrderBy(p => cw.Tradition[p.Id]).First();
+        double aboveWas = cw.Tradition[above.Id];
+        cw.Prestige[above.Id] = aboveWas; // a neighbour standing still
         for (int summer = 0; summer < 15; summer++)
         {
             cw.Prestige[climber.Id] = 90;
@@ -40,6 +43,7 @@ public class TraditionAndTwelveLineTests
         }
         Assert.True(cw.Tradition[climber.Id] > before + 10, $"tradition {before:0.0} → {cw.Tradition[climber.Id]:0.0}");
         Assert.Equal(ladder, cw.Programs.Select(p => cw.Tradition[p.Id]).OrderBy(x => x));
+        Assert.True(cw.Tradition[above.Id] <= aboveWas, $"the neighbour it passed slides: {aboveWas:0.0} → {cw.Tradition[above.Id]:0.0}");
     }
 
     [Fact]
