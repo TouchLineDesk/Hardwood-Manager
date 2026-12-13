@@ -641,7 +641,7 @@ public sealed partial class BoardViewModel : PageViewModel
         }
         int fired = spring.Count(m => m.Why is "fired" or "you"), retired = spring.Count(m => m.Why == "retired"), left = spring.Count(m => m.Why == "left"), nba = spring.Count(m => m.Why == "nba");
         CarouselTitle = $"The coaching carousel, spring {spring[0].Year}";
-        CarouselNote = $"{spring.Count} programs changed head coach: {fired} let go, {retired} retired, {left} hired away by bigger jobs" + (nba > 0 ? $", {nba} by the NBA." : ".")
+        CarouselNote = $"{spring.Count} programs changed head coach: {fired} let go, {retired} retired, {left} hired away by bigger jobs" + (nba > 0 ? $", {nba} hired by the NBA." : ".")
             + (mine ? " Your conference and your rivals first, then the biggest jobs." : " The biggest jobs first.");
         HasCarouselMore = ordered.Count > CarouselShown;
         CarouselToggle = CarouselAll ? "Show fewer" : $"Show all {ordered.Count}";

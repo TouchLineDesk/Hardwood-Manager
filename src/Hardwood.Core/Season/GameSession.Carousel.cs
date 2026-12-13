@@ -181,7 +181,8 @@ public sealed partial class GameSession
             if (t.Id != exclude && !changed.Contains(t.Id) && t.CoachName != "Interim coach" && rng.Chance(CarouselRetireChanceFor(cw.BenchOf(t.Id))))
             { queue.Add((t, "retired", null)); changed.Add(t.Id); }
         // Run 416 (Danny's dynasty note): the biggest jobs also open when the NBA hires their coach away. Only a big job's
-        // coach with a strong name is asked (a draw only for those, so the rest of the stream runs as before for small programs).
+        // coach with a strong name is asked. Each of those draws moves every later draw on this stream (successor names,
+        // poaches), so a seed's carousel differs from before; the games and the session's stream don't.
         int toNba = 0;
         foreach (var t in cw.Programs)
             if (toNba < CarouselNbaMax && t.Id != exclude && !changed.Contains(t.Id) && t.CoachName != "Interim coach" && CarouselSize(t) >= CarouselNbaPrestige
