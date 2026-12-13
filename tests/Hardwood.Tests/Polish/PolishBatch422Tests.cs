@@ -86,7 +86,7 @@ public class PolishBatch422Tests
     public void Make_the_playoffs_reads_missed_once_the_club_is_out()
     {
         var (_, world) = RealWorldData.NewWorld(2026);
-        int id = world[UsaPyramid.Tier2].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id;
+        int id = world[UsaPyramid.Tier3].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id;   // tier 2's wait for the promotion draw
         var s = GameSession.NewGame(2026, id, null);
         var e = s.Job.Current!;
         if (!e.Demands.Contains(Demand.MakePlayoffs)) e.Demands.Add(Demand.MakePlayoffs);
@@ -105,6 +105,26 @@ public class PolishBatch422Tests
         _out.WriteLine($"{row.Text} · {row.State} | {b.BoardLine}");
         Assert.Equal("Missed", row.State);
         Assert.False(row.Met);
+    }
+
+    /// <summary>H561 (review High): the NBA's best club isn't "Missed" while the play-in is played without it (seeds 1-6 wait
+    /// for the first round), nor once it is drawn in.</summary>
+    [Fact]
+    public void A_top_seed_isnt_missed_during_the_play_in()
+    {
+        var s = GameSession.NewGame(2026, Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026).Item1.Teams[0].Id, null);
+        int guard = 0;
+        while (s.Phase != SessionPhase.Postseason && guard++ < 400) s.AdvanceDay();
+        Assert.Equal(SessionPhase.Postseason, s.Phase);
+        var post = s.Postseason!;
+        var best = s.League.Teams.OrderByDescending(t => s.Standings[t].Wins).First();
+        _out.WriteLine($"{s.Today}: {post.Series.Count} series ({string.Join(", ", post.Series.Select(x => x.Round).Distinct())}); best {best.FullName}");
+        Assert.False(BoardViewModel.MissedPlayoffs(s, best));
+        while (post.Series.All(x => x.Round.Contains("Play-In")) && guard++ < 460) s.AdvanceDay();
+        Assert.Contains(post.Series, x => x.Higher == best || x.Lower == best);
+        Assert.False(BoardViewModel.MissedPlayoffs(s, best));
+        var worst = s.League.Teams.OrderBy(t => s.Standings[t].Wins).First();
+        Assert.True(BoardViewModel.MissedPlayoffs(s, worst) || post.Series.Any(x => x.Higher == worst || x.Lower == worst));
     }
 
     /// <summary>H560 and H396: at 1280 px and 130% (assistant open) the left menu's last item is fully drawn, and a club

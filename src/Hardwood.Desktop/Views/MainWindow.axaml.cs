@@ -75,7 +75,7 @@ public partial class MainWindow : Window
             foreach (var line in new[] { PhaseLine, NextLine })
             {
                 double now = Math.Min(line.MaxWidth, line.DesiredSize.Width), to = Math.Max(TopLineFloor, now - cut);
-                if (to < line.MaxWidth - 0.5) { cut -= now - to; line.MaxWidth = to; }
+                if (to < line.MaxWidth - 0.5) { cut -= Math.Max(0, now - to); line.MaxWidth = to; }   // review: a line under the floor saves nothing
                 if (cut <= 0) break;
             }
         }

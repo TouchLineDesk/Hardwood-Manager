@@ -109,14 +109,19 @@ public sealed partial class BoardViewModel : PageViewModel
     public static bool MissedPlayoffs(Hardwood.Core.Season.GameSession s, Team t)
     {
         if (!s.Employed || s.InCollege) return false;
+        // Review (run 422): a club that goes straight through (seeds 1-6 past the play-in, group winners past the
+        // eighth-finals, tier 2's division winners before the promotion playoff) isn't in a series yet, so the club is
+        // only out once the round every qualifier plays has been drawn without it.
         if (s.InNabl)
-            return s.Phase == Hardwood.Core.Season.SessionPhase.Postseason && s.Postseason is { } post && post.Series.Count > 0
+            return s.Phase == Hardwood.Core.Season.SessionPhase.Postseason && s.Postseason is { } post
+                && post.Series.Any(x => !x.Round.Contains("Play-In") && !Hardwood.Core.Season.Postseason.IsThirdPlace(x.Round))
                 && !post.Series.Any(x => x.Higher == t || x.Lower == t);
         if (s.HumanLeague is not { } hl) return false;
         var cs = hl.Season;
-        return cs.Stage != Hardwood.Core.World.CompetitionSeason.RegularSeason && cs.Series.Count > 0
-            && !cs.Fixtures.Any(f => !f.Played && f.Stage == Hardwood.Core.World.CompetitionSeason.RegularSeason && (f.HomeId == t.Id || f.AwayId == t.Id))
-            && !cs.Series.Any(x => x.HighId == t.Id || x.LowId == t.Id);
+        if (cs.Stage == Hardwood.Core.World.CompetitionSeason.RegularSeason || cs.Series.Any(x => x.HighId == t.Id || x.LowId == t.Id)) return false;
+        if (hl.Profile.Key == Hardwood.Core.World.UsaPyramid.Tier2 && !cs.Series.Any(x => Hardwood.Core.World.UsaPyramid.IsPromotion(x.Round))) return false;
+        int allIn = cs.GroupTables().Count == 2 ? 1 : 0;   // grouped knockouts: the group winners join at the quarter-finals
+        return cs.Series.Any(x => x.RoundIndex >= allIn && !Hardwood.Core.World.UsaPyramid.IsPromotion(x.Round) && !Hardwood.Core.Season.Postseason.IsThirdPlace(x.Round));
     }
 
     /// <summary>The club's money (decision #88).</summary>
