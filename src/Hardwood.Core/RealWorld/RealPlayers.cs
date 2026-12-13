@@ -341,12 +341,19 @@ public static class RealPlayers
         Nudge(Attr.Layup, (finish - 0.53) / 0.05); Nudge(Attr.CloseShot, (finish - 0.53) / 0.05);
         Nudge(Attr.MidRange, (Shrink(R["FT%"], 0.77, 300) - 0.77) / 0.08, 1.5);
 
-        // Back to his CA's attribute mean, spread over every attribute.
+        // H508: how he defends, not how good he is.
+        ShapeDefence(p, before,
+            stlZ: Math.Clamp((Shrink(R["STL"], stl) - stl) / 0.4, -2.5, 2.5),
+            blkZ: Math.Clamp((Shrink(R["BLK"], blk) - blk) / Math.Max(0.35, blk * 0.5), -2.5, 2.5),
+            usage: usage,
+            dpoys: RealCareers.Honours.TryGetValue(r.Line.Name, out var h) ? h.Dpoys : 0);
+
+        // Back to his CA's attribute mean, spread over every attribute but the three he was just rated on as a defender.
         for (int pass = 0; pass < 3; pass++)
         {
             double shift = before - AttrInfo.All.Average(x => (double)a[x]);
             if (Math.Abs(shift) < 0.15) break;
-            foreach (var x in AttrInfo.All) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
+            foreach (var x in AttrInfo.All.Except(DefenceRatings)) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
         }
 
         var t = p.Tendencies;
@@ -359,6 +366,48 @@ public static class RealPlayers
         t.GambleSteals = Math.Clamp((int)Math.Round(15 + R["STL"] * 15), 5, 80);
         if (p.PrimaryPosition is Position.C or Position.PF)
             t.PostUpRate = Math.Clamp((int)Math.Round((1 - R["3PA"] / fga) * 30), 0, 60);
+    }
+
+    /// <summary>H508: the three ratings a real player is judged on as a defender. The generator deals them by overall
+    /// ability, so a real star guarded the rim like Gobert and the perimeter like nobody else.</summary>
+    public static readonly Attr[] DefenceRatings = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense };
+
+    /// <summary>H508: share of the gap between his ability's attribute mean and a typical rotation player's that the
+    /// generator put into his defence and that is taken back out.</summary>
+    public const double DefenceAbilityPull = 0.6;
+    /// <summary>H508: the player the pull leans toward (attribute mean of CA 122), set with <see cref="LoadCentre"/> so the
+    /// rotations' average defence stays where it was (top nine a club, per/int/help 12.75/12.45/12.74 before,
+    /// 12.73/12.34/12.77 after, seed 2026): the league defends as well as before, the stoppers better and the stars worse.</summary>
+    public const int DefenceReferenceCa = 122;
+    /// <summary>H508: the offensive load (shots plus 0.44 free throws per 36) that costs nothing: a typical rotation player's.</summary>
+    public const double LoadCentre = 14.5;
+    /// <summary>H508: per unit of offensive load (shots and free throws per 36 above <see cref="LoadCentre"/>, per 5), what each rating loses:
+    /// a man who carries the offence spends less on defence, as box plus-minus finds.</summary>
+    public const double LoadPerimeter = 1.3, LoadInterior = 0.6, LoadHelp = 0.6;
+    /// <summary>H508: each Defensive Player of the Year award (at most two counted) adds this to his help and his main job.</summary>
+    public const double DpoyBonus = 1.5;
+
+    /// <summary>H508: re-rate perimeter, interior and help defence from steals, blocks, offensive load and defensive
+    /// honours, with most of the generator's tie to overall ability taken out. Called from <see cref="Shape"/> before the
+    /// attribute mean is restored (the restore leaves these three alone).</summary>
+    public static void ShapeDefence(Player p, double abilityMean, double stlZ, double blkZ, double usage, int dpoys)
+    {
+        var a = p.Attributes;
+        double refMean = PlayerGenerator.MeanAttributeFor(DefenceReferenceCa);
+        double load = Math.Clamp((usage - LoadCentre) / 5.0, -1.5, 3.0);
+        double honours = Math.Min(2, dpoys) * DpoyBonus;
+        bool big = p.PrimaryPosition is Position.PF or Position.C;
+        void Set(Attr x, double evidence)
+        {
+            double g = a[x];
+            // The generator's value is his ability's mean times the position's shape: take most of the ability part out.
+            double shape = g / Math.Max(1, abilityMean);
+            double v = g - DefenceAbilityPull * (abilityMean - refMean) * shape + evidence;
+            a[x] = (int)Math.Round(Math.Clamp(v, 1, 20));
+        }
+        Set(Attr.PerimeterDefense, 0.6 * stlZ - LoadPerimeter * load + (big ? 0 : honours));
+        Set(Attr.InteriorDefense, 1.0 * blkZ - LoadInterior * load + (big ? honours : 0));
+        Set(Attr.HelpDefense, 0.4 * stlZ + 0.6 * blkZ - LoadHelp * load + honours);
     }
 
     private static (string First, string Last) Split(string name)
