@@ -60,7 +60,7 @@ public sealed partial class StaffViewModel
         return l with { Button = picked ? "Shown" : "Profile", ButtonTip = picked ? ShownTip + tip : tip };
     }).ToList();
 
-    private const string ShownTip = "His panel is open under the table. ";
+    private const string ShownTip = "His panel is open under the table: press to close it. ";
 
     /// <summary>H570: the view brings the panel into view on every pick (the panel only scrolled itself in the first time it appeared).</summary>
     public Action? PickOpened { get; set; }

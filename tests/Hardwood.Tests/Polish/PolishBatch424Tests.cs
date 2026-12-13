@@ -194,6 +194,11 @@ public class PolishBatch424Tests
                 Assert.Equal("Profile", st.Lines.First(l => l.Who == first.Who).Button);
                 Assert.DoesNotContain("His panel is open", st.Lines.First(l => l.Who == first.Who).ButtonTip);
             }
+            // A press on "Shown" closes the panel (the finder saw it change nothing).
+            var open = st.Lines.First(l => l.Button == "Shown");
+            open.Go!.Execute(null); Settle();
+            Assert.Null(st.SelectedOurs);
+            first.Go!.Execute(null); Settle();
             st.ClosePickCommand.Execute(null); Settle();
             Assert.All(st.Lines.Where(l => l.Who != null && !l.Gold), l => Assert.Equal("Profile", l.Button));
 
