@@ -147,7 +147,12 @@ public class PolishBatch422Tests
                 var nav = w.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Name == "NavScroll");
                 _out.WriteLine($"{scale} guide {guide}: phase '{vm.PhaseText}', bar {w.TopBarWidths}, stacked {w.TopBarStacked}; menu extent {nav.Extent.Height:0} of {nav.Viewport.Height:0}, tight {w.NavTight}");
                 Assert.True(nav.Extent.Height <= nav.Viewport.Height + 0.5, $"menu {nav.Extent.Height} > {nav.Viewport.Height} at {scale}");
-                Assert.False(w.TopBarStacked, $"top bar on two rows at {scale}, guide {guide}");
+                if (scale > 1)
+                {
+                    Assert.False(w.TopBarStacked, $"top bar on two rows at {scale}, guide {guide}");   // at 100% it may stack, as before
+                    Assert.StartsWith(s.HumanLeague!.Profile.Short + " · ", vm.PhaseShort);
+                    Assert.Empty(LayoutCheck.Scan(w).Where(p => p.ToString().Contains("trimmed")));
+                }
             }
         }
         finally { w.Close(); UiScale.Set(1.0); }

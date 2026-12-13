@@ -15,8 +15,6 @@ public partial class MainWindow : Window
         // Run 369: 150% and 175% need a wide window; a narrower one shows the biggest size that fits.
         SizeChanged += (_, e) => { if (e.WidthChanged && _asked > UiScale.Always) ApplyScale(_asked); };
         // The top bar's buttons drop to a second row when they'd otherwise cover the team name (roadmap 1).
-        // H396 (run 422): before the buttons drop, the grey lines under the club and the record trim (FitTopLines).
-        TopBar.LayoutUpdated += (_, _) => FitTopLines();
         _topReflow = Controls.Reflow.Watch(TopBar, TopLeft, TopRight);
         PageScroll.PropertyChanged += (_, e) =>
         {
@@ -57,38 +55,6 @@ public partial class MainWindow : Window
         ShellGrid.ColumnDefinitions[0].Width = new GridLength(full ? 0 : 210);
         PageHost.Padding = new Thickness(live ? 0 : 16);
         FitPage();
-    }
-
-    /// <summary>H396 (run 422): the widest and narrowest the top bar's grey lines (the stage, the next game) are drawn.</summary>
-    public const double TopLineWidth = 320, TopLineFloor = 150;
-    /// <summary>H396 (run 422): a long league line ("Latvian-Estonian Basketball League · regular season") pushed the buttons
-    /// onto a second row at 1280 px. The stage line, then the next-game line, trim (tooltips keep the whole line) until both
-    /// halves fit with room to spare, and widen again when there's room; only then do the buttons drop.</summary>
-    private void FitTopLines()
-    {
-        double bar = TopBar.Bounds.Width;
-        if (bar <= 0 || !TopBar.IsEffectivelyVisible) return;
-        double over = TopLeft.DesiredSize.Width + TopRight.DesiredSize.Width - TopRight.Margin.Left - TopRight.Margin.Right + 24 - bar;
-        if (over > -10)
-        {
-            double cut = over + 10;
-            foreach (var line in new[] { PhaseLine, NextLine })
-            {
-                double now = Math.Min(line.MaxWidth, line.DesiredSize.Width), to = Math.Max(TopLineFloor, now - cut);
-                if (to < line.MaxWidth - 0.5) { cut -= Math.Max(0, now - to); line.MaxWidth = to; }   // review: a line under the floor saves nothing
-                if (cut <= 0) break;
-            }
-        }
-        else if (over < -30)
-        {
-            double room = -over - 30;
-            foreach (var line in new[] { NextLine, PhaseLine })
-            {
-                double to = Math.Min(TopLineWidth, line.MaxWidth + room);
-                if (to > line.MaxWidth + 0.5) { room -= to - line.MaxWidth; line.MaxWidth = to; }
-                if (room <= 0) break;
-            }
-        }
     }
 
     /// <summary>H560 (run 422): what tight rows take off each menu row's height (padding 8 → 4 top and bottom).</summary>
@@ -145,6 +111,7 @@ public partial class MainWindow : Window
         NextGameButton.Content = big ? "Next" : "Next game";
         // H396 (run 422): a new text size decides the top bar's rows afresh (the width kept from 100% kept a 130% bar stacked).
         _topReflow?.Reset();
+        PhaseLongLine.IsVisible = !big; PhaseShortLine.IsVisible = big;
         // H97 (run 116): a text size changed during a live game folds or opens the assistant then. (Hooked here, not in the
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);

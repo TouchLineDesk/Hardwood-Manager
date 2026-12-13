@@ -28,7 +28,9 @@
             <StackPanel>
               <TextBlock Text="{Binding TeamText}" FontWeight="SemiBold" FontSize="14"/>
               <!-- K33 (run 186): a long stage ("ACC · March Madness · Round of 64") trims instead of pushing the bar onto two rows. -->
-              <TextBlock x:Name="PhaseLine" Text="{Binding PhaseText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PhaseText}"/>
+              <TextBlock x:Name="PhaseLongLine" Text="{Binding PhaseText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PhaseText}"/>
+              <!-- H396 (run 422): at big text a league abroad by its short name. -->
+              <TextBlock x:Name="PhaseShortLine" Text="{Binding PhaseShort}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PhaseText}" IsVisible="False"/>
             </StackPanel>
             <!-- N1 (run 323): club or country, only while you hold a national job: the nation's flag, lit while Tactics and
                  Rotation show the national team; press it to flip (its tooltip says which). The pages show the code beside
@@ -47,7 +49,7 @@
             </StackPanel>
             <StackPanel>
               <TextBlock Text="{Binding RecordText}" FontWeight="SemiBold" FontSize="14"/>
-              <TextBlock x:Name="NextLine" Text="{Binding NextGameText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NextGameText}"/>
+              <TextBlock Text="{Binding NextGameText}" Classes="muted" FontSize="11.5" MaxWidth="320" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NextGameText}"/>
             </StackPanel>
           </StackPanel>
           <StackPanel x:Name="TopRight" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

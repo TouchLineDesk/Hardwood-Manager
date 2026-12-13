@@ -65,6 +65,8 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _teamText = "";
     [ObservableProperty] private string _recordText = "";
     [ObservableProperty] private string _phaseText = "";
+    /// <summary>H396 (run 422): the stage line at big text (a league abroad by its short name).</summary>
+    [ObservableProperty] private string _phaseShort = "";
     [ObservableProperty] private string _continueText = "Continue";
     [ObservableProperty] private string _nextGameText = "";
     [ObservableProperty] private bool _isBusy;
@@ -727,6 +729,10 @@ public sealed partial class MainViewModel : ViewModelBase
             },
             _ => "",
         };
+        // H396 (run 422): at big text the league's short name ("LEBL · regular season"), so a long name doesn't push the bar's
+        // buttons onto a second row; the tooltip keeps the whole line.
+        PhaseShort = s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } shl && !s.InCollege && PhaseText.StartsWith(shl.Profile.Name + " · ")
+            ? shl.Profile.Short + PhaseText[shl.Profile.Name.Length..] : PhaseText;
         ContinueText = s.Phase == SessionPhase.Offseason
             ? s.Offseason?.Phase switch
             {
