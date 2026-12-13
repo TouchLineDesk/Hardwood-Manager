@@ -122,6 +122,8 @@ public sealed partial class RotationViewModel : PageViewModel
     private bool Working => Session.Employed || ForNation;
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
+    /// <summary>Run 421: the pill's text ("ESP", or "ESP U23" for the U23 side).</summary>
+    public string PillText => ForNation ? Shell.SidePill(Shell.ActiveTeam) : "";
     /// <summary>N1b (run 325): a FIBA game is 40 minutes, so the national team's minutes are shown out of 200. The chart keeps the
     /// engine's 48-minute scale (it scales the targets by the rules' length), so a change is stored back at 240.</summary>
     public double MinuteScale => ForNation ? FibaTotal / 240.0 : 1;

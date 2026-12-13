@@ -107,7 +107,7 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
   federations call from Oct 15 by your reputation (smaller nations first); accept on the International page and pick your
   twelve there. **From v0.406.0 you pick every squad your nation sends:** the windows, the World Cup, the Olympics and their
   July qualifying tournaments, the continental championships and the U23 Nations Cup (under-23s only, from 2030); the summer
-  waits for a confirmed twelve, and no event picks one for you. **From v0.203.0 you coach its qualifiers live** on days your club is idle (your assistant takes them on club
+  waits for a confirmed twelve, and no event picks one for you. **From v0.407.0 the U23 side has its own tactic, rotation and captains:** in a U23 summer (or while its call-up is open) a U23 button sits beside the flag in the top bar and on Tactics; the U23 Nations Cup plays with that plan, never the senior team's. **From v0.203.0 you coach its qualifiers live** on days your club is idle (your assistant takes them on club
   days); results move your reputation, and a tournament far below the seeding ends the job. **From v0.204.0** NBA clubs
   don't release players for the November and February windows (they play the summer events), and NBA and national games no
   longer have the college band.

@@ -35,7 +35,14 @@
                  their title. A flag alone keeps a national coach's bar on one row at 1280 px, 100% and 130%. -->
             <StackPanel x:Name="NationSwitch" Orientation="Horizontal" VerticalAlignment="Center" Margin="-8,0,-8,0" IsVisible="{Binding HasNation}">
               <Button x:Name="NationButton" Classes="filter" Classes.on="{Binding NationActive}" Command="{Binding ToggleNationCommand}" Padding="6,4" VerticalAlignment="Center" ToolTip.Tip="{Binding NationTip}">
-                <c:FlagMark Nation="{Binding NationCode}" Width="22" Height="15" VerticalAlignment="Center"/>
+                <!-- Run 421: in a U23 summer (or while a U23 call-up is open) the flag steps club, nation, U23; "U23" sits on the
+                     flag while the U23 side is shown (no extra width: the bar stays on one row at 1280 px). -->
+                <Panel>
+                  <c:FlagMark Nation="{Binding NationCode}" Width="22" Height="15" VerticalAlignment="Center"/>
+                  <Border x:Name="U23Badge" IsVisible="{Binding U23Active}" Background="#E6101418" CornerRadius="2" Padding="1,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="U23" FontSize="8.5" FontWeight="Bold" Foreground="White"/>
+                  </Border>
+                </Panel>
               </Button>
             </StackPanel>
             <StackPanel>

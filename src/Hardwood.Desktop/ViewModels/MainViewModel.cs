@@ -573,25 +573,45 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _nationCode = "";
     [ObservableProperty] private string _clubCode = "";
     [ObservableProperty] private string _nationTip = "";
+    /// <summary>Run 421: the pill beside a following page's title: the nation's code, with "U23" for the U23 side.</summary>
+    public string SidePill(Team side) => side.Id == Hardwood.Core.Season.GameSession.U23SideId ? $"{side.Abbreviation} U23" : side.Abbreviation;
 
     /// <summary>N1: the pages that follow the switch.</summary>
     public static readonly IReadOnlySet<string> FollowSwitch = new HashSet<string> { "Squad", "Tactics", "Rotation" };
 
     /// <summary>N1: the team the switch shows: your national team when the nation is on, otherwise your club.</summary>
-    public Team ActiveTeam => NationActive && Session?.NationalSide is { } side ? side : Session!.HumanTeam;
+    public Team ActiveTeam => U23Active && NationActive && Session?.U23Side is { } u23 ? u23
+        : NationActive && Session?.NationalSide is { } side ? side : Session!.HumanTeam;
+
+    // Run 421 (`danny-pick-every-squad-dec12` part 2): the third side, your U23 team, with its own tactic, rotation and captains.
+    // Its button shows only in a U23 summer or while a U23 call-up is open (Session.U23SwitchOpen); with it on, NationActive is on too.
+    [ObservableProperty] private bool _hasU23;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(SeniorActive))] private bool _u23Active;
+    /// <summary>Run 421: the senior national team is the side shown (the flag lights; with the U23s on, the U23 button does).</summary>
+    public bool SeniorActive => NationActive && !U23Active;
+    partial void OnNationActiveChanged(bool value) => OnPropertyChanged(nameof(SeniorActive));
 
     [RelayCommand] private void ShowClub() => SetNationActive(false);
-    [RelayCommand] private void ShowNation() => SetNationActive(true);
+    [RelayCommand] private void ShowNation() => SetSide(1);
+    [RelayCommand] private void ShowU23() => SetSide(2);
     /// <summary>N1: the flag button flips between the two (at big text it is the whole switch).</summary>
-    [RelayCommand] private void ToggleNation() => SetNationActive(!NationActive);
+    [RelayCommand] private void ToggleNation() => SetSide(U23Active ? 0 : SeniorActive ? (HasU23 ? 2 : 0) : 1);   // run 421: club, nation, U23
+    /// <summary>Run 421: the U23 button flips the U23 side on, or back to the club.</summary>
+    [RelayCommand] private void ToggleU23() => SetSide(U23Active ? 0 : 2);
 
     /// <summary>N1: flip the switch; the pages that follow it are built again for the team now shown.</summary>
-    public void SetNationActive(bool on)
+    public void SetNationActive(bool on) => SetSide(on ? 1 : 0);
+
+    /// <summary>Run 421: show the club (0), the national team (1) or the U23 side (2).</summary>
+    public void SetSide(int which)
     {
-        on = on && HasNation;
-        if (on == NationActive) return;
+        if (which == 2 && !HasU23) which = HasNation ? 1 : 0;
+        if (which == 1 && !HasNation) which = 0;
+        if (which == (U23Active && NationActive ? 2 : NationActive ? 1 : 0)) return;
+        bool on = which > 0;
         // Run 357 review: not during a live game, where the plan holds this game's shouts and switches (nothing on those pages can be edited then).
         if (!InLiveGame) Session?.SaveNow(); // the side being left keeps its edits
+        U23Active = which == 2;
         NationActive = on;
         foreach (var name in FollowSwitch) _pages.Remove(name);
         if (CurrentPage is PageViewModel cp && FollowSwitch.Contains(cp.Title) && !InLiveGame) Navigate(cp.Title);
@@ -606,6 +626,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         Session?.SaveNow(); // the national side keeps its edits
         NationActive = false;
+        U23Active = false;
         foreach (var n in FollowSwitch) _pages.Remove(n);
         if (Session != null) RefreshHeader();
     }
@@ -651,12 +672,20 @@ public sealed partial class MainViewModel : ViewModelBase
         (SavedText, SavedTip) = SaveLine(s);
         Employed = s.Employed;
         HasNation = s.NationalJobState.Code != null;   // H389 (run 374): a sacking ends the club job only
-        if (!HasNation && NationActive) { NationActive = false; foreach (var name in FollowSwitch) _pages.Remove(name); }
+        if (!HasNation && NationActive) { NationActive = false; U23Active = false; foreach (var name in FollowSwitch) _pages.Remove(name); }
+        HasU23 = HasNation && s.U23SwitchOpen && s.U23Side != null;   // run 421: a U23 summer or an open U23 call-up (with a side to show)
+        if (!HasU23 && U23Active) { U23Active = false; foreach (var name in FollowSwitch) _pages.Remove(name); if (CurrentPage is PageViewModel up && FollowSwitch.Contains(up.Title) && !InLiveGame) Navigate(up.Title); }
         NationCode = s.NationalJobState.Code ?? "";
         ClubCode = s.Employed ? s.HumanTeam.Abbreviation : "Club";
         NationTip = !HasNation ? "" : NationActive
             ? $"{s.NationalJobState.Name}: Squad, Tactics and Rotation show your national team. Press (or open any other page) to go back{(s.Employed ? $" to {s.HumanTeam.Abbreviation}" : "")}"
             : $"{s.NationalJobState.Name}: press to manage your national team (its squad, tactic and rotation)";
+        // Run 421: in a U23 summer the flag steps club, nation, U23.
+        if (HasU23)
+            NationTip = U23Active
+                ? $"{s.NationalJobState.Name} U23: Squad, Tactics and Rotation show your U23 side (its own tactic, rotation and captains). Press to go back{(s.Employed ? $" to {s.HumanTeam.Abbreviation}" : "")}"
+                : NationActive ? NationTip.Replace(". Press (or open any other page) to go back", ". Press for your U23 side (its own plan, for the U23 Nations Cup); open any other page to go back")
+                : NationTip + ". Press again for your U23 side (the U23 Nations Cup)";
         // H383 (run 332): who the window won't have.
         if (HasNation && s.MyNationHeld is { Count: > 0 } held)
             NationTip += $". Next window: {string.Join(", ", held.Select(x => x.Player.LastName))} kept by {(held.Count == 1 ? "his NBA club" : "their NBA clubs")}";

@@ -177,10 +177,11 @@ public static class U23Cup
     private static List<NationalTeam> Field(IReadOnlyList<NationalTeam> built) =>
         built.Where(t => t.Rank > 0).OrderByDescending(t => t.Strength).ThenBy(t => t.Name, StringComparer.Ordinal).Take(Teams).ToList();
 
+    /// <param name="setup">Run 421: the coach's U23 tactic, rotation and captains, for <paramref name="setupCode"/>'s side.</param>
     /// <param name="picks">Run 420 (`danny-pick-every-squad-dec12`): the national coach's U23 twelve. The field and the seeding are
     /// the federations' twelves (a coach's choice doesn't decide who is in); his nation then plays with his twelve.</param>
     public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null, List<NationalTeam>? pools = null,
-        IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null)
+        IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null, NationalSetup? setup = null, string? setupCode = null)
     {
         if (EventIn(year) is not { } ev) return null;
         var entries = WorldCup.Entries(s, ev.Start).Where(e => Eligible(e.P, year)).ToList();
@@ -193,6 +194,8 @@ public static class U23Cup
             var coached = NationalTeams.Build(entries, ev.Start, picks).ToDictionary(t => t.Nation.Code);
             field = field.Select(t => picks.ContainsKey(t.Nation.Code) && coached.TryGetValue(t.Nation.Code, out var c) ? c : t).ToList();
         }
+        // Run 421: the coach's U23 side wears his U23 setup (never the senior one); every other nation the engine's own.
+        if (setup != null && setupCode != null) foreach (var t in field.Where(t => t.Nation.Code == setupCode)) t.Setup = setup;
         // Ranked among themselves for the snake and the bracket.
         for (int i = 0; i < field.Count; i++) field[i].Rank = i + 1;
         var rng = new Rng(s.Seed ^ 0xF1BA_0023_0000_0213UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
