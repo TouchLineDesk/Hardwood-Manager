@@ -20,6 +20,13 @@ public sealed class NationalCallUp
     /// <summary>"the November window", "the World Cup 2027".</summary>
     public string Event { get; set; } = "";
     public bool Summer { get; set; }
+    /// <summary>Run 420 (`danny-pick-every-squad-dec12`): the U23 Nations Cup's call-up (under-23s only; the U23 twelve, never the
+    /// senior picks). Left out of the save when false, so an older save reads as before.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Youth { get; set; }
+    /// <summary>Run 420: a call-up for an event played whole at the summer's jump (the Olympic qualifying tournaments, the U23
+    /// Nations Cup): the summer waits for it before it ends.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool BeforeJump => CallUps.IsBeforeJumpKey(Key);
     public DateOnly Named { get; set; }
     /// <summary>The day the twelve are fixed (a window: the day before it opens; a summer tournament: your first game day).</summary>
     public DateOnly Deadline { get; set; }
@@ -47,6 +54,11 @@ public sealed class NationalCallUp
 /// <summary>N2 (run 334): the call-up's rules, pure (no draw, nothing written).</summary>
 public static class CallUps
 {
+    /// <summary>Run 420: the keys of the events played whole at the summer's jump that your nation's call-up covers.</summary>
+    public static string QualifyingKey(int year) => $"OQT{year}";
+    public static string U23Key(int year) => $"U23{year}";
+    public static bool IsBeforeJumpKey(string key) => key.StartsWith("OQT", StringComparison.Ordinal) || key.StartsWith("U23", StringComparison.Ordinal);
+
     /// <summary>How long before a window its call-up opens (run 366: four weeks, Danny's #1508 change).</summary>
     public const int WindowNotice = 28;
     /// <summary>Morale: called up, cut from the provisional squad.</summary>

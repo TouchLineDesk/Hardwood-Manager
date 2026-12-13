@@ -123,7 +123,7 @@ public sealed partial class InternationalViewModel
     private static string Span(DateOnly a, DateOnly b) => a == b ? D(a) : a.Month == b.Month ? $"{D(a)}–{b.Day}" : $"{D(a)} – {D(b)}";
 
     /// <summary>"by Nov 22", "before Aug 27"; once the deadline has gone (a pick dropped out in camp or between games) the next game day.</summary>
-    internal static string Due(GameSession s, NationalCallUp cu) => cu.Summer || s.Today > cu.Deadline ? $"before {D(s.CallUpDay(cu, s.Today))}" : $"by {D(cu.Deadline)}";
+    internal static string Due(GameSession s, NationalCallUp cu) => cu.BeforeJump ? "before the summer ends" : cu.Summer || s.Today > cu.Deadline ? $"before {D(s.CallUpDay(cu, s.Today))}" : $"by {D(cu.Deadline)}";
 
     private const string PlacesTip = "Each zone's places go to its group winners first, then the runners-up, and so on.";
     private static readonly IBrush OutBg = Drawn.B("#3A1F1F"), MineBg = Drawn.B("#1F2531");
@@ -194,7 +194,7 @@ public sealed partial class InternationalViewModel
             bool thisOne = qualifies && group!.Target.StartsWith(e.Start.Year.ToString(Inv), StringComparison.Ordinal);
             string tag = first ? "Next" : window ? "Qualifying" : me == null ? "Tournament"
                 : thisOne && group is { Done: true, Mine: { } m } ? (m.InPlace ? "Qualified" : "Not qualified")
-                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => "Federation's side", _ => "If you qualify" };
+                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => U23Cup.FieldOf(s, e.Start.Year).Any(t => t.Nation.Code == me.Nation.Code) ? "You pick the U23s" : "If you qualify", _ => "If you qualify" };
             Coming.Add(new(e.Start.Year == s.Today.Year ? D(e.Start) : e.Start.ToString("MMM yyyy", Inv), what, tag, first ? Drawn.AmberBg : Drawn.Row, first ? Drawn.Amber : Drawn.Grey, $"{e.Dates} · {e.Where}. {e.Note}"));
             first = false;
         }

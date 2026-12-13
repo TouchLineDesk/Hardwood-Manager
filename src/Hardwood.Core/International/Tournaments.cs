@@ -267,7 +267,8 @@ public static class Olympics
     {
         if (EventIn(year) is not { } ev || QualifyingIn(year) is not { } oqt) return null;
         var h = s.World.International;
-        var built = NationalTeams.For(s, oqt.Start);
+        // Run 420: your nation plays the qualifying tournaments with the twelve you named for them.
+        var built = NationalTeams.For(s, oqt.Start, picks: h.Coaching?.EventPicks(CallUps.QualifyingKey(year)));
         var points = FibaRanking.Current(h, built);
         var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0).ToList();
         if (ranked.Count < Teams) return null;
@@ -315,8 +316,29 @@ public static class Olympics
         return direct;
     }
 
-    /// <summary>Four tournaments of six (snaked by rank from the best teams not yet in), quick results; each winner goes through.</summary>
-    public static List<WorldCupRecord> PlayQualifiers(IReadOnlyList<NationalTeam> ranked, IReadOnlyList<NationalTeam> direct, FibaEvent oqt, Rng rng)
+    /// <summary>Run 420: the nations in the Olympic qualifying tournaments of <paramref name="year"/> (by code), as the world stands:
+    /// the same field rules as <see cref="Play"/>. Empty in a year without them. Pure.</summary>
+    public static HashSet<string> QualifyingNations(GameSession s, int year)
+    {
+        var set = new HashSet<string>();
+        if (EventIn(year) is not { } ev || QualifyingIn(year) is not { } oqt) return set;
+        var h = s.World.International;
+        var built = NationalTeams.For(s, oqt.Start, picks: h.Coaching?.EventPicks(CallUps.QualifyingKey(year)));
+        var points = FibaRanking.Current(h, built);
+        var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0).ToList();
+        if (ranked.Count < Teams) return set;
+        var direct = Direct(ranked, HostNation(ev.Where), h.WorldCups.Where(w => w.Year == year - 1).LastOrDefault(), points);
+        foreach (var t in ranked)
+        {
+            if (direct.Count >= Teams - QualifyingTournaments) break;
+            if (!direct.Contains(t)) direct.Add(t);
+        }
+        foreach (var pool in Pools(ranked, direct)) foreach (var t in pool) set.Add(t.Nation.Code);
+        return set;
+    }
+
+    /// <summary>The qualifying pools: four of six, snaked by rank from the best teams not yet in.</summary>
+    private static List<List<NationalTeam>> Pools(IReadOnlyList<NationalTeam> ranked, IReadOnlyList<NationalTeam> direct)
     {
         var rest = ranked.Where(t => !direct.Contains(t)).Take(QualifyingTournaments * QualifyingSize).ToList();
         int count = Math.Min(QualifyingTournaments, Math.Max(0, Teams - direct.Count));
@@ -327,6 +349,14 @@ public static class Olympics
             int row = i / count, col = i % count;
             pools[row % 2 == 0 ? col : count - 1 - col].Add(rest[i]);
         }
+        return pools;
+    }
+
+    /// <summary>Four tournaments of six (snaked by rank from the best teams not yet in), quick results; each winner goes through.</summary>
+    public static List<WorldCupRecord> PlayQualifiers(IReadOnlyList<NationalTeam> ranked, IReadOnlyList<NationalTeam> direct, FibaEvent oqt, Rng rng)
+    {
+        var pools = Pools(ranked, direct);
+        int count = pools.Count;
         var list = new List<WorldCupRecord>();
         for (int i = 0; i < count; i++)
         {

@@ -68,18 +68,56 @@ public sealed partial class GameSession
     private string? _noCallUp;
 
     /// <summary>The call-up opens: nobody is picked yet (run 366; until then your last twelve, or the federation's, stands in).</summary>
-    private void OpenCallUp(string key, string name, bool summer, DateOnly deadline, DateOnly ends)
+    private bool OpenCallUp(string key, string name, bool summer, DateOnly deadline, DateOnly ends, bool youth = false)
     {
         var job = NationalJobState;
         job.CallUp = new NationalCallUp
         {
-            Key = key, Event = name, Summer = summer, Named = Today, Deadline = deadline < Today ? Today : deadline, Ends = ends,
+            Key = key, Event = name, Summer = summer, Youth = youth, Named = Today, Deadline = deadline < Today ? Today : deadline, Ends = ends,
         };
         _nationalSideQuick = "";
-        if (CallUpPool() is not { Count: >= NationalTeams.SquadSize } pool) { job.CallUp = null; return; }
+        _callUpPool = null;
+        if (CallUpPool() is not { Count: >= NationalTeams.SquadSize } pool) { job.CallUp = null; return false; }
+        string when = job.CallUp.BeforeJump ? $"before the summer ends: it's played {deadline:MMM d} on, and Continue waits for your twelve"
+            : summer ? $"before the first game ({deadline:MMM d})" : $"by {job.CallUp.Deadline:MMM d}";
+        string who = youth ? $"{pool.Count:N0} under-23s can be called up ({U23Cup.EligibleLine(deadline.Year)})" : $"{pool.Count:N0} players can be called up";
         Post($"{job.Name}: the call-up for {name} is open",
-            $"Pick your twelve on the International page {(summer ? $"before the first game ({deadline:MMM d})" : $"by {job.CallUp.Deadline:MMM d}")}. "
-            + $"{pool.Count:N0} players can be called up; your assistant can name a twelve for you." + (summer ? "" : ClashLines()), "World");
+            $"Pick your {(youth ? "U23 " : "")}twelve on the International page {when}. {who}; your assistant can name a twelve for you."
+            + (summer ? "" : ClashLines()), "World");
+        return true;
+    }
+
+    /// <summary>
+    /// Run 420 (`danny-pick-every-squad-dec12`: "should be able to select the players for all international competitions"): the
+    /// events played whole at the summer's jump get a call-up too. Once the summer's business is done, if your nation is in this
+    /// summer's Olympic qualifying tournaments or the U23 Nations Cup, its call-up opens and the summer holds (true) until the
+    /// twelve is named: the buttons wait for a confirmed twelve (<see cref="CallUpStopDue"/>); the next step names it (a career
+    /// driven without the buttons gets the assistant's twelve) and goes on (false). Nothing here draws.
+    /// </summary>
+    internal bool BeforeJumpCallUpStep()
+    {
+        var job = NationalJobState;
+        if (job.Code is not { } code) return false;
+        if (job.CallUp is { BeforeJump: true, Final: false } open)
+        {
+            FixCallUp(CallUpPool());
+            return false;
+        }
+        if (InSummerTournament) return false; // a tournament walked day by day: its qualifiers are behind it
+        int y = Today.Year;
+        if (job.EventTwelves is { } named && (named.ContainsKey(CallUps.QualifyingKey(y)) || named.ContainsKey(CallUps.U23Key(y)))) return false;
+        var newYear = CareerYearStart();
+        var h = World.International;
+        string key; string name; DateOnly start, end; bool youth = false;
+        if (Olympics.QualifyingIn(y) is { } oqt && oqt.Start < newYear && h.Olympics.All(o => o.Year != y)
+            && Olympics.QualifyingNations(this, y).Contains(code))
+            (key, name, start, end) = (CallUps.QualifyingKey(y), $"the Olympic qualifying tournament {y}", oqt.Start, oqt.End);
+        else if (U23Cup.EventIn(y) is { } u && u.Start < newYear && h.U23Cups.All(c => c.Year != y)
+                 && U23Cup.FieldOf(this, y).Any(t => t.Nation.Code == code))
+            (key, name, start, end, youth) = (CallUps.U23Key(y), $"the U23 Nations Cup {y}", u.Start, u.End, true);
+        else return false;
+        if (job.CallUp?.Key == key || job.EventTwelves?.ContainsKey(key) == true) return false; // named already
+        return OpenCallUp(key, name, summer: true, start, CareerYearStart(), youth);
     }
 
     private (string Key, IReadOnlyList<NationalPick>? Pool)? _callUpPool;
@@ -113,8 +151,12 @@ public sealed partial class GameSession
         return days.Count == 0 ? (w.Start.AddDays(3), w.End.AddDays(-1)) : (days.Min(), days.Max());
     }
 
-    private IReadOnlyList<NationalPick>? PoolFor(NationalCallUp c, DateOnly from) =>
-        NationalTeams.For(this, CallUpDay(c, from), window: !c.Summer).FirstOrDefault(t => t.Nation.Code == NationalJobState.Code)?.Pool;
+    private IReadOnlyList<NationalPick>? PoolFor(NationalCallUp c, DateOnly from)
+    {
+        var pool = NationalTeams.For(this, CallUpDay(c, from), window: !c.Summer).FirstOrDefault(t => t.Nation.Code == NationalJobState.Code)?.Pool;
+        // Run 420: the U23 Nations Cup's call-up is under-23s only (by birth year, as the event counts them).
+        return pool == null || !c.Youth ? pool : pool.Where(x => U23Cup.Eligible(x.Player, c.Deadline.Year)).ToList();
+    }
 
     /// <summary>Run 366: a game day reached with the call-up unsettled (a career driven without the buttons): the assistant settles it.</summary>
     private void SettleCallUp() { if (MyCallUp is { Final: false, Summer: false } c) FixCallUp(PoolFor(c, Today)); }
@@ -126,8 +168,12 @@ public sealed partial class GameSession
     /// <summary>Run 366: the twelve is due and isn't settled: the game's buttons wait (the summer stop's style). Core's own
     /// <see cref="AdvanceDay"/> never waits.</summary>
     public bool CallUpStopDue => MyCallUp is { Final: false } c
-        && (c.Summer ? InSummerTournament && SummerNextGameDay != null : Today >= c.Deadline && Phase != SessionPhase.Offseason && NextCallUpGame(c, Today) != null)
+        && (c.Summer ? InSummerTournament && SummerNextGameDay != null || c.BeforeJump && HoldingBeforeJump
+                     : Today >= c.Deadline && Phase != SessionPhase.Offseason && NextCallUpGame(c, Today) != null)
         && !CallUpReady && CallUpPool() is { Count: >= NationalTeams.SquadSize };
+
+    /// <summary>Run 420: the summer is held for a call-up of an event played at the jump (the summer's business done).</summary>
+    private bool HoldingBeforeJump => Phase == SessionPhase.Offseason && Offseason is { Phase: OffseasonPhase.Complete };
 
     /// <summary>Run 366: why a player can't be named for the open call-up ("Kept by Spurs", "Out until Dec 4"), or null.</summary>
     public string? CallUpBlocked(Player p, Team? club)
@@ -135,6 +181,7 @@ public sealed partial class GameSession
         if (MyCallUp is not { } c || CallUpPool() is not { } pool) return null;
         _callUpIds = ReferenceEquals(_callUpIds.Pool, pool) ? _callUpIds : (pool, pool.Select(x => x.Player.Id).ToHashSet());
         if (_callUpIds.Ids.Contains(p.Id)) return null;
+        if (c.Youth && !U23Cup.Eligible(p, c.Deadline.Year)) return "Over 23";
         if (!c.Summer && NationalTeams.HeldForWindows(this, club)) return $"Kept by {(club!.Name == "" ? club.City : club.Name)}";
         return WhyOut(p, CallUpDay(c, Today));
     }
@@ -174,7 +221,7 @@ public sealed partial class GameSession
             return (p.Name, why);
         }
         // Run 366: nothing picked (a career driven without the page): your standing picks among the available, then the best.
-        if (c.Twelve.Count == 0) c.Twelve = CallUps.Name(availableBestFirst, job.Picks).Twelve;
+        if (c.Twelve.Count == 0) c.Twelve = CallUps.Name(availableBestFirst, c.Youth ? job.U23Picks ?? new() : job.Picks).Twelve;
         var (twelve, withdrawn) = CallUps.Fix(c, availableBestFirst, Describe);
         c.Twelve = twelve;
         c.Withdrawn = withdrawn;
@@ -185,7 +232,10 @@ public sealed partial class GameSession
         if (c.Summer)
         {
             var stand = withdrawn.Where(x => x.ReplacedBy != null).ToDictionary(x => x.ReplacedBy!.Value, x => x.PlayerId);
-            job.Picks = twelve.Select(id => stand.GetValueOrDefault(id, id)).ToList();
+            var keep = twelve.Select(id => stand.GetValueOrDefault(id, id)).ToList();
+            // Run 420: the U23 twelve is the U23 side's alone; an event played at the jump keeps the twelve named for it.
+            if (c.Youth) job.U23Picks = keep; else job.Picks = keep;
+            if (c.BeforeJump) (job.EventTwelves ??= new())[c.Key] = twelve.ToList();
         }
         var cutSet = c.Cut.ToHashSet();
         job.CallUpLines.RemoveAll(l => cutSet.Contains(l.PlayerId) && l.Effect > 0);
@@ -249,7 +299,7 @@ public sealed partial class GameSession
 
     /// <summary>Run 366: the twelve you had last time (the last window, or the last summer), as far as they can play now.</summary>
     public IReadOnlyList<int> LastCallUp => MyCallUp is not { } c ? Array.Empty<int>()
-        : (IReadOnlyList<int>?)(c.Summer ? NationalJobState.Picks : NationalJobState.LastTwelve) ?? Array.Empty<int>();
+        : (IReadOnlyList<int>?)(c.Youth ? NationalJobState.U23Picks : c.Summer ? NationalJobState.Picks : NationalJobState.LastTwelve) ?? Array.Empty<int>();
 
     public string? RepeatCallUp()
     {

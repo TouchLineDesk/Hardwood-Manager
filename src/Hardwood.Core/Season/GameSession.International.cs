@@ -30,6 +30,12 @@ public sealed partial class GameSession
             Post($"World Cup {y}: {rec.NameOf(rec.Gold)} win gold", WorldCupStory(rec), "World", ev.End);
         }
         NationalJobState.Games.RemoveAll(g => IsTournamentKey(g.Key)); // N3a: they're in the records now
+        if (NationalJobState.EventTwelves is { } named) // run 420: a twelve named for an event now played is in its record
+        {
+            foreach (var k in named.Keys.Where(k => !int.TryParse(k.AsSpan(3), out var ky) || ky <= summer.Year).ToList())
+                named.Remove(k);
+            if (named.Count == 0) NationalJobState.EventTwelves = null;
+        }
         RefreshInternationalMoods();
         if (_settled.Count > 0) ReviewTournaments(_settled); // I6b (run 215): the federation's verdict on your nation's summer
         if (_settled.Count > 0) PostCallups(_settled);
@@ -100,7 +106,8 @@ public sealed partial class GameSession
         if (ev.Start >= newYear || ev.End < summer.AddMonths(-6)) return;
         var h = World.International;
         if (h.U23Cups.Any(c => c.Year == y)) return;
-        if (U23Cup.Play(this, y, _sim) is not { Final: not null } rec) return;
+        // Run 420: your nation plays with the U23 twelve you named.
+        if (U23Cup.Play(this, y, _sim, picks: NationalJobState.EventPicks(CallUps.U23Key(y))) is not { Final: not null } rec) return;
         Settle(rec);
         h.U23Cups.Add(rec);
         var f = rec.Final!;

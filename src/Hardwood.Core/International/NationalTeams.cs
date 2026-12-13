@@ -171,10 +171,12 @@ public static class NationalTeams
     /// coach a nation (I6a, run 214).</summary>
     /// <param name="window">K42 (run 216): the twelves a qualifying window can call on (no NBA players; see
     /// <see cref="WorldCup.Entries"/>).</param>
-    public static IReadOnlyList<NationalTeam> For(GameSession s, DateOnly day, bool window = false)
+    /// <param name="picks">Run 420: the coach's twelve for this event in place of his standing picks (an Olympic qualifying
+    /// tournament's named twelve); null for the usual.</param>
+    public static IReadOnlyList<NationalTeam> For(GameSession s, DateOnly day, bool window = false, IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null)
     {
         var coaching = s.World.International.Coaching;
-        var picks = coaching?.Overrides;
+        picks ??= coaching?.Overrides;
         var full = Mark(s, Build(WorldCup.Entries(s, day), day, picks, coaching?.StandbyFor(window: false)));
         if (!window) return full;
         picks = coaching?.OverridesFor(window: true); // N2 (run 334): a window call-up's twelve

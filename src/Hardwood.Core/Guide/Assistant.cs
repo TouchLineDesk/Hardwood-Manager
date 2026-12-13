@@ -201,9 +201,10 @@ public static class Assistant
 
         // Run 366: your nation's call-up: it holds the game once it's due. H389 (run 374): out of work too.
         if (s.MyCallUp is { Final: false } cu && !s.CallUpReady)
-            yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s twelve",
+            yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s {(cu.Youth ? "U23 " : "")}twelve",
                 (s.CallUpStopDue ? $"The twelve for {cu.Event} is due now: the game waits for it. " : $"The call-up for {cu.Event} is open until {cu.Deadline:MMM d}. ")
-                + "Choose from every eligible player on the International page, or take my twelve there.", "International");
+                + (cu.Youth ? $"Under-23s only ({International.U23Cup.EligibleLine(cu.Deadline.Year)}): choose" : "Choose")
+                + " from every eligible player on the International page, or take my twelve there.", "International");
         if (!s.Employed) yield break;
 
         // ---- the offseason has its own steps
@@ -562,7 +563,7 @@ public static class Assistant
         ["Leagues"] = ("Every league in the game, ours included: standings, schedule and results, stat leaders, the rules and format, and past champions. Pick a region, then a league. Click any team or player name to open their page.",
                      "Look at other clubs' rosters from here: a team's page shows its players' exact ratings."),
         ["International"] = ("National teams: every country with twelve players anywhere in the world (pros, clubs abroad, college and free agents) fields a team, ranked in the FIBA world ranking (results in the qualifying windows, the World Cup, the Olympics and the continental championships move it). Pick a nation to see its twelve; the champions, the medal table and the FIBA calendar are here too.",
-                             "Each twelve is the federation's pick on true ability; every rating you see is exact. The tournaments are played over the summer; your club keeps its players."),
+                             "Each other nation's twelve is its federation's pick on true ability; every rating you see is exact. If you coach a nation, you pick its twelve for every event it plays: the windows, the World Cup, the Olympics and their qualifying tournaments, the continental championships and the U23 Nations Cup (under-23s only). The tournaments are played over the summer; your club keeps its players."),
         ["College"] = ("College basketball: the Top 25, conferences, March Madness, prospects and the high-school recruiting classes. Seniors sign by mid-April, enroll at 18 and turn pro at 22, after four years.",
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
         ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks."),

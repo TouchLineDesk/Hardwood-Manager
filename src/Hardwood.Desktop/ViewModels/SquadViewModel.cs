@@ -133,7 +133,7 @@ public sealed partial class SquadViewModel : PageViewModel
                 ? new("Called up", side.Roster.Count.ToString(), $"{held.Count} kept by NBA clubs", "warn",
                     "The window's twelve: NBA clubs keep their players through the FIBA windows. Kept: "
                     + string.Join(", ", held.Select(x => $"{x.Player.Name} ({x.Club?.Abbreviation})")) + ". They're back for the summer tournaments.")
-                : new("Called up", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "the federation's twelve", side.Roster.Count >= 12 ? "good" : "warn", "Players in your national squad for its next games: a full squad is twelve"),
+                : new("Called up", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "your assistant's twelve", side.Roster.Count >= 12 ? "good" : "warn", "Players in your national squad for its next games: a full squad is twelve"),
             new("Avg CA", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.CurrentAbility).ToString("0"), "the twelve's average", "", "The average current ability (CA) of the players called up"),
             new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : "", $"Captains named, out of {Hardwood.Core.College.Captaincy.Count}. Your national captains aren't your club's"),
             new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", "Your nation's next qualifier"),

@@ -444,7 +444,9 @@ public sealed partial class InternationalViewModel : PageViewModel
         SquadCode = t.Nation.Code;
         int abroad = t.Squad.Count(x => x.Club != null && !PlaysAtHome(s, x.Club, x.College, t.Nation.Name));
         int colleges = t.Pool.Count(x => x.College);
-        SquadNote = (t.CoachPicked ? $"Your twelve (you're the head coach) from {t.Pool.Count} eligible players" : $"The federation's best twelve from {t.Pool.Count} eligible players")
+        SquadNote = (t.CoachPicked ? $"Your twelve (you're the head coach) from {t.Pool.Count} eligible players"
+                     : t.Nation.Code == s.NationalJobState.Code ? $"Your assistant's twelve (pick your own) from {t.Pool.Count} eligible players"
+                     : $"The federation's best twelve from {t.Pool.Count} eligible players")
                     + (colleges > 0 ? $" ({colleges} in college)" : "")
                     + (abroad > 0 ? $" · {abroad} play abroad" : "") + $" · strength {t.Strength:F1}" + CupLine(t.Nation.Code);
     }

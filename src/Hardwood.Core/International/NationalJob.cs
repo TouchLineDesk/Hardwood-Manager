@@ -74,8 +74,22 @@ public sealed class NationalCoaching
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<int>? LastTwelve { get; set; }
 
+    /// <summary>Run 420 (`danny-pick-every-squad-dec12`): your last U23 twelve (the U23 Nations Cup's "Last twelve"). Never the
+    /// senior picks. Left out of the save when null (older saves load with none).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? U23Picks { get; set; }
+    /// <summary>Run 420: the twelve you named for an event played whole at the summer's jump (an Olympic qualifying tournament,
+    /// the U23 Nations Cup), by key ("OQT2028", "U232030": <see cref="CallUps.QualifyingKey"/>, <see cref="CallUps.U23Key"/>), until it is played.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, List<int>>? EventTwelves { get; set; }
+
+    /// <summary>Run 420: the twelve named for one of those events, as the teams' picks (null when none is named).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? EventPicks(string key) =>
+        Code != null && EventTwelves != null && EventTwelves.TryGetValue(key, out var t) && t.Count > 0
+            ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = t } : null;
+
     /// <summary>Run 366: everything that belongs to one nation's spell.</summary>
-    public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; }
+    public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; U23Picks = null; EventTwelves = null; }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
@@ -86,11 +100,11 @@ public sealed class NationalCoaching
     /// <summary>N2 (run 334): the picks for a full build (a summer call-up's twelve, else your picks) or a window's build (a window
     /// call-up's twelve, else your picks). A window's call-up never changes the summer twelve, and the reverse.</summary>
     public IReadOnlyCollection<int>? StandbyFor(bool window) =>
-        Code != null && CallUp is { Twelve.Count: > 0 } c && c.Summer != window ? c.Provisional : null;
+        Code != null && CallUp is { Twelve.Count: > 0, Youth: false } c && c.Summer != window ? c.Provisional : null;
 
     public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? OverridesFor(bool window) =>
         Code == null ? null
-        : CallUp is { Twelve.Count: > 0 } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }
+        : CallUp is { Twelve.Count: > 0, Youth: false } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }
         : Picks.Count > 0 ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = Picks } : null;
 }
 

@@ -162,18 +162,37 @@ public static class U23Cup
     /// <summary>An under-23 player in <paramref name="year"/> (by birth year, as youth events count).</summary>
     public static bool Eligible(Player p, int year) => year - EligibleShift - p.BirthDate.Year <= MaxAge;
 
+    /// <summary>Run 420: who counts as an under-23 for the call-up page ("born in 2007 or later").</summary>
+    public static string EligibleLine(int year) => $"born in {year - EligibleShift - MaxAge} or later";
+
     /// <summary>A test seam (0 in the game): a new 2026 world has few under-23s for 2030 (its 2030 teenagers aren't generated
     /// yet), so the tests count ages this many years earlier. Not saved.</summary>
     public static int EligibleShift { get; set; }
 
-    public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null, List<NationalTeam>? pools = null)
+    /// <summary>Run 420: the sixteen under-23 twelves as the federations would pick them (who makes the field), strongest first.
+    /// Pure.</summary>
+    public static List<NationalTeam> FieldOf(GameSession s, int year) => EventIn(year) is { } ev
+        ? Field(NationalTeams.Build(WorldCup.Entries(s, ev.Start).Where(e => Eligible(e.P, year)).ToList(), ev.Start)) : new();
+
+    private static List<NationalTeam> Field(IReadOnlyList<NationalTeam> built) =>
+        built.Where(t => t.Rank > 0).OrderByDescending(t => t.Strength).ThenBy(t => t.Name, StringComparer.Ordinal).Take(Teams).ToList();
+
+    /// <param name="picks">Run 420 (`danny-pick-every-squad-dec12`): the national coach's U23 twelve. The field and the seeding are
+    /// the federations' twelves (a coach's choice doesn't decide who is in); his nation then plays with his twelve.</param>
+    public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null, List<NationalTeam>? pools = null,
+        IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null)
     {
         if (EventIn(year) is not { } ev) return null;
         var entries = WorldCup.Entries(s, ev.Start).Where(e => Eligible(e.P, year)).ToList();
         var built = NationalTeams.Build(entries, ev.Start);
         pools?.AddRange(built);
-        var field = built.Where(t => t.Rank > 0).OrderByDescending(t => t.Strength).ThenBy(t => t.Name, StringComparer.Ordinal).Take(Teams).ToList();
+        var field = Field(built);
         if (field.Count < 8) return null;
+        if (picks != null)
+        {
+            var coached = NationalTeams.Build(entries, ev.Start, picks).ToDictionary(t => t.Nation.Code);
+            field = field.Select(t => picks.ContainsKey(t.Nation.Code) && coached.TryGetValue(t.Nation.Code, out var c) ? c : t).ToList();
+        }
         // Ranked among themselves for the snake and the bracket.
         for (int i = 0; i < field.Count; i++) field[i].Rank = i + 1;
         var rng = new Rng(s.Seed ^ 0xF1BA_0023_0000_0213UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
