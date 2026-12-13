@@ -302,11 +302,11 @@ public sealed partial class CollegeWorld
         a += PriorityOf(p) switch
         {
             RecruitPriority.Prestige => (prestige - 50) * 0.5,
-            RecruitPriority.Home => near * 0.5,
+            RecruitPriority.Home => near * HomeExtra,
             RecruitPriority.PlayingTime => minutes,
             _ => winning,
         };
-        if (t.Id == ManagedProgramId) a += CourtingEdge(r, t.Id, InterestIn(r, t)) + ReachCredit(t, r, ranks, scale) + PitchFor(r) + PitchAppeal(p, r, t) + PromiseAppealOf(r, t) + WordPenalty + ProgramBuilding.Appeal(t); // CS7: what you've built
+        if (t.Id == ManagedProgramId) a += CourtingEdge(r, t.Id, InterestIn(r, t)) + ReachCredit(t, r, ranks, scale) + PitchFor(r) + PitchAppeal(p, r, t, board) + PromiseAppealOf(r, t) + WordPenalty + ProgramBuilding.Appeal(t); // CS7: what you've built
         return a + (rng?.NextGaussian(0, 14) ?? 0);
     }
 
@@ -388,6 +388,14 @@ public sealed partial class CollegeWorld
     /// <remarks>K21 (run 203): 4 → 6. The 25-season audit on seed 31 still had 1-seeds winning 84% of titles and 5-seeds beating
     /// 12-seeds 76% (target 45–65% and 62–70%): the blue bloods kept stacking, so the best players spread a step further.</remarks>
     public const double FiveStarStack = 6;
+
+    /// <summary>
+    /// H362 (Coach Dale, seen 4×): a recruit who cares most about staying close to home weighs home this much extra (was
+    /// 0.5, half again): 14 points for his own state, 6 for his region, so home counts 3.5× with him. At 0.5, 39–51% of
+    /// them signed outside their region (the rest 56–68%); at 2.5, 17–21% (Class of 2027, seeds 9/31/2026,
+    /// <c>HomeLeanProbe</c>), with 28–42% in their own state.
+    /// </summary>
+    public const double HomeExtra = 2.5;
 
     /// <summary>What a prospect weighs most (fixed for life, from his id so older saves get one too).</summary>
     public static RecruitPriority PriorityOf(Player p) => (RecruitPriority)((uint)(p.Id * 2654435761u) >> 8 & 0x3);

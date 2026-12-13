@@ -9,6 +9,8 @@ namespace Hardwood.Core.College;
 /// (each call and visit gains <see cref="PitchMatch"/>× the interest, and the message adds <see cref="PitchMatchAppeal"/>
 /// appeal once he has heard it); a pitch that misses lands worse (<see cref="PitchMiss"/>×, <see cref="PitchMissAppeal"/>).
 /// No pitch is the old, neutral courting. What he cares about is shown on his card (no scouting since Dec 11, 2026).
+/// H465 (run 426): a pitch he cares about lands only as well as it is true for the program (<see cref="PitchTruth"/>):
+/// a false one backfires like a wrong pitch, half true lands as usual.
 /// Only the coached program pitches, so the computer schools (and March Madness) are unchanged.
 /// </summary>
 public sealed partial class CollegeWorld
@@ -21,16 +23,70 @@ public sealed partial class CollegeWorld
     /// <summary>Whether a pitch is what he cares about most (null when there's no pitch).</summary>
     public static bool? PitchMatches(Player p, Recruit r) => r.Pitch is { } k ? k == PriorityOf(p) : null;
 
-    /// <summary>How much of a call's or a visit's interest lands under the current pitch.</summary>
-    public static double PitchFactor(Player p, Recruit r) => PitchMatches(p, r) switch { true => PitchMatch, false => PitchMiss, _ => 1 };
+    /// <summary>
+    /// H465 (Coach Dale, hunt 66; Danny's A, Dec 9): a pitch has to be true. How true a pitch is for this program, 0 to 1:
+    /// close to home is true in his own state, half true in his region and not true further away; a big-name program is
+    /// true from prestige <see cref="PrestigeTrue"/> and not true at <see cref="PrestigeFalse"/> or below; a winning team is
+    /// true when the program is winning (rating <see cref="WinningTrue"/> or more above average) and not true when it is
+    /// losing as much; early playing time is true with two or fewer at his position next season (and no pile of
+    /// blue-chips) and not true with five.
+    /// </summary>
+    public double PitchTruth(RecruitPriority k, Team t, Player p, Recruit r, ClassBoard board)
+    {
+        var (prestige, near, minutes, winning) = AppealParts(t, p, r, board);
+        return k switch
+        {
+            RecruitPriority.Home => near >= 14 ? 1 : near > 0 ? 0.5 : 0,
+            RecruitPriority.Prestige => Math.Clamp((prestige - PrestigeFalse) / (PrestigeTrue - PrestigeFalse), 0, 1),
+            RecruitPriority.Winning => Math.Clamp(0.5 + winning / (2 * WinningTrue), 0, 1),
+            _ => Math.Clamp(1 + minutes / 9.0, 0, 1),
+        };
+    }
+
+    public const double PrestigeTrue = 70, PrestigeFalse = 45, WinningTrue = 4;
+
+    /// <summary>
+    /// How much of a call's or a visit's interest lands under the current pitch: a pitch he doesn't care about lands
+    /// <see cref="PitchMiss"/>×; one he cares about lands from <see cref="PitchMatch"/>× when it's true down to
+    /// <see cref="PitchMiss"/>× when it isn't (a false promise backfires as badly as a wrong pitch; half true is even).
+    /// </summary>
+    public double PitchFactor(Team t, Player p, Recruit r, ClassBoard? board = null) => PitchMatches(p, r) switch
+    {
+        true => PitchMiss + (PitchMatch - PitchMiss) * PitchTruth(r.Pitch!.Value, t, p, r, board ?? BoardFor(r.ClassOf)),
+        false => PitchMiss,
+        _ => 1,
+    };
 
     /// <summary>He has heard the pitch once you've called or visited him (scouting him is no longer needed: what he cares
     /// about is known).</summary>
     public static bool HeardPitch(Recruit r) => r.Pitch != null && (r.Calls > 0 || r.HomeVisit || r.OfficialVisit);
 
-    /// <summary>The pitch's own weight in the coached program's appeal (0 for anyone else, or before he has heard it).</summary>
-    public static double PitchAppeal(Player p, Recruit r, Team t) =>
-        r.CourtedBy != t.Id || !HeardPitch(r) ? 0 : PitchMatches(p, r) == true ? PitchMatchAppeal : PitchMissAppeal;
+    /// <summary>The pitch's own weight in the coached program's appeal (0 for anyone else, or before he has heard it): from
+    /// <see cref="PitchMatchAppeal"/> for a true pitch he cares about to <see cref="PitchMissAppeal"/> for a false one or a
+    /// pitch he doesn't care about (H465).</summary>
+    public double PitchAppeal(Player p, Recruit r, Team t, ClassBoard board) =>
+        r.CourtedBy != t.Id || !HeardPitch(r) ? 0
+        : PitchMatches(p, r) == true ? PitchMissAppeal + (PitchMatchAppeal - PitchMissAppeal) * PitchTruth(r.Pitch!.Value, t, p, r, board)
+        : PitchMissAppeal;
+
+    /// <summary>"true", "half true" or "not true", for a truth from <see cref="PitchTruth"/>.</summary>
+    public static string TruthWord(double truth) => truth >= 0.75 ? "true" : truth > 0.25 ? "half true" : "not true";
+
+    /// <summary>Why the pitch is (or isn't) true for this program, in a few words: "Iowa is a long way from Georgia".</summary>
+    public string TruthReason(RecruitPriority k, Team t, Player p, Recruit r, ClassBoard board)
+    {
+        var (prestige, near, minutes, winning) = AppealParts(t, p, r, board);
+        string home = HomeState(t);
+        int crowd = board.AtPosition.GetValueOrDefault((t.Id, p.PrimaryPosition));
+        return k switch
+        {
+            RecruitPriority.Home => near >= 14 ? $"you're in his home state, {StateName(r.State)}"
+                : near > 0 ? $"{StateName(home)} is in his region" : $"{StateName(home)} is a long way from {StateName(r.State)}",
+            RecruitPriority.Prestige => $"your prestige is {prestige:0}",
+            RecruitPriority.Winning => winning >= WinningTrue ? "you're winning" : winning <= -WinningTrue ? "you're losing" : "you're about average",
+            _ => $"{crowd} at his position next season" + (minutes < -3 * Math.Max(0, crowd - 2) ? ", and a pile of blue-chips" : ""),
+        };
+    }
 
     /// <summary>The pitch as the Recruiting tab names it.</summary>
     public static string PitchName(RecruitPriority? k) => k switch
@@ -60,16 +116,33 @@ public sealed partial class CollegeWorld
         r.Pitch = pitch; r.PitchChosen = true; r.OnBoard = true;
         if (pitch == null) return $"No pitch for {p.Name}: your calls and visits sell nothing in particular.";
         string what = $"Your calls and visits now sell {p.Name} on {PriorityText(pitch.Value)}.";
-        return what + (pitch == PriorityOf(p)
-            ? $" That is what he cares about most: each call and visit lands {(PitchMatch - 1) * 100:0}% better."
-            : $" He cares most about {PriorityText(PriorityOf(p))}: each call and visit lands {(1 - PitchMiss) * 100:0}% worse.");
+        if (pitch != PriorityOf(p))
+            return what + $" He cares most about {PriorityText(PriorityOf(p))}: each call and visit lands {(1 - PitchMiss) * 100:0}% worse.";
+        var board = BoardFor(r.ClassOf);
+        double truth = PitchTruth(pitch.Value, t, p, r, board), f = PitchFactor(t, p, r, board);
+        string why = TruthReason(pitch.Value, t, p, r, board);
+        return what + (truth >= 0.75 ? $" That is what he cares about most, and it's true ({why}): each call and visit lands {(f - 1) * 100:0}% better."
+            : truth > 0.25 ? $" That is what he cares about most, but it's only half true ({why}): each call and visit lands {FactorWords(f)}."
+            : $" That is what he cares about most, but it isn't true ({why}): it will backfire, each call and visit lands {(1 - f) * 100:0}% worse.");
     }
+
+    /// <summary>"12% better", "8% worse" or "as usual" for a contact's factor.</summary>
+    public static string FactorWords(double f) => f >= 1.005 ? $"{(f - 1) * 100:0}% better" : f <= 0.995 ? $"{(1 - f) * 100:0}% worse" : "as usual";
 
     private static string PitchedText(Player p, Recruit r) => r.Pitch is { } k ? $", selling him on {PriorityText(k)}" : "";
 
-    /// <summary>After a contact, a word on how the pitch landed.</summary>
-    private static string PitchHint(Player p, Recruit r) => r.Pitch == null ? ""
-        : PitchMatches(p, r) == true ? " The pitch landed: it's what he cares about." : $" The pitch fell flat: he cares most about {PriorityText(PriorityOf(p))}.";
+    /// <summary>After a contact, a word on how the pitch landed (H465: a pitch he cares about must also be true).</summary>
+    private string PitchHint(Team t, Player p, Recruit r)
+    {
+        if (r.Pitch is not { } k) return "";
+        if (PitchMatches(p, r) != true) return $" The pitch fell flat: he cares most about {PriorityText(PriorityOf(p))}.";
+        var board = BoardFor(r.ClassOf);
+        double truth = PitchTruth(k, t, p, r, board);
+        string why = TruthReason(k, t, p, r, board);
+        return truth >= 0.75 ? $" The pitch landed: it's what he cares about, and it's true ({why})."
+            : truth > 0.25 ? $" The pitch half landed: it's what he cares about, but {why}."
+            : $" The pitch backfired: he cares about it, but {why}.";
+    }
 
     /// <summary>
     /// A program's appeal to a prospect in named parts, adding up to <see cref="Appeal"/> without the luck: prestige,
@@ -83,7 +156,7 @@ public sealed partial class CollegeWorld
         var parts = new List<(string, double)>
         {
             ("prestige", prestige + (k == RecruitPriority.Prestige ? (prestige - 50) * 0.5 : 0)),
-            ("home", near * (k == RecruitPriority.Home ? 1.5 : 1)),
+            ("home", near * (k == RecruitPriority.Home ? 1 + HomeExtra : 1)),
             ("playing time", minutes * (k == RecruitPriority.PlayingTime ? 2 : 1)),
             ("winning", winning * (k == RecruitPriority.Winning ? 2 : 1)),
         };
@@ -91,7 +164,7 @@ public sealed partial class CollegeWorld
         {
             parts.Add(("courting", CourtingEdge(r, t.Id, InterestIn(r, t)) + ReachCredit(t, r, ranks, scale)));
             parts.Add(("pros", PitchFor(r)));
-            parts.Add(("pitch", PitchAppeal(p, r, t)));
+            parts.Add(("pitch", PitchAppeal(p, r, t, board)));
             parts.Add(("promise", PromiseAppealOf(r, t)));
             parts.Add(("your word", WordPenalty));
         }

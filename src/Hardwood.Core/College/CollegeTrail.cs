@@ -104,10 +104,10 @@ public sealed partial class CollegeWorld
         return null;
     }
 
-    private string Gain(Recruit r, double amount, Player? pitched = null)
+    private string Gain(Recruit r, double amount, Player? pitched = null, Team? by = null)
     {
         double before = r.Interest;
-        if (pitched != null) amount *= PitchFactor(pitched, r);
+        if (pitched != null && by != null) amount *= PitchFactor(by, pitched, r);
         r.Interest = Math.Min(100, r.Interest + amount);
         return $"Interest {before:0} → {r.Interest:0}.";
     }
@@ -151,7 +151,7 @@ public sealed partial class CollegeWorld
         r.CalledWeek = MondayOf(today); r.OnBoard = true;
         double gain = 5 / (1 + r.Calls * 0.25) * ContactScale(r);
         r.Calls++;
-        return $"You called {p.Name}{PitchedText(p, r)}. " + Gain(r, gain, p) + PitchHint(p, r);
+        return $"You called {p.Name}{PitchedText(p, r)}. " + Gain(r, gain, p, t) + PitchHint(t, p, r);
     }
 
     /// <summary>A home visit (4 hours, once): sitting down with the family.</summary>
@@ -162,7 +162,7 @@ public sealed partial class CollegeWorld
         if (r.HomeVisit) return $"You've already been to {p.Name}'s home.";
         if (Spend(HomeVisitHours, today) is { } no) return no;
         r.HomeVisit = true; r.OnBoard = true;
-        return $"You visited {p.Name} and his family in {StateName(r.State)}{PitchedText(p, r)}. " + Gain(r, 12 * ContactScale(r), p) + PitchHint(p, r);
+        return $"You visited {p.Name} and his family in {StateName(r.State)}{PitchedText(p, r)}. " + Gain(r, 12 * ContactScale(r), p, t) + PitchHint(t, p, r);
     }
 
     /// <summary>An official visit (8 hours, once, seniors only from September 1): a weekend on campus.</summary>
@@ -174,7 +174,7 @@ public sealed partial class CollegeWorld
         if (today < CommitmentsOpen(r.ClassOf)) return $"Official visits open for the Class of {r.ClassOf} on {CommitmentsOpen(r.ClassOf):MMM d, yyyy}.";
         if (Spend(OfficialVisitHours, today) is { } no) return no;
         r.OfficialVisit = true; r.OnBoard = true;
-        return $"{p.Name} spent a weekend on campus at {t.FullName}{PitchedText(p, r)}. " + Gain(r, 18 * ContactScale(r), p) + PitchHint(p, r);
+        return $"{p.Name} spent a weekend on campus at {t.FullName}{PitchedText(p, r)}. " + Gain(r, 18 * ContactScale(r), p, t) + PitchHint(t, p, r);
     }
 
     /// <summary>A scholarship offer (2 hours): needed before he can commit to you, and a boost on its own.</summary>
@@ -282,8 +282,9 @@ public sealed partial class CollegeWorld
                 foreach (var act in new Func<string>[]
                 {
                     () => cls == senior ? Offer(t, p, r, day) : "",
-                    // K15a (run 146): he sells each target what he cares about (known since scouting was removed).
-                    () => { if (r.CourtedBy == t.Id && r.Pitch == null && !r.PitchChosen) r.Pitch = PriorityOf(p); return ""; },
+                    // K15a (run 146): he sells each target what he cares about (known since scouting was removed),
+                    // H465: but only when it's at least half true here; a false pitch backfires, so he sells nothing.
+                    () => { if (r.CourtedBy == t.Id && r.Pitch == null && !r.PitchChosen && PitchTruth(PriorityOf(p), t, p, r, board) >= 0.5) r.Pitch = PriorityOf(p); return ""; },
                     () => cls == senior && day >= CommitmentsOpen(cls) ? OfficialVisit(t, p, r, day) : "",
                     () => VisitHome(t, p, r, day),
                     () => Call(t, p, r, day),
@@ -360,6 +361,9 @@ public sealed partial class CollegeWorld
             if (r.CommittedTo != null) continue;
             double mine = InterestIn(r, t);
             double ours = Appeal(t, p, r, board, null, ranks) - CourtingEdge(r, t.Id, mine) + CourtingEdge(r, t.Id, Math.Max(60, mine));
+            // H465 (run 426): the pitch he'd hear, if it's at least half true here (the assistant sells nothing false).
+            if (!(r.CourtedBy == t.Id && HeardPitch(r)) && PitchTruth(PriorityOf(p), t, p, r, board) is var truth && truth >= 0.5)
+                ours += PitchMissAppeal + (PitchMatchAppeal - PitchMissAppeal) * truth;
             // Only the schools recruiting him are rivals (#184: a blue blood isn't chasing the No. 400 prospect in the autumn).
             var chasing = rivals.Where(o => InReach(o, r, ranks, scale)).ToList();
             double rival = chasing.Count == 0 ? double.MinValue : chasing.Max(o => Appeal(o, p, r, board));

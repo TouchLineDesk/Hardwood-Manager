@@ -26,11 +26,14 @@ public class Run146PitchTests
         return GameSession.NewGame(seed, id, path);
     }
 
-    private static (Player p, Recruit r) Target(CollegeWorld c, Team me, DateOnly today, int stars)
+    /// <param name="truePitch">H465 (run 426): only a prospect whose favourite pitch is true for this program.</param>
+    private static (Player p, Recruit r) Target(CollegeWorld c, Team me, DateOnly today, int stars, bool truePitch = false)
     {
         int cls = c.RecruitingClass(today);
+        var board = c.BoardFor(cls);
         return c.ClassOf(cls).Select(x => (x, c.Recruits[x.Id]))
-                .First(x => x.Item2.Stars == stars && x.Item2.CommittedTo == null && x.Item2.CourtedBy != me.Id);
+                .First(x => x.Item2.Stars == stars && x.Item2.CommittedTo == null && x.Item2.CourtedBy != me.Id
+                            && (!truePitch || c.PitchTruth(CollegeWorld.PriorityOf(x.x), me, x.x, x.Item2, board) >= 0.99));
     }
 
     /// <summary>The same week's courting (scout, call, home visit, offer) under one pitch, from a clean slate.</summary>
@@ -54,7 +57,7 @@ public class Run146PitchTests
         var c = s.TrailWorld!;
         foreach (int stars in new[] { 3, 4, 5 })
         {
-            var (p, r) = Target(c, s.HumanTeam, s.Today, stars);
+            var (p, r) = Target(c, s.HumanTeam, s.Today, stars, truePitch: true);
             var cares = CollegeWorld.PriorityOf(p);
             var miss = CollegeWorld.Pitches.First(k => k != cares);
             var hit = CourtUnder(s, p, r, cares);

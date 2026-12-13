@@ -349,9 +349,12 @@ public sealed partial class CollegeViewModel
             new("Leaning", lean == null ? "-" : lean == me ? "You" : lean.City, r.CommittedTo != null ? "committed" : "if he chose today", lean == me ? "good" : "warn"),
             new("Cares most about", CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p)), "it weighs extra with him", "info"),
             new("Potential", $"{c.Ceiling(p)}", $"ability at 22 · services: {r.Projection}", ""),
+            // H465: a pitch he cares about must also be true here (half true lands as usual, a false one backfires).
             new("Your pitch", ours && r.Pitch is { } pk ? CollegeWorld.PitchName(pk) : "None",
-                !(ours && r.Pitch != null) ? "pick one below" : CollegeWorld.PitchMatches(p, r) == true ? $"fits · contacts land {(CollegeWorld.PitchMatch - 1) * 100:0}% better" : $"misses · contacts land {(1 - CollegeWorld.PitchMiss) * 100:0}% worse",
-                !(ours && r.Pitch != null) ? "" : CollegeWorld.PitchMatches(p, r) == true ? "good" : "warn"),
+                !(ours && r.Pitch != null) ? "pick one below"
+                    : CollegeWorld.PitchMatches(p, r) != true ? $"misses · contacts land {(1 - CollegeWorld.PitchMiss) * 100:0}% worse"
+                    : $"fits, {CollegeWorld.TruthWord(c.PitchTruth(r.Pitch!.Value, me, p, r, board))} · contacts land {CollegeWorld.FactorWords(c.PitchFactor(me, p, r, board))}",
+                !(ours && r.Pitch != null) ? "" : CollegeWorld.PitchMatches(p, r) == true && c.PitchFactor(me, p, r, board) > 1.005 ? "good" : "warn"),
             new("Offer", ours && r.Offered ? "Made" : "None", ours && r.Offered ? (r.CommittedTo is { } ct && ct != me.Id ? "a verbal commit elsewhere" : "he can commit to you") : "needed before he commits", ours && r.Offered ? "good" : ""),
             // K15b (run 147): a starting-role promise (two a class), and whether the trail still believes you.
             new("Promise", ours && r.Promised ? "Starting role" : "None",
@@ -371,7 +374,8 @@ public sealed partial class CollegeViewModel
         TrailWhy = c.WhyTrails(me, p, r, board);
         _pitchLoading = true; TrailPitch = CollegeWorld.PitchName(ours ? r.Pitch : null); _pitchLoading = false;
         TrailPitchNote = "What your calls and visits sell him. "
-            + $"He cares most about {CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p))}: the right pitch lands {(CollegeWorld.PitchMatch - 1) * 100:0}% better, a wrong one {(1 - CollegeWorld.PitchMiss) * 100:0}% worse.";
+            + $"He cares most about {CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p))}: here that's {CollegeWorld.TruthWord(c.PitchTruth(CollegeWorld.PriorityOf(p), me, p, r, board))} ({c.TruthReason(CollegeWorld.PriorityOf(p), me, p, r, board)}). "
+            + $"A true pitch lands {(CollegeWorld.PitchMatch - 1) * 100:0}% better; a false or wrong one {(1 - CollegeWorld.PitchMiss) * 100:0}% worse.";
     }
 
     private void AfterTrail(string reply, Player? acted = null)
