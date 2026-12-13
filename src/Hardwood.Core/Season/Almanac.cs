@@ -220,6 +220,7 @@ public static class Almanac
             "fired" => $"{m.Program} let {m.Out} go" + (m.Record.Length > 0 ? $" after {m.Record}" : "") + $"; {m.In} takes over.",
             "retired" => $"{m.Out} retired at {m.Program}; {m.In} takes over.",
             "left" => $"{m.Out} left {m.Program} for a bigger job; {m.In} takes over.",
+            "nba" => $"{m.Out} left {m.Program} for the NBA; {m.In} takes over.",
             _ => $"{m.Program}: {m.Out} out, {m.In} in.",
         }).ToList();
         if (moves.Count > 0) sections.Add(new(Carousel, moves));

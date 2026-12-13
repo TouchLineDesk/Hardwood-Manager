@@ -7,7 +7,7 @@ namespace Hardwood.Core.Season;
 
 /// <summary>
 /// One change on the college coaching carousel (CS9, run 191): who left a program, why, and who came in.
-/// <see cref="Why"/> is "fired", "retired", "left" (for a bigger job, <see cref="ToProgramId"/>) or "you" (let go at the review,
+/// <see cref="Why"/> is "fired", "retired", "left" (for a bigger job, <see cref="ToProgramId"/>), "nba" (hired by an NBA club, run 416) or "you" (let go at the review,
 /// or, with <see cref="ToProgramId"/>, you left for that job in the summer; a resignation isn't listed).
 /// <see cref="FromProgramId"/> is where the new coach came from when another program's coach was hired away.
 /// </summary>
@@ -31,8 +31,26 @@ public sealed partial class GameSession
     /// <summary>Set while the season-end review that just sacked you runs the carousel (so a mid-season sacking isn't listed as one).</summary>
     private bool _sackedAtReview;
 
-    /// <summary>A computer coach's chance to retire in a spring (about 4 of 365 a year).</summary>
+    /// <summary>A computer coach's chance to retire in a spring early in his career (about 4 of 365 a year).</summary>
     public const double CarouselRetireChance = 0.012;
+    /// <summary>Danny's note `danny-college-dynasty-first-dec12` (run 416): coaches get older. From this many seasons as a head
+    /// coach, each further season adds <see cref="CarouselRetirePerSeason"/> to his chance to retire, up to <see cref="CarouselRetireMax"/>.
+    /// A blue blood's coach in his twentieth season retires about one spring in fourteen; one in his thirtieth, about one in seven.</summary>
+    public const double CarouselRetireFrom = 14, CarouselRetirePerSeason = 0.01, CarouselRetireMax = 0.15;
+    /// <summary>Run 416: a blue blood's coach (prestige <see cref="CarouselNbaPrestige"/>+) with a strong name (reputation
+    /// <see cref="CarouselNbaReputation"/>+) leaves for an NBA bench about one spring in thirty-three, and the NBA takes at most
+    /// <see cref="CarouselNbaMax"/> college coach a spring (so the big jobs don't all turn over at once).</summary>
+    public const double CarouselNbaChance = 0.03, CarouselNbaPrestige = 85, CarouselNbaReputation = 60;
+    public const int CarouselNbaMax = 1;
+
+    /// <summary>Run 416: a computer coach's chance to retire this spring, from the seasons he has coached (his career record
+    /// over a college season's ~31 games). A coach with no bench entry keeps the old flat chance.</summary>
+    public static double CarouselRetireChanceFor(BenchCoach? b)
+    {
+        if (b == null) return CarouselRetireChance;
+        double career = (b.CareerWins + b.CareerLosses) / 31.0;
+        return Math.Min(CarouselRetireMax, CarouselRetireChance + Math.Max(0, career - CarouselRetireFrom) * CarouselRetirePerSeason);
+    }
     /// <summary>A program's size on the carousel: its prestige (0-100; B+ is about 70), so "a bigger job" means a bigger
     /// program, as the Board page and the recruits read it.</summary>
     public double CarouselSize(Team t) => World.College?.Prestige.GetValueOrDefault(t.Id, 50) ?? 50;
@@ -160,8 +178,15 @@ public sealed partial class GameSession
                 b.PoorRun = poorRun.GetValueOrDefault(t.Id);
             }
         foreach (var t in cw.Programs)
-            if (t.Id != exclude && !changed.Contains(t.Id) && t.CoachName != "Interim coach" && rng.Chance(CarouselRetireChance))
+            if (t.Id != exclude && !changed.Contains(t.Id) && t.CoachName != "Interim coach" && rng.Chance(CarouselRetireChanceFor(cw.BenchOf(t.Id))))
             { queue.Add((t, "retired", null)); changed.Add(t.Id); }
+        // Run 416 (Danny's dynasty note): the biggest jobs also open when the NBA hires their coach away. Only a big job's
+        // coach with a strong name is asked (a draw only for those, so the rest of the stream runs as before for small programs).
+        int toNba = 0;
+        foreach (var t in cw.Programs)
+            if (toNba < CarouselNbaMax && t.Id != exclude && !changed.Contains(t.Id) && t.CoachName != "Interim coach" && CarouselSize(t) >= CarouselNbaPrestige
+                && cw.BenchOf(t.Id) is { } nb && nb.Name == t.CoachName && cw.ReputationOf(nb) >= CarouselNbaReputation && rng.Chance(CarouselNbaChance))
+            { queue.Add((t, "nba", null)); changed.Add(t.Id); toNba++; }
 
         // The biggest jobs move first, so a chain runs downhill.
         queue = queue.OrderByDescending(x => CarouselSize(x.T)).ToList();
@@ -273,7 +298,8 @@ public sealed partial class GameSession
         int hired = moves.Count(m => m.FromProgramId != null);
         string title = $"The coaching carousel: {moves.Count} programs change coach";
         string body = $"{moves.Count} college programs changed head coach this spring: {moves.Count(m => m.Why is "fired" or "you")} let go, "
-            + $"{moves.Count(m => m.Why == "retired")} retired" + (hired > 0 ? $", and {hired} hired another program's coach" : "") + ".\n\n"
+            + $"{moves.Count(m => m.Why == "retired")} retired" + (moves.Count(m => m.Why == "nba") is var nba and > 0 ? $", {nba} left for the NBA" : "")
+            + (hired > 0 ? $", and {hired} hired another program's coach" : "") + ".\n\n"
             + string.Join("\n", lines)
             + (moves.Any(m => m.OpenToYou) ? "\n\nThe jobs still open to you are on the Board page." : "");
         if (mineCollege) Post(title, body, "World");
@@ -289,6 +315,7 @@ public sealed partial class GameSession
             "fired" => $"{m.Out} let go after {m.Record}",
             "retired" => $"{m.Out} retired",
             "left" => $"{m.Out} left for {(m.ToProgramId is { } to && FindTeam(to) is { } tt ? tt.FullName : "a bigger job")}",
+            "nba" => $"{m.Out} left for the NBA",
             "you" when m.ToProgramId is { } yt => $"{m.Out} (you) left for {FindTeam(yt)?.FullName ?? "a bigger job"}",
             "you" => $"{m.Out} (you) let go after {m.Record}",
             _ => $"{m.Out} left",

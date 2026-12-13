@@ -237,7 +237,21 @@ public sealed partial class GameSession
 
     /// <summary>A job worth leaving yours for: eligible, and clearly more prestigious than your club.</summary>
     public bool IsStepUp(Team t) =>
-        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t) && JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin;
+        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t)
+        && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin || BiggerProgram(t));
+
+    /// <summary>Run 416 (Danny's dynasty note): how much bigger a college program must be (its prestige, 0-100) than yours to
+    /// be a step up whatever this year's rosters say.</summary>
+    public const double BiggerProgramMargin = 10;
+
+    /// <summary>
+    /// Run 416: a job's standing (<see cref="JobPrestige"/>) is read from this year's rosters, so a mid-major coming off a
+    /// 25-5 season ranked level with UCLA and a blue blood's opening wasn't a step up for its coach. Between two college
+    /// programs, a clearly bigger program (by prestige) is always a step up.
+    /// </summary>
+    private bool BiggerProgram(Team t) =>
+        InCollege && World.College is { } cw && cw.Program(t.Id) != null && cw.Program(HumanTeam.Id) != null
+        && cw.Prestige.GetValueOrDefault(t.Id, 50) >= cw.Prestige.GetValueOrDefault(HumanTeam.Id, 50) + BiggerProgramMargin;
 
     /// <summary>
     /// H538 (run 400): a club with a EuroLeague licence is judged by its own league's table (Žalgiris 5th strongest in the LKL),

@@ -48,7 +48,7 @@ public class Run191CarouselTests
 
             // CS9's bar: 10+ college coaching changes a spring nationally, each with a reason.
             Assert.InRange(spring.Count, 10, 110);
-            Assert.All(spring, m => Assert.Contains(m.Why, new[] { "fired", "retired", "left", "you" }));
+            Assert.All(spring, m => Assert.Contains(m.Why, new[] { "fired", "retired", "left", "nba", "you" }));
             Assert.Contains(spring, m => m.Why == "fired");
             Assert.Equal(spring.Count, spring.Select(m => m.ProgramId).Distinct().Count());
             Assert.All(spring, m => Assert.NotEqual(m.Out, m.In));
