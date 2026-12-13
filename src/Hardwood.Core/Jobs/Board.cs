@@ -1087,15 +1087,16 @@ public static class Board
 
     /// <summary>
     /// H549 (run 417): whether a college season at the same job went backwards: a worse regular-season record than the last
-    /// reviewed one, a conference place no better (when both are known), and March no further (when last season's is known;
-    /// in an older save a tournament bid counts as no decline). Virginia Tech went 18-11 (7th in the ACC) then 17-13 (14th),
+    /// reviewed one, a conference place no better (both must be known, so an older save's first spring isn't judged), and March
+    /// no further (when last season's is known; otherwise a tournament bid counts as no decline). Virginia Tech went 18-11 (7th in the ACC) then 17-13 (14th),
     /// and its AD rose 66 → 79, "sees progress".
     /// </summary>
     public static bool CollegeDecline(JobState job, LeagueContext ctx, int season, int wins, int losses, int conferencePlace, int madnessRound)
     {
         if (!ctx.IsCollege || job.HiredSeason == season || job.LastSeasonPct is not { } last || wins + losses <= 0) return false;
         if (wins / (double)(wins + losses) >= last - DeclineMargin) return false;
-        if (conferencePlace > 0 && job.LastConferencePlace is { } lastPlace && conferencePlace < lastPlace) return false;
+        // Review: a worse record AND a finish no better. With either place unknown (an older save's first spring) it isn't judged.
+        if (conferencePlace <= 0 || job.LastConferencePlace is not { } lastPlace || conferencePlace < lastPlace) return false;
         if (job.LastMadnessRound is { } lastMarch ? madnessRound > lastMarch : madnessRound >= 0) return false;
         return true;
     }
@@ -1203,7 +1204,9 @@ public static class Board
         var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire, midSeasonHire ? (mineW, mineL) : null);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
         // H549 (run 417): a college season worse than the last one here is no progress, and never a rise (below).
-        bool declined = CollegeDecline(job, ctx, season, wins, losses, conferencePlace, madnessRound);
+        // Review: a title or a March run past the seed is never a step back, whatever the record.
+        bool declined = CollegeDecline(job, ctx, season, wins, losses, conferencePlace, madnessRound)
+            && achieved != SeasonGoal.Title && SeedOverachievement(seed, madnessRound) < 1;
         if (declined && !e.Survive && e.Goal == SeasonGoal.Develop) diff = Math.Min(diff, -0.5);
         e.Declined = ctx.IsCollege ? declined : null;
         int? lastPlace = job.LastConferencePlace;
@@ -1410,8 +1413,10 @@ public static class Board
         }
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).
-        double declineCeiling = job.LastReviewConfidence ?? seasonStart;
-        if (declined && !sacked) job.Confidence = Math.Min(job.Confidence, declineCeiling);
+        // Review: never above where this season began either, and never below the floor a kept coach was just held at.
+        double declineCeiling = Math.Min(job.LastReviewConfidence ?? seasonStart, seasonStart);
+        if (declined && !sacked)
+            job.Confidence = Math.Min(job.Confidence, Math.Max(declineCeiling, Math.Min(job.Confidence, Math.Max(sackLine, winning ? 25 : 0))));
         if (ctx.IsCollege)
         {
             job.LastReviewConfidence = job.Confidence;
@@ -1465,9 +1470,9 @@ public static class Board
             : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? $"{owner} is {(winsVsTarget >= 0 ? "pleased" : "content")}: the goal was met, and {OwnPace()}."
                 : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.
-            : declined && diff < 0 && !reachedPost
-                ? $"{owner} wanted to see progress, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
-            : declined && diff >= 0 && !champions && seedOver < 1
+            : declined && diff < 0
+                ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
+            : declined && diff >= 0
                 ? $"{owner} accepts the result, but the record slipped from last season: {wins}-{losses}{Slipped()}. AD confidence: {job.Confidence:0}/100."
             // CS2: a "build the program" season that missed the tournament well short of the target showed no progress.
             : ctx.IsCollege && e.Goal == SeasonGoal.Develop && diff < 0 && !reachedPost

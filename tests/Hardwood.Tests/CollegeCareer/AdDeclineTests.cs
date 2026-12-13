@@ -104,19 +104,43 @@ public class AdDeclineTests
     }
 
     [Fact]
-    public void An_older_save_is_judged_on_the_record_and_capped_at_the_seasons_start()
+    public void An_older_saves_first_spring_isnt_judged_then_the_next_one_is()
     {
         var (ctx, team) = College();
         // Saved before this build: last season's share is kept, its place, March and closing confidence aren't.
-        var job = new JobState { Confidence = 81, HiredSeason = 2024, SeasonStartSeason = 2027, SeasonStartConfidence = 64, LastSeasonPct = 18 / 29.0, Current = Develop(team, 2027, 21) };
-        var body = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 17, 13, None, Spring, 2027, conferencePlace: 14).body;
-        _out.WriteLine($"{job.Confidence:0} · {body.Split('\n').Last()}");
-        Assert.True(job.Confidence <= 64, $"{job.Confidence}");
-        Assert.Contains("went backwards", body);
+        var job = new JobState { Confidence = 70, HiredSeason = 2024, SeasonStartSeason = 2027, SeasonStartConfidence = 64, LastSeasonPct = 18 / 29.0, Current = Develop(team, 2027, 21) };
+        Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 17, 13, None, Spring, 2027, conferencePlace: 3);
+        Assert.False(job.Current!.Declined);
         // The review keeps what the next one needs.
         Assert.Equal(job.Confidence, job.LastReviewConfidence);
-        Assert.Equal(14, job.LastConferencePlace);
+        Assert.Equal(3, job.LastConferencePlace);
         Assert.Equal(-1, job.LastMadnessRound);
+        double end = job.Confidence;
+        job.Current = Develop(team, 2028, 20); job.SeasonStartSeason = 2028; job.SeasonStartConfidence = end - 4; job.Confidence = 90;
+        var body = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 15, 15, None, Spring.AddYears(1), 2028, conferencePlace: 8).body;
+        _out.WriteLine($"{end:0} → {job.Confidence:0} · {body.Split('\n').Last()}");
+        Assert.True(job.Current!.Declined);
+        Assert.True(job.Confidence <= end - 4 + 1e-9, $"{job.Confidence}");   // never above where the season began
+        Assert.Contains("went backwards", body);
+    }
+
+    [Fact]
+    public void A_step_back_that_still_made_March_says_so_and_a_title_never_does()
+    {
+        var (ctx, team) = College();
+        var job = new JobState { Confidence = 60, HiredSeason = 2024, SeasonStartSeason = 2027, SeasonStartConfidence = 70, LastSeasonPct = 20 / 30.0,
+            LastConferencePlace = 4, LastMadnessRound = 2, LastReviewConfidence = 70, Current = new Expectations { Season = 2027, Goal = SeasonGoal.Playoffs, TargetWins = 17, TeamId = team.Id, League = "college" } };
+        job.Confidence = 82;
+        var body = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Playoffs, 19, 11, None, Spring, 2027, madnessRound: 1, seed: 9, conferencePlace: 6).body;
+        string verdict = body.Split('\n').Last();
+        _out.WriteLine($"{job.Confidence:0} · {verdict}");
+        Assert.True(job.Current!.Declined);
+        Assert.True(job.Confidence <= 70 + 1e-9, $"{job.Confidence}");
+        Assert.Contains("slipped from last season", verdict);
+        var champ = new JobState { Confidence = 80, HiredSeason = 2024, SeasonStartSeason = 2027, SeasonStartConfidence = 80, LastSeasonPct = 0.9,
+            LastConferencePlace = 1, LastMadnessRound = 7, LastReviewConfidence = 90, Current = new Expectations { Season = 2027, Goal = SeasonGoal.Title, TargetWins = 26, TeamId = team.Id, League = "college" } };
+        Board.SeasonReview(champ, new Coach(), ctx, team, SeasonGoal.Title, 25, 5, None, Spring, 2027, madnessRound: 7, seed: 1, conferencePlace: 2);
+        Assert.False(champ.Current!.Declined);
     }
 
     [Fact]
