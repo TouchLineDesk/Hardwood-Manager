@@ -75,6 +75,10 @@ public sealed class Expectations
     /// relegation, going up). Null before the review and in older saves; left out of the save while null.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Met { get; set; }
+    /// <summary>H549 (run 417): the review found a college season worse than the last one at this job
+    /// (<see cref="Board.CollegeDecline"/>), so it beat nobody's expectations. Null before the review and in older saves.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Declined { get; set; }
 }
 
 /// <summary>A job you could apply for while out of work (decision #74).</summary>
@@ -138,6 +142,18 @@ public sealed class JobState
     /// (<see cref="Board.CollegeGraced"/>). Null in older saves and on a new job.
     /// </summary>
     public double? LastSeasonPct { get; set; }
+    /// <summary>
+    /// H549 (run 417): a college AD's confidence when the last season review at this job ended, its conference place (1 =
+    /// first) and how far March went (<see cref="College.CollegeWorld.MadnessReached"/>, -1 = not in the field). A season worse
+    /// on all three never ends above that confidence (<see cref="Board.CollegeDecline"/>). Null on a new job, in the pros and
+    /// in older saves (left out of the save while null).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? LastReviewConfidence { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? LastConferencePlace { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? LastMadnessRound { get; set; }
     /// <summary>
     /// H124 (run 254, #933): out of work after a pro sacking with a low reputation, no club decides on an application
     /// before this day: four weeks after the sacking, or Sep 1 when those weeks would run into the summer (the summer's date
@@ -849,6 +865,10 @@ public static class Board
             drivers.Add(new BoardDriver("On target", "On target with every demand met: the board's mood holds", job.Confidence - level));
             level = job.Confidence;
         }
+        // K40 (run 417): a college AD's mood rises at most YearRiseCap over a season in the weekly drift too. The review's cap
+        // never takes back a met goal's drift, so Virginia Tech's AD went 27 → 76 in one season on the weekly numbers alone.
+        if (ctx.IsCollege && job.SeasonStartSeason == e.Season && job.SeasonStartConfidence is { } start)
+            level = Math.Min(level, Math.Max(job.Confidence, start + YearRiseCap));
         double rate = Math.Clamp(games / full, 0.1, 1) * 0.18 * impatience;
         return new BoardOutlook(level, rate, drivers);
     }
@@ -1062,6 +1082,24 @@ public static class Board
     /// </summary>
     public const int ProgressShortWins = 1;
 
+    /// <summary>H549 (run 417): the fall in regular-season win share that counts as a worse record (a game in 30 is 0.033).</summary>
+    public const double DeclineMargin = 0.01;
+
+    /// <summary>
+    /// H549 (run 417): whether a college season at the same job went backwards: a worse regular-season record than the last
+    /// reviewed one, a conference place no better (when both are known), and March no further (when last season's is known;
+    /// in an older save a tournament bid counts as no decline). Virginia Tech went 18-11 (7th in the ACC) then 17-13 (14th),
+    /// and its AD rose 66 → 79, "sees progress".
+    /// </summary>
+    public static bool CollegeDecline(JobState job, LeagueContext ctx, int season, int wins, int losses, int conferencePlace, int madnessRound)
+    {
+        if (!ctx.IsCollege || job.HiredSeason == season || job.LastSeasonPct is not { } last || wins + losses <= 0) return false;
+        if (wins / (double)(wins + losses) >= last - DeclineMargin) return false;
+        if (conferencePlace > 0 && job.LastConferencePlace is { } lastPlace && conferencePlace < lastPlace) return false;
+        if (job.LastMadnessRound is { } lastMarch ? madnessRound > lastMarch : madnessRound >= 0) return false;
+        return true;
+    }
+
     /// <summary>H70 (run 268): the most a losing "show progress" season short of its target lifts confidence.</summary>
     public const double ShortProgressRise = 3;
 
@@ -1145,7 +1183,7 @@ public static class Board
     public static (string title, string body, bool sacked) SeasonReview(JobState job, Coach coach, LeagueContext ctx, Team team, SeasonGoal achieved,
         int wins, int losses, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season, bool relegated = false, bool wonDivision = false, int madnessRound = -1,
         bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null, string? continentalTitle = null, Season.ContinentalRun? continentalRun = null,
-        bool savedByPlayoff = false)
+        bool savedByPlayoff = false, int conferencePlace = 0)
     {
         var e = job.Current ?? SetExpectations(ctx, team, season);
         // H372 (run 340): a continental title ("EuroLeague") won this season. Real Madrid won the EuroLeague and read only
@@ -1164,6 +1202,11 @@ public static class Board
         var (mineW, mineL) = (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0)));
         var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire, midSeasonHire ? (mineW, mineL) : null);
         double diff = j.Steps, winsVsTarget = j.WinsVsTarget;
+        // H549 (run 417): a college season worse than the last one here is no progress, and never a rise (below).
+        bool declined = CollegeDecline(job, ctx, season, wins, losses, conferencePlace, madnessRound);
+        if (declined && !e.Survive && e.Goal == SeasonGoal.Develop) diff = Math.Min(diff, -0.5);
+        e.Declined = ctx.IsCollege ? declined : null;
+        int? lastPlace = job.LastConferencePlace;
         // H385 (run 374): last in the division and saved only by the promotion playoff is no goal met, unless the goal was to stay up.
         if (savedByPlayoff && !e.Survive) diff = Math.Min(diff, -0.5);
         // H346 (run 375): champions are never "satisfied" at 46, warned or sacked: the owner is delighted and the job is secure.
@@ -1365,6 +1408,16 @@ public static class Board
             else if (first.Contains(" is disappointed", StringComparison.Ordinal) || first.Contains(" expected more", StringComparison.Ordinal))
                 job.Confidence = Math.Min(job.Confidence, DisappointedCap);
         }
+        // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
+        // the AD (or, in an older save, than this season began).
+        double declineCeiling = job.LastReviewConfidence ?? seasonStart;
+        if (declined && !sacked) job.Confidence = Math.Min(job.Confidence, declineCeiling);
+        if (ctx.IsCollege)
+        {
+            job.LastReviewConfidence = job.Confidence;
+            job.LastConferencePlace = conferencePlace > 0 ? conferencePlace : null;
+            job.LastMadnessRound = madnessRound;
+        }
         string verdict = relegated ? TellsTheDrop(Verdict()) : Verdict();
         // H302 (run 319): a coach kept at a low confidence after a failed season is told where he stands (Eleanor Kessler's
         // relegation review at 27 said nothing about the coach's future, while the first-season twin at 20 read "final warning").
@@ -1375,6 +1428,9 @@ public static class Board
         lines.Add(verdict);
         return (sacked ? "You have been sacked" : "Season review", string.Join("\n", lines), sacked);
 
+        string Slipped() => conferencePlace > 0 && lastPlace is { } lp0
+            ? $", {Presentation.GameCalls.Ordinal(conferencePlace)} in the conference after {Presentation.GameCalls.Ordinal(lp0)} last season"
+            : lastPct is { } p0 ? $", after winning {p0 * 100:0}% of the regular season last year" : "";
         string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx) ? "fell just short of" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
 
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
@@ -1408,6 +1464,11 @@ public static class Board
             : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
             : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? $"{owner} is {(winsVsTarget >= 0 ? "pleased" : "content")}: the goal was met, and {OwnPace()}."
                 : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
+            // H549 (run 417): a season that went backwards says so, whatever the target did.
+            : declined && diff < 0 && !reachedPost
+                ? $"{owner} wanted to see progress, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
+            : declined && diff >= 0 && !champions && seedOver < 1
+                ? $"{owner} accepts the result, but the record slipped from last season: {wins}-{losses}{Slipped()}. AD confidence: {job.Confidence:0}/100."
             // CS2: a "build the program" season that missed the tournament well short of the target showed no progress.
             : ctx.IsCollege && e.Goal == SeasonGoal.Develop && diff < 0 && !reachedPost
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(wins >= e.TargetWins ? ", but the program missed the tournament" : "")}. AD confidence: {job.Confidence:0}/100."

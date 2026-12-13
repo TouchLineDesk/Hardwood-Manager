@@ -75,7 +75,7 @@ public sealed partial class GameSession
                     relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
                     goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
                     continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
-                    savedByPlayoff: SavedByPlayoff);
+                    savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0);
                 // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
                 if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
                 Post(Boss(title), Boss(body), "Board");
@@ -94,6 +94,15 @@ public sealed partial class GameSession
         CollegeCoachingChanges();
         _sackedAtReview = false;
         CareerApproaches(overachieved);
+    }
+
+    /// <summary>H549 (run 417): your program's place in its conference's regular-season table (1 = first), or 0 if it has none.</summary>
+    internal int MyConferencePlace()
+    {
+        var cw = World.College;
+        if (cw == null || !cw.ConferenceOf.TryGetValue(HumanTeam.Id, out var key)) return 0;
+        int i = cw.ConferenceTable(key).FindIndex(r => r.TeamId == HumanTeam.Id);
+        return i < 0 ? 0 : i + 1;
     }
 
     /// <summary>The promotion playoffs have started (run 102): your own pairing goes to the inbox, the rest to the digest.</summary>
