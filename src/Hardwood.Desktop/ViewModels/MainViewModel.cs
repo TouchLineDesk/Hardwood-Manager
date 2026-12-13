@@ -866,7 +866,9 @@ public sealed partial class MainViewModel : ViewModelBase
         var mine = cs.Series.Where(x => x.HighId == me.Id || x.LowId == me.Id).ToList();
         if (mine.Count == 0) return "your season is over";
         var lastSeries = mine[^1];
-        return lastSeries.LoserId == me.Id ? $"out in the {RoundName(lastSeries.Round)}" : null;
+        // Run 423: a club whose last series was a win with nothing left to play (a tier-2 club that kept its place in the
+        // promotion playoff) had no line at all while the league played on.
+        return lastSeries.LoserId == me.Id ? $"out in the {RoundName(lastSeries.Round)}" : "your season is over";
     }
 
     /// <summary>K33 (run 186): the college stage under the program's name: "March Madness · First Four" in title case (the
