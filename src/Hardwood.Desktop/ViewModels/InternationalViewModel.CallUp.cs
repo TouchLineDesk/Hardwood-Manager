@@ -191,7 +191,8 @@ public sealed partial class InternationalViewModel
         var sel = _all.Where(r => r.Picked).ToList();
         int g = sel.Count(r => r.Kind == 'G'), w = sel.Count(r => r.Kind == 'W'), b = sel.Count(r => r.Kind == 'B'), gone = chosen.Count - sel.Count(r => r.Can);
         string nation = s.NationalJobState.Name;
-        PickHeadline = cu == null ? "Your standing twelve" : locked ? "Your twelve" : "Pick your twelve";
+        string u23 = cu is { Youth: true } ? "U23 " : "";
+        PickHeadline = cu == null ? "Your standing twelve" : locked ? $"Your {u23}twelve" : $"Pick your {u23}twelve";
         PickSub = cu == null ? $"The twelve {nation} start the summer from. The next call-up asks you again."
             : cu.Final ? $"Named for {cu.Event}."
             : (cu.Youth ? $"Under-23s only ({U23Cup.EligibleLine(cu.Deadline.Year)}), for {cu.Event}. " : $"From every eligible player, for {cu.Event}. ")

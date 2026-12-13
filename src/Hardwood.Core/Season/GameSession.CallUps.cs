@@ -103,6 +103,7 @@ public sealed partial class GameSession
             FixCallUp(CallUpPool());
             return false;
         }
+        if (InSummerTournament) return false; // a tournament walked day by day: its qualifiers are behind it
         int y = Today.Year;
         if (job.EventTwelves is { } named && (named.ContainsKey(CallUps.QualifyingKey(y)) || named.ContainsKey(CallUps.U23Key(y)))) return false;
         var newYear = CareerYearStart();

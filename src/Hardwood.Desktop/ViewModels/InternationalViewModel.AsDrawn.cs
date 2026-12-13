@@ -194,7 +194,7 @@ public sealed partial class InternationalViewModel
             bool thisOne = qualifies && group!.Target.StartsWith(e.Start.Year.ToString(Inv), StringComparison.Ordinal);
             string tag = first ? "Next" : window ? "Qualifying" : me == null ? "Tournament"
                 : thisOne && group is { Done: true, Mine: { } m } ? (m.InPlace ? "Qualified" : "Not qualified")
-                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => "You pick the U23s", _ => "If you qualify" };
+                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => U23Cup.FieldOf(s, e.Start.Year).Any(t => t.Nation.Code == me.Nation.Code) ? "You pick the U23s" : "If you qualify", _ => "If you qualify" };
             Coming.Add(new(e.Start.Year == s.Today.Year ? D(e.Start) : e.Start.ToString("MMM yyyy", Inv), what, tag, first ? Drawn.AmberBg : Drawn.Row, first ? Drawn.Amber : Drawn.Grey, $"{e.Dates} · {e.Where}. {e.Note}"));
             first = false;
         }
