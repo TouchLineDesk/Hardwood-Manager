@@ -15,6 +15,12 @@ public partial class StaffView : UserControl
         // Run 367: the profile panel opens under the table, so bring it into view.
         StaffPick.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && StaffPick.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(() => StaffPick.BringIntoView()); };
         // Run 368: a click on a name in Individual focus shows his panel, which sits under the whole roster.
-        DataContextChanged += (_, _) => { if (DataContext is ViewModels.StaffViewModel vm) vm.FocusOpened = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => FocusPanel.BringIntoView()); };
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is not ViewModels.StaffViewModel vm) return;
+            vm.FocusOpened = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => FocusPanel.BringIntoView());
+            // H570: every pick, not only the first, scrolls the panel under the table into view (after layout).
+            vm.PickOpened = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => StaffPick.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
+        };
     }
 }

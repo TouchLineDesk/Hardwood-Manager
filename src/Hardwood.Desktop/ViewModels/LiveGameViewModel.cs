@@ -462,7 +462,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         foreach (var box in new[] { r.Away, r.Home })
         {
             var top = box.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).FirstOrDefault();
-            if (top != null) chips.Add(new($"{box.Team.Abbreviation} leader", $"{top.Points} pts", $"{top.Player.Name} · {top.Rebounds} reb · {top.Assists} ast", "team"));
+            if (top != null) chips.Add(new($"{box.Team.Abbreviation} leader", Hardwood.Core.Presentation.GameCalls.Pts(top.Points), $"{top.Player.Name} · {top.Rebounds} reb · {top.Assists} ast", "team"));
         }
         string Pct(TeamBox b) => b.FGA == 0 ? "-" : $"{100.0 * b.FGM / b.FGA:0}%";
         chips.Add(new("Shooting", $"{Pct(r.Away)} · {Pct(r.Home)}", $"{r.Away.Team.Abbreviation} · {r.Home.Team.Abbreviation} from the field", "info"));

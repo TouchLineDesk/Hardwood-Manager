@@ -346,7 +346,9 @@ public sealed partial class TeamViewModel
         string neutralRec = $"{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) > (g.Home == t ? g.AwayPts : g.HomePts))}-{neutral.Count(g => (g.Home == t ? g.HomePts : g.AwayPts) < (g.Home == t ? g.AwayPts : g.HomePts))}";
         tiles.Add(new("RECORD", BigRecord, StandingLine.Length > 0 ? StandingLine : "no games played yet", StandingFg));
         tiles.Add(new("HOME", atHome.Count == 0 ? "-" : Rec(atHome, true),
-            (away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}") + (neutral.Count > 0 ? $" · neutral {neutralRec}" : ""),
+            // H559: "HOME - · no games away yet" before any game; say so once.
+            counted.Count == 0 ? "no games played yet"
+                : (atHome.Count == 0 ? "no home games yet · " : "") + (away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}") + (neutral.Count > 0 ? $" · neutral {neutralRec}" : ""),
             atHome.Count == 0 ? Drawn.Muted : Drawn.Grey,
             "This season's record at home, away and (where there are any) on a neutral floor. The three add up to the record above."));
         tiles.Add(new("SEATS", $"{t.ArenaCapacity:N0}", $"support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})", Drawn.Grey,

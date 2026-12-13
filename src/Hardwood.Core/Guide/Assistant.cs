@@ -11,7 +11,12 @@ public enum GuideLevel { Auto, Beginner, Experienced, StrategyOnly }
 public enum GuideStage { Beginner, Experienced, Strategy }
 
 /// <summary>Something to do now, most urgent first. <see cref="Page"/> is the page that does it (null: just press Continue).</summary>
-public sealed record GuideTask(string Key, int Priority, string Title, string Detail, string? Page);
+public sealed record GuideTask(string Key, int Priority, string Title, string Detail, string? Page)
+{
+    /// <summary>H388: whether the panel tags this task NEEDS YOU. Unread mail is worth reading but holds nothing (the Inbox says
+    /// "Nothing waiting on you"), so it ranks among the soon tasks without the tag.</summary>
+    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal);
+}
 
 public sealed record GuideAdvice(GuideStage Stage, string Headline, IReadOnlyList<GuideTask> Tasks, string PageTitle, string PageTip, IReadOnlyList<string> Strategy,
     string LastGameTitle = "", IReadOnlyList<string>? LastGameWhy = null);

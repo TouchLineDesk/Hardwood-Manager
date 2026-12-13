@@ -11,7 +11,7 @@ public sealed partial class GuideTaskRow : ObservableObject
     public required GuideTask Task { get; init; }
     public string Title => Task.Title;
     public string Detail => Task.Detail;
-    public bool Urgent => Task.Priority < 30;
+    public bool Urgent => Task.NeedsYou;
     public string GoText => Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
     public bool College { get; init; }
     public required IRelayCommand Go { get; init; }

@@ -235,7 +235,12 @@ public sealed partial class StaffViewModel : PageViewModel
     };
 
     /// <summary>Run 66: pressing a card picks him.</summary>
-    public void PickOurs(StaffRow row) => SelectedOurs = row;
+    /// <summary>H570: a press on the open man's "Shown" closes his panel; any other press opens it and scrolls to it.</summary>
+    public void PickOurs(StaffRow row)
+    {
+        if (SelectedOurs == row) { SelectedOurs = null; return; }
+        SelectedOurs = row; PickOpened?.Invoke();
+    }
 
     private void FillDelegationNote()
     {

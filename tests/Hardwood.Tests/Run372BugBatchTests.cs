@@ -111,7 +111,7 @@ public class Run372BugBatchTests
         (string Body, bool Sacked, double Conf) Review(double start, ContinentalRun? run = null, int warned = 0)
         {
             var s = Club("Barcelona");
-            var job = s.Job; job.Confidence = 12; job.SeasonStartConfidence = start; job.SeasonStartSeason = 2026; job.HiredSeason = 2020; job.WarnedSeason = warned;
+            var job = s.Job; job.Confidence = 12; job.SeasonStartConfidence = start; job.SeasonStartSeason = 2026; job.HiredSeason = 2020; job.WarnedSeason = warned; job.WarningLevel = 2;   // H563: warned in season
             job.Current = new Expectations { Season = 2026, Goal = SeasonGoal.Title, TargetWins = 26 };
             var (_, body, sacked) = Board.SeasonReview(job, s.Coach, s.ContextOf(s.HumanTeam), s.HumanTeam, SeasonGoal.Develop, 9, 25, s.MyStats, s.Today, 2026, continentalRun: run);
             _out.WriteLine($"{start} {sacked} {job.Confidence}: {body}\n");

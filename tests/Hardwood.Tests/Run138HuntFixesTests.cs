@@ -202,6 +202,7 @@ public class Run138HuntFixesTests
         // "expected more", below the line he had just cleared.
         var (job, team, ctx) = CollegeJob(15, SeasonGoal.Playoffs, 20);
         job.Confidence = 45;
+        job.WarningLevel = 1;   // H563: began at 15, so the AD had said so
         var (_, body, sacked) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 12, 17, new Dictionary<int, PlayerSeasonStats>(), new DateOnly(2027, 4, 8), 2026);
         _out.WriteLine($"{body}\n→ {job.Confidence}");
         if (!sacked) Assert.True(job.Confidence >= Math.Min(45, 25 - (team.Owner.Patience - 10)) - 0.01, $"{job.Confidence}");

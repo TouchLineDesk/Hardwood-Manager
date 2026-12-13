@@ -198,7 +198,7 @@ public sealed partial class LiveGameViewModel
         var l = box.LineFor(p);
         double e = _live.EnergyOf(p);
         return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= 0.85 ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
-            $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, $"{l.Points} pts");
+            $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points));
     }
 
     /// <summary>The five that will be out there next: the one asked for while it waits for a dead ball, else the floor.</summary>

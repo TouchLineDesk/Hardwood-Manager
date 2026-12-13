@@ -78,7 +78,7 @@ public sealed partial class GameSession
         if (!Employed) return null;
         var bar = WaivedPlayers.LastOrDefault(w => w.PlayerId == p.Id && w.ClubId == HumanTeam.Id);
         if (bar == null || Today >= bar.Until) return null;
-        return $"You released {p.Name}: he can't sign for {HumanTeam.Name} again until {bar.Until:MMM d, yyyy}.";
+        return $"You released {p.Name}: he can't sign for {HumanTeam.FullName} again until {bar.Until:MMM d, yyyy}.";
     }
 
     /// <summary>H338 (review): the bar as a rule the summer's signings read (the sporting director, the minimum fill).</summary>
