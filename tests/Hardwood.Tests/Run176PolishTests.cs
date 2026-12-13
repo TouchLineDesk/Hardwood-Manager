@@ -61,6 +61,7 @@ public class Run176PolishTests
     {
         var (ctx, team) = College();
         var job = Job(team, 2027, 2026, 10, lastPct: 7 / 29.0);
+        job.WarningLevel = 2;   // H563: the AD said so during the season
         var (_, body, sacked) = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, 6, 23, None, new DateOnly(2028, 4, 7), 2027);
         _out.WriteLine(body);
         Assert.True(sacked);
@@ -71,6 +72,7 @@ public class Run176PolishTests
     {
         var (ctx, team) = College();
         var job = Job(team, 2028, 2026, 10, lastPct: 13 / 29.0);
+        job.WarningLevel = 2;   // H563: the AD said so during the season
         // The review of PR #245: no weekly sacking during the third season either; its review may sack.
         var weekly = Job(team, 2028, 2026, 2, lastPct: 13 / 29.0);
         var (_, _, firedWeekly) = Board.Weekly(weekly, ctx, team, 6, 14, None, new DateOnly(2029, 2, 10), 2028);
@@ -81,7 +83,7 @@ public class Run176PolishTests
         var league = new WorldGenerator(new Rng(3)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         Board.EnsureOwnersAndCoaches(league, 3);
         var pro = league.Teams[5]; pro.Owner.Patience = 7;
-        var pj = new JobState { Confidence = 5, HiredSeason = 2025, Current = new Expectations { Season = 2026, Goal = SeasonGoal.Playoffs, TargetWins = 45 } };
+        var pj = new JobState { Confidence = 5, HiredSeason = 2025, WarningLevel = 2, Current = new Expectations { Season = 2026, Goal = SeasonGoal.Playoffs, TargetWins = 45 } };
         var (_, _, proSacked) = Board.SeasonReview(pj, new Coach(), league, pro, SeasonGoal.Develop, 25, 57, None, new DateOnly(2027, 4, 20));
         Assert.True(proSacked);
     }

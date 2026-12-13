@@ -82,7 +82,7 @@ public class JobTests
         // First season: protected, even when it goes badly.
         var first = new JobState { Current = Board.SetExpectations(league, team, 2026), Confidence = 40, HiredSeason = 2026 };
         Assert.False(Board.SeasonReview(first, coach, league, team, SeasonGoal.Develop, 25, 57, stats, new DateOnly(2027, 6, 20)).sacked);
-        var bad = new JobState { Current = Board.SetExpectations(league, team, 2026), Confidence = 40, HiredSeason = 2025 };
+        var bad = new JobState { Current = Board.SetExpectations(league, team, 2026), Confidence = 40, HiredSeason = 2025, WarningLevel = 2 };   // H563: warned in season
         Assert.True(Board.SeasonReview(bad, coach, league, team, SeasonGoal.Develop, 25, 57, stats, new DateOnly(2027, 6, 20)).sacked);
     }
 

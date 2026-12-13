@@ -269,7 +269,7 @@ public sealed partial class HomeViewModel
         foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
         foreach (var t in all.Take(5))
         {
-            string tag = t.Key.StartsWith("scout-") ? "GAME" : t.Priority <= 10 ? "URGENT" : t.Priority < 30 ? "SOON" : "INFO";
+            string tag = t.Key.StartsWith("scout-") ? "GAME" : t.Priority <= 10 ? "URGENT" : t.NeedsYou ? "SOON" : "INFO";   // H388: unread mail is INFO
             seen.Add(t.Key);
             _shownToday[t.Key] = (t.Title, tag);
             var page = t.Page;

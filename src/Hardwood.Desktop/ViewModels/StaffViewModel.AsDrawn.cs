@@ -10,7 +10,7 @@ namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Run 367: one row of the staff table: you, a staff member, or an empty post (<paramref name="Value"/> 0).</summary>
 public sealed record StaffLine(string Name, string Initials, IBrush Dot, string Role, string Attr, int Value, double Mark, string Rank, string RankTip,
-    string Effect, IBrush EffectFg, string EffectTip, string Contract, IBrush ContractFg, string ContractTip, string Button, bool Gold, string ButtonTip, IRelayCommand? Go, IRelayCommand? Open)
+    string Effect, IBrush EffectFg, string EffectTip, string Contract, IBrush ContractFg, string ContractTip, string Button, bool Gold, string ButtonTip, IRelayCommand? Go, IRelayCommand? Open, Staff? Who = null)
 {
     public bool Vacant => Value == 0;
     public string Number => Vacant ? "–" : Value.ToString();
@@ -51,8 +51,23 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private List<CardAttr> _pickRatings = new();
     [RelayCommand] private void ClosePick() => SelectedOurs = null;
 
+    /// <summary>H570: the picked man's row reads "Shown", so "Profile" always changes what you see.</summary>
+    private List<StaffLine> MarkPicked(List<StaffLine> lines) => lines.Select(l =>
+    {
+        if (l.Who == null || l.Gold) return l;
+        bool picked = l.Who == SelectedOurs?.Staff;
+        string tip = l.ButtonTip.StartsWith(ShownTip, StringComparison.Ordinal) ? l.ButtonTip[ShownTip.Length..] : l.ButtonTip;
+        return l with { Button = picked ? "Shown" : "Profile", ButtonTip = picked ? ShownTip + tip : tip };
+    }).ToList();
+
+    private const string ShownTip = "His panel is open under the table. ";
+
+    /// <summary>H570: the view brings the panel into view on every pick (the panel only scrolled itself in the first time it appeared).</summary>
+    public Action? PickOpened { get; set; }
+
     private void FillPick()
     {
+        if (Lines is { Count: > 0 } ls) Lines = MarkPicked(ls);
         PickRatings = SelectedOurs is { } r ? r.Bars.Select(b => new CardAttr { Label = b.Tip.Split(':')[0], Value = b.Value, Text = b.Value.ToString() }).ToList() : new();
         OnPropertyChanged(nameof(HasPick));
     }
@@ -119,9 +134,9 @@ public sealed partial class StaffViewModel
                 s.StaffDealEnds(st) is not { } ends ? "No end date" : ending ? "Ends this summer" : $"to {ends}", ending ? Drawn.Amber : Drawn.Grey,
                 (s.StaffDealEnds(st) == null ? "Staff contracts don't run out in this league" : ending ? "Press Profile to extend his deal, or he leaves this summer" : $"His deal ends in the summer of {s.StaffDealEnds(st)}") + $" · {row.Salary} a season",
                 better ? "Find better" : "Profile", better, better ? "Better candidates on the market would come" : isWeak ? "Nobody better on the market would come right now" : "His ratings, and extend or release him",
-                better ? find : open, open));
+                better ? find : open, open, st));
         }
-        Lines = lines;
+        Lines = MarkPicked(lines);
         string Names(IEnumerable<StaffRole> rs) => string.Join(", ", rs.Select(r => Staff.RoleWords(r, college)));
         HeadLine = empty.Count > 0 ? $"{Drawn.Plural(empty.Count, "post")} empty: {Names(empty)}."
             : WeakSpot() is { } w ? $"Every post filled. Your {Staff.RoleWords(w, college)} is the weak spot." : "Every post filled. No weak spot.";

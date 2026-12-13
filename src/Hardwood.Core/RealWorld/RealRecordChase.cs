@@ -15,6 +15,17 @@ public sealed class RealMark
     /// <summary>The season he set a single-season record in (his later games that season extend it).</summary>
     public int? HolderSeason { get; set; }
     public string When { get; set; } = "";
+
+    /// <summary>H565: "Larry Kenon (Dec 26, 1976) and Kendall Gill (Apr 3, 1999)" for a shared mark kept as "A; B" and
+    /// "date A; date B", or "Wilt Chamberlain (Mar 2, 1962)" for one holder.</summary>
+    public string HolderWhen()
+    {
+        var names = Holder.Split("; ");
+        var whens = When.Split("; ");
+        if (names.Length < 2 || names.Length != whens.Length) return When.Length > 0 ? $"{Holder} ({When})" : Holder;
+        var each = names.Select((n, i) => $"{n} ({whens[i]})").ToList();
+        return string.Join(", ", each.Take(each.Count - 1)) + " and " + each[^1];
+    }
 }
 
 /// <summary>A news item from the record chase.</summary>
@@ -169,12 +180,12 @@ public static class RealRecordChase
             if (v > m.Value)
             {
                 news.Add(new ChaseNews($"NBA record: {p.Name} has {v} {unit}",
-                    $"{who} had {v} {unit} against {opponent} on {date:MMM d}, an NBA record for a single game. The old mark was {m.Value:N0} by {m.Holder} ({m.When}).", true));
+                    $"{who} had {v} {unit} against {opponent} on {date:MMM d}, an NBA record for a single game. The old mark was {m.Value:N0} by {m.HolderWhen()}.", true));
                 book.RealMarks[key] = new RealMark { Value = v, Holder = p.Name, HolderId = p.Id, When = $"{team.Abbreviation} vs {opponent}, {when}" };
             }
             else if (v == m.Value && m.HolderId != p.Id)
                 news.Add(new ChaseNews($"{p.Name} ties an NBA record",
-                    $"{who} had {v} {unit} against {opponent} on {date:MMM d}, equal to the NBA record for a single game ({m.Holder}, {m.When}).", true));
+                    $"{who} had {v} {unit} against {opponent} on {date:MMM d}, equal to the NBA record for a single game ({m.HolderWhen()}).", true));
         }
 
         foreach (var (key, _, unit) in SeasonKeys)

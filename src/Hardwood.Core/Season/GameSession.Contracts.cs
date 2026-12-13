@@ -293,7 +293,7 @@ public sealed partial class GameSession
         _talks.Remove(p.Id);
         Engine.Lineups.Departed(team, p, Today);   // H328 (run 385)
         string paid = cost.Charge > 0 ? $" It cost the club {Budgets.Money(cost.Charge)}." : "";
-        Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.{paid} He can't sign for {team.Name} again for a year.", "Transactions");
+        Post($"Released {p.Name}", $"{p.Name} has been released and is a free agent.{paid} He can't sign for {team.FullName} again for a year.", "Transactions");
         SaveNow();
         return null;
     }

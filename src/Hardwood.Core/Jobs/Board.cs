@@ -1343,7 +1343,11 @@ public static class Board
         // H483 (run 372): a coach the board trusted when the season began is warned before he's sacked (two "delighted" reviews,
         // confidence 100, then out at 9-18). Not after a relegation, and not twice running.
         double trustedFrom = job.SeasonStartSeason == season && job.SeasonStartConfidence is { } ts ? ts : beforeReview;
-        bool trusted = !relegated && trustedFrom >= TrustedLine && !WarnedLastSeason(job, season);
+        // H563: nor is a coach the board never warned this season (no "The owner is concerned", no "under threat": Lietkabelis'
+        // "reasonable" owner was satisfied at 10-26, raised the goal, and sacked at 10-26 with nothing said in between).
+        bool unwarned = job.WarningLevel == 0;
+        bool trusted = !relegated && (trustedFrom >= TrustedLine || unwarned) && !WarnedLastSeason(job, season);
+        bool trustedForm = trustedFrom >= TrustedLine;
         bool onTheLine = !champions && !firstSeason && !graced && !winning && !continental && !deepRun && !shielded && !downOnRecord && job.Confidence < sackLine;
         bool sacked = downAgain || warningKept || (onTheLine && !trusted);
         bool trustedWarning = !sacked && onTheLine;
@@ -1428,6 +1432,12 @@ public static class Board
         // relegation review at 27 said nothing about the coach's future, while the first-season twin at 20 read "final warning").
         if (!sacked && !firstSeason && !graced && failed && job.Confidence < FutureLine && !SaysTheFuture(verdict))
             verdict = WithFuture(verdict, job.Confidence <= FinalWarningLine);
+        // H562: the season after a final warning that missed the goal and the win target without failing outright (the Aces went
+        // 31-31 against 38 in the rebuild year) doesn't wipe the warning: it stands, so the next failed season ends the job
+        // (they went 27-35 the year after and read only "Next season has to be better").
+        if (!sacked && !champions && !continental && !deepRun && WarnedLastSeason(job, season) && !failed && diff < 0 && winsVsTarget < 0 && job.Confidence < FutureLine
+            && !verdict.Contains("final warning", StringComparison.Ordinal))
+            verdict = WarningStands(verdict);
         // H305: the warning given here is the one the next review keeps.
         if (!sacked && verdict.Contains("final warning", StringComparison.Ordinal)) job.WarnedSeason = season;
         lines.Add(verdict);
@@ -1448,7 +1458,7 @@ public static class Board
             : firstSeason && diff < 0 && job.Confidence <= 25 && !continental ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."
-            : trustedWarning ? $"{owner} expected far more. What you did before this season has earned you one more. Consider this a final warning. {(ctx.IsCollege ? "AD" : "Board")} confidence: {job.Confidence:0}/100."
+            : trustedWarning ? $"{owner} expected far more.{(trustedForm ? " What you did before this season has earned you one more." : "")} Consider this a final warning. {(ctx.IsCollege ? "AD" : "Board")} confidence: {job.Confidence:0}/100."
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"
                 ? $"{owner} accepts that this was a rebuilding year after relegation, but expects a promotion push next season."
                 : $"{owner} hasn't forgotten last season, and that bought you time. It won't happen twice.")
@@ -1550,6 +1560,18 @@ public static class Board
     /// <summary>H302: below this confidence a kept coach after a failed season is told his future (a final warning at
     /// <see cref="FinalWarningLine"/> or under; above it, that next season has to be better).</summary>
     public const double FutureLine = 40;
+
+    /// <summary>H562: "… The final warning stands." before the confidence line.</summary>
+    public static string WarningStands(string verdict)
+    {
+        const string stands = " The final warning stands.";
+        foreach (var mark in new[] { " Board confidence:", " AD confidence:" })
+        {
+            int at = verdict.IndexOf(mark, StringComparison.Ordinal);
+            if (at >= 0) return verdict[..at] + stands + verdict[at..];
+        }
+        return verdict + stands;
+    }
 
     /// <summary>H302: "… Consider this a final warning." (or "… Next season has to be better.") before the confidence line.</summary>
     public static string WithFuture(string verdict, bool finalWarning)

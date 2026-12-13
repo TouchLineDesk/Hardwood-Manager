@@ -235,7 +235,7 @@ public sealed partial class StaffViewModel : PageViewModel
     };
 
     /// <summary>Run 66: pressing a card picks him.</summary>
-    public void PickOurs(StaffRow row) => SelectedOurs = row;
+    public void PickOurs(StaffRow row) { SelectedOurs = row; PickOpened?.Invoke(); }
 
     private void FillDelegationNote()
     {

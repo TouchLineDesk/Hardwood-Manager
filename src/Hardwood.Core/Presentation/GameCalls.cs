@@ -187,5 +187,8 @@ public sealed class GameCalls
     /// <summary>"an" before a number said with a vowel sound (8, 11, 18, 80–89), else "a".</summary>
     public static string Article(int n) => n is 8 or 11 or 18 or (>= 80 and <= 89) ? "an" : "a";
 
+    /// <summary>H553: "1 pt", "12 pts".</summary>
+    public static string Pts(int n) => n == 1 ? "1 pt" : $"{n} pts";
+
     public static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 }

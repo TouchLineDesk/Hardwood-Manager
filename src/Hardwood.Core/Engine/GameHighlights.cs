@@ -18,7 +18,7 @@ public static class GameHighlights
 
     public static string StatLine(PlayerLine l)
     {
-        var parts = new List<string> { $"{l.Points} pts" };
+        var parts = new List<string> { Presentation.GameCalls.Pts(l.Points) };
         if (l.Rebounds >= 5) parts.Add($"{l.Rebounds} reb");
         if (l.Assists >= 5) parts.Add($"{l.Assists} ast");
         if (l.Steals >= 3) parts.Add($"{l.Steals} stl");
