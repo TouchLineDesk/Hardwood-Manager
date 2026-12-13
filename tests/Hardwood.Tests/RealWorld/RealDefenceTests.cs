@@ -69,6 +69,16 @@ public class RealDefenceTests
             double mean = AttrInfo.All.Average(a => (double)p.Attributes[a]);
             Assert.InRange(mean, Hardwood.Core.Generation.PlayerGenerator.MeanAttributeFor(ca) - 0.8, Hardwood.Core.Generation.PlayerGenerator.MeanAttributeFor(ca) + 0.8);
         }
+        // Across the whole real league (review): the mean drift stays small on average (the restore works in whole points).
+        try
+        {
+            var league = RealCheck.Build(2026);
+            var names = RealPlayers.Lines.Select(l => l.Name).ToHashSet();
+            var real = league.Teams.SelectMany(t => t.Roster).Where(p => names.Contains(p.Name)).ToList();
+            double drift = real.Average(p => AttrInfo.All.Average(a => (double)p.Attributes[a]) - Hardwood.Core.Generation.PlayerGenerator.MeanAttributeFor(p.CurrentAbility));
+            Assert.InRange(drift, -0.2, 0.2);
+        }
+        finally { Brand.Real = false; }
     }
 
     /// <summary>Probe (HW_DEFPROBE=file): the watch list and the league-wide picture, for the run file.</summary>
@@ -95,6 +105,8 @@ public class RealDefenceTests
                           $"r(CA, per) = {RealCheck.Correlation(rot.Select(p => (double)p.CurrentAbility).ToList(), rot.Select(p => (double)p.Attributes[Attr.PerimeterDefense]).ToList()):F2}; " +
                           $"r(CA, int) = {RealCheck.Correlation(rot.Select(p => (double)p.CurrentAbility).ToList(), rot.Select(p => (double)p.Attributes[Attr.InteriorDefense]).ToList()):F2}");
                 lines.Add($"  rotation means: per {rot.Average(p => p.Attributes[Attr.PerimeterDefense]):F2} int {rot.Average(p => p.Attributes[Attr.InteriorDefense]):F2} help {rot.Average(p => p.Attributes[Attr.HelpDefense]):F2}; starters' (top 5) per {Top5(league).Average(p => p.Attributes[Attr.PerimeterDefense]):F2} int {Top5(league).Average(p => p.Attributes[Attr.InteriorDefense]):F2} help {Top5(league).Average(p => p.Attributes[Attr.HelpDefense]):F2}");
+                var deep = league.Teams.Take(30).SelectMany(t => t.Roster).Where(p => p.CurrentAbility < 90).ToList();
+                lines.Add($"  under CA 90 ({deep.Count}): per {deep.Average(p => p.Attributes[Attr.PerimeterDefense]):F2} int {deep.Average(p => p.Attributes[Attr.InteriorDefense]):F2} help {deep.Average(p => p.Attributes[Attr.HelpDefense]):F2}");
                 lines.Add("  top 10 guard: " + string.Join(", ", rot.OrderByDescending(Guard).ThenByDescending(p => p.CurrentAbility).Take(10).Select(p => $"{p.Name} {Guard(p):F1}")));
                 var stars = rot.OrderByDescending(p => p.CurrentAbility).Take(10).Select(p => p.Name).ToHashSet();
                 lines.Add($"  stars in top 10 guard: {rot.OrderByDescending(Guard).ThenByDescending(p => p.CurrentAbility).Take(10).Count(p => stars.Contains(p.Name))}");

@@ -372,18 +372,24 @@ public static class RealPlayers
     /// ability, so a real star guarded the rim like Gobert and the perimeter like nobody else.</summary>
     public static readonly Attr[] DefenceRatings = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense };
 
-    /// <summary>H508: share of the gap between his ability's attribute mean and a typical rotation player's that the
-    /// generator put into his defence and that is taken back out.</summary>
+    /// <summary>H508: share of the gap above the reference player's attribute mean that the generator put into his defence
+    /// and that is taken back out.</summary>
     public const double DefenceAbilityPull = 0.6;
-    /// <summary>H508: the player the pull leans toward (attribute mean of CA 122), set with <see cref="LoadCentre"/> so the
-    /// rotations' average defence stays where it was (top nine a club, per/int/help 12.75/12.45/12.74 before,
-    /// 12.73/12.34/12.77 after, seed 2026): the league defends as well as before, the stoppers better and the stars worse.</summary>
-    public const int DefenceReferenceCa = 122;
+    /// <summary>H508 (review): below the reference only this share is given back, so the 13th man doesn't out-defend
+    /// a generated player of his ability.</summary>
+    public const double DefenceAbilityLift = 0.2;
+    /// <summary>H508 (review): a light load earns at most this many units (a bench man's few shots aren't a defensive skill).</summary>
+    public const double LoadFloor = -1.0;
+    /// <summary>H508: the player the pull leans toward (attribute mean of CA 130), set with <see cref="LoadCentre"/> and
+    /// <see cref="DefenceAbilityLift"/> so the rotations' average defence stays where it was (top nine a club, per/int/help
+    /// 12.75/12.45/12.74 before, 12.71/12.34/12.75 after, seed 2026): the league defends as well as before, the stoppers
+    /// better and the stars worse; men under CA 90 gain about one point (9.7/9.0/9.4 → 10.9/10.0/10.3).</summary>
+    public const int DefenceReferenceCa = 130;
     /// <summary>H508: the offensive load (shots plus 0.44 free throws per 36) that costs nothing: a typical rotation player's.</summary>
     public const double LoadCentre = 14.5;
     /// <summary>H508: per unit of offensive load (shots and free throws per 36 above <see cref="LoadCentre"/>, per 5), what each rating loses:
     /// a man who carries the offence spends less on defence, as box plus-minus finds.</summary>
-    public const double LoadPerimeter = 1.3, LoadInterior = 0.6, LoadHelp = 0.6;
+    public const double LoadPerimeter = 1.5, LoadInterior = 0.6, LoadHelp = 0.6;
     /// <summary>H508: each Defensive Player of the Year award (at most two counted) adds this to his help and his main job.</summary>
     public const double DpoyBonus = 1.5;
 
@@ -394,7 +400,7 @@ public static class RealPlayers
     {
         var a = p.Attributes;
         double refMean = PlayerGenerator.MeanAttributeFor(DefenceReferenceCa);
-        double load = Math.Clamp((usage - LoadCentre) / 5.0, -1.5, 3.0);
+        double load = Math.Clamp((usage - LoadCentre) / 5.0, LoadFloor, 3.0);
         double honours = Math.Min(2, dpoys) * DpoyBonus;
         bool big = p.PrimaryPosition is Position.PF or Position.C;
         void Set(Attr x, double evidence)
@@ -402,7 +408,8 @@ public static class RealPlayers
             double g = a[x];
             // The generator's value is his ability's mean times the position's shape: take most of the ability part out.
             double shape = g / Math.Max(1, abilityMean);
-            double v = g - DefenceAbilityPull * (abilityMean - refMean) * shape + evidence;
+            double gap = abilityMean - refMean;
+            double v = g - (gap > 0 ? DefenceAbilityPull : DefenceAbilityLift) * gap * shape + evidence;
             a[x] = (int)Math.Round(Math.Clamp(v, 1, 20));
         }
         Set(Attr.PerimeterDefense, 0.6 * stlZ - LoadPerimeter * load + (big ? 0 : honours));
