@@ -127,6 +127,8 @@ public sealed partial class GameSession
     }
 
     private List<int>? _summerRoster;
+    /// <summary>H548: abroad, the roster the summer began with, for the "Summer business" report. Saved (optional), so a career reloaded mid-summer still gets the report.</summary>
+    internal List<int>? SummerRosterIds { get => _summerRoster; set => _summerRoster = value; }
     /// <summary>This summer's graduates of the coached program, for the draft's message (not saved: a load mid-summer skips it).</summary>
     private HashSet<int>? _myGraduates;
 

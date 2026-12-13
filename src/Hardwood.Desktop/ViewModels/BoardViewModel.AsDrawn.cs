@@ -130,11 +130,14 @@ public sealed partial class BoardViewModel
             new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
         };
         bool unmet = games >= 5 && Demands.Any(d => !d.Met);
-        string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : "The board needs nothing from you.";   // H536 (run 400): only what the board needs; the top bar and the assistant count the rest
+        string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? Demands.First(d => !d.Met) is { Missed: true } gone ? $"Missed: {gone.Text.ToLowerInvariant()}." : $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season." : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
         BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             : done ? "The regular season is over: the owner's review comes after the playoffs."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
-        BoardLineBrush = met == false || paceTone == bad ? bad : HasProposals || unmet || paceTone == warn ? warn : SquadHeaderModel.Muted;
+        bool notJudging = met == null && (hiredAfter || (games < 5 && !done));   // H536 (run 422): "starts judging after five games" isn't a warning
+        var lineTone = notJudging ? plain : paceTone;
+        bool lowConfidence = job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine;
+        BoardLineBrush = met == false || lineTone == bad ? bad : HasProposals || unmet || lineTone == warn || lowConfidence ? warn : SquadHeaderModel.Muted;
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";

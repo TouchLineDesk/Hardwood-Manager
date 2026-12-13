@@ -20,6 +20,11 @@ public partial class MainWindow : Window
         {
             if (e.Property == BoundsProperty) FitPage();
         };
+        // H560 (run 422): at 1280/130% the last menu item (Awards) was half drawn above Main menu; the rows tighten first.
+        NavScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty) FitNav();
+        };
         DataContextChanged += (_, _) =>
         {
             if (_vm != null) _vm.PropertyChanged -= OnVmChanged;
@@ -50,6 +55,19 @@ public partial class MainWindow : Window
         ShellGrid.ColumnDefinitions[0].Width = new GridLength(full ? 0 : 210);
         PageHost.Padding = new Thickness(live ? 0 : 16);
         FitPage();
+    }
+
+    /// <summary>H560 (run 422): what tight rows take off each menu row's height (padding 8 → 4 top and bottom).</summary>
+    public const double NavTightSaving = 8;
+    /// <summary>Layout check (H560): whether the menu's rows are tightened to fit.</summary>
+    public bool NavTight => NavScroll.Classes.Contains("tightNav");
+    private void FitNav()
+    {
+        bool tight = NavTight;
+        int rows = NavScroll.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("nav") && b.IsVisible);
+        double loose = NavScroll.Extent.Height + (tight ? rows * NavTightSaving : 0);
+        bool want = NavScroll.Viewport.Height > 0 && loose > NavScroll.Viewport.Height + 0.5;
+        if (want != tight) NavScroll.Classes.Set("tightNav", want);
     }
 
     private readonly Controls.Reflow _topReflow;
@@ -91,6 +109,9 @@ public partial class MainWindow : Window
         ContinueLong.IsVisible = !big; ContinueShortText.IsVisible = big;
         SimWeekButton.Content = big ? "Week" : "Sim week";
         NextGameButton.Content = big ? "Next" : "Next game";
+        // H396 (run 422): a new text size decides the top bar's rows afresh (the width kept from 100% kept a 130% bar stacked).
+        _topReflow?.Reset();
+        PhaseLongLine.IsVisible = !big; PhaseShortLine.IsVisible = big;
         // H97 (run 116): a text size changed during a live game folds or opens the assistant then. (Hooked here, not in the
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);

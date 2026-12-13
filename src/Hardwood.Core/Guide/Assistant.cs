@@ -42,6 +42,8 @@ public static class Assistant
 {
     /// <summary>Days of play before Auto moves from beginner help to the experienced level.</summary>
     public const int BeginnerDays = 45;
+    /// <summary>Below this confidence the assistant says the board is losing patience (the Board page's line agrees, H536).</summary>
+    public const double BoardPatienceLine = 40;
 
     public static GuideStage StageFor(GuideLevel level, GuideProgress progress) => level switch
     {
@@ -278,7 +280,7 @@ public static class Assistant
         }
 
         // ---- the board
-        if (s.Job.Confidence < 40)
+        if (s.Job.Confidence < BoardPatienceLine)
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
                 $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");
 

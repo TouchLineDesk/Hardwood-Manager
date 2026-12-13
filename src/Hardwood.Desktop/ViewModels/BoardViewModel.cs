@@ -16,7 +16,9 @@ public sealed class DemandRow
     public string Tick => Met ? "✓" : "!";
     /// <summary>H494 (run 375): the season is reviewed, so nothing is "not yet".</summary>
     public bool Reviewed { get; init; }
-    public string State => Reviewed ? Met ? "Done" : "Not done" : Met ? "Being done" : "Not yet";
+    /// <summary>H561 (run 422): the regular season is over and the club isn't in the playoffs, so "make the playoffs" is missed before the review.</summary>
+    public bool Missed { get; init; }
+    public string State => Reviewed ? Met ? "Done" : "Not done" : Missed ? "Missed" : Met ? "Being done" : "Not yet";
     public string Icon => Met ? "Smile" : "TriangleAlert";
     public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
 }
@@ -102,6 +104,26 @@ public sealed class ProposalRow
 /// Profile page since run 278), and jobs when out of work.</summary>
 public sealed partial class BoardViewModel : PageViewModel
 {
+    /// <summary>H561 (run 422): the club's regular season is over, its league's playoffs are drawn and it isn't in them
+    /// (a 9-53 tier-5 club read "Make the playoffs · Not yet" in April). College is left to its own March pages.</summary>
+    public static bool MissedPlayoffs(Hardwood.Core.Season.GameSession s, Team t)
+    {
+        if (!s.Employed || s.InCollege) return false;
+        // Review (run 422): a club that goes straight through (seeds 1-6 past the play-in, group winners past the
+        // eighth-finals, tier 2's division winners before the promotion playoff) isn't in a series yet, so the club is
+        // only out once the round every qualifier plays has been drawn without it.
+        if (s.InNabl)
+            return s.Phase == Hardwood.Core.Season.SessionPhase.Postseason && s.Postseason is { } post
+                && post.Series.Any(x => !x.Round.Contains("Play-In") && !Hardwood.Core.Season.Postseason.IsThirdPlace(x.Round))
+                && !post.Series.Any(x => x.Higher == t || x.Lower == t);
+        if (s.HumanLeague is not { } hl) return false;
+        var cs = hl.Season;
+        if (cs.Stage == Hardwood.Core.World.CompetitionSeason.RegularSeason || cs.Series.Any(x => x.HighId == t.Id || x.LowId == t.Id)) return false;
+        if (hl.Profile.Key == Hardwood.Core.World.UsaPyramid.Tier2 && !cs.Series.Any(x => Hardwood.Core.World.UsaPyramid.IsPromotion(x.Round))) return false;
+        int allIn = cs.GroupTables().Count == 2 ? 1 : 0;   // grouped knockouts: the group winners join at the quarter-finals
+        return cs.Series.Any(x => x.RoundIndex >= allIn && !Hardwood.Core.World.UsaPyramid.IsPromotion(x.Round) && !Hardwood.Core.Season.Postseason.IsThirdPlace(x.Round));
+    }
+
     /// <summary>The club's money (decision #88).</summary>
     [ObservableProperty] private string _finances = "";
     /// <summary>Roadmap 1: club finances as stat chips instead of one long sentence.</summary>
@@ -312,8 +334,14 @@ public sealed partial class BoardViewModel : PageViewModel
                 Pace = $"Finished {rec.Wins}-{rec.Losses} · goal {(met ? "met" : "missed")}" + (met || e!.TargetWins <= rec.Wins ? "" : $" · {e.TargetWins - rec.Wins} short of {e.TargetWins} wins");
             Demands.Clear();
             if (e != null)
+            {
+                bool missedPlayoffs = e.Achieved == null && MissedPlayoffs(s, t);
                 foreach (var d in e.Demands)
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Text = Board.Describe(d), Met = Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved) });   // H287: the result once reviewed
+                {
+                    bool gone = missedPlayoffs && d == Demand.MakePlayoffs;
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d), Met = !gone && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved) });   // H287: the result once reviewed
+                }
+            }
             Confidence = job.Confidence;
             var (label, colour) = Board.Mood(job.Confidence, WinningForMood(s));
             ConfidenceText = $"{label} ({job.Confidence:0}/100)";
