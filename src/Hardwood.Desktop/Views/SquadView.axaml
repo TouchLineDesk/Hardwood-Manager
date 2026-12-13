@@ -16,7 +16,7 @@
         <Border x:Name="NationPill" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" VerticalAlignment="Center" ToolTip.Tip="Your national team. The flag in the top bar goes back to your club">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <c:FlagMark Nation="{Binding TeamPill}" Width="16" Height="11" VerticalAlignment="Center"/>
-            <TextBlock Text="{Binding TeamPill}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding PillText}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
           </StackPanel>
         </Border>
       </StackPanel>

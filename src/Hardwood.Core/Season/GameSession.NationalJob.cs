@@ -437,9 +437,10 @@ public sealed partial class GameSession
     public bool IsNationalCaptain(Player p) => NationalSide is { } side && side.CaptainIds.Contains(p.Id);
 
     /// <summary>N1b: why a player can't be named (or un-named) your nation's captain now, or null when he can.</summary>
-    public string? NationalCaptaincyBlocked(Player p)
+    public string? NationalCaptaincyBlocked(Player p, Team? on = null)
     {
-        if (NationalSide is not { } side) return "You don't coach a national team.";
+        // Run 421: the U23 side keeps its own captains (the Squad page passes the side it shows).
+        if ((on is { Id: U23SideId } ? U23Side : NationalSide) is not { } side) return "You don't coach a national team.";
         if (!side.Roster.Contains(p)) return "Only the twelve can captain the side.";
         if (!side.CaptainIds.Contains(p.Id) && side.CaptainIds.Count(id => side.Roster.Any(x => x.Id == id)) >= College.Captaincy.Count)
             return $"You have {College.Captaincy.Count} captains: take the captaincy from one of them first.";
@@ -448,14 +449,15 @@ public sealed partial class GameSession
 
     /// <summary>N1b: name a national captain, or take it back. The captains are kept with your saved national setup (and go on
     /// every side it dresses). Returns the line shown on the Squad page.</summary>
-    public string ToggleNationalCaptain(Player p)
+    public string ToggleNationalCaptain(Player p, Team? on = null)
     {
-        if (NationalCaptaincyBlocked(p) is { } why) return why;
-        var side = NationalSide!;
+        if (NationalCaptaincyBlocked(p, on) is { } why) return why;
+        var side = (on is { Id: U23SideId } ? U23Side : NationalSide)!;
         string last = p.Name.Split(' ').Last();
         bool had = side.CaptainIds.Remove(p.Id);
         if (!had) side.CaptainIds.Add(p.Id);
         SaveNow();
-        return had ? $"{last} is no longer a captain of {side.City}." : $"{last} will captain {side.City}.";
+        string of = side.Id == U23SideId ? $"{side.City} U23" : side.City;
+        return had ? $"{last} is no longer a captain of {of}." : $"{last} will captain {of}.";
     }
 }

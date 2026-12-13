@@ -352,7 +352,9 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string TeamPill => ForNation ? Me.Abbreviation : "";
     /// <summary>N1: the club's next game, or (N1b, run 325) the nation's next qualifier, so the matchup parts read it too.
     /// Summer tournament games come with N3.</summary>
-    private Hardwood.Core.Season.MyGame? NextGame => ForNation ? Session.MyNationalNextGame : Session.NextClubGame;   // run 353: the playoffs too
+    private Hardwood.Core.Season.MyGame? NextGame => ForU23 ? null : ForNation ? Session.MyNationalNextGame : Session.NextClubGame;
+    /// <summary>Run 421: the U23 side is shown (its games are the U23 Nations Cup's, played whole at the summer's end).</summary>
+    private bool ForU23 => Me.Id == Hardwood.Core.Season.GameSession.U23SideId;   // run 353: the playoffs too
 
     // The overhaul (Danny, #475, D60 A): the play diagram, suggested setups, gauges and the matchup board.
     public ObservableCollection<SetupCard> Setups { get; } = new();
@@ -575,7 +577,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             OpponentHeadline = $"Next: {next.Versus(opp.FullName)}, {next.Date:MMM d}" + (next.Competition != Session.League.Name ? $" ({next.Competition})" : "");
             ScoutingReport = CoachAi.ScoutingReport(team, opp, next.Date, College);
         }
-        else { OpponentHeadline = ForNation ? "No qualifier to play: the next window's games aren't drawn yet" : "No game scheduled"; ScoutingReport = ""; }
+        else { OpponentHeadline = ForU23 ? "U23 Nations Cup: its draw is made and played at the summer's end, with this tactic" : ForNation ? "No qualifier to play: the next window's games aren't drawn yet" : "No game scheduled"; ScoutingReport = ""; }
 
         _loading = false;
         UpdateFitSummary();

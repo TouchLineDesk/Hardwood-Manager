@@ -48,6 +48,7 @@ public sealed partial class GameSession
         }
         HealDuplicatePlayers();
         CommitNationalSide(); // N1 (run 323): the national side's edits into the save
+        CommitU23Side(); // run 421: and the U23 side's
         LastSaved = Today; LastSavedAt = DateTime.Now; _lastSavedPhase = Phase;
         // A college program you coach keeps its staff in the save like a club abroad (C2).
         var clubs = World.Clubs.Concat(World.College?.Programs.Where(t => t.Staff.Count > 0) ?? Enumerable.Empty<Team>());

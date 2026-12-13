@@ -83,13 +83,18 @@ public sealed class NationalCoaching
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, List<int>>? EventTwelves { get; set; }
 
+    /// <summary>Run 421 (`danny-pick-every-squad-dec12` part 2): your U23 side's own tactic, rotation and captains, apart from
+    /// <see cref="Setup"/>. Null until you first change it (older saves too): the engine's own plan, as before.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public NationalSetup? U23Setup { get; set; }
+
     /// <summary>Run 420: the twelve named for one of those events, as the teams' picks (null when none is named).</summary>
     public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? EventPicks(string key) =>
         Code != null && EventTwelves != null && EventTwelves.TryGetValue(key, out var t) && t.Count > 0
             ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = t } : null;
 
     /// <summary>Run 366: everything that belongs to one nation's spell.</summary>
-    public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; U23Picks = null; EventTwelves = null; }
+    public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; U23Picks = null; EventTwelves = null; U23Setup = null; }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 

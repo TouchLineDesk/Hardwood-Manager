@@ -106,8 +106,8 @@ public sealed partial class GameSession
         if (ev.Start >= newYear || ev.End < summer.AddMonths(-6)) return;
         var h = World.International;
         if (h.U23Cups.Any(c => c.Year == y)) return;
-        // Run 420: your nation plays with the U23 twelve you named.
-        if (U23Cup.Play(this, y, _sim, picks: NationalJobState.EventPicks(CallUps.U23Key(y))) is not { Final: not null } rec) return;
+        // Run 420: your nation plays with the U23 twelve you named; run 421: and your U23 side's own plan.
+        if (U23Cup.Play(this, y, _sim, picks: NationalJobState.EventPicks(CallUps.U23Key(y)), setup: U23SetupNow, setupCode: NationalJobState.Code) is not { Final: not null } rec) return;
         Settle(rec);
         h.U23Cups.Add(rec);
         var f = rec.Final!;

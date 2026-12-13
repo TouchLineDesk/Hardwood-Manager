@@ -97,6 +97,9 @@ public sealed partial class SquadViewModel : PageViewModel
     public bool ForNation => !ReferenceEquals(Shell.ActiveTeam, Session.HumanTeam);
     public bool ForClub => !ForNation;
     public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
+    /// <summary>Run 421: the pill's text ("ESP", or "ESP U23" for the U23 side).</summary>
+    public string PillText => ForNation ? Shell.SidePill(Shell.ActiveTeam) : "";
+    private bool IsU23 => Shell.ActiveTeam.Id == Hardwood.Core.Season.GameSession.U23SideId;
     public ObservableCollection<NationalSquadRow> NationRows { get; } = new();
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _nationChips = new();
     [ObservableProperty] private string _nationReply = "";
@@ -105,15 +108,16 @@ public sealed partial class SquadViewModel : PageViewModel
     {
         var side = Shell.ActiveTeam;
         // H383 (run 332): the twelve shown is the one the next games call on (the window's, while a window is next).
-        var picks = (Session.MyNationNow ?? Session.MyNation)?.Squad.ToDictionary(x => x.Player.Id) ?? new();
-        var held = Session.MyNationHeld;
+        bool u23 = IsU23;   // run 421: the U23 side's twelve, captains and clubs, never the senior team's
+        var picks = (u23 ? Session.U23Team : Session.MyNationNow ?? Session.MyNation)?.Squad.ToDictionary(x => x.Player.Id) ?? new();
+        IReadOnlyList<Hardwood.Core.International.NationalPick> held = u23 ? Array.Empty<Hardwood.Core.International.NationalPick>() : Session.MyNationHeld;
         var chart = side.DepthChart ?? RotationViewModel.Suggest(side, RotationViewModel.SuggestDate(Session, side)); // the five the Rotation page shows left automatic (H397)
         NationRows.Clear();
         foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
         {
             var pick = picks.GetValueOrDefault(p.Id);
             var who = p;
-            var why = Session.NationalCaptaincyBlocked(p);
+            var why = Session.NationalCaptaincyBlocked(p, side);
             NationRows.Add(new NationalSquadRow
             {
                 Player = p,
@@ -122,21 +126,22 @@ public sealed partial class SquadViewModel : PageViewModel
                 Captain = side.CaptainIds.Contains(p.Id),
                 Starter = chart.Starters.Contains(p.Id),
                 Blocked = why,
-                Toggle = new RelayCommand(() => { NationReply = Session.ToggleNationalCaptain(who); Refresh(); }, () => why == null),
+                Toggle = new RelayCommand(() => { NationReply = Session.ToggleNationalCaptain(who, side); Refresh(); }, () => why == null),
             });
         }
         int captains = NationRows.Count(r => r.Captain);
-        var next = Session.MyNationalNextGame;
+        var next = u23 ? null : Session.MyNationalNextGame;
         NationChips = new List<Hardwood.Desktop.Controls.Chip>
         {
             held.Count > 0
                 ? new("Called up", side.Roster.Count.ToString(), $"{held.Count} kept by NBA clubs", "warn",
                     "The window's twelve: NBA clubs keep their players through the FIBA windows. Kept: "
                     + string.Join(", ", held.Select(x => $"{x.Player.Name} ({x.Club?.Abbreviation})")) + ". They're back for the summer tournaments.")
-                : new("Called up", side.Roster.Count.ToString(), Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "your assistant's twelve", side.Roster.Count >= 12 ? "good" : "warn", "Players in your national squad for its next games: a full squad is twelve"),
+                : new("Called up", side.Roster.Count.ToString(), u23 ? (Session.NationalJobState.U23Picks is { Count: > 0 } || Session.MyCallUp is { Youth: true, Twelve.Count: > 0 } ? "your U23 twelve" : "your assistant's U23 twelve") : Session.NationalJobState.Picks.Count > 0 ? "your twelve" : "your assistant's twelve", side.Roster.Count >= 12 ? "good" : "warn", "Players in your national squad for its next games: a full squad is twelve"),
             new("Avg CA", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.CurrentAbility).ToString("0"), "the twelve's average", "", "The average current ability (CA) of the players called up"),
             new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : "", $"Captains named, out of {Hardwood.Core.College.Captaincy.Count}. Your national captains aren't your club's"),
-            new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", "Your nation's next qualifier"),
+            u23 ? new("Next", "U23", Session.U23SummerYear is { } uy ? $"Nations Cup {uy}" : "Nations Cup", "info", "The U23 Nations Cup is played whole at the summer's end, with this side's tactic, rotation and captains")
+                : new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", "Your nation's next qualifier"),
         };
     }
 
@@ -204,7 +209,7 @@ public sealed partial class SquadViewModel : PageViewModel
 
     public override void Refresh()
     {
-        OnPropertyChanged(nameof(ForNation)); OnPropertyChanged(nameof(ForClub)); OnPropertyChanged(nameof(TeamPill));
+        OnPropertyChanged(nameof(ForNation)); OnPropertyChanged(nameof(ForClub)); OnPropertyChanged(nameof(TeamPill)); OnPropertyChanged(nameof(PillText));
         Header = SquadHeaderModel.Build(Shell, "Squad", ForNation);
         if (ForNation) { RefreshNation(); return; }
         var team = Session.HumanTeam;

@@ -36,13 +36,16 @@
       <StackPanel x:Name="TeamSwitch" Orientation="Horizontal" Spacing="0" IsVisible="{Binding Shell.HasNation}" Margin="0,0,18,0" VerticalAlignment="Center">
         <Button x:Name="ClubSide" Classes="filter" Classes.on="{Binding !Shell.NationActive}" Command="{Binding Shell.ShowClubCommand}" Content="{Binding Shell.ClubCode}"
                 Padding="10,3" CornerRadius="10,0,0,10" ToolTip.Tip="Your club's tactic"/>
-        <Button x:Name="NationSide" Classes="filter" Classes.on="{Binding Shell.NationActive}" Command="{Binding Shell.ShowNationCommand}" Padding="10,3" CornerRadius="0,10,10,0"
+        <Button x:Name="NationSide" Classes="filter" Classes.on="{Binding Shell.SeniorActive}" Command="{Binding Shell.ShowNationCommand}" Padding="10,3" CornerRadius="0,10,10,0"
                 ToolTip.Tip="Your national team's tactic">
           <StackPanel Orientation="Horizontal" Spacing="4">
             <c:FlagMark Nation="{Binding Shell.NationCode}" Width="16" Height="11" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding Shell.NationCode}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
+        <!-- Run 421: the U23 side (its own tactic), only in a U23 summer or while a U23 call-up is open. -->
+        <Button x:Name="U23Side" Classes="filter" Classes.on="{Binding Shell.U23Active}" Command="{Binding Shell.ShowU23Command}" IsVisible="{Binding Shell.HasU23}"
+                Content="U23" Padding="10,3" CornerRadius="10" Margin="6,0,0,0" ToolTip.Tip="Your U23 side's tactic (the U23 Nations Cup)"/>
       </StackPanel>
       <Border x:Name="NationPill" IsVisible="{Binding ShowNationPill}" Background="{DynamicResource HwAccentBrush}" CornerRadius="10" Padding="8,2" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip.Tip="Your national team: its own tactic and rotation. The switch in the top bar goes back to your club">
             <StackPanel Orientation="Horizontal" Spacing="4">

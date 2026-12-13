@@ -122,6 +122,8 @@ public sealed partial class RotationViewModel : PageViewModel
     private bool Working => Session.Employed || ForNation;
     /// <summary>N1: the nation's code beside the title, with the flag ("USA"); its tooltip says it's the national team.</summary>
     public string TeamPill => ForNation ? Shell.ActiveTeam.Abbreviation : "";
+    /// <summary>Run 421: the pill's text ("ESP", or "ESP U23" for the U23 side).</summary>
+    public string PillText => ForNation ? Shell.SidePill(Shell.ActiveTeam) : "";
     /// <summary>N1b (run 325): a FIBA game is 40 minutes, so the national team's minutes are shown out of 200. The chart keeps the
     /// engine's 48-minute scale (it scales the targets by the rules' length), so a change is stored back at 240.</summary>
     public double MinuteScale => ForNation ? FibaTotal / 240.0 : 1;
@@ -368,7 +370,9 @@ public sealed partial class RotationViewModel : PageViewModel
 
     /// <summary>H397 (run 336): the day an automatic rotation is read for: the side's next game, else today (as the Tactics court).</summary>
     public static DateOnly SuggestDate(Hardwood.Core.Season.GameSession s, Team side) =>
-        (ReferenceEquals(side, s.HumanTeam) ? s.NextClubGame?.Date : s.MyNationalNextGame?.Date) ?? s.Today;
+        (ReferenceEquals(side, s.HumanTeam) ? s.NextClubGame?.Date
+         : side.Id == Hardwood.Core.Season.GameSession.U23SideId ? s.U23CupStart   // run 421 review: the U23s play the cup, not the senior qualifier
+         : s.MyNationalNextGame?.Date) ?? s.Today;
 
     /// <summary>A sensible default rotation: best healthy player per position starts; minutes by quality.</summary>
     public static DepthChart Suggest(Team team, DateOnly? on = null)
