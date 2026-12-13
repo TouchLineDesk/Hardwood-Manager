@@ -213,7 +213,7 @@ public sealed partial class BoardViewModel
         MoneySet = !(closed && s.ChangingLeague);
         MoneyTiles = new List<RecruitTile>
         {
-            new("FAN BASE", $"{m.FanBase:0}", m.FanBase >= 70 ? good : m.FanBase < 35 ? warn : plain, "of 100 · moves each summer", SquadHeaderModel.Line, "Moves with winning, titles and ticket prices"),
+            new("FAN BASE", $"{m.FanBase:0}", m.FanBase >= 70 ? good : m.FanBase < 35 ? warn : plain, "of 100 · moves each summer", SquadHeaderModel.Line, "Moves with winning, titles and ticket prices, and settles toward the club's market and history"),
             new("TRANSFER BUDGET", M(m.TransferBudget), plain, "for fees", SquadHeaderModel.Line, "Transfer fees only; wages come from the wage budget"),
             new("ARENA", t.ArenaCapacity.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), plain, HasBusiness ? $"seats · tickets {Ticket.ToLowerInvariant()}" : "seats", SquadHeaderModel.Line, Hardwood.Core.World.RealClubs.ArenaOf(t) ?? "Your home floor"),
         };
