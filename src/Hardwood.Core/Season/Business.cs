@@ -65,7 +65,7 @@ public static class Business
 
     /// <summary>
     /// How a season under a plan moves the fan base at the summer (on top of results): cheap seats, a value menu, free parking
-    /// and fan days win fans; premium prices lose them. The fan base drifts 6% a year back to 50, so a plan held for years
+    /// and fan days win fans; premium prices lose them. The fan base drifts 6% a year back to its anchor (50, or a real club's market and history: <see cref="FanBases.DriftTarget"/>), so a plan held for years
     /// settles about 17 times this away from where it would be.
     /// </summary>
     public static double FanDelta(BusinessPlan p)

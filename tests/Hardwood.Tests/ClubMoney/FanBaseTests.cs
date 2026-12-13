@@ -72,7 +72,7 @@ public class FanBaseTests
         Assert.Equal(50, FanBases.DriftTarget(t));
         Assert.Equal(Math.Clamp(50 + (6000 / 5000.0 - 1) * 60 + 4.0, 15, 95), FanBases.FirstDay(t, 5000, 4.0), 9);
         // A real franchise's day one is its anchor with a fraction of the same luck, inside its band.
-        var lal = new Team { City = "Los Angeles", Name = "Lakers", Abbreviation = "LAL", Division = "D", ArenaCapacity = 18997 };
+        var lal = new Team { Id = 22, City = "Los Angeles", Name = "Lakers", Abbreviation = "LAL", Division = "D", ArenaCapacity = 18997 };
         Assert.Equal(17, FanBases.RealTitles(lal));
         Assert.Equal(FanBases.Anchor(lal)!.Value + FanBases.RealLuck * -10, FanBases.FirstDay(lal, 18000, -10), 9);
     }
@@ -94,5 +94,54 @@ public class FanBaseTests
         double at = lal.Money.FanBase;
         Budgets.Summer(new[] { lal }, 1, _ => 0.75, _ => true);
         Assert.True(lal.Money.FanBase > at);
+    }
+    [Fact]
+    public void A_renamed_franchise_keeps_its_anchor_and_a_made_up_namesake_takes_none()
+    {
+        var (league, _) = NewWorld(77);
+        var nyk = league.Teams.Single(t => t.Abbreviation == "NYK");
+        double anchor = FanBases.Anchor(nyk)!.Value;
+        nyk.City = "Gotham"; nyk.Name = "Knights"; nyk.Abbreviation = "GOT";   // a name pack (review)
+        Assert.Equal(anchor, FanBases.Anchor(nyk));
+        var fake = new Team { Id = 9001, City = "Los Angeles", Name = "Lakers", Abbreviation = "LAK", Division = "D" };
+        Assert.Null(FanBases.Anchor(fake));
+        var sea = league.Teams.Single(t => t.Abbreviation == "SEA");   // an expansion club, found by name
+        Assert.NotNull(FanBases.Anchor(sea));
+    }
+
+    [Fact]
+    public void A_real_club_s_money_reads_half_its_distance_from_50()
+    {
+        var lal = new Team { Id = 22, City = "Los Angeles", Name = "Lakers", Abbreviation = "LAL", Division = "D", ArenaCapacity = 18000 };
+        var madeUp = new Team { Id = 9002, City = "Anchorage", Name = "Lamplighters", Abbreviation = "ANC", Division = "D", ArenaCapacity = 18000 };
+        lal.Money.FanBase = 90; madeUp.Money.FanBase = 70;
+        Assert.Equal(70, FanBases.MoneyFans(lal), 9);
+        Assert.Equal(70, FanBases.MoneyFans(madeUp), 9);
+        Assert.Equal(Budgets.Revenue(madeUp, 200_000_000, 18000, 0.5), Budgets.Revenue(lal, 200_000_000, 18000, 0.5));
+        madeUp.Money.FanBase = 90;
+        Assert.True(Budgets.Revenue(madeUp, 200_000_000, 18000, 0.5) > Budgets.Revenue(lal, 200_000_000, 18000, 0.5));
+    }
+
+    [Fact]
+    public void Made_up_clubs_draw_the_same_numbers_as_before()
+    {
+        // Day one takes one luck draw per club, real or made up, so a league's made-up clubs get the old rule from the same stream.
+        var (_, world) = RealWorldData.NewWorld(9, 2026);
+        var madeUp = world.Clubs.Where(t => FanBases.Anchor(t) == null).Take(8).ToList();
+        var real = world.Clubs.Where(t => FanBases.Anchor(t) != null).Take(4).ToList();
+        Assert.Equal(8, madeUp.Count); Assert.Equal(4, real.Count);
+        var clubs = madeUp.Take(3).Concat(real.Take(2)).Concat(madeUp.Skip(3)).Concat(real.Skip(2)).ToList();   // mixed, real ones in between
+        foreach (var t in clubs) t.Money.Ready = false;
+        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(clubs, 9);
+        double typical = clubs.Average(t => (double)t.ArenaCapacity);
+        var copy = new Rng(1234);
+        var expected = new Dictionary<int, double>();
+        foreach (var t in clubs)
+        {
+            double luck = copy.NextGaussian(0, 10); copy.NextDouble();   // the fan base's draw, then the bank balance's
+            expected[t.Id] = Math.Clamp(50 + (t.ArenaCapacity / typical - 1) * 60 + luck, 15, 95);
+        }
+        Budgets.Initialize(clubs, 0.3, new Rng(1234));
+        foreach (var t in clubs.Where(t => FanBases.Anchor(t) == null)) Assert.Equal(expected[t.Id], t.Money.FanBase, 9);
     }
 }

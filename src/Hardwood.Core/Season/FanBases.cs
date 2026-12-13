@@ -52,20 +52,28 @@ public static class FanBases
     /// <summary>Where an anchor may sit.</summary>
     public const double MinAnchor = 25, MaxAnchor = 92;
 
-    private static readonly Lazy<Dictionary<string, (string Abbr, int Titles)>> Franchises = new(() =>
-    {
-        var titles = RealWorldData.Seasons.Where(s => s.ChampionFranchise != null).GroupBy(s => s.ChampionFranchise!).ToDictionary(g => g.Key, g => g.Count());
-        return RealWorldData.Teams.Concat(RealWorldData.Expansion)
-            .ToDictionary(t => Key(t.City, t.Name), t => (t.Abbr, titles.GetValueOrDefault(t.Abbr)));
-    });
+    private static readonly Lazy<Dictionary<string, int>> Titles = new(() =>
+        RealWorldData.Seasons.Where(s => s.ChampionFranchise != null).GroupBy(s => s.ChampionFranchise!).ToDictionary(g => g.Key, g => g.Count()));
+
+    private static readonly Lazy<Dictionary<string, string>> ExpansionByName = new(() =>
+        RealWorldData.Expansion.ToDictionary(t => Key(t.City, t.Name), t => t.Abbr));
 
     private static string Key(string city, string name) => $"{city}|{name}".ToLowerInvariant();
 
+    /// <summary>
+    /// The franchise a top-league club is, or null. The 30 real franchises hold team ids 1–30 in their slot order
+    /// (<see cref="RealWorldData.Apply"/>) whatever a name pack later calls them (review: keyed on the name, a renamed Knicks
+    /// lost its anchor and a made-up club named "Los Angeles Lakers" took it); Danny's two expansion clubs are found by name.
+    /// </summary>
+    private static string? FranchiseOf(Team t) =>
+        t.Id >= 1 && t.Id <= RealWorldData.Teams.Count ? RealWorldData.Teams[t.Id - 1].Abbr
+        : ExpansionByName.Value.TryGetValue(Key(t.City, t.Name), out var abbr) ? abbr : null;
+
     /// <summary>The real titles a top-league franchise won before the game began (null for any other club).</summary>
-    public static int? RealTitles(Team t) => Franchises.Value.TryGetValue(Key(t.City, t.Name), out var f) ? f.Titles : null;
+    public static int? RealTitles(Team t) => FranchiseOf(t) is { } a ? Titles.Value.GetValueOrDefault(a) : null;
 
     /// <summary>The franchise's market in millions (null for any other club).</summary>
-    public static double? MarketOf(Team t) => Franchises.Value.TryGetValue(Key(t.City, t.Name), out var f) && Markets.TryGetValue(f.Abbr, out var m) ? m : null;
+    public static double? MarketOf(Team t) => FranchiseOf(t) is { } a && Markets.TryGetValue(a, out var m) ? m : null;
 
     /// <summary>
     /// The support a real club settles toward: a top-league franchise from its market and real titles, a real club abroad from
@@ -73,8 +81,8 @@ public static class FanBases
     /// </summary>
     public static double? Anchor(Team t)
     {
-        if (Franchises.Value.TryGetValue(Key(t.City, t.Name), out var f) && Markets.TryGetValue(f.Abbr, out var market))
-            return Math.Clamp(Base + MarketWeight * Math.Log(market / TypicalMarket) + TitleWeight * Math.Log(1 + f.Titles), MinAnchor, MaxAnchor);
+        if (MarketOf(t) is { } market)
+            return Math.Clamp(Base + MarketWeight * Math.Log(market / TypicalMarket) + TitleWeight * Math.Log(1 + RealTitles(t)!.Value), MinAnchor, MaxAnchor);
         if (RealClubs.Of(t) is { } seed)
             return Math.Clamp(50 + StandingWeight * seed.Standing, MinAnchor, MaxAnchor);
         return null;
@@ -85,6 +93,8 @@ public static class FanBases
     /// from it). The old fan bases were luck that faded toward 50 each summer; an anchored one lasts, and at full weight the big
     /// markets' extra revenue and facilities cut the different champions in 25 seasons from 12–13 to 9–10 (audit seeds 77 and
     /// 2026); at half weight 12–11, with the wins' spread 12.4. The page still shows the whole fan base; a made-up club's money reads it whole, as before.
+    /// The match-day plan's ticket demand (<see cref="Business.Plan"/>, your club only) reads the whole fan base on purpose: a big
+    /// following is what lets a club charge more (review answer).
     /// </summary>
     public const double MoneyShare = 0.5;
 
