@@ -81,7 +81,7 @@ public class Run384PolishTests
         var played = s.Schedule.Where(x => x.Date == s.Today && x.Home != home && x.Away != home).Take(4)
             .Select(x => new GameSimulator().Simulate(x.Home, x.Away, s.League.Rules, (ulong)x.Home.Id * 31 + 7, false, s.Today)).ToList();
         Assert.NotEmpty(played);
-        Assert.All(played, p => Assert.Equal(4, p.Home.PointsByPeriod.Length));
+        Assert.All(played, p => Assert.InRange(p.Home.PointsByPeriod.Length, 4, 9));   // run 425: an overtime game still has a half
         var mine = new GameSimulator().Simulate(home, away, s.League.Rules, 99, false, s.Today);
         var ht = s.StudioHalftime(mine, 0.5, null, played);
         _out.WriteLine($"{ht.TickLabel}: {string.Join(" | ", ht.Tick)}");

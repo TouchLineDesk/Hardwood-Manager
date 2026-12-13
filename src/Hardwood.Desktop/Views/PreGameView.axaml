@@ -170,14 +170,14 @@
                       <Grid ColumnDefinitions="30,*,48,96,48,*">
                         <TextBlock Text="{Binding Slot}" Foreground="#E2C172" FontWeight="ExtraBold" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                          <c:PlayerLink Player="{Binding Us}" FontWeight="ExtraBold"/>
+                          <c:PlayerLink Player="{Binding Us}" FontWeight="ExtraBold" Wrap="True"/>
                           <TextBlock Text="{Binding UsSub}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{Binding UsCa}" Foreground="{Binding UsCaFg}" FontWeight="Black" FontSize="15" TextAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Ability, out of 200"/>
                         <Border Grid.Column="3" Background="{Binding GradeBg}" CornerRadius="4" Padding="0,5" VerticalAlignment="Center" ToolTip.Tip="{Binding GradeTip}"><TextBlock Text="{Binding Grade}" Foreground="{Binding GradeFg}" FontSize="11" FontWeight="ExtraBold" TextAlignment="Center"/></Border>
                         <TextBlock Grid.Column="4" Text="{Binding ThemCa}" Foreground="{Binding ThemCaFg}" FontWeight="Black" FontSize="15" TextAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Ability, out of 200"/>
                         <StackPanel Grid.Column="5" VerticalAlignment="Center">
-                          <c:PlayerLink Player="{Binding Them}" FontWeight="ExtraBold" HorizontalAlignment="Right"/>
+                          <c:PlayerLink Player="{Binding Them}" FontWeight="ExtraBold" HorizontalAlignment="Right" Wrap="True"/>
                           <TextBlock Text="{Binding ThemSub}" Foreground="#9AA3B2" FontSize="11" TextAlignment="Right" TextWrapping="Wrap"/>
                         </StackPanel>
                       </Grid>

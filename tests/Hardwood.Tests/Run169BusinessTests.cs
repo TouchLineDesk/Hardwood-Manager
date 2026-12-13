@@ -13,9 +13,10 @@ public class Run169BusinessTests
 {
     private const long Lr = Budgets.NablRevenue;
 
+    // Run 425 (H476): ids 1-30 are the top league's franchise slots, which take a fan-base anchor; these are made-up clubs.
     private static Team Club(double fans = 50, int id = 1)
     {
-        var t = new Team { Id = id, City = "City", Name = "Club", Abbreviation = $"CL{id}", Division = "D", ArenaCapacity = 18000 };
+        var t = new Team { Id = 9000 + id, City = "City", Name = "Club", Abbreviation = $"CL{id}", Division = "D", ArenaCapacity = 18000 };
         t.Money.Revenue = Lr; t.Money.FanBase = fans; t.Money.Ready = true;
         return t;
     }
