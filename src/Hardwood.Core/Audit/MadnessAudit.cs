@@ -36,6 +36,17 @@ public sealed class MadnessTally
     public List<double> FiveStarsAtTopTwenty { get; } = new();
     public List<double> BlueChipsTopTen { get; } = new();
     public List<double> ProgramsAt99 { get; } = new();
+    /// <summary>K64/H417 (run 418): the elite tier season by season: programs at prestige 85+, how many of the first season's
+    /// ten most prestigious programs are still in the top ten, and how many programs that began below 75 are now in the top 20.</summary>
+    public List<double> ProgramsAt85 { get; } = new();
+    public List<double> FirstTopTenKept { get; } = new();
+    public List<double> TopTwentyFromBelow75 { get; } = new();
+    /// <summary>The champions' programs, one a tournament (how many different programs win titles).</summary>
+    public List<int> Champions { get; } = new();
+    /// <summary>The last season read: prestige of the 1st, 5th, 10th, 20th, 30th and 40th programs.</summary>
+    public double[] LastLadder { get; private set; } = Array.Empty<double>();
+    private Dictionary<int, double>? _firstPrestige;
+    private HashSet<int>? _firstTopTen;
     /// <summary>Points a side: quick results (everyone else's season) and the full engine (March Madness).</summary>
     public List<double> QuickPoints { get; } = new();
     public List<double> EnginePoints { get; } = new();
@@ -84,6 +95,14 @@ public sealed class MadnessTally
         BubbleStrength.Add(cw.Programs.Select(t => QuickSim.Strength(t)).OrderByDescending(x => x).Skip(59).Take(9).Average());
         BestRecord.Add(cw.Programs.Select(t => cw.Record(t.Id)).Where(x => x.wins + x.losses > 0).Max(x => x.wins / (double)(x.wins + x.losses)));
         ProgramsAt99.Add(cw.Programs.Count(t => cw.Prestige[t.Id] >= 98.5));
+        _firstPrestige ??= cw.Programs.ToDictionary(t => t.Id, t => cw.Prestige[t.Id]);
+        _firstTopTen ??= cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(10).Select(t => t.Id).ToHashSet();
+        ProgramsAt85.Add(cw.Programs.Count(t => cw.Prestige[t.Id] >= 85));
+        FirstTopTenKept.Add(cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(10).Count(t => _firstTopTen.Contains(t.Id)));
+        TopTwentyFromBelow75.Add(cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(20).Count(t => _firstPrestige.GetValueOrDefault(t.Id, 99) < 75));
+        Champions.Add(champ);
+        var ladder = cw.Programs.Select(t => cw.Prestige[t.Id]).OrderByDescending(x => x).ToList();
+        LastLadder = new[] { 1, 5, 10, 20, 30, 40 }.Select(i => ladder[Math.Min(i, ladder.Count) - 1]).ToArray();
         if (cw.Recruiting)
         {
             var top20 = cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(20).Select(t => t.Id).ToHashSet();
@@ -122,6 +141,12 @@ public sealed class MadnessTally
             m.Add(new(g, "Blue-chips (path 115+) on a top-10 prestige roster", "0.0", BlueChipsTopTen, null, null, "run 171: H173's stacking"));
         m.Add(new(g, "Best record (win share)", "0.000", BestRecord, null, null, "NCAA: usually 30-3 to 34-1 (.91-.97)"));
         m.Add(new(g, "Programs at prestige 99", "0.0", ProgramsAt99, null, null, "review #7: eight after 8 seasons"));
+        if (ProgramsAt85.Count > 0)
+        {
+            m.Add(new(g, "Programs at prestige 85+", "0.0", ProgramsAt85, null, null, "run 416: 7-10 at the start, 24-26 after ten seasons"));
+            m.Add(new(g, "First season's top-10 prestige programs still top 10", "0.0", FirstTopTenKept, null, null, "blue bloods stay blue bloods"));
+            m.Add(new(g, "Programs that began below 75 now in the top 20", "0.0", TopTwentyFromBelow75, null, null, "a program that builds well can climb"));
+        }
         m.Add(new(g, "Points per team per game (quick results)", "0.0", QuickPoints, 66, 78, "NCAA D-I ~70-74"));
         m.Add(new(g, "Points per team per game (full engine, March Madness)", "0.0", EnginePoints, 66, 78, "NCAA tournament ~68-74"));
     }
@@ -167,6 +192,17 @@ public static class MadnessAudit
             if (t.Matchups.TryGetValue((hi, lo), out var m)) sb.AppendLine($"| {hi} v {lo} | {m.Games} | {m.HiWins / (double)m.Games:P0} |");
         sb.AppendLine();
         sb.AppendLine("Titles by seed: " + string.Join(", ", Enumerable.Range(1, 16).Where(i => t.TitlesBySeed[i] > 0).Select(i => $"{i}: {t.TitlesBySeed[i]}")));
+        if (t.ProgramsAt85.Count > 0)
+        {
+            // K64/H417 (run 418): the elite tier over time, at seasons 1, 5, 10, 15, 25, 50 and the last.
+            var at = new[] { 1, 5, 10, 15, 25, 50, t.ProgramsAt85.Count }.Where(i => i <= t.ProgramsAt85.Count).Distinct();
+            sb.AppendLine();
+            sb.AppendLine("Elite tier by season (85+ / first top 10 kept / top 20 that began below 75): " + string.Join(", ",
+                at.Select(i => $"{i}: {t.ProgramsAt85[i - 1]:0}/{t.FirstTopTenKept[i - 1]:0}/{t.TopTwentyFromBelow75[i - 1]:0}")));
+            sb.AppendLine("Prestige of the 1st/5th/10th/20th/30th/40th program in the last season: " + string.Join(" / ", t.LastLadder.Select(x => x.ToString("0.0"))));
+            for (int w = 0; w + 25 <= t.Champions.Count; w += 25)
+                sb.AppendLine($"Different champions in seasons {w + 1}-{w + 25}: {t.Champions.Skip(w).Take(25).Distinct().Count()}");
+        }
         sb.AppendLine();
         var rows = new List<AuditMetric>();
         t.AddMetrics(rows, t.Tournaments);
