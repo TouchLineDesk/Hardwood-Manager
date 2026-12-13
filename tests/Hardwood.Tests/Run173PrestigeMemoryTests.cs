@@ -73,8 +73,9 @@ public class Run173PrestigeMemoryTests
                         var (w, l) = c.Record(t.Id);
                         var (cw, cl) = c.ConferenceRecord(t.Id); // K27 (run 180): the conference record too
                         int runs = c.Season.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.WinnerId == t.Id);
-                        // K64/H417 (run 418): a program in the field is marked against its seed.
-                        return c.Season.Seeds.TryGetValue(t.Id, out var sd)
+                        // K64/H417 (run 418): a program in the field (not a First Four loser) is marked against its seed.
+                        bool ffLoser = c.MadnessReached(t.Id) == 0;
+                        return c.Season.Seeds.TryGetValue(t.Id, out var sd) && !ffLoser
                             ? CollegeWorld.SeasonMark(w, l, cw, cl, runs, c.Season.ChampionId == t.Id, sd)
                             : CollegeWorld.SeasonMark(w, l, cw, cl, runs, c.Season.ChampionId == t.Id);
                     });

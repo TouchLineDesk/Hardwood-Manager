@@ -166,7 +166,8 @@ public sealed partial class CollegeWorld
     /// <summary>K27 (run 180): what each remembered season counts for, newest first (they add to 1). Was a flat fifth each.</summary>
     public static readonly double[] FormWeights = { 0.40, 0.25, 0.15, 0.12, 0.08 };
     /// <summary>
-    /// A season's mark: the record against .500 (±5), +1.5 a March Madness win and +4 for the title. K27 (run 180): with a
+    /// A season's mark: the record against .500 (±5), +1.5 a March Madness win and +4 for the title (K64/H417, run 418: a
+    /// program in the field is marked by the overload with its seed instead). K27 (run 180): with a
     /// conference schedule of 8+ games the record part is 40% the overall record and 60% the conference record, so a power
     /// program that goes 6-13 in its league after a soft November isn't marked as a .500 team (Virginia Tech went 16-14
     /// with 6-13 in the ACC, marked +0.3, and its prestige read 69 → 69 → 69).
@@ -207,19 +208,27 @@ public sealed partial class CollegeWorld
         var (w, l) = Record(id);
         var (cw, cl) = ConferenceRecord(id);
         int runs = Season.Games.Count(g => g.Event == Madness && g.Round >= 1 && g.WinnerId == id);
-        // K64/H417 (run 418): a program in the field is marked against its seed's usual run, not by every win.
-        if (Season.Seeds.TryGetValue(id, out var seed))
-            return SeasonMark(w, l, cw, cl, runs, Season.ChampionId == id, seed);
+        // K64/H417 (run 418): a program in the field is marked against its seed's usual run, not by every win. A First Four
+        // loser never reached the field of 64 (marked as before). While a team is still alive, only the wins it has already
+        // had are expected of it, so the March page's projection never drops on Selection Sunday or after a win (review).
+        if (Season.Seeds.TryGetValue(id, out var seed) && !LostFirstFour(id))
+        {
+            bool alive = Season.ChampionId == null && !Season.Games.Any(g => g.Event == Madness && g.Round >= 1 && g.Played
+                && (g.HomeId == id || g.AwayId == id) && g.WinnerId != id);
+            return SeasonMark(w, l, cw, cl, runs, Season.ChampionId == id, seed, alive ? Math.Min(ExpectedMadnessWins(seed), runs) : null);
+        }
         return SeasonMark(w, l, cw, cl, runs, Season.ChampionId == id);
     }
+    private bool LostFirstFour(int id) => Season.Games.Any(g => g.Event == Madness && g.Round < 1 && g.Played
+        && (g.HomeId == id || g.AwayId == id) && g.WinnerId != id);
     /// <summary>
     /// K64/H417 (run 418): the mark of a season that made the March Madness field: the record as before, <see cref="FieldMark"/>
     /// for the bid, ±1.5 a win against the wins a team on that seed line usually gets (<see cref="ExpectedMadnessWins"/>) and +4
     /// for the title. A 1-seed's Sweet 16 is what was expected (about +0.5 with the bid); an 11-seed's Final Four is about +6.
     /// The old mark gave every tournament win +1.5, so the same 1-seeds banked 4-6 points a March and the elite tier swelled.
     /// </summary>
-    public static double SeasonMark(int wins, int losses, int confWins, int confLosses, int madnessWins, bool champion, int seed)
-        => SeasonMark(wins, losses, confWins, confLosses, 0, false) + FieldMark + 1.5 * (madnessWins - ExpectedMadnessWins(seed)) + (champion ? 4 : 0);
+    public static double SeasonMark(int wins, int losses, int confWins, int confLosses, int madnessWins, bool champion, int seed, double? expected = null)
+        => SeasonMark(wins, losses, confWins, confLosses, 0, false) + FieldMark + 1.5 * (madnessWins - (expected ?? ExpectedMadnessWins(seed))) + (champion ? 4 : 0);
     /// <summary>K64/H417 (run 418): the tournament wins a team on each seed line averages (NCAA 1985-2024, rounded; First
     /// Four wins aren't counted).</summary>
     public static double ExpectedMadnessWins(int seed) => seed switch

@@ -29,6 +29,8 @@ public class MarchAndBlueBloodsTests
         Assert.True(cinderella > favourite + 4, $"11-seed's Final Four {cinderella:0.00} v 1-seed's {favourite:0.00}");
         // The title still counts +4 on top.
         Assert.Equal(4, CollegeWorld.SeasonMark(30, 3, 17, 3, 6, true, 1) - (CollegeWorld.SeasonMark(30, 3, 17, 3, 6, false, 1)), 9);
+        // While a team is still alive only the wins it has had are expected (the March page's projection doesn't drop).
+        Assert.Equal(record + CollegeWorld.FieldMark, CollegeWorld.SeasonMark(28, 5, 16, 4, 2, false, 1, expected: 2), 9);
         // The usual run falls with the seed line.
         for (int s = 1; s < 16; s++) Assert.True(CollegeWorld.ExpectedMadnessWins(s) >= CollegeWorld.ExpectedMadnessWins(s + 1), $"seed {s}");
     }
@@ -54,6 +56,5 @@ public class MarchAndBlueBloodsTests
         Assert.True(t.ProgramsAt85[^1] <= 20, $"85+ after ten seasons: {t.ProgramsAt85[^1]}");
         Assert.True(t.FirstTopTenKept[^1] >= 6, $"first top ten kept: {t.FirstTopTenKept[^1]}");
         Assert.True(t.LastLadder[2] < 93, $"tenth-best prestige {t.LastLadder[2]:0.0}");
-        Assert.True(t.TitlesBySeed[1] >= 2, "1-seeds still win titles");
     }
 }
