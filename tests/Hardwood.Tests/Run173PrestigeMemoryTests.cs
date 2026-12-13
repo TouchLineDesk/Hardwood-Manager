@@ -60,7 +60,7 @@ public class Run173PrestigeMemoryTests
             var s = Career("Providence", 77, path);
             var c = s.World.College!;
             Assert.Empty(c.Form);
-            Dictionary<int, double>? before = null; Dictionary<int, double>? marks = null;
+            Dictionary<int, double>? before = null; Dictionary<int, double>? marks = null; Dictionary<int, double>? baselines = null;
             int guard = 0;
             // Stop the day before the summer (the boosters' message is posted at it) and read each program's season.
             while (guard++ < 420)
@@ -68,6 +68,8 @@ public class Run173PrestigeMemoryTests
                 if (c.Season.ChampionId != null && before == null)
                 {
                     before = c.Prestige.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    // K64 part 2 (run 419): the summer moves the traditions after prestige, so read the baselines before it.
+                    baselines = c.Programs.ToDictionary(t => t.Id, t => c.Baseline(t, CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[t.Id])));
                     marks = c.Programs.ToDictionary(t => t.Id, t =>
                     {
                         var (w, l) = c.Record(t.Id);
@@ -94,7 +96,7 @@ public class Run173PrestigeMemoryTests
                 var conf = CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[t.Id]);
                 double change = m * CollegeWorld.FormWeights[0], was = before![t.Id];
                 if (change > 0) change *= Math.Pow(Math.Clamp((100 - was) / 30.0, 0, 1), CollegeWorld.TopDamping);
-                double baseline = c.Baseline(t, conf);
+                double baseline = baselines![t.Id];
                 double drift = was > baseline ? CollegeWorld.DriftAboveBaseline : CollegeWorld.DriftBelowBaseline; // K64/H417 (run 418)
                 double expect = Math.Clamp(was + change + (baseline - was) * drift, 10, 99);
                 Assert.Equal(expect, c.Prestige[t.Id], 6);
@@ -108,6 +110,7 @@ public class Run173PrestigeMemoryTests
             s.SaveNow();
             var back = GameSession.Load(path).World.College!;
             foreach (var t in c.Programs) Assert.Equal(c.Form[t.Id], back.Form[t.Id]);
+            foreach (var t in c.Programs) Assert.Equal(c.Tradition[t.Id], back.Tradition[t.Id]); // run 419: the ladder survives a reload
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

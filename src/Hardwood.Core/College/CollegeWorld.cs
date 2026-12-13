@@ -276,6 +276,27 @@ public sealed partial class CollegeWorld
         return $"Program prestige: {before:0.0} \u2192 {after:0.0} {letters} this summer. Five-season form {Signed(form)}; this season's mark is {Signed(mark)}{league}, "
             + "and it counts most (40%), with the four seasons before it at 25, 15, 12 and 8%.";
     }
+    /// <summary>K64 part 2 (run 419): the share of the gap to this summer's prestige that tradition (the baseline) closes each summer.</summary>
+    /// <remarks>0.04 and 0.08 measured (`hardwood madness` seed 31, 100 seasons): 85+ programs 18 and 16 at season 100 (17
+    /// before), the first top ten 9 of 10 kept in both; 0.08 let one program that began below 75 into the top 20.</remarks>
+    public const double TraditionPull = 0.08;
+    /// <summary>
+    /// K64 part 2 (run 419): tradition remembers. Each summer every program's tradition (where its prestige drifts back to)
+    /// leans <see cref="TraditionPull"/> of the way toward its prestige, and then the programs take the same ladder of
+    /// traditions in that order: the rungs never change, only who holds them. A program that keeps winning for a decade
+    /// climbs the ladder and raises its own floor (before, it could never pass its tradition plus its form over the drift),
+    /// a blue blood's slump costs it a rung only slowly, and the elite tier can't swell (the ladder is the same every summer).
+    /// No random numbers. A world without traditions (fictional, older saves) is left alone.
+    /// </summary>
+    public void MoveTraditions()
+    {
+        var ids = Programs.Select(t => t.Id).Where(id => Tradition.GetValueOrDefault(id) > 0).ToList();
+        if (ids.Count < 2) return;
+        var rungs = ids.Select(id => Tradition[id]).OrderByDescending(x => x).ToList();
+        var order = ids.OrderByDescending(id => Tradition[id] + (Prestige[id] - Tradition[id]) * TraditionPull)
+            .ThenByDescending(id => Tradition[id]).ThenBy(id => id).ToList();
+        for (int i = 0; i < order.Count; i++) Tradition[order[i]] = rungs[i];
+    }
     /// <summary>Where prestige drifts back to each summer.</summary>
     public double Baseline(Team t, ConferenceInfo conf) => Tradition.TryGetValue(t.Id, out var b) ? b : conf.Power ? 68 : 42;
     /// <summary>A real world's programs (R3).</summary>
@@ -648,6 +669,7 @@ public sealed partial class CollegeWorld
             if (marks.Count > PrestigeMemory) marks.RemoveRange(0, marks.Count - PrestigeMemory);
             Prestige[t.Id] = move.After;
         }
+        MoveTraditions();
         // CS7 (run 170): the coached program's boosters give, and a project paid for during the season opens. No RNG.
         foreach (var t in Programs) if (t.Id != ManagedProgramId) ProgramBuilding.OpenPending(t); // a program you left
         if (ManagedProgramId is { } me && Program(me) is { } mine) ProgramBuilding.Summer(mine, this);

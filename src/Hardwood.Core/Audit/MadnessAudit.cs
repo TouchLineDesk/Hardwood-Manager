@@ -41,6 +41,16 @@ public sealed class MadnessTally
     public List<double> ProgramsAt85 { get; } = new();
     public List<double> FirstTopTenKept { get; } = new();
     public List<double> TopTwentyFromBelow75 { get; } = new();
+    /// <summary>K64 part 2 (run 419): the strength of each seed line (index 1-16) summed over tournaments, the 12-seeds that
+    /// came in on an automatic bid, and the strongest program left out of the field.</summary>
+    public double[] LineStrength { get; } = new double[17];
+    public int[] LineCount { get; } = new int[17];
+    public List<double> TwelveAutoShare { get; } = new();
+    public List<double> BestLeftOut { get; } = new();
+    /// <summary>Each seed line's strength rank among all programs (1 = the strongest), summed like <see cref="LineStrength"/>.</summary>
+    public double[] LineRank { get; } = new double[17];
+    /// <summary>One-bid conferences: 1 when the conference's strongest program won its tournament, else 0.</summary>
+    public List<double> OneBidBestWon { get; } = new();
     /// <summary>The champions' programs, one a tournament (how many different programs win titles).</summary>
     public List<int> Champions { get; } = new();
     /// <summary>The last season read: prestige of the 1st, 5th, 10th, 20th, 30th and 40th programs.</summary>
@@ -91,6 +101,19 @@ public sealed class MadnessTally
         SixteenSeedStrength.Add(s.Seeds.Where(kv => kv.Value == 16).Average(kv => Str(kv.Key)));
         FiveSeedStrength.Add(s.Seeds.Where(kv => kv.Value == 5).Average(kv => Str(kv.Key)));
         TwelveSeedStrength.Add(s.Seeds.Where(kv => kv.Value == 12).Average(kv => Str(kv.Key)));
+        foreach (var (id, line) in s.Seeds) { LineStrength[line] += Str(id); LineCount[line]++; }
+        var autos = s.ConferenceChampions.Values.ToHashSet();
+        TwelveAutoShare.Add(s.Seeds.Where(kv => kv.Value == 12).Average(kv => autos.Contains(kv.Key) ? 1.0 : 0.0));
+        var rankOf = cw.Programs.OrderByDescending(t => QuickSim.Strength(t)).Select((t, i) => (t.Id, i)).ToDictionary(x => x.Id, x => x.i + 1);
+        foreach (var (id, line) in s.Seeds) LineRank[line] += rankOf[id];
+        // One-bid conferences: did the conference's strongest program win the tournament (and the bid)?
+        foreach (var (conf, ch) in s.ConferenceChampions)
+        {
+            var members = cw.Programs.Where(t => cw.ConferenceOf[t.Id] == conf).ToList();
+            if (members.Count(t => s.Seeds.ContainsKey(t.Id)) != 1) continue;
+            OneBidBestWon.Add(members.MaxBy(t => QuickSim.Strength(t))!.Id == ch ? 1 : 0);
+        }
+        BestLeftOut.Add(cw.Programs.Where(t => !s.Seeds.ContainsKey(t.Id)).Max(t => QuickSim.Strength(t)));
         TopTenPrestigeStrength.Add(cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(10).Average(t => QuickSim.Strength(t)));
         BubbleStrength.Add(cw.Programs.Select(t => QuickSim.Strength(t)).OrderByDescending(x => x).Skip(59).Take(9).Average());
         BestRecord.Add(cw.Programs.Select(t => cw.Record(t.Id)).Where(x => x.wins + x.losses > 0).Max(x => x.wins / (double)(x.wins + x.losses)));
@@ -133,6 +156,12 @@ public sealed class MadnessTally
         m.Add(new(g, "Strength: 16-seeds", "0.0", SixteenSeedStrength, null, null, ""));
         m.Add(new(g, "Strength: 5-seeds", "0.0", FiveSeedStrength, null, null, ""));
         m.Add(new(g, "Strength: 12-seeds", "0.0", TwelveSeedStrength, null, null, ""));
+        if (TwelveAutoShare.Count > 0)
+        {
+            m.Add(new(g, "12-seeds that won their conference's automatic bid", "0.00", TwelveAutoShare, null, null, "NCAA: most 12-seeds are one-bid champions"));
+            m.Add(new(g, "One-bid conferences won by their strongest program", "0.00", OneBidBestWon, null, null, ""));
+            m.Add(new(g, "Strength: best program left out of the field", "0.0", BestLeftOut, null, null, ""));
+        }
         m.Add(new(g, "Strength: ten most prestigious programs", "0.0", TopTenPrestigeStrength, null, null, "review #7: 80-84 from year 5"));
         m.Add(new(g, "Strength: 60th-68th best programs", "0.0", BubbleStrength, null, null, ""));
         if (FiveStarsAtTopTwenty.Count > 0)
@@ -157,6 +186,13 @@ public static class MadnessAudit
 {
     public static (MadnessTally Tally, TimeSpan Elapsed) Run(ulong seed, int tournaments, Action<string>? progress = null)
     {
+        var (tally, elapsed, _) = RunWorld(seed, tournaments, progress);
+        return (tally, elapsed);
+    }
+
+    /// <summary><see cref="Run"/>, with the college world as it stands after the last summer.</summary>
+    public static (MadnessTally Tally, TimeSpan Elapsed, CollegeWorld World) RunWorld(ulong seed, int tournaments, Action<string>? progress = null)
+    {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var rng = new Rng(seed);
         var start = new DateOnly(2026, 10, 1);
@@ -178,7 +214,7 @@ public static class MadnessAudit
             cw.News.Clear();
             cw.StartSeason(year + 1, rng);
         }
-        return (tally, sw.Elapsed);
+        return (tally, sw.Elapsed, cw);
     }
 
     public static string Report(MadnessTally t, ulong seed, TimeSpan elapsed)
@@ -191,6 +227,14 @@ public static class MadnessAudit
         foreach (var (hi, lo) in new[] { (1, 16), (2, 15), (3, 14), (4, 13), (5, 12), (6, 11), (7, 10), (8, 9), (1, 8), (1, 9), (1, 4), (1, 2) })
             if (t.Matchups.TryGetValue((hi, lo), out var m)) sb.AppendLine($"| {hi} v {lo} | {m.Games} | {m.HiWins / (double)m.Games:P0} |");
         sb.AppendLine();
+        if (t.LineCount[1] > 0)
+        {
+            // K64 part 2 (run 419): the 5 v 12 rate follows the two lines' strength; real 12-seeds rank about 50th-70th.
+            sb.AppendLine("Strength by seed line: " + string.Join(" ", Enumerable.Range(1, 16).Where(i => t.LineCount[i] > 0)
+                .Select(i => $"{i}:{t.LineStrength[i] / t.LineCount[i]:0.0}")));
+            sb.AppendLine("Strength rank by seed line (1 = strongest program): " + string.Join(" ", Enumerable.Range(1, 16).Where(i => t.LineCount[i] > 0)
+                .Select(i => $"{i}:{t.LineRank[i] / t.LineCount[i]:0}")));
+        }
         sb.AppendLine("Titles by seed: " + string.Join(", ", Enumerable.Range(1, 16).Where(i => t.TitlesBySeed[i] > 0).Select(i => $"{i}: {t.TitlesBySeed[i]}")));
         if (t.ProgramsAt85.Count > 0)
         {
