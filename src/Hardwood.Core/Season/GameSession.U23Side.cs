@@ -41,6 +41,9 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>Run 421 review: the U23 Nations Cup's first day while the U23 side is shown (its rotation is read for that day).</summary>
+    public DateOnly? U23CupStart => U23SummerYear is { } y && U23Cup.EventIn(y) is { } ev ? (ev.Start < Today ? Today : ev.Start) : null;
+
     /// <summary>Run 421: whether the U23 button shows (Danny: "shown only in a U23 summer or while a U23 call-up is open").</summary>
     public bool U23SwitchOpen => U23SummerYear != null;
 
@@ -72,7 +75,8 @@ public sealed partial class GameSession
                 CommitU23Side(); _u23Side = null; _u23Team = null; _u23Key = ""; return null;
             }
             var ids = U23TwelveIds(y);
-            string key = $"{code}|{y}|{Today.DayNumber}|{(ids == null ? "" : string.Join(",", ids))}";
+            // Review (run 421): kept while the twelve doesn't change (a world-wide pass otherwise), as the senior side is.
+            string key = $"{code}|{y}|{(ids == null ? "" : string.Join(",", ids))}";
             if (_u23Side != null && _u23Key == key) return _u23Side;
             CommitU23Side();
             var entries = WorldCup.Entries(this, ev.Start).Where(e => U23Cup.Eligible(e.P, y)).ToList();

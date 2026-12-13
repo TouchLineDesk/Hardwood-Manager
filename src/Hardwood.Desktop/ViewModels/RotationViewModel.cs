@@ -370,7 +370,9 @@ public sealed partial class RotationViewModel : PageViewModel
 
     /// <summary>H397 (run 336): the day an automatic rotation is read for: the side's next game, else today (as the Tactics court).</summary>
     public static DateOnly SuggestDate(Hardwood.Core.Season.GameSession s, Team side) =>
-        (ReferenceEquals(side, s.HumanTeam) ? s.NextClubGame?.Date : s.MyNationalNextGame?.Date) ?? s.Today;
+        (ReferenceEquals(side, s.HumanTeam) ? s.NextClubGame?.Date
+         : side.Id == Hardwood.Core.Season.GameSession.U23SideId ? s.U23CupStart   // run 421 review: the U23s play the cup, not the senior qualifier
+         : s.MyNationalNextGame?.Date) ?? s.Today;
 
     /// <summary>A sensible default rotation: best healthy player per position starts; minutes by quality.</summary>
     public static DepthChart Suggest(Team team, DateOnly? on = null)

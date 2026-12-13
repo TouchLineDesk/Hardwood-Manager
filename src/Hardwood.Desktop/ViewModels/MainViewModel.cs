@@ -580,7 +580,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public static readonly IReadOnlySet<string> FollowSwitch = new HashSet<string> { "Squad", "Tactics", "Rotation" };
 
     /// <summary>N1: the team the switch shows: your national team when the nation is on, otherwise your club.</summary>
-    public Team ActiveTeam => U23Active && NationActive && Session?.U23Side is { } u23 ? u23
+    public Team ActiveTeam => U23Active && NationActive ? Session?.U23Side ?? Session!.HumanTeam   // review: never the senior plan under "U23"
         : NationActive && Session?.NationalSide is { } side ? side : Session!.HumanTeam;
 
     // Run 421 (`danny-pick-every-squad-dec12` part 2): the third side, your U23 team, with its own tactic, rotation and captains.
