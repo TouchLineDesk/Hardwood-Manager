@@ -18,6 +18,7 @@ public sealed partial class GameSession
         {
             PlayOlympicsOverSummer(y, summer, newYear);
             PlayContinentalsOverSummer(y, summer, newYear);
+            PlayYouthOverSummer(y, summer, newYear);
             PlayU23OverSummer(y, summer, newYear);
             if (WorldCup.EventIn(y) is not { } ev) continue;
             // Review (run 209): a jump that lands mid-tournament (a league that opens before Sep 15) still plays it, whole.
@@ -32,7 +33,7 @@ public sealed partial class GameSession
         NationalJobState.Games.RemoveAll(g => IsTournamentKey(g.Key)); // N3a: they're in the records now
         if (NationalJobState.EventTwelves is { } named) // run 420: a twelve named for an event now played is in its record
         {
-            foreach (var k in named.Keys.Where(k => !int.TryParse(k.AsSpan(3), out var ky) || ky <= summer.Year).ToList())
+            foreach (var k in named.Keys.Where(k => !int.TryParse(k.AsSpan(Math.Max(0, k.Length - 4)), out var ky) || ky <= summer.Year).ToList())
                 named.Remove(k);
             if (named.Count == 0) NationalJobState.EventTwelves = null;
         }
@@ -116,6 +117,70 @@ public sealed partial class GameSession
                        + (rec.Mvp is { } m ? $"\n\nMVP: {m.Name} ({m.Code}), {m.Ppg:0.0} points a game." : "")
                        + (Ours(rec) is { Length: > 0 } ours ? $"\n\nOurs at the U23 Nations Cup: {ours}." : "");
         Post($"U23 Nations Cup {y}: {rec.NameOf(rec.Gold)} win gold", story, "World", ev.End);
+    }
+
+    /// <summary>
+    /// Run 430 (the youth pipeline): the summer's youth events (the U19 World Cup, the U18 continental championships), played once
+    /// at the summer's jump, each on its own stream. Your nation plays with the youth twelve you named. Nothing is carried to players
+    /// or clubs (no injuries, no morale, no ranking), so every other result of the career stands as it was.
+    /// </summary>
+    private void PlayYouthOverSummer(int y, DateOnly summer, DateOnly newYear)
+    {
+        var h = World.International;
+        var played = new List<(Hardwood.Core.International.WorldCupRecord Rec, FibaEvent Ev)>();
+        foreach (var ev in YouthCups.EventsIn(y).OrderBy(e => e.Start))
+        {
+            if (ev.Start >= newYear || ev.End < summer.AddMonths(-6)) continue;
+            if (h.YouthCups.Any(c => c.Year == y && c.Name == ev.Name)) continue;
+            if (YouthCups.Play(this, ev, _sim, picks: NationalJobState.EventPicks(YouthCups.KeyOf(ev))) is not { Final: not null } rec) continue;
+            rec.Injuries.Clear(); // a youth event carries nothing to the clubs
+            h.YouthCups.Add(rec);
+            played.Add((rec, ev));
+        }
+        if (played.Count == 0) return;
+        // One message a summer (the news budget, `danny-safeguards-dec14`): the U19 World Cup, or the U18 championships together.
+        var last = played[^1];
+        string title = played.Count == 1 ? $"{last.Rec.Short}: {last.Rec.NameOf(last.Rec.Gold)} win gold"
+            : $"U18 championships {y}: " + string.Join(", ", played.Select(x => $"{x.Rec.NameOf(x.Rec.Gold)} ({YouthCups.ShortName(x.Ev.Name).Replace("U18 ", "").Replace($" {y}", "")})"));
+        Post(title, string.Join("\n\n", played.Select(x => (played.Count > 1 ? x.Rec.Short + ". " : "") + YouthStory(x.Rec, x.Ev))), "World", played.Max(x => x.Ev.End));
+    }
+
+    /// <summary>Run 430: the youth event's story: the medals, the final, the MVP, the best scorers' schools and your own players there.</summary>
+    private string YouthStory(Hardwood.Core.International.WorldCupRecord rec, FibaEvent ev)
+    {
+        var f = rec.Final!;
+        int limit = YouthCups.LimitOf(rec.Kind);
+        var lines = new List<string>
+        {
+            $"{rec.NameOf(rec.Gold)} beat {rec.NameOf(rec.Silver)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} in the final ({rec.Dates}); "
+            + $"{rec.NameOf(rec.Bronze)} took bronze. {rec.Teams.Count} under-{limit} twelves played ({YouthCups.EligibleLine(rec.Year, limit)}): "
+            + "high-school prospects, college players and young pros.",
+        };
+        if (rec.Mvp is { } m) lines.Add($"MVP: {m.Name} ({m.Code}), {m.Ppg:0.0} points a game{WhereHePlays(m.PlayerId)}.");
+        if (Ours(rec) is { Length: > 0 } ours) lines.Add($"Ours at the {rec.Short}: {ours}.");
+        // A college coach sees the recruits committed to him who played (Danny: "his recruits in them").
+        if (Employed && World.College is { } col && col.Programs.Contains(HumanTeam))
+        {
+            var signed = rec.Teams.SelectMany(t => t.Squad.Where(id => col.Recruits.TryGetValue(id, out var r) && r.CommittedTo == HumanTeam.Id
+                    && HumanTeam.Roster.All(p => p.Id != id))
+                .Select(id => $"{AnyPlayer(id)?.Name ?? "?"} ({t.Name}, {Placing(rec, t.Code)})")).ToList();
+            if (signed.Count > 0) lines.Add($"Committed to you: {string.Join(", ", signed)}.");
+        }
+        if (NationalJobState.Code is { } code && rec.Teams.FirstOrDefault(t => t.Code == code) is { } team)
+            lines.Add($"{team.Name} finished {Placing(rec, code)}.");
+        return string.Join("\n\n", lines);
+    }
+
+    /// <summary>", a high-school senior (Class of 2027)" / ", Duke Blue Devils" for a youth event's story.</summary>
+    private string WhereHePlays(int id)
+    {
+        if (World.College is { } c && c.Recruits.TryGetValue(id, out var r) && c.Prospects.Any(p => p.Id == id))
+            return $", a high-school prospect (Class of {r.ClassOf})";
+        foreach (var t in World.College?.Programs ?? Enumerable.Empty<Hardwood.Core.Model.Team>())
+            if (t.Roster.Any(p => p.Id == id)) return $", {t.FullName}";
+        foreach (var t in League.Teams.Concat(World.Clubs))
+            if (t.Roster.Any(p => p.Id == id)) return $", {t.FullName}";
+        return "";
     }
 
     /// <summary>I5: one message for your own players' summer: who played (and where they finished), who was left out, and who

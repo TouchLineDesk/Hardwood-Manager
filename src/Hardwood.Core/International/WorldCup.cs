@@ -62,6 +62,7 @@ public sealed class WorldCupRecord
         "" => $"World Cup {Year}",
         "Olympics" => $"Olympics {Year}",
         U23Cup.Kind => $"U23 Nations Cup {Year}",
+        global::Hardwood.Core.International.YouthCups.U19Kind or global::Hardwood.Core.International.YouthCups.U18Kind => global::Hardwood.Core.International.YouthCups.ShortName(Name),
         _ => Name.Replace("FIBA ", ""),
     };
 }
@@ -86,6 +87,9 @@ public sealed class InternationalHistory
     public List<WorldCupRecord> Continentals { get; set; } = new();
     /// <summary>I5 (run 213): the U23 Nations Cups played (a game event; FIBA has none).</summary>
     public List<WorldCupRecord> U23Cups { get; set; } = new();
+    /// <summary>Run 430 (the youth pipeline): the U19 World Cups and U18 continental championships played. Optional in the save
+    /// (an older save reads an empty list).</summary>
+    public List<WorldCupRecord> YouthCups { get; set; } = new();
     /// <summary>I6a (run 214): your national-team job and the federations' offers.</summary>
     public NationalCoaching Coaching { get; set; } = new();
 
@@ -95,6 +99,7 @@ public sealed class InternationalHistory
     public bool IsEmpty => WorldCups.Count == 0 && Windows.Count == 0 && Ranking.Count == 0 && Olympics.Count == 0 && OlympicQualifiers.Count == 0
                            && Continentals.Count == 0
                            && U23Cups.Count == 0
+                           && YouthCups.Count == 0
                            && (Coaching?.IsEmpty ?? true);
 }
 

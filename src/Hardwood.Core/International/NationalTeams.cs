@@ -215,14 +215,14 @@ public static class NationalTeams
 
     /// <summary>The teams for a list of players (each with his club, or null for a free agent).</summary>
     public static IReadOnlyList<NationalTeam> Build(IEnumerable<(Player P, Team? Club, bool College)> players, DateOnly today,
-        IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null, IReadOnlyCollection<int>? standby = null)
+        IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null, IReadOnlyCollection<int>? standby = null, int minAge = MinAge)
     {
         var byNation = new Dictionary<Nation, List<NationalPick>>();
         foreach (var (p, club, college) in players)
         {
             if (NationOf(p.Nationality) is not { } n) continue;
             int age = p.Age(today);
-            if (age < MinAge) continue;
+            if (age < minAge) continue; // run 430: a youth pool reaches younger
             if (!byNation.TryGetValue(n, out var list)) byNation[n] = list = new();
             list.Add(new NationalPick(p, club, college, age));
         }

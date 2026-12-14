@@ -1,6 +1,6 @@
 namespace Hardwood.Core.International;
 
-public enum FibaEventKind { Window, WorldCup, Olympics, OlympicQualifying, Continental, U23 }
+public enum FibaEventKind { Window, WorldCup, Olympics, OlympicQualifying, Continental, U23, Youth }
 
 /// <summary>One date on the FIBA calendar.</summary>
 public sealed record FibaEvent(FibaEventKind Kind, string Name, DateOnly Start, DateOnly End, string Where, string Note)
@@ -81,6 +81,25 @@ public static class FibaCalendar
             var u = Friday(new DateOnly(y, 7, 10));
             yield return new FibaEvent(FibaEventKind.U23, $"U23 Nations Cup {y}", u, u.AddDays(9), "Host to be named",
                 "16 under-23 twelves; a game event, not a FIBA one");
+        }
+        if (YouthCups.IsU19Year(y))
+        {
+            // Run 430 (the youth pipeline): FIBA's U19 World Cup, late June to early July in the odd summers.
+            var u19 = Saturday(new DateOnly(y, 6, 26));
+            yield return new FibaEvent(FibaEventKind.Youth, $"FIBA U19 Basketball World Cup {y}", u19, u19.AddDays(9), "Host to be named",
+                "16 under-19 twelves: high-school seniors and college freshmen");
+        }
+        if (YouthCups.IsU18Year(y))
+        {
+            // Run 430: the U18 continental championships in the even summers (FIBA's June to August dates).
+            var am = Monday(new DateOnly(y, 6, 8));
+            yield return new FibaEvent(FibaEventKind.Youth, $"FIBA U18 AmeriCup {y}", am, am.AddDays(6), "Host to be named", "8 under-18 twelves of the Americas");
+            var asia = Saturday(new DateOnly(y, 7, 4));
+            yield return new FibaEvent(FibaEventKind.Youth, $"FIBA U18 Asia Cup {y}", asia, asia.AddDays(9), "Host to be named", "16 under-18 twelves of Asia and Oceania");
+            var eu = Saturday(new DateOnly(y, 7, 25));
+            yield return new FibaEvent(FibaEventKind.Youth, $"FIBA U18 EuroBasket {y}", eu, eu.AddDays(9), "Host to be named", "16 under-18 twelves of Europe");
+            var af = Friday(new DateOnly(y, 8, 14));
+            yield return new FibaEvent(FibaEventKind.Youth, $"FIBA U18 AfroBasket {y}", af, af.AddDays(7), "Host to be named", "8 under-18 twelves of Africa");
         }
         if (IsContinentalYear(y))
         {

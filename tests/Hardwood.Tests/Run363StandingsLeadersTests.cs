@@ -222,6 +222,7 @@ public class Run363StandingsLeadersTests
             var field = WorldCup.Play(s, 2027)!;
             var job = s.NationalJobState;
             job.Code = field.Teams[3].Code; job.Name = field.Teams[3].Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
+            (job.EventTwelves ??= new())["U192027"] = new(); // run 430: the U19 World Cup's call-up counts as named (this test holds the World Cup)
             s.AdvanceOffseason();
             Assert.True(s.InSummerTournament);
             Assert.True(s.ShowsLastSeason);

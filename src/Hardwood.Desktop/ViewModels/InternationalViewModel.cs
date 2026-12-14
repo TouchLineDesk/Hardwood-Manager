@@ -496,6 +496,8 @@ public sealed partial class InternationalViewModel : PageViewModel
             lines.Add((r.Year, 2, $"{r.Short}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)} ({r.Teams.Count} teams)", r.Gold));
         foreach (var r in h.U23Cups.Where(r => r.Final != null)) // I5 (run 213): a game event, not in the medal table
             lines.Add((r.Year, 3, $"{r.Short} (under-23s): gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
+        foreach (var r in h.YouthCups.Where(r => r.Final != null)) // run 430: the youth events, not in the medal table
+            lines.Add((r.Year, 4, $"{r.Short} (under-{YouthCups.LimitOf(r.Kind)}s): gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
         foreach (var l in lines.OrderByDescending(l => l.Year).ThenBy(l => l.Order)) Tournaments.Add(new FlagLine { Code = l.Code, Text = l.Text });
         var table = h.Majors.Where(r => r.Final != null)
             .SelectMany(r => new[] { (r.NameOf(r.Gold), 0, r.Gold), (r.NameOf(r.Silver), 1, r.Silver), (r.NameOf(r.Bronze), 2, r.Bronze) })

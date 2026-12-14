@@ -37,6 +37,9 @@ public class U23SideTests
         s.League.Season = year;
         typeof(GameSession).GetProperty(nameof(GameSession.Today))!.SetValue(s, new DateOnly(year, 5, 8));
         typeof(GameSession).GetProperty(nameof(GameSession.Phase))!.SetValue(s, SessionPhase.Offseason);
+        // Run 430: this summer's youth events count as named (YouthPipelineTests covers them).
+        if (s.NationalJobState.Code != null)
+            foreach (var ev in YouthCups.EventsIn(year)) (s.NationalJobState.EventTwelves ??= new())[YouthCups.KeyOf(ev)] = new();
     }
 
     [Fact]

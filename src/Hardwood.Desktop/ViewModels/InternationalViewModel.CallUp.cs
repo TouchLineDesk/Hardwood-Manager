@@ -156,7 +156,7 @@ public sealed partial class InternationalViewModel
                 return new PickRow
                 {
                     Player = p, Age = age, AtHome = at.Home, Region = at.Region, Caps = job.Caps?.GetValueOrDefault(id) ?? 0,
-                    Club = club == null ? "Free agent" : club.FullName + (college ? " (college)" : ""),
+                    Club = club == null ? (college ? "High school" : YouthCups.IsAcademy(id) ? "Federation academy" : "Free agent") : club.FullName + (college ? " (college)" : ""),
                     Pos = p.PrimaryPosition + (p.SecondaryPosition is { } two && two != p.PrimaryPosition ? $"/{two}" : ""),
                     Kind = p.PrimaryPosition is Position.PG or Position.SG ? 'G' : p.PrimaryPosition == Position.SF ? 'W' : 'B',
                     Ca = Scouting.Ability(p, k).ToString(), Pa = Scouting.Potential(p, k).ToString(), CaSort = p.CurrentAbility,
@@ -165,10 +165,11 @@ public sealed partial class InternationalViewModel
                 };
             }
             // Run 420: the U23 Nations Cup's call-up lists the under-23s only (its age limit is on the page).
-            var pool = cu is { Youth: true } ? me.Pool.Where(x => U23Cup.Eligible(x.Player, cu.Deadline.Year)) : me.Pool;
+            var pool = cu is { AgeLimit: not null } ? s.CallUpPool() ?? Array.Empty<NationalPick>() // run 430: the youth event's own pool
+                : cu is { Youth: true } ? me.Pool.Where(x => U23Cup.Eligible(x.Player, cu.Deadline.Year)) : me.Pool;
             _all = pool.Select(x => Row(x.Player, x.Club, x.College, x.Age, Place(x), cu == null ? null : s.CallUpBlocked(x.Player, x.Club))).ToList();
             // A pick gone from the world altogether has no row to drop him by.
-            foreach (var id in Chosen.Where(id => s.AnyPlayer(id) == null).ToList())
+            foreach (var id in Chosen.Where(id => s.AnyPlayer(id) == null && !YouthCups.IsAcademy(id)).ToList())
                 if (cu == null) job.Picks.Remove(id); else if (!cu.Final) cu.Twelve.Remove(id);
             // A pick who has left the pool (retired, gone) stays listed so he can be dropped.
             var ids = _all.Select(r => r.Player.Id).ToHashSet();
@@ -191,11 +192,12 @@ public sealed partial class InternationalViewModel
         var sel = _all.Where(r => r.Picked).ToList();
         int g = sel.Count(r => r.Kind == 'G'), w = sel.Count(r => r.Kind == 'W'), b = sel.Count(r => r.Kind == 'B'), gone = chosen.Count - sel.Count(r => r.Can);
         string nation = s.NationalJobState.Name;
-        string u23 = cu is { Youth: true } ? "U23 " : "";
+        string u23 = cu is { AgeLimit: { } lim } ? $"U{lim} " : cu is { Youth: true } ? "U23 " : "";
         PickHeadline = cu == null ? "Your standing twelve" : locked ? $"Your {u23}twelve" : $"Pick your {u23}twelve";
         PickSub = cu == null ? $"The twelve {nation} start the summer from. The next call-up asks you again."
             : cu.Final ? $"Named for {cu.Event}."
-            : (cu.Youth ? $"Under-23s only ({U23Cup.EligibleLine(cu.Deadline.Year)}), for {cu.Event}. " : $"From every eligible player, for {cu.Event}. ")
+            : (cu.AgeLimit is { } al ? $"Under-{al}s only ({YouthCups.EligibleLine(cu.Deadline.Year, al)}), for {cu.Event}. "
+               : cu.Youth ? $"Under-23s only ({U23Cup.EligibleLine(cu.Deadline.Year)}), for {cu.Event}. " : $"From every eligible player, for {cu.Event}. ")
               + (cu.BeforeJump ? "Due before the summer ends." : $"{(cu.Summer || s.Today > cu.Deadline ? "Due " + Due(s, cu) : $"Locked on {D(cu.Deadline)}")}.");
         PickedText = $"{chosen.Count} / {size}";
         PickedBrush = full && gone == 0 ? Drawn.Green : Drawn.Amber;
@@ -206,7 +208,8 @@ public sealed partial class InternationalViewModel
         PickTiles.Add(new("POSITIONS", $"{g} G · {w} W · {b} B", Drawn.Ink, sel.Count == 0 ? "pick to see the balance" : shortOf != "" ? shortOf : "balanced",
             shortOf != "" ? Drawn.GoldLine : Drawn.Line, "Guards (PG, SG), wings (SF) and bigs (PF, C)"));
         PickTiles.Add(new("YOUR TWELVE", sel.Count == 0 ? "–" : $"{sel.Average(r => r.CaSort):0} · {sel.Average(r => r.Age).ToString("0.0", Inv)} yrs", Drawn.Ink, "average ability (of 200) and age", Drawn.Line, "The average of the players you've picked"));
-        PickTiles.Add(new("ELIGIBLE", _all.Count.ToString("N0", Inv), Drawn.Ink, $"worldwide · {PickRows.Count.ToString("N0", Inv)} match your filters", Drawn.Line, cu is { Youth: true } ? $"Every {nation} player {U23Cup.EligibleLine(cu.Deadline.Year)} and aged {NationalTeams.MinAge} or over: pros, college players and free agents"
+        PickTiles.Add(new("ELIGIBLE", _all.Count.ToString("N0", Inv), Drawn.Ink, $"worldwide · {PickRows.Count.ToString("N0", Inv)} match your filters", Drawn.Line, cu is { AgeLimit: { } yl } ? $"Every {nation} player {YouthCups.EligibleLine(cu.Deadline.Year, yl)}: high-school prospects, college players, young pros and the federation's academy"
+            : cu is { Youth: true } ? $"Every {nation} player {U23Cup.EligibleLine(cu.Deadline.Year)} and aged {NationalTeams.MinAge} or over: pros, college players and free agents"
             : $"Every {nation} player aged {NationalTeams.MinAge} or over: pros, college players and free agents"));
         CanEditTwelve = !locked;
         CanChange = cu is { Final: false, Confirmed: true };

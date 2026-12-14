@@ -38,6 +38,9 @@ public class EverySquadTests
     {
         s.League.Season = year;
         typeof(GameSession).GetProperty(nameof(GameSession.Today))!.SetValue(s, new DateOnly(year, 5, 8));
+        // Run 430: this summer's youth events count as named (YouthPipelineTests covers them), so the step reaches the event here.
+        if (s.NationalJobState.Code != null)
+            foreach (var ev in YouthCups.EventsIn(year)) (s.NationalJobState.EventTwelves ??= new())[YouthCups.KeyOf(ev)] = new();
     }
 
     [Fact]
@@ -153,10 +156,12 @@ public class EverySquadTests
         SummerOf(s, 2027); // a World Cup summer: its call-up is the tournament's own
         Assert.False(s.BeforeJumpCallUpStep());
 
+        s.NationalJobState.EventTwelves = null; // run 430: the youth events' marks SummerOf set (no twelve was named here)
         string json = Hardwood.Core.Persistence.SaveFile.ToJson(s.NationalJobState);
         Assert.DoesNotContain("U23Picks", json);
         Assert.DoesNotContain("EventTwelves", json);
         Assert.DoesNotContain("Youth", Hardwood.Core.Persistence.SaveFile.ToJson(new NationalCallUp { Key = "WC2027" }));
+        Assert.DoesNotContain("AgeLimit", Hardwood.Core.Persistence.SaveFile.ToJson(new NationalCallUp { Key = "WC2027" }));
     }
 
     private static string Placing(WorldCupRecord rec, string code) =>

@@ -330,7 +330,7 @@ public sealed partial class GameSession
     /// tournament, and no summer tournament is being played), so NBA clubs keep their players (K42). Read from the calendar,
     /// not your nation's entries: a nation out of the summer's tournament shows its full twelve from March to September.</summary>
     public bool NationalWindowAhead => !InSummerTournament
-        && FibaCalendar.From(Today, 1).FirstOrDefault(e => e.Kind != FibaEventKind.U23 && e.End > Today)?.Kind == FibaEventKind.Window;
+        && FibaCalendar.From(Today, 1).FirstOrDefault(e => e.Kind is not (FibaEventKind.U23 or FibaEventKind.Youth) && e.End > Today)?.Kind == FibaEventKind.Window;
 
     private (DateOnly Day, string Key, NationalTeam? Team, IReadOnlyList<NationalPick> Held)? _nationNowCache;
 

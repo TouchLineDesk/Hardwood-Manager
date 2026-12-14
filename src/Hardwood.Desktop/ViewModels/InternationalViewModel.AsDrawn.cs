@@ -183,7 +183,9 @@ public sealed partial class InternationalViewModel
         var left = me == null ? null : s.MyNationalWindowGames;
         foreach (var e in FibaCalendar.From(s.Today, 4).Where(e => e.End > s.Today
                      && !(left != null && e.Kind == FibaEventKind.Window && e.Start <= s.Today && !left.Any(g => g.Fixture.Day >= e.Start && g.Fixture.Day <= e.End))
-                     && (e.Kind != FibaEventKind.Continental || me == null || e.Name.StartsWith(Continentals.Events.First(x => x.Zone == me.Nation.Zone).Prefix, StringComparison.Ordinal))).Take(5))
+                     && (e.Kind != FibaEventKind.Continental || me == null || e.Name.StartsWith(Continentals.Events.First(x => x.Zone == me.Nation.Zone).Prefix, StringComparison.Ordinal))
+                     // Run 430: a U18 championship shows for its own zone only.
+                     && (e.Kind != FibaEventKind.Youth || me == null || YouthCups.ZoneOf(e) is not { } yz || yz == me.Nation.Zone)).Take(5))
         {
             bool window = e.Kind == FibaEventKind.Window;
             string what = window ? $"{e.Start.ToString("MMMM", Inv)} window"
@@ -194,7 +196,8 @@ public sealed partial class InternationalViewModel
             bool thisOne = qualifies && group!.Target.StartsWith(e.Start.Year.ToString(Inv), StringComparison.Ordinal);
             string tag = first ? "Next" : window ? "Qualifying" : me == null ? "Tournament"
                 : thisOne && group is { Done: true, Mine: { } m } ? (m.InPlace ? "Qualified" : "Not qualified")
-                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => U23Cup.FieldOf(s, e.Start.Year).Any(t => t.Nation.Code == me.Nation.Code) ? "You pick the U23s" : "If you qualify", _ => "If you qualify" };
+                : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => U23Cup.FieldOf(s, e.Start.Year).Any(t => t.Nation.Code == me.Nation.Code) ? "You pick the U23s" : "If you qualify",
+                    FibaEventKind.Youth => $"Under-{YouthCups.LimitOf(e)}s", _ => "If you qualify" };
             Coming.Add(new(e.Start.Year == s.Today.Year ? D(e.Start) : e.Start.ToString("MMM yyyy", Inv), what, tag, first ? Drawn.AmberBg : Drawn.Row, first ? Drawn.Amber : Drawn.Grey, $"{e.Dates} · {e.Where}. {e.Note}"));
             first = false;
         }
