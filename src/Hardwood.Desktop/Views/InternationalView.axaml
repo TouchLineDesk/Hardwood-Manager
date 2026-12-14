@@ -798,14 +798,23 @@
           <Border Classes="recruitCard" BorderBrush="#C9A24A" Padding="16,12" Margin="0,0,7,0" IsVisible="{Binding CeremonyMvp, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel Spacing="6">
               <TextBlock Text="TOURNAMENT MVP" Classes="drawnHead"/>
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <c:FlagMark Nation="{Binding CeremonyMvp.Code}" Width="32" Height="24" VerticalAlignment="Center"/>
-                <StackPanel>
-                  <TextBlock Text="{Binding CeremonyMvp.Name}" FontSize="17" FontWeight="ExtraBold" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding CeremonyMvp.Nation}" Classes="muted" FontSize="12"/>
-                </StackPanel>
-              </StackPanel>
-              <TextBlock Text="{Binding CeremonyMvp.Line}" FontSize="12.5" TextWrapping="Wrap"/>
+              <!-- a template, so a ceremony with no MVP binds nothing through a null member -->
+              <ContentControl Content="{Binding CeremonyMvp}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:CeremonyPlayerRow">
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <c:FlagMark Nation="{Binding Code}" Width="32" Height="24" VerticalAlignment="Center"/>
+                        <StackPanel>
+                          <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Nation}" Classes="muted" FontSize="12"/>
+                        </StackPanel>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Line}" FontSize="12.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="recruitCard" Padding="16,12" Margin="7,0,0,0">
