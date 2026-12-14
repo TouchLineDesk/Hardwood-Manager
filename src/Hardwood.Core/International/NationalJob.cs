@@ -7,7 +7,7 @@ public sealed record NationalOffer(string Code, string Name, int Rank, DateOnly 
 
 /// <summary>N6b (run 433): your application for an open national job; the federation answers on <see cref="ReplyOn"/>
 /// (<see cref="Answer"/> null until then).</summary>
-public sealed record NationalApplication(string Code, string Name, int Rank, DateOnly Sent, DateOnly ReplyOn, bool? Answer = null);
+public sealed record NationalApplication(string Code, string Name, int Rank, DateOnly Sent, DateOnly ReplyOn, bool? Answer = null, bool Withdrawn = false);
 
 /// <summary>One finished spell in charge of a national team.</summary>
 public sealed record NationalSpell(string Code, string Name, DateOnly From, DateOnly To, bool Sacked = false);
@@ -103,8 +103,14 @@ public sealed class NationalCoaching
     /// <summary>N6b (run 433): your applications for open national jobs this national year (null when none; older saves too).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<NationalApplication>? Applications { get; set; }
+    /// <summary>N6b review: the national year's open jobs (FIBA codes), fixed on its first day so the list doesn't move with the
+    /// ranking during the year; <see cref="OpenYear"/> is the year they're for. Null on older saves until the next day is played.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? OpenJobs { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int OpenYear { get; set; }
 
-    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Applications == null && Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Applications == null && OpenJobs == null && Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

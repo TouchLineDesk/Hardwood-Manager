@@ -117,7 +117,7 @@ public sealed partial class GameSession
 
     /// <summary>
     /// N6b (run 433): the almanac's "Your national team" lines for a season (its first year): every spell's windows and summer
-    /// tournaments from Sep 1 of that year to Sep 30 of the next, so the summer after the season is in its edition. Reads only.
+    /// tournaments from Oct 1 of that year to Sep 30 of the next, so the summer after the season is in its edition. Reads only.
     /// </summary>
     public List<string> NationalAlmanacLines(int season)
     {
@@ -125,12 +125,13 @@ public sealed partial class GameSession
         var lines = new List<string>();
         var spells = job.Past.Select(p => (p.Code, p.Name, From: p.From, To: p.To, p.Sacked)).ToList();
         if (job.Code != null) spells.Add((job.Code, job.Name, job.Since ?? Today, Today, false));
-        DateOnly start = new(season, 9, 1), end = new(season + 1, 9, 30);
+        // Review: Oct 1 to Sep 30, so a September final is in one edition only.
+        DateOnly start = new(season, 10, 1), end = new(season + 1, 9, 30);
         foreach (var sp in spells)
         {
             DateOnly from = sp.From > start ? sp.From : start, to = sp.To < end ? sp.To : end;
             if (from > to) continue;
-            foreach (var e in FederationEvents(sp.Code, from, to))
+            foreach (var e in FederationEvents(sp.Code, from, to).Where(e => e.End >= start && e.End <= end))
                 lines.Add($"{sp.Name}, {e.Name}: {e.Result}" + (e.Verdict.Length > 0 ? $" · the federation {(e.Verdict == "has seen enough" ? "had seen enough" : $"was {e.Verdict}")}" : "") + ".");
             if (sp.Sacked && sp.To >= start && sp.To <= end) lines.Add($"{sp.Name} let you go on {sp.To.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}.");
         }

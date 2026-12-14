@@ -31,8 +31,13 @@ public sealed partial class GameSession
         ranked ??= NationalTeams.Ranked(this);
         int year = NationalYearOf(Today);
         string? sackedBy = job.Past.LastOrDefault(p => p.Sacked && NationalYearOf(p.To) == year)?.Code;
-        var open = NationalJob.Vacancies(ranked, Seed, year, sackedBy);
         var apps = (job.Applications ?? new()).Where(a => NationalYearOf(a.Sent) == year).ToList();
+        // The year's jobs as fixed on its first day (review: the ranking moves after every window); a nation you applied to
+        // stays listed with its answer even if it isn't among them.
+        var codes = job.OpenYear == year && job.OpenJobs != null ? job.OpenJobs
+            : NationalJob.Vacancies(ranked, Seed, year, sackedBy).Select(t => t.Nation.Code).ToList();
+        var open = codes.Concat(apps.Select(a => a.Code)).Distinct()
+            .Select(c => ranked.FirstOrDefault(t => t.Nation.Code == c && t.Rank > 0)).OfType<NationalTeam>().OrderBy(t => t.Rank).ToList();
         int used = apps.Count;
         int best = NationalJob.BestRankFor(Coach.Reputation);
         var list = new List<NationalVacancy>();
@@ -43,7 +48,7 @@ public sealed partial class GameSession
             string status = app == null ? ""
                 : app.Answer == null ? $"Applied {app.Sent:MMM d} · answer by {app.ReplyOn:MMM d}"
                 : app.Answer == true ? (job.Offers.Any(o => o.Code == app.Code) ? "They want you: answer their offer" : "They wanted you")
-                : "Turned you down";
+                : app.Withdrawn ? "Withdrawn: you took another job" : "Turned you down";
             bool can = app == null && used < NationalJob.MaxApplications && job.Offers.All(o => o.Code != t.Nation.Code);
             if (app == null && used >= NationalJob.MaxApplications) status = $"{NationalJob.MaxApplications} applications a year: you've sent them all";
             else if (app == null && job.Offers.Any(o => o.Code == t.Nation.Code)) status = "They've already offered you the job";
@@ -75,14 +80,14 @@ public sealed partial class GameSession
         {
             var a = apps[i];
             if (a.Answer != null || a.ReplyOn > Today) continue;
-            if (job.Code != null) { apps[i] = a with { Answer = false }; continue; } // you took another nation meanwhile: withdrawn
+            if (job.Code != null) { apps[i] = a with { Answer = false, Withdrawn = true }; continue; } // you took another nation meanwhile
             int best = NationalJob.BestRankFor(Coach.Reputation);
             bool yes = NationalJob.Accepts(a.Rank, best, Seed, a.Code, year);
             apps[i] = a with { Answer = yes };
             if (yes)
             {
-                if (job.Offers.All(o => o.Code != a.Code))
-                    job.Offers.Add(new NationalOffer(a.Code, a.Name, a.Rank, Today, Today.AddDays(NationalJob.OfferDays)));
+                if (job.Offers.Any(o => o.Code == a.Code)) continue; // review: October already offered it (no second message)
+                job.Offers.Add(new NationalOffer(a.Code, a.Name, a.Rank, Today, Today.AddDays(NationalJob.OfferDays)));
                 Post($"{a.Name} want you as head coach",
                     $"{a.Name} (No. {a.Rank} in the world) answered your application: the job is yours if you want it, alongside "
                     + (Employed ? $"your job at {HumanTeam.TheFullName}" : "whatever club job comes next")
@@ -90,9 +95,10 @@ public sealed partial class GameSession
             }
             else
             {
-                string why = a.Rank < best - NationalJob.ApplyReach
-                    ? $"they want a coach with more of a name: at your reputation ({Coach.Reputation:0}/100) federations ranked about {Ordinal(best)} and below would take you"
-                    : "they went with another candidate";
+                // Review: a lost coin (a long shot) went to another candidate; beyond the reach, the reputation is the reason.
+                string why = NationalJob.ApplyChance(a.Rank, best) > 0
+                    ? "they went with another candidate"
+                    : $"they want a coach with more of a name: at your reputation ({Coach.Reputation:0}/100) federations ranked about {Ordinal(Math.Max(1, best - NationalJob.ApplyReach))} and below would take you";
                 Post($"{a.Name} went another way", $"{a.Name} (No. {a.Rank} in the world) thanked you for applying: {why}.", "World");
             }
         }

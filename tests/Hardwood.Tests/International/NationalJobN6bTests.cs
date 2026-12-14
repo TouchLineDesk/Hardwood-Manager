@@ -69,7 +69,11 @@ public class NationalJobN6bTests
         }
         var offer = job.Offers.First(o => o.Code == good.Code || job.Offers.All(x => x.Code != good.Code));
         Assert.True(s.AcceptNationalOffer(offer.Code));
-        Assert.Null(job.Applications); // the rest are withdrawn
+        Assert.All(job.Applications!, a => Assert.NotNull(a.Answer)); // the rest are withdrawn, and still count for the year
+        Assert.Equal(3, job.Applications!.Count);
+        // The year's jobs were fixed on its first day: the list doesn't move with the ranking.
+        Assert.Equal(GameSession.NationalYearOf(s.Today), job.OpenYear);
+        Assert.Equal(NationalJob.OpenJobs, job.OpenJobs!.Count);
         Assert.Empty(s.NationalVacancies());
     }
 
