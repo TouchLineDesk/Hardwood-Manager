@@ -30,6 +30,8 @@ public class Run327TournamentLiveTests
         var job = s.NationalJobState;
         job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
         s.AdvanceOffseason(); // free agency closes; the World Cup opens and holds the summer
+        // Run 430: the U19 World Cup (late June) comes first: its call-up opens, and the next step names the assistant's twelve.
+        while (!s.InSummerTournament && guard++ < 1210) s.AdvanceOffseason();
         Assert.True(s.InSummerTournament);
         return (s, nation);
     }

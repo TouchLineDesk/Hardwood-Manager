@@ -112,7 +112,7 @@ public sealed partial class GameSession
         var group = MyQualifyingGroup(ranked);
         var inv = CultureInfo.InvariantCulture;
         // A summer tournament your nation is in (called up, or being played): it comes before anything else.
-        if (MyCallUp is { Summer: true, Youth: false } cu)
+        if (MyCallUp is { Summer: true, Senior: true } cu)
             return (cu.Event, cu.Deadline,
                 $"At the {cu.Event}: finish within two places of your seed (No. {me.Rank} in the world). Out in the group as a top-quarter seed ends the job.");
         if (group is { Done: true, Mine.InPlace: true } && int.TryParse(group.Target.AsSpan(0, 4), out int year))

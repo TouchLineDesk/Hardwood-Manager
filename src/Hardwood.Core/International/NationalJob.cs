@@ -105,11 +105,11 @@ public sealed class NationalCoaching
     /// <summary>N2 (run 334): the picks for a full build (a summer call-up's twelve, else your picks) or a window's build (a window
     /// call-up's twelve, else your picks). A window's call-up never changes the summer twelve, and the reverse.</summary>
     public IReadOnlyCollection<int>? StandbyFor(bool window) =>
-        Code != null && CallUp is { Twelve.Count: > 0, Youth: false } c && c.Summer != window ? c.Provisional : null;
+        Code != null && CallUp is { Twelve.Count: > 0, Senior: true } c && c.Summer != window ? c.Provisional : null;
 
     public IReadOnlyDictionary<string, IReadOnlyCollection<int>>? OverridesFor(bool window) =>
         Code == null ? null
-        : CallUp is { Twelve.Count: > 0, Youth: false } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }
+        : CallUp is { Twelve.Count: > 0, Senior: true } c && c.Summer != window ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = c.Twelve }
         : Picks.Count > 0 ? new Dictionary<string, IReadOnlyCollection<int>> { [Code] = Picks } : null;
 }
 

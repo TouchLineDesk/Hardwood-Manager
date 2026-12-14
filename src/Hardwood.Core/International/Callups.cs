@@ -129,7 +129,7 @@ public static class Callups
     public static Dictionary<int, string> LeftOut(InternationalHistory h, WorldCupRecord rec, IReadOnlyList<NationalTeam> pools, DateOnly firstDay)
     {
         var result = new Dictionary<int, string>();
-        if (rec.Kind is U23Cup.Kind or "Olympic qualifying") return result;
+        if (rec.Kind is U23Cup.Kind or "Olympic qualifying" or YouthCups.U19Kind or YouthCups.U18Kind) return result;
         var earlier = h.WorldCups.Concat(h.Olympics).Concat(h.Continentals).Where(r => r.Year < rec.Year).OrderByDescending(r => r.Year).ToList();
         foreach (var team in rec.Teams)
         {
