@@ -92,7 +92,18 @@ public class NationHistoryTests
         rec.Teams[0] = rec.Teams[0] with { Squad = new() { -501, -502 } };
         s.World.International.WorldCups.Add(rec);
 
+        // Review: an Olympic qualifier won is "qualified", never the spell's gold.
+        var oqt = FederationTests.GroupExitAsTopSeed(s, code);
+        oqt.Kind = "Olympic qualifying"; oqt.Name = "FIBA Olympic qualifying tournament Test";
+        oqt.Games.Add(new CupGame(WorldCup.FinalRound, code, oqt.Teams[1].Code, 90, 80, oqt.Games[^1].Day));
+        oqt.Gold = code; oqt.Silver = oqt.Teams[1].Code;
+        s.World.International.OlympicQualifiers.Add(oqt);
         var h = s.NationHistoryOf(code, playing: new HashSet<int> { -502 });
+        Assert.Equal("qualified for the Olympics", Assert.Single(h.Tournaments, t => t.Event.StartsWith("Olympic qualifying", StringComparison.Ordinal)).Placing);
+        Assert.Equal(0, h.Gold);
+        Assert.DoesNotContain("qualifying", Assert.Single(h.Spells).Best);
+        s.World.International.OlympicQualifiers.Clear();
+        h = s.NationHistoryOf(code, playing: new HashSet<int> { -502 });
         var sp = Assert.Single(h.Spells);
         Assert.Null(sp.To);
         Assert.Equal(3, sp.Won);

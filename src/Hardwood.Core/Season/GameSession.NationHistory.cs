@@ -120,6 +120,9 @@ public sealed partial class GameSession
 
         // ---- caps and points: every senior tournament's lines (an older record without them: its top scorers and its twelve)
         var acc = new Dictionary<int, CapTally>();
+        // Review: one pass over the world for the names an older record's twelve needs (not one scan per player per tournament).
+        Dictionary<int, string>? namesCache = null;
+        Dictionary<int, string> Names() => namesCache ??= EveryPlayerName();
         bool partial = false;
         foreach (var rec in SeniorRecords(h).OrderBy(r => r.Year))
         {
@@ -140,7 +143,7 @@ public sealed partial class GameSession
                 if (lines != null && line == null) continue; // in the twelve but never played a game: no cap
                 int g = line?.Games ?? teamGames, pts = line?.Pts ?? 0;
                 if (!exact) partial = true;
-                string nm = line?.Name ?? AnyPlayer(id)?.Name ?? "";
+                string nm = line?.Name ?? (acc.TryGetValue(id, out var known0) ? known0.Name : Names().GetValueOrDefault(id) ?? "");
                 if (nm == "") continue;
                 if (!acc.TryGetValue(id, out var c)) acc[id] = c = new CapTally { Name = nm, First = rec.Year, Last = rec.Year };
                 c.T++; c.G += g; c.Pts += pts;
@@ -168,11 +171,13 @@ public sealed partial class GameSession
             .Take(HistoryLeaders).ToList();
 
         // ---- your record as its coach
+        // Review: an Olympic qualifier's winner "qualified"; it is never a spell's medal.
+        var qualifiers = h.OlympicQualifiers.Select(r => r.Short).ToHashSet(StringComparer.Ordinal);
         var mySpells = new List<NationSpell>();
         foreach (var sp in spells)
         {
             var ev = FederationEvents(code, sp.From, sp.To ?? Today);
-            var best = ev.Where(e => e.Tournament).Select(e => (e, Rank: e.Result.StartsWith("gold", StringComparison.Ordinal) ? 0
+            var best = ev.Where(e => e.Tournament && !qualifiers.Contains(e.Name)).Select(e => (e, Rank: e.Result.StartsWith("gold", StringComparison.Ordinal) ? 0
                 : e.Result.StartsWith("silver", StringComparison.Ordinal) ? 1 : e.Result.StartsWith("bronze", StringComparison.Ordinal) ? 2 : 3))
                 .OrderBy(x => x.Rank).ThenBy(x => x.e.End).FirstOrDefault().e;
             mySpells.Add(new NationSpell(sp.From, sp.To, sp.Sacked, ev.Sum(e => e.Won), ev.Sum(e => e.Lost), ev.Count(e => e.Tournament),
@@ -187,6 +192,15 @@ public sealed partial class GameSession
         public string Name = "";
         public int T, G, Pts, Med, Gold, Mvp, Five, First, Last;
         public bool Exact = true;
+    }
+
+    private Dictionary<int, string> EveryPlayerName()
+    {
+        var d = new Dictionary<int, string>();
+        foreach (var p in League.Teams.SelectMany(t => t.Roster).Concat(League.FreeAgents).Concat(League.Retired).Concat(World.Players)
+                     .Concat(World.College?.Players ?? Enumerable.Empty<Hardwood.Core.Model.Player>()).Concat(Offseason?.Prospects ?? Enumerable.Empty<Hardwood.Core.Model.Player>()))
+            d.TryAdd(p.Id, p.Name);
+        return d;
     }
 
     /// <summary>Run 435: everyone still playing: club rosters at home and abroad, college programs and free agents.</summary>

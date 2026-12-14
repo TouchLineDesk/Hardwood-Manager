@@ -87,6 +87,11 @@ public sealed partial class InternationalViewModel
         var s = Session;
         var playing = s.PlayingIds();
         var h = s.NationHistoryOf(code, playing);
+        var wanted = h.Caps.Concat(h.Scorers).Concat(h.Legends).Select(x => x.PlayerId).ToHashSet();
+        _rowPlayers = s.League.Teams.SelectMany(t => t.Roster).Concat(s.League.FreeAgents).Concat(s.World.Players)
+            .Concat(s.World.College?.Players ?? Enumerable.Empty<Player>()).Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>())
+            .Where(p => wanted.Contains(p.Id)).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
+        _rowRetired = s.League.Retired.Where(p => wanted.Contains(p.Id)).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
 
         // The nations to step through: your own, then every nation with a history, by name.
         var mine = s.NationalJobState.Code;
@@ -111,9 +116,9 @@ public sealed partial class InternationalViewModel
             $"{Drawn.Plural(h.Cycles.Count, "qualifying cycle")} · {Drawn.Plural(h.Tournaments.Count(t => t.Level == "Senior"), "tournament")}", Drawn.Line,
             "Every senior game: qualifying windows and tournaments (Olympic qualifiers included)"));
         var top = h.Caps.FirstOrDefault();
-        HistoryTiles.Add(new("MOST CAPS", top == null ? "–" : $"{top.Games}", Drawn.Ink, top?.Name ?? "no tournament games yet", Drawn.Line, CapsTip));
+        HistoryTiles.Add(new("MOST CAPS", top == null ? "–" : (top.Exact ? "" : "≈") + $"{top.Games}", Drawn.Ink, top?.Name ?? "no tournament games yet", Drawn.Line, CapsTip));
         var best = h.Scorers.FirstOrDefault();
-        HistoryTiles.Add(new("TOP SCORER", best == null ? "–" : $"{best.Pts.ToString("N0", Inv)}", Drawn.Ink, best == null ? "no points yet" : $"{best.Name} · {best.Ppg.ToString("0.0", Inv)} a game",
+        HistoryTiles.Add(new("TOP SCORER", best == null ? "–" : (best.Exact ? "" : "≈") + best.Pts.ToString("N0", Inv), Drawn.Ink, best == null ? "no points yet" : $"{best.Name} · {best.Ppg.ToString("0.0", Inv)} a game",
             Drawn.Line, CapsTip));
 
         foreach (var t in Enumerable.Reverse(h.Tournaments))
@@ -142,12 +147,14 @@ public sealed partial class InternationalViewModel
 
     private const string CapsTip = "Caps and points count senior tournament games (World Cups, Olympics, continental championships, Olympic qualifiers). Qualifying windows keep results only.";
 
-    private static HistoryLeaderRow Row(int no, NationLeader x, string main, string sub, GameSession s)
+    private Dictionary<int, Player> _rowPlayers = new(), _rowRetired = new();
+
+    private HistoryLeaderRow Row(int no, NationLeader x, string main, string sub, GameSession s)
     {
-        var p = s.AnyPlayer(x.PlayerId);
+        var p = _rowPlayers.GetValueOrDefault(x.PlayerId) ?? _rowRetired.GetValueOrDefault(x.PlayerId);
         string honours = string.Join(" · ", new[] { x.Golds > 0 ? $"{x.Golds} gold" : "", x.Medals - x.Golds > 0 ? Drawn.Plural(x.Medals - x.Golds, "other medal") : "", x.Awards }
             .Where(z => z != ""));
-        return new HistoryLeaderRow(no.ToString(Inv), p, x.Name, x.Years + (x.Playing ? "" : s.League.Retired.Any(r => r.Id == x.PlayerId) ? " · retired" : " · no longer playing"), (x.Exact ? "" : "≈") + main, sub, honours,
+        return new HistoryLeaderRow(no.ToString(Inv), p, x.Name, x.Years + (x.Playing ? "" : _rowRetired.ContainsKey(x.PlayerId) ? " · retired" : " · no longer playing"), (x.Exact ? "" : "≈") + main, sub, honours,
             x.Exact ? $"{x.Name}: {Drawn.Plural(x.Tournaments, "tournament")}, {x.Years}" : $"{x.Name}: partly estimated from an older record (top scorers only)");
     }
 }
