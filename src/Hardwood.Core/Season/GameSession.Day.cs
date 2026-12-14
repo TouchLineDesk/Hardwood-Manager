@@ -241,6 +241,7 @@ public sealed partial class GameSession
         PlayFibaWindows(); // I3 (run 210): the qualifying windows, by quick result on their own stream
         NationalJobDay(); // I6a (run 214): the national-team offers, on their own stream
         NationalCallUpDay(); // N2 (run 334): the window's call-up, its deadline and the morale lines
+        NationalScoutingDay(); // run 431 (youth pipeline part 2): the national coach's monthly report on his pool
         bool inSeason = Abroad ? Phase != SessionPhase.Offseason : Phase is SessionPhase.RegularSeason or SessionPhase.Postseason;
         if (inSeason && Today.DayOfWeek == DayOfWeek.Monday)
         {

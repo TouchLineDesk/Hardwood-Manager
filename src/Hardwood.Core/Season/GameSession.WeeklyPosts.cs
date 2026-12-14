@@ -44,6 +44,17 @@ public sealed partial class GameSession
         if (WorldDigest.Count > 200) WorldDigest.RemoveRange(0, WorldDigest.Count - 200);
     }
 
+    /// <summary>
+    /// H579 (run 431): the digest's order. A coach outside college reads his own level's news first: the high-school recruiting
+    /// headlines ("5-star … commits to …") go to the end, in their own order (nothing is dropped; a college coach's order is as posted).
+    /// </summary>
+    private IEnumerable<DigestItem> DigestInOrder() =>
+        Employed && InCollege ? WorldDigest : WorldDigest.OrderBy(d => IsRecruitHeadline(d.Title) ? 1 : 0);
+
+    /// <summary>A national recruiting headline: "5-star Jonah Armstrong commits to UCLA Bruins" or "… flips from … to …".</summary>
+    internal static bool IsRecruitHeadline(string title) =>
+        System.Text.RegularExpressions.Regex.IsMatch(title, @"^(\d-star|unrated) .+ (commits to|flips from) ");
+
     /// <summary>Once a week (or when it fills up), the world's headlines arrive as one message.</summary>
     private void MaybePostDigest(bool now = false)
     {
@@ -59,7 +70,7 @@ public sealed partial class GameSession
             && (InNabl || World.FixturesOf(HumanTeam.Id).Any(x => !x.fixture.Played && x.fixture.Stage == CompetitionSeason.RegularSeason))));
         if (!now && resultsComing && WorldDigest.Count < 80 && WeekRecruiting.Count < 12) return;
         if (!now && Today.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
-        var lines = WorldDigest.Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
+        var lines = DigestInOrder().Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
         string stories = $"{WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}";
         // CS4 (run 129): recruits you courted who chose another school lead the digest when no results message is coming.
         string recruiting = RecruitingLines();
@@ -143,7 +154,7 @@ public sealed partial class GameSession
         if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
         if (WorldDigest.Count > 0)
         {
-            body += $"\n\nAround the world ({WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}):\n" + string.Join("\n", WorldDigest.Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : "")));
+            body += $"\n\nAround the world ({WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}):\n" + string.Join("\n", DigestInOrder().Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : "")));
             WorldDigest.Clear();
             LastDigest = Today;
         }

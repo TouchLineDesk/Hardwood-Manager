@@ -118,6 +118,8 @@
                   </WrapPanel>
                   <TextBlock x:Name="RecruitRanks" Text="{Binding CurRanks}" FontWeight="SemiBold" Foreground="#C8CDD6" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding CurBio}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="RecruitYouth" Text="{Binding CurYouth}" ToolTip.Tip="{Binding CurYouthTip}" Foreground="#F0C56A" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                             IsVisible="{Binding CurYouth, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                   <TextBlock x:Name="RecruitProjection" Text="{Binding CurProjection}" Foreground="{Binding CurProjectionBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </StackPanel>
               </Grid>

@@ -68,7 +68,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         TiersTip = $"Ability {Ca} of 200 ({caTier.Name}) · could reach {Pa} ({paTier.Name})";
         Band = "#33" + CaInk.TrimStart('#');
 
-        Facts = new[] { LastSeason(s, p), Personality(s, p, k), Morale(s, p), Fit(s, p, k) };
+        Facts = new[] { LastSeason(s, p), Personality(s, p, k), Youth(s, p) ?? Morale(s, p), Fit(s, p, k) };
 
         Groups = Enum.GetValues<AttrGroup>().Select(g => new CardGroup(GroupName(g),
             AttrInfo.All.Where(a => AttrInfo.GroupOf(a) == g).Select(a =>
@@ -159,6 +159,16 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
             : new("PERSONALITY", string.Join(" · ", ks.Select(Hardwood.Core.People.Personalities.Word)),
                 ks.Contains(Hardwood.Core.People.Personality.Mercenary) ? Amber : Text,
                 string.Join("\n", ks.Select(x => $"{Hardwood.Core.People.Personalities.Word(x)}: {Hardwood.Core.People.Personalities.Meaning(x, college)}")));
+    }
+
+    /// <summary>Run 431 (youth pipeline part 2): a player with no club yet (a high-school recruit) who has played a youth event shows
+    /// it in the morale slot ("USA U18 gold"); everyone else keeps his morale there (his page lists his youth events).</summary>
+    private static CardFact? Youth(GameSession s, Player p)
+    {
+        if (p.TeamId != null) return null;
+        var youth = Hardwood.Core.International.YouthHonours.Of(s.World.International, p.Id);
+        return youth.Count == 0 ? null
+            : new("YOUTH", Hardwood.Core.International.YouthHonours.Best(youth)!.Short, youth.Any(x => x.Medal != "") ? Amber : Text, string.Join("\n", youth.Select(x => x.Line)));
     }
 
     private static CardFact Morale(GameSession s, Player p)

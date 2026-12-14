@@ -138,11 +138,31 @@ public sealed partial class GameSession
             played.Add((rec, ev));
         }
         if (played.Count == 0) return;
+        string services = YouthBuzz(); // run 431: the recruiting services take note
         // One message a summer (the news budget, `danny-safeguards-dec14`): the U19 World Cup, or the U18 championships together.
         var last = played[^1];
         string title = played.Count == 1 ? $"{last.Rec.Short}: {last.Rec.NameOf(last.Rec.Gold)} win gold"
             : $"U18 championships {y}: " + string.Join(", ", played.Select(x => $"{x.Rec.NameOf(x.Rec.Gold)} ({YouthCups.ShortName(x.Ev.Name).Replace("U18 ", "").Replace($" {y}", "")})"));
-        Post(title, string.Join("\n\n", played.Select(x => (played.Count > 1 ? x.Rec.Short + ". " : "") + YouthStory(x.Rec, x.Ev))), "World", played.Max(x => x.Ev.End));
+        Post(title, string.Join("\n\n", played.Select(x => (played.Count > 1 ? x.Rec.Short + ". " : "") + YouthStory(x.Rec, x.Ev)))
+            + (services.Length > 0 ? "\n\n" + services : ""), "World", played.Max(x => x.Ev.End));
+    }
+
+    /// <summary>
+    /// Run 431 (youth pipeline part 2): the services re-rank the high-school classes with each prospect's youth buzz
+    /// (<see cref="YouthHonours.Buzz"/>; no draws). Returns the line for the summer's youth message: the prospects who moved up a
+    /// star band (a college coach reads his own targets first), or "" when nobody did.
+    /// </summary>
+    internal string YouthBuzz()
+    {
+        if (World.College is not { Recruiting: true } col) return "";
+        var all = YouthHonours.All(World.International);
+        var raised = col.ApplyYouthBuzz(id => all.TryGetValue(id, out var l) ? YouthHonours.Buzz(l) : 0);
+        if (raised.Count == 0) return "";
+        int? mine = Employed && InCollege ? HumanTeam.Id : null;
+        var shown = raised.OrderBy(x => x.R.CourtedBy == mine && mine != null && (x.R.OnBoard || x.R.Offered) ? 0 : 1).ThenBy(x => x.R.Rank).Take(3)
+            .Select(x => $"{x.P.Name} ({YouthHonours.Best(all[x.P.Id])!.Short}) is now a {Hardwood.Core.College.CollegeWorld.StarText(x.R.Stars)}, No. {x.R.Rank} in the class of {x.R.ClassOf}");
+        return $"The recruiting services took note: {string.Join("; ", shown)}"
+            + (raised.Count > 3 ? $"; {raised.Count - 3} more moved up a star" : "") + ".";
     }
 
     /// <summary>Run 430: the youth event's story: the medals, the final, the MVP, the best scorers' schools and your own players there.</summary>
