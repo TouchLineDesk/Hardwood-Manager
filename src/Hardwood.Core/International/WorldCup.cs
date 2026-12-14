@@ -90,6 +90,12 @@ public sealed class InternationalHistory
     /// <summary>Run 430 (the youth pipeline): the U19 World Cups and U18 continental championships played. Optional in the save
     /// (an older save reads an empty list).</summary>
     public List<WorldCupRecord> YouthCups { get; set; } = new();
+    /// <summary>Run 434 (the live draw): the draws made in April for this summer's World Cup or continental championships, until
+    /// they're played (then the record keeps the groups). Optional in the save: null on an older one.</summary>
+    public List<TournamentDraw>? Draws { get; set; }
+    /// <summary>Run 434 (the medal ceremony): the tournaments whose ceremony the International page has shown (by short name).
+    /// Optional in the save.</summary>
+    public List<string>? CeremoniesSeen { get; set; }
     /// <summary>I6a (run 214): your national-team job and the federations' offers.</summary>
     public NationalCoaching Coaching { get; set; } = new();
 
@@ -100,6 +106,7 @@ public sealed class InternationalHistory
                            && Continentals.Count == 0
                            && U23Cups.Count == 0
                            && YouthCups.Count == 0
+                           && (Draws?.Count ?? 0) == 0
                            && (Coaching?.IsEmpty ?? true);
 }
 
@@ -197,6 +204,17 @@ public static class WorldCup
     /// <param name="mine">N3a (run 326): your nation's coached games (and, to find your next game, a replay that stops there).</param>
     public static WorldCupRecord? Play(GameSession s, int year, GameSimulator? sim = null, CoachedPlay? mine = null)
     {
+        if (Setup(s, year) is not { } set) return null;
+        var (field, ev, rng) = set;
+        // Review (run 326): a replay looking for your next game in a World Cup your nation isn't in plays nothing.
+        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
+        return Play(field, ev, rng, sim ?? new GameSimulator(), mine, s.World.International.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups);
+    }
+
+    /// <summary>The field, the event and the tournament's own stream, as <see cref="Play(GameSession, int, GameSimulator?, CoachedPlay?)"/>
+    /// reads them (run 434: the live draw reads the same, so the groups it shows are the ones drawn on the first day).</summary>
+    public static (List<NationalTeam> Field, FibaEvent Ev, Rng Rng)? Setup(GameSession s, int year)
+    {
         if (EventIn(year) is not { } ev) return null;
         var built = NationalTeams.For(s, ev.Start);
         var points = FibaRanking.Current(s.World.International, built);
@@ -204,13 +222,12 @@ public static class WorldCup
         var field = Field(ranked, ev.Where, Qualifying.ZoneOrder(s.World.International, Qualifying.WorldCupTarget(year), points));
         if (field.Count < Teams) return null; // review (run 209): the bracket needs the full 32; a smaller world has no World Cup
         var rng = new Rng(s.Seed ^ 0xF1BA_0C0B_2027_0001UL ^ ((ulong)(uint)year * 0x9E3779B97F4A7C15UL));
-        // Review (run 326): a replay looking for your next game in a World Cup your nation isn't in plays nothing.
-        if (mine is { StopAtNext: true } && field.All(t => t.Nation.Code != mine.Code)) return null;
-        return Play(field, ev, rng, sim ?? new GameSimulator(), mine);
+        return (field, ev, rng);
     }
 
     /// <summary>Play a field (best first) through the whole tournament.</summary>
-    public static WorldCupRecord Play(List<NationalTeam> field, FibaEvent ev, Rng rng, GameSimulator sim, CoachedPlay? mine = null)
+    public static WorldCupRecord Play(List<NationalTeam> field, FibaEvent ev, Rng rng, GameSimulator sim, CoachedPlay? mine = null,
+        IReadOnlyList<List<string>>? drawn = null)
     {
         var rec = new WorldCupRecord { Year = ev.Start.Year, Host = ev.Where, Dates = ev.Dates };
         if (field.All(t => t.Nation.Code != mine?.Code)) mine = null; // not in it: the tournament as it was
@@ -256,6 +273,8 @@ public static class WorldCup
         // Groups A–H: three days, two games per group a day.
         var draw = Draw(field, rng);
         rec.Groups = draw.Select(g => g.Select(t => t.Nation.Code).ToList()).ToList();
+        // Run 434: the groups drawn on the draw's day (the same draw from the same stream; a team gone since is replaced in its slot).
+        if (drawn != null) rec.Groups = TournamentDraw.Keep(drawn, field.Select(t => t.Nation.Code).ToList()) ?? rec.Groups;
         var day = ev.Start;
         int[][] pairs = { new[] { 0, 3, 1, 2 }, new[] { 0, 2, 3, 1 }, new[] { 0, 1, 2, 3 } };
         for (int d = 0; d < 3; d++, day = day.AddDays(2))
@@ -301,9 +320,16 @@ public static class WorldCup
         rec.AllStarFive = all.Where(p => p.Games >= 5 && lastEight.Contains(p.Code))
             .OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).Take(5).ToList();
         rec.Mvp = rec.AllStarFive.FirstOrDefault(p => p.Code == rec.Gold) ?? all.Where(p => p.Code == rec.Gold).OrderByDescending(p => p.Impact).FirstOrDefault();
+        rec.AllStarFive = FiveWith(rec.AllStarFive, rec.Mvp);
         rec.Injuries = Callups.RollInjuries(rec, apps); // I5 (run 213): after the games, from its own seed
         return rec;
     }
+
+    /// <summary>Run 434 (the medal ceremony): the MVP is always on the all-tournament five, as at FIBA's; a gold medallist named
+    /// MVP from outside the five takes the fifth place.</summary>
+    internal static List<CupPlayer> FiveWith(List<CupPlayer> five, CupPlayer? mvp) =>
+        mvp == null || five.Any(p => p.PlayerId == mvp.PlayerId) ? five
+            : five.Take(4).Append(mvp).OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).ToList();
 
     public static string GroupName(int i) => $"Group {(char)('A' + i)}";
 

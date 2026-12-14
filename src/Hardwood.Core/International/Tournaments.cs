@@ -54,7 +54,7 @@ public static class Tournament
     /// <summary>Play a field (best first, ranked) as <paramref name="format"/> says, from <paramref name="ev"/>'s first day to its
     /// last. Null when the field is under four teams.</summary>
     public static WorldCupRecord? Play(string name, string kind, IReadOnlyList<NationalTeam> field, FibaEvent ev, TournamentFormat format,
-        Rng rng, GameSimulator? sim, CoachedPlay? mine = null)
+        Rng rng, GameSimulator? sim, CoachedPlay? mine = null, IReadOnlyList<List<string>>? drawn = null)
     {
         if (field.Count < 4) return null;
         int ko = Math.Min(format.Knockout, field.Count);
@@ -121,6 +121,7 @@ public static class Tournament
 
         // The groups: a single round robin, spread over the days before the knockouts.
         rec.Groups = Groups(field, format.GroupSize);
+        if (drawn != null) rec.Groups = TournamentDraw.Keep(drawn, field.Select(t => t.Nation.Code).ToList()) ?? rec.Groups; // run 434: the groups drawn in April
         var plans = rec.Groups.Select(g => Qualifying.Rounds(g).Take(g.Count % 2 == 0 ? g.Count - 1 : g.Count).ToList()).ToList();
         int groupRounds = plans.Max(p => p.Count);
         int span = Math.Max(0, groupEnd.DayNumber - ev.Start.DayNumber);
@@ -188,6 +189,7 @@ public static class Tournament
             var pool = lastEight.Count > 0 ? lastEight : lastFour;
             rec.AllStarFive = all.Where(p => p.Games >= 4 && pool.Contains(p.Code)).OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).Take(5).ToList();
             rec.Mvp = rec.AllStarFive.FirstOrDefault(p => p.Code == rec.Gold) ?? all.Where(p => p.Code == rec.Gold).OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).FirstOrDefault();
+            rec.AllStarFive = WorldCup.FiveWith(rec.AllStarFive, rec.Mvp);
             rec.Injuries = Callups.RollInjuries(rec, apps); // I5 (run 213): after the games, from its own seed
         }
         return rec;
@@ -402,6 +404,17 @@ public static class Continentals
             .Take(size).OrderBy(t => t.Rank).ToList();
     }
 
+    /// <summary>Run 434 (the live draw): a championship's field as <see cref="Play"/> builds it, read on the draw's day.</summary>
+    public static (List<NationalTeam> Field, int GroupSize) FieldFor(GameSession s, FibaEvent ev)
+    {
+        var h = s.World.International;
+        var spec = Events.First(x => ev.Name.StartsWith(x.Prefix, StringComparison.Ordinal));
+        var built = NationalTeams.For(s, ev.Start);
+        var points = FibaRanking.Current(h, built);
+        var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0 && t.Nation.Zone == spec.Zone).ToList();
+        return (Field(ranked, spec.Zone, spec.Size, Qualifying.ZoneOrder(h, Target(ev.Start.Year), points)), spec.GroupSize);
+    }
+
     /// <summary>Play the four championships of <paramref name="year"/> in calendar order (each moves the ranking the next one seeds
     /// from). Returns them, or an empty list in a year without them.</summary>
     public static List<WorldCupRecord> Play(GameSession s, int year, GameSimulator? sim = null, Action<WorldCupRecord>? played = null,
@@ -419,7 +432,8 @@ public static class Continentals
             var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0 && t.Nation.Zone == spec.Zone).ToList();
             var field = Field(ranked, spec.Zone, spec.Size, Qualifying.ZoneOrder(h, Target(year), points));
             var rng = new Rng(s.Seed ^ 0xF1BA_C0A7_0000_0021UL ^ ((ulong)(uint)(year * 10 + (int)spec.Zone) * 0x9E3779B97F4A7C15UL));
-            var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine);
+            var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine,
+                h.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups);
             if (rec == null) continue;
             rec.Zone = NationalTeams.ZoneName(spec.Zone);
             list.Add(rec);

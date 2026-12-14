@@ -31,6 +31,7 @@ public sealed partial class GameSession
             Post($"World Cup {y}: {rec.NameOf(rec.Gold)} win gold", WorldCupStory(rec), "World", ev.End);
         }
         NationalJobState.Games.RemoveAll(g => IsTournamentKey(g.Key)); // N3a: they're in the records now
+        PruneDraws(); // run 434: a played tournament's groups are in its record
         if (NationalJobState.EventTwelves is { } named) // run 420: a twelve named for an event now played is in its record
         {
             foreach (var k in named.Keys.Where(k => !int.TryParse(k.AsSpan(Math.Max(0, k.Length - 4)), out var ky) || ky <= summer.Year).ToList())

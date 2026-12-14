@@ -270,6 +270,7 @@ public sealed partial class InternationalViewModel : PageViewModel
                    ?? Nations.FirstOrDefault(n => n.Mine) ?? Nations.FirstOrDefault();
         BuildDrawn();
         BuildFederation();
+        BuildDrawsAndCeremonies(); // run 434: the live draw and the medal ceremony
         if (Picking) BuildPicker();
     }
 

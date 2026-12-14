@@ -25,7 +25,7 @@ public sealed partial class InternationalViewModel
     public ObservableCollection<RecruitTile> FedTiles { get; } = new();
     public ObservableCollection<FederationRow> FedEvents { get; } = new();
 
-    [RelayCommand] private void OpenFederation() { ShowWorld = false; Picking = false; ShowFederation = true; }
+    [RelayCommand] private void OpenFederation() { HideViews(); ShowFederation = true; }
 
     private static IBrush BandBrush(int c) => c >= 70 ? Drawn.Green : c >= 50 ? Drawn.Ink : c >= 30 ? Drawn.Amber : Drawn.Red;
     private static IBrush BandEdge(int c) => c >= 70 ? Drawn.GreenBar : c >= 50 ? Drawn.Line : c >= 30 ? Drawn.GoldLine : Drawn.RedBar;
