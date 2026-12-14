@@ -97,6 +97,13 @@ public sealed class Offseason
     [System.Text.Json.Serialization.JsonIgnore] public Func<Player, long>? HumanAskFloor { get; set; }
     /// <summary>A free agent's ask of <paramref name="t"/>: his market ask, or your club's floor for him if that's higher.</summary>
     private long AskOf(Team t, Player p, long ask) => t.Id == HumanTeamId && HumanAskFloor is { } f ? Math.Max(ask, f(p)) : ask;
+    /// <summary>
+    /// Career ties step 5 (D88 A): how much a club pulls a free agent toward it because it plays where he grew up
+    /// (<see cref="People.CareerTies.PullOf"/>), added to the summer choices' club scores. Set by
+    /// <see cref="World.WorldMarket.Attach"/> from the world's college book; null (no pull) without a world. Not saved.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<Player, Team, double>? HomePullOf { get; set; }
+    private double Pull(Team t, Player p) => HomePullOf?.Invoke(p, t) ?? 0;
     /// <summary>K46 (run 230): the fewest players your club needs next season when that isn't this league's minimum (an NBA
     /// club going down needs the G League's 11, not 13). Null: the league's own minimum.</summary>
     public int? HumanRosterMin { get; set; }
@@ -651,7 +658,7 @@ public sealed class Offseason
             var choice = _league.Teams
                 .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
                             && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)))   // run 338: a prime player doesn't join a club going down
-                .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05)
+                .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05 + Pull(t, p))
                 .FirstOrDefault();
             if (choice != null) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
         }
@@ -716,7 +723,7 @@ public sealed class Offseason
                 minimum = true;
             }
             if (offers.Count == 0) continue;
-            var (team, wage) = offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05).First();
+            var (team, wage) = offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + Pull(x.t, p)).First();
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
             if (minimum ? SignAtMinimum(team, p) : SignFreeAgent(team, p, p.Age(Date) >= 30 ? 1 : 2, wage)) Report.Settled.Add((p, team, wage));
         }
@@ -749,7 +756,7 @@ public sealed class Offseason
             long Spare(Team t) => Math.Max(Math.Max(0, Room(t)), Math.Max(ContractRules.NbaMeans(t), t.Money.WageBudget) - ContractMarket.Payroll(t));
             var offers = clubs.Select(t => (t, wage: Math.Min(ask, Spare(t)))).Where(x => x.wage >= floor).ToList();
             var (team, wage) = offers.Count > 0
-                ? offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + x.wage / (double)ask * 0.2).First()
+                ? offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + x.wage / (double)ask * 0.2 + Pull(x.t, p)).First()
                 : (clubs.OrderByDescending(Spare).ThenBy(t => t.Id).First(), floor);
             if (offers.Count == 0) _rng.NextDouble();   // one draw per signing either way
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);

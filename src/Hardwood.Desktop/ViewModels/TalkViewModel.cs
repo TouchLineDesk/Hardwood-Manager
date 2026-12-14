@@ -68,7 +68,8 @@ public sealed partial class TalkViewModel : ViewModelBase
         _withContext = why == null;
         if (why == null) _lead = $"His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}."
             + (s.AskingFloorNote(p) is { } floor ? " " + floor : "")   // H61 (run 110): why a star asks more than your league pays
-            + (s.ReleaseClauseNote(p) is { } clause ? " " + clause : "");   // K1 (run 111)
+            + (s.ReleaseClauseNote(p) is { } clause ? " " + clause : "")   // K1 (run 111)
+            + (s.TieNote(p) is { } tie ? " " + tie : "");   // career ties step 5 (D88 A)
         RefreshBudget();
         Wage = BoxWage(d.Wage);
         Years = d.Years;

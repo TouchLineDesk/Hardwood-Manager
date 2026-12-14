@@ -38,7 +38,7 @@ public static class ContractTalks
     /// </summary>
     /// <param name="personality">False leaves out who he is (W7b, run 253: the loyalty discount and
     /// <see cref="People.Personalities.RenewalFactor"/>), so a note can say whether it moved this ask at all.</param>
-    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0, bool personality = true)
+    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0, bool personality = true, double tie = 0)
     {
         double wage = Math.Max(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), fin) * salaryScale, floor);
         var h = p.Hidden;
@@ -55,6 +55,9 @@ public static class ContractTalks
         // H237 (run 236): never above the league's maximum for his years in the game (Stephon Castle asked $52.5M at 23,
         // more than the MVP's $40.8M).
         wage = Math.Min(wage, ContractMarket.MaxSalary(p, on, fin) * salaryScale);
+        // Career ties step 5 (D88 A): a former player of yours, or a player whose home is where the club plays, asks a little
+        // less (capped at People.CareerTies.MaxTieShare); the floors below still hold.
+        wage *= 1 - Math.Clamp(tie, 0, People.CareerTies.MaxTieShare);
         // Review (run 110): the floor holds after a loyal player's renewal discount too, so the ask never reads under the
         // "at least $X" the talks panel shows.
         return new ContractDemand(Math.Max(Math.Max(min, Round(wage)), floor), PreferredYears(p, on));
