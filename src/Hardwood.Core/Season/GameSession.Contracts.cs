@@ -397,8 +397,25 @@ public sealed partial class GameSession
     {
         if (InNabl || HumanLeague is not { } lg || p.Age(Today) >= 31) return null;
         if (!World.Levels.TryGetValue(lg.Key, out var level)) return null;
+        // H587 (run 438): a player already in your league (or a weaker one) isn't "aiming higher" than it: Žalgiris's own
+        // starters read as too good for the LKL. And a club in the Euro Elite League plays on a bigger stage than its league.
+        if (LeagueLevelOfPlayer(p) is { } his && his <= level) return null;
+        if (World.Competitions.Any(c => c.Profile.Key == Hardwood.Core.World.Competitions.Elite && c.Season.Participants.Contains(HumanTeam.Id))) level += EliteStageLift;
         double gap = p.CurrentAbility - level;
         return gap > 22 ? $"{p.Name} is aiming higher than the {lg.Profile.Name}. Players of his level want a stronger league." : null;
+    }
+
+    /// <summary>H587: how much a Euro Elite League place adds to a club's league level when a player weighs whether it's a
+    /// strong enough stage (about a third of the gap a player will drop).</summary>
+    public const double EliteStageLift = 8;
+
+    /// <summary>H587: the level of the domestic league the player plays in now (null for a free agent, a college player or a
+    /// club with no measured level).</summary>
+    public double? LeagueLevelOfPlayer(Player p)
+    {
+        // Review (run 438): one lookup by his club, not a walk of every roster (the Transactions finder asks this per row).
+        if (p.TeamId is not int id || FindTeam(id) is not { } club || !club.Roster.Contains(p) || World.LeagueOf(club) is not { } c) return null;
+        return World.Levels.TryGetValue(c.Key, out var l) ? l : null;
     }
 
     /// <summary>

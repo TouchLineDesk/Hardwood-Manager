@@ -126,7 +126,8 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <!-- H552 (run 438): at big text the table is wider than its panel; keep the scroll bar shown so the cut columns read as "scroll", not "missing". -->
+            <ScrollViewer x:Name="TableScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
               <StackPanel x:Name="PlayerTable">
                 <Border Background="#13161D" Height="34">
                   <StackPanel Orientation="Horizontal">
