@@ -158,6 +158,7 @@ public static class YouthCups
         foreach (char c in ev.Name + "|" + n.Code) unchecked { h ^= c; h *= 1099511628211UL; }
         var rng = new Rng(seed ^ h ^ 0xAC_AD_E3_19_0430UL);
         var gen = new PlayerGenerator(rng, AcademyFirstId(ev, n));
+        // The nation's own home heritage first (weight 0: the wider world's home players), as GameWorld picks for a club abroad.
         var heritage = Heritages.All.Where(x => x.Nationalities.Contains(n.Name)).OrderBy(x => x.Weight > 0).FirstOrDefault();
         var list = new List<Player>();
         foreach (var pos in AcademyPositions)

@@ -32,6 +32,9 @@ public sealed class NationalCallUp
     /// other call-up (left out of the save, so an older save reads as before).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? AgeLimit { get; set; }
+    /// <summary>Run 430 (review): a call-up for the senior team (neither the U23 side nor a youth event): only its twelve dresses the
+    /// senior nation.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Senior => !Youth && AgeLimit == null;
     public DateOnly Named { get; set; }
     /// <summary>The day the twelve are fixed (a window: the day before it opens; a summer tournament: your first game day).</summary>
     public DateOnly Deadline { get; set; }

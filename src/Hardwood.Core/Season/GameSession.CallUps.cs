@@ -127,7 +127,7 @@ public sealed partial class GameSession
         {
             if (open() is not { } c) continue;
             if (job.EventTwelves?.ContainsKey(c.Key) == true || job.CallUp is { Final: true } done && done.Key == c.Key) continue; // named already
-            return OpenCallUp(c.Key, c.Name, summer: true, c.Start, CareerYearStart(), c.Youth, c.Limit);
+            if (OpenCallUp(c.Key, c.Name, summer: true, c.Start, CareerYearStart(), c.Youth, c.Limit)) return true; // review: a pool too short skips to the next event
         }
         return false;
     }
@@ -262,12 +262,12 @@ public sealed partial class GameSession
         // Run 430: a youth call-up moves no morale (a college career's results stay as they were).
         bool lines = c.AgeLimit == null;
         var cutSet = c.Cut.ToHashSet();
-        job.CallUpLines.RemoveAll(l => cutSet.Contains(l.PlayerId) && l.Effect > 0);
+        if (lines) job.CallUpLines.RemoveAll(l => cutSet.Contains(l.PlayerId) && l.Effect > 0);
         foreach (var id in lines ? c.Cut : new List<int>())
             job.CallUpLines.Add(new CallUpLine(id, $"Cut from {job.Name}'s twelve for {c.Event}", CallUps.CutHit, Today, c.Ends.AddDays(CallUps.CutDays)));
         // Run 366: the lift comes with a place in the twelve (a reopened call-up starts its lines again).
         string called = $"Called up by {job.Name} for {c.Event}";
-        job.CallUpLines.RemoveAll(l => l.Reason == called || l.Effect < 0 && twelve.Contains(l.PlayerId));
+        if (lines) job.CallUpLines.RemoveAll(l => l.Reason == called || l.Effect < 0 && twelve.Contains(l.PlayerId));
         _callUpPool = null;
         foreach (var id in lines ? twelve : new List<int>()) job.CallUpLines.Add(new CallUpLine(id, called, CallUps.CalledUpLift, Today, c.Summer ? CareerYearStart() : c.Ends));
         if (!c.Summer) job.LastTwelve = twelve.ToList();

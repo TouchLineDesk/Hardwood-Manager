@@ -148,6 +148,9 @@ public class YouthPipelineTests
         // The coach names a twelve the federation wouldn't: the twelve best high-school prospects only.
         var mine = pool.Where(x => hs.Contains(x.Player.Id)).Take(NationalTeams.SquadSize).Select(x => x.Player.Id).ToList();
         foreach (var id in mine) Assert.Null(s.ToggleCallUpPick(id));
+        // Review: a youth twelve never dresses the senior nation (its picks, the federation's view of the seniors).
+        Assert.Equal(seniors, s.NationalJobState.OverridesFor(window: false)!["USA"]);
+        Assert.Null(s.NationalJobState.StandbyFor(window: false));
         Assert.Null(s.ConfirmCallUp());
         int lines = s.NationalJobState.CallUpLines.Count;
         Assert.False(s.BeforeJumpCallUpStep()); // named, and nothing else this summer: the summer goes on

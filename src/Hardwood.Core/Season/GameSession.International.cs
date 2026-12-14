@@ -16,9 +16,9 @@ public sealed partial class GameSession
         _jumpDay = newYear;
         for (int y = summer.Year; y <= newYear.Year; y++)
         {
+            PlayYouthOverSummer(y, summer, newYear); // run 430 (review): first, as on the calendar, before the senior events carry their injuries
             PlayOlympicsOverSummer(y, summer, newYear);
             PlayContinentalsOverSummer(y, summer, newYear);
-            PlayYouthOverSummer(y, summer, newYear);
             PlayU23OverSummer(y, summer, newYear);
             if (WorldCup.EventIn(y) is not { } ev) continue;
             // Review (run 209): a jump that lands mid-tournament (a league that opens before Sep 15) still plays it, whole.

@@ -208,9 +208,10 @@ public static class Assistant
 
         // Run 366: your nation's call-up: it holds the game once it's due. H389 (run 374): out of work too.
         if (s.MyCallUp is { Final: false } cu && !s.CallUpReady)
-            yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s {(cu.Youth ? "U23 " : "")}twelve",
+            yield return new($"callup-{cu.Key}-{s.CallUpStopDue}", s.CallUpStopDue ? 3 : 35, $"Pick {s.NationalJobState.Name}'s {(cu.AgeLimit is { } al ? $"U{al} " : cu.Youth ? "U23 " : "")}twelve",
                 (s.CallUpStopDue ? $"The twelve for {cu.Event} is due now: the game waits for it. " : $"The call-up for {cu.Event} is open until {cu.Deadline:MMM d}. ")
-                + (cu.Youth ? $"Under-23s only ({International.U23Cup.EligibleLine(cu.Deadline.Year)}): choose" : "Choose")
+                + (cu.AgeLimit is { } lim ? $"Under-{lim}s only ({International.YouthCups.EligibleLine(cu.Deadline.Year, lim)}), high-school prospects included: choose"
+                   : cu.Youth ? $"Under-23s only ({International.U23Cup.EligibleLine(cu.Deadline.Year)}): choose" : "Choose")
                 + " from every eligible player on the International page, or take my twelve there.", "International");
         if (!s.Employed) yield break;
 
