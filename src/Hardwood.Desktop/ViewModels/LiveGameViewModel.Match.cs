@@ -197,7 +197,7 @@ public sealed partial class LiveGameViewModel
         // N5a (run 337): a national game's result says what it meant: through, out, a medal, or the group's record.
         if (IsNationalGame)
         {
-            var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam));
+            var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam), _live?.HomeScore, _live?.AwayScore);
             return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
         }
         if (!CollegeGameNow || Session.World.College is not { } cw) return null;

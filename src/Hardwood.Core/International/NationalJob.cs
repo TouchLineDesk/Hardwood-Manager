@@ -5,6 +5,10 @@ namespace Hardwood.Core.International;
 /// <summary>A federation's offer of its head coach's job (I6a, run 214, #108). Open until <see cref="Expires"/>.</summary>
 public sealed record NationalOffer(string Code, string Name, int Rank, DateOnly Made, DateOnly Expires);
 
+/// <summary>N6b (run 433): your application for an open national job; the federation answers on <see cref="ReplyOn"/>
+/// (<see cref="Answer"/> null until then).</summary>
+public sealed record NationalApplication(string Code, string Name, int Rank, DateOnly Sent, DateOnly ReplyOn, bool? Answer = null);
+
 /// <summary>One finished spell in charge of a national team.</summary>
 public sealed record NationalSpell(string Code, string Name, DateOnly From, DateOnly To, bool Sacked = false);
 
@@ -96,7 +100,11 @@ public sealed class NationalCoaching
     /// <summary>Run 366: everything that belongs to one nation's spell.</summary>
     public void ClearSpell() { CoachNation.Clear(); CoachClub = null; Caps = null; LastTwelve = null; U23Picks = null; EventTwelves = null; U23Setup = null; }
 
-    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
+    /// <summary>N6b (run 433): your applications for open national jobs this national year (null when none; older saves too).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<NationalApplication>? Applications { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsEmpty => Applications == null && Code == null && SummerHeldOn == null && SummerLeagueBefore == null && Offers.Count == 0 && LastOfferYear == 0 && Past.Count == 0;
 
     /// <summary>The picks to apply when the teams are built: your nation's twelve, or none.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -127,6 +135,52 @@ public static class NationalJob
     /// <summary>The best world rank whose federation would call a coach of this reputation: 30 (a new coach) → 36th,
     /// 50 → 26th, 70 → 16th, 90 → 6th, 100 → 1st.</summary>
     public static int BestRankFor(double reputation) => Math.Clamp((int)Math.Round(1 + (100 - Math.Clamp(reputation, 0, 100)) * 0.5), 1, 999);
+
+    /// <summary>N6b (run 433): open jobs a national year, applications a year, and the days a federation takes to answer.</summary>
+    public const int OpenJobs = 6, MaxApplications = 3, ReplyDays = 7;
+    /// <summary>N6b: an application lands up to this many places above where a federation would call you; another
+    /// <see cref="ApplyReach"/> places above that, it's a coin the federation tosses (its own hash).</summary>
+    public const int ApplyReach = 6;
+
+    /// <summary>N6b: 1 when a federation of this rank takes an applicant whose calls come from <paramref name="bestRank"/> down;
+    /// 0.5 a stretch further up; 0 beyond.</summary>
+    public static double ApplyChance(int rank, int bestRank) =>
+        rank >= bestRank - ApplyReach ? 1.0 : rank >= bestRank - 2 * ApplyReach ? 0.5 : 0.0;
+
+    /// <summary>N6b: the federation's answer, from its own hash of the seed, the nation and the national year (no shared draw).</summary>
+    public static bool Accepts(int rank, int bestRank, ulong seed, string code, int year)
+    {
+        double chance = ApplyChance(rank, bestRank);
+        if (chance >= 1.0) return true;
+        if (chance <= 0) return false;
+        return Hash(seed, code, year, 0xA991) % 1000 < (ulong)(chance * 1000);
+    }
+
+    /// <summary>
+    /// N6b (run 433): this national year's open jobs: <see cref="OpenJobs"/> ranked nations, a third of them from the world's top
+    /// 24 and the rest from below, picked by each nation's own hash of the seed and the year (no shared draw). A nation that sacked
+    /// you this year isn't among them.
+    /// </summary>
+    public static List<NationalTeam> Vacancies(IReadOnlyList<NationalTeam> ranked, ulong seed, int year, string? exclude = null)
+    {
+        var teams = ranked.Where(t => t.Rank > 0 && t.Nation.Code != exclude).ToList();
+        IEnumerable<NationalTeam> Pick(IEnumerable<NationalTeam> from, int n) =>
+            from.OrderBy(t => Hash(seed, t.Nation.Code, year, 0x0B3E)).ThenBy(t => t.Rank).Take(n);
+        int top = OpenJobs / 3;
+        return Pick(teams.Where(t => t.Rank <= 24), top).Concat(Pick(teams.Where(t => t.Rank > 24), OpenJobs - top))
+            .OrderBy(t => t.Rank).ToList();
+    }
+
+    /// <summary>FNV-1a of the seed, a nation's code, a year and a salt: the same in every process.</summary>
+    private static ulong Hash(ulong seed, string code, int year, int salt)
+    {
+        ulong h = 14695981039346656037UL;
+        void Mix(int v) { unchecked { h ^= (uint)v; h *= 1099511628211UL; } }
+        Mix(salt); Mix(year);
+        foreach (char c in code) Mix(c);
+        unchecked { h ^= seed; h *= 1099511628211UL; }
+        return h;
+    }
 
     /// <summary>The day the year's offers come.</summary>
     public static DateOnly OfferDate(int year) => new(year, OfferMonth, OfferDay);

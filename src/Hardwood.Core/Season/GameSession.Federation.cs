@@ -56,6 +56,27 @@ public sealed partial class GameSession
         else if (job.Past.LastOrDefault() is { } last) { code = last.Code; from = last.From; to = last.To; until = last.To; sacked = last.Sacked; name = last.Name; }
         else return null;
 
+        var events = FederationEvents(code, from, to);
+        events.Sort((a, b) => a.End.CompareTo(b.End));
+        int conf = FederationStart;
+        foreach (var e in events) conf = Math.Clamp(conf + e.Mood, 0, 100);
+        if (sacked) conf = Math.Min(conf, 20);
+
+        ranked ??= NationalTeams.Ranked(this);
+        var nation = ranked.FirstOrDefault(t => t.Nation.Code == code);
+        int rank = nation?.Rank ?? 0;
+        // Review (run 428): still in the job decides the branch, even when the nation can't field a pool this year.
+        var (next, nextDay, ask) = code == job.Code ? (nation != null ? FederationNext(nation, ranked)
+                : ("", (DateOnly?)null, "Your nation can't field twelve this year: the federation waits for the next qualifying cycle.")) : ("", (DateOnly?)null,
+            sacked ? "The federation ended your spell. Other nations may call from Oct 15, by reputation." : "You stepped down. Other nations may call from Oct 15, by reputation.");
+        return new FederationReport(code, name, rank, from, until, sacked, events.Sum(e => e.Won), events.Sum(e => e.Lost), conf, FederationBand(conf),
+            events, next, nextDay, ask, FederationSackRule);
+    }
+
+    /// <summary>N6 (run 428; N6b run 433 moved it here for the almanac): your nation's windows and tournaments between two days,
+    /// from the saved records, oldest first.</summary>
+    public List<FederationEvent> FederationEvents(string code, DateOnly from, DateOnly to)
+    {
         var h = World.International;
         var events = new List<FederationEvent>();
         var inv = CultureInfo.InvariantCulture;
@@ -91,19 +112,29 @@ public sealed partial class GameSession
                 wasSacked ? "has seen enough" : verdict, FederationMood(wasSacked ? "has seen enough" : verdict), true));
         }
         events.Sort((a, b) => a.End.CompareTo(b.End));
-        int conf = FederationStart;
-        foreach (var e in events) conf = Math.Clamp(conf + e.Mood, 0, 100);
-        if (sacked) conf = Math.Min(conf, 20);
+        return events;
+    }
 
-        ranked ??= NationalTeams.Ranked(this);
-        var nation = ranked.FirstOrDefault(t => t.Nation.Code == code);
-        int rank = nation?.Rank ?? 0;
-        // Review (run 428): still in the job decides the branch, even when the nation can't field a pool this year.
-        var (next, nextDay, ask) = code == job.Code ? (nation != null ? FederationNext(nation, ranked)
-                : ("", (DateOnly?)null, "Your nation can't field twelve this year: the federation waits for the next qualifying cycle.")) : ("", (DateOnly?)null,
-            sacked ? "The federation ended your spell. Other nations may call from Oct 15, by reputation." : "You stepped down. Other nations may call from Oct 15, by reputation.");
-        return new FederationReport(code, name, rank, from, until, sacked, events.Sum(e => e.Won), events.Sum(e => e.Lost), conf, FederationBand(conf),
-            events, next, nextDay, ask, FederationSackRule);
+    /// <summary>
+    /// N6b (run 433): the almanac's "Your national team" lines for a season (its first year): every spell's windows and summer
+    /// tournaments from Sep 1 of that year to Sep 30 of the next, so the summer after the season is in its edition. Reads only.
+    /// </summary>
+    public List<string> NationalAlmanacLines(int season)
+    {
+        var job = NationalJobState;
+        var lines = new List<string>();
+        var spells = job.Past.Select(p => (p.Code, p.Name, From: p.From, To: p.To, p.Sacked)).ToList();
+        if (job.Code != null) spells.Add((job.Code, job.Name, job.Since ?? Today, Today, false));
+        DateOnly start = new(season, 9, 1), end = new(season + 1, 9, 30);
+        foreach (var sp in spells)
+        {
+            DateOnly from = sp.From > start ? sp.From : start, to = sp.To < end ? sp.To : end;
+            if (from > to) continue;
+            foreach (var e in FederationEvents(sp.Code, from, to))
+                lines.Add($"{sp.Name}, {e.Name}: {e.Result}" + (e.Verdict.Length > 0 ? $" · the federation {(e.Verdict == "has seen enough" ? "had seen enough" : $"was {e.Verdict}")}" : "") + ".");
+            if (sp.Sacked && sp.To >= start && sp.To <= end) lines.Add($"{sp.Name} let you go on {sp.To.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}.");
+        }
+        return lines;
     }
 
     /// <summary>N6: the next window or tournament your nation plays, and what the federation asks of it.</summary>

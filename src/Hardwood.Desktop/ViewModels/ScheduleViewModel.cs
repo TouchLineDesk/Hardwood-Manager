@@ -29,6 +29,8 @@ public sealed class GameRow
     public string? TopTip => Played && TopPerformer.Length > 0 ? TopPerformer : null;
     /// <summary>#529: your record against this opponent since the career began, as of today.</summary>
     public string HeadToHead { get; init; } = "";
+    /// <summary>N6b (run 433): a national game's tile foot (its competition and round), in place of the club's lines.</summary>
+    public string FootOverride { get; init; } = "";
     public bool Played => Game.Played;
     public bool HasBox => Result != null && Result.Home.Lines.Count > 0;
     /// <summary>H8 (run 65): played before you took the job, so only the score is kept.</summary>
@@ -55,7 +57,7 @@ public sealed class GameRow
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>
-    public string TileFoot => Played ? (TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
+    public string TileFoot => FootOverride.Length > 0 ? FootOverride : Played ? (TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
         : HeadToHead is "–" or "" ? "No meetings yet" : $"Head-to-head {HeadToHead} going in";
 }
 
@@ -213,7 +215,12 @@ public sealed partial class ScheduleViewModel : PageViewModel
         _h2h = s.HeadToHeads(_all);
         var names = ScheduleFilter.For(_all);
         if (_all.Any(g => g.Rivalry != null)) names.Insert(Math.Min(names.Count, 1 + names.Count(n => n is ScheduleFilter.Regular or ScheduleFilter.NonConference or ScheduleFilter.Conference)), RivalryFilter);
-        if (!names.Contains(Filter)) Filter = ScheduleFilter.All;
+        // N6b (run 433): your nation's games get a chip of their own (never in the club's games or records).
+        var nat = s.MyNationalGames();
+        string? natName = nat.Count > 0 ? s.NationalJobState.Name : null;
+        if (natName != null && names.Contains(natName)) natName += " (national team)";
+        NationFilter = natName;
+        if (!names.Contains(Filter) && Filter != natName) Filter = ScheduleFilter.All;
         Filters.Clear();
         foreach (var name in names)
         {
@@ -225,6 +232,13 @@ public sealed partial class ScheduleViewModel : PageViewModel
                 Tip = $"{part.Count} game{(part.Count == 1 ? "" : "s")} scheduled: {pw + pl} played, {part.Count - pw - pl} to come"
                       + (s.InCollege && name is ScheduleFilter.All or ScheduleFilter.NonConference ? ". Event and tournament games are added as their brackets are drawn." : "") });
         }
+        if (natName != null)
+        {
+            int nw = nat.Count(g => g.Played && g.Won), nl = nat.Count(g => g.Played && !g.Won);
+            Filters.Add(new FilterChip { Name = natName, Record = nw + nl == 0 ? $"{nat.Count} scheduled" : $"{nw}-{nl}", Selected = natName == Filter,
+                Tip = $"{s.NationalJobState.Name}'s games: the last year's windows and tournaments, and the next ones drawn ({nat.Count - nw - nl} to come). Not part of your club's record." });
+        }
+        if (Filter == natName && natName != null) { FillNation(nat, natName); return; }
         // The H2H column reads as of each game (#529, "as of the current game"): before this season, plus this season's
         // meetings up to and including that game; a game to come shows the record going into it.
         var running = new Dictionary<int, H2HRecord>();
@@ -351,6 +365,58 @@ public sealed partial class ScheduleViewModel : PageViewModel
 
 public sealed partial class ScheduleViewModel
 {
+    /// <summary>N6b (run 433): the national team's chip name while you coach a nation (null otherwise).</summary>
+    public string? NationFilter { get; private set; }
+
+    /// <summary>N6b: the national team's games as the page's tiles and table (no box scores or head-to-head: score only).</summary>
+    private void FillNation(IReadOnlyList<MyGame> nat, string name)
+    {
+        var s = Session;
+        int w = 0, l = 0;
+        var nextGame = nat.FirstOrDefault(g => !g.Played);
+        foreach (var g in nat)
+        {
+            string score = "", outcome = "";
+            if (g.Played)
+            {
+                if (g.Won) w++; else l++;
+                score = $"{g.Us}-{g.Them}";
+                outcome = g.Won ? "W" : "L";
+            }
+            // The layout gate: the tile's event line is short ("Qualifier · Americas B", "World Cup 2027 · Group B"); the filter's
+            // summary and the side panel name the whole competition.
+            string ev = g.Neutral ? $"{g.Competition} · {g.Stage}" : $"Qualifier · {g.Stage}";
+            Games.Add(new GameRow
+            {
+                Game = g, Opponent = $"{g.At} {g.Opponent.FullName}", OpponentTeam = null, TileOpponent = $"{g.At} {g.Opponent.FullName}",
+                Kind = g.Played ? outcome : g == nextGame ? "next" : "later", Competition = ev, Score = score, Outcome = outcome,
+                Record = g.Played ? $"{w}-{l}" : "", HeadToHead = "–", FootOverride = g.Competition,
+            });
+        }
+        FilterSummary = $"{name}: {w}-{l}" + (Games.Count(g => !g.Played) is > 0 and var left ? $", {left} to come" : "");
+        Selected = Games.FirstOrDefault(g => !g.Played) ?? Games.LastOrDefault();
+        (FormText, var boxes) = FormLine(Games.Where(g => g.Played).Select(g => g.Game).ToList());
+        Form.Clear();
+        foreach (var b in boxes) Form.Add(b);
+        HasForm = Form.Count > 0;
+        SeasonOver = "";
+        ShowRival(null);
+        Series.Clear();
+        ShowPlayoffs = false;
+        LeagueScores.Clear();
+        ScoresTitle = $"{name}: the next game";
+        if (nextGame is { } n)
+        {
+            LeagueScores.Add($"{n.Date:ddd, MMM d} · {n.At} {n.Opponent.FullName}");
+            LeagueScores.Add(n.Competition);
+            LeagueScores.Add(n.Stage);
+        }
+        else LeagueScores.Add("Nothing drawn yet");
+        var rec = s.MyRecord;
+        Summary = $"{s.HumanLeagueName}: {rec.Wins}-{rec.Losses} · {name}: {w}-{l}";
+        Refreshed?.Invoke();
+    }
+
     /// <summary>Run 72: the form strip's boxes (the last ten results, oldest first) and its line:
     /// "Last 10: 7-3 · won 3 in a row". Empty with no game played.</summary>
     public static (string text, List<FormBox> boxes) FormLine(IReadOnlyList<MyGame> played)
