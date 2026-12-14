@@ -67,7 +67,10 @@ public sealed class TournamentDraw
     }
 
     /// <summary>"Group C: Serbia (2), Australia (9), Puerto Rico (15) and Japan (26)".</summary>
-    public string GroupLine(int g) => $"{WorldCup.GroupName(g)}: " + Joined(Groups[g].Select(c => RankOf(c) > 0 ? $"{NameOf(c)} ({RankOf(c)})" : NameOf(c)).ToList());
+    public string GroupLine(int g) => $"{WorldCup.GroupName(g)}: " + TeamsLine(g);
+
+    /// <summary>A group's teams with their world ranks, without the group's name (H588).</summary>
+    public string TeamsLine(int g) => Joined(Groups[g].Select(c => RankOf(c) > 0 ? $"{NameOf(c)} ({RankOf(c)})" : NameOf(c)).ToList());
 
     /// <summary>A draw made from a field (best first) and the groups it was drawn into.</summary>
     public static TournamentDraw Make(string key, string title, int year, DateOnly day, string host, IReadOnlyList<NationalTeam> field, List<List<string>> groups)
