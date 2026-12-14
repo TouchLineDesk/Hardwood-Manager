@@ -23,6 +23,7 @@ public sealed partial class GameSession
         SeniorFarewell(c); // run 196
         LegacyCeremony(c); // run 199: after the farewell, the same night
         PlayerStoriesCalendar(c); // run 202: player stories over four years
+        HonoursIfIdle(c); // K74 (run 437): your conference's honours when no results message will carry them
         CollegeMoments(c); // run 166: Midnight Madness, early signing, poll Monday, Championship Week, court storms, One Shining Moment
     }
 

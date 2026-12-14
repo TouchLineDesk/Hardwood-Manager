@@ -53,6 +53,10 @@ public sealed class StoryBook
     public List<int> Started { get; set; } = new();
     /// <summary>K74: followed players' college career-high points.</summary>
     public Dictionary<int, int> Highs { get; set; } = new();
+    /// <summary>K74 (review, PR #518): every player of yours, the games of his the game has seen you coach and the day it
+    /// first did ("his most since December 2026" for a player whose earlier college games it didn't see).</summary>
+    public Dictionary<int, int> SeenGames { get; set; } = new();
+    public Dictionary<int, DateOnly> SeenSince { get; set; } = new();
 
     public bool Has(int playerId, string key) => Told.Any(s => s.PlayerId == playerId && s.Key == key);
     public IEnumerable<PlayerStory> Of(int playerId) => Told.Where(s => s.PlayerId == playerId).OrderBy(s => s.Date);
@@ -198,6 +202,8 @@ public sealed partial class CollegeWorld
         Stories.Followed.RemoveAll(i => !ids.Contains(i));
         Stories.Started.RemoveAll(i => !ids.Contains(i));
         foreach (var gone in Stories.Highs.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.Highs.Remove(gone);
+        foreach (var gone in Stories.SeenGames.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.SeenGames.Remove(gone);
+        foreach (var gone in Stories.SeenSince.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.SeenSince.Remove(gone);
         var missing = rostered.Where(x => !Stories.Origins.ContainsKey(x.p.Id)).ToList();
         if (missing.Count == 0) { KeepTies(); return 0; }
         var summer = new DateOnly(Season.Year, 7, 1);

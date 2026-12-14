@@ -104,7 +104,13 @@ public class PlayerStoriesTests
             Assert.True(s.Employed);
             foreach (var st in cw.Stories.Told) _out.WriteLine($"{st.Date} {st.Key}: {st.Title}\n    {st.Text}");
             Assert.Equal(cw.Stories.Told.Count, cw.Stories.Told.Select(x => (x.PlayerId, x.Key)).Distinct().Count());
-            Assert.All(cw.Stories.Told, st => Assert.Equal(1, s.Inbox.Count(m => m.Title == st.Title)));
+            // K74 (run 437): milestones have no message of their own; they ride a results message.
+            Assert.All(cw.Stories.Told.Where(st => !GameSession.MilestoneKeys.Contains(st.Key)), st => Assert.Equal(1, s.Inbox.Count(m => m.Title == st.Title)));
+            Assert.All(cw.Stories.Told.Where(st => GameSession.MilestoneKeys.Contains(st.Key)), st =>
+            {
+                Assert.False(st.Pending);
+                Assert.DoesNotContain(s.Inbox, m => m.Title == st.Title);
+            });
             Assert.All(cw.Stories.Told, st => Assert.True(st.Posted));
             Assert.NotEmpty(cw.Stories.Told);
             // The new class came through recruiting: its origins are the recruits' own.
