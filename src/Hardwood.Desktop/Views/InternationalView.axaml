@@ -281,13 +281,33 @@
           </StackPanel>
         </c:SplitPanel>
 
+      <!-- Run 434: this summer's draws, made in late April -->
+      <Border x:Name="UpcomingDrawCard" Classes="recruitCard" BorderBrush="#C9A24A" Padding="16,12" IsVisible="{Binding HasUpcomingDraw}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3" Margin="0,0,10,0">
+            <TextBlock Text="THE DRAW" Classes="drawnHead"/>
+            <TextBlock x:Name="UpcomingDrawText" Text="{Binding UpcomingDrawLine}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button x:Name="WatchDraw" Grid.Column="1" Content="Watch the draw" Command="{Binding OpenDrawCommand}" CornerRadius="14" VerticalAlignment="Center"
+                  ToolTip.Tip="The pots by world rank, drawn into the groups one team at a time"/>
+        </Grid>
+      </Border>
+
       <!-- I2 (run 209): the latest World Cup played; I4 (run 211): or the Olympics, whichever is newer -->
       <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasCup}">
         <StackPanel Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
-            <TextBlock Text="{Binding CupTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+              <TextBlock Text="{Binding CupTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <WrapPanel Grid.Column="1" VerticalAlignment="Top">
+              <Button x:Name="CupCeremony" Classes="link" Content="Medal ceremony" Foreground="#E2C172" FontSize="12" Command="{Binding OpenCeremonyCommand}" Margin="8,0,0,0"
+                      ToolTip.Tip="The podium, the final, the MVP and the all-tournament five"/>
+              <Button x:Name="CupDraw" Classes="link" Content="The draw" Foreground="#E2C172" FontSize="12" Command="{Binding OpenCupDrawCommand}" Margin="8,0,0,0"
+                      ToolTip.Tip="How the groups were drawn, pot by pot"/>
+            </WrapPanel>
+          </Grid>
           <!-- Run 280 (-flags): the podium, each nation with its flag -->
           <ItemsControl ItemsSource="{Binding CupPodium}" ToolTip.Tip="{Binding CupMedals}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -666,6 +686,156 @@
             </ItemsControl>
           </StackPanel>
         </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- Run 434: the live group draw -->
+    <ScrollViewer x:Name="DrawScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowDraw}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <WrapPanel>
+          <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="DrawTitleText" Text="{Binding DrawTitle}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding DrawMany}">
+            <Button Content="‹" Command="{Binding PrevDrawCommand}" CornerRadius="14" ToolTip.Tip="The draw before"/>
+            <TextBlock Text="{Binding DrawPick}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+            <Button Content="›" Command="{Binding NextDrawCommand}" CornerRadius="14" ToolTip.Tip="The next draw"/>
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock x:Name="DrawLineText" Text="{Binding DrawLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+        <ItemsControl x:Name="DrawPotsList" ItemsSource="{Binding DrawPots}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="170" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DrawCardRow">
+              <Border Classes="recruitCard" Margin="0,0,10,10" Padding="12,8">
+                <StackPanel Spacing="3">
+                  <TextBlock Text="{Binding Head}" Classes="drawnHead"/>
+                  <ItemsControl ItemsSource="{Binding Teams}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DrawTeamRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Opacity="{Binding Fade}" Margin="0,1">
+                          <c:FlagMark Nation="{Binding Code}" Width="20" Height="15" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Rank}" Classes="muted" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <WrapPanel>
+          <Button x:Name="DrawContinue" Content="Continue" Command="{Binding DrawStepCommand}" IsEnabled="{Binding DrawMore}" CornerRadius="14" Margin="0,0,8,4"
+                  ToolTip.Tip="Draw the next team out of its pot"/>
+          <Button x:Name="DrawRevealAll" Content="Reveal all" Command="{Binding DrawAllCommand}" IsEnabled="{Binding DrawMore}" CornerRadius="14" Margin="0,0,8,4"/>
+          <Button Content="Start again" Command="{Binding DrawAgainCommand}" CornerRadius="14" Margin="0,0,14,4"/>
+          <TextBlock x:Name="DrawNextText" Text="{Binding DrawNext}" Classes="muted" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </WrapPanel>
+        <TextBlock x:Name="DrawDeathText" Text="{Binding DrawDeath}" Foreground="#E2C172" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                   IsVisible="{Binding DrawDeath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <ItemsControl x:Name="DrawGroupsList" ItemsSource="{Binding DrawGroups}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="190" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DrawCardRow">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" Margin="0,0,10,10" Padding="12,8" MinHeight="120">
+                <StackPanel Spacing="3">
+                  <WrapPanel>
+                    <TextBlock Text="{Binding Head}" Classes="drawnHead" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding Tag}" Foreground="#E06C6C" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                  </WrapPanel>
+                  <ItemsControl ItemsSource="{Binding Teams}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DrawTeamRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                          <c:FlagMark Nation="{Binding Code}" Width="24" Height="18" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"
+                                     Foreground="{Binding NameBrush}" ToolTip.Tip="{Binding Name}"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Rank}" Classes="muted" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- Run 434: the medal ceremony -->
+    <ScrollViewer x:Name="CeremonyScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowCeremony}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <WrapPanel>
+          <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="CeremonyTitleText" Text="{Binding CeremonyTitle}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding CeremonyMany}">
+            <Button Content="‹" Command="{Binding PrevCeremonyCommand}" CornerRadius="14" ToolTip.Tip="A later tournament"/>
+            <TextBlock Text="{Binding CeremonyPick}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+            <Button Content="›" Command="{Binding NextCeremonyCommand}" CornerRadius="14" ToolTip.Tip="An earlier tournament"/>
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock Text="{Binding CeremonyLine}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+        <Border x:Name="PodiumCard" Classes="recruitCard" Padding="16,14">
+          <StackPanel Spacing="10">
+            <ItemsControl x:Name="PodiumList" ItemsSource="{Binding Podium}" HorizontalAlignment="Center">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PodiumStep">
+                  <StackPanel Spacing="6" VerticalAlignment="Bottom" Margin="6,0" MinWidth="150" MaxWidth="220">
+                    <c:FlagMark Nation="{Binding Code}" Width="56" Height="42" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <Border Background="{Binding Brush}" Height="{Binding Height}" CornerRadius="6,6,0,0">
+                      <TextBlock Text="{Binding Medal}" Foreground="#14171D" FontWeight="ExtraBold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="CeremonyFinalText" Text="{Binding CeremonyFinal}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="*,*" x:Name="CeremonyAwards">
+          <Border Classes="recruitCard" BorderBrush="#C9A24A" Padding="16,12" Margin="0,0,7,0" IsVisible="{Binding CeremonyMvp, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="TOURNAMENT MVP" Classes="drawnHead"/>
+              <!-- a template, so a ceremony with no MVP binds nothing through a null member -->
+              <ContentControl Content="{Binding CeremonyMvp}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:CeremonyPlayerRow">
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <c:FlagMark Nation="{Binding Code}" Width="32" Height="24" VerticalAlignment="Center"/>
+                        <StackPanel>
+                          <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Nation}" Classes="muted" FontSize="12"/>
+                        </StackPanel>
+                      </StackPanel>
+                      <TextBlock Text="{Binding Line}" FontSize="12.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="recruitCard" Padding="16,12" Margin="7,0,0,0">
+            <StackPanel Spacing="6">
+              <TextBlock Text="ALL-TOURNAMENT FIVE" Classes="drawnHead"/>
+              <ItemsControl x:Name="CeremonyFiveList" ItemsSource="{Binding CeremonyFive}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CeremonyPlayerRow">
+                    <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                      <c:FlagMark Nation="{Binding Code}" Width="20" Height="15" VerticalAlignment="Top" Margin="0,2,8,0"/>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Line}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </Grid>
       </StackPanel>
     </ScrollViewer>
   </Panel>

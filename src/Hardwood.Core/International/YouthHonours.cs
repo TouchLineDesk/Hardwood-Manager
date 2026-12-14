@@ -72,3 +72,26 @@ public static class YouthHonours
     public static string CardText(IReadOnlyList<YouthHonour> honours) => honours.Count == 0 ? ""
         : Best(honours)!.Short + (honours.Count > 1 ? $" · {honours.Count} events" : "");
 }
+
+/// <summary>
+/// Run 434 (the medal ceremony and awards): a player's senior tournaments (World Cups, Olympics, continental championships and
+/// U23 Nations Cups) with his nation's placing and his own awards, read from the saved records ("Serbia World Cup 2027: gold,
+/// MVP"). The Olympic qualifiers are left out (no medals).
+/// </summary>
+public static class NationalHonours
+{
+    public static List<YouthHonour> Of(InternationalHistory h, int playerId)
+    {
+        var list = new List<YouthHonour>();
+        foreach (var rec in h.WorldCups.Concat(h.Olympics).Concat(h.Continentals).Concat(h.U23Cups).Where(r => r.Final != null)
+                     .OrderBy(r => r.Year).ThenBy(r => Season.GameSession.FinalDay(r)))
+            if (rec.Teams.FirstOrDefault(t => t.Squad.Contains(playerId)) is { } team)
+                list.Add(new YouthHonour(rec, team.Code, Season.GameSession.Placing(rec, team.Code),
+                    rec.Mvp?.PlayerId == playerId, rec.AllStarFive.Any(x => x.PlayerId == playerId)));
+        return list;
+    }
+
+    /// <summary>"Serbia World Cup 2027: gold, MVP · Serbia EuroBasket 2029: silver, all-tournament five": medals and awards only.</summary>
+    public static string Line(IEnumerable<YouthHonour> honours) =>
+        string.Join(" · ", honours.Where(x => x.Medal != "" || x.Mvp || x.AllStar).Select(x => x.Line));
+}

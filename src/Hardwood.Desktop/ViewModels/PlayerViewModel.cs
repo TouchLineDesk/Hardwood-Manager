@@ -113,6 +113,9 @@ public sealed partial class PlayerViewModel : PageViewModel
         // Run 431 (youth pipeline part 2): his youth events and medals ("USA U18 AmeriCup 2028: gold, MVP").
         if (Hardwood.Core.International.YouthHonours.Of(s.World.International, p.Id) is { Count: > 0 } youth)
             bits.Add(string.Join(" · ", youth.Select(x => x.Line)));
+        // Run 434 (the medal ceremony): his senior medals and tournament awards ("Serbia World Cup 2027: gold, MVP").
+        if (Hardwood.Core.International.NationalHonours.Line(Hardwood.Core.International.NationalHonours.Of(s.World.International, p.Id)) is { Length: > 0 } medals)
+            bits.Add(medals);
         if (hall != null) bits.Add($"Hall of Fame ({hall.Year})");
         if (retiredBy.Count > 0) bits.Add($"Number retired by {string.Join(", ", retiredBy)}");
         Honours = bits.Count == 0 ? "" : string.Join(" · ", bits);

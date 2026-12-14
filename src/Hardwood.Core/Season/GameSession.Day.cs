@@ -242,6 +242,7 @@ public sealed partial class GameSession
         NationalJobDay(); // I6a (run 214): the national-team offers, on their own stream
         NationalCallUpDay(); // N2 (run 334): the window's call-up, its deadline and the morale lines
         NationalScoutingDay(); // run 431 (youth pipeline part 2): the national coach's monthly report on his pool
+        TournamentDrawDay(); // run 434: the World Cup and continental draws, in late April
         bool inSeason = Abroad ? Phase != SessionPhase.Offseason : Phase is SessionPhase.RegularSeason or SessionPhase.Postseason;
         if (inSeason && Today.DayOfWeek == DayOfWeek.Monday)
         {

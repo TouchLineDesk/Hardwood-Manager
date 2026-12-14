@@ -30,7 +30,7 @@ public sealed partial class InternationalViewModel
     [ObservableProperty] private bool _showHow;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMain))] private bool _showWorld;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMain))] private bool _picking;
-    public bool ShowMain => !ShowWorld && !Picking && !ShowFederation;
+    public bool ShowMain => !ShowWorld && !Picking && !ShowFederation && !ShowDraw && !ShowCeremony;
     public ObservableCollection<RecruitTile> Tiles { get; } = new();
     public ObservableCollection<RoadStep> Road { get; } = new();
     [ObservableProperty] private string _roadTitle = "";
@@ -44,8 +44,10 @@ public sealed partial class InternationalViewModel
     [ObservableProperty] private string _pickButton = "Pick your twelve";
 
     [RelayCommand] private void ToggleHow() => ShowHow = !ShowHow;
-    [RelayCommand] private void OpenWorld() { Picking = false; ShowFederation = false; ShowWorld = true; }
-    [RelayCommand] private void BackToMain() { ShowWorld = false; Picking = false; ShowFederation = false; Refresh(); }
+    [RelayCommand] private void OpenWorld() { HideViews(); ShowWorld = true; }
+    [RelayCommand] private void BackToMain() { HideViews(); _backing = true; try { Refresh(); } finally { _backing = false; } }
+    /// <summary>Run 434: "‹ International" goes back to the page, never into a ceremony.</summary>
+    private bool _backing;
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
     private static string D(DateOnly d) => d.ToString("MMM d", Inv);
