@@ -33,7 +33,7 @@ public sealed partial class InternationalViewModel
     private void BuildFederation()
     {
         FedTiles.Clear(); FedEvents.Clear();
-        var f = Session.Federation();
+        var f = Session.Federation(_teams);
         HasFederation = f != null;
         if (f == null) { ShowFederation = false; FedEmpty = true; FedTitle = FedLine = FedAsk = FedRule = ""; return; }
         bool current = f.Until == null;
@@ -47,7 +47,7 @@ public sealed partial class InternationalViewModel
 
         FedTiles.Add(new("CONFIDENCE", $"{f.Confidence}", BandBrush(f.Confidence), f.Sacked ? "the federation ended it" : f.Band, BandEdge(f.Confidence),
             $"{GameSession.FederationStart} when you were hired; windows move it 2 a win and 2 a loss (8 at most), tournaments by the verdict "
-            + "(delighted +20, pleased +12, satisfied +3, disappointed −15). It's the federation's mood: only a tournament's own result can end the job."));
+            + "(delighted +20, pleased +12, satisfied +3, disappointed −15; a sack −40, and 20 at most after it). An Olympic qualifier isn't judged. It's the federation's mood: only a tournament's own result can end the job."));
         FedTiles.Add(new("YOUR RECORD", f.Record, Drawn.Ink, f.Events.Count == 0 ? "no games yet" : $"{Drawn.Plural(f.Events.Count(e => !e.Tournament), "window")} · {Drawn.Plural(f.Events.Count(e => e.Tournament), "tournament")}",
             Drawn.Line, "Every qualifier and tournament game your nation played while you were its head coach"));
         FedTiles.Add(new("WORLD RANK", f.Rank > 0 ? $"#{f.Rank}" : "–", Drawn.Ink, "the seed the federation judges by", Drawn.Line,

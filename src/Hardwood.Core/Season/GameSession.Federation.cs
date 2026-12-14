@@ -46,7 +46,8 @@ public sealed partial class GameSession
     /// tournament asks; or, out of the job, the last spell (with the sack if it ended that way). Reads only. Null when you have never
     /// coached a nation.
     /// </summary>
-    public FederationReport? Federation()
+    /// <param name="ranked">The world ranking already built (<see cref="NationalTeams.Ranked"/>, a world-wide pass), or null to build it.</param>
+    public FederationReport? Federation(IReadOnlyList<NationalTeam>? ranked = null)
     {
         var job = NationalJobState;
         string? code = job.Code;
@@ -70,6 +71,9 @@ public sealed partial class GameSession
             events.Add(new FederationEvent($"{month.ToString("MMMM yyyy", inv)} window", end, won, mine.Count - won,
                 $"{won}-{mine.Count - won} · {w.Target} qualifying", "", WindowMood(won, mine.Count - won), false));
         }
+        // Review (run 428): an Olympic qualifying tournament is never judged (ReviewTournaments sees only the Olympics, World
+        // Cups and continentals): its games count, with no verdict and no mood. U23 cups are never the senior federation's.
+        var judged = h.WorldCups.Concat(h.Olympics).Concat(h.Continentals).ToHashSet();
         foreach (var rec in h.WorldCups.Concat(h.Olympics).Concat(h.Continentals).Concat(h.OlympicQualifiers))
         {
             if (rec.Teams.All(t => t.Code != code) || rec.Games.Count == 0) continue;
@@ -78,30 +82,34 @@ public sealed partial class GameSession
             if (!DateOnly.TryParseExact($"{lastGame.Day} {rec.Year}", "MMM d yyyy", inv, DateTimeStyles.None, out var end)) continue;
             if (end < from || end > to.AddDays(1)) continue;
             bool major = rec.Kind is "" or "WorldCup" or "Olympics";
-            var (_, wasSacked, verdict) = NationalGames.Review(rec, code, major);
+            var (_, wasSacked, verdict) = judged.Contains(rec) ? NationalGames.Review(rec, code, major) : (0.0, false, "");
             var mine = rec.Games.Where(g => g.Home == code || g.Away == code).ToList();
             int won = mine.Count(g => g.Winner == code);
             int seed = NationalGames.SeedPlace(rec, code);
             events.Add(new FederationEvent(rec.Short, end, won, mine.Count - won,
-                $"{Placing(rec, code)} · seeded {Ordinal(seed)} of {rec.Teams.Count}", wasSacked ? "has seen enough" : verdict, FederationMood(wasSacked ? "has seen enough" : verdict), true));
+                $"{Placing(rec, code)} · seeded {Ordinal(seed)} of {rec.Teams.Count}" + (verdict == "" ? " · not judged" : ""),
+                wasSacked ? "has seen enough" : verdict, FederationMood(wasSacked ? "has seen enough" : verdict), true));
         }
         events.Sort((a, b) => a.End.CompareTo(b.End));
         int conf = FederationStart;
         foreach (var e in events) conf = Math.Clamp(conf + e.Mood, 0, 100);
         if (sacked) conf = Math.Min(conf, 20);
 
-        var nation = NationalTeams.Ranked(this).FirstOrDefault(t => t.Nation.Code == code);
+        ranked ??= NationalTeams.Ranked(this);
+        var nation = ranked.FirstOrDefault(t => t.Nation.Code == code);
         int rank = nation?.Rank ?? 0;
-        var (next, nextDay, ask) = code == job.Code && nation != null ? FederationNext(nation) : ("", (DateOnly?)null,
+        // Review (run 428): still in the job decides the branch, even when the nation can't field a pool this year.
+        var (next, nextDay, ask) = code == job.Code ? (nation != null ? FederationNext(nation, ranked)
+                : ("", (DateOnly?)null, "Your nation can't field twelve this year: the federation waits for the next qualifying cycle.")) : ("", (DateOnly?)null,
             sacked ? "The federation ended your spell. Other nations may call from Oct 15, by reputation." : "You stepped down. Other nations may call from Oct 15, by reputation.");
         return new FederationReport(code, name, rank, from, until, sacked, events.Sum(e => e.Won), events.Sum(e => e.Lost), conf, FederationBand(conf),
             events, next, nextDay, ask, FederationSackRule);
     }
 
     /// <summary>N6: the next window or tournament your nation plays, and what the federation asks of it.</summary>
-    private (string Next, DateOnly? Day, string Ask) FederationNext(NationalTeam me)
+    private (string Next, DateOnly? Day, string Ask) FederationNext(NationalTeam me, IReadOnlyList<NationalTeam> ranked)
     {
-        var group = MyQualifyingGroup(NationalTeams.Ranked(this));
+        var group = MyQualifyingGroup(ranked);
         var inv = CultureInfo.InvariantCulture;
         // A summer tournament your nation is in (called up, or being played): it comes before anything else.
         if (MyCallUp is { Summer: true, Youth: false } cu)

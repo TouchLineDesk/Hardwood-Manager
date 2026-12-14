@@ -138,6 +138,39 @@ public class FederationTests
     }
 
     [Fact]
+    public void An_olympic_qualifier_counts_its_games_but_is_never_judged()
+    {
+        var s = NewCareer();
+        string code = Hire(s);
+        var rec = GroupExitAsTopSeed(s, code);
+        rec.Kind = "Olympic qualifying"; rec.Name = "Olympic qualifying tournament (test)";
+        s.World.International.OlympicQualifiers.Add(rec);
+        var f = s.Federation()!;
+        Assert.Equal(GameSession.FederationStart, f.Confidence); // ReviewTournaments never sees a qualifier
+        Assert.Equal("0-3", f.Record);
+        var t = f.Events.Single();
+        Assert.Equal("", t.Verdict);
+        Assert.Equal(0, t.Mood);
+        Assert.Contains("not judged", t.Result);
+        Assert.Equal(code, s.NationalJobState.Code);
+    }
+
+    [Fact]
+    public void A_resigned_spell_is_the_last_spell_and_not_a_sack()
+    {
+        var s = NewCareer();
+        string code = Hire(s);
+        AddWindow(s, code, 1, 1);
+        Assert.True(s.ResignNationalJob());
+        var f = s.Federation()!;
+        Assert.False(f.Sacked);
+        Assert.Equal(s.Today, f.Until);
+        Assert.Equal("1-1", f.Record);
+        Assert.Contains("stepped down", f.Ask);
+        Assert.Equal(f.Confidence, GameSession.FederationStart);
+    }
+
+    [Fact]
     public void Every_verdict_the_review_gives_has_a_mood()
     {
         foreach (var v in new[] { "delighted", "pleased", "satisfied", "disappointed", "has seen enough" })
