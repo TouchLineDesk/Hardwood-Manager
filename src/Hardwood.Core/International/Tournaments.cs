@@ -406,6 +406,26 @@ public static class Continentals
             .Take(size).OrderBy(t => t.Rank).ToList();
     }
 
+    /// <summary>A championship's own stream (one per year and zone).</summary>
+    public static Rng StreamOf(GameSession s, int year, FibaZone zone) =>
+        new(s.Seed ^ 0xF1BA_C0A7_0000_0021UL ^ ((ulong)(uint)(year * 10 + (int)zone) * 0x9E3779B97F4A7C15UL));
+
+    /// <summary>H586 (run 436): the championship's draw, as the World Cup's: pots of one team a group by rank (the field is best
+    /// first), each pot shuffled into the groups; a last, part-filled pot goes to groups picked at random. Same group count and sizes
+    /// as <see cref="Tournament.Groups"/>; one zone, so no zone limits.</summary>
+    public static List<List<string>> Draw(IReadOnlyList<NationalTeam> field, int size, Rng rng)
+    {
+        int groups = Math.Max(1, (int)Math.Round(field.Count / (double)size, MidpointRounding.AwayFromZero));
+        var lists = Enumerable.Range(0, groups).Select(_ => new List<string>()).ToList();
+        for (int start = 0; start < field.Count; start += groups)
+        {
+            var slots = Enumerable.Range(0, groups).ToList();
+            for (int i = slots.Count - 1; i > 0; i--) { int j = rng.Next(0, i + 1); (slots[i], slots[j]) = (slots[j], slots[i]); }
+            for (int k = 0; k < groups && start + k < field.Count; k++) lists[slots[k]].Add(field[start + k].Nation.Code);
+        }
+        return lists;
+    }
+
     /// <summary>Run 434 (the live draw): a championship's field as <see cref="Play"/> builds it, read on the draw's day.</summary>
     public static (List<NationalTeam> Field, int GroupSize) FieldFor(GameSession s, FibaEvent ev)
     {
@@ -433,9 +453,16 @@ public static class Continentals
             var points = FibaRanking.Current(h, built);
             var ranked = FibaRanking.Apply(built, points).Where(t => t.Rank > 0 && t.Nation.Zone == spec.Zone).ToList();
             var field = Field(ranked, spec.Zone, spec.Size, Qualifying.ZoneOrder(h, Target(year), points));
-            var rng = new Rng(s.Seed ^ 0xF1BA_C0A7_0000_0021UL ^ ((ulong)(uint)(year * 10 + (int)spec.Zone) * 0x9E3779B97F4A7C15UL));
+            var rng = StreamOf(s, year, spec.Zone);
+            // H586 (run 436): the groups are drawn (pots by rank, random within a pot) from the championship's own stream, first,
+            // so a career that lived the April draw consumes the stream exactly as one that didn't. While the field is the one
+            // drawn in April (a fresh copy of the same stream), both play the same groups; a saved draw wins over a re-deal, and
+            // a team gone from the field since is replaced in its slot (TournamentDraw.Keep), so a changed field can differ.
+            var dealt = Draw(field, spec.GroupSize, rng);
+            var saved = h.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups;
+            var groups = saved == null ? dealt : TournamentDraw.Keep(saved, field.Select(t => t.Nation.Code).ToList()) ?? dealt; // review: never the serpentine
             var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine,
-                h.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups);
+                groups);
             if (rec == null) continue;
             rec.Zone = NationalTeams.ZoneName(spec.Zone);
             list.Add(rec);

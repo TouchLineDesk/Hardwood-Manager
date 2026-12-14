@@ -51,7 +51,9 @@ public sealed partial class GameSession
                 if (Today >= ev.Start || h.Draws?.Any(d => d.Key == ev.Name) == true) continue;
                 var (field, size) = Continentals.FieldFor(this, ev);
                 if (field.Count < 4) continue;
-                made.Add(TournamentDraw.Make(ev.Name, ev.Name, year, Min(drawDay, Today), ev.Where, field, Tournament.Groups(field, size)));
+                var zone = field[0].Nation.Zone;
+                made.Add(TournamentDraw.Make(ev.Name, ev.Name, year, Min(drawDay, Today), ev.Where, field,
+                    Continentals.Draw(field, size, Continentals.StreamOf(this, year, zone)))); // H586: the stream it's played from
             }
         if (made.Count == 0) return;
         (h.Draws ??= new()).AddRange(made);
@@ -94,8 +96,9 @@ public sealed partial class GameSession
                 Post($"{d.Short} draw: {d.NameOf(mine)} in {WorldCup.GroupName(yours)}", body, "World");
             }
             else if (deathLine != "")
+                // H588 (run 436): the digest prints "title: body", so the body names the teams, not the group again.
                 PostWorld($"The {d.Short} draw: {WorldCup.GroupName(death)} is the group of death",
-                    $"{deathLine} The draw is on the International page.");
+                    $"{d.TeamsLine(death)}. The draw is on the International page.");
         }
     }
 
