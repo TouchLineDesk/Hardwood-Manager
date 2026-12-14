@@ -285,6 +285,11 @@ public sealed class EngineConfig
     /// <summary>H357 (run 391): a pro injury keeps a man out at least this many days, so a knock costs the next game (games
     /// come every one to three days; a one-day illness used to heal before the next tip-off and cost nothing).</summary>
     public int InjuryMinDays { get; set; } = 3;
+    /// <summary>D90 (run 427, Danny's number): a pro knock or strain (Minor and Moderate kinds) keeps a man out this many times
+    /// the catalogue's days, so a club loses about 200 games a season to injury (it was about 120; real 2024-25 273-536). The
+    /// count of injuries, the Severe and season-ending kinds (and so the lasting attribute loss) are unchanged; college and
+    /// national tournaments keep the catalogue's days. Measured with <c>hardwood availability --days</c>.</summary>
+    public double InjuryDaysScale { get; set; } = 2.4;
     /// <summary>H357 (run 391): a computer coach's nights off for fit men (<c>Lineups.Sits</c>), pro games only, October to
     /// March. The ninth and tenth men sit this share of nights on a coach's decision.</summary>
     public double CoachDecisionChance { get; set; } = 0.30;

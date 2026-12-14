@@ -56,7 +56,7 @@ public sealed class Run391AvailabilityTests
         _out.WriteLine($"now: {now.AtAll82} of {now.Played} at 82; 30+ mpg average {now.HeavyMeanGames:0.0} games; {now.InjuriesAClub:0.0} injuries a club");
         Assert.True(old.AtAll82 >= 120, $"the old engine had {old.AtAll82} at 82");
         Assert.InRange(now.AtAll82, 5, 30);          // real: 11 (2024-25) and 18 (2025-26)
-        Assert.InRange(now.HeavyMeanGames, 62, 74);  // was 77
+        Assert.InRange(now.HeavyMeanGames, 55, 74);  // was 77; D90 (run 427): knocks last longer, 59-62
         Assert.InRange(now.InjuriesAClub, 15, 35);   // was about 7
     }
 

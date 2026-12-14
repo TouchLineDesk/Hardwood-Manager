@@ -40,7 +40,8 @@ public sealed class InjuryEngine
             if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= proneness * (age >= 30 ? 1.3 : 1.0) * (_college ? 1.0 : _cfg.SevereInjuryWeightScale);
         }
         var kind = kinds[rng.WeightedIndex(weights)];
-        int days = Math.Max(_college ? 1 : Math.Max(1, _cfg.InjuryMinDays), (int)Math.Round(rng.Next(kind.MinDays, kind.MaxDays + 1) * staffRecovery));
+        double scale = _college || kind.Severity >= InjurySeverity.Severe ? 1.0 : _cfg.InjuryDaysScale;
+        int days = Math.Max(_college ? 1 : Math.Max(1, _cfg.InjuryMinDays), (int)Math.Round(rng.Next(kind.MinDays, kind.MaxDays + 1) * scale * staffRecovery));
 
         int loss = 0;
         if (kind.Physical)

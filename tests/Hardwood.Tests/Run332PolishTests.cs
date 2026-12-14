@@ -65,7 +65,9 @@ public class Run332PolishTests
         var story = s.Inbox.First(m => m.Title.StartsWith("FIBA window: qualifiers")).Body;
         _out.WriteLine(story);
         Assert.DoesNotContain("with Victor Wembanyama", story);
-        Assert.Contains("Stayed with you: Victor Wembanyama (France)", story);
+        // Run 427 (D90): knocks last longer, so on the story's day the USA's twelve holds Stephon Castle too, named first.
+        var stayed = story.Split('\n').Single(l => l.StartsWith("Stayed with you: "));
+        Assert.Contains("Victor Wembanyama (France)", stayed);
         Assert.Contains("NBA clubs keep their players through the windows, unless a nation is short of twelve.", story);
         Assert.DoesNotContain("Club players stay with their clubs", story);
 
