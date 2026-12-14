@@ -102,7 +102,7 @@ public sealed partial class InternationalViewModel
         }
         // After a new tournament's final, the ceremony comes first, on the page's own view (not over a call-up or the
         // federation); it counts as seen once closed.
-        if (!Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh)
+        if (!_backing && !Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh)
         {
             OpenCeremonyAt(_ceremonies.IndexOf(fresh));
             _ceremonyAuto = fresh;
