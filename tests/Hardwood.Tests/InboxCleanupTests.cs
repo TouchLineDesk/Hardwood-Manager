@@ -45,7 +45,7 @@ public class InboxCleanupTests
         int read = s.Inbox.Count(m => m.Read && s.CanDelete(m));
         Assert.Equal(read, s.DeleteAllRead());
         Assert.Contains(s.Inbox, m => m.Id == target.Id);
-        Assert.DoesNotContain(s.Inbox, m => m.Read && m.Id != target.Id);
+        Assert.DoesNotContain(s.Inbox, m => m.Read && s.CanDelete(m)); // run 428: any message with an open question stays (not only ours)
 
         int games = s.Inbox.Count(m => m.Category == "Game" && s.CanDelete(m));
         Assert.Equal(games, s.DeleteWhere(m => m.Category == "Game"));

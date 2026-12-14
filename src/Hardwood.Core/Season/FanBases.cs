@@ -92,11 +92,12 @@ public static class FanBases
     /// How much of a real club's support above or below 50 reaches its money (revenue, and the facilities a new world seeds
     /// from it). The old fan bases were luck that faded toward 50 each summer; an anchored one lasts, and at full weight the big
     /// markets' extra revenue and facilities cut the different champions in 25 seasons from 12–13 to 9–10 (audit seeds 77 and
-    /// 2026); at half weight 12–11, with the wins' spread 12.4. The page still shows the whole fan base; a made-up club's money reads it whole, as before.
+    /// 2026); at half weight 12–11, with the wins' spread 12.4. Danny chose full weight (Dec 14, #1830 reversed: run 428), accepting
+    /// fewer different champions (D89 B). The page shows the whole fan base; a made-up club's money reads it whole, as before.
     /// The match-day plan's ticket demand (<see cref="Business.Plan"/>, your club only) reads the whole fan base on purpose: a big
     /// following is what lets a club charge more (review answer).
     /// </summary>
-    public const double MoneyShare = 0.5;
+    public const double MoneyShare = 1.0;
 
     /// <summary>The fan base a club's money reads: a real club's at <see cref="MoneyShare"/> of its distance from 50.</summary>
     public static double MoneyFans(Team t) => Anchor(t) is null ? t.Money.FanBase : 50 + MoneyShare * (t.Money.FanBase - 50);
