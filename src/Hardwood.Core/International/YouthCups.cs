@@ -81,8 +81,9 @@ public static class YouthCups
     /// academies, where most of the world's teenagers play, aren't in the game world; the US high schools and colleges are).</summary>
     public const int AcademyBelow = 24;
 
-    /// <summary>The academy players' level against the best real youth pool's (a touch under, so the deepest pool keeps its edge).</summary>
-    public const double AcademyShare = 0.97;
+    /// <summary>The academy players' level against the best real youth pool's: under it, so the deepest pool keeps its edge (run 430:
+    /// at 0.90 the USA won 5 of 8 U19 World Cups and 8 of 8 U18 AmeriCups over eight seeds; at 0.97, 0 of 5).</summary>
+    public const double AcademyShare = 0.90;
 
     /// <summary>How much more the academies differ than the senior teams do (a level goes with senior strength to this power).</summary>
     public const double AcademySpread = 1.5;
