@@ -26,10 +26,11 @@ public sealed partial class GameSession
         var hurt = team.Squad.Where(x => x.Player.IsHurt(day)).ToList();
         lines.Add($"Your twelve: {team.Squad.Count - hurt.Count} of {team.Squad.Count} fit"
             + (hurt.Count == 0 ? "." : ". Hurt: " + string.Join(", ", hurt.Select(x => $"{x.Player.Name} ({ClubWord(x)}, back {x.Player.Injury!.ReturnDate:MMM d})")) + "."));
-        var form = team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();
+        // Club form only while the season is on (in the summer the lines are last season's).
+        var form = Phase == SessionPhase.Offseason ? new() : team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();
         if (form.Count > 0)
             lines.Add("In form: " + string.Join(", ", form.Select(f => $"{f.x.Player.Name} ({ClubWord(f.x)}) {f.Line.Ppg:0.0} points a game")) + ".");
-        // The youth pool: the nation's best under-19, and the best who turned fifteen (the youth pools' floor) since last month.
+        // The youth pool: the nation's best under-19, and the best who turned fifteen (the youth pools' floor) in the month just gone.
         var youth = YouthCups.Entries(this, day, 19).Where(e => NationalTeams.NationOf(e.P.Nationality)?.Code == code && e.P.Age(day) >= YouthCups.MinAge)
             .OrderByDescending(e => e.P.CurrentAbility).ThenBy(e => e.P.Id).ToList();
         if (youth.Count > 0)
@@ -38,7 +39,7 @@ public sealed partial class GameSession
             lines.Add($"Youth pool: {youth.Count:N0} under-19s. The best: {YouthWord(best.P, best.Club, best.College)}.");
             var month = day.AddMonths(-1);
             if (youth.FirstOrDefault(e => e.P.Age(day) == YouthCups.MinAge && e.P.Age(month) < YouthCups.MinAge) is { P: not null } fresh && fresh.P != best.P)
-                lines.Add($"Newly eligible: {YouthWord(fresh.P, fresh.Club, fresh.College)}, fifteen this month.");
+                lines.Add($"Newly eligible: {YouthWord(fresh.P, fresh.Club, fresh.College)}, turned fifteen in {month:MMMM}.");
         }
         return string.Join("\n\n", lines);
     }

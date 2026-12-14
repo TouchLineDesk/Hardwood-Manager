@@ -165,7 +165,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
     /// it in the morale slot ("USA U18 gold"); everyone else keeps his morale there (his page lists his youth events).</summary>
     private static CardFact? Youth(GameSession s, Player p)
     {
-        if (p.TeamId != null) return null;
+        if (p.TeamId != null || s.World.College?.RecruitOf(p) == null) return null; // review: high-school recruits only
         var youth = Hardwood.Core.International.YouthHonours.Of(s.World.International, p.Id);
         return youth.Count == 0 ? null
             : new("YOUTH", Hardwood.Core.International.YouthHonours.Best(youth)!.Short, youth.Any(x => x.Medal != "") ? Amber : Text, string.Join("\n", youth.Select(x => x.Line)));

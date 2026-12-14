@@ -112,7 +112,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private IBrush _curStarBrush = SquadHeaderModel.Muted;
     [ObservableProperty] private string _curRanks = "";
     [ObservableProperty] private string _curBio = "";
-    /// <summary>Run 431 (youth pipeline part 2): his youth events ("USA U18 gold · 2 events · ranked 3 higher for it"), or "".</summary>
+    /// <summary>Run 431 (youth pipeline part 2): his youth events ("USA U18 gold · 2 events · the services' rating +5"), or "".</summary>
     [ObservableProperty] private string _curYouth = "";
     [ObservableProperty] private string _curYouthTip = "";
     [ObservableProperty] private string _curProjection = "";
