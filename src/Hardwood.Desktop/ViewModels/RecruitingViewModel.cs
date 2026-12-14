@@ -112,6 +112,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private IBrush _curStarBrush = SquadHeaderModel.Muted;
     [ObservableProperty] private string _curRanks = "";
     [ObservableProperty] private string _curBio = "";
+    /// <summary>Run 431 (youth pipeline part 2): his youth events ("USA U18 gold · 2 events · the services' rating +5"), or "".</summary>
+    [ObservableProperty] private string _curYouth = "";
+    [ObservableProperty] private string _curYouthTip = "";
     [ObservableProperty] private string _curProjection = "";
     [ObservableProperty] private IBrush _curProjectionBrush = SquadHeaderModel.Muted;
     [ObservableProperty] private string _curPlace = "";
@@ -334,7 +337,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
 
     private void ClearCurrent()
     {
-        CurInitials = CurStarsOn = CurStarsOff = CurRanks = CurBio = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
+        CurInitials = CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
         Schools = Array.Empty<RecruitSchoolLine>(); Weighs = Array.Empty<RecruitWeighLine>(); Actions = Array.Empty<RecruitActionButton>(); Log = Array.Empty<string>();
     }
 
@@ -347,6 +350,10 @@ public sealed partial class RecruitingViewModel : PageViewModel
         CurStarsOn = CollegeCards.On(r.Stars); CurStarsOff = CollegeCards.Off(r.Stars); CurStarBrush = CollegeCards.StarEdge(r.Stars);
         CurRanks = $"No. {r.Rank} nationally · No. {stateRank} in {CollegeWorld.StateName(r.State)} · No. {posRank} at {p.PrimaryPosition}";
         CurBio = $"{PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · Class of {r.ClassOf}";
+        var youth = Hardwood.Core.International.YouthHonours.Of(Session.World.International, p.Id);
+        CurYouth = youth.Count == 0 ? "" : Hardwood.Core.International.YouthHonours.CardText(youth) + (r.Buzz > 0 ? $" · the services' rating +{r.Buzz}" : "");
+        CurYouthTip = youth.Count == 0 ? "" : string.Join("\n", youth.Select(x => x.Line))
+            + $"\n\nYouth events add a little to how the recruiting services rate him (up to +{Hardwood.Core.International.YouthHonours.MaxBuzz} on their projection).";
         var k = CollegeWorld.PriorityOf(p);
         CurProjection = $"Potential {c.Ceiling(p)} by 22 (the services say {r.Projection}) · cares most about {CollegeWorld.PriorityShort(k)} (★)";
         CurProjectionBrush = SquadHeaderModel.Muted;

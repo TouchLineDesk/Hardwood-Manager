@@ -21,6 +21,9 @@ public sealed class Recruit
     public int Projection { get; set; }
     /// <summary>How the services misjudge him, fixed for life (they keep the same blind spot as he grows).</summary>
     public int Bias { get; set; }
+    /// <summary>Youth pipeline part 2 (run 431): what his youth events add to the services' projection when they rank his class
+    /// (0 to <see cref="International.YouthHonours.MaxBuzz"/>; set after the summer's youth events). Saved; older saves read 0.</summary>
+    public int Buzz { get; set; }
     public int? CommittedTo { get; set; }
     public DateOnly? CommittedOn { get; set; }
 
@@ -218,14 +221,43 @@ public sealed partial class CollegeWorld
             double sd = 9 - 1.5 * (age - YoungestAge);
             r.Projection = (int)Math.Round(Destined.GetValueOrDefault(p.Id, p.CurrentAbility) + r.Bias + rng.NextGaussian(0, sd));
         }
+        AssignRanks(cls);
+    }
+
+    /// <summary>Rank a class by the services' projection plus his youth buzz (run 431; no draws) and give the stars by rank.</summary>
+    private void AssignRanks(IEnumerable<Player> cls)
+    {
         int rank = 1;
-        foreach (var p in cls.OrderByDescending(p => Recruits[p.Id].Projection).ThenBy(p => p.Id))
+        foreach (var p in cls.OrderByDescending(p => Recruits[p.Id].Projection + Recruits[p.Id].Buzz).ThenBy(p => p.Id))
         {
             var r = Recruits[p.Id];
             r.Rank = rank;
             r.Stars = rank <= FiveStars ? 5 : rank <= FiveStars + FourStars ? 4 : rank <= FiveStars + FourStars + ThreeStars ? 3 : 2;
             rank++;
         }
+    }
+
+    /// <summary>
+    /// Youth pipeline part 2 (run 431): the services take note of the summer's youth events. Every high-school prospect's buzz is
+    /// set from <paramref name="buzzOf"/> and each class whose buzz changed is ranked again on the projections it already has
+    /// (no draws, so no shared stream moves; a class with no youth players keeps its order). Returns the recruits who climbed into
+    /// a higher star band, best first, for the summer's youth message.
+    /// </summary>
+    public List<(Player P, Recruit R, int StarsBefore)> ApplyYouthBuzz(Func<int, int> buzzOf)
+    {
+        var raised = new List<(Player, Recruit, int)>();
+        var changed = new HashSet<int>();
+        foreach (var p in Prospects)
+            if (Recruits.TryGetValue(p.Id, out var r) && buzzOf(p.Id) is var b && b != r.Buzz) { r.Buzz = b; changed.Add(r.ClassOf); }
+        foreach (var classOf in changed.OrderBy(c => c))
+        {
+            var cls = ClassOf(classOf).ToList();
+            var before = cls.ToDictionary(p => p.Id, p => Recruits[p.Id].Stars);
+            AssignRanks(cls);
+            foreach (var p in cls)
+                if (Recruits[p.Id] is var r && r.Buzz > 0 && r.Stars > before[p.Id]) raised.Add((p, r, before[p.Id]));
+        }
+        return raised.OrderBy(x => x.Item2.Rank).ToList();
     }
 
     // ------------------------------------------------------------------------------------------

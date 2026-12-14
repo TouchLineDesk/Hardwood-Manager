@@ -110,6 +110,9 @@ public sealed partial class PlayerViewModel : PageViewModel
         // CS5 (run 135): college honours, on a college player's page and on a graduate's for the rest of his career.
         if (s.World.College?.HonoursOf(p.Id) is { Count: > 0 } college)
             bits.Add(string.Join(" · ", college));
+        // Run 431 (youth pipeline part 2): his youth events and medals ("USA U18 AmeriCup 2028: gold, MVP").
+        if (Hardwood.Core.International.YouthHonours.Of(s.World.International, p.Id) is { Count: > 0 } youth)
+            bits.Add(string.Join(" · ", youth.Select(x => x.Line)));
         if (hall != null) bits.Add($"Hall of Fame ({hall.Year})");
         if (retiredBy.Count > 0) bits.Add($"Number retired by {string.Join(", ", retiredBy)}");
         Honours = bits.Count == 0 ? "" : string.Join(" · ", bits);
