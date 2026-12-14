@@ -455,11 +455,14 @@ public static class Continentals
             var field = Field(ranked, spec.Zone, spec.Size, Qualifying.ZoneOrder(h, Target(year), points));
             var rng = StreamOf(s, year, spec.Zone);
             // H586 (run 436): the groups are drawn (pots by rank, random within a pot) from the championship's own stream, first,
-            // so the April draw (which draws from a fresh copy of the same stream) and the played groups are the same by
-            // construction, and a career that lived the draw consumes the stream exactly as one that didn't.
+            // so a career that lived the April draw consumes the stream exactly as one that didn't. While the field is the one
+            // drawn in April (a fresh copy of the same stream), both play the same groups; a saved draw wins over a re-deal, and
+            // a team gone from the field since is replaced in its slot (TournamentDraw.Keep), so a changed field can differ.
             var dealt = Draw(field, spec.GroupSize, rng);
+            var saved = h.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups;
+            var groups = saved == null ? dealt : TournamentDraw.Keep(saved, field.Select(t => t.Nation.Code).ToList()) ?? dealt; // review: never the serpentine
             var rec = Tournament.Play(ev.Name, "Continental", field, ev, new TournamentFormat(spec.GroupSize, Tournament.KnockoutFor(field.Count)), rng, sim, mine,
-                h.Draws?.FirstOrDefault(d => d.Key == ev.Name)?.Groups ?? dealt);
+                groups);
             if (rec == null) continue;
             rec.Zone = NationalTeams.ZoneName(spec.Zone);
             list.Add(rec);

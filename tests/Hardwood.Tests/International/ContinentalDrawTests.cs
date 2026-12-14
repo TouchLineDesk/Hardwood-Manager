@@ -21,7 +21,7 @@ public class ContinentalDrawTests
     }
 
     [Fact]
-    public void The_draw_keeps_pots_and_group_sizes_and_moves_with_the_stream()
+    public void The_draw_keeps_pots_and_group_sizes_and_is_the_same_from_the_same_stream()
     {
         var s = Career(31);
         var ev = FibaCalendar.InYear(2029).First(e => e.Name == "EuroBasket 2029");
