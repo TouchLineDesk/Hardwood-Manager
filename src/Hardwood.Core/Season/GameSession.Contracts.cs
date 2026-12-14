@@ -241,8 +241,10 @@ public sealed partial class GameSession
         long floor = MyAskingFloor(p);
         long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor).Wage;
         long with = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor, tie: share).Wage;
-        if (with < without) return line;
-        return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
+        if (with >= without) return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
+        // Review (PR #510): the floor or the minimum can take back part of the cut; say what he really gives.
+        int full = (int)Math.Round(share * 100), real = (int)Math.Round((without - with) * 100.0 / without);
+        return real >= full ? line : line.Replace($"he asks {full}% less of you", $"he asks {Math.Max(1, real)}% less of you (the least he takes in your league holds the rest)");
     }
 
     /// <summary>K1 (run 111): in the top league, a star's deal includes a relegation release clause; the talks say so.</summary>
@@ -480,7 +482,7 @@ public sealed partial class GameSession
     {
         bool renewal = MyExpiring.Contains(p);
         var team = HumanTeam;
-        double tie = renewal ? 0 : TieShare(p).Share;   // D88 A: read before he joins (a player of yours has no tie share)
+        double tie = renewal || quiet ? 0 : TieShare(p).Share;   // D88 A: read before he joins (a player of yours has none; a graduating recruit signs on his recruiting terms)
         if (AgreedFees.TryGetValue(p.Id, out var fee) && FindTeam(p.TeamId ?? 0) is { } seller && seller != team)
         {
             CompleteTransfer(p, seller, team, fee, wage, years);

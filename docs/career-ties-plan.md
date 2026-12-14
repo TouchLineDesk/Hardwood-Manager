@@ -101,6 +101,8 @@ Goal: one place that tells your career as a story over decades, built mostly fro
    say why ("He played for you at Duke Blue Devils (2027-29): he asks 5% less of you…"). He joins 5 (3, at most 6) morale
    points happier. Your own players' renewals keep the loyalty rule; college recruiting keeps its own home bonus. The audit
    has two new rows (free agents signing where they grew up / in their home region); `audit --homepull 0` is the A/B.
+   Not yet: your sporting director's delegated signings feel the home pull like a computer club but pay the market ask
+   (no tie cut, no morale lift), as `AskOf` never read the talks' demand.
 6. The "runs your system" lean for your tree.
    **Built in v0.387.0:** a head coach from your coaching tree (an assistant who took a head job) or a former player of yours
    who coaches leans to the system and scheme you ran when he was with you: `CoachAi.TreeLean` (half a fit step) added to
