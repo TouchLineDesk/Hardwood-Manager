@@ -86,12 +86,25 @@ public sealed partial class AwardsViewModel
         {
             ConfTitle = $"{conf.Short.ToUpperInvariant()} HONOURS";
             Player? P(int id) => AllStarTeams.SelectMany(t => t.Players).FirstOrDefault(p => p.Player?.Id == id)?.Player;
-            string City(int id) => cw.Program(aw.ProgramOf.GetValueOrDefault(id))?.City ?? "-";
-            bool Mine(int id) => s.Employed && aw.ProgramOf.GetValueOrDefault(id) == s.HumanTeam.Id;
+            var h = cw.HonoursOf(aw.Year, conf.Key);
+            int Prog(int id) => aw.ProgramOf.TryGetValue(id, out var x) ? x : h?.ProgramOf.GetValueOrDefault(id) ?? 0;
+            string City(int id) => cw.Program(Prog(id))?.City ?? "-";
+            bool Mine(int id) => s.Employed && Prog(id) == s.HumanTeam.Id;
             var facts = new List<HonourFact>();
             if (aw.ConferencePlayer.TryGetValue(conf.Key, out int poy)) facts.Add(new($"{conf.Short} Player of the Year", $"{aw.NameOf(poy)} · {City(poy)}", P(poy), Mine(poy)));
-            var ours = five.Where(Mine).ToList();
-            facts.Add(new($"All-{conf.Short} first team", ours.Count == 0 ? "None of yours" : $"{ours.Count} of yours: {string.Join(", ", ours.Select(id => aw.NameOf(id)))}", null, ours.Count > 0));
+            // K74 (run 437): a season with conference honours adds the conference's defensive and freshman awards and its
+            // second and third teams (older seasons kept only the first team and the Player of the Year).
+            string Name(int id) => h?.Names.GetValueOrDefault(id) ?? aw.NameOf(id);
+            if (h?.DefensiveId is { } dp) facts.Add(new($"{conf.Short} Defensive Player of the Year", $"{Name(dp)} · {City(dp)}", P(dp), Mine(dp)));
+            if (h?.FreshmanId is { } fp) facts.Add(new($"{conf.Short} Freshman of the Year", $"{Name(fp)} · {City(fp)}", P(fp), Mine(fp)));
+            var teams = h?.Teams.Count > 0 ? h.Teams : new List<List<int>> { five };
+            for (int i = 0; i < teams.Count; i++)
+            {
+                var ours = teams[i].Where(Mine).ToList();
+                if (i > 0 && ours.Count == 0) continue;
+                facts.Add(new($"All-{conf.Short} {Hardwood.Core.College.CollegeAwardsText.TeamName(i)}",
+                    ours.Count == 0 ? "None of yours" : $"{ours.Count} of yours: {string.Join(", ", ours.Select(Name))}", null, ours.Count > 0));
+            }
             ConfFacts = facts;
         }
         HasConfFacts = ConfFacts.Count > 0;

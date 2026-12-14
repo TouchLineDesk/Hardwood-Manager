@@ -1191,6 +1191,7 @@ public sealed partial class CollegeWorld
         // Conference tournaments: the top eight of each conference, after the regular season.
         if (!s.Games.Any(g => g.Stage == "Conference tournament") && s.Games.Where(g => g.Stage == "Conference").All(g => g.Played) && s.Games.Any(g => g.Stage == "Conference"))
         {
+            VoteConferenceHonours(); // K74 (run 437): each conference's honours, the day its regular season ends
             var dates = MarchCalendar.ConferenceTournament(s.Year, s.Weekdays);
             foreach (var conf in Active)
             {

@@ -73,34 +73,15 @@ public sealed partial class CollegeWorld
     {
         var s = Season;
         var rng = new Rng(0xC5A3D5UL ^ ((ulong)s.Year * 0x9E3779B97F4A7C15UL));
-        var players = Programs.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
-        var field = s.Stats.Where(kv => kv.Value.G >= AwardGames && players.ContainsKey(kv.Key) && Program(kv.Value.TeamId) != null)
-            .Select(kv => (Id: kv.Key, St: kv.Value)).ToList();
-        var regular = Programs.ToDictionary(t => t.Id, t => RegularSeasonRecord(t.Id));
-        double WinPct(int team) => regular[team] is var (w, l) && w + l > 0 ? w / (double)(w + l) : 0;
-        int Wins(int team) => regular[team].wins;
-
-        double Production(StatLine st)
-        {
-            if (st.G == 0) return 0;
-            double per = (st.Pts + 1.2 * st.Reb + 1.5 * st.Ast + 1.8 * st.Stl + 1.8 * st.Blk) / st.G;
-            double fg = st.Fga == 0 ? 0.45 : (st.Fgm + 0.5 * st.Tpm) / (double)st.Fga; // effective field-goal %
-            return per * (1 + Math.Clamp((fg - 0.50) * 1.5, -0.15, 0.15));
-        }
-        double PlayerScore(StatLine st)
-        {
-            int rank = PollPosition(st.TeamId);
-            double team = (WinPct(st.TeamId) - 0.5) * 14 + (rank <= 25 ? (26 - rank) * 0.18 : 0);
-            return (Production(st) + team) * Math.Min(1.0, st.G / 25.0);
-        }
-        double DefenseScore(int id, StatLine st)
-        {
-            var p = players[id];
-            double rating = (p.Attributes[Attr.PerimeterDefense] + p.Attributes[Attr.InteriorDefense] + p.Attributes[Attr.HelpDefense]) / 3.0;
-            double box = (st.Stl * 2.0 + st.Blk * 2.5 + st.Reb * 0.3) / Math.Max(1, st.G);
-            return (rating * 0.9 + box * 1.4 + (WinPct(st.TeamId) - 0.5) * 6) * Math.Min(1.0, st.Mpg / 26.0);
-        }
+        var b = new Ballot(this);
+        var players = b.Players;
+        var field = b.Field;
+        int Wins(int team) => b.Wins(team);
+        double PlayerScore(StatLine st) => b.PlayerScore(st);
+        double DefenseScore(int id, StatLine st) => b.DefenseScore(id, st);
         string Line(int id, StatLine st) => $"{st.Ppg:F1} pts, {st.Rpg:F1} reb, {st.Apg:F1} ast, {Wins(st.TeamId)} wins";
+        var regular = b.Regular;
+        double WinPct(int team) => b.WinPct(team);
 
         List<VoteLine> Vote(IEnumerable<(int Id, StatLine St)> pool, Func<int, StatLine, double> score, Func<int, StatLine, string> line)
         {
@@ -141,27 +122,20 @@ public sealed partial class CollegeWorld
             + (coy.reached >= 1 ? $", {CollegeAwardsText.Reached(coy.reached)}" : "") + ".";
 
         // All-America: the fifteen best on the Player of the Year ballot, two guards, two forwards and a center a team.
-        List<List<int>> Teams(IEnumerable<(int Id, StatLine St)> pool, int count)
-        {
-            var ranked = pool.OrderByDescending(x => PlayerScore(x.St)).ThenBy(x => x.Id).Take(count * 5 + 10).Select(x => players[x.Id]).ToList();
-            var teams = new List<List<int>>();
-            for (int k = 0; k < count && ranked.Count > 0; k++)
-            {
-                var five = new List<Player>();
-                void Take(Func<Player, bool> pred, int n) { foreach (var p in ranked.Where(pred).Take(n).ToList()) { five.Add(p); ranked.Remove(p); } }
-                Take(p => p.PrimaryPosition is Position.PG or Position.SG, 2);
-                Take(p => p.PrimaryPosition is Position.SF or Position.PF, 2);
-                Take(p => p.PrimaryPosition == Position.C, 1);
-                Take(_ => true, 5 - five.Count);
-                teams.Add(five.Select(p => p.Id).ToList());
-            }
-            return teams;
-        }
+        List<List<int>> Teams(IEnumerable<(int Id, StatLine St)> pool, int count) => b.Teams(pool, count);
         var allAmerica = Teams(field, 3);
         var allConference = new Dictionary<string, List<int>>();
         var confPlayer = new Dictionary<string, int>();
         foreach (var conf in Active)
         {
+            // K74 (run 437): the conference's honours were voted (and announced) when its regular season ended; the
+            // season's awards keep them, so the Awards page and the player's honours name the same men as the news did.
+            if (HonoursOf(s.Year, conf.Key) is { } voted)
+            {
+                if (voted.Teams.Count > 0) allConference[conf.Key] = voted.Teams[0];
+                if (voted.PlayerId is { } vp) confPlayer[conf.Key] = vp;
+                continue;
+            }
             var mine = field.Where(x => ConferenceOf.GetValueOrDefault(x.St.TeamId) == conf.Key).ToList();
             if (mine.Count == 0) continue;
             allConference[conf.Key] = Teams(mine, 1).FirstOrDefault() ?? new();
@@ -217,11 +191,20 @@ public sealed partial class CollegeWorld
             if (a.FreshmanId == playerId) list.Add($"Freshman of the Year {y}");
             int team = a.AllAmerica.FindIndex(t => t.Contains(playerId));
             if (team >= 0) list.Add($"All-America {CollegeAwardsText.TeamName(team)} {y}");
+            // K74 (run 437): a season with conference honours names all three teams and the three conference awards.
+            var voted = ConferenceHonoursList.Where(h => h.Year == a.Year).ToList();
+            foreach (var h in voted.OrderBy(h => h.Conference, StringComparer.Ordinal))
+                list.AddRange(h.Of(playerId, ConferenceShortName(h.Conference)).Where(x => !x.EndsWith("first team") || h.PlayerId != playerId).Select(x => $"{x} {y}"));
             foreach (var (key, id) in a.ConferencePlayer)
-                if (id == playerId) list.Add($"{ConferenceShortName(key)} Player of the Year {y}");
+                if (id == playerId && voted.All(h => h.Conference != key)) list.Add($"{ConferenceShortName(key)} Player of the Year {y}");
             foreach (var (key, five) in a.AllConference)
-                if (five.Contains(playerId) && a.ConferencePlayer.GetValueOrDefault(key) != playerId) list.Add($"All-{ConferenceShortName(key)} first team {y}");
+                if (five.Contains(playerId) && a.ConferencePlayer.GetValueOrDefault(key) != playerId && voted.All(h => h.Conference != key))
+                    list.Add($"All-{ConferenceShortName(key)} first team {y}");
         }
+        // K74: this season's conference honours before the national awards are voted (February to the final).
+        foreach (var h in ConferenceHonoursList.Where(h => Awards.All(a => a.Year != h.Year)).OrderByDescending(h => h.Year).ThenBy(h => h.Conference, StringComparer.Ordinal))
+            list.InsertRange(0, h.Of(playerId, ConferenceShortName(h.Conference)).Where(x => !x.EndsWith("first team") || h.PlayerId != playerId)
+                .Select(x => $"{x} {CollegeAwards.SeasonText(h.Year)}"));
         list.AddRange(AllAmericanHonoursOf(playerId)); // CS11 (run 195)
         list.AddRange(CaptainHonoursOf(playerId)); // run 196
         // Slice 8 (run 199): the rafters and the Hall of Fame, last, so the same night's farewell keeps his awards (review).
