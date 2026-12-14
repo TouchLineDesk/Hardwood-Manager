@@ -167,7 +167,7 @@ public class FederationTests
         Assert.Equal(s.Today, f.Until);
         Assert.Equal("1-1", f.Record);
         Assert.Contains("stepped down", f.Ask);
-        Assert.Equal(f.Confidence, GameSession.FederationStart);
+        Assert.Equal(GameSession.FederationStart, f.Confidence);
     }
 
     [Fact]
