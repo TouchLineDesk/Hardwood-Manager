@@ -15,7 +15,7 @@ public sealed partial class GameSession
         if (!Employed) return "";
         if (HumanTeamHad(p)) return "he played his last season for you";
         if (InCollege && World.College?.Alumni.TryGetValue(p.Id, out var a) == true && a.ProgramId == HumanTeam.Id)
-            return $"a {HumanTeam.FullName} graduate";
+            return $"{Article(HumanTeam.FullName)} {HumanTeam.FullName} graduate";   // H576 (run 432): "an Arizona State … graduate"
         return "";
     }
 

@@ -630,6 +630,8 @@ public static class Board
 
     /// <summary>H346 (run 375): the least confidence a title leaves ("Secure").</summary>
     public const double TitleFloor = 70;
+    /// <summary>H582 (run 432): the least a pro coach's first season that reached the conference finals (winning record) leaves.</summary>
+    public const double FirstSeasonRunFloor = 30;
     /// <summary>H324 (run 375): the most confidence a "disappointed" or "expected more" review ends on (Florida's AD was "disappointed" at 100/100).</summary>
     public const double DisappointedCap = 85;
 
@@ -1213,7 +1215,10 @@ public static class Board
         // H385 (run 374): last in the division and saved only by the promotion playoff is no goal met, unless the goal was to stay up.
         if (savedByPlayoff && !e.Survive) diff = Math.Min(diff, -0.5);
         // H346 (run 375): champions are never "satisfied" at 46, warned or sacked: the owner is delighted and the job is secure.
-        bool champions = achieved == SeasonGoal.Title && diff >= 0 && !relegated;
+        // H580 (run 432): a league champion that stays down (the tier's title, but only division winners go up) is a champion
+        // too: the Aces won the G League at 29-33 and were sacked, because the promotion goal had made the title a half step short.
+        bool champions = achieved == SeasonGoal.Title && !relegated && (diff >= 0 || (e.PromotionGoal && !up));
+        bool titleStaysDown = champions && diff < 0;
         // H265 (run 375): hired too late in the season to be judged on it.
         bool lateHire = midSeasonHire && !EnoughOwnGames(mineW + mineL, ctx);
         e.Met = diff >= 0;   // K70 (run 336): the Board page shows this verdict until next season
@@ -1338,7 +1343,7 @@ public static class Board
         // record, or relegated on one) ends the job, whatever the patience or a rebuild year's shield.
         // The review of PR #392: failed means short of the goal, short of the win target and a losing record (a 34-28 season
         // that reached its 31-win target was "failed" under BeatTarget's 5-win margin and the 0.58 winning share).
-        bool failed = relegated ? downAgainEarned : !continental && !deepRun && diff < 0 && winsVsTarget < 0 && wins < losses; // H372 review: a continental title isn't a failed season
+        bool failed = relegated ? downAgainEarned : !continental && !deepRun && !champions && diff < 0 && winsVsTarget < 0 && wins < losses; // H372 review: a continental title isn't a failed season
         bool warningKept = !downAgain && WarningKept(job, season, firstSeason, graced, failedAgain: failed);
         // H483 (run 372): a coach the board trusted when the season began is warned before he's sacked (two "delighted" reviews,
         // confidence 100, then out at 9-18). Not after a relegation, and not twice running.
@@ -1375,6 +1380,10 @@ public static class Board
             if (wins >= losses) job.Confidence = Math.Max(job.Confidence, start0 - FirstSeasonDropCap); // the review of #272: from the season's start, drift included
             if (wins >= FirstSeasonSafeWins && madnessRound >= 0) job.Confidence = Math.Max(job.Confidence, FirstSeasonSafeFloor);
         }
+        // H582 (run 432): a pro coach's first season that reached the conference finals on a winning record is a disappointment
+        // at most, never a final warning (Tyrell's OKC, 48-34 and a conference final against a title goal, read "final warning").
+        if (!sacked && firstSeason && !ctx.IsCollege && !relegated && achieved >= SeasonGoal.ConferenceFinals && wins >= losses)
+            job.Confidence = Math.Max(job.Confidence, FirstSeasonRunFloor);
         if (champions && !sacked) job.Confidence = Math.Max(job.Confidence, TitleFloor);
         string owner = team.Owner.Name;
         // An exit needs a postseason the club was in (review of #178: a club that missed the playoffs read "playoff exit").
@@ -1456,6 +1465,8 @@ public static class Board
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
             : firstSeason && diff < 0 && job.Confidence <= 25 && ctx.IsCollege
                 ? $"{owner} expected more from your first season. A new coach gets time to build, but next season has to show real progress. AD confidence: {job.Confidence:0}/100."
+            // H580: the title first, then the promotion still owed.
+            : titleStaysDown ? $"{owner} is delighted with the title, but the club stays down: go up next season. Board confidence: {job.Confidence:0}/100."
             : firstSeason && diff < 0 && job.Confidence <= 25 && !continental ? $"{owner} is giving you another season, but expects much better. Consider this a final warning."
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."

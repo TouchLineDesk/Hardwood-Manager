@@ -24,11 +24,16 @@ public sealed record LeagueContext(string Name, IReadOnlyList<Team> Teams, int S
         new(league.Name, league.Teams, 82, 16, true, league.Finance, 0);
 
     /// <summary>A domestic league outside the NABL: games from its round robin, playoffs from its bracket.</summary>
+    /// <summary>H572 (run 432): the games a club plays in <paramref name="extra"/> rounds of one more pass (every club plays in
+    /// each round when the clubs are even; one sits out a round when they're odd).</summary>
+    public static int ExtraGames(int clubs, int extra) =>
+        clubs < 2 || extra <= 0 ? 0 : clubs % 2 == 0 ? Math.Min(extra, clubs - 1) : (int)Math.Round(Math.Min(extra, clubs) * (clubs - 1) / (double)clubs);
+
     public static LeagueContext Of(WorldCompetition comp)
     {
         var p = comp.Profile;
         int n = comp.Clubs.Count;
-        int games = (n - 1) * p.RoundRobins;
+        int games = (n - 1) * p.RoundRobins + ExtraGames(n, p.ExtraRounds);
         // Review (run 404): a season saved before its league's length changed (the LKL's 27 → 36, H539) is judged on the games
         // it actually holds: count them from its own fixtures (each club plays 2 × regular fixtures / clubs).
         if (comp.Season is { Grouped: false } season && n > 1

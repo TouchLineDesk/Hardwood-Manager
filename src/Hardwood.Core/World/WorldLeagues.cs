@@ -46,10 +46,10 @@ public static class WorldLeagues
 
     private static CompetitionProfile League(string key, string name, string shortName, string country, string[] locals, int offset, int foreign,
         double salary, double prestige, ClubSeed[] clubs, PlayoffRound[]? playoffs = null, bool stars = false, int robins = 2,
-        (int, int)? start = null, DayOfWeek[]? days = null, bool twoDay = true, string? real = null, (int, int)? end = null) => new()
+        (int, int)? start = null, DayOfWeek[]? days = null, bool twoDay = true, string? real = null, (int, int)? end = null, int extra = 0) => new()
     {
         Key = key, Name = name, Short = shortName, RealName = real, Country = country, LocalNationalities = locals, StrengthOffset = offset, ForeignLimit = foreign,
-        ImportsAreStars = stars, SalaryScale = salary, JobPrestige = prestige, Clubs = clubs, Playoffs = playoffs ?? Eight, RoundRobins = robins,
+        ImportsAreStars = stars, SalaryScale = salary, JobPrestige = prestige, Clubs = clubs, Playoffs = playoffs ?? Eight, RoundRobins = robins, ExtraRounds = extra,
         Start = start ?? (9, 26), RoundDays = days ?? Weekend, TwoDayRounds = twoDay && days == null, RegularEnd = end, More = RealClubs.MoreOf(key),
     };
 
@@ -104,7 +104,8 @@ public static class WorldLeagues
         // ---------------------------------------------------------------- Asia and Africa
         League(Japan, "Japan B.League", "BLG", "Japan", new[] { "Japan" }, -11, 3, 0.08, -18,
             RealClubs.Japan,
-            stars: true, days: new[] { DayOfWeek.Saturday, DayOfWeek.Wednesday }, start: (10, 3), real: "B.League"),
+            // H572 (run 432): the real B1 plays 60 games: two passes of the 26 clubs and ten rounds of a third.
+            stars: true, extra: 10, days: new[] { DayOfWeek.Saturday, DayOfWeek.Wednesday }, start: (10, 3), real: "B.League"),
         League(Korea, "Korean League", "KBL", "Korea", new[] { "Korea" }, -16, 2, 0.06, -22,
             RealClubs.Korea,
             stars: true, robins: 4, days: new[] { DayOfWeek.Saturday, DayOfWeek.Wednesday }, start: (10, 17), playoffs: Four, real: "Korean Basketball League"),

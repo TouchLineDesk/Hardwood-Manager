@@ -564,7 +564,7 @@ public sealed class GameWorld
     /// or a pass turns over. The old rule flipped on <c>(round + pair + pass) % 2</c>, which a moving club's parity never
     /// changed: the Portland Kestrels played 26 straight home games, then went away. The club fixed at slot 0 alternates by round.
     /// Odd passes swap every venue, so each pairing is played once at each end over two passes.</summary>
-    public static List<List<(int h, int a)>> Rounds(List<int> ids, int robins)
+    public static List<List<(int h, int a)>> Rounds(List<int> ids, int robins, int extra = 0)
     {
         var teams = ids.ToList();
         // The bye takes the fixed slot (H236), so every club moves round the circle and its venues keep alternating; the club
@@ -572,10 +572,12 @@ public sealed class GameWorld
         if (teams.Count % 2 == 1) teams.Insert(0, -1);
         int n = teams.Count;
         var rounds = new List<List<(int h, int a)>>();
-        for (int pass = 0; pass < robins; pass++)
+        for (int pass = 0; pass < robins + (extra > 0 ? 1 : 0); pass++)
         {
             var rot = teams.ToList();
-            for (int r = 0; r < n - 1; r++)
+            // H572: the extra pass stops after its first rounds.
+            int count = pass < robins ? n - 1 : Math.Min(extra, n - 1);
+            for (int r = 0; r < count; r++)
             {
                 var round = new List<(int, int)>();
                 for (int i = 0; i < n / 2; i++)
@@ -597,7 +599,7 @@ public sealed class GameWorld
 
     private List<Fixture> RoundRobin(List<int> ids, CompetitionProfile p, int year)
     {
-        var rounds = Rounds(ids, p.RoundRobins);
+        var rounds = Rounds(ids, p.RoundRobins, p.ExtraRounds);
         var fixtures = new List<Fixture>();
         var dates = RoundDates(p, year, rounds.Count);
         int idx = 0;

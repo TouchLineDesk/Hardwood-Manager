@@ -1,3 +1,4 @@
+using Hardwood.Core.Jobs;
 using System.IO.Compression;
 using Hardwood.Core.RealWorld;
 using Hardwood.Core.Season;
@@ -36,7 +37,7 @@ public class Run233RealClubCountsTests
             Assert.All(comp.Clubs, t => Assert.True(t.Roster.Count >= 12, $"{t.FullName} has {t.Roster.Count}"));
             // Every club plays everyone home and away (a 13- or 19-club league has a bye each round).
             var games = comp.Season.Fixtures.SelectMany(f => new[] { f.HomeId, f.AwayId }).GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
-            Assert.All(comp.Clubs, t => Assert.Equal((size - 1) * comp.Profile.RoundRobins, games[t.Id]));
+            Assert.All(comp.Clubs, t => Assert.Equal((size - 1) * comp.Profile.RoundRobins + LeagueContext.ExtraGames(size, comp.Profile.ExtraRounds), games[t.Id]));   // H572: plus a part pass
             // The regular season ends before the summer, leaving room for the playoffs.
             Assert.True(comp.Season.Fixtures.Max(f => f.Date) <= new DateOnly(league.Season + 1, 5, 31), $"{key} ends {comp.Season.Fixtures.Max(f => f.Date)}");
         }

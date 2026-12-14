@@ -52,8 +52,10 @@ public sealed partial class GameSession
         Employed && InCollege ? WorldDigest : WorldDigest.OrderBy(d => IsRecruitHeadline(d.Title) ? 1 : 0);
 
     /// <summary>A national recruiting headline: "5-star Jonah Armstrong commits to UCLA Bruins" or "… flips from … to …".</summary>
+    /// H579 (run 432): also the class rankings ("Signing day: the top recruiting classes of 2029").
     internal static bool IsRecruitHeadline(string title) =>
-        System.Text.RegularExpressions.Regex.IsMatch(title, @"^(\d-star|unrated) .+ (commits to|flips from) ");
+        System.Text.RegularExpressions.Regex.IsMatch(title, @"^(\d-star|unrated) .+ (commits to|flips from) ")
+        || title.Contains("recruiting class", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Once a week (or when it fills up), the world's headlines arrive as one message.</summary>
     private void MaybePostDigest(bool now = false)
@@ -70,6 +72,14 @@ public sealed partial class GameSession
             && (InNabl || World.FixturesOf(HumanTeam.Id).Any(x => !x.fixture.Played && x.fixture.Stage == CompetitionSeason.RegularSeason))));
         if (!now && resultsComing && WorldDigest.Count < 80 && WeekRecruiting.Count < 12) return;
         if (!now && Today.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
+        // H579 (run 432): a coach outside college isn't sent a digest that is only high-school recruiting (Phoenix's October
+        // digests were four commitments and nothing else); the stories stay on the Leagues page's news.
+        if (!(Employed && InCollege) && WeekRecruiting.Count == 0 && WorldDigest.Count > 0 && WorldDigest.All(d => IsRecruitHeadline(d.Title)))
+        {
+            WorldDigest.Clear();
+            LastDigest = Today;
+            return;
+        }
         var lines = DigestInOrder().Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
         string stories = $"{WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}";
         // CS4 (run 129): recruits you courted who chose another school lead the digest when no results message is coming.
@@ -97,9 +107,19 @@ public sealed partial class GameSession
         var line = body.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         int dot = -1;
         for (int from = 0; (dot = line.IndexOf(". ", from, StringComparison.Ordinal)) > 0; from = dot + 2)
-            if (!EndsWithAbbreviation(line, dot)) break; // K10 (run 129): "The No. 3 player ..." stays whole
+            if (!EndsWithAbbreviation(line, dot) && !EndsWithListNumber(line, dot)) break; // K10 (run 129): "The No. 3 player ..." stays whole
         if (dot > 0) line = line[..(dot + 1)];
         return line.Length > 180 ? line[..177] + "..." : line;
+    }
+
+    /// <summary>H584 (run 432): a list number ("1. Duke Blue Devils …", "· 2. Kentucky") isn't a sentence's end: the signing-day
+    /// story read "1." and stopped.</summary>
+    private static bool EndsWithListNumber(string line, int dot)
+    {
+        int i = dot;
+        while (i > 0 && char.IsDigit(line[i - 1])) i--;
+        if (i == dot || dot - i > 2) return false;
+        return i == 0 || (i >= 2 && line[i - 1] == ' ' && line[i - 2] is '·' or ':');
     }
 
     private static readonly string[] Abbreviations = { "No", "St", "Jr", "Sr", "Mt", "Dr", "vs", "Ft" };
