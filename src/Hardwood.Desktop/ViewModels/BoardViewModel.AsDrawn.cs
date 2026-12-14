@@ -132,7 +132,10 @@ public sealed partial class BoardViewModel
         bool unmet = games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? Demands.First(d => !d.Met) is { Missed: true } gone ? $"Missed: {gone.Text.ToLowerInvariant()}." : $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season."
             // H536 (run 432): the regular season over and short of the target is something the board needs, whatever the confidence.
-            : done && e != null && paceTone != plain && paceTone != good ? $"The target was missed: {rec.Wins} wins against {target}."
+            : done && e != null && !hiredAfter && games > 0 && !judged.Own && rec.Wins < target ? $"The target was missed: {rec.Wins} wins against {target}."
+            // Review: a mid-season hire is judged on his own games' pace.
+            : done && e != null && !hiredAfter && games > 0 && judged.Own && (double)judged.Wins / games * full < target - 0.5 && $"{judged.Wins}-{judged.Losses}" != Board.TargetPace(target, games, ctx)
+                ? $"The target's pace was missed: {judged.Wins}-{judged.Losses} under you against {Board.TargetPace(target, games, ctx)}."
             : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
         BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             : done ? "The regular season is over: the owner's review comes after the playoffs."

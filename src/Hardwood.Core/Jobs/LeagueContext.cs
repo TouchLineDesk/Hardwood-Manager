@@ -23,12 +23,12 @@ public sealed record LeagueContext(string Name, IReadOnlyList<Team> Teams, int S
     public static LeagueContext Nabl(League league) =>
         new(league.Name, league.Teams, 82, 16, true, league.Finance, 0);
 
-    /// <summary>A domestic league outside the NABL: games from its round robin, playoffs from its bracket.</summary>
     /// <summary>H572 (run 432): the games a club plays in <paramref name="extra"/> rounds of one more pass (every club plays in
     /// each round when the clubs are even; one sits out a round when they're odd).</summary>
     public static int ExtraGames(int clubs, int extra) =>
         clubs < 2 || extra <= 0 ? 0 : clubs % 2 == 0 ? Math.Min(extra, clubs - 1) : (int)Math.Round(Math.Min(extra, clubs) * (clubs - 1) / (double)clubs);
 
+    /// <summary>A domestic league outside the NABL: games from its round robin, playoffs from its bracket.</summary>
     public static LeagueContext Of(WorldCompetition comp)
     {
         var p = comp.Profile;

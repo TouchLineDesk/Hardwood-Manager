@@ -15,7 +15,7 @@ public sealed partial class GameSession
         if (!Employed) return "";
         if (HumanTeamHad(p)) return "he played his last season for you";
         if (InCollege && World.College?.Alumni.TryGetValue(p.Id, out var a) == true && a.ProgramId == HumanTeam.Id)
-            return $"{Article(HumanTeam.FullName)} {HumanTeam.FullName} graduate";   // H576 (run 432): "an Arizona State … graduate"
+            return $"{ProgramArticle(HumanTeam.FullName)} {HumanTeam.FullName} graduate";   // H576 (run 432): "an Arizona State … graduate"
         return "";
     }
 
@@ -123,6 +123,9 @@ public sealed partial class GameSession
     }
 
     public const int SecondCareerNewsMax = 5;
+
+    /// <summary>H576 (run 432, review): "an Arizona State", but "a UCLA", "a UConn", "a Utah" (a program's "U" says "you").</summary>
+    internal static string ProgramArticle(string name) => name.StartsWith('U') ? "a" : Article(name);
 
     private static string Article(string word) => word.Length > 0 && "aeiou".Contains(char.ToLowerInvariant(word[0])) ? "an" : "a";
 }

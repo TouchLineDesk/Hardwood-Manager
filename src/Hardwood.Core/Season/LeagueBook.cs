@@ -393,6 +393,9 @@ public sealed class LeagueBook
         else if (p.Groups > 1 && clubs > 1 && c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var reg and > 0)
             // Review (run 227): a season saved before the groups was drawn as one table: count its passes from its own fixtures.
             perOpp = Math.Max(1, (int)Math.Round(reg / (clubs * (clubs - 1) / 2.0)));
+        // Review: an older season saved before the part pass says what it holds (the board judges the same count).
+        if (!grouped && clubs > 1 && c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var held and > 0)
+            extraGames = Math.Max(0, (int)Math.Round(2.0 * held / clubs) - (clubs - 1) * perOpp);
         list.Add(("Season", (grouped ? $"{c.Season.Groups!.Count} groups of {clubs}, drawn by strength. " : "") + $"{(perOpp == 1 ? "Everyone plays everyone once" : perOpp == 2 ? "Home and away against everyone" : $"Everyone plays everyone {perOpp} times")}"
                            + (extraGames > 0 ? $", and {extraGames} more" : "") + $" ({(clubs - 1) * perOpp + extraGames} games), from {new DateOnly(2000, p.Start.Month, p.Start.Day):MMMM d}"
                            + (p.RegularEnd is { } re ? $" to {new DateOnly(2001, re.Month, re.Day):MMMM d}." : ".")));

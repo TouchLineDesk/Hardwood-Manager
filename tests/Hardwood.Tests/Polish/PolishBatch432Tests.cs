@@ -138,6 +138,12 @@ public class PolishBatch432Tests
         Assert.Contains("2. Kentucky", line);
         Assert.Equal("The No. 3 player chose Duke.", GameSession.FirstSentence("The No. 3 player chose Duke. He visited twice."));
         Assert.Equal("They won by 3.", GameSession.FirstSentence("They won by 3. Next up: Kansas."));
+        // Review: a long list is cut between entries, never inside a name.
+        string five = body.TrimEnd('.') + " · 4. Gonzaga Bulldogs (3 signed, 1× five-star) · 5. North Carolina Tar Heels (3 signed, 0× five-star).";
+        string cut = GameSession.FirstSentence(five);
+        _out.WriteLine(cut);
+        Assert.True(cut.Length <= 180);
+        Assert.EndsWith(") ...", cut);
         Assert.True(GameSession.IsRecruitHeadline("Signing day: the top recruiting classes of 2029"));
         Assert.True(GameSession.IsRecruitHeadline("5-star Jonah Armstrong commits to UCLA Bruins"));
         Assert.False(GameSession.IsRecruitHeadline("Boston Celtics win the championship"));
@@ -156,12 +162,23 @@ public class PolishBatch432Tests
         int guard = 0;
         while (hl.Season.Stage == CompetitionSeason.RegularSeason && guard++ < 400) s.AdvanceDay();
         s.Job.Confidence = 70;
+        s.Job.Current.TargetWins = Math.Max(s.Job.Current.TargetWins, s.MyRecord.Wins + 5);   // the review: always a missed target
         var vm = new MainViewModel(); vm.AttachSession(s);
         vm.Navigate("Board");
         var b = (BoardViewModel)vm.CurrentPage!;
         _out.WriteLine($"{s.MyRecord.Wins}-{s.MyRecord.Losses} target {s.Job.Current.TargetWins}: {b.BoardLine}");
-        if (s.MyRecord.Wins >= s.Job.Current.TargetWins) return;   // a weakest club on target: nothing to see
         Assert.DoesNotContain("needs nothing", b.BoardLine);
         Assert.Contains("The target was missed", b.BoardLine);
+    }
+
+    /// <summary>H576: "an Arizona State … graduate", and "a UCLA", "a UConn", "a Utah" (the review's catch).</summary>
+    [Fact]
+    public void A_programs_article_reads_right()
+    {
+        Assert.Equal("an", GameSession.ProgramArticle("Arizona State Sun Devils"));
+        Assert.Equal("a", GameSession.ProgramArticle("UCLA Bruins"));
+        Assert.Equal("a", GameSession.ProgramArticle("UConn Huskies"));
+        Assert.Equal("a", GameSession.ProgramArticle("Utah Utes"));
+        Assert.Equal("a", GameSession.ProgramArticle("Duke Blue Devils"));
     }
 }
