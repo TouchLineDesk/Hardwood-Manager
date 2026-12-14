@@ -33,7 +33,9 @@ public class MoneyTests
     {
         var league = new WorldGenerator(new Rng(6)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         Budgets.Initialize(league.Teams, 1, new Rng(6));
-        var t = league.Teams[0];
+        // Run 428 (#1830 full weight): the generated league's slot ids are real franchises', so a big market's club now earns enough
+        // to carry its payroll even in debt; the squeeze is checked on the smallest following.
+        var t = league.Teams.OrderBy(x => x.Money.FanBase).ThenBy(x => x.Id).First();
         foreach (var p in t.Roster) if (p.Contract is { } c) { c.StartSeason = 2026; c.Years = 3; }
         long committed = ContractMarket.Payroll(t);
         t.Money.Balance = 50_000_000;

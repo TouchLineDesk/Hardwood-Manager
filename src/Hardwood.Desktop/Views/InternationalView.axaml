@@ -16,6 +16,7 @@
             <TextBlock x:Name="PageLineText" Text="{Binding PageLine}" Foreground="{Binding PageLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </WrapPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+            <Button x:Name="FederationOpen" Content="{Binding FedButton}" Command="{Binding OpenFederationCommand}" IsVisible="{Binding HasFederation}" CornerRadius="14" ToolTip.Tip="The federation: its confidence in you, your record, the next target and what ends the job"/>
             <Button Content="Step down" Command="{Binding ResignNationCommand}" IsVisible="{Binding CoachingNation}" CornerRadius="14" ToolTip.Tip="Leave the national team (your club job is unaffected)"/>
             <Button x:Name="IntlHow" Content="? How it works" Command="{Binding ToggleHowCommand}" CornerRadius="14"/>
           </StackPanel>
@@ -592,6 +593,58 @@
               <Button Content="Change the twelve" Command="{Binding ChangeTwelveCommand}" IsVisible="{Binding CanChange}"/>
             </StackPanel>
           </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- N6 (run 428): the federation, the nation's Board -->
+    <ScrollViewer x:Name="FederationScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowFederation}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <WrapPanel>
+          <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding FedTitle}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="FedLineText" Text="{Binding FedLine}" Foreground="{Binding FedLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <ItemsControl x:Name="FedTilesList" ItemsSource="{Binding FedTiles}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="190" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecruitTile">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" Margin="0,0,10,10" Padding="14,10" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border x:Name="FedAskCard" Classes="recruitCard" BorderBrush="#C9A24A" Padding="16,12">
+          <StackPanel Spacing="6">
+            <TextBlock Text="WHAT THE FEDERATION ASKS" Classes="drawnHead"/>
+            <TextBlock x:Name="FedAskText" Text="{Binding FedAsk}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="FedRuleText" Text="{Binding FedRule}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="FedEventsCard" Classes="recruitCard" Padding="16,12">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Your spell" Classes="h2" Margin="0"/>
+            <TextBlock Text="No window or tournament played yet." Classes="muted" FontSize="12" IsVisible="{Binding FedEmpty}"/>
+            <ItemsControl x:Name="FedEventsList" ItemsSource="{Binding FedEvents}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FederationRow">
+                  <Grid ColumnDefinitions="76,*,Auto" Margin="0,4" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding When}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Result}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Verdict}" Foreground="#E2C172" FontSize="11.5" TextWrapping="Wrap" IsVisible="{Binding Verdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Mood}" Foreground="{Binding MoodBrush}" FontWeight="ExtraBold" FontSize="14" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>

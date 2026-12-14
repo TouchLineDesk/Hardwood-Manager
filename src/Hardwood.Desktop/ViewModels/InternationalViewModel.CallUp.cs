@@ -99,7 +99,7 @@ public sealed partial class InternationalViewModel
     public void OpenPicker()
     {
         if (Session.NationalJobState.Code == null) return;
-        ShowWorld = false;
+        ShowWorld = false; ShowFederation = false;
         Picking = true;
         BuildPicker();
     }

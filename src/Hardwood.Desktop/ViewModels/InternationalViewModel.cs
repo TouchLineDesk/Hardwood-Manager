@@ -246,6 +246,7 @@ public sealed partial class InternationalViewModel : PageViewModel
                    ?? Nations.FirstOrDefault(n => n.Code == s.NationalJobState.Code)
                    ?? Nations.FirstOrDefault(n => n.Mine) ?? Nations.FirstOrDefault();
         BuildDrawn();
+        BuildFederation();
         if (Picking) BuildPicker();
     }
 

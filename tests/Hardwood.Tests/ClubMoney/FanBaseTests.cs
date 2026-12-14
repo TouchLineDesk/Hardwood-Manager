@@ -110,16 +110,18 @@ public class FanBaseTests
     }
 
     [Fact]
-    public void A_real_club_s_money_reads_half_its_distance_from_50()
+    public void A_real_club_s_money_reads_its_whole_fan_base()
     {
+        // Run 428 (Danny, Dec 14: "full weight"): a real club's money reads its fan base whole, as a made-up club's does.
         var lal = new Team { Id = 22, City = "Los Angeles", Name = "Lakers", Abbreviation = "LAL", Division = "D", ArenaCapacity = 18000 };
         var madeUp = new Team { Id = 9002, City = "Anchorage", Name = "Lamplighters", Abbreviation = "ANC", Division = "D", ArenaCapacity = 18000 };
-        lal.Money.FanBase = 90; madeUp.Money.FanBase = 70;
-        Assert.Equal(70, FanBases.MoneyFans(lal), 9);
-        Assert.Equal(70, FanBases.MoneyFans(madeUp), 9);
+        lal.Money.FanBase = 90; madeUp.Money.FanBase = 90;
+        Assert.Equal(1.0, FanBases.MoneyShare);
+        Assert.Equal(90, FanBases.MoneyFans(lal), 9);
+        Assert.Equal(90, FanBases.MoneyFans(madeUp), 9);
         Assert.Equal(Budgets.Revenue(madeUp, 200_000_000, 18000, 0.5), Budgets.Revenue(lal, 200_000_000, 18000, 0.5));
-        madeUp.Money.FanBase = 90;
-        Assert.True(Budgets.Revenue(madeUp, 200_000_000, 18000, 0.5) > Budgets.Revenue(lal, 200_000_000, 18000, 0.5));
+        lal.Money.FanBase = 30;
+        Assert.Equal(30, FanBases.MoneyFans(lal), 9);
     }
 
     [Fact]
