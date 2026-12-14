@@ -41,9 +41,9 @@ public sealed class FirstOptionTests
     public void A_real_season_gives_the_shots_to_the_men_who_take_them_in_real_life()
     {
         // D84 B (run 409): both at the pace this was tuned on (the stretch on; D91 C, run 412: no live-ball clock), so only
-        // who shoots differs.
-        var now = Season(31, new EngineConfig { HalfCourtStretch = 1.0, LiveBallClock = 0 });
-        var old = Season(31, new EngineConfig { ShotCreationUsageWeight = 1.2, RoleUsagePower = 1.0, HalfCourtStretch = 1.0, LiveBallClock = 0 });
+        // who shoots differs. D90 (run 427): and at the injury days it was tuned on, since longer absences reshuffle rotations.
+        var now = Season(31, new EngineConfig { HalfCourtStretch = 1.0, LiveBallClock = 0, InjuryDaysScale = 1.0, SevereInjuryDaysScale = 1.0 });
+        var old = Season(31, new EngineConfig { ShotCreationUsageWeight = 1.2, RoleUsagePower = 1.0, HalfCourtStretch = 1.0, LiveBallClock = 0, InjuryDaysScale = 1.0, SevereInjuryDaysScale = 1.0 });
         _out.WriteLine($"old: same {old.Same}/{old.Clubs}, top two {old.InRealTopTwo}, r {old.Correlation:F2}, club order {old.RankCorrelation:F2}");
         _out.WriteLine($"now: same {now.Same}/{now.Clubs}, top two {now.InRealTopTwo}, r {now.Correlation:F2}, club order {now.RankCorrelation:F2}");
         foreach (var m in now.Misses) _out.WriteLine("miss " + m);

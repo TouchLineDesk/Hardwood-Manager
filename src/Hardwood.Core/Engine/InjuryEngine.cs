@@ -40,7 +40,14 @@ public sealed class InjuryEngine
             if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= proneness * (age >= 30 ? 1.3 : 1.0) * (_college ? 1.0 : _cfg.SevereInjuryWeightScale);
         }
         var kind = kinds[rng.WeightedIndex(weights)];
-        int days = Math.Max(_college ? 1 : Math.Max(1, _cfg.InjuryMinDays), (int)Math.Round(rng.Next(kind.MinDays, kind.MaxDays + 1) * staffRecovery));
+        int drawn = rng.Next(kind.MinDays, kind.MaxDays + 1);
+        if (!_college && kind.Severity == InjurySeverity.Severe) drawn = (int)Math.Round(drawn * _cfg.SevereInjuryDaysScale);
+        else if (!_college && kind.Severity < InjurySeverity.Severe && _cfg.InjuryDaysScale != 1.0)
+            // D90 (run 427): a pro knock or strain lasts longer, but never as long as the shortest Severe kind, so a "Moderate"
+            // injury doesn't outlast a "Severe" one (review).
+            drawn = Math.Min((int)Math.Round(drawn * _cfg.InjuryDaysScale),
+                Math.Max(drawn, (int)Math.Round(InjuryCatalogue.ShortestSevere * _cfg.SevereInjuryDaysScale) - 1));
+        int days = Math.Max(_college ? 1 : Math.Max(1, _cfg.InjuryMinDays), (int)Math.Round(drawn * staffRecovery));
 
         int loss = 0;
         if (kind.Physical)

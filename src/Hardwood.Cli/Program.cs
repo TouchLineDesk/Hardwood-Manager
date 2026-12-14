@@ -434,6 +434,8 @@ public static class Program
             if (ArgValue(args, "--star") is { } st) cfg.StarRestChance = double.Parse(st, inv);
             if (ArgValue(args, "--mindays") is { } md) cfg.InjuryMinDays = int.Parse(md, inv);
             if (ArgValue(args, "--severe") is { } sv) cfg.SevereInjuryWeightScale = double.Parse(sv, inv);
+            if (ArgValue(args, "--days") is { } dy) cfg.InjuryDaysScale = double.Parse(dy, inv);
+            if (ArgValue(args, "--sdays") is { } sd) cfg.SevereInjuryDaysScale = double.Parse(sd, inv);
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
             var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);

@@ -42,4 +42,7 @@ public static class InjuryCatalogue
         new("ACL tear", InjurySeverity.SeasonEnding, 240, 330, 1.2, true),
         new("Achilles rupture", InjurySeverity.SeasonEnding, 270, 365, 0.6, true),
     };
+
+    /// <summary>D90 (run 427): the fewest days a Severe kind keeps a man out; a pro knock's longer stay stops short of it.</summary>
+    public static readonly int ShortestSevere = Kinds.Where(k => k.Severity >= InjurySeverity.Severe).Min(k => k.MinDays);
 }
