@@ -13,10 +13,10 @@ public partial class InboxView : UserControl
     public InboxView()
     {
         InitializeComponent();
-        InboxPanels.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) Arrange(InboxPanels.Bounds.Width); };
+        InboxPanels.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyStacking(InboxPanels.Bounds.Width); };
     }
 
-    private void Arrange(double width)
+    private void ApplyStacking(double width)
     {
         if (width <= 0) return;
         bool side = width >= StackWidth;

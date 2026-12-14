@@ -45,19 +45,19 @@ public class PolishBatch438Tests
         Assert.Equal(level, s.LeagueLevelOfPlayer(rival));
         Assert.Null(s.AimsHigher(rival));
 
-        // A free agent that far above the league still aims higher, even counting the Euro Elite League's bigger stage.
-        var fa = s.League.FreeAgents.FirstOrDefault(p => p.Age(s.Today) < 31);
-        if (fa != null)
-        {
-            fa.CurrentAbility = (int)level + 40;
-            Assert.Null(s.LeagueLevelOfPlayer(fa));
-            _out.WriteLine(s.AimsHigher(fa));
-            Assert.Contains("aiming higher", s.AimsHigher(fa));
-            // Within the Elite lift (22 + 8 above the league), he'd come to a Euro Elite League club.
-            bool elite = s.World.Competitions.Any(c => c.Profile.Key == Hardwood.Core.World.Competitions.Elite && c.Clubs.Contains(s.HumanTeam));
-            fa.CurrentAbility = (int)Math.Floor(level) + 27;
-            Assert.Equal(elite, s.AimsHigher(fa) == null);
-        }
+        // A player from a stronger league that far above the LKL still aims higher, even counting the Euro Elite League's stage.
+        var stronger = s.World.Competitions.Where(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && c != lg
+                                                       && s.World.Levels.TryGetValue(c.Key, out var l) && l > level + 1)
+            .SelectMany(c => c.Clubs).SelectMany(t => t.Roster).First(p => p.Age(s.Today) < 31);
+        stronger.CurrentAbility = (int)level + 40;
+        Assert.True(s.LeagueLevelOfPlayer(stronger) > level);
+        _out.WriteLine(s.AimsHigher(stronger));
+        Assert.Contains("aiming higher", s.AimsHigher(stronger));
+        // Within the Elite lift (22 + 8 above the league), he'd come to a Euro Elite League club.
+        bool elite = s.World.Competitions.Any(c => c.Profile.Key == Hardwood.Core.World.Competitions.Elite && c.Season.Participants.Contains(s.HumanTeam.Id));
+        Assert.True(elite);
+        stronger.CurrentAbility = (int)Math.Floor(level) + 27;
+        Assert.Null(s.AimsHigher(stronger));
     }
 
     /// <summary>H585: "The pitch backfired: he cares about it, but you're losing" at 5-3 and 10-9.</summary>
