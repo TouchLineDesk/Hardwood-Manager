@@ -27,7 +27,8 @@ public sealed record AlmanacEdition(int Season, string Label, string Cover, int?
 public static class Almanac
 {
     public const string Stories = "The year's stories", Honours = "The honours", Yours = "Your season", Calls = "The columnists' calls",
-        Records = "Records and milestones", Hall = "The Hall of Fame", Carousel = "The coaching carousel", Abroad = "Around the world";
+        Records = "Records and milestones", Hall = "The Hall of Fame", Carousel = "The coaching carousel", Abroad = "Around the world",
+        National = "Your national team";
 
     /// <summary>The career's editions, newest first: the college game's when this career has coached in college (or is
     /// there now, in work or not), the league's when it has coached anywhere else (review: a career that moves keeps both).</summary>
@@ -116,6 +117,7 @@ public static class Almanac
         // Your season (the team you coached that season: the one the columnists picked, or today's if you were there).
         if (ProSeasonLines(s, h) is { Count: > 0 } mineLines) sections.Add(new(Yours, mineLines));
 
+        if (s.NationalAlmanacLines(h.Season) is { Count: > 0 } nat) sections.Add(new(National, nat)); // N6b (run 433)
         if (CallLines(s, h.Season, college: false) is { Count: > 0 } calls) sections.Add(new(Calls, calls));
 
         // Records and milestones set that season (a game record still standing, the biggest milestones).
@@ -211,6 +213,7 @@ public static class Almanac
             }
         }
 
+        if (s.NationalAlmanacLines(h.Year) is { Count: > 0 } nat) sections.Add(new(National, nat)); // N6b (run 433)
         if (CallLines(s, h.Year, college: true) is { Count: > 0 } calls) sections.Add(new(Calls, calls));
         if (Eras.AlmanacLines(s, h.Year, college: true) is { Count: > 0 } era) sections.Add(new(Eras.AlmanacSection, era));
 

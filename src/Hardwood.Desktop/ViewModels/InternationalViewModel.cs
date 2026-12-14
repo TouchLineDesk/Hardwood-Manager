@@ -75,6 +75,26 @@ public sealed class NationalOfferRow
     public required IRelayCommand Decline { get; init; }
 }
 
+/// <summary>N6b (run 433): an open national job you can apply for.</summary>
+public sealed class NationalVacancyRow
+{
+    public string Code { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Chance { get; init; } = "";
+    public string Status { get; init; } = "";
+    public bool HasStatus => Status.Length > 0;
+    public bool CanApply { get; init; }
+    /// <summary>The Apply button's hover line: what applying does, or why it's greyed.</summary>
+    public string ApplyTip { get; init; } = "";
+    public Avalonia.Media.IBrush ChanceBrush => Chance switch
+    {
+        "Good" => Avalonia.Media.Brush.Parse("#7FDCA0"),
+        "Long shot" => Avalonia.Media.Brush.Parse("#F0C56A"),
+        _ => Avalonia.Media.Brush.Parse("#E07A7A"),
+    };
+    public required IRelayCommand Apply { get; init; }
+}
+
 public sealed class FibaEventRow
 {
     public required FibaEvent Event { get; init; }
@@ -204,6 +224,9 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private bool _coachingNation;
     [ObservableProperty] private bool _editingMine;
     public ObservableCollection<NationalOfferRow> Offers { get; } = new();
+    /// <summary>N6b (run 433): this national year's open jobs (only while you coach no nation).</summary>
+    public ObservableCollection<NationalVacancyRow> Vacancies { get; } = new();
+    [ObservableProperty] private string _vacancyTitle = "";
     /// <summary>N4 (run 335): your nation's games in its next window, clash days first-class.</summary>
     public ObservableCollection<WindowGameRow> WindowGames { get; } = new();
     [ObservableProperty] private string _windowTitle = "";
@@ -318,6 +341,8 @@ public sealed partial class InternationalViewModel : PageViewModel
         var s = Session;
         var job = s.NationalJobState;
         Offers.Clear();
+        Vacancies.Clear();
+        VacancyTitle = "";
         FillWindowGames();
         CoachingNation = job.Code != null;
         JobCode = job.Code;
@@ -352,13 +377,33 @@ public sealed partial class InternationalViewModel : PageViewModel
                 Decline = new RelayCommand(() => { s.DeclineNationalOffer(code); JobStatus = $"You turned down {o.Name}."; Refresh(); }),
             });
         }
+        // N6b (run 433): the jobs open now; apply to up to three a year.
+        var open = s.NationalVacancies(_teams);
+        foreach (var v in open)
+        {
+            string vc = v.Code;
+            Vacancies.Add(new NationalVacancyRow
+            {
+                Code = vc, Title = $"{v.Name} · No. {v.Rank}", Chance = v.Chance, Status = v.Status, CanApply = v.CanApply,
+                ApplyTip = v.CanApply ? $"Apply to coach {v.Name}: the federation answers in {NationalJob.ReplyDays} days. {NationalJob.MaxApplications} applications a year."
+                    : v.Status.Length > 0 ? v.Status : "You can't apply here now",
+                Apply = new RelayCommand(() =>
+                {
+                    bool sent = s.ApplyForNationalJob(vc);
+                    JobStatus = sent ? $"You applied to coach {v.Name}: they answer by {s.Today.AddDays(NationalJob.ReplyDays):MMM d}." : "That application couldn't be sent.";
+                    Refresh();
+                }, () => v.CanApply),
+            });
+        }
+        int sentThisYear = (job.Applications ?? new()).Count(a => GameSession.NationalYearOf(a.Sent) == GameSession.NationalYearOf(s.Today));
+        VacancyTitle = open.Count == 0 ? "" : $"Open jobs · {sentThisYear} of {NationalJob.MaxApplications} applications used";
         int best = NationalJob.BestRankFor(s.Coach.Reputation);
         JobTitle = Offers.Count > 0 ? "National team offers" : "National team job";
         string sacked = job.Past.LastOrDefault() is { Sacked: true } last ? $" {last.Name} let you go on {last.To:MMM d, yyyy}." : "";
         JobNote = Offers.Count > 0
             ? "A national team is coached alongside your club job: you pick its twelve for the windows and the summer tournaments."
             : $"No federation is waiting on you. Federations call once a year, from Oct 15, by reputation: at {s.Coach.Reputation:0}/100, "
-              + $"nations ranked about {Ordinal(best)} and below would call. Win, and bigger nations will." + sacked;
+              + $"nations ranked about {Ordinal(best)} and below would call. Win, and bigger nations will. Or apply for a job open now." + sacked;
     }
 
     /// <summary>N4 (run 335): the next window's games for your nation, each with your club's game that day; on a clash day the

@@ -17,14 +17,23 @@ public sealed partial class GameSession
     private void NationalJobDay()
     {
         var job = NationalJobState;
+        NationalApplicationsDay(); // N6b (run 433): the federations you applied to answer
+        if (job.OpenYear != NationalYearOf(Today)) // N6b review: the year's open jobs, fixed for the year
+        {
+            job.OpenYear = NationalYearOf(Today);
+            string? sackedBy = job.Past.LastOrDefault(p => p.Sacked && NationalYearOf(p.To) == job.OpenYear)?.Code;
+            job.OpenJobs = NationalJob.Vacancies(NationalTeams.Ranked(this), Seed, job.OpenYear, sackedBy).Select(t => t.Nation.Code).ToList();
+        }
         if (job.Offers.RemoveAll(o => o.Expires <= Today) > 0 && job.Offers.Count == 0 && job.Code == null)
             Post("National team offers lapsed", "The federations that called have moved on. Others may call next October.", "World");
         if (Today < NationalJob.OfferDate(Today.Year) || job.LastOfferYear >= Today.Year) return;
         job.LastOfferYear = Today.Year;
         if (job.Code != null) return;
         var offers = NationalJob.OffersFor(NationalTeams.Ranked(this), Coach.Reputation, Seed, Today);
+        // N6b (run 433): an offer that came from your application stays open beside October's calls.
+        offers = offers.Where(o => job.Offers.All(x => x.Code != o.Code)).ToList();
         if (offers.Count == 0) return;
-        job.Offers = offers;
+        job.Offers.AddRange(offers);
         string list = string.Join("\n", offers.Select(o => $"• {o.Name}, No. {o.Rank} in the FIBA world ranking"));
         Post(offers.Count == 1 ? $"{offers[0].Name} want you as head coach" : "National teams want you as head coach",
             $"{(offers.Count == 1 ? "A federation has" : $"{offers.Count} federations have")} asked whether you'll coach their national team alongside "
@@ -49,6 +58,10 @@ public sealed partial class GameSession
         job.Setup = null; // N1 (run 323): a new nation starts from the federation's defaults
         job.ClearSpell();
         job.Offers.Clear();
+        // N6b: your other applications are withdrawn (kept: they still count against this year's three).
+        if (job.Applications != null)
+            for (int i = 0; i < job.Applications.Count; i++)
+                if (job.Applications[i].Answer == null) job.Applications[i] = job.Applications[i] with { Answer = false, Withdrawn = true };
         Post($"You're the head coach of {team.Name}",
             $"{team.Name} (No. {team.Rank} in the world) are yours, alongside your club job. The federation's twelve are your picks for now: "
             + "change them on the International page before the next window or tournament. A pick who is hurt on the day, or no longer eligible, "
@@ -64,7 +77,7 @@ public sealed partial class GameSession
         var job = NationalJobState;
         if (job.Code == null) return false;
         job.Past.Add(new NationalSpell(job.Code, job.Name, job.Since ?? Today, Today));
-        Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October.", "World");
+        Post($"You've stepped down as head coach of {job.Name}", "The federation thanked you and will name a successor. Other nations may call next October; the International page lists the jobs open now.", "World");
         job.Code = null; job.Name = ""; job.Since = null; job.Picks.Clear(); job.Games.Clear(); job.Setup = null; job.ClearSpell(); EndCallUp(); _nationalSide = null;
         return true;
     }

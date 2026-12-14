@@ -64,7 +64,9 @@ public sealed partial class GameSession
     /// N5a: what the live national game's result meant, for the call at the final horn (null when none is live). The crown is
     /// the winner's verb for a final ("win gold"), else null.
     /// </summary>
-    public (string? Line, string? Crown) LiveNationalResult(bool homeWon, string homeName, string awayName)
+    /// <remarks>N6b (run 433): with the final score (<paramref name="homePts"/>, <paramref name="awayPts"/>), your nation's last
+    /// group game (or second-round game) says whether it goes through or goes home, as the tournament will have it.</remarks>
+    public (string? Line, string? Crown) LiveNationalResult(bool homeWon, string homeName, string awayName, int? homePts = null, int? awayPts = null)
     {
         if (_liveNational is not { } f || NationalJobState.Code is not { } code) return (null, null);
         string wc = homeWon ? f.Home : f.Away;
@@ -84,13 +86,18 @@ public sealed partial class GameSession
             if (f.Group == WorldCup.SecondRound && p.SoFar is { } sr)
             {
                 var (sw, sl, _) = SecondRoundRecord(sr, code);
+                int played = sr.Games.Count(g => g.Round == WorldCup.SecondRound && (g.Home == code || g.Away == code));
                 if (weWon) sw++; else sl++;
+                if (played + 1 >= 2 && homePts is { } hp && awayPts is { } ap) // N6b: the last second-round game
+                    return (GoesThrough(f, hp, ap) is { } next ? $"{us} finish {sw}-{sl} and go through to the {RoundWords(next)}" : $"{us} finish {sw}-{sl} and go home", null);
                 return ($"{us} are {sw}-{sl} in the second round", null);
             }
-            if (p.SoFar is { } rec && rec.Groups.Any(gr => gr.Contains(code)))
+            if (p.SoFar is { } rec && rec.Groups.FirstOrDefault(gr => gr.Contains(code)) is { } group)
             {
                 var (gw, gl, _) = WorldCup.Record(rec, code, g => g.Round == f.Group);
                 if (weWon) gw++; else gl++;
+                if (gw + gl >= group.Count - 1 && homePts is { } hp && awayPts is { } ap) // N6b: the last group game
+                    return (GoesThrough(f, hp, ap) is { } next ? $"{us} finish {gw}-{gl} in {f.Group} and go through to the {RoundWords(next)}" : $"{us} finish {gw}-{gl} in {f.Group} and go home", null);
                 return ($"{us} are {gw}-{gl} in {f.Group}", null);
             }
             return (null, null);
@@ -99,6 +106,37 @@ public sealed partial class GameSession
         if (weWon) qw++; else ql++;
         return ($"{us} are {qw}-{ql} in {f.Group} qualifying for the {target}", null);
     }
+
+    /// <summary>
+    /// N6b (run 433): with tonight's score kept, the round your nation plays next in this tournament (null: it goes home). The
+    /// tournament is replayed from its own stream with this result in, as the next Continue will play it, and put back as it was.
+    /// </summary>
+    private string? GoesThrough(NationalFixture f, int homePts, int awayPts)
+    {
+        var job = NationalJobState;
+        var cached = _tourCache;
+        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, homePts, awayPts, f.Day, Live: true);
+        job.Games.Add(g);
+        try
+        {
+            _tourCache = null;
+            return MyTournamentNext?.Next?.Group is { } round && round != f.Group ? round : null;
+        }
+        finally
+        {
+            job.Games.Remove(g);
+            _tourCache = cached;
+        }
+    }
+
+    /// <summary>N6b: a round as the horn says it ("second round", "quarter-finals").</summary>
+    private static string RoundWords(string round) => round switch
+    {
+        WorldCup.QuarterRound => "quarter-finals",
+        WorldCup.SemiRound => "semi-finals",
+        Tournament.RoundOf16 => "round of 16",
+        _ => round.ToLowerInvariant(),
+    };
 
     /// <summary>H440 (run 374): one of your nation's games as its box score names it. <paramref name="Latest"/>: your nation's
     /// last game so far, so the record and the next game are after it.</summary>

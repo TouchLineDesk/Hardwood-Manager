@@ -93,6 +93,26 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock Text="{Binding VacancyTitle}" FontSize="13" FontWeight="Bold" Margin="0,8,0,0" IsVisible="{Binding VacancyTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <ItemsControl x:Name="VacancyList" ItemsSource="{Binding Vacancies}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NationalVacancyRow">
+                <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,6">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <c:FlagMark Nation="{Binding Code}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,1,8,0"/>
+                    <StackPanel Grid.Column="1" Spacing="1">
+                      <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock FontSize="11" TextWrapping="Wrap">
+                        <Run Text="Chance: " Foreground="#8A93A3"/><Run Text="{Binding Chance}" Foreground="{Binding ChanceBrush}" FontWeight="Bold"/>
+                      </TextBlock>
+                      <TextBlock Text="{Binding Status}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasStatus}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Apply" VerticalAlignment="Center" Command="{Binding Apply}" ToolTip.Tip="{Binding ApplyTip}" ToolTip.ShowOnDisabled="True"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
               </StackPanel>
             </Border>
             <Border x:Name="WindowGamesPanel" Classes="recruitCard" Padding="16" IsVisible="{Binding GamesTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
