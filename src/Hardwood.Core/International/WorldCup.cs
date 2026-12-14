@@ -45,6 +45,9 @@ public sealed class WorldCupRecord
     public string Bronze { get; set; } = "";
     public string Fourth { get; set; } = "";
     public List<CupPlayer> TopScorers { get; set; } = new();
+    /// <summary>Run 435 (the national history page): every player's line in a full-engine tournament, for caps and all-time
+    /// leaders. Optional in the save: null on an older record (the history then reads the top scorers and the twelve).</summary>
+    public List<CupPlayer>? Lines { get; set; }
     public List<CupPlayer> AllStarFive { get; set; } = new();
     public CupPlayer? Mvp { get; set; }
     /// <summary>I5 (run 213): injuries picked up in its full-engine games (carried to the clubs at the summer's jump).</summary>
@@ -314,6 +317,7 @@ public static class WorldCup
         rec.Gold = final.Winner; rec.Silver = final.Loser; rec.Bronze = bronze.Winner; rec.Fourth = bronze.Loser;
 
         var all = lines.Select(kv => new CupPlayer(kv.Key, kv.Value.Name, kv.Value.Code, kv.Value.G, kv.Value.Pts, kv.Value.Reb, kv.Value.Ast)).ToList();
+        rec.Lines = all.Where(p => p.Games > 0).OrderBy(p => p.Code, StringComparer.Ordinal).ThenBy(p => p.PlayerId).ToList(); // run 435: caps
         rec.TopScorers = all.Where(p => p.Games >= 3).OrderByDescending(p => p.Ppg).ThenByDescending(p => p.Pts).ThenBy(p => p.PlayerId).Take(10).ToList();
         // The all-star five: the best by points, rebounds and assists a game among the last eight's players (5+ games).
         var lastEight = rec.Games.Where(g => g.Round == QuarterRound).SelectMany(g => new[] { g.Home, g.Away }).ToHashSet();

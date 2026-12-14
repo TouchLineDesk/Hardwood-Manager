@@ -271,6 +271,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         BuildDrawn();
         BuildFederation();
         BuildDrawsAndCeremonies(); // run 434: the live draw and the medal ceremony
+        if (ShowHistory) BuildHistory(); // run 435: the national history page, kept open on a refresh
         if (Picking) BuildPicker();
     }
 

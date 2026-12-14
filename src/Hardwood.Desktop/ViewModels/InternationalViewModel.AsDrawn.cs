@@ -30,7 +30,7 @@ public sealed partial class InternationalViewModel
     [ObservableProperty] private bool _showHow;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMain))] private bool _showWorld;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowMain))] private bool _picking;
-    public bool ShowMain => !ShowWorld && !Picking && !ShowFederation && !ShowDraw && !ShowCeremony;
+    public bool ShowMain => !ShowWorld && !Picking && !ShowFederation && !ShowDraw && !ShowCeremony && !ShowHistory;
     public ObservableCollection<RecruitTile> Tiles { get; } = new();
     public ObservableCollection<RoadStep> Road { get; } = new();
     [ObservableProperty] private string _roadTitle = "";

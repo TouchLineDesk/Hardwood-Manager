@@ -75,7 +75,7 @@ public sealed partial class InternationalViewModel
     private int _ceremonyAt;
     private WorldCupRecord? _ceremonyAuto;
 
-    private void HideViews() { CeremonyDone(); ShowWorld = false; Picking = false; ShowFederation = false; ShowDraw = false; ShowCeremony = false; }
+    private void HideViews() { CeremonyDone(); ShowWorld = false; Picking = false; ShowFederation = false; ShowDraw = false; ShowCeremony = false; ShowHistory = false; }
 
     /// <summary>The page's draw and ceremony lists (on every refresh), and the ceremony's first showing.</summary>
     private void BuildDrawsAndCeremonies()
