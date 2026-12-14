@@ -46,9 +46,10 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Grid ColumnDefinitions="2*,3*">
+    <!-- H573 (run 438): below StackWidth (big text at 1280) the list and the reader stack, so the list isn't ~230 px wide. -->
+    <Grid x:Name="InboxPanels" ColumnDefinitions="2*,3*">
       <!-- The list -->
-      <Border Classes="panel" Padding="0" Margin="0,0,12,0" ClipToBounds="True">
+      <Border x:Name="ListPanel" Classes="panel" Padding="0" Margin="0,0,12,0" ClipToBounds="True">
         <Panel>
           <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes="muted" TextWrapping="Wrap" Margin="14" VerticalAlignment="Top"/>
           <ListBox x:Name="InboxList" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Background="Transparent" Padding="0">
@@ -80,7 +81,7 @@
       </Border>
 
       <!-- The reading pane -->
-      <Border Grid.Column="1" Classes="panel" Padding="18">
+      <Border x:Name="ReaderPanel" Grid.Column="1" Classes="panel" Padding="18">
         <!-- Review (run 343's finder): with nothing selected the pane is empty, not a question's controls with no data. -->
         <ScrollViewer IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel x:Name="ReadingPane" Spacing="12" DataContext="{Binding Selected}">

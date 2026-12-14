@@ -694,7 +694,7 @@
                         <TextBlock Text="{Binding When}" Classes="muted" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Choice}" IsVisible="{Binding Open}" PlaceholderText="Pick…" HorizontalAlignment="Stretch" MinWidth="0"/>
                         <TextBlock Text="{Binding State}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxLines="2"/>
-                        <TextBlock Text="{Binding Result}" FontSize="11" TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" IsVisible="{Binding Done}" ToolTip.Tip="{Binding Result}"/>
+                        <TextBlock Text="{Binding Result}" FontSize="11" TextWrapping="Wrap" MaxLines="8" TextTrimming="CharacterEllipsis" IsVisible="{Binding Done}" ToolTip.Tip="{Binding Result}"/>
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

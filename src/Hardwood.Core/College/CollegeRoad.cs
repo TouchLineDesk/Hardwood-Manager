@@ -169,7 +169,7 @@ public sealed partial class CollegeWorld
     /// Runs one road event for the coached program on its day: applies the choice (or the staff's default) and returns the
     /// inbox message. Null if it already ran for this class.
     /// </summary>
-    public (string Title, string Body)? RunRoad(Team t, RoadEvent e, int cls, DateOnly today)
+    public (string Title, string Body)? RunRoad(Team t, RoadEvent e, int cls, DateOnly today, DateOnly? hiredOn = null)
     {
         var entry = RoadEntry(t.Id, cls, e);
         if (entry?.Result != null) return null;
@@ -179,7 +179,7 @@ public sealed partial class CollegeWorld
         string body = e switch
         {
             RoadEvent.Camp => choice == EliteCamp ? RunEliteCamp(t, cls) : RunTeamCamp(t, cls),
-            RoadEvent.VisitWeekend => RunVisitWeekend(t, cls, choice),
+            RoadEvent.VisitWeekend => RunVisitWeekend(t, cls, choice, NewToTheJob(hiredOn, today)),
             _ => RunEvaluation(t, cls, choice, today),
         };
         entry.Result = body;
@@ -187,6 +187,12 @@ public sealed partial class CollegeWorld
         string pick = e == RoadEvent.VisitWeekend ? choice.ToLowerInvariant() : $"the {(e == RoadEvent.Camp ? choice.ToLowerInvariant() : choice)}";
         return ($"{RoadTitle(e)}: {Short(e, choice)}", $"{who} {pick}. {body}");
     }
+
+    /// <summary>H365: hired within <see cref="NewJobDays"/> days of the event (the coach had no time to recruit for it).</summary>
+    private static bool NewToTheJob(DateOnly? hiredOn, DateOnly day) => hiredOn is { } h && h <= day && day.DayNumber - h.DayNumber < NewJobDays;
+
+    /// <summary>H365: how recent a hire counts as "just taken the job" for a road event.</summary>
+    public const int NewJobDays = 14;
 
     private static string Short(RoadEvent e, string choice) => e switch
     {
@@ -258,12 +264,16 @@ public sealed partial class CollegeWorld
             + (local > 0 ? $"; the {local} from {StateName(home)} are on your board (interest +{TeamCampInterest:0})." : "; none was from your own state.");
     }
 
-    private string RunVisitWeekend(Team t, int cls, string choice)
+    private string RunVisitWeekend(Team t, int cls, string choice, bool newToJob = false)
     {
         var offered = ClassOf(cls).Select(p => (p, r: Recruits[p.Id]))
             .Where(x => x.r.CourtedBy == t.Id && x.r.Offered && !x.r.OfficialVisit && x.r.CommittedTo != t.Id
                         && (x.r.CommittedTo == null || x.r.FlipOffer)).ToList();
-        if (offered.Count == 0) return "Nobody came: no senior with your offer had an official visit left. Offer scholarships before the visit weekend to fill it.";
+        if (offered.Count == 0)
+            // H365 (run 438): a coach two days into the job had no chance to offer anyone; the old staff's offers left with it.
+            return newToJob
+                ? "Nobody came: you're new here, with no offers out yet. Official visits still work, one at a time."
+                : "Nobody came: no senior with your offer had an official visit left. Offer scholarships before the visit weekend to fill it.";
         var board = BoardFor(cls);
         var guests = (choice == BringStars
                 ? offered.OrderBy(x => x.r.Rank)

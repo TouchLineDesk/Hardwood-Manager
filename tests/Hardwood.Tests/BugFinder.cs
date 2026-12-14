@@ -166,7 +166,8 @@ internal sealed class BugFinder
             // H8 (run 65): a game from before you took the job keeps only its score, as the row says; any other is lost data.
             if (sched.Games.FirstOrDefault(g => g.Played && !g.HasBox && !g.NotCoached) is { } lost && sched.Games.Any(g => g.HasBox))
                 Add("lost data", "Schedule & Results", $"the played game on {lost.Game.Date:MMM d} has a score but no box score, though other games have one ({S.HumanTeam.FullName})");
-            var played = sched.Games.FirstOrDefault(g => g.Played && g.HasBox);
+            // H590 (run 438): the last game played, as a player would open it (the first was the season opener on Dec 31).
+            var played = sched.Games.LastOrDefault(g => g.Played && g.HasBox);
             if (played == null)
             {
                 if (sched.Games.FirstOrDefault(g => g.Played && !g.NotCoached) is { } bare)

@@ -87,7 +87,10 @@ public sealed partial class CollegeWorld
             RecruitPriority.Home => near >= 14 ? $"you're in his home state, {StateName(r.State)}"
                 : near > 0 ? $"{StateName(home)} is in his region" : $"{StateName(home)} is a long way from {StateName(r.State)}",
             RecruitPriority.Prestige => $"your prestige is {prestige:0}; a big name is {PrestigeTrue:0}+",
-            RecruitPriority.Winning => PitchTruth(k, t, p, r, board) is var w && w >= 0.75 ? "you're winning" : w <= 0.25 ? "you're losing" : "you're about average",
+            // H585 (run 438): the truth reads the program's rating (its results over recent seasons), not this season's record,
+            // so say that: "you're losing" told a 10-9 team something its record denies.
+            RecruitPriority.Winning => PitchTruth(k, t, p, r, board) is var w && w >= 0.75 ? "the program has been a winner lately"
+                : w <= 0.25 ? "the program hasn't been a winner lately" : "the program's recent results are about average",
             _ => $"{crowd} at his position next season" + (minutes < -3 * Math.Max(0, crowd - 2) ? ", and a pile of blue-chips" : ""),
         };
     }
