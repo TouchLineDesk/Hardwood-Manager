@@ -110,7 +110,7 @@ public static class BalanceAudit
         var medBalance = new List<double>(); var richClubs = new List<double>(); var facLevel = new List<double>(); var facSpread = new List<double>(); var facTop = new List<double>(); var arenas = new List<double>(); var invested = new List<double>(); var paidOut = new List<double>();
         var lowerOver = new List<double>(); var lowerWorst = new List<double>(); var smallestLocal = new List<double>();
         var overBudget = new List<double>(); var budgetUse = new List<double>(); var gradsSigned = new List<double>(); var bestGrad = new List<double>();
-        var buyouts = new List<double>(); var stashes = new List<double>(); var signedAbroad = new List<double>(); var intlPicks = new List<double>(); var cameOver = new List<double>();
+        var buyouts = new List<double>(); var stashes = new List<double>(); var signedAbroad = new List<double>(); var intlPicks = new List<double>(); var cameOver = new List<double>(); var faHome = new List<double>(); var faRegion = new List<double>();
         var namesShared = new List<double>(); var namesTop = new List<double>();
         var worldPts = new Dictionary<string, List<double>>(); var worldCa = new Dictionary<string, List<double>>();
         var college = new MadnessTally();
@@ -216,6 +216,24 @@ public static class BalanceAudit
             stashes.Add(world.Stashes.Count);
             signedAbroad.Add(world.SignedAbroad.Count);
             cameOver.Add(world.LeftClub.Count(x => x.player.TeamId is { } id && league.Teams.Any(t => t.Id == id)) + world.BuyoutMoves.Count);
+            {
+                // Career ties step 5 (D88 A): of the summer's top-league free-agent signings (made and settled), the share at a
+                // club in his home state or country, and in his home region.
+                var signed = played.Offseason.FreeAgentSignings.Select(x => (x.player, x.team)).Concat(played.Offseason.Settled.Select(x => (x.player, x.team)))
+                    .DistinctBy(x => x.player.Id).ToList();
+                int n = 0, atHome = 0, inRegion = 0;
+                foreach (var (p, t) in signed)
+                {
+                    var r = People.CareerTies.Of(p, world.College, People.SecondCareers.IsReal(p));
+                    if (r.State == null && r.Country == "USA") continue;   // no home the game can name
+                    n++;
+                    string? st = People.CareerTies.StateOfClub(t);
+                    if (People.CareerTies.IsHome(r, st, t.City == "Toronto" ? "Canada" : "USA")) atHome++;
+                    else if (People.CareerTies.IsHomeRegion(r, st)) inRegion++;
+                }
+                faHome.Add(n == 0 ? 0 : atHome / (double)n);
+                faRegion.Add(n == 0 ? 0 : inRegion / (double)n);
+            }
             var games = played.Outcome.RegularSeason;
             var boxes = games.SelectMany(g => new[] { g.Home, g.Away }).ToList();
             pts.Add(boxes.Average(b => b.Points));
@@ -391,6 +409,8 @@ public static class BalanceAudit
         m.Add(new("Player movement", "Overseas players joining NABL teams (free agency + buyouts)", "0.0", cameOver, 3, fin.OpenMarket ? 40 : 15,
             fin.OpenMarket ? "open market, 45 leagues to come from: more players cross over without a draft" : "rough estimate: NBA ~5-15 a summer incl. players returning from abroad"));
         m.Add(new("Player movement", "Free agents signed by overseas clubs", "0", signedAbroad, null, null, ""));
+        m.Add(new("Player movement", "Top-league free agents signing where they grew up (share)", "0.000", faHome, null, null, "career ties step 5 (D88 A): a tiebreaker"));
+        m.Add(new("Player movement", "Top-league free agents signing in their home region, not state (share)", "0.000", faRegion, null, null, ""));
         m.Add(new("Players", "Made-up players sharing a full name with another living player (share)", "0.000", namesShared, 0, 0.01, "D18: rare (review #11: 46 of 463 top-league players)"));
         m.Add(new("Players", "Top-league made-up players whose full name someone else alive has", "0.0", namesTop, null, null, "review #11: 46"));
         // Overseas: EuroLeague ~80-84 pts per team, ACB ~82-85, Turkish BSL ~82-86, NBL ~88-92, CBA ~100-105 (fast, high-scoring).

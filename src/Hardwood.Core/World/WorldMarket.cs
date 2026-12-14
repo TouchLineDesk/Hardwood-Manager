@@ -34,6 +34,15 @@ public static class WorldMarket
         var down = off.Phase != OffseasonPhase.Complete && world.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2
             ? UsaPyramid.TopLeagueDown(off.League, t2).Down.Select(x => x.Id).ToHashSet() : new HashSet<int>();
         off.GoingDown = t => off.Phase != OffseasonPhase.Complete && down.Contains(t.Id);
+        // Career ties step 5 (D88 A): a free agent leans to a club where he grew up. His roots are read once a summer (they
+        // don't change while he's unsigned); no random number is read.
+        var roots = new Dictionary<int, People.Roots>();
+        off.HomePullOf = (p, t) =>
+        {
+            if (People.CareerTies.HomePull <= 0) return 0;
+            if (!roots.TryGetValue(p.Id, out var r)) roots[p.Id] = r = People.CareerTies.Of(p, world.College, People.SecondCareers.IsReal(p));
+            return People.CareerTies.PullOf(r, t);
+        };
         off.BeforeFreeAgentCleanup = o =>
         {
             world.EndSummer(o.Season + 1, sim ?? new GameSimulator(), o.League.FreeAgents);

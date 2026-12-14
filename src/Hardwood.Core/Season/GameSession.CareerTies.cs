@@ -22,6 +22,26 @@ public sealed partial class GameSession
         return CareerTies.PlayedForYou(RootsOf(p), c.MyCareer);
     }
 
+    /// <summary>
+    /// Career ties step 5 (D88 A): how much less a player asks of your pro club because he played for you in college
+    /// (<see cref="CareerTies.FormerPlayerShare"/>) or your club plays where he grew up (<see cref="CareerTies.HomeShare"/>),
+    /// capped at <see cref="CareerTies.MaxTieShare"/>, with the line the talks show. (0, null) for your own players (their
+    /// renewal has its loyalty rule), at college (recruiting has its own home pull) and out of work. Draws nothing.
+    /// </summary>
+    public (double Share, string? Line) TieShare(Player p)
+    {
+        if (!Employed || InCollege || p.TeamId == HumanTeam.Id) return (0, null);
+        var parts = new List<string>();
+        double share = 0;
+        if (PlayedForYou(p) is { } pf) { share += CareerTies.FormerPlayerShare; parts.Add($"he played for you at {pf.Program} ({pf.Years})"); }
+        var r = RootsOf(p);
+        if (IsHome(r, PlaceOf(HumanTeam))) { share += CareerTies.HomeShare; parts.Add($"he grew up in {r.Home}, where {HumanTeam.TheFullName} play"); }
+        if (share <= 0) return (0, null);
+        share = Math.Min(share, CareerTies.MaxTieShare);
+        string why = string.Join(" and ", parts);
+        return (share, $"{char.ToUpper(why[0])}{why[1..]}: he asks {share * 100:0}% less of you{(parts.Count > 1 ? " (the most a tie takes off)" : "")}, and he'll be glad to join.");
+    }
+
     /// <summary>Where a club plays: its US state when the game knows it, and its country. (null, null) for a national side.</summary>
     public (string? State, string? Country) PlaceOf(Team club)
     {
@@ -36,9 +56,7 @@ public sealed partial class GameSession
     /// Whether a place is a player's home: his US state when he has one; for a player from abroad, his country. An American
     /// with no state on record (a real player) has no home the game can name, so nowhere is his home.
     /// </summary>
-    internal static bool IsHome(Roots r, (string? State, string? Country) place) =>
-        r.State is { Length: > 0 } s ? place.State == s
-        : r.Country != "USA" && r.Country.Length > 0 && place.Country == r.Country;
+    internal static bool IsHome(Roots r, (string? State, string? Country) place) => CareerTies.IsHome(r, place.State, place.Country);
 
     /// <summary>Today's homecomings: a player of yours who played tonight, as a visitor, where he grew up (not where his own
     /// club plays). Called at the end of each day, after the games.</summary>

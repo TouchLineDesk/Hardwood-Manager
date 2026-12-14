@@ -159,6 +159,51 @@ public static class CareerTies
         ["Windy City"] = "IL", ["Wisconsin"] = "WI",
     };
 
+    // ------------------------------------------------------------------------------------------
+    // Career ties, step 5 (D88 A): capped free-agency pulls. A tiebreaker, never a discount machine.
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// D88 A: how much a club in a free agent's home state adds to his choice between clubs that can pay him (the summer
+    /// choices score each club by last season's win share, a 0–0.35 random lean and a 0.05 need: <see cref="Season.Offseason"/>).
+    /// A club in his home region gets half. Smaller than one position of need and a seventh of the random lean, so it only
+    /// tips a close call. Settable for the CLI's A/B (<c>audit --homepull</c>); the game never changes it.
+    /// </summary>
+    public static double HomePull { get; set; } = 0.05;
+
+    /// <summary>D88 A: a former college player of yours asks this much less of your club (opening ask; the league's floors still hold).</summary>
+    public const double FormerPlayerShare = 0.05;
+    /// <summary>D88 A: a player whose home is where your club plays asks this much less of it.</summary>
+    public const double HomeShare = 0.03;
+    /// <summary>D88 A: the most the two together take off his ask (the cap).</summary>
+    public const double MaxTieShare = 0.06;
+    /// <summary>D88 A: morale points a tie adds when he joins your club (the same cap, in points: 5 former player, 3 home, 6 at most).</summary>
+    public static int MoraleLift(double share) => (int)Math.Round(share * 100);
+
+    /// <summary>
+    /// Whether a place (a US state and a country) is a player's home: his US state when he has one; for a player from abroad,
+    /// his country. An American with no state on record (a real player) has no home the game can name, so nowhere is.
+    /// </summary>
+    public static bool IsHome(Roots r, string? state, string? country) =>
+        r.State is { Length: > 0 } s ? state == s
+        : r.Country != "USA" && r.Country.Length > 0 && country == r.Country;
+
+    /// <summary>A place in his home region (the recruiting map's regions), not his home state; US homes only.</summary>
+    public static bool IsHomeRegion(Roots r, string? state) =>
+        r.State is { Length: > 0 } s && state is { Length: > 0 } st && st != s
+        && CollegeWorld.RegionOf(s) is { Length: > 0 } reg && CollegeWorld.RegionOf(st) == reg;
+
+    /// <summary>The pull a club in the top league (US clubs and Toronto) has on a free agent: <see cref="HomePull"/> at home,
+    /// half in his home region, else 0. A club whose town the game doesn't know pulls nobody.</summary>
+    public static double PullOf(Roots r, Team club)
+    {
+        string? state = StateOfClub(club);
+        string country = club.City == "Toronto" ? "Canada" : "USA";
+        if (state == null && country == "USA") return 0;
+        if (IsHome(r, state, country)) return HomePull;
+        return IsHomeRegion(r, state) ? HomePull / 2 : 0;
+    }
+
     /// <summary>A plausible US home state for a player the game knows nothing about, weighted like the recruiting map.</summary>
     public static string HashedState(int playerId) => CollegeWorld.HashedStateOf(RivalCoaches.Hash($"{playerId}|home"));
 }

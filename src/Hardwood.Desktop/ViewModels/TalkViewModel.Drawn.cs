@@ -94,7 +94,7 @@ public sealed partial class TalkViewModel
 
         Note = !CanTalk ? _lead ?? "" : string.Join(" ", new[]
         {
-            s.AskingFloorNote(p), s.ReleaseClauseNote(p),
+            s.TieNote(p), s.AskingFloorNote(p), s.ReleaseClauseNote(p),   // career ties step 5 (D88 A) first: it lowers the ask
             IsRenewal && p.Morale < 45 ? "He isn't happy here: that pushes his price up." : null,
         }.Where(x => !string.IsNullOrEmpty(x)));
     }

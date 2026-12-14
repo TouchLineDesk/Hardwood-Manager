@@ -229,6 +229,24 @@ public sealed partial class GameSession
         return $"{p.Name} could earn far more in a bigger league, so he asks more than the {HumanLeague!.Profile.Name}'s usual wage for his level: at least {Budgets.Money(floor)} a year.";
     }
 
+    /// <summary>
+    /// Career ties step 5 (D88 A): the talks' line for a tie (<see cref="TieShare"/>), or null. When the league's floor already
+    /// sets his ask, the tie can't lower it, and the line says so instead of claiming a discount.
+    /// </summary>
+    public string? TieNote(Player p)
+    {
+        var (share, line) = TieShare(p);
+        if (line == null) return null;
+        bool renewal = p.TeamId == HumanTeam.Id;
+        long floor = MyAskingFloor(p);
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor).Wage;
+        long with = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor, tie: share).Wage;
+        if (with >= without) return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
+        // Review (PR #510): the floor or the minimum can take back part of the cut; say what he really gives.
+        int full = (int)Math.Round(share * 100), real = (int)Math.Round((without - with) * 100.0 / without);
+        return real >= full ? line : line.Replace($"he asks {full}% less of you", $"he asks {Math.Max(1, real)}% less of you (the least he takes in your league holds the rest)");
+    }
+
     /// <summary>K1 (run 111): in the top league, a star's deal includes a relegation release clause; the talks say so.</summary>
     public string? ReleaseClauseNote(Player p) =>
         InNabl && ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(HumanTeam)   // run 338 (H404): not once you're going down
@@ -240,7 +258,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         if (_talks.TryGetValue(p.Id, out var t)) return t.opening;
-        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p));
+        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
         _talks[p.Id] = (d, 0);
         return d;
     }
@@ -250,7 +268,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         return _talks.TryGetValue(p.Id, out var t) ? t.opening
-        : ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p));
+        : ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
     }
 
     /// <summary>
@@ -464,9 +482,11 @@ public sealed partial class GameSession
     {
         bool renewal = MyExpiring.Contains(p);
         var team = HumanTeam;
+        double tie = renewal || quiet ? 0 : TieShare(p).Share;   // D88 A: read before he joins (a player of yours has none; a graduating recruit signs on his recruiting terms)
         if (AgreedFees.TryGetValue(p.Id, out var fee) && FindTeam(p.TeamId ?? 0) is { } seller && seller != team)
         {
             CompleteTransfer(p, seller, team, fee, wage, years);
+            if (tie > 0 && p.TeamId == team.Id) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));
             return;
         }
         if (renewal)
@@ -493,6 +513,7 @@ public sealed partial class GameSession
         if (!team.Roster.Contains(p)) team.Roster.Add(p);
         Engine.Lineups.Joined(team, p, Today);   // H328 (run 385): your rotation stays
         People.PeopleEngine.Joined(p);
+        if (tie > 0) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));   // D88 A: glad to be here
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
         if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home

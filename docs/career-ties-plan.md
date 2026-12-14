@@ -92,6 +92,17 @@ Goal: one place that tells your career as a story over decades, built mostly fro
    score across a whole career (a coaches' Hall of Fame doesn't exist yet), the tree beyond college benches.
 5. **Ask Danny before this one:** the capped free-agency pulls (home and former coach), with the balance audit's
    numbers before and after.
+   **Built in v0.415.0 (D88 A; the merge waits for Danny's OK on the audit numbers):** a computer club where a free agent
+   grew up adds `CareerTies.HomePull` (0.05; half in his home region) to its score in the summer choices
+   (`Offseason.AiFreeAgency`'s stars, `AiSettle`, `SettlePrime`: last season's win share + a 0–0.35 random lean + 0.05 a
+   position of need), wired by `WorldMarket.Attach` (`Offseason.HomePullOf`, roots read once a summer, no random number).
+   With your club, a former college player of yours asks 5% less and a player whose home is where your club plays 3% less,
+   6% at most (`ContractTalks.Demand(tie:)`, `GameSession.TieShare/TieNote`); the league's floors still hold, and the talks
+   say why ("He played for you at Duke Blue Devils (2027-29): he asks 5% less of you…"). He joins 5 (3, at most 6) morale
+   points happier. Your own players' renewals keep the loyalty rule; college recruiting keeps its own home bonus. The audit
+   has two new rows (free agents signing where they grew up / in their home region); `audit --homepull 0` is the A/B.
+   Not yet: your sporting director's delegated signings feel the home pull like a computer club but pay the market ask
+   (no tie cut, no morale lift), as `AskOf` never read the talks' demand.
 6. The "runs your system" lean for your tree.
    **Built in v0.387.0:** a head coach from your coaching tree (an assistant who took a head job) or a former player of yours
    who coaches leans to the system and scheme you ran when he was with you: `CoachAi.TreeLean` (half a fit step) added to
@@ -104,6 +115,7 @@ Goal: one place that tells your career as a story over decades, built mostly fro
 
 ## Checks for every step
 
-- Seeded games and seasons give the same results until step 5 (`cli game --seed 7 --log` output identical).
+- Seeded games and seasons give the same results until step 5 (`cli game --seed 7 --log` output identical). From step 5 the
+  summers' free-agent choices move (the games themselves don't).
 - Old saves load; new fields have sensible defaults.
 - Nothing hidden: every effect a player feels has a line on screen saying why.

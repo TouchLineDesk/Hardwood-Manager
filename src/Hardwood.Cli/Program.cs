@@ -40,6 +40,8 @@ public static class Program
         if (cmd == "audit")
         {
             int seasons = int.Parse(ArgValue(args, "--seasons") ?? "10");
+            // Career ties step 5 (D88 A): the A/B for the home pull (0 = off, as before).
+            if (ArgValue(args, "--homepull") is { } hp) Hardwood.Core.People.CareerTies.HomePull = double.Parse(hp, System.Globalization.CultureInfo.InvariantCulture);
             var full = args.Contains("--full-sim") ? Hardwood.Core.World.Competitions.All.Select(c => c.Key) : null;
             var report = Hardwood.Core.Audit.BalanceAudit.Run(seed, seasons, full, msg => Console.Error.WriteLine(msg));
             var md = report.ToMarkdown();
