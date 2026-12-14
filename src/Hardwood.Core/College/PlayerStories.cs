@@ -35,6 +35,9 @@ public sealed class PlayerStory
     public string Text { get; init; } = "";
     /// <summary>Told in your inbox yet (a summer story is told on the first day of the next season).</summary>
     public bool Posted { get; set; }
+    /// <summary>K74 (run 437): a milestone waiting for the next results message's Milestones section (a milestone has no
+    /// message of its own: the news budget, danny-safeguards-dec14).</summary>
+    public bool Pending { get; set; }
 }
 
 /// <summary>Slice 11 (run 202): the college world's player stories (saved as an optional <c>Stories</c>; missing before
@@ -43,6 +46,13 @@ public sealed class StoryBook
 {
     public Dictionary<int, PlayerOrigin> Origins { get; set; } = new();
     public List<PlayerStory> Told { get; set; } = new();
+    /// <summary>K74 (run 437): the coached program's players whose first college game the game saw you coach (their first
+    /// start and career highs can be told truthfully). Missing before v0.423.0.</summary>
+    public List<int> Followed { get; set; } = new();
+    /// <summary>K74: followed players who have started a college game.</summary>
+    public List<int> Started { get; set; } = new();
+    /// <summary>K74: followed players' college career-high points.</summary>
+    public Dictionary<int, int> Highs { get; set; } = new();
 
     public bool Has(int playerId, string key) => Told.Any(s => s.PlayerId == playerId && s.Key == key);
     public IEnumerable<PlayerStory> Of(int playerId) => Told.Where(s => s.PlayerId == playerId).OrderBy(s => s.Date);
@@ -184,6 +194,10 @@ public sealed partial class CollegeWorld
         var rostered = Programs.SelectMany(t => t.Roster.Select(p => (p, t))).ToList();
         var ids = rostered.Select(x => x.p.Id).ToHashSet();
         foreach (var gone in Stories.Origins.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.Origins.Remove(gone);
+        // K74 (run 437): the milestone memory follows the rostered players too.
+        Stories.Followed.RemoveAll(i => !ids.Contains(i));
+        Stories.Started.RemoveAll(i => !ids.Contains(i));
+        foreach (var gone in Stories.Highs.Keys.Where(k => !ids.Contains(k)).ToList()) Stories.Highs.Remove(gone);
         var missing = rostered.Where(x => !Stories.Origins.ContainsKey(x.p.Id)).ToList();
         if (missing.Count == 0) { KeepTies(); return 0; }
         var summer = new DateOnly(Season.Year, 7, 1);
