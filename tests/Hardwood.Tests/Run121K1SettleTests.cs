@@ -72,7 +72,10 @@ public class Run121K1SettleTests
         Assert.True(top24!.Count(p => !Real.Contains(p.Name) && p.CurrentAbility >= 145) <= 3,
             string.Join(", ", top24!.Select(p => $"{p.Name} {p.CurrentAbility}")));
         // K1 part 2: some unsigned rotation players stayed, none at less than the minimum, and no star on a minimum.
-        Assert.NotEmpty(report!.Settled);
+        // Run 427 (D90): with longer injuries the summer moved, and on seed 31 free agency itself signed every real player of
+        // rotation calibre (91 signings), so none was left for the settle step to keep; that passes K1 too.
+        bool anyLeftToSettle = s.League.FreeAgents.Any(p => Real.Contains(p.Name) && p.CurrentAbility >= Offseason.SettleCalibre);
+        Assert.True(report!.Settled.Count > 0 || !anyLeftToSettle, "rotation players were left unsigned and none settled");
         foreach (var (p, _, salary) in report.Settled)
         {
             Assert.True(salary >= minSalary);
