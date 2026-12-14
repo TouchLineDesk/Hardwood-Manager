@@ -286,10 +286,13 @@ public sealed class EngineConfig
     /// come every one to three days; a one-day illness used to heal before the next tip-off and cost nothing).</summary>
     public int InjuryMinDays { get; set; } = 3;
     /// <summary>D90 (run 427, Danny's number): a pro knock or strain (Minor and Moderate kinds) keeps a man out this many times
-    /// the catalogue's days, so a club loses about 200 games a season to injury (it was about 120; real 2024-25 273-536). The
-    /// count of injuries, the Severe and season-ending kinds (and so the lasting attribute loss) are unchanged; college and
+    /// the catalogue's days (with <see cref="SevereInjuryDaysScale"/>), so a club loses about 200 games a season to injury
+    /// (it was about 120; real 2024-25 273-536). The count of injuries (and so the lasting attribute loss) and the season-ending kinds are unchanged; college and
     /// national tournaments keep the catalogue's days. Measured with <c>hardwood availability --days</c>.</summary>
-    public double InjuryDaysScale { get; set; } = 2.4;
+    public double InjuryDaysScale { get; set; } = 2.3;
+    /// <summary>D90 (run 427): a pro Severe injury (not season-ending) keeps a man out this many times the catalogue's days;
+    /// a scaled knock or strain stops a day short of the shortest scaled Severe stay, so the labels keep their order.</summary>
+    public double SevereInjuryDaysScale { get; set; } = 1.4;
     /// <summary>H357 (run 391): a computer coach's nights off for fit men (<c>Lineups.Sits</c>), pro games only, October to
     /// March. The ninth and tenth men sit this share of nights on a coach's decision.</summary>
     public double CoachDecisionChance { get; set; } = 0.30;
