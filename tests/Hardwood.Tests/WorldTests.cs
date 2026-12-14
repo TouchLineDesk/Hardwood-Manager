@@ -74,7 +74,7 @@ public class WorldTests
             int regular = s.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason);
             // Run 227: a competition in groups plays its round robins inside each group (the EuroCup's two of ten).
             int expected = s.Groups is { } groups ? groups.Sum(g => g.Count * (g.Count - 1) / 2) * comp.Profile.RoundRobins
-                : teams * (teams - 1) / 2 * comp.Profile.RoundRobins;
+                : teams * (teams - 1) / 2 * comp.Profile.RoundRobins + teams * Hardwood.Core.Jobs.LeagueContext.ExtraGames(teams, comp.Profile.ExtraRounds) / 2;   // H572: a part pass
             Assert.Equal(expected, regular);
             Assert.All(s.Series, x => Assert.True(x.Complete));
             // The division format (D36) adds the third-place tournament's seven series.

@@ -49,6 +49,8 @@ public static class Assistant
     public const int BeginnerDays = 45;
     /// <summary>Below this confidence the assistant says the board is losing patience (the Board page's line agrees, H536).</summary>
     public const double BoardPatienceLine = 40;
+    /// <summary>H557 (run 432): a hurt starter is a heads-up, not NEEDS YOU (under 30): the engine already stands someone in.</summary>
+    public const int HurtStarterPriority = 32;
 
     public static GuideStage StageFor(GuideLevel level, GuideProgress progress) => level switch
     {
@@ -257,8 +259,18 @@ public static class Assistant
             {
                 var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(today)).ToList();
                 if (hurt.Count > 0)
-                    yield return new($"hurt-{string.Join('.', hurt.Select(p => p.Id))}", 10, $"{Names(hurt)} {(hurt.Count == 1 ? "is" : "are")} injured but still starting",
-                        "Pick a healthy starter and move the minutes on the Rotation page, or reset to the automatic rotation.", "Rotation");
+                {
+                    // H557 (run 432): the engine already starts a healthy man in a hurt starter's slot (Lineups.StartingFive), so
+                    // this is a heads-up that names him, not a NEEDS YOU item every day of the injury.
+                    // Review: only the hurt men's slots (an ineligible starter's stand-in is told on his own line below).
+                    var five = Engine.Lineups.StartingFive(team, today);
+                    var hurtSlots = hurt.Select(p => chart.Starters.IndexOf(p.Id)).ToHashSet();
+                    var standIns = five.Count == 5 && chart.Starters.Count == 5
+                        ? five.Where((p, i) => hurtSlots.Contains(i) && !chart.Starters.Contains(p.Id)).ToList() : new List<Player>();
+                    yield return new($"hurt-{string.Join('.', hurt.Select(p => p.Id))}", HurtStarterPriority, $"{Names(hurt)} {(hurt.Count == 1 ? "is" : "are")} hurt: {(standIns.Count > 0 ? $"{Names(standIns)} {(standIns.Count == 1 ? "starts" : "start")} instead" : "the rotation covers")}",
+                        hurt.Count == 1 ? "Until he's back the rotation starts the best healthy fit in his place. Pick someone else on the Rotation page if you prefer."
+                            : "Until they're back the rotation starts the best healthy fits in their places. Pick others on the Rotation page if you prefer.", "Rotation");
+                }
                 // Run 176 (academics' polish): an ineligible starter gets his own line; he can't play until his date.
                 var benched = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
                     .Where(p => !p.IsHurt(today) && p.IsIneligible(today)).ToList();

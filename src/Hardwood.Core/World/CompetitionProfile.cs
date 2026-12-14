@@ -93,6 +93,9 @@ public sealed class CompetitionProfile
     // ---- calendar (relative to the season's start year Y) ----
     /// <summary>Round-robin passes: 2 = home and away against everyone, 4 = twice each way.</summary>
     public int RoundRobins { get; init; } = 2;
+    /// <summary>H572 (run 432): rounds of one more pass played after the full ones, so a league plays a real length that isn't
+    /// a whole number of round robins (the B.League's 26 clubs play 60: two passes of 25 and ten rounds of a third).</summary>
+    public int ExtraRounds { get; init; }
     /// <summary>First possible game date (month, day) in year Y.</summary>
     public (int Month, int Day) Start { get; init; } = (10, 1);
     /// <summary>Weekdays rounds are played on (one round per listed day). Domestic: weekends; continental: midweek.</summary>

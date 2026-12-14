@@ -29,8 +29,8 @@ public class Run106BugSweepTests
     [Fact]
     public void The_top_bar_talks_about_the_game_on_screen_and_its_result()
     {
-        Assert.Equal("Now: vs GSW · Q2", LiveGameViewModel.TopBarLine(true, "GSW", "Q2", false, 50, 48));
-        Assert.Equal("Now: at GSW · OT1", LiveGameViewModel.TopBarLine(false, "GSW", "OT1", false, 100, 100));
+        Assert.Equal("Now: 50-48 vs GSW · Q2", LiveGameViewModel.TopBarLine(true, "GSW", "Q2", false, 50, 48));
+        Assert.Equal("Now: 100-100 at GSW · OT1", LiveGameViewModel.TopBarLine(false, "GSW", "OT1", false, 100, 100));
         Assert.Equal("Final: W 112-104 vs GSW", LiveGameViewModel.TopBarLine(true, "GSW", "Q4", true, 112, 104));
         Assert.Equal("Final: L 99-101 at GSW", LiveGameViewModel.TopBarLine(false, "GSW", "Q4", true, 99, 101));
     }
@@ -156,7 +156,7 @@ public class Run106BugSweepTests
             vm.CurrentPage = live; vm.InLiveGame = true;
             void Settle() { for (int i = 0; i < 3; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); } }
             Settle();
-            Assert.StartsWith($"Now: vs {opp.Abbreviation} · Q", vm.NextGameText);
+            Assert.Matches($@"^Now: \d+-\d+ vs {opp.Abbreviation} · Q", vm.NextGameText);   // H555 (run 432): the score in the line
             Assert.Equal("LIVE", live.TickerTag);
 
             // H60: at 130% the live court's tabs sit on one row (run 355: the panel's four).

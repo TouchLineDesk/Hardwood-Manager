@@ -220,7 +220,7 @@ public sealed partial class GameSession
         var last = MyGames().Where(g => g.Played && g.Date > Today.AddDays(-7)).OrderByDescending(g => Math.Abs((g.Us ?? 0) - (g.Them ?? 0))).FirstOrDefault();
         if (last != null && (last.Them ?? 0) - (last.Us ?? 0) >= 22)
             return Press("blowout", $"Beaten by {(last.Them ?? 0) - (last.Us ?? 0)} by {last.Opponent.Abbreviation}",
-                $"\"{last.Them}-{last.Us} against {last.Opponent.FullName}. What happened out there?\"", 0, new()
+                $"\"{(Hardwood.Core.Presentation.GameCalls.Article(last.Them ?? 0) == "an" ? "An" : "A")} {last.Them}-{last.Us} loss to {(last.Opponent.FullName.StartsWith("The ", StringComparison.Ordinal) ? "" : "the ")}{last.Opponent.FullName}. What happened out there?\"", 0, new()   // H577 (run 432): said as a loss
                 {
                     O("\"One bad night\"", "Squad morale up a little"),
                     O("\"Unacceptable\"", "Professionals respond, thin-skinned players sulk; the board approves"),

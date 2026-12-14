@@ -356,7 +356,7 @@ public sealed class LeagueBook
 
     private static string TierName(string key) => Hardwood.Core.World.Competitions.All.First(c => c.Key == key).Name;
 
-    private static List<(string, string)> WorldRules(WorldCompetition c, int clubs)
+    internal static List<(string, string)> WorldRules(WorldCompetition c, int clubs)
     {
         var p = c.Profile;
         var list = new List<(string, string)>();
@@ -387,12 +387,17 @@ public sealed class LeagueBook
         list.Add(("Game", RulesText(p.Rules)));
         int perOpp = p.RoundRobins;
         bool grouped = c.Season.Grouped;
+        // H572 (run 432): the rounds of a part pass (the B.League's 60 = two passes and ten rounds of a third).
+        int extraGames = grouped ? 0 : Hardwood.Core.Jobs.LeagueContext.ExtraGames(clubs, p.ExtraRounds);
         if (grouped) clubs = c.Season.Groups!.Max(g => g.Count);
         else if (p.Groups > 1 && clubs > 1 && c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var reg and > 0)
             // Review (run 227): a season saved before the groups was drawn as one table: count its passes from its own fixtures.
             perOpp = Math.Max(1, (int)Math.Round(reg / (clubs * (clubs - 1) / 2.0)));
+        // Review: an older season saved before the part pass says what it holds (the board judges the same count).
+        if (!grouped && clubs > 1 && c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var held and > 0)
+            extraGames = Math.Max(0, (int)Math.Round(2.0 * held / clubs) - (clubs - 1) * perOpp);
         list.Add(("Season", (grouped ? $"{c.Season.Groups!.Count} groups of {clubs}, drawn by strength. " : "") + $"{(perOpp == 1 ? "Everyone plays everyone once" : perOpp == 2 ? "Home and away against everyone" : $"Everyone plays everyone {perOpp} times")}"
-                           + $" ({(clubs - 1) * perOpp} games), from {new DateOnly(2000, p.Start.Month, p.Start.Day):MMMM d}"
+                           + (extraGames > 0 ? $", and {extraGames} more" : "") + $" ({(clubs - 1) * perOpp + extraGames} games), from {new DateOnly(2000, p.Start.Month, p.Start.Day):MMMM d}"
                            + (p.RegularEnd is { } re ? $" to {new DateOnly(2001, re.Month, re.Day):MMMM d}." : ".")));
         list.Add(("Playoffs", p.DivisionPlayoffs && clubs == UsaPyramid.ProSize
             ? $"The top two in each division (16 teams), seeded 1-8 by record within their conference: first round and conference semi-finals best of five, conference finals and the final best of seven. The eight third-placed teams play the {Postseason.ThirdPlaceName} (best of three) for a trophy and prize money."

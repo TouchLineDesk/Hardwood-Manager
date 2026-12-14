@@ -628,10 +628,12 @@ public sealed partial class LiveGameViewModel : PageViewModel
 
 
     /// <summary>H71 (run 106): the top bar talks about the game on screen ("Now: vs GSW · Q2"), not "Next:" about it, and gives
-    /// the result after the final. The real next game comes back when Continue records this one.</summary>
+    /// the result after the final. The real next game comes back when Continue records this one.
+    /// H555 (run 432): the live line carries the game's score ("Now: 50-48 vs GSW · Q2"), so the season record beside it
+    /// (0-0 on opening night) is never read as the score. It is no longer than the final's line.</summary>
     public static string TopBarLine(bool home, string opponent, string period, bool final, int us, int them) =>
         final ? $"Final: {(us > them ? "W" : "L")} {us}-{them} {(home ? "vs" : "at")} {opponent}"
-              : $"Now: {(home ? "vs" : "at")} {opponent} · {period}";
+              : $"Now: {us}-{them} {(home ? "vs" : "at")} {opponent} · {period}";
 
     /// <summary>H106 (run 112): the top bar's record once the final is on screen, before Continue records the game.</summary>
     public static string RecordAfter(int wins, int losses, bool won) => won ? $"{wins + 1}-{losses}" : $"{wins}-{losses + 1}";
