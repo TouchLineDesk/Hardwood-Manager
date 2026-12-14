@@ -183,6 +183,7 @@ public static class Tournament
         if (!format.Quick)
         {
             var all = lines.Select(kv => new CupPlayer(kv.Key, kv.Value.Name, kv.Value.Code, kv.Value.G, kv.Value.Pts, kv.Value.Reb, kv.Value.Ast)).ToList();
+            rec.Lines = all.Where(p => p.Games > 0).OrderBy(p => p.Code, StringComparer.Ordinal).ThenBy(p => p.PlayerId).ToList(); // run 435: caps
             rec.TopScorers = all.Where(p => p.Games >= 3).OrderByDescending(p => p.Ppg).ThenByDescending(p => p.Pts).ThenBy(p => p.PlayerId).Take(10).ToList();
             var lastFour = rec.Games.Where(g => g.Round == WorldCup.SemiRound).SelectMany(g => new[] { g.Home, g.Away }).ToHashSet();
             var lastEight = rec.Games.Where(g => g.Round == WorldCup.QuarterRound).SelectMany(g => new[] { g.Home, g.Away }).ToHashSet();

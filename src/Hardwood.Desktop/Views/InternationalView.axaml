@@ -13,7 +13,8 @@
           <WrapPanel VerticalAlignment="Center">
             <c:FlagMark Nation="{Binding JobCode}" Width="28" Height="21" VerticalAlignment="Center" Margin="0,0,10,0" IsVisible="{Binding CoachingNation}"/>
             <TextBlock Text="{Binding PageHead}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center" ToolTip.Tip="{Binding JobNote}"/>
-            <TextBlock x:Name="PageLineText" Text="{Binding PageLine}" Foreground="{Binding PageLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <TextBlock x:Name="PageLineText" Text="{Binding PageLine}" Foreground="{Binding PageLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"/>
+            <Button x:Name="HistoryOpen" Classes="link" Content="National history ›" Foreground="#E2C172" Command="{Binding OpenHistoryCommand}" VerticalAlignment="Center" ToolTip.Tip="A nation's history in this career: medals, tournaments, caps and all-time leaders, your record as its coach and its legends"/>
           </WrapPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
             <Button x:Name="FederationOpen" Content="{Binding FedButton}" Command="{Binding OpenFederationCommand}" IsVisible="{Binding HasFederation}" CornerRadius="14" ToolTip.Tip="The federation: its confidence in you, your record, the next target and what ends the job"/>
@@ -471,6 +472,7 @@
               <c:FlagMark Nation="{Binding SquadCode}" Width="24" Height="18" VerticalAlignment="Top" Margin="0,3,8,0"/>
               <TextBlock Grid.Column="1" Text="{Binding SquadTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
             </Grid>
+            <Button x:Name="SquadHistory" Classes="link" Content="Its history ›" Foreground="#E2C172" Command="{Binding OpenSquadHistoryCommand}" HorizontalAlignment="Left" ToolTip.Tip="This nation's medals, tournaments, caps and leaders"/>
             <TextBlock Text="{Binding SquadNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
             <ItemsControl ItemsSource="{Binding Squad}">
               <ItemsControl.ItemTemplate>
@@ -686,6 +688,158 @@
             </ItemsControl>
           </StackPanel>
         </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <!-- Run 435: a nation's history -->
+    <ScrollViewer x:Name="HistoryScroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowHistory}">
+      <StackPanel Spacing="14" Margin="0,0,12,0">
+        <Grid ColumnDefinitions="*,Auto">
+          <WrapPanel>
+            <Button Classes="link" Content="‹ International" Foreground="#9AA3B2" Command="{Binding BackToMainCommand}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+            <c:FlagMark Nation="{Binding HistoryCode}" Width="28" Height="21" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock x:Name="HistoryTitleText" Text="{Binding HistoryTitle}" Classes="h1" Margin="0,0,14,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </WrapPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+            <Button Content="‹" Command="{Binding HistoryPrevCommand}" CornerRadius="14" ToolTip.Tip="The previous nation"/>
+            <TextBlock Text="{Binding HistoryPos}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+            <Button Content="›" Command="{Binding HistoryNextCommand}" CornerRadius="14" ToolTip.Tip="The next nation"/>
+          </StackPanel>
+        </Grid>
+        <TextBlock x:Name="HistoryLineText" Text="{Binding HistoryLine}" Classes="muted" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <ItemsControl x:Name="HistoryTilesList" ItemsSource="{Binding HistoryTiles}" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="190" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecruitTile">
+              <Border Classes="recruitCard" BorderBrush="{Binding Edge}" Margin="0,0,10,10" Padding="14,10" ToolTip.Tip="{Binding Tip}">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
+                  <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border x:Name="HistoryToursCard" Classes="recruitCard" Padding="16,12">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Tournaments" Classes="h2" Margin="0"/>
+            <TextBlock Text="No tournament played yet." Classes="muted" FontSize="12" IsVisible="{Binding !HistoryTours.Count}"/>
+            <ItemsControl x:Name="HistoryToursList" ItemsSource="{Binding HistoryTours}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryTourRow">
+                  <Grid ColumnDefinitions="44,*,Auto,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding Year}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0">
+                      <WrapPanel>
+                        <TextBlock Text="{Binding Event}" FontWeight="Bold" FontSize="12.5" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Level}" Classes="muted" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="YOU COACHED" Foreground="#E2C172" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding Coached}"/>
+                      </WrapPanel>
+                      <TextBlock Text="{Binding Placing}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Medal}" Foreground="{Binding MedalBrush}" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Record}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="HistoryCyclesText" Text="{Binding HistoryCycles}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" IsVisible="{Binding HistoryCycles, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+        <ItemsControl x:Name="HistoryLeaderCards" Margin="0,0,-10,-10">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="300" MaxColumns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <Border x:Name="HistoryCapsCard" Classes="recruitCard" Padding="16,12" Margin="0,0,10,10">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Most caps" Classes="h2" Margin="0" ToolTip.Tip="{Binding HistoryNote}"/>
+              <TextBlock Text="No tournament games yet." Classes="muted" FontSize="12" IsVisible="{Binding !HistoryCaps.Count}"/>
+              <ItemsControl ItemsSource="{Binding HistoryCaps}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryLeaderRow">
+                  <Grid ColumnDefinitions="22,*,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding No}" Classes="muted" FontSize="12" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,8,0">
+                      <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" HorizontalAlignment="Left" IsVisible="{Binding HasPlayer}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding NoPlayer}"/>
+                      <TextBlock Text="{Binding Years}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Honours}" Foreground="#E2C172" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Honours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                      <TextBlock Text="{Binding Main}" FontWeight="ExtraBold" FontSize="14" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="10.5" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border x:Name="HistoryScorersCard" Classes="recruitCard" Padding="16,12" Margin="0,0,10,10">
+            <StackPanel Spacing="4">
+              <TextBlock Text="All-time points" Classes="h2" Margin="0" ToolTip.Tip="{Binding HistoryNote}"/>
+              <TextBlock Text="No points yet." Classes="muted" FontSize="12" IsVisible="{Binding !HistoryScorers.Count}"/>
+              <ItemsControl ItemsSource="{Binding HistoryScorers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryLeaderRow">
+                  <Grid ColumnDefinitions="22,*,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding No}" Classes="muted" FontSize="12" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,8,0">
+                      <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" HorizontalAlignment="Left" IsVisible="{Binding HasPlayer}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding NoPlayer}"/>
+                      <TextBlock Text="{Binding Years}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Honours}" Foreground="#E2C172" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Honours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                      <TextBlock Text="{Binding Main}" FontWeight="ExtraBold" FontSize="14" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="10.5" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </ItemsControl>
+        <Border x:Name="HistoryLegendsCard" Classes="recruitCard" Padding="16,12" IsVisible="{Binding HasLegends}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Legends" Classes="h2" Margin="0" ToolTip.Tip="Players no longer playing, with a medal, an award or two tournaments for the nation"/>
+            <ItemsControl ItemsSource="{Binding HistoryLegends}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryLeaderRow">
+                  <Grid ColumnDefinitions="22,*,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding No}" Classes="muted" FontSize="12" VerticalAlignment="Top"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,8,0">
+                      <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" HorizontalAlignment="Left" IsVisible="{Binding HasPlayer}"/>
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap" IsVisible="{Binding NoPlayer}"/>
+                      <TextBlock Text="{Binding Years}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Honours}" Foreground="#E2C172" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Honours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                      <TextBlock Text="{Binding Main}" FontWeight="ExtraBold" FontSize="14" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="10.5" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border x:Name="HistorySpellsCard" Classes="recruitCard" BorderBrush="#C9A24A" Padding="16,12" IsVisible="{Binding HasHistorySpells}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Your record as its coach" Classes="h2" Margin="0"/>
+            <ItemsControl ItemsSource="{Binding HistorySpells}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistorySpellRow">
+                  <Grid ColumnDefinitions="150,*,Auto" Margin="0,3">
+                    <TextBlock Text="{Binding When}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Record}" FontWeight="ExtraBold" FontSize="14" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <TextBlock x:Name="HistoryNoteText" Text="{Binding HistoryNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
       </StackPanel>
     </ScrollViewer>
     <!-- Run 434: the live group draw -->
