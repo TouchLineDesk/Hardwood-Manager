@@ -42,7 +42,10 @@ public sealed class TournamentDraw
             var steps = new List<DrawStep>();
             for (int p = 0; p < Pots.Count; p++)
                 for (int g = 0; g < Groups.Count; g++)
-                    if (Groups[g].FirstOrDefault(c => Pots[p].Contains(c)) is { } code) steps.Add(new DrawStep(p, code, g));
+                    foreach (var code in Groups[g].Where(c => Pots[p].Contains(c))) steps.Add(new DrawStep(p, code, g));
+            // Review: a team in no pot (a replacement since the draw) is still revealed, last.
+            for (int g = 0; g < Groups.Count; g++)
+                foreach (var code in Groups[g].Where(c => !Pots.Any(pot => pot.Contains(c)))) steps.Add(new DrawStep(Math.Max(0, Pots.Count - 1), code, g));
             return steps;
         }
     }

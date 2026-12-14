@@ -26,9 +26,12 @@ public sealed partial class GameSession
     /// <summary>The day's hook: on (or after) the draw day, before the first tournament starts, make the year's draws once.</summary>
     private void TournamentDrawDay()
     {
-        if (TournamentDraws.DayIn(Today.Year) is not { } day || Today < day) return;
-        MakeDraws(Today.Year, post: true);
+        if (TournamentDraws.DayIn(Today.Year) is not { } day || Today < day || _drawsTriedFor == Today.Year) return;
+        _drawsTriedFor = Today.Year; // review: a year whose field can't be drawn (a small world) isn't rebuilt every day
+        MakeDraws(Today.Year, post: Today == day); // review: a draw made late (a save from an older build) isn't "made today"
     }
+
+    private int _drawsTriedFor;
 
     /// <summary>Make the year's World Cup and continental draws, if not made and not yet played. <paramref name="post"/>: tell the news.</summary>
     internal void MakeDraws(int year, bool post)
@@ -63,7 +66,9 @@ public sealed partial class GameSession
         var h = World.International;
         if (h.Draws == null) return;
         var played = h.WorldCups.Concat(h.Continentals).Select(r => r.Title).ToHashSet();
-        h.Draws.RemoveAll(d => played.Contains(d.Key) || d.Year < Today.Year - 1);
+        // Review: a drawn event that never played (its field shrank) goes once its dates are past.
+        h.Draws.RemoveAll(d => played.Contains(d.Key) || d.Year < Today.Year - 1
+                               || FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is { } ev && ev.End < Today);
         if (h.Draws.Count == 0) h.Draws = null;
     }
 
@@ -114,10 +119,13 @@ public sealed partial class GameSession
                                                      && FinalDay(r) <= Today && FinalDay(r) >= Today.AddDays(-200));
     }
 
+    /// <summary>The ceremony was shown: it and every other senior tournament of the same summer (four continentals end in one
+    /// jump) won't open by themselves again.</summary>
     public void MarkCeremonySeen(WorldCupRecord rec)
     {
         var l = World.International.CeremoniesSeen ??= new();
-        if (!l.Contains(rec.Short)) l.Add(rec.Short);
+        foreach (var r in CeremonyRecords().Where(r => r == rec || r.Year == rec.Year && r.Kind is "" or "Olympics" or "Continental"))
+            if (!l.Contains(r.Short)) l.Add(r.Short);
     }
 
     internal static DateOnly FinalDay(WorldCupRecord r) => r.Final is { } f

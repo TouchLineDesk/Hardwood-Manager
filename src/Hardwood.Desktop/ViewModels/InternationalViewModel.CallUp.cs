@@ -99,6 +99,7 @@ public sealed partial class InternationalViewModel
     public void OpenPicker()
     {
         if (Session.NationalJobState.Code == null) return;
+        _ceremonyAuto = null; // run 434 (review): a call-up that opens over the ceremony leaves it unseen, for the next visit
         HideViews();
         Picking = true;
         BuildPicker();

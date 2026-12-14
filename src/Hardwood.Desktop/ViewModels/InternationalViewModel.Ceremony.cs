@@ -73,9 +73,9 @@ public sealed partial class InternationalViewModel
     public ObservableCollection<CeremonyPlayerRow> CeremonyFive { get; } = new();
     private List<WorldCupRecord> _ceremonies = new();
     private int _ceremonyAt;
-    private bool _ceremonyAuto;
+    private WorldCupRecord? _ceremonyAuto;
 
-    private void HideViews() { ShowWorld = false; Picking = false; ShowFederation = false; ShowDraw = false; ShowCeremony = false; }
+    private void HideViews() { CeremonyDone(); ShowWorld = false; Picking = false; ShowFederation = false; ShowDraw = false; ShowCeremony = false; }
 
     /// <summary>The page's draw and ceremony lists (on every refresh), and the ceremony's first showing.</summary>
     private void BuildDrawsAndCeremonies()
@@ -87,25 +87,46 @@ public sealed partial class InternationalViewModel
         HasUpcomingDraw = up.Count > 0;
         UpcomingDrawLine = up.Count == 0 ? "" : string.Join(" · ", up.Select(d => d.DeathGroup is var g && g >= 0
             ? $"{d.Short}: {WorldCup.GroupName(g)} is the group of death" : d.Short));
-        if (!HasDraw) ShowDraw = false;
+        // Review: a refresh (a day played with the page open) keeps the draw or ceremony shown, found again by name.
+        if (ShowDraw)
+        {
+            int i = _drawShownKey == null ? -1 : _draws.FindIndex(d => d.Key == _drawShownKey);
+            if (i >= 0) { int shown = _drawShown; OpenDrawAt(i); _drawShown = shown; UpdateDraw(); } else ShowDraw = false;
+        }
         _ceremonies = s.CeremonyRecords();
         HasCeremony = _ceremonies.Count > 0;
-        if (!HasCeremony) ShowCeremony = false;
-        // After a new tournament's final, the ceremony comes first (once).
-        if (!_ceremonyAuto && s.UnseenCeremony() is { } fresh)
+        if (ShowCeremony)
         {
-            _ceremonyAuto = true;
-            s.MarkCeremonySeen(fresh);
+            int i = _ceremonyShown == null ? -1 : _ceremonies.IndexOf(_ceremonyShown);
+            if (i >= 0) OpenCeremonyAt(i); else ShowCeremony = false;
+        }
+        // After a new tournament's final, the ceremony comes first, on the page's own view (not over a call-up or the
+        // federation); it counts as seen once closed.
+        if (!Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh)
+        {
             OpenCeremonyAt(_ceremonies.IndexOf(fresh));
+            _ceremonyAuto = fresh;
         }
     }
 
+    private string? _drawShownKey;
+    private WorldCupRecord? _ceremonyShown;
+
+    /// <summary>The ceremony that opened by itself is seen once the coach moves off it.</summary>
+    private void CeremonyDone()
+    {
+        if (_ceremonyAuto is { } r && ShowCeremony) Session.MarkCeremonySeen(r);
+        _ceremonyAuto = null;
+    }
+
     [RelayCommand] private void OpenDraw() => OpenDrawAt(0);
-    [RelayCommand] private void OpenCeremony() => OpenCeremonyAt(0);
+    /// <summary>The ceremony of the tournament shown on the latest-tournament card (review: not the newest of any kind).</summary>
+    [RelayCommand] private void OpenCeremony() =>
+        OpenCeremonyAt(Session.World.International.Majors.LastOrDefault() is { } rec && _ceremonies.IndexOf(rec) is var i && i >= 0 ? i : 0);
     [RelayCommand] private void PrevDraw() => OpenDrawAt(_drawAt - 1);
     [RelayCommand] private void NextDraw() => OpenDrawAt(_drawAt + 1);
-    [RelayCommand] private void PrevCeremony() => OpenCeremonyAt(_ceremonyAt - 1);
-    [RelayCommand] private void NextCeremony() => OpenCeremonyAt(_ceremonyAt + 1);
+    [RelayCommand] private void PrevCeremony() { CeremonyDone(); OpenCeremonyAt(_ceremonyAt - 1); }
+    [RelayCommand] private void NextCeremony() { CeremonyDone(); OpenCeremonyAt(_ceremonyAt + 1); }
 
     /// <summary>The ceremony and draw of the tournament shown on the latest-tournament card.</summary>
     [RelayCommand] private void OpenCupDraw()
@@ -120,6 +141,7 @@ public sealed partial class InternationalViewModel
         _drawAt = (i % _draws.Count + _draws.Count) % _draws.Count;
         HideViews();
         var d = _draws[_drawAt];
+        _drawShownKey = d.Key;
         bool upcoming = Session.UpcomingDraws().Contains(d);
         DrawTitle = $"{d.Title} · the draw";
         DrawLine = $"Drawn {d.Day.ToString("MMM d, yyyy", Inv)} · {d.Host} · {Drawn.Plural(d.Groups.Count, "group")} of {d.Groups.Max(g => g.Count)}, "
@@ -146,6 +168,7 @@ public sealed partial class InternationalViewModel
 
     private void UpdateDraw()
     {
+        if (_drawAt >= _draws.Count) return;
         var d = _draws[_drawAt];
         var steps = d.Steps;
         _drawShown = Math.Min(_drawShown, steps.Count);
@@ -184,6 +207,7 @@ public sealed partial class InternationalViewModel
         _ceremonyAt = (i % _ceremonies.Count + _ceremonies.Count) % _ceremonies.Count;
         HideViews();
         var rec = _ceremonies[_ceremonyAt];
+        _ceremonyShown = rec;
         CeremonyTitle = $"{rec.Title} · medal ceremony";
         CeremonyLine = $"{rec.Host} · {rec.Dates} · {Drawn.Plural(rec.Teams.Count, "team")}";
         CeremonyMany = _ceremonies.Count > 1;
