@@ -87,7 +87,9 @@ public sealed class SliderCostTests
         Assert.True(now.HighAllowed - now.LowAllowed > free.HighAllowed - free.LowAllowed + 2,
             $"allowed 0→100: now {now.HighAllowed - now.LowAllowed:0.0}, free {free.HighAllowed - free.LowAllowed:0.0}");
         // 100 is no longer a free lunch, and 0 no longer a plain loss.
-        Assert.True(now.High - now.Mid < free.High - free.Mid - 1, $"100 v 50: now {now.High - now.Mid:0.00}, free {free.High - free.Mid:0.00}");
+        // Run 443 (H271 + H581): with the cooler stars a free press is worth less (+1.5 → +0.8), so the price takes less
+        // off it (0.82 → 0.26); the margin was 1 point.
+        Assert.True(now.High - now.Mid < free.High - free.Mid - 0.4, $"100 v 50: now {now.High - now.Mid:0.00}, free {free.High - free.Mid:0.00}");
         Assert.True(now.High - now.Mid < 1.0, $"100 v 50: {now.High - now.Mid:0.00}");
         Assert.True(now.Low - now.Mid > -1.2, $"0 v 50: {now.Low - now.Mid:0.00}");
     }
@@ -100,7 +102,9 @@ public sealed class SliderCostTests
         _out.WriteLine($"aggression net v 50: free 0 {free.Low - free.Mid:+0.00;-0.00}, 100 {free.High - free.Mid:+0.00;-0.00} · now 0 {now.Low - now.Mid:+0.00;-0.00}, 100 {now.High - now.Mid:+0.00;-0.00} · fouls 0/100 {now.LowFouls:0.0}/{now.HighFouls:0.0}");
         Assert.True(now.HighFouls > now.LowFouls * 1.4, $"fouls 0/100: {now.LowFouls:0.0}/{now.HighFouls:0.0}");
         Assert.True(Math.Abs(free.HighFouls - free.LowFouls) < 1.5, $"free fouls 0/100: {free.LowFouls:0.0}/{free.HighFouls:0.0}");
-        Assert.True(now.High - now.Mid < free.High - free.Mid - 1, $"100 v 50: now {now.High - now.Mid:0.00}, free {free.High - free.Mid:0.00}");
+        // Run 443 (H271 + H581): with the cooler stars a free press is worth less (+1.5 → +0.8), so the price takes less
+        // off it (0.82 → 0.26); the margin was 1 point.
+        Assert.True(now.High - now.Mid < free.High - free.Mid - 0.4, $"100 v 50: now {now.High - now.Mid:0.00}, free {free.High - free.Mid:0.00}");
         Assert.True(now.High - now.Mid < 1.0, $"100 v 50: {now.High - now.Mid:0.00}");
         Assert.True(now.Low - now.Mid > -1.2, $"0 v 50: {now.Low - now.Mid:0.00}");
     }
