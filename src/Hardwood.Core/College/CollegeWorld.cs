@@ -771,6 +771,22 @@ public sealed partial class CollegeWorld
 
     private static (int, int) Pair(int a, int b) => a < b ? (a, b) : (b, a);
 
+    /// <summary>A showcase's games: the best-rated against the last, the second against the next-to-last. Run 445: in a field of
+    /// four, when that pairs two programs who may meet in a bracket, the next pairing free of it (1 v 3 and 2 v 4, then 1 v 2 and
+    /// 3 v 4) is played instead; with none free, the usual one.</summary>
+    internal static List<(int Home, int Away)> ShowcasePairs(IReadOnlyList<int> byRating, Func<int, int, bool> mayMeet)
+    {
+        var usual = Enumerable.Range(0, byRating.Count / 2).Select(k => (byRating[k], byRating[byRating.Count - 1 - k])).ToList();
+        if (byRating.Count != 4 || !usual.Any(p => mayMeet(p.Item1, p.Item2))) return usual;
+        var others = new[] { new[] { (0, 2), (1, 3) }, new[] { (0, 1), (2, 3) } };
+        foreach (var o in others)
+        {
+            var pairs = o.Select(x => (byRating[x.Item1], byRating[x.Item2])).ToList();
+            if (!pairs.Any(p => mayMeet(p.Item1, p.Item2))) return pairs;
+        }
+        return usual;
+    }
+
     public void StartSeason(int year, Rng rng)
     {
         var s = new CollegeSeason { Year = year, Weekdays = true };
@@ -785,10 +801,14 @@ public sealed partial class CollegeWorld
         // A showcase is a new opponent (run 373's rule): the pairs the showcases will set (best v fourth, second v third, by
         // the same ratings) aren't drawn again in the non-conference rounds (run 426: seed 77's Wisconsin v Providence twice).
         var showPairs = new HashSet<(int, int)>();
+        // Run 445 (CI, seed 31): two programs in the same bracket can meet there in a later round (by results), so a showcase
+        // pairs them only if no other pairing is free of that (best v third, then best v second).
+        var brackets = events.Where(x => x.Event.IsBracket).Select(x => x.Field.ToHashSet()).ToList();
+        bool sameBracket(int a, int b) => brackets.Any(f => f.Contains(a) && f.Contains(b));
         foreach (var (e, field) in events.Where(x => !x.Event.IsOwn && !x.Event.IsBracket))
         {
             var byRating = field.OrderByDescending(i => s.Elo[i]).ThenBy(i => i).ToList();
-            for (int k = 0; k < byRating.Count / 2; k++) showPairs.Add(Pair(byRating[k], byRating[byRating.Count - 1 - k]));
+            foreach (var (a, b) in ShowcasePairs(byRating, sameBracket)) showPairs.Add(Pair(a, b));
         }
         // H159 (run 156): non-conference games fill each program's season to about 30 regular-season games (real D-I plays
         // 29-32), not a flat ten (a small conference's season was 24-28 games). Dates: Tuesdays and Fridays from November 3
@@ -847,8 +867,9 @@ public sealed partial class CollegeWorld
             if (e.IsOwn) { AddOwnEvent(s, e, byRating, dates); continue; } // I3
             if (e.IsBracket) { AddKnockout(s, e.Name, "Invitational", Seeded(byRating), dates); continue; }
             // A showcase is a one-night doubleheader: the best-rated against the fourth, the second against the third.
-            for (int k = 0; k < byRating.Count / 2; k++)
-                s.Games.Add(new CollegeGame { Date = dates[0], HomeId = byRating[k], AwayId = byRating[byRating.Count - 1 - k], Stage = "Showcase", Event = e.Name, Round = 0, Slot = k });
+            var pairs = ShowcasePairs(byRating, sameBracket);
+            for (int k = 0; k < pairs.Count; k++)
+                s.Games.Add(new CollegeGame { Date = dates[0], HomeId = pairs[k].Home, AwayId = pairs[k].Away, Stage = "Showcase", Event = e.Name, Round = 0, Slot = k });
         }
         // Conference play: a single round robin, Tuesdays and Saturdays from early January. R3: a real conference of ten
         // or fewer plays home and away (as the Ivy and most small leagues do), so every program plays about 30 games.

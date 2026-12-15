@@ -74,7 +74,9 @@ public class Run332PolishTests
         var games = s.Inbox.Where(m => m.Title.StartsWith("France beat") || m.Title.StartsWith("France lost")).ToList();
         Assert.NotEmpty(games);
         foreach (var g in games) _out.WriteLine($"{g.Title}: {g.Body}");
-        Assert.Contains(games, g => g.Body.Contains("Your rotation wasn't used: Victor Wembanyama wasn't in today's twelve"));
+        // Run 445 (K53): with the rosters abroad moved, another of the plan's starters can be missing on a game day too, so the
+        // note may name both; Wembanyama is named first (he was put first).
+        Assert.Contains(games, g => g.Body.Contains("Your rotation wasn't used: Victor Wembanyama"));
         Assert.Contains(games, g => g.Body.Contains("None of your captains played."));
     }
 
