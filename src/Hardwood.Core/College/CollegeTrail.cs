@@ -51,6 +51,7 @@ public sealed partial class CollegeWorld
         {
             r.CourtedBy = t.Id; r.Interest = 0; r.OnBoard = false; r.Scouted = false; r.Calls = 0; r.CalledWeek = null;
             r.HomeVisit = false; r.OfficialVisit = false; r.Offered = false; r.Pitch = null; r.PitchChosen = false; r.Promised = false; r.FlipOffer = false; r.OfferPulled = false;
+            r.VisitGame = null; r.VisitNote = null; // K75 B (run 439)
         }
         return r;
     }
@@ -172,6 +173,7 @@ public sealed partial class CollegeWorld
     {
         if (Closed(p, r, today) is { } c) return c;
         Courting(r, t);
+        if (r.VisitGame is { } booked) return $"{p.Name} is already coming to your game on {booked:ddd, MMM d} for his official visit."; // K75 B (run 439)
         if (r.OfficialVisit) return $"{p.Name} has already taken his official visit to you.";
         if (today < CommitmentsOpen(r.ClassOf)) return $"Official visits open for the Class of {r.ClassOf} on {CommitmentsOpen(r.ClassOf):MMM d, yyyy}.";
         if (Spend(OfficialVisitHours, today) is { } no) return no;
@@ -439,6 +441,12 @@ public sealed partial class CollegeWorld
     private void TellCoach(Player p, Recruit r, Team to, bool signingDay = false, Team? flippedFrom = null)
     {
         if (ManagedProgramId is not { } me) return;
+        // K75 B (run 439): on National Signing Day the coached program's signings and losses go into the day's one story.
+        if (signingDay && _signingDay != null)
+        {
+            if (to.Id == me || (r.CourtedBy == me && r.Offered)) _signingDay.Add((p, r, to));
+            return;
+        }
         string who = $"{StarText(r.Stars)} {p.PrimaryPosition} {p.Name} (No. {r.Rank}, {r.HighSchool}, {StateName(r.State)})";
         // K15b (run 147): a flip, to you or away from you.
         if (flippedFrom?.Id == me)

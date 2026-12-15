@@ -236,6 +236,7 @@ public sealed partial class GameSession
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         CollegeMilestonesDay(played); // K74 (run 437): first starts, career highs and 1,000 points
+        VisitsDay(); // K75 B (run 439): official visits booked for today's home game
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final
         ProgramRecordDay(); // W7 (run 251): your program's record chases
