@@ -177,7 +177,7 @@ public static class Talks
                 double chance = 0.2 + h.Loyalty / 40.0 + (winPct - 0.5) * 0.8 - (h.Ambition - 10) / 50.0;
                 if (rng.Chance(Math.Clamp(chance, 0.05, 0.85)))
                 {
-                    p.TradeRequested = false; p.UnhappyWeeks = 0;
+                    p.TradeRequested = false; p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null;
                     r = new($"After a long talk, {name} agrees to stay and withdraws his request to leave.", 12, true);
                 }
                 else r = new($"{name} listens, but his mind is made up. He still wants out.", -5, false);

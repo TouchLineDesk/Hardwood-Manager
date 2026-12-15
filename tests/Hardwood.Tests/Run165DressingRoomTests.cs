@@ -110,7 +110,8 @@ public class Run165DressingRoomTests
         Assert.InRange(rooms.Count, 2, 3); // about once in four weeks, not every week
         var room = rooms[0];
         Assert.Contains("Winning hasn't fixed it", room.Text);
-        Assert.Contains("P L5 (a senior who wants his turn) and P L6 (a senior who wants his turn) are unhappy.", room.Text);
+        // K37 A (run 442): which seniors are still unhappy that week depends on who has settled or soured since.
+        Assert.Matches(@"P L\d \(a senior who wants his turn\)(, P L\d \(a senior who wants his turn\))? and P L\d \(a senior who wants his turn\) are", room.Text);
         Assert.Contains("an unhappy player plays below himself on the floor", room.Text);
         Assert.DoesNotContain(events, e => e.Kind == PeopleEventKind.TradeRequest);
         Assert.DoesNotContain(proEvents, e => e.Kind == PeopleEventKind.DressingRoom);

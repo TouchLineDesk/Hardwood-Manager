@@ -79,6 +79,11 @@ public sealed class Player
     public int UnhappyWeeks { get; set; }
     /// <summary>He has asked to be traded.</summary>
     public bool TradeRequested { get; set; }
+    /// <summary>K37 A (run 442): how far this unhappy spell's complaint has gone: 0 none, 1 raised with you (once), 2 escalated
+    /// (once: to the dressing room in college, a request to leave in the pros). Cleared when the spell ends.</summary>
+    public int ComplaintStage { get; set; }
+    /// <summary>K37 A (run 442): the day the complaint reached its current stage.</summary>
+    public DateOnly? ComplaintDate { get; set; }
     /// <summary>Last time his coach spoke to him one-on-one (talks have a cooldown).</summary>
     public DateOnly? LastTalk { get; set; }
     /// <summary>Run 276: when a team leader last had a word with him (once in <see cref="Hardwood.Core.Season.GameSession.LeaderCooldownDays"/>).</summary>
