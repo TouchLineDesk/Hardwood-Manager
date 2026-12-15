@@ -57,7 +57,7 @@ public sealed class Run389BoxLineTests
         Assert.True(now.Turnovers > old.Turnovers + 1.0, $"turnovers {old.Turnovers:0.0} → {now.Turnovers:0.0}");
         Assert.True(now.OReb > old.OReb + 1.0, $"offensive rebounds {old.OReb:0.0} → {now.OReb:0.0}");
         Assert.InRange(now.Turnovers, 13.5, 16.0);
-        Assert.InRange(now.OReb, 10.2, 12.5);
+        Assert.InRange(now.OReb, 10.2, 12.8); // H271 + H581 (run 443): more threes, more long misses at this faster pace (12.6)
         Assert.InRange(now.Points, 105, 120); // scoring stays in the NBA's band at the tuned pace (D84 B adds about 8%)
         // D91 C (run 412, review): the engine as it ships (real trip timing, the clock through the live ball) is back at
         // the NBA's possessions, so its rates and scoring sit in the same bands.

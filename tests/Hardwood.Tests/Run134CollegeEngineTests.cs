@@ -56,8 +56,9 @@ public class Run134CollegeEngineTests
         Assert.True(col.ZoneBaseWeight[4] > cfg.ZoneBaseWeight[4]);
         Assert.True(col.ZoneBaseLogit[4] < cfg.ZoneBaseLogit[4]);
         // The clone never writes into the defaults' arrays.
-        Assert.Equal(0.30, cfg.ZoneBaseWeight[4]);
+        Assert.Equal(0.345, cfg.ZoneBaseWeight[4]); // H271 + H581 (run 443): the NBA's threes ×1.15
         Assert.Equal(-0.715, cfg.ZoneBaseLogit[4]);
+        Assert.Equal(0.30, cfg.OutsideNbaZoneBaseWeight[4]);
     }
 
     [Fact]

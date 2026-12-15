@@ -11,14 +11,20 @@ public sealed class EngineConfig
     // Two-point zones down another 0.02-0.03 (Nov 10): the late-game catch-up push lifted FG% to .486-.488 (critic review #3).
     // Lowered 0.065 across the board (Nov 9): roles and fitting systems steer shots to players' strengths, and the
     // players taking most shots are usually the happiest (morale); together FG% +1.2 pts before this.
+    // H271 + H581 (run 443): the 48-minute game's two-point zones +0.11, with the shooting knee below, so the league keeps
+    // its points while the best shooters come back to earth. College and 40-minute games keep the old bases
+    // (OutsideNbaZoneBaseLogit).
     public double[] ZoneBaseLogit { get; set; } =
     {
-        0.265,  // Rim           ≈ 65% after shooter selection bias (review #4: the rebalanced systems drive more)
-        -0.425, // ShortMid      ≈ 44%
-        -0.545, // LongMid       ≈ 41%
+        0.375,  // Rim           ≈ 65% after shooter selection bias (review #4: the rebalanced systems drive more)
+        -0.315, // ShortMid      ≈ 44%
+        -0.435, // LongMid       ≈ 41%
         -0.535, // CornerThree   ≈ 39% (run 19, #255: +0.05 with the skill term at 0.75)
         -0.715, // AboveBreak3   ≈ 35%
     };
+    /// <summary>H271 + H581 (run 443): the bases college and every 40-minute game (FIBA clubs at full detail, national teams)
+    /// were tuned on, kept for them.</summary>
+    public double[] OutsideNbaZoneBaseLogit { get; set; } = { 0.265, -0.425, -0.545, -0.535, -0.715 };
     public double SkillBeta { get; set; } = 0.060;
     /// <summary>
     /// Run 19 (#255): the skill term on threes counts this much of <see cref="SkillBeta"/>. The best volume shooters made
@@ -41,6 +47,15 @@ public sealed class EngineConfig
     /// Run 20 (#259, D15 B): 8 -> 9.
     public int ThreeGameKnee { get; set; } = 9;
     public double ThreeGameDecay { get; set; } = 0.2;
+    /// <summary>H271 + H581 (run 443): shooting skill counts in full up to this rating; above it only
+    /// <see cref="ShotSkillAboveKnee"/> of each further point counts (a great shooter is still the best, but the top of
+    /// the scale no longer turns volume guards into 55% shooters). 99 = off.</summary>
+    /// Measured with `hardwood boxline` (seeds 2026/77/31, main → 13/0.4 with the bases and three rate below and
+    /// <see cref="UsageSharpness"/> 1.2): league 3P% 37.1/37.7/36.9 → 35.6/36.0/35.7 (real 2024-25 35.9); 28+ scorers
+    /// 10/10/7 → 4/5/6 (real 4); shooters on 5+ threes a game at .400+ 35/37/28 → 12/15/7; 7+ threes a game on .520+ from
+    /// the field 3/5/6 → 1/0/0; points 111.3/112.0/111.0 → 111.0/111.2/110.9. College and 40-minute games: off.
+    public double ShotSkillKnee { get; set; } = 13;
+    public double ShotSkillAboveKnee { get; set; } = 0.4;
     public double ContestBeta { get; set; } = 0.060;
     public double FatigueBeta { get; set; } = 0.55;
     public double HomeLogit { get; set; } = 0.07;
@@ -179,15 +194,21 @@ public sealed class EngineConfig
     public double RoleUsagePower { get; set; } = 0.5;
     /// <summary>H537 (run 406, D86 A): 1.4 → 1.3. A real-world first season had 7/9/6 players at 28+ points (seeds 2026, 77,
     /// 31; real 3-7); now 7/7/5. College keeps <see cref="CollegeUsageSharpness"/>.</summary>
-    public double UsageSharpness { get; set; } = 1.3; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
+    /// H581 (run 443): 1.3 → 1.2 with the shooting knee (28+ scorers had drifted back to 10/10/7; now 4/5/6). 40-minute
+    /// games keep <see cref="FortyMinuteUsageSharpness"/>.
+    public double UsageSharpness { get; set; } = 1.2; // H105 (run 112): 1.65 → 1.4 with the star term; earlier: 1.75 still gave 36-37 ppg leaders on some seeds (Nov 10, fixed PA); 2.0 gave 36-37 ppg leaders once the world kept its stars (critic review #2, Nov 10); // 1.6 left the best player near 24 ppg; 2.2 gave 37 ppg with the soft cap; audit Nov 9
     public double CollegeUsageSharpness { get; set; } = 1.4;
+    public double FortyMinuteUsageSharpness { get; set; } = 1.3;
 
     // --- Assists: share of made shots that are assisted, by zone
     public double[] AssistedShareByZone { get; set; } = { 0.57, 0.46, 0.49, 0.92, 0.80 };
 
     // --- Shot zone mix (league baseline, before player tendencies)
     // Run 19 (#255): rim 0.285 ×0.94 and mid-range ×1.06, so the threes the knee takes away don't all become rim shots.
-    public double[] ZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.10, 0.30 };
+    // H271 + H581 (run 443): the 48-minute game's threes ×1.15 (3PA 31.4 → 33.6 a team, real 37.6), so a cooler league
+    // still scores. College and 40-minute games keep OutsideNbaZoneBaseWeight.
+    public double[] ZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.115, 0.345 };
+    public double[] OutsideNbaZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.10, 0.30 };
 
     // --- Clock and fatigue
     public double SecondsPerPossessionSd { get; set; } = 5.0;
@@ -342,11 +363,17 @@ public sealed class EngineConfig
         if (rules.NeutralSite) c.HomeLogit = 0;
         else c.HomeLogit *= rules.HomeScale; // C5 part 2: a college arena's home court
         // C5 (run 96): a conference's style. The arrays are copied, never changed in place (the clone shares them).
-        if (rules.ShotLogitShift != 0) c.ZoneBaseLogit = ZoneBaseLogit.Select(x => x + rules.ShotLogitShift).ToArray();
+        bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
+        // H271 + H581 (run 443): only the 48-minute game takes the new shooting bases, three rate and knee.
+        bool outsideNba = college || rules.GameMinutes < 48;
+        var baseLogit = outsideNba ? OutsideNbaZoneBaseLogit : ZoneBaseLogit;
+        var baseWeight = outsideNba ? OutsideNbaZoneBaseWeight : ZoneBaseWeight;
+        c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;
+        if (outsideNba) { c.ShotSkillKnee = 99; c.ShotSkillAboveKnee = 1.0; if (!college) c.UsageSharpness = FortyMinuteUsageSharpness; }
+        if (rules.ShotLogitShift != 0) c.ZoneBaseLogit = baseLogit.Select(x => x + rules.ShotLogitShift).ToArray();
         // K11 (run 134): the college profile. Threes are zones 3 and 4 (corner, above the break).
         if (rules.ThreeLogitShift != 0) c.ZoneBaseLogit = c.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + rules.ThreeLogitShift : x).ToArray();
-        if (rules.ThreeRateScale != 1.0) c.ZoneBaseWeight = ZoneBaseWeight.Select((x, z) => z >= 3 ? x * rules.ThreeRateScale : x).ToArray();
-        bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
+        if (rules.ThreeRateScale != 1.0) c.ZoneBaseWeight = baseWeight.Select((x, z) => z >= 3 ? x * rules.ThreeRateScale : x).ToArray();
         c.OffensiveReboundBase = (college ? CollegeOffensiveReboundBase : OffensiveReboundBase) + rules.OffRebShift;
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
         if (college) { c.AggressionFouls = CollegeAggressionFouls; c.GlassBackEdge = CollegeGlassBackEdge; } // #1350 (run 405)

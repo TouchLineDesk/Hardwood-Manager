@@ -57,7 +57,8 @@ public class Run96ConferenceStyleTests
         var cfg = new EngineConfig();
         var before = cfg.ZoneBaseLogit.ToArray();
         var styled = cfg.For(r);
-        Assert.Equal(before[0] - 0.02, styled.ZoneBaseLogit[0], 9);
+        // H271 + H581 (run 443): college styles shift the bases college was tuned on, not the NBA's.
+        Assert.Equal(cfg.OutsideNbaZoneBaseLogit[0] - 0.02, styled.ZoneBaseLogit[0], 9);
         Assert.Equal(cfg.NonShootingFoulRate * Rules.College.CommonFoulScale * Rules.College.FoulScale * 1.10, styled.NonShootingFoulRate, 9);
         Assert.Equal(before, cfg.ZoneBaseLogit);
         Assert.Same(cfg, cfg.For(Rules.Nba));

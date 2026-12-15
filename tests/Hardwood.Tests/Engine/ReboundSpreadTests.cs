@@ -21,7 +21,7 @@ public sealed class ReboundSpreadTests
     {
         var cfg = EngineConfig.Default;
         Assert.Equal(1.5, cfg.ReboundSharePower, 9);
-        Assert.Equal(1.3, cfg.UsageSharpness, 9);
+        Assert.Equal(1.2, cfg.UsageSharpness, 9); // H581 (run 443): 1.3 → 1.2
         var college = cfg.For(Rules.College);
         Assert.Equal(2.0, college.ReboundSharePower, 9);
         Assert.Equal(1.4, college.UsageSharpness, 9);
