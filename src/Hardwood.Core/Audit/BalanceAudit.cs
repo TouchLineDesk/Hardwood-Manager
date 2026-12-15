@@ -24,6 +24,8 @@ public sealed class AuditReport
     public List<string> Champions { get; } = new();
     public Dictionary<string, List<string>> WorldChampions { get; } = new();
     public List<string> Notes { get; } = new();
+    /// <summary>K53 (run 445): real clubs abroad against their real standing, season by season.</summary>
+    public GiantsTally Giants { get; } = new();
 
     public AuditMetric this[string name] => Metrics.First(m => m.Name == name);
     public IEnumerable<AuditMetric> Flags => Metrics.Where(m => m.OutOfRange);
@@ -114,6 +116,7 @@ public static class BalanceAudit
         var namesShared = new List<double>(); var namesTop = new List<double>();
         var worldPts = new Dictionary<string, List<double>>(); var worldCa = new Dictionary<string, List<double>>();
         var college = new MadnessTally();
+        var giants = report.Giants; // K53 (run 445)
         // CP1 (run 130): the college pipeline. Every player who reaches 21 in college is a college product; follow each one's
         // best ability through 27 and how many of the NBA's top 10 are college products.
         var pipe = new Dictionary<int, Pipeline>();
@@ -211,6 +214,7 @@ public static class BalanceAudit
                 if (regular.Count > 0) (worldPts.TryGetValue(c.Profile.Name, out var l) ? l : worldPts[c.Profile.Name] = new()).Add(regular.Average(f => (f.HomePts!.Value + f.AwayPts!.Value) / 2.0));
                 if (c.Season.ChampionId is { } id) (report.WorldChampions.TryGetValue(c.Profile.Name, out var w) ? w : report.WorldChampions[c.Profile.Name] = new()).Add($"{year}: {world.TeamById(id)?.Abbreviation}");
             }
+            giants.Add(world);
             var played = career.PlaySeason(league, world: world, worldSim: sim);
             buyouts.Add(world.BuyoutMoves.Count);
             stashes.Add(world.Stashes.Count);
@@ -326,6 +330,13 @@ public static class BalanceAudit
         var streaks = report.WorldChampions.Select(kv => Streak(kv.Value)).ToList();
         m.Add(new("Overseas", "Longest title streak in any league abroad", "0", new() { streaks.DefaultIfEmpty(0).Max() }, null, null, "Maccabi Tel Aviv: 23 (Israel, 1970-92)"));
         m.Add(new("Overseas", "Leagues abroad with a title streak of 8+", "0", new() { streaks.Count(x => x >= 8) }, null, null, "target: at most 2 per 100 seasons"));
+        // K53 (run 445): Europe's giants keep the strength their real standing gives them. Information rows.
+        if (giants.Seasons > 0)
+        {
+            m.Add(new("Overseas", "Real standing v wins, rank r (leagues with real clubs)", "0.00", giants.RankR, null, null, "real: the big clubs stay big"));
+            m.Add(new("Overseas", "Domestic titles won by each league's top-two standing clubs", "0%", new() { giants.GiantTitleShare }, null, null, "ACB/Greece/Turkey: most of them"));
+            m.Add(new("Overseas", "Top-two standing clubs' mean finish (0 = first, 1 = last)", "0.00", giants.GiantFinish, null, null, "real: near the top"));
+        }
         // Players: league talent should neither inflate nor collapse; stars ~1-2 per 3 teams.
         // Gated on each club's top 13 since run 43 (review #12, Top fix 3): the whole-roster mean moves with roster sizes
         // (real careers open with 15-man rosters; summers keep about 13.5), so it prints as information.
@@ -452,5 +463,83 @@ public static class BalanceAudit
             if (run > best) best = run;
         }
         return best;
+    }
+}
+
+
+/// <summary>K53 (run 445): do Europe's giants stay giants? Each season, for every domestic league abroad with real clubs of more
+/// than one standing: the rank correlation of real standing with regular-season wins, and how the league's top-two standing
+/// clubs finished and whether one of them won the title.</summary>
+public sealed class GiantsTally
+{
+    public List<double> RankR { get; } = new();
+    public List<double> GiantFinish { get; } = new();
+    /// <summary>Rank r of real standing with roster strength (the end of each season, before the summer).</summary>
+    public List<double> StrengthR { get; } = new();
+    /// <summary>The top-two standing clubs' strength above their league's mean.</summary>
+    public List<double> GiantGap { get; } = new();
+    public int Titles { get; private set; }
+    public int GiantTitles { get; private set; }
+    public int Seasons => RankR.Count;
+    public double GiantTitleShare => Titles == 0 ? 0 : GiantTitles / (double)Titles;
+    /// <summary>Per league: its name, then each season's champion and whether it was a top-two standing club.</summary>
+    public Dictionary<string, List<(string Abbr, bool Giant)>> ByLeague { get; } = new();
+
+    public void Add(World.GameWorld world)
+    {
+        var rs = new List<double>(); var finish = new List<double>(); var strengthR = new List<double>(); var gap = new List<double>();
+        foreach (var c in world.Playing.Where(c => c.Profile.Kind == World.CompetitionKind.Domestic && c.Clubs.Count > 3 && World.UsaPyramid.Level(c.Key) == 0))
+        {
+            var standing = c.Clubs.ToDictionary(t => t.Id, t => (double)world.StandingOf(t));
+            if (standing.Values.Distinct().Count() < 3) continue;
+            var wins = c.Clubs.ToDictionary(t => t.Id, _ => 0.0);
+            foreach (var f in c.Season.Fixtures.Where(f => f.Played && f.Stage == World.CompetitionSeason.RegularSeason))
+                if (f.WinnerId is int w && wins.ContainsKey(w)) wins[w]++;
+            if (wins.Values.Sum() == 0) continue;
+            var ids = c.Clubs.Select(t => t.Id).ToList();
+            rs.Add(Spearman(ids.Select(i => standing[i]).ToList(), ids.Select(i => wins[i]).ToList()));
+            strengthR.Add(Spearman(ids.Select(i => standing[i]).ToList(), c.Clubs.Select(t => World.GameWorld.Strength(t)).ToList()));
+            double avg = c.Clubs.Average(t => World.GameWorld.Strength(t));
+            var giantsHere = c.Clubs.Where(t => standing[t.Id] >= standing.Values.OrderByDescending(v => v).Skip(1).First()).ToList();
+            gap.Add(giantsHere.Average(t => World.GameWorld.Strength(t)) - avg);
+            var top = standing.Values.OrderByDescending(v => v).Skip(1).First();
+            var giantIds = ids.Where(i => standing[i] >= top).ToHashSet();
+            var order = ids.OrderByDescending(i => wins[i]).ToList();
+            foreach (var g in giantIds) finish.Add(order.IndexOf(g) / (double)Math.Max(1, order.Count - 1));
+            if (c.Season.ChampionId is int champ)
+            {
+                Titles++;
+                bool giant = giantIds.Contains(champ);
+                if (giant) GiantTitles++;
+                (ByLeague.TryGetValue(c.Profile.Name, out var l) ? l : ByLeague[c.Profile.Name] = new()).Add((world.TeamById(champ)?.Abbreviation ?? "?", giant));
+            }
+        }
+        if (rs.Count == 0) return;
+        RankR.Add(rs.Average());
+        GiantFinish.Add(finish.Average());
+        StrengthR.Add(strengthR.Average());
+        GiantGap.Add(gap.Average());
+    }
+
+    private static double Spearman(IReadOnlyList<double> x, IReadOnlyList<double> y)
+    {
+        var rx = Ranks(x); var ry = Ranks(y);
+        double mx = rx.Average(), my = ry.Average();
+        double num = rx.Zip(ry).Sum(z => (z.First - mx) * (z.Second - my));
+        double den = Math.Sqrt(rx.Sum(v => (v - mx) * (v - mx)) * ry.Sum(v => (v - my) * (v - my)));
+        return den == 0 ? 0 : num / den;
+    }
+
+    private static List<double> Ranks(IReadOnlyList<double> v)
+    {
+        var r = new double[v.Count];
+        var idx = Enumerable.Range(0, v.Count).OrderBy(i => v[i]).ToList();
+        for (int i = 0; i < idx.Count;)
+        {
+            int j = i; while (j + 1 < idx.Count && v[idx[j + 1]] == v[idx[i]]) j++;
+            for (int k = i; k <= j; k++) r[idx[k]] = (i + j) / 2.0;
+            i = j + 1;
+        }
+        return r.ToList();
     }
 }

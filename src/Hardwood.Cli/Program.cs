@@ -51,6 +51,31 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "giants")
+        {
+            // K53 (run 445): do Europe's giants stay giants? `--hold 0` = as before (the standing shapes day one only).
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (ArgValue(args, "--hold") is { } h) Hardwood.Core.World.GameWorld.StandingHold = double.Parse(h, inv);
+            if (ArgValue(args, "--pull") is { } pl) Hardwood.Core.World.GameWorld.GiantPull = double.Parse(pl, inv);
+            if (ArgValue(args, "--scale") is { } sc) Hardwood.Core.World.GameWorld.DayOneStanding = double.Parse(sc, inv);
+            if (ArgValue(args, "--luck") is { } lk) Hardwood.Core.World.GameWorld.DayOneLuck = double.Parse(lk, inv);
+            int seasons = int.Parse(ArgValue(args, "--seasons") ?? "10");
+            var report = Hardwood.Core.Audit.BalanceAudit.Run(seed, seasons, null, msg => Console.Error.WriteLine(msg));
+            var g = report.Giants;
+            string Span(List<double> l, int from, int to) => l.Count > from ? l.Skip(from).Take(to - from).Average().ToString("0.00", inv) : "-";
+            Console.WriteLine($"seed {seed} · {seasons} seasons · hold {Hardwood.Core.World.GameWorld.StandingHold} · pull {Hardwood.Core.World.GameWorld.GiantPull} · scale {Hardwood.Core.World.GameWorld.DayOneStanding} · luck {Hardwood.Core.World.GameWorld.DayOneLuck}");
+            Console.WriteLine($"rank r(standing, wins): season 1 {Span(g.RankR, 0, 1)} · 2-5 {Span(g.RankR, 1, 5)} · 6-10 {Span(g.RankR, 5, 10)} · 11+ {Span(g.RankR, 10, 999)}");
+            Console.WriteLine($"top-two finish (0 first): season 1 {Span(g.GiantFinish, 0, 1)} · 2-5 {Span(g.GiantFinish, 1, 5)} · 6-10 {Span(g.GiantFinish, 5, 10)} · 11+ {Span(g.GiantFinish, 10, 999)}");
+            Console.WriteLine($"rank r(standing, strength): season 1 {Span(g.StrengthR, 0, 1)} · 2-5 {Span(g.StrengthR, 1, 5)} · 6-10 {Span(g.StrengthR, 5, 10)} · 11+ {Span(g.StrengthR, 10, 999)}");
+            Console.WriteLine($"top-two strength over league mean: season 1 {Span(g.GiantGap, 0, 1)} · 2-5 {Span(g.GiantGap, 1, 5)} · 6-10 {Span(g.GiantGap, 5, 10)} · 11+ {Span(g.GiantGap, 10, 999)}");
+            Console.WriteLine($"domestic titles by a top-two standing club: {g.GiantTitles} of {g.Titles} ({g.GiantTitleShare:0%})");
+            foreach (var (key, l) in g.ByLeague.OrderBy(x => x.Key))
+                Console.WriteLine($"  {key} ({l.Count(x => x.Giant)}/{l.Count}): {string.Join(" ", l.Select(x => x.Giant ? x.Abbr + "*" : x.Abbr))}");
+            if (report.WorldChampions.TryGetValue("EuroLeague", out var el)) Console.WriteLine($"  EuroLeague: {string.Join(" ", el.Select(x => x[(x.IndexOf(':') + 2)..]))}");
+            foreach (var row in report.Metrics.Where(x => x.Group == "Overseas" && x.Name.Contains("mean ability"))) Console.WriteLine($"  {row.Name}: {string.Join(" ", row.PerSeason.Select(v => v.ToString("0.0", inv)))}");
+            return 0;
+        }
+
         if (cmd == "names")
         {
             // D18 (run 35): shared full names among living made-up players in a new (real) world.
