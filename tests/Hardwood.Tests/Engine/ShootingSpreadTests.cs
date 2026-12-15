@@ -41,6 +41,10 @@ public sealed class ShootingSpreadTests
         Assert.Equal(1.3, cfg.For(Rules.Fiba).UsageSharpness, 9);
         Assert.Equal(1.4, cfg.For(Rules.College).UsageSharpness, 9);
         Assert.Equal(Old().ZoneBaseLogit[0], cfg.For(Rules.Fiba).ZoneBaseLogit[0], 9);
+        // Review: a 40-minute game's benches rank "their star" at the sharpness its shots are fed by.
+        Assert.Equal(1.3, cfg.ForBench(college: false, fortyMinutes: true).UsageSharpness, 9);
+        Assert.Same(cfg, cfg.ForBench(college: false));
+        Assert.Equal(1.4, cfg.ForBench(college: true).UsageSharpness, 9);
     }
 
     /// <summary>Over the same games: the busiest scorers' field-goal and three-point percentages, and the league's.</summary>

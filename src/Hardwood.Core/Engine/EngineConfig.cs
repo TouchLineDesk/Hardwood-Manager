@@ -344,11 +344,14 @@ public sealed class EngineConfig
     /// <summary>H537 review (run 406): the config the benches rank "their star" by (`GameSimulator.GoToWeight`): unscaled, as
     /// the pages read it, but with the usage sharpness the engine will feed shots by, so in college the double team and the
     /// stopper key on the man the engine actually feeds.</summary>
-    public EngineConfig ForBench(bool college)
+    /// <param name="fortyMinutes">H581 review (run 443): a game shorter than 48 minutes (FIBA clubs, national teams) feeds
+    /// shots at <see cref="FortyMinuteUsageSharpness"/>, so its benches rank by that too.</param>
+    public EngineConfig ForBench(bool college, bool fortyMinutes = false)
     {
-        if (!college || UsageSharpness == CollegeUsageSharpness) return this;
+        double sharp = college ? CollegeUsageSharpness : fortyMinutes ? FortyMinuteUsageSharpness : UsageSharpness;
+        if (UsageSharpness == sharp) return this;
         var c = (EngineConfig)MemberwiseClone();
-        c.UsageSharpness = CollegeUsageSharpness;
+        c.UsageSharpness = sharp;
         return c;
     }
 
