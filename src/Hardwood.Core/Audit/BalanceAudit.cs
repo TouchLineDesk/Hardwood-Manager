@@ -500,10 +500,9 @@ public sealed class GiantsTally
             rs.Add(Spearman(ids.Select(i => standing[i]).ToList(), ids.Select(i => wins[i]).ToList()));
             strengthR.Add(Spearman(ids.Select(i => standing[i]).ToList(), c.Clubs.Select(t => World.GameWorld.Strength(t)).ToList()));
             double avg = c.Clubs.Average(t => World.GameWorld.Strength(t));
-            var giantsHere = c.Clubs.Where(t => standing[t.Id] >= standing.Values.OrderByDescending(v => v).Skip(1).First()).ToList();
-            gap.Add(giantsHere.Average(t => World.GameWorld.Strength(t)) - avg);
-            var top = standing.Values.OrderByDescending(v => v).Skip(1).First();
-            var giantIds = ids.Where(i => standing[i] >= top).ToHashSet();
+            // Exactly two per league: ties for second go to the lower id (review).
+            var giantIds = ids.OrderByDescending(i => standing[i]).ThenBy(i => i).Take(2).ToHashSet();
+            gap.Add(c.Clubs.Where(t => giantIds.Contains(t.Id)).Average(t => World.GameWorld.Strength(t)) - avg);
             var order = ids.OrderByDescending(i => wins[i]).ToList();
             foreach (var g in giantIds) finish.Add(order.IndexOf(g) / (double)Math.Max(1, order.Count - 1));
             if (c.Season.ChampionId is int champ)

@@ -1481,7 +1481,7 @@ public sealed class GameWorld
                     double own = avg + StandingLift(club);
                     double excess = Strength(team) - own;
                     if (excess > 4) need = need with { Ca = need.Ca - (int)Math.Round(Math.Min(14, (excess - 4) * 0.6)) };
-                    else if (StandingHold > 0 && team.Id != ManagedClubId && club.Standing != 0 && excess < -GiantSlack)
+                    else if (StandingHold > 0 && team.Id != ManagedClubId && team.Id != HumanClubId && club.Standing != 0 && excess < -GiantSlack)
                         need = need with { Ca = need.Ca + (int)Math.Round(Math.Min(GiantPullCap, (-excess - GiantSlack) * GiantPull)) };
                 }
                 any = true;
