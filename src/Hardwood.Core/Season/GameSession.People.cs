@@ -42,6 +42,8 @@ public sealed partial class GameSession
                 People.PeopleEventKind.PromiseBroken => $"Promise broken: {e.Player.Name}",
                 People.PeopleEventKind.Settled => $"{e.Player.Name} settles",
                 People.PeopleEventKind.DressingRoom => "The dressing room",
+                People.PeopleEventKind.Escalated => $"{e.Player.Name} takes it to the dressing room",
+                People.PeopleEventKind.Soured => $"{e.Player.Name} has soured on you",
                 _ => e.Player.Name,
             };
             string body = InCollege ? CollegeWording(e) : e.Text;

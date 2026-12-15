@@ -21,9 +21,9 @@ public sealed partial class GameSession
     /// kept on the player (saved), so deleting the result message or a later talk can't reopen it.</summary>
     public const int LeaderCooldownDays = 28;
 
-    private static readonly string[] SubjectSuffixes = { " still wants a word", " wants a word", " asks to leave", " requests a trade" };
+    private static readonly string[] SubjectSuffixes = { " still wants a word", " wants a word", " takes it to the dressing room", " asks to leave", " requests a trade" };
 
-    /// <summary>The player a "wants a word" or "requests a trade" message is about, while he is still on your roster; else null.</summary>
+    /// <summary>The player a "wants a word", "takes it to the dressing room" (K37 A) or "requests a trade" message is about, while he is still on your roster; else null.</summary>
     public Player? MessageSubject(InboxMessage m)
     {
         if (!Employed || m.Category != "Squad") return null;

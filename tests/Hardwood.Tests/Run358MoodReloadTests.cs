@@ -19,7 +19,7 @@ public class Run358MoodReloadTests
         .Concat(s.World.College?.Players ?? Enumerable.Empty<Player>()).Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>()).DistinctBy(p => p.Id);
 
     private static string Mood(Player p) =>
-        $"{p.Morale:R}|{p.UnhappyWeeks}|{p.TradeRequested}|{p.LastTalk}|{p.DistrustUntil}|{p.MoodBoost:R}|{p.BoostUntil}|{p.BoostReason}|{p.LastLeaderTalk}";
+        $"{p.Morale:R}|{p.UnhappyWeeks}|{p.TradeRequested}|{p.LastTalk}|{p.DistrustUntil}|{p.MoodBoost:R}|{p.BoostUntil}|{p.BoostReason}|{p.LastLeaderTalk}|{p.ComplaintStage}|{p.ComplaintDate}";
 
     private static Dictionary<string, string> Moods(GameSession s)
     {

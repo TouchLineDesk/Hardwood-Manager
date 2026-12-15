@@ -8,7 +8,7 @@ public sealed record PeopleEvent(Player Player, Team Team, PeopleEventKind Kind,
 /// <summary>A week's reading of a team's mood: chemistry and average morale.</summary>
 public sealed record MoodSnapshot(DateOnly Date, double Chemistry, double Morale);
 
-public enum PeopleEventKind { WantsTalk, TradeRequest, PromiseKept, PromiseBroken, Settled, DressingRoom }
+public enum PeopleEventKind { WantsTalk, TradeRequest, PromiseKept, PromiseBroken, Settled, DressingRoom, Escalated, Soured }
 
 /// <summary>A promise the coach made a player (decision #64): more minutes over his next ten games.</summary>
 public sealed class Promise
@@ -147,6 +147,42 @@ public static class PeopleEngine
     /// <summary>Weeks a trade request can stand before it resolves one way or the other.</summary>
     public const int RequestWeeks = 8;
 
+    // ---- K37 A (run 442, danny-choices-dec14-evening): a college complaint escalates once, then settles or sours ----
+    /// <summary>Weeks between the escalation and his decision.</summary>
+    public const int ResolveWeeks = 3;
+    /// <summary>What taking it to the dressing room costs the team's chemistry, at once.</summary>
+    public const double EscalationChemistry = 4;
+    /// <summary>A soured player's lasting drag on his mood until the summer (he plays below himself).</summary>
+    public const double SourDrag = -10;
+    /// <summary>What his souring costs the team's chemistry, at once.</summary>
+    public const double SourChemistry = 6;
+    /// <summary>The mood line a soured player carries (it also ends the spell: no more complaints this season).</summary>
+    public const string SouredReason = "Has soured on you";
+
+    /// <summary>
+    /// K37 A: three weeks after he took it to the dressing room, does he settle? Yes if his mood has come back up to
+    /// <see cref="UnhappyLine"/> less 8 (30), if you or a team leader spoke with him since and he isn't in despair (12+),
+    /// or if he's a true professional (15+). Otherwise he sours.
+    /// </summary>
+    public static bool SettlesAfterEscalation(Player p, DateOnly since) =>
+        p.Morale >= UnhappyLine - 8
+        || (p.LastTalk >= since || p.LastLeaderTalk >= since) && p.Morale >= 12
+        || p.Hidden.Professionalism >= 15;
+
+    /// <summary>K37 A: he gives up on it for the season: a lasting drag on his mood (replacing any lift) and a hit to the room.</summary>
+    public static void Sour(Player p, Team team, DateOnly seasonEnd)
+    {
+        p.MoodBoost = SourDrag; p.BoostUntil = seasonEnd; p.BoostReason = SouredReason;
+        p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null;
+        team.Chemistry = Math.Max(10, team.Chemistry - SourChemistry);
+    }
+
+    /// <summary>K37 A: the escalation's message (once a spell).</summary>
+    public static string EscalationText(Player p, string? reason, double chemistry) =>
+        $"{p.Name} has taken his complaint to his teammates{(reason != null ? $": {char.ToLowerInvariant(reason[0])}{reason[1..]}" : "")}. "
+        + $"The room feels it: chemistry {(-EscalationChemistry):0}, now {chemistry:0}. He'll make up his mind in about {ResolveWeeks} weeks: "
+        + "talk to him, ask a team leader to have a word, or fix the cause (minutes, role). If nothing changes, he sours for the rest of the season.";
+
     /// <summary>A boost that lifts his target to about "content" (48), whatever is still bothering him.</summary>
     private static double SettleBoost(Player p, Team team, double wp, PlayerSeasonStats? st, Finance finance, DateOnly today, double salaryScale, bool college = false)
     {
@@ -248,26 +284,52 @@ public static class PeopleEngine
                 double rate = 0.2 + (21 - p.Hidden.Temperament) / 100.0;
                 p.Morale = Math.Clamp(p.Morale + (target - p.Morale) * rate, 0, 100);
 
-                bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request";
+                bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request" or SouredReason;
                 p.UnhappyWeeks = p.TradeRequested || (p.Morale < 38 && !settled) ? p.UnhappyWeeks + 1 : 0;
+                // K37 A (run 442): a spell that ends (the cause fixed, or it resolved) closes its complaint.
+                if (p.UnhappyWeeks == 0 && !p.TradeRequested) { p.ComplaintStage = 0; p.ComplaintDate = null; }
                 var season = new DateOnly(today.Month >= 8 ? today.Year + 1 : today.Year, 6, 30); // the boost lasts the season
                 // Every unhappy spell resolves (critic review #3): after about a month he either asks out (egos, ambition,
                 // or real misery) or makes his peace with it; a trade request stands about two months before it resolves.
                 // Danny, Nov 22 (danny-no-college-transfers-nov22): a college player plays where he starts. With requests off
-                // (college), nobody asks out: a proud or miserable player simply stays unhappy (and says so) until the cause is fixed.
+                // (college), nobody asks out. K37 A (run 442, danny-choices-dec14-evening): instead of nagging all season, his
+                // complaint escalates once (he takes it to the dressing room: chemistry pays), and about three weeks later he
+                // settles or sours for the rest of the season.
                 if (!allowRequests && p.TradeRequested) { p.TradeRequested = false; }
                 bool wantsOut = !p.TradeRequested && p.UnhappyWeeks >= DecideWeeks + Personalities.ExtraPatienceWeeks(p) && (p.Hidden.Ego + p.Hidden.Ambition >= 22 || p.Morale < 26);
                 if (wantsOut && !allowRequests)
                 {
-                    if (human && (p.LastTalk == null || today.DayNumber - p.LastTalk.Value.DayNumber >= 21) && today.DayNumber % 14 < 7)
+                    if (p.ComplaintStage < 2)
                     {
-                        var worst = Factors(p, team, wp, st, finance, today, salaryScale, college).OrderBy(x => x.effect).FirstOrDefault();
-                        events.Add(new(p, team, PeopleEventKind.WantsTalk, $"{p.Name} is unhappy and wants to talk. {(worst.reason != null ? worst.reason + "." : "")}"));
+                        p.ComplaintStage = 2; p.ComplaintDate = today;
+                        team.Chemistry = Math.Max(10, team.Chemistry - EscalationChemistry);
+                        if (human)
+                        {
+                            var worst = Factors(p, team, wp, st, finance, today, salaryScale, college).OrderBy(x => x.effect).FirstOrDefault();
+                            events.Add(new(p, team, PeopleEventKind.Escalated, EscalationText(p, worst.effect < 0 ? worst.reason : null, team.Chemistry)));
+                        }
+                    }
+                    else if (p.ComplaintDate is { } since && today.DayNumber - since.DayNumber >= ResolveWeeks * 7)
+                    {
+                        if (SettlesAfterEscalation(p, since))
+                        {
+                            Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Has accepted his situation", today);
+                            p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40); p.ComplaintStage = 0; p.ComplaintDate = null;
+                            if (human) events.Add(new(p, team, PeopleEventKind.Settled,
+                                $"{p.Name} has made his peace with it and will keep working. It still matters: fix the cause (minutes, role) and he'll be happier still."));
+                        }
+                        else
+                        {
+                            Sour(p, team, season);
+                            if (human) events.Add(new(p, team, PeopleEventKind.Soured,
+                                $"Nothing changed, so {p.Name} has given up on it. He'll play out the season unhappy ({SourDrag:0} to his mood until the summer, "
+                                + $"so he plays below himself), and the room feels it: chemistry {(-SourChemistry):0}, now {team.Chemistry:0}. He won't raise it again this season."));
+                        }
                     }
                 }
                 else if (wantsOut)
                 {
-                    p.TradeRequested = true;
+                    p.TradeRequested = true; p.ComplaintStage = 2; p.ComplaintDate = today;
                     if (human) events.Add(new(p, team, PeopleEventKind.TradeRequest,
                         $"{p.Name} has asked to leave. Talk to him on the Squad page (promise to move him, refuse, or convince him to stay), "
                         + $"or sell him on the Transactions page. If nothing changes he'll decide within about {RequestWeeks} weeks whether to knuckle down."));
@@ -275,20 +337,22 @@ public static class PeopleEngine
                 else if (!p.TradeRequested && p.UnhappyWeeks >= DecideWeeks)
                 {
                     Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Has accepted his situation", today);
-                    p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40);
+                    p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40); p.ComplaintStage = 0; p.ComplaintDate = null;
                     if (human) events.Add(new(p, team, PeopleEventKind.Settled,
                         $"{p.Name} has accepted his situation for now and will keep working. It still matters: fix the cause (minutes, role, contract) and he'll be happier still."));
                 }
                 else if (p.TradeRequested && p.UnhappyWeeks >= DecideWeeks + RequestWeeks && !(promises?.Any(x => x.PlayerId == p.Id && x.Kind == "trade") ?? false))
                 {
-                    p.TradeRequested = false; p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40);
+                    p.TradeRequested = false; p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40); p.ComplaintStage = 0; p.ComplaintDate = null;
                     Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Withdrew his request to leave", today);
                     if (human) events.Add(new(p, team, PeopleEventKind.Settled,
                         $"{p.Name} has withdrawn his request to leave and will see out the season. He hasn't forgotten; expect the question again in the summer."));
                 }
-                else if (human && p.Morale < 38 && !p.TradeRequested && (p.LastTalk == null || today.DayNumber - p.LastTalk.Value.DayNumber >= 21)
-                         && today.DayNumber % 14 < 7 /* not every week */)
+                // K37 A (run 442): he raises it with you once a spell (it was every fortnight); the next step is the escalation.
+                else if (human && p.Morale < 38 && !p.TradeRequested && p.ComplaintStage == 0 && !settled
+                         && (p.LastTalk == null || today.DayNumber - p.LastTalk.Value.DayNumber >= 21) && today.DayNumber % 14 < 7 /* not every week */)
                 {
+                    p.ComplaintStage = 1; p.ComplaintDate = today;
                     var worst = Factors(p, team, wp, st, finance, today, salaryScale, college).OrderBy(x => x.effect).FirstOrDefault();
                     events.Add(new(p, team, PeopleEventKind.WantsTalk, $"{p.Name} is unhappy and wants to talk. {(worst.reason != null ? worst.reason + "." : "")}"));
                 }
@@ -372,12 +436,12 @@ public static class PeopleEngine
         foreach (var p in league.AllActivePlayers.Concat(league.FreeAgents))
         {
             p.Morale += (Neutral - p.Morale) * 0.5;
-            p.UnhappyWeeks = 0;
+            p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null;
             p.TradeRequested = false;
             p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null;
         }
     }
 
     /// <summary>A player joining a new team gets a fresh start.</summary>
-    public static void Joined(Player p) { p.Morale = Math.Max(p.Morale, 58); p.TradeRequested = false; p.UnhappyWeeks = 0; p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null; }
+    public static void Joined(Player p) { p.Morale = Math.Max(p.Morale, 58); p.TradeRequested = false; p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null; p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null; }
 }

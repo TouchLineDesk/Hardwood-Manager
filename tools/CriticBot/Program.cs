@@ -305,7 +305,9 @@ while (s.League.Season < startYear + seasons)
 L($"done in {sw.Elapsed.TotalMinutes:F1} min. decisions {decisions}, signings {signings}, renewals {renewed}, releases {released}, talks {talks}, bids {bidsMade} (won {bidsWon}), sold {sold}, sackings {sackings}, new jobs {jobs}");
 L("bids: " + string.Join("; ", bidOutcomes.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} x{kv.Value}")));
 L($"assistant: urgent tasks seen {urgentSeen}, strategy tips {tipsSeen}; tasks: " + string.Join(", ", assistantTitles.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{kv.Key} x{kv.Value}")));
-L($"people: longest unhappy spell {longestUnhappy} weeks, unhappy player-weeks {unhappyPlayerWeeks}, squad messages: " + string.Join(", ", s.Inbox.Where(m => m.Category == "Squad").GroupBy(m => m.Title.Contains("settles") ? "settles" : m.Title.Contains("requests a trade") ? "trade request" : m.Title.Contains("wants a word") ? "wants a word" : "other").Select(g => $"{g.Key} x{g.Count()}")));
+L($"people: longest unhappy spell {longestUnhappy} weeks, unhappy player-weeks {unhappyPlayerWeeks}, squad messages: " + string.Join(", ", s.Inbox.Where(m => m.Category == "Squad").GroupBy(m => m.Title.Contains("settles") ? "settles" : m.Title.Contains("requests a trade") || m.Title.Contains("asks to leave") ? "trade request" : m.Title.Contains("wants a word") ? "wants a word" : m.Title.Contains("takes it to the dressing room") ? "escalated" : m.Title.Contains("has soured") ? "soured" : "other").Select(g => $"{g.Key} x{g.Count()}"))
+    // K37 A (run 442): the most "wants a word" messages any one player sent (critic #24's bar: at most 3 a season).
+    + $"; most \"wants a word\" for one player {s.Inbox.Where(m => m.Category == "Squad" && m.Title.Contains("wants a word")).GroupBy(m => m.Title.Replace(" still", "").Replace(" wants a word", "")).Select(g => g.Count()).DefaultIfEmpty(0).Max()}");
 L($"money: over the wage budget {overBudgetWeeks} of {weeksEmployed} weeks employed");
 // W4 (run 243): former players in new jobs.
 {

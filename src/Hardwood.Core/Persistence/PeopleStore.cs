@@ -12,7 +12,8 @@ namespace Hardwood.Core.Persistence;
 public static class PeopleStore
 {
     private sealed record PlayerMood(double Morale, int UnhappyWeeks, bool TradeRequested, DateOnly? LastTalk, DateOnly? DistrustUntil,
-        double MoodBoost = 0, DateOnly? BoostUntil = null, string? BoostReason = null, DateOnly? LastLeaderTalk = null);
+        double MoodBoost = 0, DateOnly? BoostUntil = null, string? BoostReason = null, DateOnly? LastLeaderTalk = null,
+        int ComplaintStage = 0, DateOnly? ComplaintDate = null);
     private sealed record TeamMood(double Chemistry, Dictionary<int, int> WeeksTogether);
 
     public static void SavePeople(this SaveFile file, GameSession s)
@@ -37,7 +38,8 @@ public static class PeopleStore
         // draft) keeps the mood he left with, and so does a relegated club its chemistry. They weren't written, so a reload
         // after a summer put them back to 60 and moved transfer fees and later results.
         var players = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(abroad.SelectMany(t => t.Roster)).Concat(Elsewhere(s).Where(HasMood)).DistinctBy(p => p.Id)
-            .ToDictionary(p => p.Id, p => new PlayerMood(p.Morale, p.UnhappyWeeks, p.TradeRequested, p.LastTalk, p.DistrustUntil, p.MoodBoost, p.BoostUntil, p.BoostReason, p.LastLeaderTalk));
+            .ToDictionary(p => p.Id, p => new PlayerMood(p.Morale, p.UnhappyWeeks, p.TradeRequested, p.LastTalk, p.DistrustUntil, p.MoodBoost, p.BoostUntil, p.BoostReason, p.LastLeaderTalk,
+                p.ComplaintStage, p.ComplaintDate));
         var teams = s.League.Teams.Concat(abroad).Concat(ClubsElsewhere(s).Where(t => t.Chemistry != PeopleEngine.Neutral || t.WeeksTogether.Count > 0)).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => new TeamMood(t.Chemistry, t.WeeksTogether));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('players', $v)", ("$v", SaveFile.ToJson(players)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('teams', $v)", ("$v", SaveFile.ToJson(teams)));
@@ -52,7 +54,7 @@ public static class PeopleStore
 
     /// <summary>Anything but a new player's mood, which a load gives him anyway.</summary>
     private static bool HasMood(Player p) => p.Morale != PeopleEngine.Neutral || p.UnhappyWeeks != 0 || p.TradeRequested || p.LastTalk != null || p.DistrustUntil != null
-        || p.MoodBoost != 0 || p.BoostUntil != null || p.BoostReason != null || p.LastLeaderTalk != null;
+        || p.MoodBoost != 0 || p.BoostUntil != null || p.BoostReason != null || p.LastLeaderTalk != null || p.ComplaintStage != 0;
 
     public static void LoadPeople(this SaveFile file, GameSession s)
     {
@@ -75,6 +77,7 @@ public static class PeopleStore
                     p.LastTalk = m.LastTalk; p.DistrustUntil = m.DistrustUntil;
                     p.MoodBoost = m.MoodBoost; p.BoostUntil = m.BoostUntil; p.BoostReason = m.BoostReason;
                     p.LastLeaderTalk = m.LastLeaderTalk;
+                    p.ComplaintStage = m.ComplaintStage; p.ComplaintDate = m.ComplaintDate; // K37 A (run 442); older saves: none
                 }
         if (Get("teams") is { } tj && SaveFile.FromJson<Dictionary<int, TeamMood>>(tj) is { } teams)
             foreach (var t in s.League.Teams.Concat(ClubsElsewhere(s)))

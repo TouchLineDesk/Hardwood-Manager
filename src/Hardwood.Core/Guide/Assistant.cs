@@ -278,12 +278,14 @@ public static class Assistant
                     yield return new($"inelig-{string.Join('.', benched.Select(p => p.Id))}", 10, $"{Names(benched)} {(benched.Count == 1 ? "is" : "are")} academically ineligible but still starting",
                         $"{(benched.Count == 1 ? "He sits" : "They sit")} out until {benched.Min(p => p.IneligibleUntil!.Value):MMM d} for {(benched.Count == 1 ? "his" : "their")} grades. Pick another starter on the Rotation page, or reset to the automatic rotation.", "Rotation");
             }
-            var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p)).OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
+            // K37 A (run 442): nor a player who has soured for the season (he said his piece; the inbox told you once).
+            var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today))
+                .OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
             if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
                     s.InCollege
                         // K9 (run 165): a college player can't leave, so the mood stays in the room.
-                        ? "Unhappy players play below themselves, and in college they can't leave, so it spreads through the locker room. A talk on the Squad page shows why; a promise (minutes, a role) helps if you can keep it."
+                        ? "Unhappy players play below themselves, and in college they can't leave, so it spreads through the locker room. Left alone, he takes it to his teammates, then settles or sours for the season. A talk on the Squad page shows why; a promise (minutes, a role) helps if you can keep it."
                         : "Unhappy players play worse and want out. A talk on the Squad page shows why; a promise (minutes, a role) helps if you can keep it.", "Squad");
         }
 
