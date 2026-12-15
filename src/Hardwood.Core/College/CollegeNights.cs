@@ -94,7 +94,11 @@ public static class CollegeNights
     {
         int n = rounds.Count;
         if (n == 0) return rounds;
-        int r = (int)((((long)(year - ScheduleBaseYear) * TurnStep) % n + n) % n);
+        // Review: a step sharing a factor with the round count repeats early (5 in a 20-round league every 4 seasons).
+        int step = new[] { TurnStep, 7, 3, 1 }.First(k => Gcd(k, n) == 1);
+        int r = (int)((((long)(year - ScheduleBaseYear) * step) % n + n) % n);
         return r == 0 ? rounds : rounds.Skip(r).Concat(rounds.Take(r)).ToList();
     }
+
+    private static int Gcd(int a, int b) { while (b != 0) (a, b) = (b, a % b); return a; }
 }

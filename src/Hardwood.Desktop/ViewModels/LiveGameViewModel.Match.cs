@@ -131,7 +131,7 @@ public sealed partial class LiveGameViewModel
             NeutralFloor = game.IsNeutral();
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
                 Commentary = welcome + " Press Play for the tip.";
-            _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet()));
+            _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
         MatchFrame = TipFrame();

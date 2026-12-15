@@ -104,20 +104,20 @@ public sealed partial class GameSession
     /// <summary>K61 C (run 440): Senior Night's tip. Before the last home game the seniors are introduced for the last time,
     /// each with his years here (the same count as the inbox's <see cref="FourYears"/>), the starters among them first.
     /// Empty on any other night, on the road, or with no senior.</summary>
-    public List<string> SeniorNightTip(CollegeGame g, IReadOnlyCollection<int> starters)
+    public List<string> SeniorNightTip(CollegeGame g, IReadOnlyCollection<int> starters, string? homeName = null, string? oppName = null)
     {
         var lines = new List<string>();
         if (World.College is not { } c || g.HomeId != HumanTeam.Id || !ReferenceEquals(c.LastHomeGame(HumanTeam.Id), g)) return lines;
         var finals = c.FinalYear(HumanTeam).OrderByDescending(p => starters.Contains(p.Id)).ToList();
         if (finals.Count == 0) return lines;
         var opp = c.Program(g.AwayId);
-        lines.Add($"It's Senior Night in {HumanTeam.City}{(opp != null ? $" against {opp.City}" : "")}: "
+        lines.Add($"It's Senior Night in {homeName ?? HumanTeam.City}{(opp != null ? $" against {oppName ?? opp.City}" : "")}: "
             + (finals.Count == 1 ? "one senior is introduced for the last time at home." : $"{finals.Count} seniors are introduced for the last time at home."));
         const int said = 4;
         foreach (var p in finals.Take(said))
         {
             string here = GamesHere(c, p);
-            lines.Add($"{p.Name}{(starters.Contains(p.Id) ? ", starting tonight" : "")}{(IsCaptain(p) ? ", the captain" : "")}{(here.Length > 0 ? $": {here}" : "")}.");
+            lines.Add($"{p.Name}{(starters.Contains(p.Id) ? ", starting tonight" : "")}{(IsCaptain(p) ? ", the captain" : "")}{(here.Length > 0 ? $" ({here})" : "")}.");   // review: no double colon
         }
         if (finals.Count > said) lines.Add($"And {finals.Count - said} more, to a standing ovation.");
         return lines;

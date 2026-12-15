@@ -184,17 +184,20 @@ public static class Reactions
                 case PlayKind.Turnover:
                     // A dead-ball turnover: the whistle (Whistles), then the home crowd's groan if it was theirs.
                     if (e.Home) cues.Add(new SoundCue(t + 0.2, Cue.Groan, beaten ? 0.35 : 0.7));
+                    else if (neutral) cues.Add(new SoundCue(t + 0.2, Cue.Groan, 0.5));   // K61 C (review): the visitors' end groans too
                     break;
                 case PlayKind.Foul:
                     // e.Home is the fouler's side. The whistle (Whistles), then the crowd's answer to the call.
-                    if (e.Home) cues.Add(new SoundCue(t + 0.15, Cue.Boo, beaten ? 0.6 : 1.0));
+                    // K61 C (review): on a neutral floor only one end answers each call, so both reactions are softer.
+                    if (e.Home) cues.Add(new SoundCue(t + 0.15, Cue.Boo, beaten || neutral ? 0.6 : 1.0));
+                    else if (neutral) cues.Add(new SoundCue(t + 0.15, Cue.Boo, 0.6));
                     else if (!beaten) cues.Add(new SoundCue(t + 0.15, Cue.BigCheer, 0.8));   // Danny: "cheer loudly … the away team fouls"
                     break;
                 case PlayKind.FreeThrow:
                 {
                     // A fan's whistle as an away shooter steps to the line, on every third possession (now and then, never random).
                     bool firstOfTrip = !(i > 0 && moments[i - 1].E.Kind == PlayKind.FreeThrow && moments[i - 1].E.Actor == e.Actor);
-                    if (!e.Home && !beaten && firstOfTrip && input.Index % 3 == 0) cues.Add(new SoundCue(Math.Max(0, t - 1.6), Cue.FanWhistle, 0.7));
+                    if (!e.Home && !beaten && !neutral && firstOfTrip && input.Index % 3 == 0) cues.Add(new SoundCue(Math.Max(0, t - 1.6), Cue.FanWhistle, 0.7));
                     bool lastOfTrip = !(i + 1 < moments.Count && moments[i + 1].E.Kind == PlayKind.FreeThrow && moments[i + 1].E.Actor == e.Actor);
                     // Run 295 (A2): the students behind the basket go up as a visitor steps to the line, and cheer his miss.
                     if (students && !e.Home && !beaten)
@@ -205,6 +208,7 @@ public static class Reactions
                     if (!lastOfTrip || !e.Made) break;
                     bool leadChange = late && hBefore <= aBefore && home > away;
                     if (e.Home) { if (leadChange) cues.Add(new SoundCue(t, Cue.BigCheer, 0.6)); else if (!beaten) cues.Add(new SoundCue(t, Cue.Cheer, 0.6)); }
+                    else if (neutral) cues.Add(new SoundCue(t, Cue.Cheer, 0.5));   // K61 C (review): the visitors' end
                     else if (!beaten) cues.Add(new SoundCue(t, Cue.Groan, 0.4));
                     break;
                 }

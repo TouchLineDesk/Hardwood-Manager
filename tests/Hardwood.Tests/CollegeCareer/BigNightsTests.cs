@@ -33,14 +33,22 @@ public class BigNightsTests
         Dictionary<int, int> LastHomeOpp() => cw.Programs.ToDictionary(t => t.Id, t =>
             cw.Season.Games.Where(g => g.Stage == "Conference" && g.HomeId == t.Id).OrderBy(g => g.Date).LastOrDefault()?.AwayId ?? -1);
         var first = LastHomeOpp();
-        var firstPairs = cw.Season.Games.Where(g => g.Stage == "Conference").Select(g => (g.HomeId, g.AwayId)).OrderBy(x => x).ToList();
+        var twenty = Enumerable.Range(0, 20).ToList();   // review: a 13-team league's 20 rounds don't come back after 4 seasons
+        Assert.NotEqual(CollegeNights.TurnRounds(twenty, 2026), CollegeNights.TurnRounds(twenty, 2030));
+        List<string> PairsNow() => cw.Season.Games.Where(g => g.Stage == "Conference").Select(g => CollegeWorld.PairKey(g.HomeId, g.AwayId)).Distinct().OrderBy(x => x).ToList();
+        var firstPairs = PairsNow();
         cw.StartSeason(2027, new Rng(1));
         var second = LastHomeOpp();
-        var secondPairs = cw.Season.Games.Where(g => g.Stage == "Conference").Select(g => (g.HomeId, g.AwayId)).OrderBy(x => x).ToList();
+        var secondPairs = PairsNow();
+        // Review: a pair's two meetings stay a full pass apart (no home-and-away within a week).
+        int closest = cw.Season.Games.Where(g => g.Stage == "Conference").GroupBy(g => CollegeWorld.PairKey(g.HomeId, g.AwayId)).Where(x => x.Count() == 2)
+            .Min(x => x.Max(g => g.Date.DayNumber) - x.Min(g => g.Date.DayNumber));
+        _out.WriteLine($"closest home-and-away pair: {closest} days apart");
+        Assert.True(closest >= 21, $"a pair met twice {closest} days apart");
         int moved = first.Count(kv => kv.Value != second[kv.Key]);
         _out.WriteLine($"programs whose last home conference opponent changed: {moved} of {first.Count}");
         Assert.True(moved > first.Count * 3 / 4, $"only {moved} of {first.Count} moved");
-        Assert.Equal(firstPairs, secondPairs);   // the same games (and homes), on other dates
+        Assert.Equal(firstPairs, secondPairs);   // every pair still meets
     }
 
     [Fact]
