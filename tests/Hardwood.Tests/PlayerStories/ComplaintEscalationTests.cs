@@ -83,19 +83,36 @@ public class ComplaintEscalationTests
     }
 
     [Fact]
-    public void Fixing_the_cause_ends_the_complaint_and_a_new_spell_starts_from_scratch()
+    public void A_good_week_after_the_escalation_doesnt_start_a_second_one()
     {
         var (league, team, ego, stats) = Benched();
         int w = 0;
         while (ego.ComplaintStage < 2 && w < 12) Week(league, team, stats, w++);
         Assert.Equal(2, ego.ComplaintStage);
-        // He gets his minutes: the mood climbs out of the spell and the complaint closes.
-        stats[ego.Id] = new() { PlayerId = ego.Id, TeamId = team.Id, Season = 2026, Games = 30, Minutes = 30 * 36 };
+        // One good week lifts him out of the spell; then he's benched again.
         ego.Morale = 70;
         Week(league, team, stats, w++);
         Assert.Equal(0, ego.UnhappyWeeks);
-        Assert.Equal(0, ego.ComplaintStage);
-        Assert.Null(ego.ComplaintDate);
+        var kinds = new List<PeopleEventKind>();
+        for (int i = 0; i < 14; i++) kinds.AddRange(Week(league, team, stats, w++).Where(e => e.Player == ego).Select(e => e.Kind));
+        Assert.DoesNotContain(PeopleEventKind.Escalated, kinds);
+        Assert.DoesNotContain(PeopleEventKind.WantsTalk, kinds);
+        Assert.Single(kinds, k => k is PeopleEventKind.Soured or PeopleEventKind.Settled);
+    }
+
+    [Fact]
+    public void A_talk_or_kept_promise_after_he_soured_doesnt_lift_the_drag()
+    {
+        var (league, team, ego, stats) = Benched();
+        int w = 0;
+        while (ego.BoostReason != PeopleEngine.SouredReason && w < 20) Week(league, team, stats, w++);
+        Assert.Equal(PeopleEngine.SouredReason, ego.BoostReason);
+        var today = On.AddDays(7 * w);
+        PeopleEngine.Boost(ego, 8, today.AddDays(28), "Encouraged by your talk", today);
+        PeopleEngine.Boost(ego, 10, today.AddDays(56), "Trusts you after a kept promise", today);
+        Assert.Equal(PeopleEngine.SouredReason, ego.BoostReason);
+        Assert.Equal(PeopleEngine.SourDrag, ego.MoodBoost);
+        Assert.Equal(new DateOnly(2027, 6, 30), ego.BoostUntil);
     }
 
     [Fact]

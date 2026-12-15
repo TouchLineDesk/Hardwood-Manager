@@ -136,6 +136,9 @@ public static class PeopleEngine
     public static void Boost(Player p, double amount, DateOnly until, string reason, DateOnly today)
     {
         bool active = p.BoostUntil is { } u && u > today;
+        // K37 A (review, run 442): a player who has soured stays soured until the summer; a talk or a kept promise
+        // can't turn his season-long drag into a season-long lift (their own morale change still lands).
+        if (active && p.BoostReason == SouredReason) return;
         if (active && p.MoodBoost >= amount && p.BoostUntil >= until) return;
         p.MoodBoost = active ? Math.Max(amount, p.MoodBoost) : amount;
         p.BoostUntil = active && p.BoostUntil > until ? p.BoostUntil : until;
@@ -287,7 +290,9 @@ public static class PeopleEngine
                 bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request" or SouredReason;
                 p.UnhappyWeeks = p.TradeRequested || (p.Morale < 38 && !settled) ? p.UnhappyWeeks + 1 : 0;
                 // K37 A (run 442): a spell that ends (the cause fixed, or it resolved) closes its complaint.
-                if (p.UnhappyWeeks == 0 && !p.TradeRequested) { p.ComplaintStage = 0; p.ComplaintDate = null; }
+                // In college an escalation stands until he settles, sours or the summer comes (review: a good week then a bad
+                // one must not start a second escalation); his next unhappy month goes straight to the decision.
+                if (p.UnhappyWeeks == 0 && !p.TradeRequested && (allowRequests || p.ComplaintStage < 2)) { p.ComplaintStage = 0; p.ComplaintDate = null; }
                 var season = new DateOnly(today.Month >= 8 ? today.Year + 1 : today.Year, 6, 30); // the boost lasts the season
                 // Every unhappy spell resolves (critic review #3): after about a month he either asks out (egos, ambition,
                 // or real misery) or makes his peace with it; a trade request stands about two months before it resolves.
