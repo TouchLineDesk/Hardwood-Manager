@@ -94,7 +94,7 @@ public sealed class GameSimulator
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult
         {
@@ -127,7 +127,7 @@ public sealed class GameSimulator
     public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        var bench = _cfg.ForBench(rules.Periods == 2); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);
@@ -1238,6 +1238,11 @@ public sealed class GameSimulator
             };
         }
 
+        /// <summary>H271 + H581 (run 443): shooting skill above <see cref="EngineConfig.ShotSkillKnee"/> counts at
+        /// <see cref="EngineConfig.ShotSkillAboveKnee"/>.</summary>
+        private double KneedSkill(double skill) =>
+            skill <= _cfg.ShotSkillKnee ? skill : _cfg.ShotSkillKnee + (skill - _cfg.ShotSkillKnee) * _cfg.ShotSkillAboveKnee;
+
         private static double Sigmoid(double x) => 1.0 / (1.0 + Math.Exp(-x));
 
         /// <summary>Returns true if the possession continues (offensive rebound).</summary>
@@ -1260,7 +1265,7 @@ public sealed class GameSimulator
             if (def.Tac.DoubleStar && _offStar != null && off.OnCourt.Contains(_offStar))
                 contest += shooter == _offStar ? _cfg.DoubleStarContest : -_cfg.DoubleStarOpenLook;
             double logit = _cfg.ZoneBaseLogit[z]
-                           + _cfg.SkillBeta * (zone.IsThree() ? _cfg.ThreeSkillShare : 1.0) * (Skill(shooter, zone) - 11)
+                           + _cfg.SkillBeta * (zone.IsThree() ? _cfg.ThreeSkillShare : 1.0) * (KneedSkill(Skill(shooter, zone)) - 11)
                            - _cfg.ContestBeta * (contest - 11)
                            - _cfg.FatigueBeta * (1 - off.Energy[shooter])
                            + (off.IsHome ? _cfg.HomeLogit : 0)

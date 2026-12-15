@@ -365,23 +365,39 @@ public static class Program
             if (ArgValue(args, "--stretch") is { } st) cfg.HalfCourtStretch = double.Parse(st, inv); // D84 B (run 409)
             if (ArgValue(args, "--liveball") is { } lb) cfg.LiveBallClock = double.Parse(lb, inv); // D91 C (run 412)
             if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
+            // H271 + H581 (run 443): the three-point zones' base (added to both) and the shooting knobs.
+            if (ArgValue(args, "--three") is { } th) { double d = double.Parse(th, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + d : x).ToArray(); }
+            if (ArgValue(args, "--two") is { } tw) { double d = double.Parse(tw, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z < 3 ? x + d : x).ToArray(); }
+            if (ArgValue(args, "--threerate") is { } tr) { double k = double.Parse(tr, inv); cfg.ZoneBaseWeight = cfg.ZoneBaseWeight.Select((x, z) => z >= 3 ? x * k : x).ToArray(); }
+            if (ArgValue(args, "--skill") is { } sk) cfg.SkillBeta = double.Parse(sk, inv);
+            if (ArgValue(args, "--threeshare") is { } ts) cfg.ThreeSkillShare = double.Parse(ts, inv);
+            if (ArgValue(args, "--knee") is { } kn) cfg.ShotSkillKnee = double.Parse(kn, inv);
+            if (ArgValue(args, "--above") is { } ab) cfg.ShotSkillAboveKnee = double.Parse(ab, inv);
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
             var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);
             var games = outcome.RegularSeason;
             Console.WriteLine($"boxline seed {seed}: {games.Count} games");
             Console.WriteLine(LeagueAverages.From(games).Report());
-            var tot = new Dictionary<Player, (int g, int pts, int reb, double min)>();
+            var tot = new Dictionary<Player, (int g, int pts, int reb, double min, int fgm, int fga, int tpm, int tpa)>();
             foreach (var g in games)
             foreach (var box in new[] { g.Home, g.Away })
             foreach (var l in box.Lines.Where(l => l.Seconds > 0))
             {
                 var t = tot.GetValueOrDefault(l.Player);
-                tot[l.Player] = (t.g + 1, t.pts + l.Points, t.reb + l.Rebounds, t.min + l.Minutes);
+                tot[l.Player] = (t.g + 1, t.pts + l.Points, t.reb + l.Rebounds, t.min + l.Minutes, t.fgm + l.FGM, t.fga + l.FGA, t.tpm + l.ThreePM, t.tpa + l.ThreePA);
             }
-            var qual = tot.Where(kv => kv.Value.g >= 50).Select(kv => (p: kv.Key, ppg: (double)kv.Value.pts / kv.Value.g, rpg: (double)kv.Value.reb / kv.Value.g)).ToList();
+            var qual = tot.Where(kv => kv.Value.g >= 50).Select(kv => (p: kv.Key, ppg: (double)kv.Value.pts / kv.Value.g, rpg: (double)kv.Value.reb / kv.Value.g,
+                fg: kv.Value.fga == 0 ? 0 : (double)kv.Value.fgm / kv.Value.fga, tp: kv.Value.tpa == 0 ? 0 : (double)kv.Value.tpm / kv.Value.tpa,
+                tpa: (double)kv.Value.tpa / kv.Value.g)).ToList();
             Console.WriteLine($"28+ ppg: {qual.Count(x => x.ppg >= 28)}   25+ ppg: {qual.Count(x => x.ppg >= 25)}   20+ ppg: {qual.Count(x => x.ppg >= 20)}   12+ rpg: {qual.Count(x => x.rpg >= 12)}");
-            Console.WriteLine("top: " + string.Join(", ", qual.OrderByDescending(x => x.ppg).Take(8).Select(x => $"{x.p.LastName} {x.ppg:F1}")));
+            Console.WriteLine("top: " + string.Join(", ", qual.OrderByDescending(x => x.ppg).Take(8).Select(x => $"{x.p.LastName} {x.ppg:F1} ({x.fg:.000}/{x.tp:.000})")));
+            // H581 (run 443): the scorers' efficiency. Real 2024-25: 20+ scorers about .48 FG and .36 from three; volume
+            // shooters (5+ threes a game) at .40+: about a dozen; 7+ threes a game on .52+ from the field: none.
+            var top20 = qual.Where(x => x.ppg >= 20).ToList();
+            var vol = qual.Where(x => x.tpa >= 5).ToList();
+            Console.WriteLine($"20+ scorers: {top20.Count}, FG {(top20.Count == 0 ? 0 : top20.Average(x => x.fg)):.000}, 3P {(top20.Count == 0 ? 0 : top20.Where(x => x.tpa >= 2).DefaultIfEmpty().Average(x => x.tp)):.000}   " +
+                $"5+ 3PA at .400+: {vol.Count(x => x.tp >= 0.40)} of {vol.Count}   7+ 3PA on .520+ FG: {qual.Count(x => x.tpa >= 7 && x.fg >= 0.52)}");
             Console.WriteLine("reb: " + string.Join(", ", qual.OrderByDescending(x => x.rpg).Take(4).Select(x => $"{x.p.LastName} {x.rpg:F1}")));
             return 0;
         }

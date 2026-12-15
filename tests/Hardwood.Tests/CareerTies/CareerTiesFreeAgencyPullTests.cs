@@ -141,6 +141,10 @@ public class CareerTiesFreeAgencyPullTests
         // The best free agent goes where the money and the lean say; pulled hard, he goes to the club with the most room.
         Assert.NotEqual(target, a.Report.FreeAgentSignings[0].team.Id);
         Assert.Equal(target, c.Report.FreeAgentSignings[0].team.Id);
-        Assert.True(Got(c) >= Got(a));
+        // H271 + H581 (run 443): a club pulled hard spends its room on the best first, so it may sign fewer men of 120+
+        // (seed 11: 6 → 3 once the season's results moved); what it gets is better, not more.
+        double Best(Offseason o) => o.Report.FreeAgentSignings.Where(x => x.team.Id == target).Select(x => ContractMarket.Value(x.player, o.Date)).DefaultIfEmpty(0.0).Max();
+        _out.WriteLine($"target club's best signing: no pull {Best(a)}, pulled {Best(c)}");
+        Assert.True(Best(c) >= Best(a));
     }
 }

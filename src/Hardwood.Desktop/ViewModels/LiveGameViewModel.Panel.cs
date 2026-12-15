@@ -173,7 +173,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
     private EngineConfig? _benchConfig;
     /// <summary>H537 review (run 406): the config "their star" is ranked by in this game's world, made once (it was built per player per read).</summary>
-    private EngineConfig BenchConfig => _benchConfig ??= EngineConfig.Default.ForBench(_live.Result.Periods == 2);
+    private EngineConfig BenchConfig => _benchConfig ??= EngineConfig.Default.ForBench(_live.Result.Periods == 2, _live.Result.Periods * _live.MinutesPerPeriod < 48); // H581 review (run 443)
 
     private void UpdateStar()
     {
