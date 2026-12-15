@@ -67,7 +67,7 @@ public class PolishBatch444Tests
     public void A_rival_coachs_quote_varies_by_game()
     {
         var c = new BenchCoach { Name = "Steve Nesbitt", Wins = 200 };
-        var lines = Enumerable.Range(0, 4).Select(d => RivalCoaches.RivalryQuote(c, true, "Chicago", "the I-55 rivalry", 739000 + d)).Distinct().ToList();
+        var lines = Enumerable.Range(0, 8).Select(d => RivalCoaches.RivalryQuote(c, true, "Chicago", "the I-55 rivalry", 739000 + 14 * d)).Distinct().ToList();
         Assert.Equal(2, lines.Count);
     }
 }

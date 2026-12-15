@@ -129,7 +129,7 @@ public static class RivalCoaches
     public static string RivalryQuote(BenchCoach c, bool heWon, string usCity, string rivalryLabel, int day = 0)
     {
         // H610 (run 444): the game's day picks the line too, so one season's meetings don't all draw the same quote.
-        int pick = (int)((Hash(c.Name + usCity + c.Wins) + (ulong)Math.Max(0, day)) % 2);
+        int pick = (int)(Hash(c.Name + usCity + c.Wins + "|" + day) % 2);   // review: hashed, not day parity
         string[] won = c.Style switch
         {
             CoachStyle.Recruiter => new[] { $"\"Kids watch these games. They saw who owns this rivalry tonight.\"", $"\"Every recruit in the state was watching. Good night for us.\"" },
