@@ -118,7 +118,8 @@ public class Run197RoadTests
 
             // The day after signing day: next class's calendar. Pick the spring evaluation, then save and reload.
             while (s.Today <= new DateOnly(2027, 4, 16) && guard++ < 400) s.AdvanceDay();
-            Assert.Single(s.Inbox, m => m.Title == "On the road: the Class of 2028");
+            // K75 B (run 439): the calendar rides the National Signing Day story (the news budget).
+            Assert.Single(s.Inbox, m => m.Title == "On the road: the Class of 2028" || (m.Title.StartsWith("National Signing Day") && m.Body.Contains("The recruiting calendar for the Class of 2028 is set")));
             s.ChooseRoad(RoadEvent.SpringEvaluation, "Southeast");
             s.ChooseRoad(RoadEvent.Camp, CollegeWorld.TeamCamp);
             s.SaveNow();

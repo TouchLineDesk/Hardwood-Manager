@@ -200,7 +200,7 @@ public sealed partial class CollegeViewModel
         var did = new List<string>();
         if (ours && r.Calls > 0) did.Add($"{r.Calls} call{(r.Calls == 1 ? "" : "s")}");
         if (ours && r.HomeVisit) did.Add("home visit");
-        if (ours && r.OfficialVisit) did.Add("official visit");
+        if (ours && r.OfficialVisit) did.Add(r.VisitGame is { } vg ? $"official visit booked ({vg:MMM d})" : "official visit");
         if (ours && r.Offered) did.Add("scholarship offered");
         else if (ours && r.OfferPulled) did.Add("offer pulled");
         if (ours && r.Pitch is { } pk) did.Add($"pitch: {CollegeWorld.PitchName(pk).ToLowerInvariant()}");

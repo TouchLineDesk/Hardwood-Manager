@@ -74,7 +74,7 @@ public sealed partial class CollegeWorld
         var (fill, count) = CrowdAt(g);
         string opp = Program(g.AwayId)?.FullName ?? "the visitors";
         return $"{p.Name} will take his official visit at your game against {opp} on {gameDay:ddd, MMM d}. "
-            + $"Expect {CrowdWord(fill)} (about {count:N0}). A win and a loud building will sell it; a loss won't.";
+            + $"Expect {CrowdWord(fill)} (about {count:N0}). A win and a loud building sell it best; a loss sells it less than a weekend on campus.";
     }
 
     /// <summary>After the day's games: the visits booked for today's home game land (or a booking whose game is gone lands as a
@@ -152,12 +152,13 @@ public sealed partial class CollegeWorld
         var tonight = ClassRanking(cls);
         var mine = today.Where(x => x.To.Id == me.Id).OrderBy(x => x.R.Rank).ToList();
         var lost = today.Where(x => x.To.Id != me.Id).OrderBy(x => x.R.Rank).ToList();
-        var lines = new List<string> { $"National Signing Day, {day:MMMM d, yyyy}: the uncommitted seniors of the Class of {cls} sign." };
+        var lines = new List<string> { $"National Signing Day, {day:MMMM d, yyyy}: the Class of {cls} signs, and the seniors still uncommitted pick their schools." };
         if (mine.Count > 0)
             lines.Add("Signed with us today:\n" + string.Join("\n", mine.Select(x => $"• {StarText(x.R.Stars)} {x.P.PrimaryPosition} {x.P.Name} (No. {x.R.Rank}, {x.R.HighSchool}, {StateName(x.R.State)})")));
         else lines.Add("Nobody new signed with us today.");
         if (lost.Count > 0)
             lines.Add("Chose elsewhere today:\n" + string.Join("\n", lost.Select(x => $"• {x.P.Name} ({StarText(x.R.Stars)}, No. {x.R.Rank}) signed with {x.To.FullName} (interest in you {x.R.Interest:0})")));
+        if (lost.Count > 0 && mine.Count == 0 && OpenScholarships(me, cls) <= 0) lines.Add("Our class was already full, so they couldn't choose us.");
         var signed = Recruits.Values.Where(r => r.ClassOf == cls && r.CommittedTo == me.Id).ToList();
         int now = RankIn(tonight, me.Id), was = RankIn(morning, me.Id);
         int five = signed.Count(r => r.Stars == 5), four = signed.Count(r => r.Stars == 4);
@@ -174,7 +175,9 @@ public sealed partial class CollegeWorld
             if (was > 0) steps.Add($"No. {was} this morning");
             steps.Add($"No. {now} tonight");
             lines.Add("Our class rank: " + string.Join(" → ", steps) + ".");
-            if (now > 1) lines.Add($"{tonight[now - 2].Points - tonight[now - 1].Points} points behind {tonight[now - 2].Program.FullName} for No. {now - 1}.");
+            if (now > 1 && tonight[now - 2].Points - tonight[now - 1].Points is var gap)
+                lines.Add(gap > 0 ? $"{gap} points behind {tonight[now - 2].Program.FullName} for No. {now - 1}."
+                    : $"Level on points with {tonight[now - 2].Program.FullName}, who rank No. {now - 1} on the tiebreak.");
         }
         string Move(Team t, int i)
         {

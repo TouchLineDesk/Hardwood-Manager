@@ -59,7 +59,7 @@ public sealed partial class CollegeWorld
 
     /// <summary>He has heard the pitch once you've called or visited him (scouting him is no longer needed: what he cares
     /// about is known).</summary>
-    public static bool HeardPitch(Recruit r) => r.Pitch != null && (r.Calls > 0 || r.HomeVisit || r.OfficialVisit);
+    public static bool HeardPitch(Recruit r) => r.Pitch != null && (r.Calls > 0 || r.HomeVisit || (r.OfficialVisit && r.VisitGame == null)); // K75 B review: a booked visit hasn't happened yet
 
     /// <summary>The pitch's own weight in the coached program's appeal (0 for anyone else, or before he has heard it): from
     /// <see cref="PitchMatchAppeal"/> for a true pitch he cares about to <see cref="PitchMissAppeal"/> for a false one or a

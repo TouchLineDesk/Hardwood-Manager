@@ -345,7 +345,7 @@ public sealed partial class CollegeViewModel
         var lean = c.LeaningTo(p, r, board);
         ProspectChips = new()
         {
-            new("Your interest", $"{interest:0}", ours ? $"{r.Calls} call{(r.Calls == 1 ? "" : "s")}{(r.HomeVisit ? " · home visit" : "")}{(r.OfficialVisit ? " · official visit" : "")}" : "not recruited yet", interest >= 50 ? "good" : interest > 0 ? "" : "warn"),
+            new("Your interest", $"{interest:0}", ours ? $"{r.Calls} call{(r.Calls == 1 ? "" : "s")}{(r.HomeVisit ? " · home visit" : "")}{(r.OfficialVisit ? (r.VisitGame != null ? " · visit booked" : " · official visit") : "")}" : "not recruited yet", interest >= 50 ? "good" : interest > 0 ? "" : "warn"),
             new("Leaning", lean == null ? "-" : lean == me ? "You" : lean.City, r.CommittedTo != null ? "committed" : "if he chose today", lean == me ? "good" : "warn"),
             new("Cares most about", CollegeWorld.PriorityText(CollegeWorld.PriorityOf(p)), "it weighs extra with him", "info"),
             new("Potential", $"{c.Ceiling(p)}", $"ability at 22 · services: {r.Projection}", ""),

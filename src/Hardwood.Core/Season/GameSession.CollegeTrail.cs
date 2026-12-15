@@ -122,6 +122,8 @@ public sealed partial class GameSession
     /// headlines, as a results message would, so the day's story replaces the digest that would follow it.</summary>
     private string SigningDayWithDigest(string body)
     {
+        // The next class's road calendar, which used to be a message of its own the next morning.
+        if (TrailOpen) body += $"\n\nNext: the Class of {TrailWorld!.RecruitingClass(Today.AddDays(1))}.\n" + RoadCalendarText(TrailWorld!.RecruitingClass(Today.AddDays(1)));
         if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
         if (WorldDigest.Count > 0)
             body += $"\n\nAround the world ({WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}):\n"

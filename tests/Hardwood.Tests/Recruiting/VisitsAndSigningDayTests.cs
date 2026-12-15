@@ -48,6 +48,9 @@ public class VisitsAndSigningDayTests(ITestOutputHelper output)
         Assert.Equal(g.Date, picks[0].r.VisitGame);
         Assert.True(picks[0].r.OfficialVisit);
         Assert.Equal(CollegeWorld.WeeklyHours - CollegeWorld.OfficialVisitHours, c.TrailHours);
+        // A booked visit hasn't happened: his pitch isn't heard until the game (review).
+        picks[0].r.Pitch = CollegeWorld.PriorityOf(picks[0].p);
+        Assert.False(CollegeWorld.HeardPitch(picks[0].r));
         // Once: no second booking, no weekend visit on top, and an away game can't be booked.
         Assert.Contains("already coming", s.BookVisitProspect(picks[0].p, g.Date));
         Assert.Contains("already coming", s.OfficialVisitProspect(picks[0].p));
@@ -127,6 +130,10 @@ public class VisitsAndSigningDayTests(ITestOutputHelper output)
         output.WriteLine(day[0].Title + "\n" + day[0].Body);
         Assert.Contains("The race tonight", day[0].Body);
         Assert.Contains("Our class", day[0].Body);
+        // The next class's road calendar rides the story instead of a message of its own the next morning (news budget).
+        Assert.Contains($"Next: the Class of {cls + 1}", day[0].Body);
+        s.AdvanceDay(); s.AdvanceDay();
+        Assert.DoesNotContain(s.Inbox, m => m.Title == $"On the road: the Class of {cls + 1}");
         // The day's signatures are in the story, not a message each.
         Assert.DoesNotContain(s.Inbox, m => m.Body.Contains("signed with you on signing day"));
         int rank = CollegeWorld.RankIn(c.ClassRanking(cls), me.Id);

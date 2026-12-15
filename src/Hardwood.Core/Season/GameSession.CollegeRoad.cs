@@ -34,6 +34,14 @@ public sealed partial class GameSession
         }).ToList();
     }
 
+    /// <summary>The next class's recruiting road calendar (posted the day after signing day, or inside its story).</summary>
+    internal static string RoadCalendarText(int cls)
+    {
+        var lines = Enum.GetValues<RoadEvent>().Select(e => $"{CollegeWorld.RoadTitle(e)} ({CollegeWorld.RoadWhen(e, cls)}): {string.Join(" or ", CollegeWorld.RoadOptions(e).Take(2))}{(CollegeWorld.RoadOptions(e).Count > 2 ? ", or another region" : "")}.");
+        return $"The recruiting calendar for the Class of {cls} is set. Pick where your staff go on the Recruiting tab; anything you leave open, your staff decide on the day.\n"
+            + string.Join("\n", lines);
+    }
+
     /// <summary>The coach's pick for a road event still to come.</summary>
     public string ChooseRoad(RoadEvent e, string choice) =>
         TrailOpen ? TrailWorld!.ChooseRoad(HumanTeam, e, choice, Today) : "Only a college coach goes on the recruiting road.";
@@ -47,13 +55,10 @@ public sealed partial class GameSession
         if (!TrailOpen) return;
         c = TrailWorld!; // marks the coached program
         int cls = c.RecruitingClass(Today);
-        if (Today == CollegeWorld.SigningDay(cls - 1).AddDays(1) && c.RoadEntry(HumanTeam.Id, cls, RoadEvent.SpringEvaluation) == null)
-        {
-            var lines = Enum.GetValues<RoadEvent>().Select(e => $"{CollegeWorld.RoadTitle(e)} ({CollegeWorld.RoadWhen(e, cls)}): {string.Join(" or ", CollegeWorld.RoadOptions(e).Take(2))}{(CollegeWorld.RoadOptions(e).Count > 2 ? ", or another region" : "")}.");
-            Post($"On the road: the Class of {cls}",
-                $"The recruiting calendar for the Class of {cls} is set. Pick where your staff go on the Recruiting tab; anything you leave open, your staff decide on the day.\n"
-                + string.Join("\n", lines), "Roster");
-        }
+        // K75 B (run 439, the news budget): the calendar rides yesterday's National Signing Day story when there was one.
+        bool toldOnSigningDay = Inbox.Any(m => m.Date == CollegeWorld.SigningDay(cls - 1) && m.Title.StartsWith("National Signing Day"));
+        if (Today == CollegeWorld.SigningDay(cls - 1).AddDays(1) && c.RoadEntry(HumanTeam.Id, cls, RoadEvent.SpringEvaluation) == null && !toldOnSigningDay)
+            Post($"On the road: the Class of {cls}", RoadCalendarText(cls), "Roster");
         RunRoad(c, Today, Today);
     }
 
