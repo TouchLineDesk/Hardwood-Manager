@@ -122,6 +122,18 @@ public sealed partial class LiveGameViewModel
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
         // N5a (run 337): a national game's tip names the tournament's round and its stakes, or the qualifying group's record.
         if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
+        // K61 C (run 440): college's big nights: a neutral floor (March, an event) has no home crowd; March names the seeds
+        // and the stakes; a rivalry is named with its series; Senior Night introduces the seniors before the tip.
+        _bigNight = game;
+        _tipNotes.Clear();
+        if (CollegeGameNow && !IsNationalGame && game != null && Session.World.College is { } cw)
+        {
+            NeutralFloor = game.IsNeutral();
+            if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
+                Commentary = welcome + " Press Play for the tip.";
+            _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
+            _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
+        }
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378
@@ -180,6 +192,16 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>K48 (run 250): the cup group night's line for the tip, or null.</summary>
     private string? _cupNote;
+    /// <summary>K61 C (run 440): a college big night's lines before the tip (Senior Night, March's stakes, a rivalry's series).</summary>
+    private readonly List<string> _tipNotes = new();
+    /// <summary>K61 C: today's college game (null for the pros), for the seeds on the bug and March's second-half line.</summary>
+    private Hardwood.Core.College.CollegeGame? _bigNight;
+    private bool _secondHalfSaid;
+    /// <summary>K61 C (run 440): the game is on a neutral floor (March, an invitational): no home crowd or student section.</summary>
+    public bool NeutralFloor { get; private set; }
+    /// <summary>K61 C: a side's March seed on the score bug (in place of its Top 25 rank), or null.</summary>
+    private string? BugSeed(Team t) => _bigNight != null && Session.World.College is { } cw
+        && Hardwood.Core.College.CollegeNights.SeedIn(cw, _bigNight, t.Id) is > 0 and var s ? s.ToString() : null;
 
     /// <summary>K25: who had the ball as the last possession ended.</summary>
     private Player? _ballWith;
@@ -237,6 +259,7 @@ public sealed partial class LiveGameViewModel
             Notes = notes ?? Array.Empty<string>(),
             Calls = calls ?? Array.Empty<string>(),
             BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
+            Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
             StartVelocity = _velocities,
             // Run 237: the most the home side trailed by before this possession (the crowd goes quiet once a game).
             HomeDeepestDeficit = r.Plays.Take(Math.Max(0, r.Plays.Count - events.Count)).Select(e => e.AwayScore - e.HomeScore).DefaultIfEmpty(0).Max(),
@@ -272,6 +295,11 @@ public sealed partial class LiveGameViewModel
         // #1064 (run 168): a timeout comes first, at the dead ball before the possession.
         var notes = MediaNotes(mediaBefore);
         if (_possIndex == 0 && _cupNote != null) notes.Insert(0, _cupNote);
+        if (_possIndex == 0) notes.InsertRange(_cupNote != null ? 1 : 0, _tipNotes);   // K61 C (run 440)
+        // K61 C: March's second half opens with the seeds and the score.
+        if (!_secondHalfSaid && _bigNight != null && events.FirstOrDefault() is { Period: 2 } && r.Periods == 2 && Session.World.College is { } cw2
+            && Hardwood.Core.College.CollegeNights.SecondHalf(cw2, _bigNight, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } half)
+        { notes.Insert(0, half); _secondHalfSaid = true; }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
         notes.AddRange(TakeChangeNotes());
         notes.AddRange(clutchNotes);

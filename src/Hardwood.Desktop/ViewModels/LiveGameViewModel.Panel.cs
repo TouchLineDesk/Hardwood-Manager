@@ -91,7 +91,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>Run 357: the competition's mark under the channel's bug.</summary>
     public CompetitionBrand Brand { get; private set; } = null!;
     /// <summary>The slot line over the score ("HSN SATURDAY NIGHT BASKETBALL", "BAY STATE SPORTS · CELTICS LIVE").</summary>
-    public string SlotLine => Night.Slot;
+    // K61 C (run 440): a rivalry is named over the score ("ESPN · BACKYARD BRAWL").
+    public string SlotLine => _bigNight != null && !IsNationalGame && Session.World.College?.RivalryOf(HomeTeam.Id, AwayTeam.Id) is { } rv
+        ? $"{Night.Slot} · {rv.Title.ToUpperInvariant()}" : Night.Slot;
     public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : "regional TV")}";
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
     /// <summary>H462 (run 373): white, like the away score: a club's blue or grey didn't read on the dark box.</summary>

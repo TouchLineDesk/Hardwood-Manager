@@ -310,8 +310,9 @@ public sealed partial class LiveGameViewModel : PageViewModel
     }
 
     public static string BugRank(Team t) => Hardwood.Desktop.Controls.CollegeRank.For(t) is { } r ? r.ToString() : "";
-    public string AwayRank => BugRank(AwayTeam);
-    public string HomeRank => BugRank(HomeTeam);
+    // K61 C (run 440): in March the bug shows each side's seed in the rank's place.
+    public string AwayRank => BugSeed(AwayTeam) ?? BugRank(AwayTeam);
+    public string HomeRank => BugSeed(HomeTeam) ?? BugRank(HomeTeam);
     public bool AwayRanked => AwayRank.Length > 0;
     public bool HomeRanked => HomeRank.Length > 0;
     /// <summary>"1ST HALF", "2ND HALF", "OT", "2OT" (or quarters in the pros), and FINAL at the end.</summary>

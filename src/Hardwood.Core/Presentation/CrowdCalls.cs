@@ -95,7 +95,8 @@ public static class CrowdCalls
 
     /// <summary>The crowd's line, as its own line on the bar.</summary>
     /// <param name="beaten">The home side was already down <see cref="BlowoutDeficit"/> or more.</param>
-    public static string Line(CrowdRead read, int index, string homeName, bool beaten, bool late) => read switch
+    public static string Line(CrowdRead read, int index, string homeName, bool beaten, bool late, bool neutral = false, string awayName = "") =>
+        neutral ? NeutralLine(read, index, homeName, awayName, beaten, late) : read switch
     {
         CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, "A rare cheer from the home crowd tonight", "Something for the home fans to cheer, at last"),
         CrowdRead.Erupt => PossessionChoreographer.Vary(index, "The building erupts!", "Listen to this place!", $"The {homeName} crowd is on its feet!", "The roof just about comes off!"),
@@ -107,7 +108,8 @@ public static class CrowdCalls
     };
 
     /// <summary>The crowd's clause, added to the play's own line when the bar has no room for a line of its own.</summary>
-    public static string Clause(CrowdRead read, int index, bool beaten) => read switch
+    public static string Clause(CrowdRead read, int index, bool beaten, bool neutral = false, string homeName = "", string awayName = "") =>
+        neutral ? NeutralClause(read, index, homeName, awayName) : read switch
     {
         CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, "A rare cheer from the home crowd", "Something for the home fans"),
         CrowdRead.Erupt => PossessionChoreographer.Vary(index, "The building erupts!", "Listen to this place!", "The crowd is on its feet!"),
@@ -115,6 +117,30 @@ public static class CrowdCalls
         CrowdRead.Oh => PossessionChoreographer.Vary(index, "The crowd groans", "Ohh from the crowd", "A groan around the arena"),   // run 351: a third variant, so a game with many misses repeats it less (Run237: no crowd line more than 3×)
         CrowdRead.Silenced => PossessionChoreographer.Vary(index, "The building goes quiet", "That silences the crowd"),
         _ => "The crowd has gone quiet",
+    };
+
+    /// <summary>K61 C (run 440): a neutral floor (an event, March) has no home crowd: each school's end answers its own side.
+    /// The same moments as at home, said from the right end (the critic's "That silences the crowd" on every Tech basket in a
+    /// Round of 64 game was the "home" crowd that wasn't there).</summary>
+    public static string NeutralLine(CrowdRead read, int index, string homeName, string awayName, bool beaten, bool late) => read switch
+    {
+        CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, $"Something for the {homeName} end to cheer, at last", $"A rare cheer from the {homeName} fans"),
+        CrowdRead.Erupt => PossessionChoreographer.Vary(index, $"The {homeName} end erupts!", $"Listen to the {homeName} fans!", $"The {homeName} section is on its feet!"),
+        CrowdRead.Boo => PossessionChoreographer.Vary(index, $"The {homeName} fans let the officials hear it", "Boos from one end on that call"),
+        CrowdRead.Oh => PossessionChoreographer.Vary(index, $"Ohh! The {homeName} end thought that one was down", $"So close: a groan from the {homeName} fans"),
+        CrowdRead.Silenced => PossessionChoreographer.Vary(index, $"The {awayName} end comes alive", $"Now it's the {awayName} fans on their feet", $"The {awayName} section roars"),
+        _ => late ? PossessionChoreographer.Vary(index, $"Some of the {homeName} fans start heading for the exits", $"The {awayName} end is loving this")
+                  : PossessionChoreographer.Vary(index, $"The {homeName} end has gone quiet", $"The {awayName} fans are making all the noise now"),
+    };
+
+    /// <summary>K61 C: the neutral floor's clause.</summary>
+    public static string NeutralClause(CrowdRead read, int index, string homeName, string awayName) => read switch
+    {
+        CrowdRead.Erupt => PossessionChoreographer.Vary(index, $"The {homeName} end erupts!", $"The {homeName} fans are on their feet!"),
+        CrowdRead.Boo => PossessionChoreographer.Vary(index, "Boos from one end", $"The {homeName} fans don't like it"),
+        CrowdRead.Oh => PossessionChoreographer.Vary(index, $"A groan from the {homeName} end", $"Ohh from the {homeName} fans"),
+        CrowdRead.Silenced => PossessionChoreographer.Vary(index, $"The {awayName} end comes alive", $"The {awayName} fans roar"),
+        _ => $"The {homeName} end has gone quiet",
     };
 
     /// <summary>Adds the possession's crowd line (if any) to the choreography's commentary. Called by
@@ -137,7 +163,7 @@ public static class CrowdCalls
         bool room = horn == double.MaxValue && at + 0.5 <= c.Length && !c.Lines.Any(l => l.T > t + 1e-6 && l.T < at + Room);
         if (room)
         {
-            c.Lines.Add(new CommentaryLine(at, Line(read, input.Index, input.HomeName, beaten, late), read == CrowdRead.Erupt && !beaten));
+            c.Lines.Add(new CommentaryLine(at, Line(read, input.Index, input.HomeName, beaten, late, input.Neutral, input.AwayName), read == CrowdRead.Erupt && !beaten));
             return;
         }
         int k = c.Lines.FindLastIndex(l => Math.Abs(l.T - t) < 1e-6);
@@ -145,6 +171,6 @@ public static class CrowdCalls
         var line = c.Lines[k];
         string text = line.Text.TrimEnd();
         string sep = text.EndsWith('!') || text.EndsWith('.') ? " " : ". ";
-        c.Lines[k] = line with { Text = text + sep + Clause(read, input.Index, beaten) };
+        c.Lines[k] = line with { Text = text + sep + Clause(read, input.Index, beaten, input.Neutral, input.HomeName, input.AwayName) };
     }
 }

@@ -123,7 +123,7 @@ public sealed partial class LiveGameViewModel
         // K44 (run 216): the band (fight song, drumline, brass and the run's hit) plays at college games only.
         bool band = HasBand;
         // Run 295 (A2): the student section comes with the band (a college home side).
-        _cues = _script == null ? new() : Reactions.Plan(_script, students: band).Concat(Reactions.Court(_script, band))
+        _cues = _script == null ? new() : Reactions.Plan(_script, students: band && !NeutralFloor, neutral: NeutralFloor).Concat(Reactions.Court(_script, band))
             .Concat(band ? Reactions.Band(_script, _bandRun) : Enumerable.Empty<SoundCue>()).OrderBy(q => q.T).ToList();
         _cueNext = 0;
         // Run 296: the break's tune is decoded during the first half, the home win's during the second.

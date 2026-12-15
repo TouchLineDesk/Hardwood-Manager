@@ -92,13 +92,35 @@ public sealed partial class GameSession
         string body = finals.Count == 0
             ? $"Tomorrow's game against {CollegeWorld.WithRank(c.Rank(opp.Id), opp.FullName)} is the last home game of the regular season. Nobody on the roster is in his final season, so there's no one to honour this year."
             : $"Tomorrow's game against {CollegeWorld.WithRank(c.Rank(opp.Id), opp.FullName)} is the last home game of the regular season. Before tip-off the crowd honours "
-              + $"{(finals.Count == 1 ? "the player" : $"the {finals.Count} players")} in {(finals.Count == 1 ? "his" : "their")} final season, who turn pro this summer:\n"
+              + $"{(finals.Count == 1 ? "the player" : $"the {finals.Count} players")} in {(finals.Count == 1 ? "his" : "their")} final season, who {(finals.Count == 1 ? "plays his" : "play their")} last home game:\n"   // H597 (run 440): not every senior turns pro
               // K74 (run 437): each senior's four years, not just this season's line.
               + string.Join("\n", finals.Select(p => $"• {p.Name} ({p.PrimaryPosition}{SeasonLine(p)}{(IsCaptain(p) ? ", captain" : "")})"
                   + (FourYears(c, p) is { Length: > 0 } years ? $": {years}." : ".")))
               + "\n\nThe night lifts them for the rest of the season.";
         Post($"Senior Night tomorrow: {opp.FullName} visit for the last home game", body, "Roster");
         HonourSeniors(c); // run 196
+    }
+
+    /// <summary>K61 C (run 440): Senior Night's tip. Before the last home game the seniors are introduced for the last time,
+    /// each with his years here (the same count as the inbox's <see cref="FourYears"/>), the starters among them first.
+    /// Empty on any other night, on the road, or with no senior.</summary>
+    public List<string> SeniorNightTip(CollegeGame g, IReadOnlyCollection<int> starters, string? homeName = null, string? oppName = null)
+    {
+        var lines = new List<string>();
+        if (World.College is not { } c || g.HomeId != HumanTeam.Id || !ReferenceEquals(c.LastHomeGame(HumanTeam.Id), g)) return lines;
+        var finals = c.FinalYear(HumanTeam).OrderByDescending(p => starters.Contains(p.Id)).ToList();
+        if (finals.Count == 0) return lines;
+        var opp = c.Program(g.AwayId);
+        lines.Add($"It's Senior Night in {homeName ?? HumanTeam.City}{(opp != null ? $" against {oppName ?? opp.City}" : "")}: "
+            + (finals.Count == 1 ? "one senior is introduced for the last time at home." : $"{finals.Count} seniors are introduced for the last time at home."));
+        const int said = 4;
+        foreach (var p in finals.Take(said))
+        {
+            string here = GamesHere(c, p);
+            lines.Add($"{p.Name}{(starters.Contains(p.Id) ? ", starting tonight" : "")}{(IsCaptain(p) ? ", the captain" : "")}{(here.Length > 0 ? $" ({here})" : "")}.");   // review: no double colon
+        }
+        if (finals.Count > said) lines.Add($"And {finals.Count - said} more, to a standing ovation.");
+        return lines;
     }
 
     /// <summary>"3 Fr, 4 So, 4 Jr, 4 Sr" for your program as the school year after the summer will see it.</summary>

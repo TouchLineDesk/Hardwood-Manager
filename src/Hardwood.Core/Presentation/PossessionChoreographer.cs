@@ -120,6 +120,9 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// <summary>Run 414: where the ball was when the last possession ended (the inbound is taken from the nearest line).
     /// Null: from the backcourt sideline.</summary>
     public Spot? DeadBallAt { get; init; }
+    /// <summary>K61 C (run 440): the game is on a neutral floor (a college event, March): no home crowd, so the crowd's lines
+    /// come from each school's end (<see cref="CrowdCalls.NeutralLine"/>). False: the home side's building.</summary>
+    public bool Neutral { get; init; }
 }
 
 /// <summary>How the possession began: from the tip or a period's start, after a make (an inbound under the basket),
