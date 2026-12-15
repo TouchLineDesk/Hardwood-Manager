@@ -133,15 +133,26 @@ public sealed partial class GameSession
     /// <summary>Senior Night (K74): a senior's four years in one line: how he came, his games and points here, his honours.</summary>
     internal string FourYears(CollegeWorld c, Player p)
     {
+        var bits = new List<string>();
+        if (c.OriginOf(p.Id) is { } o)
+            bits.Add(c.WalkOnIds.Contains(p.Id) ? $"a walk-on from {CollegeWorld.StateName(o.State)}"
+                : $"came in as {PlayerStories.RecruitText(o)} from {CollegeWorld.StateName(o.State)}");
+        if (GamesHere(c, p) is { Length: > 0 } here) bits.Add(here);
+        var honours = c.HonoursOf(p.Id);
+        if (honours.Count > 0) bits.Add(string.Join("; ", honours.Take(3)));
+        return string.Join("; ", bits);
+    }
+
+    /// <summary>K61 C (run 440, from <see cref="FourYears"/>): "four seasons here: 112 games, 1,204 points" (a whole career
+    /// counted from the summer he enrolled), or "60 games and 640 points since 2027-28" when the record book began later; empty
+    /// with no game.</summary>
+    internal string GamesHere(CollegeWorld c, Player p)
+    {
         var legacy = c.LegacyOf(HumanTeam.Id);
         var prior = legacy.Careers.FirstOrDefault(x => x.PlayerId == p.Id && !x.Done && x.Last < c.Season.Year);
         c.Season.Stats.TryGetValue(p.Id, out var st);
         if (st != null && st.TeamId != HumanTeam.Id) st = null;
         int g = (prior?.G ?? 0) + (st?.G ?? 0), pts = (prior?.Pts ?? 0) + (st?.Pts ?? 0);
-        var bits = new List<string>();
-        if (c.OriginOf(p.Id) is { } o)
-            bits.Add(c.WalkOnIds.Contains(p.Id) ? $"a walk-on from {CollegeWorld.StateName(o.State)}"
-                : $"came in as {PlayerStories.RecruitText(o)} from {CollegeWorld.StateName(o.State)}");
         int counting = legacy.FirstYear == 0 ? c.Season.Year : legacy.FirstYear;
         if (g > 0)
         {
@@ -149,13 +160,11 @@ public sealed partial class GameSession
             bool whole = c.OriginOf(p.Id) is { } oo && oo.ClassOf >= counting;
             // Review (PR #518): a whole career counts from the summer he enrolled, not his first season with games.
             int seasons = c.Season.Year - (whole ? c.OriginOf(p.Id)!.ClassOf : first) + 1;
-            bits.Add(whole
+            return whole
                 ? $"{SeasonsWord(seasons)} here: {g} games, {pts:N0} points"
-                : $"{g} games and {pts:N0} points since {CollegeAwards.SeasonText(first)}");
+                : $"{g} games and {pts:N0} points since {CollegeAwards.SeasonText(first)}";
         }
-        var honours = c.HonoursOf(p.Id);
-        if (honours.Count > 0) bits.Add(string.Join("; ", honours.Take(3)));
-        return string.Join("; ", bits);
+        return "";
     }
 
     /// <summary>Your conference's honours, told on their own when no results message will carry them: the day they are

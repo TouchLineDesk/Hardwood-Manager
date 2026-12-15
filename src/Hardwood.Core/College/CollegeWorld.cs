@@ -842,7 +842,7 @@ public sealed partial class CollegeWorld
             var reversed = rounds.Select(r => r.Select(g => (g.Item2, g.Item1)).ToList()).ToList();
             if (members.Count <= 10)
             {
-                rounds = rounds.Concat(reversed).ToList();
+                rounds = CollegeNights.TurnRounds(rounds.Concat(reversed).ToList(), year);   // K61 C (run 440): Senior Night varies
                 var d = new DateOnly(year + 1, 1, 3);
                 foreach (var r in rounds)
                 {
@@ -856,7 +856,7 @@ public sealed partial class CollegeWorld
             // SEC's 15 conference games). Now an 11-team league plays home and away (20 games, as the Big East does) and a
             // bigger one adds a partial second round, 18-19 games each (the SEC plays 18, the ACC and Big Ten 20).
             // The rounds run from early January to the day before the conference tournaments.
-            rounds = rounds.Concat(reversed.Take(BigConferenceRounds(members.Count) - rounds.Count)).ToList();
+            rounds = CollegeNights.TurnRounds(rounds.Concat(reversed.Take(BigConferenceRounds(members.Count) - rounds.Count)).ToList(), year);   // K61 C
             var dates = ConferenceDates(year, rounds.Count);
             for (int i = 0; i < rounds.Count; i++)
                 foreach (var (h, a) in rounds[i]) s.Games.Add(new CollegeGame { Date = dates[i], HomeId = h, AwayId = a, Stage = "Conference" });

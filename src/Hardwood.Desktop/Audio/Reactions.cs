@@ -112,7 +112,7 @@ public static class Reactions
 
     /// <param name="students">Run 295 (A2): a college home side brings its student section (the same games as the band:
     /// not the pros, not a national team). The pros' crowd never chants.</param>
-    public static List<SoundCue> Plan(Choreography c, bool students = false)
+    public static List<SoundCue> Plan(Choreography c, bool students = false, bool neutral = false)
     {
         var cues = new List<SoundCue>();
         var input = c.Input;
@@ -137,6 +137,8 @@ public static class Reactions
                 case PlayKind.Shot when e.Made:
                 {
                     bool three = e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree;
+                    // K61 C (run 440): on a neutral floor the visitors' end cheers its own basket (no home crowd to groan).
+                    if (!e.Home && neutral) { cues.Add(new SoundCue(t, three ? Cue.BigCheer : Cue.Cheer, three ? 0.8 : 0.7)); break; }
                     if (!e.Home) { cues.Add(new SoundCue(t, Cue.Groan, beaten ? 0.35 : three ? 1.0 : 0.7)); break; }
                     // Run 237: the commentary's crowd lines (CrowdCalls) read the same and-one and lead-change rules.
                     bool andOne = CrowdCalls.IsAndOne(moments, i);
@@ -177,7 +179,7 @@ public static class Reactions
                 case PlayKind.Steal:
                     // e.Home is the stealer's side: a home steal brings them up; an away steal is the home side losing it.
                     if (e.Home) cues.Add(new SoundCue(t, Cue.BigCheer, 1.0));
-                    else cues.Add(new SoundCue(t, Cue.Groan, beaten ? 0.35 : 0.8));
+                    else cues.Add(neutral ? new SoundCue(t, Cue.Cheer, 0.8) : new SoundCue(t, Cue.Groan, beaten ? 0.35 : 0.8));   // K61 C
                     break;
                 case PlayKind.Turnover:
                     // A dead-ball turnover: the whistle (Whistles), then the home crowd's groan if it was theirs.
