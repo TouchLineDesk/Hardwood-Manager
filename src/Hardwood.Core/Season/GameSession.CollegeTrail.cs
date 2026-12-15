@@ -35,6 +35,23 @@ public sealed partial class GameSession
     public string HomeVisitProspect(Player p) => Trail(p, (c, r) => c.VisitHome(HumanTeam, p, r, Today));
     public string OfficialVisitProspect(Player p) => Trail(p, (c, r) => c.OfficialVisit(HumanTeam, p, r, Today));
     public string OfferProspect(Player p) => Trail(p, (c, r) => c.Offer(HumanTeam, p, r, Today));
+    /// <summary>K75 B (run 439): book his official visit for one of your coming home games.</summary>
+    public string BookVisitProspect(Player p, DateOnly gameDay) => Trail(p, (c, r) => c.BookVisit(HumanTeam, p, r, Today, gameDay));
+
+    /// <summary>K75 B (run 439): after the day's games, the visits booked for today's home game land.</summary>
+    private void VisitsDay()
+    {
+        if (!TrailOpen) return;
+        TrailWorld!.SettleVisits(HumanTeam, Today);
+    }
+
+    /// <summary>The results message's Official visits section ("" with none waiting); the notes are then marked told.</summary>
+    private string VisitSection()
+    {
+        if (!TrailOpen) return "";
+        var notes = TrailWorld!.TakeVisitNotes(HumanTeam);
+        return notes.Count == 0 ? "" : "Official visits:\n" + string.Join("\n", notes.Select(n => $"• {n}"));
+    }
     /// <summary>K15a (run 146): what your calls and visits sell him (null: no pitch).</summary>
     public string PitchProspect(Player p, RecruitPriority? pitch) => Trail(p, (c, r) => c.SetPitch(HumanTeam, p, r, pitch, Today));
 
@@ -101,6 +118,22 @@ public sealed partial class GameSession
         PostCoachNews();
     }
 
+    /// <summary>K75 B (run 439, the news budget): National Signing Day carries the waiting recruiting losses and the world's
+    /// headlines, as a results message would, so the day's story replaces the digest that would follow it.</summary>
+    private string SigningDayWithDigest(string body)
+    {
+        // The next class's road calendar, which used to be a message of its own the next morning.
+        if (TrailOpen) body += $"\n\nNext: the Class of {TrailWorld!.RecruitingClass(Today.AddDays(1))}.\n" + RoadCalendarText(TrailWorld!.RecruitingClass(Today.AddDays(1)));
+        if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
+        if (WorldDigest.Count > 0)
+            body += $"\n\nAround the world ({WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}):\n"
+                + string.Join("\n", DigestInOrder().Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : "")));
+        WeekRecruiting.Clear();
+        WorldDigest.Clear();
+        LastDigest = Today;
+        return body;
+    }
+
     /// <summary>Commitments the coached program cares about become messages (to you, or a target going elsewhere).</summary>
     private void PostCoachNews()
     {
@@ -113,6 +146,7 @@ public sealed partial class GameSession
             if (title.StartsWith("Selection Sunday")) { if (Employed && InCollege) Post(title, body, "League"); }
             else if (!TrailOpen) { }
             else if (title.Contains(" picks ")) WeekRecruiting.Add(body);
+            else if (title.StartsWith("National Signing Day")) Post(title, SigningDayWithDigest(body), "Roster");
             else Post(title, body, "Roster");
         c.CoachNews.Clear();
     }

@@ -179,6 +179,7 @@ public sealed partial class GameSession
         // K74 (run 437): your conference's honours and your players' milestones ride the results message (no new messages).
         if (ConferenceHonoursSection() is { Length: > 0 } honours) body += "\n\n" + honours;
         if (MilestoneSection() is { Length: > 0 } milestones) body += "\n\n" + milestones;
+        if (VisitSection() is { Length: > 0 } visits) body += "\n\n" + visits; // K75 B (run 439)
         if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
         // H579 (review): the results message doesn't carry an "Around the world" of only high-school recruiting either.
         if (OnlyRecruitingForAPro()) { WorldDigest.Clear(); LastDigest = Today; }

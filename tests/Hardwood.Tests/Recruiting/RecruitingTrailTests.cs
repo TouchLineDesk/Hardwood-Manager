@@ -68,7 +68,9 @@ public class RecruitingTrailTests
         // early period; seed 9 did once H123 changed the world's ratings (and so the session's stream). The test tries
         // another seed rather than pin one season's draw; the rules above are checked on every seed it tries.
         if (r.CommittedTo != me.Id) return false;
-        Assert.Contains(s.Inbox, m => m.Title == $"{p.Name} commits to you");
+        // K75 B (run 439): a signature on signing day itself is in the National Signing Day story.
+        Assert.Contains(s.Inbox, m => m.Title == $"{p.Name} commits to you"
+            || (m.Title.StartsWith("National Signing Day") && m.Body.Contains("Signed with us today:") && m.Body.Contains(p.Name)));
         return true;
     }
 

@@ -296,7 +296,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 commits.Count == 0 ? "Nobody yet" : string.Join(", ", commits.Take(2).Select(p => $"{p.Name} ({p.PrimaryPosition}, {c.Recruits[p.Id].Stars}★)")) + (commits.Count > 2 ? $" +{commits.Count - 2}" : ""),
                 commits.Count > 0 ? SquadHeaderModel.Green : SquadHeaderModel.Line, "Verbal commitments and signatures in the class you're recruiting."),
             new("CLASS RANK", our >= 0 ? $"No. {our + 1}" : "–", our is >= 0 and < 25 ? SquadHeaderModel.SoftGreen : our >= 0 ? SquadHeaderModel.SoftAmber : Grey,
-                our >= 0 ? $"{ranking[our].Points} pts · of {ranking.Count}" : "No commitments yet", our is >= 0 and < 25 ? SquadHeaderModel.Green : SquadHeaderModel.Amber,
+                our >= 0 ? $"{ranking[our].Points} pts · of {ranking.Count}" + (c.RaceMove(me.Id, Year, our + 1, today) is { Length: > 0 } mv ? $" · {mv}" : "") : "No commitments yet", our is >= 0 and < 25 ? SquadHeaderModel.Green : SquadHeaderModel.Amber,
                 "The class rankings: points for each commitment by stars."),
             new("NEXT ON THE TRAIL", next.Name ?? "Next class", days <= 14 && next.Name != null ? SquadHeaderModel.SoftAmber : Grey,
                 next.Name == null ? $"The Class of {Year + 1} opens after signing day" : $"{next.Sub} · {(days == 0 ? "today" : days == 1 ? "1 day" : $"{days} days")}",
@@ -466,10 +466,24 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 ours && r.CalledWeek == CollegeWorld.MondayOf(today) ? "Once a week" : closed, hours, () => Session.CallProspect(p), "Call"),
             Act("Home visit", "Home visit done ✓", ours && r.HomeVisit, CollegeWorld.HomeVisitHours, Gain(Capped(12 * scale * pitch)), " · once",
                 ours && r.HomeVisit ? "Done this season" : closed, hours, () => Session.HomeVisitProspect(p), "Home visit"),
-            Act("Official visit", "Official visit done ✓", ours && r.OfficialVisit, CollegeWorld.OfficialVisitHours, Gain(Capped(18 * scale * pitch)), " · once, from Sep 1",
+            Act("Official visit", ours && r.VisitGame is { } vg ? $"Visit booked: {vg:MMM d} ✓" : "Official visit done ✓", ours && r.OfficialVisit, CollegeWorld.OfficialVisitHours,
+                ours && r.VisitGame is { } vg2 ? $"At your game on {vg2:ddd, MMM d}" : Gain(Capped(18 * scale * pitch)), " · a weekend on campus · once, from Sep 1",
                 ours && r.OfficialVisit ? "Done" : closed ?? (today < CollegeWorld.CommitmentsOpen(r.ClassOf) ? $"Opens {CollegeWorld.CommitmentsOpen(r.ClassOf):MMM d}" : null),
                 hours, () => Session.OfficialVisitProspect(p), "Official visit"),
         };
+        // K75 B (run 439): or host his official visit at one of your next home games: the result and the crowd count.
+        if (!(ours && r.OfficialVisit) && closed == null && today >= CollegeWorld.CommitmentsOpen(r.ClassOf))
+            foreach (var g in c.VisitGames(me, r, today).Take(CollegeWorld.VisitGamesShown))
+            {
+                var day = g.Date;
+                var (fill, count) = c.CrowdAt(g);
+                string opp = c.Program(g.AwayId)?.City ?? "?";
+                string lo = Gain(Capped(18 * scale * pitch * CollegeWorld.VisitResultLift(-6) * CollegeWorld.VisitCrowdLift(fill))),
+                       hi = Gain(Capped(18 * scale * pitch * CollegeWorld.VisitResultLift(10) * CollegeWorld.VisitCrowdLift(fill)));
+                acts.Add(Act($"Visit at {day:MMM d} v {opp}", "Booked ✓", false, CollegeWorld.OfficialVisitHours,
+                    $"{lo.Replace(" interest", "")} to {hi} · {CollegeWorld.CrowdWord(fill)} (~{count:N0})", " · the result and crowd count",
+                    null, hours, () => Session.BookVisitProspect(p, day), "Visit booked"));
+            }
         Actions = acts;
         Log = _logs.TryGetValue(p.Id, out var lg) ? lg.ToList() : Array.Empty<string>();
     }
@@ -505,7 +519,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         double after = CollegeWorld.InterestIn(r, Session.HumanTeam);
         Reply = reply;
         if (!_logs.TryGetValue(p.Id, out var lg)) _logs[p.Id] = lg = new List<string>();
-        lg.Insert(0, Math.Abs(after - before) >= 0.5 || verb != "Scout" ? $"{Session.Today:MMM d} · {verb}: interest {before:0} → {after:0}" : $"{Session.Today:MMM d} · {verb}: {reply}");
+        lg.Insert(0, Math.Abs(after - before) >= 0.5 || verb is not ("Scout" or "Visit booked") ? $"{Session.Today:MMM d} · {verb}: interest {before:0} → {after:0}" : $"{Session.Today:MMM d} · {verb}: {reply}");
         if (lg.Count > 5) lg.RemoveAt(lg.Count - 1);
         Session.SaveNow();
         Fill();

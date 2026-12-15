@@ -60,7 +60,7 @@ public class RecruitingPageTests
             Assert.True(rp.Board.First(r => r.Player == row.Player).Selected);
             Assert.NotEmpty(rp.Schools);
             Assert.Contains(rp.Schools, x => x.Team == s.HumanTeam);
-            Assert.Equal(new[] { "Offer a scholarship", "Call him", "Home visit", "Official visit" }.Length, rp.Actions.Count);
+            Assert.Equal(new[] { "Offer a scholarship", "Call him", "Home visit", "Official visit" }.Length, rp.Actions.Count(a => !a.Label.StartsWith("Visit at")));
             Assert.False(string.IsNullOrEmpty(rp.When));
             Assert.InRange(rp.LineToday, 0, 1);
             _out.WriteLine($"{row.Name}: {rp.CurPlace} | {rp.CurChance} | {rp.When} | " + string.Join(", ", rp.Weighs.Select(w => $"{w.Factor} {w.Tag}")));
@@ -94,6 +94,28 @@ public class RecruitingPageTests
             // My board: he's on it now (a call puts him on your board).
             rp.Filters.First(f => f.Label == "My board").Go.Execute(null); Settle(window);
             Assert.Contains(rp.Board, r => r.Player == row.Player);
+
+            // K75 B (run 439): an official visit hosted at one of the next home games (the result and the crowd count).
+            rp.Filters.First(f => f.Label == "Best fits").Go.Execute(null); Settle(window);
+            RecruitActionButton? visit = null;
+            foreach (var b in rp.Board.Where(r => c.RecruitOf(r.Player)!.CommittedTo == null).ToList())
+            {
+                b.Pick.Execute(null); Settle(window);
+                if ((visit = rp.Actions.FirstOrDefault(a => a.Label.StartsWith("Visit at") && a.Enabled)) != null) break;
+            }
+            Assert.NotNull(visit);
+            Assert.InRange(rp.Actions.Count(a => a.Label.StartsWith("Visit at")), 1, CollegeWorld.VisitGamesShown);
+            _out.WriteLine(string.Join(" | ", rp.Actions.Select(a => $"{a.Label}: {a.Effect} ({a.Cost})")));
+            window.FindControl<Border>("RecruitActions")?.BringIntoView(); Settle(window);
+            Shots(window, "college-recruiting-visit-games");
+            var vrec = c.RecruitOf(rp.Picked!)!;
+            visit!.Go.Execute(null); Settle(window);
+            Assert.NotNull(vrec.VisitGame);
+            Assert.Contains("will take his official visit", rp.Reply);
+            Assert.Contains(rp.Actions, a => a.Label.StartsWith("Visit booked"));
+            Assert.DoesNotContain(rp.Actions, a => a.Label.StartsWith("Visit at"));
+            _out.WriteLine(rp.Reply);
+            Shots(window, "college-recruiting-visit-booked");
         });
     }
 

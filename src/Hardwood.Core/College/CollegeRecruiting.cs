@@ -55,6 +55,11 @@ public sealed class Recruit
     /// no new lift (no farming interest by pulling and re-offering), and the assistant leaves him alone unless he's back on the
     /// board. Saved (older saves: false); reset with the courting.</summary>
     public bool OfferPulled { get; set; }
+    /// <summary>K75 B (run 439): the home game he comes to for his official visit (booked, not yet played; null: none). Saved
+    /// (older saves: none); reset with the courting.</summary>
+    public DateOnly? VisitGame { get; set; }
+    /// <summary>K75 B (run 439): how his visit went, waiting for the next results message (null once told). Saved.</summary>
+    public string? VisitNote { get; set; }
 }
 
 /// <summary>
@@ -523,6 +528,7 @@ public sealed partial class CollegeWorld
                 if (!rng.Chance(chance)) continue;
                 if (Choose(p, r, board, rng, ranks, spring ? 2 : 1) is { } pick) Commit(p, r, pick, day, board);
             }
+            MarkClassRace(cls, day); // K75 B (run 439): the class-rank race, one mark a Monday
         }
         if (RecruitingDay == null || date > RecruitingDay) RecruitingDay = date;
     }
@@ -532,6 +538,9 @@ public sealed partial class CollegeWorld
     {
         var board = BoardFor(cls);
         var managed = ManagedProgramId is int id ? Program(id) : null;
+        // K75 B (run 439): National Signing Day is one message for the coached program (the reveal and the race), not one per signature.
+        var morning = ClassRanking(cls);
+        _signingDay = managed == null ? null : new();
         foreach (var p in ClassOf(cls).OrderBy(p => Recruits[p.Id].Rank).ToList())
         {
             var r = Recruits[p.Id];
@@ -563,6 +572,8 @@ public sealed partial class CollegeWorld
                 board.Seat(me.Id, p.PrimaryPosition, IsElite(p), 1);
                 TellCoach(p, r, me, signingDay: true);
             }
+        if (managed != null) CoachNews.Add(SigningDayStory(managed, cls, day, morning, _signingDay!));
+        _signingDay = null;
         var top = ClassRanking(cls).Take(5).ToList();
         if (top.Count > 0)
             News.Add(($"Signing day: the top recruiting classes of {cls}",
