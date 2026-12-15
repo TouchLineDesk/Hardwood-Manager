@@ -37,7 +37,7 @@ public class Run173PrestigeMemoryTests
         Assert.Equal((30 / 35.0 - 0.5) * 10 + 6, mark, 9);
         var cw = new CollegeWorld();
         cw.Form[1] = new List<double> { mark };
-        Assert.Equal(mark * CollegeWorld.FormWeights[0], cw.FormOf(1), 9); // K27 (run 180): the newest season counts 40%
+        Assert.Equal(mark * CollegeWorld.FormWeights[0], cw.FormOf(1), 9); // K27 A (run 441): the newest season moves it 1.3 times its mark
         // Steady seasons move it by the mark times the weights' sum (K27 A, run 441: 1.5; it was 1).
         cw.Form[2] = Enumerable.Repeat(2.0, CollegeWorld.PrestigeMemory).ToList();
         Assert.Equal(2.0 * CollegeWorld.FormWeights.Sum(), cw.FormOf(2), 9);

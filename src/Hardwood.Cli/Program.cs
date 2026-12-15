@@ -698,15 +698,17 @@ public static class Program
         if (cmd == "madness")
         {
             int n = int.Parse(ArgValue(args, "--tournaments") ?? "100");
-            // K27 A (run 441): `--weights a,b,c,d,e` tries other prestige form weights (newest season first) for this process.
+            // K27 A (run 441): `--weights a,b,c` tries other prestige form weights (newest season first; one per remembered season, extras refused) for this process.
             if (ArgValue(args, "--weights") is { } wts)
             {
                 var w = wts.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                if (w.Length > Hardwood.Core.College.CollegeWorld.FormWeights.Length) { Console.Error.WriteLine($"--weights takes at most {Hardwood.Core.College.CollegeWorld.FormWeights.Length} values"); return 2; }
                 for (int i = 0; i < Hardwood.Core.College.CollegeWorld.FormWeights.Length; i++) Hardwood.Core.College.CollegeWorld.FormWeights[i] = i < w.Length ? w[i] : 0;
             }
             if (ArgValue(args, "--drift") is { } dr) // `--drift below,above`: the summer's pull back to the baseline
             {
                 var d = dr.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                if (d.Length != 2) { Console.Error.WriteLine("--drift takes two values: below,above"); return 2; }
                 Hardwood.Core.College.CollegeWorld.DriftBelowBaseline = d[0]; Hardwood.Core.College.CollegeWorld.DriftAboveBaseline = d[1];
             }
             var (tally, elapsed) = Hardwood.Core.Audit.MadnessAudit.Run(seed, n, msg => Console.Error.WriteLine(msg));

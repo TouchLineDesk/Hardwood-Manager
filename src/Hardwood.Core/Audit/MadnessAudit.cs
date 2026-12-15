@@ -227,10 +227,10 @@ public sealed class MadnessTally
         }
         if (PrestigeMoveSize.Count > 0)
         {
-            // K27 A (run 441, Danny): prestige moves about ±3 a season; four bad years cost a letter, a Sweet 16 earns one.
+            // K27 A (run 441, Danny): prestige moves about ±3 a season; four bad years cost a letter; a Sweet 16 below 70 earns about 6 (gains shrink near the top).
             m.Add(new(g, "Prestige: mean move a summer (every program)", "0.00", PrestigeMoveSize, null, null, "run 440: about 0.5"));
             if (BadSeasonMove.Count > 0) m.Add(new(g, "Prestige: move after a bad season (mark -2 or worse, at its usual level)", "0.00", BadSeasonMove, -4.0, -2.0, "K27 A: about -3"));
-            if (SweetSixteenMove.Count > 0) m.Add(new(g, "Prestige: move after a Sweet 16 or better (prestige below 70)", "0.00", SweetSixteenMove, null, null, "K27 A: about +3"));
+            if (SweetSixteenMove.Count > 0) m.Add(new(g, "Prestige: move after a Sweet 16 or better (prestige below 70)", "0.00", SweetSixteenMove, null, null, "K27 A: about +6 (a letter)"));
             if (FourBadYears.Count > 0) m.Add(new(g, "Prestige: four straight bad seasons (marks -1 or worse, from its usual level)", "0.0", FourBadYears, -14.0, -6.0, "K27 A: about a letter grade"));
         }
         m.Add(new(g, "Points per team per game (quick results)", "0.0", QuickPoints, 66, 78, "NCAA D-I ~70-74"));

@@ -191,8 +191,8 @@ public sealed partial class ProgramViewModel : PageViewModel
                 v >= 0 ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftRed, $"{yr}-{(yr + 1) % 100:00}: a mark of {CollegeWorld.Signed(v)}");
         }).ToList();
         // K27 A (run 441): prestige moves about ±3 a season, mostly by the season just played.
-        PrestigeLine = marks.Count == 0 ? $"Now {letter}. Each summer the season's mark (the record, the conference, March wins and titles) moves prestige, about ±3 for a clear season."
-            : $"Now {letter}. The season just played moves prestige most (about ±3 for a clear one); the two before add a little. A deep March run counts most.";
+        PrestigeLine = marks.Count == 0 ? $"Now {letter}. Each summer the season's mark (the record, the conference, March wins and titles) moves prestige, about ±3 for a clear season, less near the top."
+            : $"Now {letter}. The season just played moves prestige most (about ±3 for a clear one, less near the top); the two before add a little. A deep March run counts most.";
 
         // Facilities.
         FundText = $"{ProgramBuilding.Money(books.Fund)} in the fund";

@@ -518,7 +518,7 @@ public sealed partial class BoardViewModel : PageViewModel
     [ObservableProperty] private bool _hasProgram;
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _programBuildChips = new();
     [ObservableProperty] private string _programAppeal = "";
-    /// <summary>CS7 part 2b (run 173): how prestige's five-season memory moves it.</summary>
+    /// <summary>CS7 part 2b (run 173): how prestige's memory moves it (three seasons since K27 A, run 441).</summary>
     [ObservableProperty] private string _programPrestige = "";
     [ObservableProperty] private string _programStatus = "";
     [ObservableProperty] private string _programLastSummer = "";

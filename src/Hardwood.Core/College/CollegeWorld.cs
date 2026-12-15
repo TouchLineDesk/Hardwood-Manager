@@ -143,8 +143,8 @@ public sealed partial class CollegeWorld
     /// <summary>
     /// CS7 part 2b (run 173, #166 "prestige with a long memory"): each program's last <see cref="PrestigeMemory"/> season marks,
     /// oldest first. K27 (run 180): prestige moves each summer by their weighted sum (<see cref="FormWeights"/>, newest first; a
-    /// missing season counts as 0). The weights add to 1, so each season still moves prestige by its whole mark over five
-    /// summers and a program has to keep winning to climb, but the newest season counts most, so a coach's first seasons show.
+    /// missing season counts as 0). The newest season counts most, so a coach's first seasons show; K27 A (run 441): three
+    /// seasons, the newest moving prestige 1.3 times its mark.
     /// Empty in a fresh world and in saves before v0.161.0.
     /// </summary>
     public Dictionary<int, List<double>> Form { get; } = new();
@@ -157,11 +157,11 @@ public sealed partial class CollegeWorld
     /// 1.5 times run 418's, as the form is (<see cref="FormWeights"/>), so prestige moves faster but spreads no wider over a
     /// century: at 0.08/0.15 the 1.5× form took the programs at 85+ from 17-19 to 22-27 after 100 seasons; at 0.12/0.22 to 15-20.
     /// Not readonly only so `hardwood madness --drift` can try others in its own process.</summary>
-    public static double DriftBelowBaseline = 0.12;
+    public static double DriftBelowBaseline = 0.12; // never set in tests: shared by every test class
     /// <summary>K64/H417 (run 418): was 0.08 like the drift below. With it, and gains that shrink as the square of the room
     /// to 100 (<see cref="TopDamping"/>), the programs at prestige 85+ went 6 at the start → 29 after 25 seasons (seed 31) and the
     /// tenth-best program sat at 95.7; now 6 → 17 and 88. K27 A (run 441): 0.22 (with the faster form).</summary>
-    public static double DriftAboveBaseline = 0.22;
+    public static double DriftAboveBaseline = 0.22; // never set in tests
     /// <summary>C4 step 0 (#186): above 70, a gain is multiplied by ((100 − prestige) / 30) to this power (K64/H417, run 418:
     /// 1 → 2), so the very top is a run of titles, not a run of good seasons.</summary>
     public const double TopDamping = 2;
@@ -176,7 +176,7 @@ public sealed partial class CollegeWorld
     /// from a program's usual level costs about 3 and four bad years about 7 (a letter grade); a Sweet 16 below prestige 70
     /// earns about 6 (`hardwood madness`, 100 seasons, seeds 31/2026/77). Not readonly only for `hardwood madness --weights`.
     /// </summary>
-    public static readonly double[] FormWeights = { 1.30, 0.15, 0.05 };
+    public static readonly double[] FormWeights = { 1.30, 0.15, 0.05 }; // never changed in tests
     /// <summary>
     /// A season's mark: the record against .500 (±5), +1.5 a March Madness win and +4 for the title (K64/H417, run 418: a
     /// program in the field is marked by the overload with its seed instead). K27 (run 180): with a
@@ -676,8 +676,8 @@ public sealed partial class CollegeWorld
             }
         }
         // Prestige: winning and tournament runs raise it; it drifts back toward the conference's level.
-        // CS7 part 2b (run 173): with a long memory. This season's mark joins the last four, and prestige moves by their
-        // five-season average (it moved by this season's mark alone, so one Final Four run lifted a program 12+ points at once).
+        // CS7 part 2b (run 173): with a memory. This season's mark joins the last ones, and prestige moves by their weighted
+        // sum (K27 A, run 441: the last three, newest 1.3; marks are seed-relative since run 418, so a 1-seed's run is expected).
         // K27 (run 180): weighted toward the newest season, with the conference record in the mark (PrestigeMove).
         foreach (var t in Programs)
         {
