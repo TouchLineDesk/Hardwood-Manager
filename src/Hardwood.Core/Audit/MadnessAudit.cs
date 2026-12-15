@@ -141,6 +141,55 @@ public sealed class MadnessTally
         if (engine.Count > 0) EnginePoints.Add(engine.Average(g => (g.HomePts!.Value + g.AwayPts!.Value) / 2.0));
     }
 
+    /// <summary>K27 A (run 441): how far prestige moves in a summer. <see cref="BeforeSummer"/> reads each program's
+    /// prestige, this season's mark and its March wins; <see cref="AfterSummer"/> reads where the summer left it.</summary>
+    public List<double> PrestigeMoveSize { get; } = new();
+    /// <summary>The summer's move after a clearly bad season (mark −2 or worse) by a program within 5 of its baseline, and
+    /// after a Sweet 16 or better by a program
+    /// below prestige 70 (above it gains shrink toward 100 by design).</summary>
+    public List<double> BadSeasonMove { get; } = new();
+    public List<double> SweetSixteenMove { get; } = new();
+    /// <summary>Prestige change across four straight seasons each marked −1 or worse, starting within 5 of the baseline
+    /// (from before the first summer to after the fourth; a program counts again only after a fresh run of four).</summary>
+    public List<double> FourBadYears { get; } = new();
+    /// <summary>The largest single-summer rise and fall in the run.</summary>
+    public double BiggestRise { get; private set; }
+    public double BiggestFall { get; private set; }
+    private Dictionary<int, (double Before, double Mark, int MarchWins)>? _summer;
+    private HashSet<int> _near = new();
+    private readonly Dictionary<int, List<(double Before, double Mark, double After)>> _runs = new();
+
+    public void BeforeSummer(CollegeWorld cw)
+    {
+        _summer = cw.Programs.ToDictionary(t => t.Id, t => (cw.Prestige[t.Id], cw.SeasonMarkOf(t.Id),
+            cw.Season.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.Played && g.WinnerId == t.Id)));
+        _near = cw.Programs.Where(t => Math.Abs(cw.Prestige[t.Id] - cw.Baseline(t, CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[t.Id]))) <= 5)
+            .Select(t => t.Id).ToHashSet();
+    }
+
+    public void AfterSummer(CollegeWorld cw)
+    {
+        if (_summer == null) return;
+        var moves = new List<double>();
+        foreach (var (id, (before, mark, march)) in _summer)
+        {
+            if (!cw.Prestige.TryGetValue(id, out var after)) continue;
+            double d = after - before;
+            moves.Add(Math.Abs(d));
+            BiggestRise = Math.Max(BiggestRise, d); BiggestFall = Math.Min(BiggestFall, d);
+            // The pace is judged on programs at their usual level (within 5 of where prestige drifts back to): a perennial
+            // loser already far below it sits where the drift holds it, as a real doormat does.
+            bool near = _near.Contains(id);
+            if (mark <= -2 && near) BadSeasonMove.Add(d);
+            if (march >= 2 && before < 70) SweetSixteenMove.Add(d);
+            if (!_runs.TryGetValue(id, out var run)) _runs[id] = run = new();
+            if (mark <= -1 && (run.Count > 0 || near)) run.Add((before, mark, after)); else run.Clear();
+            if (run.Count == 4) { FourBadYears.Add(run[3].After - run[0].Before); run.Clear(); }
+        }
+        if (moves.Count > 0) PrestigeMoveSize.Add(moves.Average());
+        _summer = null;
+    }
+
     /// <summary>The college rows of an audit report. Seed rates are gated more loosely on short runs (four games a season).</summary>
     public void AddMetrics(List<AuditMetric> m, int seasons)
     {
@@ -176,6 +225,14 @@ public sealed class MadnessTally
             m.Add(new(g, "First season's top-10 prestige programs still top 10", "0.0", FirstTopTenKept, null, null, "blue bloods stay blue bloods"));
             m.Add(new(g, "Programs that began below 75 now in the top 20", "0.0", TopTwentyFromBelow75, null, null, "a program that builds well can climb"));
         }
+        if (PrestigeMoveSize.Count > 0)
+        {
+            // K27 A (run 441, Danny): prestige moves about ±3 a season; four bad years cost a letter; a Sweet 16 below 70 earns about 6 (gains shrink near the top).
+            m.Add(new(g, "Prestige: mean move a summer (every program)", "0.00", PrestigeMoveSize, null, null, "run 440: about 0.5"));
+            if (BadSeasonMove.Count > 0) m.Add(new(g, "Prestige: move after a bad season (mark -2 or worse, at its usual level)", "0.00", BadSeasonMove, -4.0, -2.0, "K27 A: about -3"));
+            if (SweetSixteenMove.Count > 0) m.Add(new(g, "Prestige: move after a Sweet 16 or better (prestige below 70)", "0.00", SweetSixteenMove, null, null, "K27 A: about +6 (a letter)"));
+            if (FourBadYears.Count > 0) m.Add(new(g, "Prestige: four straight bad seasons (marks -1 or worse, from its usual level)", "0.0", FourBadYears, -14.0, -6.0, "K27 A: about a letter grade"));
+        }
         m.Add(new(g, "Points per team per game (quick results)", "0.0", QuickPoints, 66, 78, "NCAA D-I ~70-74"));
         m.Add(new(g, "Points per team per game (full engine, March Madness)", "0.0", EnginePoints, 66, 78, "NCAA tournament ~68-74"));
     }
@@ -206,11 +263,13 @@ public static class MadnessAudit
         {
             cw.PlayThrough(new DateOnly(year + 1, 4, 30), sim, rng);
             tally.Add(cw);
+            tally.BeforeSummer(cw);
             if ((t + 1) % 10 == 0) progress?.Invoke($"{t + 1} tournaments: 1v16 {tally.Rate(1, 16):P0}, 1-seed titles {tally.TitlesBySeed[1]}/{tally.Tournaments}");
             cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
             var pool = new List<Player>();
             gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);
             cw.Summer(new DateOnly(year + 1, 7, 1), pool, gen, new DevelopmentEngine(rng), rng);
+            tally.AfterSummer(cw);
             cw.News.Clear();
             cw.StartSeason(year + 1, rng);
         }
@@ -243,6 +302,8 @@ public static class MadnessAudit
             sb.AppendLine();
             sb.AppendLine("Elite tier by season (85+ / first top 10 kept / top 20 that began below 75): " + string.Join(", ",
                 at.Select(i => $"{i}: {t.ProgramsAt85[i - 1]:0}/{t.FirstTopTenKept[i - 1]:0}/{t.TopTwentyFromBelow75[i - 1]:0}")));
+            if (t.PrestigeMoveSize.Count > 0)
+                sb.AppendLine($"Prestige moves: biggest one-summer rise {CollegeWorld.Signed(t.BiggestRise)}, biggest fall {CollegeWorld.Signed(t.BiggestFall)}; four-bad-year runs counted {t.FourBadYears.Count}");
             sb.AppendLine("Prestige of the 1st/5th/10th/20th/30th/40th program in the last season: " + string.Join(" / ", t.LastLadder.Select(x => x.ToString("0.0"))));
             for (int w = 0; w + 25 <= t.Champions.Count; w += 25)
                 sb.AppendLine($"Different champions in seasons {w + 1}-{w + 25}: {t.Champions.Skip(w).Take(25).Distinct().Count()}");

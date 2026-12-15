@@ -20,7 +20,7 @@ public class Run180PrestigeArcTests
     [Fact]
     public void The_mark_reads_the_conference_record_and_the_newest_season_counts_most()
     {
-        Assert.Equal(1.0, CollegeWorld.FormWeights.Sum(), 9);
+        Assert.Equal(1.5, CollegeWorld.FormWeights.Sum(), 9); // K27 A (run 441): it was 1
         Assert.Equal(CollegeWorld.PrestigeMemory, CollegeWorld.FormWeights.Length);
         // Virginia Tech's first season on hunt 24: 16-14 overall, 6-13 in the ACC.
         double vt = CollegeWorld.SeasonMark(16, 14, 6, 13, 0, champion: false);
@@ -30,12 +30,12 @@ public class Run180PrestigeArcTests
         // Fewer than 8 conference games (an independent): the overall record only, run 173's formula.
         Assert.Equal(CollegeWorld.SeasonMark(20, 10, 0, false), CollegeWorld.SeasonMark(20, 10, 3, 2, 0, false), 9);
         Assert.Equal((20 / 30.0 - 0.5) * 10, CollegeWorld.SeasonMark(20, 10, 0, false), 9);
-        // The weights, newest first: one season moves prestige 40% of its mark the first summer, and its whole mark over five.
-        Assert.Equal(-2.0 * 0.40, CollegeWorld.FormOfMarks(new[] { -2.0 }), 9);
-        Assert.Equal(1.0 * 0.40 + 3.0 * 0.25, CollegeWorld.FormOfMarks(new[] { 3.0, 1.0 }), 9);
-        Assert.Equal(2.0, CollegeWorld.FormOfMarks(Enumerable.Repeat(2.0, CollegeWorld.PrestigeMemory).ToList()), 9);
-        // An over-long list (never stored) reads only the newest five.
-        Assert.Equal(2.0, CollegeWorld.FormOfMarks(new[] { 99.0, 2, 2, 2, 2, 2 }), 9);
+        // The weights, newest first (K27 A, run 441): one season moves prestige 1.3 times its mark the first summer.
+        Assert.Equal(-2.0 * 1.3, CollegeWorld.FormOfMarks(new[] { -2.0 }), 9);
+        Assert.Equal(1.0 * 1.3 + 3.0 * 0.15, CollegeWorld.FormOfMarks(new[] { 3.0, 1.0 }), 9);
+        Assert.Equal(3.0, CollegeWorld.FormOfMarks(Enumerable.Repeat(2.0, CollegeWorld.PrestigeMemory).ToList()), 9);
+        // An over-long list (an older save's five marks) reads only the newest three.
+        Assert.Equal(3.0, CollegeWorld.FormOfMarks(new[] { 99.0, 99, 2, 2, 2 }), 9);
         Assert.Equal("−1.4", CollegeWorld.Signed(-1.44));
         Assert.Equal("+0.6", CollegeWorld.Signed(0.55));
         Assert.Equal("0.0", CollegeWorld.Signed(0.04));
@@ -71,7 +71,7 @@ public class Run180PrestigeArcTests
         {
             var line = Assert.Single(review.Body.Split('\n'), l => l.StartsWith("Program prestige: "));
             Assert.Contains($"{me.Before:0.0} → {me.After:0.0}", line);
-            Assert.Contains($"Five-season form {CollegeWorld.Signed(me.Form)}", line);
+            Assert.Contains($"Form {CollegeWorld.Signed(me.Form)}:", line);
             Assert.Contains("in the Atlantic Coast Conference", line);
         }
 
