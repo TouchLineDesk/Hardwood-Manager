@@ -25,7 +25,7 @@ public class NationalJobN6bTests
         Assert.Equal(a.Select(v => v.Code), b.Select(v => v.Code));
         Assert.Equal(a.Count, a.Select(v => v.Code).Distinct().Count());
         Assert.True(a.Count(v => v.Rank <= 24) >= 1, "a top nation's job opens too");
-        Assert.All(a, v => Assert.True(v.CanApply));
+        Assert.All(a, v => Assert.Equal(v.Chance != "No chance", v.CanApply));   // H589 (run 444): out of reach is greyed
         // Another national year opens other jobs (most of them).
         var next = NationalJob.Vacancies(ranked, s.Seed, GameSession.NationalYearOf(s.Today) + 1);
         Assert.True(next.Select(t => t.Nation.Code).Except(a.Select(v => v.Code)).Count() >= 3);
@@ -39,6 +39,8 @@ public class NationalJobN6bTests
         var s = FederationTests.NewCareer();
         while (s.Today < new DateOnly(2026, 10, 16)) s.AdvanceDay(); // into the national year (October's calls are in)
         var open = s.NationalVacancies();
+        // H589 (run 444): a job out of reach is greyed with the reason.
+        Assert.All(open.Where(v => v.Chance == "No chance"), v => { Assert.False(v.CanApply); Assert.StartsWith("Out of reach: ", v.Status); });
         Assert.All(open.Where(v => s.NationalJobState.Offers.Any(o => o.Code == v.Code)), v => Assert.False(v.CanApply));
         open = open.Where(v => v.CanApply).ToList();
         var good = open.FirstOrDefault(v => v.Chance == "Good") ?? open[^1];
@@ -84,7 +86,7 @@ public class NationalJobN6bTests
         Assert.Null(s.NationalJobState.Applications);
         var json = Hardwood.Core.Persistence.SaveFile.ToJson(s.NationalJobState);
         Assert.DoesNotContain("Applications", json); // nothing new written until you apply
-        Assert.True(s.ApplyForNationalJob(s.NationalVacancies()[0].Code));
+        Assert.True(s.ApplyForNationalJob(s.NationalVacancies().First(v => v.CanApply).Code));
         json = Hardwood.Core.Persistence.SaveFile.ToJson(s.NationalJobState);
         var back = System.Text.Json.JsonSerializer.Deserialize<NationalCoaching>(json)!;
         Assert.Single(back.Applications!);

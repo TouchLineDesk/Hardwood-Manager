@@ -485,8 +485,9 @@ public sealed partial class GameSession
             + (cw.SeriesLine(us, them) is { } line ? line + "." : "");
         // Slice 9 (run 200): the rival's head coach has his say, in his own voice.
         if (cw.BenchOf(them) is { } coach)
-            body += $"\n\n{coach.Name}, {opp.FullName}'s head coach {coach.SeasonText}: "
-                + College.RivalCoaches.RivalryQuote(coach, !won, HumanTeam.City, rv.Label);
+            // H610 (run 444): "the Bradley Braves' head coach", not "Bradley Braves's"; the quote varies by the game's date.
+            body += $"\n\n{coach.Name}, the {Possessive(opp.FullName)} head coach {coach.SeasonText}: "
+                + College.RivalCoaches.RivalryQuote(coach, !won, HumanTeam.City, rv.Label, g.Date.DayNumber);
         Post(title, body, "League");
     }
 

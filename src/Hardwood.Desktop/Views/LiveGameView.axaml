@@ -282,7 +282,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
-            <TextBlock x:Name="RunTextBlock" Grid.Column="1" Text="{Binding RunText}" Foreground="{Binding RunFg}" FontSize="12" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip.Tip="The run still going, or the last four minutes' swing"/>
+            <TextBlock x:Name="RunTextBlock" Grid.Column="1" Text="{Binding RunText}" Foreground="{Binding RunFg}" FontSize="12" FontWeight="ExtraBold" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip.Tip="The run still going, or the points each side scored over the last four minutes (not the score)"/>
             <TextBlock x:Name="CommentaryText" Grid.Column="3" Text="{Binding Commentary}" FontSize="15" FontWeight="{Binding CommentaryWeight}" Foreground="#E8EBF0"
                        TextAlignment="Right" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </Grid>

@@ -109,7 +109,10 @@ public sealed partial class GameSession
             else lines.Add($"Up: each division winner goes up to {NameAt(MyLevel - 1)}.");
             lines.Add(MyLevel < 5 ? $"Down: the last club in each division drops to {NameAt(MyLevel + 1)}." : "Down: nobody; this is the bottom tier.");
         }
-        lines.Add(Hardwood.Core.RealWorld.RealWorldData.IsReal(League)
+        // H593 (run 444): the real-world G League's clubs are the real G League's (run 376, #1670); only the players are made up.
+        bool realTier2 = Hardwood.Core.RealWorld.RealWorldData.IsReal(League) && HumanLeague?.Key == UsaPyramid.Tier2;
+        lines.Add(realTier2 ? $"Its clubs are the real {HumanLeague!.Profile.Name}'s; the players are made up, and the {top} above it is the real one."
+            : Hardwood.Core.RealWorld.RealWorldData.IsReal(League)
             ? $"Its clubs and players are made up; the {top} above it is the real one."
             : "Its clubs and players are made up.");
         return lines;
