@@ -180,7 +180,7 @@ public sealed partial class HomeViewModel
 
         // BOARD APPROVAL RATING (Danny's name for the board's confidence).
         double conf = s.Job.Confidence;
-        var (mood, colour) = Hardwood.Core.Jobs.Board.Mood(conf, rec.Games > 0 ? rec.Wins >= rec.Losses : true);
+        var (mood, colour) = Hardwood.Core.Jobs.Board.Mood(conf, BoardViewModel.WinningForMood(s));   // H608 (run 444): the top bar's rule, one word
         var e = s.Job.Current;
         // H446 (run 371): a finished season has no pace.
         string pace = e != null && rec.Games > 0 && !s.InCollege && rec.Games >= s.ContextOf(team).SeasonGames ? $" · {rec.Wins} wins (target {e.TargetWins})"

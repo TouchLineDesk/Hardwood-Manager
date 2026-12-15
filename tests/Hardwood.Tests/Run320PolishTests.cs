@@ -42,7 +42,9 @@ public class Run320PolishTests
         Assert.DoesNotContain("The rosters, contracts and history are real", welcome);
         Assert.DoesNotContain("the league isn't quite", welcome);
         Assert.Contains($"The {s.HumanLeagueName} is tier {level} of 5", welcome);
-        Assert.Contains("Its clubs and players are made up; the NBA above it is the real one.", welcome);
+        Assert.Contains(tier == UsaPyramid.Tier2   // H593 (run 444): the G League's clubs are the real ones
+            ? $"Its clubs are the real {s.HumanLeagueName}'s; the players are made up, and the NBA above it is the real one."
+            : "Its clubs and players are made up; the NBA above it is the real one.", welcome);
         Assert.True(Words(welcome) < 120, $"{Words(welcome)} words");   // K45's limit
 
         Assert.StartsWith($"How the {s.HumanLeagueName} works:", about);

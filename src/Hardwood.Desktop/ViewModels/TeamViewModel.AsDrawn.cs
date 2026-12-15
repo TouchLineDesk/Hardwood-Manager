@@ -378,7 +378,7 @@ public sealed partial class TeamViewModel
         if (IsYours && s.Employed)
         {
             var job = s.Job;
-            var (mood, _) = Board.Mood(job.Confidence, s.MyBoardRecord.Wins * 2 >= s.MyBoardRecord.Games && s.MyBoardRecord.Games > 0);
+            var (mood, _) = Board.Mood(job.Confidence, BoardViewModel.WinningForMood(s));   // H608 (run 444)
             tiles.Add(new(o.College ? "AD APPROVAL" : "BOARD APPROVAL", $"{job.Confidence:0}", $"{o.BossTitle}: {mood.ToLowerInvariant()}",
                 job.Confidence >= 50 ? Drawn.Green : job.Confidence >= 35 ? Drawn.Amber : Drawn.Red, "Your board's confidence, as the Board page draws it"));
         }

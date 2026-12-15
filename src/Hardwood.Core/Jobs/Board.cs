@@ -1084,6 +1084,9 @@ public static class Board
     /// </summary>
     public const int ProgressShortWins = 1;
 
+    /// <summary>H607 (run 444): real wins (not per 82) past the target that make a pro season whose goal was met "pleased", not "satisfied".</summary>
+    public const int PleasedPastTarget = 6;
+
     /// <summary>H549 (run 417): the fall in regular-season win share that counts as a worse record (a game in 30 is 0.033).</summary>
     public const double DeclineMargin = 0.01;
 
@@ -1099,6 +1102,9 @@ public static class Board
         if (wins / (double)(wins + losses) >= last - DeclineMargin) return false;
         // Review: a worse record AND a finish no better. With either place unknown (an older save's first spring) it isn't judged.
         if (conferencePlace <= 0 || job.LastConferencePlace is not { } lastPlace || conferencePlace < lastPlace) return false;
+        // H603 (run 444): first again isn't backwards. Duke went 40-0 then 30-1, 1st in the conference both years, and read
+        // "the program went backwards"; a title defence that ends early in March is judged by March, not called a decline.
+        if (conferencePlace == 1 && lastPlace == 1) return false;
         if (job.LastMadnessRound is { } lastMarch ? madnessRound > lastMarch : madnessRound >= 0) return false;
         return true;
     }
@@ -1511,6 +1517,9 @@ public static class Board
             : diff >= 0 && job.Confidence < ContentLine ? (winsVsTarget < 0
                 ? $"{owner} accepts that the goal was met, but the record fell short of the {e.TargetWins}-win target. Board confidence: {job.Confidence:0}/100."
                 : $"{owner} accepts the result, but there is ground to make up. Board confidence: {job.Confidence:0}/100.")
+            // H607 (run 444): past the goal but short of the win target is "pleased", not "delighted" (Phoenix 37-45 against 39).
+            : diff >= 1 && !relegated && !ctx.IsCollege && winsVsTarget < 0
+                ? $"{owner} is pleased the goal was beaten, though the record fell short of the {e.TargetWins}-win target. Board confidence: {job.Confidence:0}/100."
             : diff >= 1 && !relegated ? $"{owner} is delighted."
             // H188 (run 182): half a college step past the goal (the Elite Eight against a Sweet 16 goal) is a goal beaten,
             // not "about what the seed promised" (Florida, a 2-seed, read "hoped for more").
@@ -1527,6 +1536,9 @@ public static class Board
             // H70 (run 268): a pro "develop" season a win short is progress, and the verdict names the target it missed.
             : diff == 0 && !relegated && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && wins < e.TargetWins
                 ? $"{owner} sees progress{(lastPct is { } gp && wins - gp * (wins + losses) is var gainRaw && gainRaw >= ProgressGainWins && (int)Math.Floor(gainRaw) is var gain ? $" ({gain} more wins than last season)" : "")}, but wants more: {TargetPhrase(wins, losses, e.TargetWins)}."
+            // H607 (run 444): the goal met with the record well past the target is "pleased" (Phoenix 52-30 against 46 read "satisfied").
+            : diff == 0 && !relegated && !ctx.IsCollege && wins - e.TargetWins >= PleasedPastTarget   // review: real wins, not per 82
+                ? $"{owner} is pleased: the goal was met, and the record beat the {e.TargetWins}-win target by {wins - e.TargetWins}. Board confidence: {job.Confidence:0}/100."
             : diff == 0 && !relegated ? $"{owner} is satisfied."
             // H70: the verdict follows the whole season, so a record well past the target isn't met with "expected more".
             : relegated && wins > losses ? $"{owner} is disappointed: a winning record wasn't enough to stay up, last in the division. Board confidence: {job.Confidence:0}/100."
@@ -1545,7 +1557,7 @@ public static class Board
                 : $"{owner} is disappointed to fall short of the goal, though the record was on target. Board confidence: {job.Confidence:0}/100.")
             // H70 (run 123): a playoff team close to its target keeps the board's backing, and the verdict says so.
             : !relegated && madePost && winsVsTarget >= -CloseWins && job.Confidence >= 50
-                ? $"{owner} hoped for more, but the team {(ctx.IsCollege ? "made the tournament" : reachedPost ? "made the playoffs" : "finished in the top half")} close to the {e.TargetWins}-win target and still has the {(ctx.IsCollege ? "AD's" : "board's")} backing. Board confidence: {job.Confidence:0}/100."
+                ? $"{owner} hoped for more, but the team {(ctx.IsCollege ? "made the tournament" : reachedPost ? "made the playoffs" : "finished in the top half")} {(e.TargetWins - wins >= 1 ? $"{e.TargetWins - wins} {(e.TargetWins - wins == 1 ? "win" : "wins")} short of" : "close to")} the {e.TargetWins}-win target and still has the {(ctx.IsCollege ? "AD's" : "board's")} backing. Board confidence: {job.Confidence:0}/100."
             : $"{owner} expected more. Board confidence: {job.Confidence:0}/100.";
     }
 

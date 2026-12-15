@@ -50,7 +50,13 @@ public sealed partial class GameSession
                 : app.Answer == true ? (job.Offers.Any(o => o.Code == app.Code) ? "They want you: answer their offer" : "They wanted you")
                 : app.Withdrawn ? "Withdrawn: you took another job" : "Turned you down";
             bool can = app == null && used < NationalJob.MaxApplications && job.Offers.All(o => o.Code != t.Nation.Code);
-            if (app == null && used >= NationalJob.MaxApplications) status = $"{NationalJob.MaxApplications} applications a year: you've sent them all";
+            // H589 (run 444): a job out of reach is greyed with the reason, not an Apply that can only be turned down.
+            if (app == null && chance == "No chance")
+            {
+                can = false;
+                status = $"Out of reach: your reputation gets answers from nations ranked about No. {Math.Max(1, best - 2 * NationalJob.ApplyReach)} and below";
+            }
+            else if (app == null && used >= NationalJob.MaxApplications) status = $"{NationalJob.MaxApplications} applications a year: you've sent them all";
             else if (app == null && job.Offers.Any(o => o.Code == t.Nation.Code)) status = "They've already offered you the job";
             list.Add(new NationalVacancy(t.Nation.Code, t.Name, t.Rank, chance, status, can));
         }

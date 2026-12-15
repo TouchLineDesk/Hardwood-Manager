@@ -374,7 +374,9 @@ public sealed partial class LiveGameViewModel
             v == 0 ? "Level that minute" : $"{(v > 0 ? Us : Them).Abbreviation} +{Math.Abs(v)} that minute")).ToList();
         var run = GameFlow.CurrentRun(r);
         string lead = run != null ? run.Team : Momentum.Swing == 0 ? "" : (Momentum.Swing > 0 ? HomeTeam : AwayTeam).Abbreviation;
-        RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "Even" : Momentum.Label;
+        // H595/H611 (run 444): the swing is the last four minutes', not the score: say so, so "AUB +3" beside a 1-point Auburn
+        // lead and "Even" beside an 18-point rout no longer read as the margin.
+        RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "4 min: level" : $"4 min: {Momentum.Label}";
         RunFg = lead.Length == 0 ? LvMuted : lead == Us.Abbreviation ? LvGreenText : LvRedText;
     }
 
