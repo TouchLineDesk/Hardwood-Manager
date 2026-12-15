@@ -38,7 +38,7 @@ public class MarchAndBlueBloodsTests
     public void Prestige_above_its_tradition_drifts_back_faster()
     {
         Assert.True(CollegeWorld.DriftAboveBaseline > CollegeWorld.DriftBelowBaseline);
-        Assert.Equal(0.08, CollegeWorld.DriftBelowBaseline); // a fallen program recovers as before
+        Assert.Equal(0.12, CollegeWorld.DriftBelowBaseline); // K27 A (run 441): 1.5 times run 418's 0.08, with the 1.5× form
         // March's own rules are unchanged this run: a night of 0.30 with a talent scale of 1.45 was measured (seeds 31, 77,
         // 2026, 100 tournaments) and left 5 v 12 at 74-75% while 1-seed titles fell to 32-51% and 1 v 16 to 94-95%.
         Assert.True(Rules.CollegeMadness.TalentScale < Rules.College.TalentScale);

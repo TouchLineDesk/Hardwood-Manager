@@ -146,7 +146,7 @@ public sealed partial class ProgramViewModel : PageViewModel
             new(steps.Select((x, i) => new ProgramStep(x.L, x.Y, i < steps.Length - 1 ? "→" : "")).ToList(), note);
         Chains = new List<ProgramChain>
         {
-            Chain("March runs count most.", ("Win games", true), ("AD approval", false), ("Prestige (slowly)", false), ("Recruit appeal", false), ("Better classes", false)),
+            Chain("March runs count most.", ("Win games", true), ("AD approval", false), ("Prestige", false), ("Recruit appeal", false), ("Better classes", false)),
             Chain("Gift: $0.4M + up to $2.6M by prestige, ×0.5 to ×1.5 by mood.", ("Win + beat rivals", true), ("Boosters' mood", false), ("Summer gift", false), ("Booster fund", false), ("Build facilities", true)),
             Chain("", ("Arena level", false), ($"+{ProgramBuilding.ArenaAppeal:0} recruit appeal a level", false)),
             Chain("", ("Practice gym level", false), ($"Players grow faster (+{ProgramBuilding.GymEdge:0} training edge a level)", false), ($"+{ProgramBuilding.GymAppeal:0} recruit appeal a level", false)),
@@ -181,7 +181,7 @@ public sealed partial class ProgramViewModel : PageViewModel
         Goals = goals;
 
         // Prestige: the season marks it remembers.
-        var marks = c.Form.TryGetValue(t.Id, out var fm) ? fm : new List<double>();
+        var marks = c.Form.TryGetValue(t.Id, out var fm) ? fm.TakeLast(CollegeWorld.PrestigeMemory).ToList() : new List<double>(); // K27 A: an older save's five, newest three
         double top = Math.Max(1, marks.Count == 0 ? 1 : marks.Max(x => Math.Abs(x)));
         int newest = c.Season.Year - 1;
         Marks = marks.Select((v, i) =>
@@ -190,8 +190,9 @@ public sealed partial class ProgramViewModel : PageViewModel
             return new ProgramMark($"'{(yr + 1) % 100:00}", CollegeWorld.Signed(v), 10 + 60 * Math.Abs(v) / top, v >= 0 ? SquadHeaderModel.Green : SquadHeaderModel.Red,
                 v >= 0 ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftRed, $"{yr}-{(yr + 1) % 100:00}: a mark of {CollegeWorld.Signed(v)}");
         }).ToList();
-        PrestigeLine = marks.Count == 0 ? $"Now {letter}. Prestige moves slowly: each summer the season's mark (the record, the conference, March wins and titles) moves it."
-            : $"Now {letter}. Prestige moves slowly: the newest season counts most (40%) and each counts for {CollegeWorld.PrestigeMemory} summers. A deep March run counts most.";
+        // K27 A (run 441): prestige moves about ±3 a season, mostly by the season just played.
+        PrestigeLine = marks.Count == 0 ? $"Now {letter}. Each summer the season's mark (the record, the conference, March wins and titles) moves prestige, about ±3 for a clear season."
+            : $"Now {letter}. The season just played moves prestige most (about ±3 for a clear one); the two before add a little. A deep March run counts most.";
 
         // Facilities.
         FundText = $"{ProgramBuilding.Money(books.Fund)} in the fund";

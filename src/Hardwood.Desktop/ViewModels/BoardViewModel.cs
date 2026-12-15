@@ -715,17 +715,18 @@ public sealed partial class BoardViewModel : PageViewModel
         }
     }
 
-    /// <summary>CS7 part 2b (run 173): prestige's long memory in words: the five-season form and the remembered marks, newest
-    /// first. K27 (run 180): the newest season counts most.</summary>
+    /// <summary>CS7 part 2b (run 173): prestige's memory in words: the form and the remembered marks, newest first. K27 (run
+    /// 180): the newest season counts most; K27 A (run 441): three seasons, the newest moving it most.</summary>
     public static string PrestigeMemoryLine(Hardwood.Core.College.CollegeWorld cw, int programId)
     {
-        const string how = "the newest season counts most (40%), and each season keeps counting for five summers";
+        const string how = "the season just played moves it most, the two before it a little"; // K27 A (run 441)
         if (!cw.Form.TryGetValue(programId, out var marks) || marks.Count == 0)
             return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: each summer their marks (the record, the conference record, March wins and titles) move it; {how}.";
         static string Signed(double v) => Hardwood.Core.College.CollegeWorld.Signed(v);
         double form = cw.FormOf(programId);
-        string list = string.Join(", ", Enumerable.Reverse(marks).Select(Signed));
-        return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: five-season form {Signed(form)} (marks {list}, newest first); {how}.";
+        // An older save keeps five marks until its next summer; only the newest three count (K27 A, run 441).
+        string list = string.Join(", ", Enumerable.Reverse(marks).Take(Hardwood.Core.College.CollegeWorld.PrestigeMemory).Select(Signed));
+        return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: form {Signed(form)} (marks {list}, newest first); {how}.";
     }
 
     private static (string, bool, string) BuildButton(Hardwood.Core.Model.Team t, Hardwood.Core.Model.FacilityKind k)

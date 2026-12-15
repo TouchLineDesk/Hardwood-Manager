@@ -38,9 +38,9 @@ public class Run173PrestigeMemoryTests
         var cw = new CollegeWorld();
         cw.Form[1] = new List<double> { mark };
         Assert.Equal(mark * CollegeWorld.FormWeights[0], cw.FormOf(1), 9); // K27 (run 180): the newest season counts 40%
-        // Five steady seasons move it by the mark itself: a program that keeps winning climbs as fast as before.
+        // Steady seasons move it by the mark times the weights' sum (K27 A, run 441: 1.5; it was 1).
         cw.Form[2] = Enumerable.Repeat(2.0, CollegeWorld.PrestigeMemory).ToList();
-        Assert.Equal(2.0, cw.FormOf(2), 9);
+        Assert.Equal(2.0 * CollegeWorld.FormWeights.Sum(), cw.FormOf(2), 9);
         Assert.Equal(0, cw.FormOf(3)); // no memory yet (a fresh world, an older save)
         // The save text round-trips exactly, and an older save's missing text reads as no memory.
         var marks = new List<double> { mark, -1.25, 1.0 / 3 };
@@ -135,14 +135,14 @@ public class Run173PrestigeMemoryTests
             void Settle() { for (int i = 0; i < 3; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window!.UpdateLayout(); } }
             Settle();
             _out.WriteLine(board.ProgramPrestige);
-            Assert.StartsWith("Prestige remembers 5 seasons: each summer their marks", board.ProgramPrestige);
+            Assert.StartsWith("Prestige remembers 3 seasons: each summer their marks", board.ProgramPrestige);
             // Three remembered seasons, as after three summers.
             c.Form[s.HumanTeam.Id] = new List<double> { 6.2, -1.5, 0.8 };
             vm.Navigate("Home"); vm.Navigate("Board");
             board = Assert.IsType<BoardViewModel>(vm.CurrentPage);
             Settle();
             _out.WriteLine(board.ProgramPrestige);
-            Assert.Contains("five-season form +0.9 (marks +0.8, −1.5, +6.2, newest first); the newest season counts most", board.ProgramPrestige);
+            Assert.Contains("form +1.1 (marks +0.8, −1.5, +6.2, newest first); the season just played moves it most", board.ProgramPrestige); // K27 A (run 441)
             Assert.Empty(LayoutCheck.Scan(window));
             var title = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBlock>().First(x => x.Text == "Program building");
             var scroll = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<Avalonia.Controls.ScrollViewer>(title)!;

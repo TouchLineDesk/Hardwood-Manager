@@ -19,7 +19,7 @@ namespace Hardwood.Cli;
 ///   hardwood potentials [--seed N]      H522: the potentials of the made-up under-22s outside the NBA on day one
 ///   hardwood collegebox [--seed N] [--games N]   K11: the college box score under the full engine (ORB%, TOV%, FTA/FGA, 3PA rate)
 ///   hardwood lategame [--seed N] [--games N]   K28: intentional fouls late in college and NBA games
-///   hardwood madness [--seed N] [--tournaments N] [--out report.md]
+///   hardwood madness [--seed N] [--tournaments N] [--weights a,b,c] [--drift below,above] [--out report.md]
 ///                                        the real Division I alone: March Madness seed results over many tournaments
 ///   hardwood bench [--seeds 2026,77] [--games 200] [--seasons 5] [--repeat 3] [--out baseline.md] [--skip-career]
 ///                                        Phase 0's baseline (#596): game, season, world and career timings, save sizes
@@ -698,6 +698,17 @@ public static class Program
         if (cmd == "madness")
         {
             int n = int.Parse(ArgValue(args, "--tournaments") ?? "100");
+            // K27 A (run 441): `--weights a,b,c,d,e` tries other prestige form weights (newest season first) for this process.
+            if (ArgValue(args, "--weights") is { } wts)
+            {
+                var w = wts.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                for (int i = 0; i < Hardwood.Core.College.CollegeWorld.FormWeights.Length; i++) Hardwood.Core.College.CollegeWorld.FormWeights[i] = i < w.Length ? w[i] : 0;
+            }
+            if (ArgValue(args, "--drift") is { } dr) // `--drift below,above`: the summer's pull back to the baseline
+            {
+                var d = dr.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                Hardwood.Core.College.CollegeWorld.DriftBelowBaseline = d[0]; Hardwood.Core.College.CollegeWorld.DriftAboveBaseline = d[1];
+            }
             var (tally, elapsed) = Hardwood.Core.Audit.MadnessAudit.Run(seed, n, msg => Console.Error.WriteLine(msg));
             var md = Hardwood.Core.Audit.MadnessAudit.Report(tally, seed, elapsed);
             if (ArgValue(args, "--out") is { } outFile) File.WriteAllText(outFile, md);

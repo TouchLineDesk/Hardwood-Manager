@@ -148,23 +148,35 @@ public sealed partial class CollegeWorld
     /// Empty in a fresh world and in saves before v0.161.0.
     /// </summary>
     public Dictionary<int, List<double>> Form { get; } = new();
-    /// <summary>The seasons prestige remembers.</summary>
-    public const int PrestigeMemory = 5;
+    /// <summary>The seasons prestige remembers. K27 A (run 441): 3 (was 5); an older save's longer list is read for its newest
+    /// three and trimmed at the next summer.</summary>
+    public const int PrestigeMemory = 3;
     /// <summary>K64/H417 (run 418): each summer prestige drifts this share of the way back to its baseline when it sits below
     /// it (as before), and <see cref="DriftAboveBaseline"/> when it sits above: a program has to keep winning to stay above
-    /// its tradition. Tuned with `hardwood madness` (30-100 seasons, seeds 31 and 2026).</summary>
-    public const double DriftBelowBaseline = 0.08;
+    /// its tradition. Tuned with `hardwood madness` (30-100 seasons, seeds 31 and 2026). K27 A (run 441): both drifts are
+    /// 1.5 times run 418's, as the form is (<see cref="FormWeights"/>), so prestige moves faster but spreads no wider over a
+    /// century: at 0.08/0.15 the 1.5× form took the programs at 85+ from 17-19 to 22-27 after 100 seasons; at 0.12/0.22 to 15-20.
+    /// Not readonly only so `hardwood madness --drift` can try others in its own process.</summary>
+    public static double DriftBelowBaseline = 0.12;
     /// <summary>K64/H417 (run 418): was 0.08 like the drift below. With it, and gains that shrink as the square of the room
     /// to 100 (<see cref="TopDamping"/>), the programs at prestige 85+ went 6 at the start → 29 after 25 seasons (seed 31) and the
-    /// tenth-best program sat at 95.7; now 6 → 17 and 88.</summary>
-    public const double DriftAboveBaseline = 0.15;
+    /// tenth-best program sat at 95.7; now 6 → 17 and 88. K27 A (run 441): 0.22 (with the faster form).</summary>
+    public static double DriftAboveBaseline = 0.22;
     /// <summary>C4 step 0 (#186): above 70, a gain is multiplied by ((100 − prestige) / 30) to this power (K64/H417, run 418:
     /// 1 → 2), so the very top is a run of titles, not a run of good seasons.</summary>
     public const double TopDamping = 2;
     /// <summary>K64/H417 (run 418): what making the March Madness field is worth in a season's mark.</summary>
     public const double FieldMark = 1;
-    /// <summary>K27 (run 180): what each remembered season counts for, newest first (they add to 1). Was a flat fifth each.</summary>
-    public static readonly double[] FormWeights = { 0.40, 0.25, 0.15, 0.12, 0.08 };
+    /// <summary>
+    /// What each remembered season moves prestige by, newest first. K27 (run 180): 40/25/15/12/8%, adding to 1, so a season's
+    /// mark moved prestige by its whole size spread over five summers, and the first summer showed only 40% of it before the
+    /// drift took some back: a 6-13 ACC season cost about 1.2 and four bad years about 4.6 (`hardwood madness`, seed 31).
+    /// K27 A (run 441, Danny: "college prestige moves about ±3 a season"): the season just played moves it 1.3 times its mark
+    /// that summer and the two before add a little, 1.5 in all; the drift is 1.5 times as strong too. A clearly bad season
+    /// from a program's usual level costs about 3 and four bad years about 7 (a letter grade); a Sweet 16 below prestige 70
+    /// earns about 6 (`hardwood madness`, 100 seasons, seeds 31/2026/77). Not readonly only for `hardwood madness --weights`.
+    /// </summary>
+    public static readonly double[] FormWeights = { 1.30, 0.15, 0.05 };
     /// <summary>
     /// A season's mark: the record against .500 (±5), +1.5 a March Madness win and +4 for the title (K64/H417, run 418: a
     /// program in the field is marked by the overload with its seed instead). K27 (run 180): with a
@@ -182,7 +194,7 @@ public sealed partial class CollegeWorld
     }
     /// <summary>The mark without a conference record (the overall record only): run 173's formula.</summary>
     public static double SeasonMark(int wins, int losses, int madnessWins, bool champion) => SeasonMark(wins, losses, 0, 0, madnessWins, champion);
-    /// <summary>A program's five-season form: what its remembered marks move prestige by each summer.</summary>
+    /// <summary>A program's form: what its remembered marks move prestige by each summer (before the top's damping and the drift).</summary>
     public double FormOf(int id) => Form.TryGetValue(id, out var m) ? FormOfMarks(m) : 0;
     /// <summary>The weighted form of a list of marks, oldest first.</summary>
     public static double FormOfMarks(IReadOnlyList<double> marks)
@@ -238,7 +250,7 @@ public sealed partial class CollegeWorld
     };
     /// <summary>
     /// K27 (run 180): what this summer does to a program's prestige, without changing anything: this season's mark joins the
-    /// memory, the form moves it (gains shrink near the top), then it drifts toward its baseline (8% from below, 15% from above: K64/H417, run 418). <see cref="Summer"/>
+    /// memory, the form moves it (gains shrink near the top), then it drifts toward its baseline (12% from below, 22% from above: K64/H417, run 418; K27 A, run 441). <see cref="Summer"/>
     /// applies exactly this, and the Season review (posted the day before) quotes it.
     /// </summary>
     public (double Before, double Mark, double Form, double After) PrestigeMove(int id)
@@ -249,21 +261,26 @@ public sealed partial class CollegeWorld
         var marks = Form.TryGetValue(id, out var m) ? new List<double>(m) : new List<double>();
         marks.Add(mark);
         if (marks.Count > PrestigeMemory) marks.RemoveRange(0, marks.Count - PrestigeMemory);
-        double form = FormOfMarks(marks), change = form;
+        double form = FormOfMarks(marks);
+        return (before, mark, form, PrestigeAfter(before, form, Baseline(t, conf)));
+    }
+    /// <summary>One summer's prestige from the form: the form moves it (gains shrink near the top), then it drifts toward the
+    /// baseline. Pure, so the pace can be checked without a season (K27 A, run 441).</summary>
+    public static double PrestigeAfter(double before, double form, double baseline)
+    {
+        double change = form;
         // C4 step 0 (#186): gains shrink near the top, so only a run of titles holds a program at the very top
         // (review #7: after 8 seasons eight programs sat at 99, and the Elo prestige bonus seeded them all alike).
         // K64/H417 (run 418): squared, and the drift is stronger above the baseline than below it.
         if (change > 0) change *= Math.Pow(Math.Clamp((100 - before) / 30.0, 0, 1), TopDamping);
-        double baseline = Baseline(t, conf);
         double drift = before > baseline ? DriftAboveBaseline : DriftBelowBaseline;
-        double after = Math.Clamp(before + change + (baseline - before) * drift, 10, 99);
-        return (before, mark, form, after);
+        return Math.Clamp(before + change + (baseline - before) * drift, 10, 99);
     }
     /// <summary>A signed number with one decimal and a real minus sign ("+1.2", "−0.4", "0.0").</summary>
     public static string Signed(double v) => v >= 0.05 ? $"+{v:0.0}" : v <= -0.05 ? $"\u2212{-v:0.0}" : "0.0";
     /// <summary>
-    /// K27 (run 180): the Season review's prestige line: before → after (with the letter when it changes), the five-season
-    /// form that moved it, and this season's mark with the conference record behind it.
+    /// K27 (run 180): the Season review's prestige line: before → after (with the letter when it changes), the form that
+    /// moved it, and this season's mark with the conference record behind it.
     /// </summary>
     public string PrestigeReviewLine(int id)
     {
@@ -273,8 +290,8 @@ public sealed partial class CollegeWorld
         var conf = Conferences.First(x => x.Key == ConferenceOf[id]);
         var (cw, cl) = ConferenceRecord(id);
         string league = cw + cl > 0 ? $", {cw}-{cl} in the {conf.Name}" : "";
-        return $"Program prestige: {before:0.0} \u2192 {after:0.0} {letters} this summer. Five-season form {Signed(form)}; this season's mark is {Signed(mark)}{league}, "
-            + "and it counts most (40%), with the four seasons before it at 25, 15, 12 and 8%.";
+        return $"Program prestige: {before:0.0} \u2192 {after:0.0} {letters} this summer. Form {Signed(form)}: this season's mark is {Signed(mark)}{league}, "
+            + "and it moves prestige most; the two seasons before it add a little.";
     }
     /// <summary>K64 part 2 (run 419): the share of the gap to this summer's prestige that tradition (the baseline) closes each summer.</summary>
     /// <remarks>0.04 and 0.08 measured (`hardwood madness` seed 31, 100 seasons): 85+ programs 18 and 16 at season 100 (17
