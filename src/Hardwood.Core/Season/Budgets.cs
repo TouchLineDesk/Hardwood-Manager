@@ -162,7 +162,9 @@ public static class Budgets
             Franchise.Summer(t, lr, typical, endedSeason + 1);
             // D81 (run 169): the season's match-day plan moves the fan base (0 at standard), then next season's prices come in.
             m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (FanBases.DriftTarget(t) - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
-                + Business.FanDelta(m.Business.Now), 5, 100);
+                + Business.FanDelta(m.Business.Now)
+                // Fan culture (run 455): a club whose first season up ended at .450 or better keeps some of the city's new following.
+                + FanCulture.SummerLift(GameSession.FirstSeasonUp(t), wp), 5, 100);
             m.Business.Now = Business.Clamp(m.Business.Next);
             m.Business.BooksClosed = true;
             m.Business.ClearStart();

@@ -138,6 +138,7 @@ public sealed partial class LiveGameViewModel
         else if (!IsNationalGame)
         {
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
+            if (Session.LiveSeries == null && Session.LiveCup == null && Session.LiveCompetition is not { Kind: Hardwood.Core.World.CompetitionKind.Continental }) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
             var watch = Session.CareerMarksTonight(HomeTeam, AwayTeam);
             _calls.Watch = watch;
@@ -178,7 +179,9 @@ public sealed partial class LiveGameViewModel
             return comp.Kind == Hardwood.Core.World.CompetitionKind.Continental
                 ? Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short, cup: comp.Name)
                 : Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short);
-        return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries);
+        var dress = Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries);
+        // Fan culture (run 455): your club's league home night fills to its fans' mood (a playoff house stays full).
+        return s.LiveSeries == null && s.FanFillTonight(home) is { } fill ? dress with { Crowd = fill } : dress;
     }
 
     /// <summary>The ten at the centre circle before the tip.</summary>

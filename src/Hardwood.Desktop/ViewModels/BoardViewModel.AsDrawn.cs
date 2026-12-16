@@ -223,5 +223,16 @@ public sealed partial class BoardViewModel
             new("TRANSFER BUDGET", M(m.TransferBudget), plain, "for fees", SquadHeaderModel.Line, "Transfer fees only; wages come from the wage budget"),
             new("ARENA", t.ArenaCapacity.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), plain, HasBusiness ? $"seats · tickets {Ticket.ToLowerInvariant()}" : "seats", SquadHeaderModel.Line, Hardwood.Core.World.RealClubs.ArenaOf(t) ?? "Your home floor"),
         };
+        // Fan culture (run 455): the fans' mood this season, beside the fan base it rests on.
+        if (t == s.HumanTeam && s.MyFanMood() is { } fanMood)
+        {
+            int sellRun = s.MySellOutStreak();
+            var tiles = MoneyTiles.ToList();
+            tiles.Insert(1, new("FANS", Hardwood.Core.Season.FanCulture.Word(fanMood), fanMood >= 62 ? good : fanMood < Hardwood.Core.Season.FanCulture.TurnLine ? warn : plain,
+                sellRun > 0 ? $"mood {fanMood:0} · {sellRun} sell-out{(sellRun == 1 ? "" : "s")} in a row" : $"mood {fanMood:0} of 100", SquadHeaderModel.Line,
+                "This season's mood: the fan base sets where it rests; the last ten games and a run of wins or losses move it; a promoted club's first season has a honeymoon. "
+                + "The mood fills the arena on league nights; below 25 the fans turn on the coach. A promoted club that holds its own keeps some of the new following at the summer."));
+            MoneyTiles = tiles;
+        }
     }
 }
