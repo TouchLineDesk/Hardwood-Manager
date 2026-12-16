@@ -79,11 +79,17 @@ public class ProgramLegacyUiTests
             Assert.Equal($"Into the rafters: No. 23, {names[0]}", s.LegacyTitle(cls));
             Assert.Contains("No. 23 is retired", s.LegacyBody(cls));
             Assert.Contains("under Legacy", s.LegacyBody(cls));
+            // Run 457: two Cinderella runs, kept with their seasons, under "March legends".
+            col.History.Add(new CollegeChampion(2027, 1, "x", 2, "y") { Cinderellas = new() { new CinderellaRun(id, "x", 14, 6, new() { "3 North Carolina Central", "6 Saint Mary's (CA)", "2 Connecticut", "1 Mississippi State", "5 Louisiana-Monroe" }) } });
+            col.History.Add(new CollegeChampion(2026, 1, "x", 2, "y") { Cinderellas = new() { new CinderellaRun(id, "x", 11, 3, new() { "6 Xavier", "3 Kansas" }) } });
             page = Open();
             Assert.Equal(2, page.Rafters.Count);
             Assert.Equal(3, page.Hall.Count);
             Assert.Equal("Class of 2030", page.Hall[0].Class);
-            Assert.Equal(6, page.LegacyTables.Count); // no "Best seasons" before a season's honours
+            Assert.Equal(7, page.LegacyTables.Count); // no "Best seasons" before a season's honours; run 457's March legends
+            var legends = page.LegacyTables.Single(x => x.Title == "March legends");
+            Assert.Equal(("14-seed", "Final, 2027-28", "Beat 1 Mississippi State and 5 Louisiana-Monroe"), (legends.Rows[0].Value, legends.Rows[0].Name, legends.Rows[0].When));
+            Assert.Equal("Sweet 16, 2026-27", legends.Rows[1].Name);
             Assert.Contains("still playing", page.LegacyTables[0].Rows[4].When);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px full | {p}");
             Shot("run199-legacy-1480.png");

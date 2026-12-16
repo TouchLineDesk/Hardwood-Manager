@@ -347,6 +347,10 @@ public sealed partial class TeamViewModel : PageViewModel
             .Select(a => (a.Year, R: a.Records[t.Id])).OrderByDescending(x => x.R[0] - x.R[1]).ThenByDescending(x => x.R[0]).ThenBy(x => x.Year).Take(5).ToList();
         tables.Add(new LegacyTable("Best seasons", best.Select((b, i) => new LegacyRecordRow(i + 1, $"{b.R[0]}-{b.R[1]}", Hardwood.Core.College.CollegeAwards.SeasonText(b.Year),
             b.R[2] >= 1 ? Hardwood.Core.College.CollegeAwardsText.Reached(b.R[2]) : b.R[2] == 0 ? "the First Four" : "", false)).ToList()));
+        // Run 457: Cinderellas remembered: the program's deep March runs as a low seed, every season the world kept.
+        tables.Add(new LegacyTable("March legends", Hardwood.Core.College.MarchLegends.For(cw.History, t.Id).Take(5).Select((x, i) =>
+            new LegacyRecordRow(i + 1, $"{x.Run.Seed}-seed", $"{Hardwood.Core.College.MarchLegends.StageShort(x.Run.Reached)}, {Hardwood.Core.College.CollegeAwards.SeasonText(x.Year)}",
+                x.Run.Beaten.Count == 0 ? "" : "Beat " + string.Join(" and ", x.Run.Beaten.TakeLast(2)), false)).ToList()));   // the two deepest wins
         LegacyTables = tables.Where(x => x.Rows.Count > 0).ToList();
         LegacyNote = book.LastYear == 0
             ? "The record book opens the night of this career's first national final: every season's totals count from then on, and each senior's career is judged as it ends. The best join the program's Hall of Fame; the very best have their jersey retired."
