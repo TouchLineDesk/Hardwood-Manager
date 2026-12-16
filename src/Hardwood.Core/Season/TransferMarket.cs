@@ -35,18 +35,43 @@ public sealed record TransferRecord(DateOnly Date, int PlayerId, string Player, 
 /// </summary>
 public static class TransferMarket
 {
-    /// <summary>What a player is worth on the market, in his current league's money.</summary>
+    /// <summary>
+    /// What a player is worth on the market, in his current league's money. H393/H334/H406 (run 447): the value follows
+    /// his ability on an uncapped curve (<see cref="Worth"/>), so the best players cost the most; the wage curve stops at
+    /// $45M from about CA 172 up, which let age and upside alone rank every star (Jalen Duren $189M asked, Jokić $51.7M).
+    /// Age (<see cref="AgeFactor"/>) and the years left (<see cref="YearsFactor"/>) are smooth and narrow, so a birthday,
+    /// a summer's countdown or a new three-year deal moves the price by steps, not by three to five times.
+    /// </summary>
     public static long Valuation(Player p, DateOnly on, double sellerScale, Finance fin)
     {
-        double wage = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), fin) * sellerScale;
-        int years = Math.Clamp(p.Contract?.Years ?? 1, 1, 3);
-        int age = p.Age(on);
-        // Gentler past 30 (#219): a 31-year-old star kept 60% of his value before, so the real MVP runner-up with two
-        // years left cost less than a role player of 24.
-        double ageF = age <= 24 ? 1.6 : age <= 27 ? 1.3 : age <= 30 ? 1.0 : age <= 32 ? 0.8 : 0.6;
+        double worth = Worth(p.CurrentAbility, fin) * sellerScale;
         double upside = Math.Clamp((p.PotentialAbility - p.CurrentAbility) / 40.0, 0, 1);
-        return Round(Math.Max(wage * 0.25, wage * years * 0.5 * ageF * (1 + upside * 0.5)));
+        double v = worth * ValueMultiple * YearsFactor(p.Contract?.Years ?? 1) * AgeFactor(p.Age(on)) * (1 + upside * UpsideLift);
+        return Round(v);   // the smallest product (one year, 34+) is 0.41 of worth: no floor needed
     }
+
+    /// <summary>Run 447: a season's worth of a player of this ability: the market wage curve without its $45M stop
+    /// and without the rookie-scale and veteran discounts (those are about his wage, not what he's worth to a buyer).</summary>
+    public static double Worth(int ca, Finance fin) =>
+        Math.Max(fin.MinSalary, (Math.Pow(Math.Max(0, ca - 55) / 100.0, 2.4) * 36.0 + 1.1) * 1_000_000);
+
+    /// <summary>Run 447: seasons of worth a fee buys for a three-year deal at prime age (the old 3 × 0.5).</summary>
+    public const double ValueMultiple = 1.5;
+    /// <summary>Run 447: room to grow adds up to a fifth (was a half).</summary>
+    public const double UpsideLift = 0.2;
+    /// <summary>Run 447: a key player costs a quarter more (was 1.4).</summary>
+    public const double KeyPremium = 1.25;
+
+    /// <summary>Run 447 (H334/H406): the years left on his deal. One year 0.45 (he'd leave for nothing next summer), two
+    /// 0.75, three 1.0, four or more 1.1. Was years × the age band with a further × 0.6 at one year: 5× between 1 and 3.
+    /// 0.6/0.85 was tried first: it priced expiring and young players out of the computer clubs' windows (6/6/6 deals by
+    /// February → 3/1/4 on seeds 2026/77/31); 0.45/0.75 keeps 6/6/6.</summary>
+    public static double YearsFactor(int years) => Math.Max(years, 1) switch { 1 => 0.45, 2 => 0.75, 3 => 1.0, _ => 1.1 };
+
+    /// <summary>Run 447 (H334): youth is worth up to a fifth more, falling evenly to 1.0 at 28; from 30 the value falls
+    /// evenly to 0.6 at 34. Was steps of 1.6 / 1.3 / 1.0 / 0.8 / 0.6, so a 25th birthday cut a price by a fifth overnight.</summary>
+    public static double AgeFactor(int age) =>
+        age <= 22 ? 1.2 : age < 28 ? 1.2 - (age - 22) * 0.2 / 6 : age <= 30 ? 1.0 : age < 34 ? 1.0 - (age - 30) * 0.1 : 0.6;
 
     /// <summary>Is he one of the club's three best players?</summary>
     public static bool KeyPlayer(Player p, Team club) =>
@@ -56,11 +81,10 @@ public static class TransferMarket
     public static long Ask(Player p, Team seller, DateOnly on, double sellerScale, Finance fin)
     {
         double ask = Valuation(p, on, sellerScale, fin);
-        if (KeyPlayer(p, seller)) ask *= 1.4;
+        if (KeyPlayer(p, seller)) ask *= KeyPremium;
         if (seller.Money.Ready && seller.Money.Balance < 0) ask *= 0.85;   // needs the money
         if (Unsettled(p)) ask *= 0.85;                                     // he wants out, or is unhappy: they'll cash in
-        if ((p.Contract?.Years ?? 0) <= 1) ask *= 0.6;                     // he'd leave for nothing next summer
-        return Round(ask);
+        return Round(ask);                                                 // one year left: in YearsFactor
     }
 
     /// <summary>The selling club's answer to a bid: the release clause forces it; otherwise accept the ask, counter near it, or refuse.</summary>
