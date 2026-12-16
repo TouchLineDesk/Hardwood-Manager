@@ -914,6 +914,10 @@ public static class Board
         // ceiling grows with the wins (per 82) past the target's pace. Before the first weekly check the season starts here.
         double start = job.SeasonStartSeason == e.Season && job.SeasonStartConfidence is { } s0 ? s0 : job.Confidence;
         double ceiling = RiseCeiling(start, wins >= losses ? pace / 2 : 0, ctx.IsCollege);   // a losing record earns no extra
+        // The review of #533: the week-by-week ceiling is the review's, so a met goal never falls at the review (H70): a pro losing
+        // record never drifts into "Secure", and a winning one on target may reach "content" as the review allows.
+        if (!ctx.IsCollege && wins < losses) ceiling = Math.Min(ceiling, Math.Max(LosingCap, start));
+        else if (!ctx.IsCollege && pace >= 0) ceiling = Math.Max(ceiling, ContentLine + 5);
         if (level > Math.Max(job.Confidence, ceiling))
         {
             double capped = Math.Max(job.Confidence, ceiling);

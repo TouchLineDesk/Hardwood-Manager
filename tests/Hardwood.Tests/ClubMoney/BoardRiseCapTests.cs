@@ -91,6 +91,12 @@ public class BoardRiseCapTests
         // A losing record earns no extra room.
         var losing = Board.Outlook(Job(44, 44, 10), ctx, team, 20, 30, None, new DateOnly(2027, 2, 1));
         Assert.True(losing!.Level <= 44 + Board.YearRiseCap + 0.01, $"level {losing.Level}");
+        // ...and never drifts into "Secure", so the review never takes a met goal's drift back (the review of #533).
+        var fromSixty = Board.Outlook(Job(60, 60, 10), ctx, team, 20, 30, None, new DateOnly(2027, 2, 1));
+        Assert.True(fromSixty!.Level <= Board.LosingCap + 0.01, $"level {fromSixty.Level}");
+        // A winning club on target from a low start may drift up to "content", as the review allows.
+        var low = Board.Outlook(Job(15, 15, 30), ctx, team, 30, 20, None, new DateOnly(2027, 2, 1));
+        Assert.True(low!.Level >= Board.ContentLine + 5 - 0.01, $"level {low.Level}");
     }
 
     [Fact]
