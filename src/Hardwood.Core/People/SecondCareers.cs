@@ -169,11 +169,28 @@ public static class SecondCareers
         foreach (var sc in Queue(league, book.People.Where(x => x.Job == null && x.Retired + CoachWait <= today.Year)))
         {
             if (player(sc.PlayerId) is not { } p || p.Age(today) is < MinCoachAge or > MaxCoachAge || taken(sc.Name)) continue;
+            if (!StarReady(league, sc, seed, today)) continue;
             sc.Job = "head coach"; sc.Role = "Head coach"; sc.JobYear = today.Year; sc.DrawnName = drawn;
             return sc;
         }
         return null;
     }
+
+    /// <summary>
+    /// H364 (run 448, seen 21×): newly retired stars walked straight into head coaches' benches (LeBron James at the Golden
+    /// State Warriors two summers after he stopped, Kawhi Leonard at the 76ers, Draymond Green at Bursaspor), because the
+    /// queue puts the best careers first and the only wait was <see cref="CoachWait"/>. A star who has lived on the court
+    /// rarely wants the job: only <see cref="StarCoachShare"/>% of them ever take a bench (a stable hash of the save's seed
+    /// and the player, no random number), and not before <see cref="StarCoachWait"/> summers away from the game (Jason Kidd,
+    /// Steve Nash and Chauncey Billups took 1, 8 and 8). Everyone else is as before. True for anyone who isn't a star.
+    /// </summary>
+    public static bool StarReady(League league, SecondCareer sc, ulong seed, DateOnly today)
+    {
+        if (!IsStar(league.Careers.GetValueOrDefault(sc.PlayerId))) return true;
+        return sc.Retired + StarCoachWait <= today.Year && MediaCast.Hash($"{seed}:star-coach:{sc.PlayerId}") % 100 < StarCoachShare;
+    }
+    /// <summary>H364 (run 448): summers a star waits before a head coach's bench, and the share (percent) of stars who ever take one.</summary>
+    public const int StarCoachWait = 5, StarCoachShare = 20;
 
     /// <summary>"Marcus Bell (9 seasons, 12.4 ppg, mostly with the Boston Celtics; he played his last season for you)".</summary>
     public static string Who(SecondCareer sc) => $"{sc.Name} ({sc.Career}{(sc.IsYours ? "; " + sc.Yours : "")})";

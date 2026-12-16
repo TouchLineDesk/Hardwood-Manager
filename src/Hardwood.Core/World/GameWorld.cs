@@ -1335,11 +1335,22 @@ public sealed class GameWorld
     /// H61 (run 247): the least this player takes of a club in <paramref name="profile"/>'s league: his asking floor, and, for
     /// an ageing American asked to leave the USA pyramid, his home floor (<see cref="HomeFloor"/>).
     /// </summary>
+    /// H320 (run 448, seen 12×): a computer club in the pyramid now meets the ladder floor too (<see cref="LadderFloor"/>, run
+    /// 273), as your own club has since K51. Only your club's talks read it, so a free agent good enough for a higher tier
+    /// signed with a computer club below it at that tier's scale: Andrew Wiggins at tier 3 for $0.54M, Jusuf Nurkić at tier 4
+    /// for $0.46M, Kyle Anderson at tier 5 for $0.13M. Free agents only, as for your club: renewals keep the usual floor (he
+    /// chose to be there, #1325) and a player under contract can't take the higher tier's offers.
     public long FloorIn(Player p, CompetitionProfile profile, DateOnly on)
     {
         long floor = AskingFloor(p, on);
-        return profile.Kind == CompetitionKind.Domestic && !UsaPyramid.IsPyramid(profile.Key) ? Math.Max(floor, HomeFloor(p, on)) : floor;
+        if (profile.Kind != CompetitionKind.Domestic) return floor;
+        return UsaPyramid.IsPyramid(profile.Key)
+            ? (LadderForComputer && p.TeamId == null ? Math.Max(floor, LadderFloor(p, profile, on).Floor) : floor)
+            : Math.Max(floor, HomeFloor(p, on));
     }
+
+    /// <summary>H320 (run 448): off only for the probe's A/B (computer clubs in the pyramid without the ladder floor).</summary>
+    public static bool LadderForComputer = true;
 
     /// <summary>
     /// H61 (run 247, #932 "US leagues carry reputation, even the lowest tier. An ageing player in America prefers the US lower
