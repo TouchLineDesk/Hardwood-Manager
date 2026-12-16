@@ -441,7 +441,17 @@ public static class Board
     /// straight back up", "make the playoffs"). One function, so the review, the welcome, the Board page and the assistant agree (H392).
     /// </summary>
     public static string GoalText(Expectations e, LeagueContext ctx) =>
-        e.Survive ? "stay up: " + SurviveText(e) : e.PromoteNote ?? LowerFirst(Describe(e.Goal, ctx));
+        e.Survive ? StayUpText(SurviveText(e)) : e.PromoteNote ?? LowerFirst(Describe(e.Goal, ctx));
+
+    /// <summary>H621 (run 452): "stay up as a newly promoted club: finish above last …", not "stay up: newly promoted: finish …"
+    /// (three colons in one goal). Works on older saves' notes, which keep the "newly promoted: " prefix.</summary>
+    internal static string StayUpText(string survive)
+    {
+        foreach (var prefix in new[] { "newly promoted: ", "newly promoted, " })
+            if (survive.StartsWith(prefix, StringComparison.Ordinal))
+                return "stay up as a newly promoted club: " + survive[prefix.Length..];
+        return "stay up: " + survive;
+    }
 
     /// <summary>Run 339: a relegated club's owner goes for promotion when the squad projects first in its new division or he is at
     /// least this ambitious (of 20); otherwise a top finish.</summary>
@@ -661,6 +671,15 @@ public static class Board
     public const int PatientOwner = 15;
     /// <summary>K40 (run 203): the most a college AD's confidence rises over one season.</summary>
     public const double YearRiseCap = 20;
+    /// <summary>H629 (run 452): a pro or overseas owner's extra rise per win (of 82) past the target, on top of <see cref="YearRiseCap"/>
+    /// (a 66-16 season against 35 may lift 27 to about 73; a 29-31 season five past its target only about 30).</summary>
+    public const double ProRisePerWin = 1.5;
+
+    /// <summary>H629 (run 452): the most confidence a season may end on, from where it began. College: <see cref="YearRiseCap"/>
+    /// (K40). Pros and abroad: that plus <see cref="ProRisePerWin"/> per win past the target.</summary>
+    public static double RiseCeiling(double seasonStart, double winsPastTarget, bool college) =>
+        seasonStart + YearRiseCap + (college ? 0 : ProRisePerWin * Math.Max(0, winsPastTarget));
+
     /// <summary>H205 (run 203): the most a college coach's first season at .500 or better costs the AD's confidence.</summary>
     public const double FirstSeasonDropCap = 20;
     /// <summary>H238 (run 236): below this confidence a second relegation, in the rebuild season after the first, is a sacking
@@ -891,8 +910,16 @@ public static class Board
         }
         // K40 (run 417): a college AD's mood rises at most YearRiseCap over a season in the weekly drift too. The review's cap
         // never takes back a met goal's drift, so Virginia Tech's AD went 27 → 76 in one season on the weekly numbers alone.
-        if (ctx.IsCollege && job.SeasonStartSeason == e.Season && job.SeasonStartConfidence is { } start)
-            level = Math.Min(level, Math.Max(job.Confidence, start + YearRiseCap));
+        // H629 (run 452): every league's board, not only a college AD's (Koshigaya's owner 44 → 95 in one losing season). A pro
+        // ceiling grows with the wins (per 82) past the target's pace. Before the first weekly check the season starts here.
+        double start = job.SeasonStartSeason == e.Season && job.SeasonStartConfidence is { } s0 ? s0 : job.Confidence;
+        double ceiling = RiseCeiling(start, wins >= losses ? pace / 2 : 0, ctx.IsCollege);   // a losing record earns no extra
+        if (level > Math.Max(job.Confidence, ceiling))
+        {
+            double capped = Math.Max(job.Confidence, ceiling);
+            drivers.Add(new BoardDriver("A season's rise", $"The board's mood rises at most {ceiling - start:0} points over a season like this", capped - level));
+            level = capped;
+        }
         double rate = Math.Clamp(games / full, 0.1, 1) * 0.18 * impatience;
         return new BoardOutlook(level, rate, drivers);
     }
@@ -1428,6 +1455,17 @@ public static class Board
             job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(seasonStart + YearRiseCap, champions ? TitleFloor : seedOver >= 1 ? ContentLine + 5 : 0),
                 // The review of #272: a goal met never comes with a fall (H70), so the cap never takes back the season's drift.
                 diff >= 0 ? beforeReview : 0));
+        // H629 (run 452): the pros and clubs abroad too. Koshigaya's owner went 44 → 95 on a 29-31 season ("satisfied", a
+        // show-progress goal of 24 wins). A season rises at most YearRiseCap, and a losing one never lifts confidence into
+        // "Secure" (it never knocks a coach down to LosingCap either: a pro "satisfied" never comes with a fall, H70). A title,
+        // a continental title, a Final Four run or a promotion keep their own floors and aren't capped.
+        if (!ctx.IsCollege && !sacked && !champions && !continental && !deepRun && !up)
+        {
+            // A goal met on a winning record may still reach "content", however low the season began.
+            // Nor does the cap pull a kept coach under the floors above (all at 30 or less).
+            job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(RiseCeiling(seasonStart, wins >= losses ? winsVsTarget : 0, false), diff >= 0 && wins >= losses ? ContentLine + 5 : 0), 30));
+            if (wins < losses) job.Confidence = Math.Min(job.Confidence, Math.Max(LosingCap, seasonStart));
+        }
         if (ctx.IsCollege && !sacked)
         {
             if (wins < losses) job.Confidence = Math.Min(job.Confidence, LosingCap);
