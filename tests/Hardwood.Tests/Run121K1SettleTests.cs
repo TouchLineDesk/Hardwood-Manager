@@ -82,7 +82,8 @@ public class Run121K1SettleTests
             Assert.True(p.CurrentAbility >= Offseason.SettleCalibre);
             // Run 338: a made-up player settles too when he is in his prime at the top league's line (ContractMarket.IsPrime).
             Assert.True(Real.Contains(p.Name) || p.CurrentAbility >= ContractMarket.PrimeLine, $"{p.Name} is made up");
-            if (salary == minSalary) Assert.True(p.CurrentAbility <= Offseason.SettleMinimumCap, $"{p.Name} CA {p.CurrentAbility} on the minimum");
+            // H315 (run 449): a settler on the minimum is below the veteran floor line.
+            if (salary == minSalary) Assert.True(p.CurrentAbility < Offseason.VeteranFloorLine, $"{p.Name} CA {p.CurrentAbility} on the minimum");
         }
         // No real player of NBA rotation calibre (115-135, 34 or under) is left in the pool at the season's start.
         var left = s.League.FreeAgents.Where(p => Real.Contains(p.Name) && p.CurrentAbility is >= Offseason.SettleCalibre and <= Offseason.SettleMinimumCap && p.Age(s.Today) <= 34 && p.DraftRightsTeamId == null).ToList();

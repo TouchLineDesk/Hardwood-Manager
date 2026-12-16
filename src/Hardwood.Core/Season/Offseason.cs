@@ -724,6 +724,16 @@ public sealed class Offseason
             }
             if (offers.Count == 0) continue;
             var (team, wage) = offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + Pull(x.t, p)).First();
+            // H315 (run 449): a starter-level veteran (VeteranFloorLine and up) doesn't play a season for the minimum: the
+            // club that would have signed him at it pays the settle floor for one season instead, and the owner covers it,
+            // as SettlePrime does. Same clubs and draws as before; only the wage and the owner's budget move.
+            if (minimum && p.CurrentAbility >= VeteranFloorLine)
+            {
+                wage = floor;
+                ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);
+                if (SignFreeAgent(team, p, 1, wage)) Report.Settled.Add((p, team, wage));
+                continue;
+            }
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
             if (minimum ? SignAtMinimum(team, p) : SignFreeAgent(team, p, p.Age(Date) >= 30 ? 1 : 2, wage)) Report.Settled.Add((p, team, wage));
         }
@@ -785,6 +795,11 @@ public sealed class Offseason
 
     /// <summary>The best player who takes a veteran's minimum to stay (K1 part 2): rotation players, not stars.</summary>
     public const int SettleMinimumCap = 135;
+
+    /// <summary>H315 (run 449): from this ability a veteran who settles with no club's room is paid <see cref="SettleShare"/> of
+    /// his ask for one season (the owner covering it), not the minimum. About an NBA starter: Duncan Robinson (CA 130–132 at
+    /// 33) signed for $1.2M in two of three worlds.</summary>
+    public const int VeteranFloorLine = 120;
 
     /// <summary>A one-year minimum deal outside the usual routes (the club is over its budget by at most 3%).</summary>
     private bool SignAtMinimum(Team team, Player p)
