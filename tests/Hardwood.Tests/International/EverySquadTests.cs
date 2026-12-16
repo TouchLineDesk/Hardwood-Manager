@@ -119,7 +119,9 @@ public class EverySquadTests
         var s = NewCareer();
         var inQualifiers = Olympics.QualifyingNations(s, 2028);
         Assert.NotEmpty(inQualifiers);
-        string code = inQualifiers.OrderBy(c => c, StringComparer.Ordinal).First();
+        // Run 445 (K53): the best-ranked nation in the qualifiers, well inside the pools. In a new world the ranking reads the
+        // twelves' strength, so the coach's weaker twelve (his best man left out) can drop a nation at the pools' edge out of them.
+        string code = NationalTeams.Ranked(s).First(t => inQualifiers.Contains(t.Nation.Code)).Nation.Code;
         Coach(s, code);
         SummerOf(s, 2028);
         Assert.True(s.BeforeJumpCallUpStep());

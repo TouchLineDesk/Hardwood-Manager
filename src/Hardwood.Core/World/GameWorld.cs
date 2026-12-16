@@ -149,7 +149,7 @@ public sealed class GameWorld
             {
                 var team = NewClub(id++, seedClub, profile, rng);
                 // Run 217 (K5): a real club's place in its league's hierarchy shifts its roster (the draw is the same).
-                double quality = rng.NextGaussian(0, 7) + seedClub.Standing;
+                double quality = DayOneQuality(rng.NextGaussian(0, 7), seedClub, profile);
                 for (int s = 0; s < RosterSize; s++) team.Roster.Add(NewPlayer(team, profile, seedClub, s, quality, today, gen, rng, foreignSlot: false));
                 ApplyForeignMix(team, profile, seedClub, quality, today, gen, rng);
                 comp.Clubs.Add(team);
@@ -186,7 +186,7 @@ public sealed class GameWorld
             foreach (var seedClub in comp.Profile.More)
             {
                 var team = NewClub(id++, seedClub, comp.Profile, rng);
-                double quality = rng.NextGaussian(0, 7) + seedClub.Standing;
+                double quality = DayOneQuality(rng.NextGaussian(0, 7), seedClub, comp.Profile);
                 for (int s = 0; s < RosterSize; s++) team.Roster.Add(NewPlayer(team, comp.Profile, seedClub, s, quality, today, more, rng, foreignSlot: false));
                 ApplyForeignMix(team, comp.Profile, seedClub, quality, today, more, rng);
                 comp.Clubs.Add(team);
@@ -1455,7 +1455,9 @@ public sealed class GameWorld
         {
             any = false;
             // Weakest clubs choose first, like a draft (critic review #2: best-first let dynasties keep the best of the pool).
-            foreach (var (comp, team) in clubs.OrderBy(x => Strength(x.team)))
+            // K53 (run 445): a real club's level is its league's plus its real standing, so "weakest" is measured from there:
+            // a giant that slipped below its level chooses before a small club that is merely weak.
+            foreach (var (comp, team) in clubs.OrderBy(x => Strength(x.team) - StandingLift(ClubOf(x.comp, x.team))))
             {
                 // You build your own squad; the sporting director only makes up the numbers if you leave it short, and
                 // (K46, run 230) only when you handed him the summer signings.
@@ -1471,10 +1473,16 @@ public sealed class GameWorld
                 if (lean.TryGetValue(comp.Key, out var shift) && shift != 0) need = need with { Ca = need.Ca + shift };
                 // Parity (critic review #2/#3: Sydney won 68 of 100 titles): a club far above its league's level can't
                 // replace like for like; the market prices it out and its replacements regress toward the league.
+                // K53 (run 445, Danny's approval in `danny-choices-dec14-evening`): "its league's level" is the club's own level,
+                // the league's plus its real standing, so Real Madrid can stay Real Madrid while Lleida regresses sooner; a real
+                // club below its level is pulled back up to it by its signings (H361, H337, H266).
                 if (comp.Profile.Kind == CompetitionKind.Domestic && leagueStrength.TryGetValue(comp.Key, out var avg))
                 {
-                    double excess = Strength(team) - avg;
+                    double own = avg + StandingLift(club);
+                    double excess = Strength(team) - own;
                     if (excess > 4) need = need with { Ca = need.Ca - (int)Math.Round(Math.Min(14, (excess - 4) * 0.6)) };
+                    else if (StandingHold > 0 && team.Id != ManagedClubId && team.Id != HumanClubId && club.Standing != 0 && excess < -GiantSlack)
+                        need = need with { Ca = need.Ca + (int)Math.Round(Math.Min(GiantPullCap, (-excess - GiantSlack) * GiantPull)) };
                 }
                 any = true;
                 int imports = team.Roster.Count(p => !locals.Contains(p.Nationality));
@@ -1677,6 +1685,29 @@ public sealed class GameWorld
         double quality = team.Roster.Count >= 5 ? Strength(team) - (SlotCa.Take(8).Zip(new[] { .18, .16, .14, .13, .12, .10, .09, .08 }, (c, w) => c * w).Sum() + profile.StrengthOffset) : 0;
         return (int)Math.Round(SlotCa[Math.Min(slot, SlotCa.Length - 1)] + profile.StrengthOffset + Math.Clamp(quality, -15, 15));
     }
+
+    /// <summary>K53 (run 445): how far above (or below) its league's level a real club's summer signings aim, in strength points:
+    /// <see cref="StandingHold"/> × its real <see cref="ClubSeed.Standing"/>. 0 = as before (the standing only shaped day one).</summary>
+    public static double StandingHold { get; set; } = 1.5;
+    /// <summary>K53: how much of a real club's shortfall below its own level one signing makes up, past <see cref="GiantSlack"/>.</summary>
+    public static double GiantPull { get; set; } = 1.0;
+    public const double GiantSlack = 2;
+    public const int GiantPullCap = 10;
+
+    private static double StandingLift(ClubSeed club) => StandingHold * club.Standing;
+
+    /// <summary>K53 (run 445): in a league of real clubs, day one's roster quality is mostly the club's real standing
+    /// (× <see cref="DayOneStanding"/>) and less the luck of the draw (× <see cref="DayOneLuck"/>), so Real Madrid open
+    /// as Real Madrid. The draw is the same one, so nothing else in the stream moves. Made-up leagues keep the old rule.</summary>
+    public static double DayOneStanding { get; set; } = 2.4;
+    public static double DayOneLuck { get; set; } = 0.5;
+
+    private static double DayOneQuality(double luck, ClubSeed club, CompetitionProfile profile) =>
+        profile.Clubs.Any(c => c.Standing != 0) ? luck * DayOneLuck + club.Standing * DayOneStanding : luck + club.Standing;
+
+    /// <summary>K53 (run 445): a club's real standing in its league (0 for a made-up club, or a club outside the world's leagues).</summary>
+    public int StandingOf(Team team) =>
+        Competitions.FirstOrDefault(c => c.Clubs.Contains(team)) is { } comp ? ClubOf(comp, team).Standing : 0;
 
     private static ClubSeed ClubOf(WorldCompetition comp, Team team) =>
         comp.Profile.Clubs.Concat(comp.Profile.More).FirstOrDefault(c => c.Abbr == team.Abbreviation) ?? new ClubSeed(team.City, team.Name, team.Abbreviation);

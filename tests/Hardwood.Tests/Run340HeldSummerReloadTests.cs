@@ -38,6 +38,9 @@ public class Run340HeldSummerReloadTests
             var nation = field.Teams[3];
             var job = s.NationalJobState;
             job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
+            // Run 445 (K53): the rosters abroad move the senior strengths that set the U19 World Cup's field, so this nation can
+            // be in 2027's youth event too; count its youth twelve as named (YouthPipelineTests covers that call-up).
+            foreach (var ev in YouthCups.EventsIn(2027)) (job.EventTwelves ??= new())[YouthCups.KeyOf(ev)] = new();
             s.AdvanceOffseason(); // the summer's business ends; the World Cup holds the summer
             Assert.True(s.InSummerTournament);
 
