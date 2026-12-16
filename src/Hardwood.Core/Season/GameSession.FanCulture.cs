@@ -14,8 +14,16 @@ public sealed partial class GameSession
     /// parachute; one that went up has none: <see cref="Budgets.Rescale"/>).</summary>
     public static bool FirstSeasonUp(Team t) => t.Money is { SeasonsAtLevel: 0, ParachuteYears: 0 };
 
-    /// <summary>Whether your club's fans are followed this season: a pro club, in work.</summary>
-    public bool FansFollowed => Employed && !InCollege && HumanTeam.Division != "FIBA";
+    /// <summary>Whether your club's fans are followed this season: a pro club, in work.
+    /// Review (PR #536): not in the summer (the finished season's mood would sit on Home and the Board all summer).</summary>
+    public bool FansFollowed => Employed && !InCollege && HumanTeam.Division != "FIBA" && Phase != SessionPhase.Offseason;
+
+    /// <summary>A league home night of your club: at home, not neutral, the league's regular season (not a cup knockout, the
+    /// playoffs or a continental night, which keep their own full houses).</summary>
+    private bool IsFanNight(MyGame g) => g.Home && !g.Neutral && g.Group == ScheduleFilter.Regular && g.Competition == (InNabl ? League.Name : HumanLeagueName);
+
+    /// <summary>Tonight's league home game of your club, not yet played (null when tonight isn't one).</summary>
+    private MyGame? FanNightTonight() => MyGames().FirstOrDefault(g => g.Date == Today && !g.Played && IsFanNight(g));
 
     /// <summary>Your club's results this season, oldest first (every competition: a cup loss stings too).</summary>
     private List<MyGame> FanGames() => MyGames().Where(g => g.Played).OrderBy(g => g.Date).ToList();
@@ -27,12 +35,11 @@ public sealed partial class GameSession
         if (!FansFollowed) return nights;
         var me = HumanTeam;
         bool up = FirstSeasonUp(me);
-        string league = InNabl ? League.Name : HumanLeagueName;
         var results = new List<bool>();
         int streak = 0;
         foreach (var g in FanGames())
         {
-            if (g.Home && !g.Neutral && g.Group == ScheduleFilter.Regular && g.Competition == league)
+            if (IsFanNight(g))
             {
                 double mood = FanCulture.Mood(me.Money.FanBase, results, up);
                 double fill = FanCulture.Fill(me.Money.FanBase, mood);
@@ -59,7 +66,7 @@ public sealed partial class GameSession
     /// when it isn't one (the arena then draws its usual house).</summary>
     public double? FanFillTonight(Team home)
     {
-        if (!FansFollowed || home != HumanTeam || MyFanMood() is not { } mood) return null;
+        if (!FansFollowed || home != HumanTeam || FanNightTonight() == null || MyFanMood() is not { } mood) return null;
         return FanCulture.Fill(home.Money.FanBase, mood);
     }
 
@@ -79,7 +86,7 @@ public sealed partial class GameSession
     public List<string> FanTip(Team home, Team away)
     {
         var lines = new List<string>();
-        if (!FansFollowed || home != HumanTeam || MyFanMood() is not { } mood) return lines;
+        if (!FansFollowed || home != HumanTeam || FanNightTonight() == null || MyFanMood() is not { } mood) return lines;
         double fill = FanCulture.Fill(home.Money.FanBase, mood);
         int crowd = FanCulture.Crowd(home.ArenaCapacity, fill);
         int streak = MySellOutStreak();
@@ -96,17 +103,22 @@ public sealed partial class GameSession
     }
 
     /// <summary>The results message's "In the stands" section: your fans' nights since the last results message.</summary>
-    private string FanSection()
+    /// <param name="span">The days the message covers (7, or 14 for "Last two weeks").</param>
+    private string FanSection(int span)
     {
         if (!FansFollowed) return "";
         var nights = FanNights();
         if (nights.Count == 0) return "";
+        // Review (PR #536): the nights since the last results message, never before the days this message covers (a cleaned
+        // inbox mustn't re-tell the season), nor before you were hired (a predecessor's nights aren't yours to be told).
         var last = Inbox.Where(m => IsResultsTitle(m.Title) && m.Date < Today).Select(m => (DateOnly?)m.Date).Max();
-        var since = last is { } d && d >= nights[0].Date ? d : nights[0].Date.AddDays(-1);
+        var since = Today.AddDays(-span);
+        if (last is { } d && d > since) since = d;
+        if (Job.HiredOn > since) since = Job.HiredOn;
         var lines = new List<string>();
         var me = HumanTeam;
         string where = Hardwood.Core.World.RealClubs.ArenaOf(me) ?? "the arena";
-        int? turned = null;
+        int? turned = null;   // the night they turned, until they are back
         for (int i = 0; i < nights.Count; i++)
         {
             var n = nights[i];
@@ -121,8 +133,10 @@ public sealed partial class GameSession
                 if (fresh)
                     lines.Add($"The fans have turned: {n.Crowd:N0} of {me.ArenaCapacity:N0} against {n.Opponent.TheFullName}, and chants for a new coach. A run of wins brings them back.");
             }
-            else if (turned is { } t && i > t && n.Mood >= 50 && nights.Skip(t + 1).Take(i - t - 1).All(x => x.Mood < 50))
+            else if (turned != null && n.Mood >= 50)
             {
+                // Review: back above 50 they are back, and a later slide below the line is a new turn.
+                turned = null;
                 if (fresh) lines.Add($"The fans are back: {n.Crowd:N0} against {n.Opponent.TheFullName}, and the boos have turned to cheers.");
             }
         }

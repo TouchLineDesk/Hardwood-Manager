@@ -90,8 +90,18 @@ public class Run362TeamPageTests
                 Assert.InRange(page.Tiles.Count, 4, 6);
                 Assert.Contains(page.Tiles, x => x.Label == "RECORD" && x.Value == page.BigRecord);
                 var seats = Assert.Single(page.Tiles.Where(x => x.Label == "SEATS"));
-                Assert.Equal($"{t.ArenaCapacity:N0}", seats.Value);
-                Assert.Contains("support", seats.Note);
+                // Run 455 (fan culture): your own club's tile is the average crowd of its league home nights, out of the seats.
+                var nights = t == s.HumanTeam ? s.FanNights() : new List<FanNight>();
+                if (nights.Count > 0)
+                {
+                    Assert.Equal($"{(int)Math.Round(nights.Average(n => n.Crowd) / 10.0) * 10:N0}", seats.Value);
+                    Assert.Contains($"of {t.ArenaCapacity:N0}", seats.Note);
+                }
+                else
+                {
+                    Assert.Equal($"{t.ArenaCapacity:N0}", seats.Value);
+                    Assert.Contains("support", seats.Note);
+                }
                 var homeTile = Assert.Single(page.Tiles.Where(x => x.Label == "HOME"));
                 if (row is { G: > 0 } && homeTile.Value != "-")
                 {

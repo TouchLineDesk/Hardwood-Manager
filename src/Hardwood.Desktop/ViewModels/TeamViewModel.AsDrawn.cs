@@ -359,7 +359,7 @@ public sealed partial class TeamViewModel
         if (nights.Count > 0)
         {
             int avg = (int)Math.Round(nights.Average(n => n.Crowd) / 10.0) * 10, sold = nights.Count(n => n.SoldOut);
-            tiles.Add(new("SEATS", $"{avg:N0}", $"a night of {t.ArenaCapacity:N0} · {Drawn.Plural(sold, "sell-out")}", Drawn.Grey,
+            tiles.Add(new("SEATS", $"{avg:N0}", $"average, of {t.ArenaCapacity:N0} · {Drawn.Plural(sold, "sell-out")}", Drawn.Grey,
                 $"The average home crowd in the league this season, of {t.ArenaCapacity:N0} seats. The fans' mood fills the seats: winning and a long run of wins pack the arena; a losing run empties it. Fans now: {FanCulture.Word(s.MyFanMood() ?? 50)}. Support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0}).{favLine}"));
         }
         else

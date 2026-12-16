@@ -82,13 +82,23 @@ public class FanCultureTests
         var told = s.Inbox.Where(m => m.Body.Contains("The city has fallen for")).ToList();
         while (told.Count == 0 && guard++ < 90) { s.AdvanceDay(); told = s.Inbox.Where(m => m.Body.Contains("The city has fallen for")).ToList(); }
         var msg = Assert.Single(told);
+        // Review (PR #536): told once, and never again in the weeks after.
+        var later = s.Today.AddDays(21);
+        while (s.Today < later && guard++ < 200) s.AdvanceDay();
+        Assert.Single(s.Inbox, m => m.Body.Contains("The city has fallen for"));
         Assert.True(GameSession.IsResultsTitle(msg.Title), msg.Title);
         Assert.Contains("In the stands:", msg.Body);
         Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("fans", StringComparison.OrdinalIgnoreCase) && !GameSession.IsResultsTitle(m.Title));
 
         // Every pro club has a favourite from its own roster; the tip names yours at a home game.
         foreach (var t in s.League.Teams.Take(5)) Assert.Contains(s.FanFavourite(t)!, t.Roster);
-        Assert.Contains(s.FanTip(me, s.League.Teams.First(t => t != me)), l => l.StartsWith("The crowd's favourite: "));
-        Assert.Empty(s.FanTip(s.League.Teams.First(t => t != me), me));
+        // The tip speaks only on tonight's league home night.
+        var other = s.League.Teams.First(t => t != me);
+        Assert.Empty(s.FanTip(other, me));
+        while (s.MyGames().FirstOrDefault(g => g.Date == s.Today && !g.Played && g.Home) == null && guard++ < 300) s.AdvanceDay();
+        var tonight = s.MyGames().First(g => g.Date == s.Today && !g.Played && g.Home);
+        Assert.Contains(s.FanTip(me, tonight.Opponent), l => l.StartsWith("The crowd's favourite: "));
+        Assert.Equal(FanCulture.Fill(me.Money.FanBase, s.MyFanMood()!.Value), s.FanFillTonight(me));
+        Assert.Null(s.FanFillTonight(tonight.Opponent));
     }
 }
