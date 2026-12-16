@@ -23,7 +23,7 @@
         </StackPanel>
       </Grid>
 
-      <Grid x:Name="ProgramTiles" ColumnDefinitions="Auto,*" IsVisible="{Binding IsOpen}">
+      <Grid x:Name="ProgramTiles" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding IsOpen}">
         <Border Grid.Column="0" Classes="recruitCard" BorderBrush="{Binding ApprovalBrush}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Width="270" Padding="12,9" VerticalAlignment="Top">
           <Grid ColumnDefinitions="Auto,*">
             <c:Gauge x:Name="ApprovalGauge" Width="80" Value="{Binding Approval}" Maximum="100" Number="{Binding ApprovalNumber}" ArcColor="{Binding ApprovalColor}" VerticalAlignment="Center"/>

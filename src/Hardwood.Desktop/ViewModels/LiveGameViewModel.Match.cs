@@ -64,8 +64,19 @@ public sealed partial class LiveGameViewModel
     /// <summary>How the floor is dressed: the home side's colours and names, or the event's floor (every game, M1).</summary>
     public Hardwood.Core.College.ArenaDress FloorDress { get; private set; } = null!;
     public CourtMarkings Markings { get; private set; }
-    public Avalonia.Media.Color HomeKit => Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor);
-    public Avalonia.Media.Color HomeKitTrim => Avalonia.Media.Color.Parse(HomeTeam.SecondaryColor);
+    /// <summary>H604 (run 456): the home side wears a dark kit, so its discs never look like the away side's white. A light
+    /// primary (the Spurs' silver) wears its secondary when that is dark, else the primary darkened.</summary>
+    public Avalonia.Media.Color HomeKit => HomeKits(HomeTeam.PrimaryColor, HomeTeam.SecondaryColor).Kit;
+    public Avalonia.Media.Color HomeKitTrim => HomeKits(HomeTeam.PrimaryColor, HomeTeam.SecondaryColor).Trim;
+    public static (Avalonia.Media.Color Kit, Avalonia.Media.Color Trim) HomeKits(string primary, string secondary)
+    {
+        var p = Avalonia.Media.Color.Parse(primary); var s = Avalonia.Media.Color.Parse(secondary);
+        static double L(Avalonia.Media.Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255;
+        if (L(p) < HomeKitLight) return (p, s);
+        return L(s) < HomeKitDark ? (s, p) : (Darken(p), p);
+    }
+    /// <summary>H604: a home primary this light (or lighter) would read as the away side's white.</summary>
+    public const double HomeKitLight = 0.6, HomeKitDark = 0.45;
     /// <summary>The away side wears white with its colour as trim (or its own colour if it's light), like the reference.</summary>
     public Avalonia.Media.Color AwayKit => Avalonia.Media.Color.Parse("#F2F4F8");
     public Avalonia.Media.Color AwayKitTrim => Distinct(AwayTeam, Avalonia.Media.Color.Parse("#F2F4F8"));

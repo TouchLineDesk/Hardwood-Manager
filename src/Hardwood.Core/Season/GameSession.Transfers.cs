@@ -288,6 +288,7 @@ public sealed partial class GameSession
     public string AcceptBid(IncomingBid bid)
     {
         if (RosterMovesClosed is { } closed) return closed; // H43 (run 81): a bid left from a job you no longer have
+        if (SaleBlocked() is { } blocked) return blocked;  // H592 (run 456): no selling below the roster minimum in season
         IncomingBids.Remove(bid);
         var p = HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId);
         var buyer = FindTeam(bid.FromTeamId);
@@ -302,6 +303,18 @@ public sealed partial class GameSession
         CompleteTransfer(p, HumanTeam, buyer, bid.Fee, d.Wage, d.Years);
         SaveNow();
         return $"{p.Name} joins {buyer.FullName} for ${bid.Fee / 1e6:F2}M.";
+    }
+
+    /// <summary>
+    /// H592 (run 456): in season a sale may not take your roster below the league's minimum (Rook sold the Go-Go down to 11
+    /// of 13 in January and played the season out short). Sign a player first, then sell. The summer has its own hold and fill.
+    /// </summary>
+    public string? SaleBlocked()
+    {
+        if (!Employed || InCollege || Phase == SessionPhase.Offseason) return null;
+        int have = HumanTeam.Roster.Count, min = MyRosterMin;
+        return have - 1 >= min ? null
+            : $"You can't sell now: you'd have {have - 1} of the {min} players your league needs. Sign a player first, then accept.";
     }
 
     public void RejectBid(IncomingBid bid)
