@@ -138,6 +138,7 @@ public sealed partial class LiveGameViewModel
         else if (!IsNationalGame)
         {
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
+            if (Session.LiveSeries == null && Session.LiveCup == null) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455: tonight's league home night only (FanTip asks)
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
             var watch = Session.CareerMarksTonight(HomeTeam, AwayTeam);
             _calls.Watch = watch;
@@ -172,13 +173,16 @@ public sealed partial class LiveGameViewModel
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NbaCup.Name)
                 with { Sideline = $"{(tie.Neutral ? Hardwood.Core.Season.NbaCup.Venue.ToUpperInvariant() : home.City.ToUpperInvariant())} · {tie.Round.ToUpperInvariant()}" };
         // K48 (run 250): a cup group night: the home floor with the cup's trim, sideline and boards.
+        // Fan culture (run 455): your club's league home night (a cup group night, abroad too) fills to its fans' mood; the
+        // playoffs, cup knockouts and continental nights keep their own houses (FanFillTonight is null for them).
+        Hardwood.Core.College.ArenaDress Fans(Hardwood.Core.College.ArenaDress d) => s.LiveSeries == null && s.FanFillTonight(home) is { } fill ? d with { Crowd = fill } : d;
         if (s.CupGroupNight(home, away, s.Today) is { } night)
-            return Hardwood.Core.College.ArenaDress.ForCupNight(home, away, Hardwood.Core.Names.Brand.TopShort, Hardwood.Core.Season.NbaCup.Name, night.Group.Name);
+            return Fans(Hardwood.Core.College.ArenaDress.ForCupNight(home, away, Hardwood.Core.Names.Brand.TopShort, Hardwood.Core.Season.NbaCup.Name, night.Group.Name));
         if (s.LiveCompetition is { } comp)
             return comp.Kind == Hardwood.Core.World.CompetitionKind.Continental
                 ? Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short, cup: comp.Name)
-                : Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short);
-        return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries);
+                : Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short));
+        return Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries));
     }
 
     /// <summary>The ten at the centre circle before the tip.</summary>

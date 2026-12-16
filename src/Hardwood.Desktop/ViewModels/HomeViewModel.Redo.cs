@@ -417,6 +417,35 @@ public sealed partial class HomeViewModel
 
     // ---------------------------------------------------------------- Latest Headline News
 
+    private NewsItem? FansRow(GameSession s)
+    {
+        if (s.MyFanMood() is not { } mood) return null;
+        int run = s.MySellOutStreak();
+        bool up = GameSession.FirstSeasonUp(s.HumanTeam) && s.FanNights().Count <= 5;
+        string? text = mood < Hardwood.Core.Season.FanCulture.TurnLine ? $"Fans: turning on you (mood {mood:0}). Empty seats at home; a run of wins brings them back."
+            : run >= 5 ? $"Fans: {run} sell-outs in a row at home (mood {mood:0})."
+            : up ? $"Fans: the city has fallen for {s.HumanTeam.TheFullName} in their first season up (mood {mood:0})."
+            : null;
+        if (text == null) return null;
+        NewsItem? f = null;
+        var fav = s.FanFavourite(s.HumanTeam);
+        f = new NewsItem
+        {
+            Tag = "FANS", TagBg = InfoTagBg, TagFg = InfoTagFg, Text = text, Date = s.Today.ToString("MMM d"),
+            Body = $"The fans' mood: {Hardwood.Core.Season.FanCulture.Word(mood)} ({mood:0} of 100). Their mood fills the arena on league nights; the Board page has it beside the fan base."
+                + (fav != null ? $" The crowd's favourite: {fav.Name}." : ""),
+            LinkText = "", Weight = FontWeight.Normal,
+            Toggle = new RelayCommand(() =>
+            {
+                bool open = !f!.IsOpen;
+                foreach (var h in Headlines) h.IsOpen = false;
+                f.IsOpen = open;
+            }),
+            OpenLink = new RelayCommand(() => { }),
+        };
+        return f;
+    }
+
     private void BuildNews(GameSession s)
     {
         // Run 454 (milestones on the night): your players in reach of a big career step in the next game, first.
@@ -443,7 +472,9 @@ public sealed partial class HomeViewModel
             };
             Headlines.Add(w);
         }
-        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(Headlines.Count > 0 ? 5 : 6))   // review: six rows with the watch
+        // Fan culture (run 455): the stands, when they have something to say (turning, a run of sell-outs, a promoted club's honeymoon).
+        if (FansRow(s) is { } fans) Headlines.Add(fans);
+        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(Math.Max(4, 6 - Headlines.Count)))   // review: six rows with the watch
         {
             NewsItem? item = null;
             var (tag, bg, fg) = InboxRules.Tag(m);

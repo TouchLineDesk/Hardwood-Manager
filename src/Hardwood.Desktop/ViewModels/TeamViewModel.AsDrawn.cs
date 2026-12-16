@@ -324,6 +324,7 @@ public sealed partial class TeamViewModel
             if (!college && age >= 29) chips.Add("Veteran roster");
             if (!college && age <= 24.5) chips.Add("Young roster");
         }
+        if (!college && s.FanFavourite(t) is { } fav) chips.Insert(0, $"Fans' favourite: {fav.Name}");   // run 455
         if (t.Money.FanBase >= 75) chips.Add("Passionate support");
         else if (t.Money.FanBase < 35) chips.Add("Small following");
         return chips.Take(4).ToList();
@@ -351,8 +352,19 @@ public sealed partial class TeamViewModel
                 : (atHome.Count == 0 ? "no home games yet · " : "") + (away.Count == 0 ? "no games away yet" : $"away {Rec(away, false)}") + (neutral.Count > 0 ? $" · neutral {neutralRec}" : ""),
             atHome.Count == 0 ? Drawn.Muted : Drawn.Grey,
             "This season's record at home, away and (where there are any) on a neutral floor. The three add up to the record above."));
-        tiles.Add(new("SEATS", $"{t.ArenaCapacity:N0}", $"support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})", Drawn.Grey,
-            "The arena's capacity and the club's following. The game doesn't count a crowd per night yet, so there is no attendance here."));
+        // Fan culture (run 455): your club's crowds this season (from the fans' mood each home night) and every pro club's favourite.
+        var fav = o.College ? null : s.FanFavourite(t);
+        string favLine = fav != null ? $" The crowd's favourite: {fav.Name}." : "";
+        var nights = IsYours ? s.FanNights() : new List<FanNight>();
+        if (nights.Count > 0)
+        {
+            int avg = (int)Math.Round(nights.Average(n => n.Crowd) / 10.0) * 10, sold = nights.Count(n => n.SoldOut);
+            tiles.Add(new("SEATS", $"{avg:N0}", $"average, of {t.ArenaCapacity:N0} · {Drawn.Plural(sold, "sell-out")}", Drawn.Grey,
+                $"The average home crowd in the league this season, of {t.ArenaCapacity:N0} seats. The fans' mood fills the seats: winning and a long run of wins pack the arena; a losing run empties it. Fans now: {FanCulture.Word(s.MyFanMood() ?? 50)}. Support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0}).{favLine}"));
+        }
+        else
+            tiles.Add(new("SEATS", $"{t.ArenaCapacity:N0}", $"support: {TeamOverview.FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})", Drawn.Grey,
+                $"The arena's capacity and the club's following.{favLine}"));
         if (!o.College && t.Money.Ready)
         {
             // H528: in your summer the deals that have ended aren't payroll until you re-sign them: count what the summer page
