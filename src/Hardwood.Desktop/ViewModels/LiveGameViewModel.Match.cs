@@ -135,7 +135,14 @@ public sealed partial class LiveGameViewModel
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
         // Run 453 (honours at the arena): a jersey raised or a statue unveiled by the home club tonight.
-        else if (!IsNationalGame) _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
+        else if (!IsNationalGame)
+        {
+            _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
+            // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
+            var watch = Session.CareerMarksTonight(HomeTeam, AwayTeam);
+            _calls.Watch = watch;
+            _tipNotes.AddRange(watch.Take(2).Select(Hardwood.Core.Season.CareerWatch.TipLine));
+        }
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378

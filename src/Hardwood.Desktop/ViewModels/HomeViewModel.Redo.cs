@@ -419,6 +419,30 @@ public sealed partial class HomeViewModel
 
     private void BuildNews(GameSession s)
     {
+        // Run 454 (milestones on the night): your players in reach of a big career step in the next game, first.
+        if (s.MilestoneWatch() is { } watch)
+        {
+            NewsItem? w = null;
+            var g = watch.Game;
+            string next = $"Next: {(g.Home ? "v" : "at")} {g.Opponent.FullName}, {g.Date:ddd, MMM d}.";
+            w = new NewsItem
+            {
+                Tag = "WATCH", TagBg = InfoTagBg, TagFg = InfoTagFg,
+                Text = "Milestone watch: " + Hardwood.Core.Season.CareerWatch.WatchLine(watch.Marks[0]) + (watch.Marks.Count > 1 ? $" (+{watch.Marks.Count - 1})" : ""),
+                Date = g.Date.ToString("MMM d"),
+                Body = string.Join("\n", watch.Marks.Select(Hardwood.Core.Season.CareerWatch.WatchLine)) + "\n\n" + next
+                    + " Watch the game to see it happen: the call comes when he passes it.",
+                LinkText = "", Weight = FontWeight.SemiBold,
+                Toggle = new RelayCommand(() =>
+                {
+                    bool open = !w!.IsOpen;
+                    foreach (var h in Headlines) h.IsOpen = false;
+                    w.IsOpen = open;
+                }),
+                OpenLink = new RelayCommand(() => { }),
+            };
+            Headlines.Add(w);
+        }
         foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(6))
         {
             NewsItem? item = null;
@@ -439,7 +463,7 @@ public sealed partial class HomeViewModel
             };
             Headlines.Add(item);
         }
-        NewsEmpty = Headlines.Count > 0 ? "" : s.Inbox.Any(m => InboxRules.IsQuestion(s, m))
+        NewsEmpty = Headlines.Any(h => h.Tag != "WATCH") ? "" : s.Inbox.Any(m => InboxRules.IsQuestion(s, m))
             ? "No new stories. What's waiting on you is under Needs you."
             : "No stories yet. They arrive as the season moves.";
     }

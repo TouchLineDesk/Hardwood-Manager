@@ -196,8 +196,9 @@ public sealed partial class GameSession
             // Since real careers carry in (R2 part 2b), veterans pass round numbers often: your players' smaller steps go
             // to the digest with everyone else's, and the big ones still arrive on their own (inbox volume, #226).
             foreach (var m in passed)
-                if (box.Team == HumanTeam && m.Threshold >= (m.Stat == "points" ? 10_000 : m.Stat == "games" ? 750 : m.Stat == "rebounds" ? 5_000 : 4_000))
-                    Post($"Milestone: {m.PlayerName} passes {m.Threshold:N0} {m.Stat}", $"{m.Text} on {Today:MMM d}.", "League");
+                if (box.Team == HumanTeam && CareerWatch.Big(m.Stat, m.Threshold))
+                    // Run 454 (milestones on the night): the message tells the night (the game, his line in it, the result).
+                    Post($"Milestone: {m.PlayerName} passes {m.Threshold:N0} {m.Stat}", MilestoneNight(m, l, box.Team, box == r.Home ? r.Away.Team : r.Home.Team, r), "League");
                 else if (box.Team == HumanTeam)
                     PostWorld($"Milestone: {m.PlayerName} passes {m.Threshold:N0} {m.Stat}", $"{m.Text} on {Today:MMM d}.");
                 else if (m.Threshold >= (m.Stat == "points" ? 20_000 : m.Stat == "games" ? 1_000 : 10_000))

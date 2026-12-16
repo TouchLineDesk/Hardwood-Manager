@@ -1,0 +1,83 @@
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// Milestones celebrated on the night (Danny's `danny-choices-dec16`, run 454). The record book still finds every career
+/// milestone after each game (<see cref="RecordBook.CheckMilestones"/>); this adds the night around the big ones: who is in
+/// reach before a game (the live tip and Home's milestone watch), the live call (<see cref="Presentation.GameCalls"/>'s
+/// watch) and the inbox story told as the night it was. News budget (`danny-safeguards-dec14`): no new message; your
+/// player's milestone message already existed, it now says how the night went.
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>The big career steps the players in tonight's top-league game could pass in it, home side first. Empty for
+    /// a game outside the top league (its careers are the top league's), college and national games.</summary>
+    public List<CareerMark> CareerMarksTonight(Team home, Team away)
+    {
+        var list = new List<CareerMark>();
+        if (!League.Teams.Contains(home) || !League.Teams.Contains(away)) return list;
+        foreach (var t in new[] { home, away })
+            list.AddRange(CareerMarksFor(t));
+        return list;
+    }
+
+    /// <summary>One club's players within reach of a big career step in their next game (fit players only).</summary>
+    public List<CareerMark> CareerMarksFor(Team t)
+    {
+        var list = new List<CareerMark>();
+        if (!League.Teams.Contains(t)) return list;
+        foreach (var p in t.Roster.Where(p => !p.IsHurt(Today)).OrderBy(p => p.Id))
+        {
+            var career = League.Careers.GetValueOrDefault(p.Id);
+            var s = Stats.GetValueOrDefault(p.Id);
+            int games = (career?.Games ?? 0) + (s?.Games ?? 0);
+            if (games == 0) continue;
+            var totals = new (string stat, int total, double perGame)[]
+            {
+                ("points", (career?.Points ?? 0) + (s?.Points ?? 0), PerGame(s?.Points, s?.Games, career?.Points, career?.Games)),
+                ("rebounds", (career?.Rebounds ?? 0) + (s == null ? 0 : s.OReb + s.DReb), PerGame(s == null ? null : s.OReb + s.DReb, s?.Games, career?.Rebounds, career?.Games)),
+                ("assists", (career?.Assists ?? 0) + (s?.Assists ?? 0), PerGame(s?.Assists, s?.Games, career?.Assists, career?.Games)),
+                ("games", games, 1),
+            };
+            foreach (var (stat, total, perGame) in totals)
+            {
+                if (CareerWatch.Next(stat, total) is not { } at) continue;
+                if (League.Records.Milestones.Any(m => m.PlayerId == p.Id && m.Stat == stat && m.Threshold == at)) continue;
+                if (CareerWatch.InReach(stat, at - total, perGame)) list.Add(new CareerMark(p.Id, p.Name, stat, at, total));
+            }
+        }
+        return list;
+    }
+
+    private static double PerGame(int? seasonTotal, int? seasonGames, int? careerTotal, int? careerGames) =>
+        seasonGames is > 0 ? (double)seasonTotal!.Value / seasonGames.Value
+        : careerGames is > 0 ? (double)careerTotal!.Value / careerGames.Value : 0;
+
+    /// <summary>Home's milestone watch: your players within reach of a big career step in your next game (today's included),
+    /// with that game. Empty out of work, in college, or with no top-league game next.</summary>
+    public (MyGame Game, List<CareerMark> Marks)? MilestoneWatch()
+    {
+        if (!Employed || InCollege || NextClubGame is not { } g) return null;
+        var marks = CareerMarksFor(HumanTeam);
+        return marks.Count == 0 ? null : (g, marks);
+    }
+
+    /// <summary>The inbox story of your player's milestone night: who it was against, what he had in the game and how it
+    /// finished (the game is over when it's told).</summary>
+    internal string MilestoneNight(Milestone m, PlayerLine l, Team us, Team opp, GameResult r)
+    {
+        int game = m.Stat switch { "points" => l.Points, "rebounds" => l.Rebounds, "assists" => l.Assists, _ => 0 };
+        bool home = r.Home.Team == us;
+        int usPts = home ? r.Home.Points : r.Away.Points, themPts = home ? r.Away.Points : r.Home.Points;
+        string where = home ? "at home" : $"in {opp.City}";
+        string result = usPts > themPts ? $"a {usPts}-{themPts} win" : $"a {themPts}-{usPts} loss";
+        string first = m.Stat == "games"
+            ? $"{m.PlayerName} played the {CareerWatch.Ordinal(m.Threshold)} game of his career tonight, against the {opp.FullName} {where} ({result})."
+            : $"{m.PlayerName} passed {m.Threshold:N0} career {m.Stat} tonight against the {opp.FullName} {where}, with {game} in the game ({result}).";
+        string crowd = home ? "The game stopped for a moment while the building stood, and his teammates met him at the bench."
+            : "The home crowd stood to applaud him, and his teammates met him at the bench.";
+        return $"{first} {crowd}";
+    }
+}

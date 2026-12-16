@@ -22,6 +22,10 @@ public sealed class GameCalls
 
     /// <summary>The unanswered points of the side on a run (+ home, − away), for tests.</summary>
     public int Run => _runSide * _runPoints;
+
+    /// <summary>Run 454 (milestones on the night): the big career steps in reach tonight (<see cref="Season.CareerWatch"/>);
+    /// when a player passes one in the game, it is the possession's first call.</summary>
+    public IReadOnlyList<Season.CareerMark> Watch { get; set; } = Array.Empty<Season.CareerMark>();
     public int LeadChanges => _leadChanges;
 
     /// <summary>The calls for one possession just played, most important first, at most <see cref="MaxPerPossession"/>.</summary>
@@ -72,6 +76,12 @@ public sealed class GameCalls
         {
             if (!involved.Contains(line.Player)) continue;
             string who = CallName(line.Player, shared);
+            foreach (var m in Watch)
+            {
+                if (m.PlayerId != line.Player.Id || m.Stat == "games") continue;
+                int tonight = m.Stat switch { "points" => line.Points, "rebounds" => line.Rebounds, _ => line.Assists };
+                if (tonight >= m.Need && Say(line.Player, $"career-{m.Stat}")) big.Insert(0, Season.CareerWatch.Call(m, home.Lines.Contains(line)));
+            }
             if (line.FouledOut && Say(line.Player, "out")) big.Insert(0, $"{who} has fouled out with {line.Points} points");
             else if (line.Fouls == foulOut - 1 && foulOut > 1 && Say(line.Player, "trouble"))
                 small.Add($"{who} picks up his {Ordinal(line.Fouls)} foul: one more and he's done");
