@@ -619,7 +619,9 @@ public static class Board
             // H624 (run 450): when the cap takes off more than a season's rise, the place the goal names would take far more
             // wins than the target asks (Anchorage, 6-56, was set "top three in the division … about 11 wins"); the goal
             // follows the target: show progress.
-            if ((!goalMet || previous.Goal == SeasonGoal.Develop) && asked - e.TargetWins > rise && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a place goal met (the finder: 11-51 met "progress", then "top three, about 16 wins")
+            // H633 (run 456): any real cut (PlaceCutWins of 82), not only one past a season's rise; a one-win trim of a near miss keeps its goal (review). Altiri Chiba (17-43) was set "make the playoffs (that
+            // takes about 21 wins)" and Anchorage (11-51) "top three in the division (about 16 wins)": the place takes far more.
+            if ((!goalMet || previous.Goal == SeasonGoal.Develop) && asked - e.TargetWins >= Math.Max(2, (int)Math.Round(PlaceCutWins * ctx.SeasonGames / 82.0)) && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a place goal met (the finder: 11-51 met "progress", then "top three, about 16 wins")
             {
                 e.Goal = SeasonGoal.Develop; e.PromoteNote = null;
                 e.Demands.Remove(Demand.MakePlayoffs);
@@ -632,6 +634,9 @@ public static class Board
             e.TargetWins = Math.Min(e.TargetWins, Math.Max(lastRegular + CollegeProgressWins, (int)Math.Round(ctx.SeasonGames * 0.4)));
         return e;
     }
+
+    /// <summary>H633 (run 456): a cut (of 82) this big or bigger turns a place goal into "show progress".</summary>
+    public const int PlaceCutWins = 3;
 
     /// <summary>H376 (run 446): the most (of 82) a pro target asks past the wins the club just managed.</summary>
     public const int TargetRiseOverWins = 6;
@@ -916,12 +921,16 @@ public static class Board
         double ceiling = RiseCeiling(start, wins >= losses ? pace / 2 : 0, ctx.IsCollege);   // a losing record earns no extra
         // The review of #533: the week-by-week ceiling is the review's, so a met goal never falls at the review (H70): a pro losing
         // record never drifts into "Secure", and a winning one on target may reach "content" as the review allows.
+        double riseOnly = ceiling;   // H635 (review): the losing record is named only when it is the tighter limit
         if (!ctx.IsCollege && wins < losses) ceiling = Math.Min(ceiling, Math.Max(LosingCap, start));
         else if (!ctx.IsCollege && pace >= 0) ceiling = Math.Max(ceiling, ContentLine + 5);
         if (level > Math.Max(job.Confidence, ceiling))
         {
             double capped = Math.Max(job.Confidence, ceiling);
-            drivers.Add(new BoardDriver("A season's rise", $"The board's mood rises at most {ceiling - start:0} points over a season like this", capped - level));
+            // H635 (run 456): say why when the losing record is what holds it.
+            drivers.Add(new BoardDriver("A season's rise", !ctx.IsCollege && wins < losses && Math.Max(LosingCap, start) < riseOnly
+                ? $"While the record is under .500, the board's mood stays under {Math.Max(LosingCap, start):0}"
+                : $"The board's mood rises at most {ceiling - start:0} points over a season like this", capped - level));
             level = capped;
         }
         double rate = Math.Clamp(games / full, 0.1, 1) * 0.18 * impatience;
@@ -1467,7 +1476,8 @@ public static class Board
         {
             // A goal met on a winning record may still reach "content", however low the season began.
             // Nor does the cap pull a kept coach under the floors above (all at 30 or less).
-            job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(RiseCeiling(seasonStart, wins >= losses ? winsVsTarget : 0, false), diff >= 0 && wins >= losses ? ContentLine + 5 : 0), 30));
+            // H633 (run 456): a missed goal earns no per-win lift (Altiri Chiba 47 → 85 at 30-30, playoffs missed).
+            job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(RiseCeiling(seasonStart, wins >= losses && diff >= 0 ? winsVsTarget : 0, false), diff >= 0 && wins >= losses ? ContentLine + 5 : 0), 30));
             if (wins < losses) job.Confidence = Math.Min(job.Confidence, Math.Max(LosingCap, seasonStart));
         }
         if (ctx.IsCollege && !sacked)
@@ -1588,6 +1598,9 @@ public static class Board
             // H607 (run 444): past the goal but short of the win target is "pleased", not "delighted" (Phoenix 37-45 against 39).
             : diff >= 1 && !relegated && !ctx.IsCollege && winsVsTarget < 0
                 ? $"{owner} is pleased the goal was beaten, though the record fell short of the {e.TargetWins}-win target. Board confidence: {job.Confidence:0}/100."
+            // H634 (run 456): a losing record that only met its win target isn't a delight (Charlotte, 34-48 twice, target 34).
+            : diff >= 1 && !relegated && !ctx.IsCollege && wins < losses && ahead < PleasedPastTarget   // review: per 82, as the rest of the verdicts
+                ? $"{owner} is satisfied: the goal was met, but {wins}-{losses} is still a losing record{(lastPct is { } lp2 && wins / Math.Max(1.0, wins + losses) <= lp2 + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
             : diff >= 1 && !relegated ? $"{owner} is delighted."
             // H188 (run 182): half a college step past the goal (the Elite Eight against a Sweet 16 goal) is a goal beaten,
             // not "about what the seed promised" (Florida, a 2-seed, read "hoped for more").

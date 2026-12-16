@@ -369,6 +369,9 @@ public sealed partial class GameSession
         return true;
     }
 
+    /// <summary>H594 (run 456): the most a pro club's job standing may sit above your reputation for it to approach you unasked.</summary>
+    public const double ApproachReach = 10;
+
     /// <summary>Out of work: a college opening joins the list when the program would consider you.</summary>
     private bool OpenWhileOut(Team t, string successor, string old)
     {
@@ -403,6 +406,9 @@ public sealed partial class GameSession
         foreach (var (v, t) in openings)
         {
             if (offers.Count >= MaxApproaches) break;
+            // H594 (run 456): a club comes to you unasked only when your name is near its job's standing. A tier-5 coach at
+            // reputation 30 was offered Basket Zaragoza (ACB), Panathinaikos and Real Madrid after one good season.
+            if (!IsCollegeProgram(t!) && Coach.Reputation < JobPrestige(t!) - ApproachReach) continue;
             double chance = HireChanceFor(t!) * (overachieved ? 0.6 : 0.08); // H194: a college coach's pro chances too
             if (!rng.Chance(chance)) continue;
             v.Status = "offered"; v.Approach = true; v.DecideOn = Today.AddDays(7);

@@ -76,7 +76,7 @@ public static class Assistant
             notes.Add(n.Text);
         }
         var (gameTitle, why) = LastGame(s);
-        return new GuideAdvice(stage, Headline(s, tasks, rotationHolds), tasks, title, tip, notes, gameTitle, why);
+        return new GuideAdvice(stage, Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress)), tasks, title, tip, notes, gameTitle, why);
     }
 
     /// <summary>
@@ -184,13 +184,17 @@ public static class Assistant
     // ------------------------------------------------------------------------------------------
     // What to do next
 
-    private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds)
+    private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds, bool firstWeek = false)
     {
         if (!s.Employed) return "We need a job, coach.";
         // H388 (run 374): only a question, a call-up that's due or a hurt player in your rotation holds the game, so only they "need you before we play on"; the
         // rest reads as Home's headline does.
         int holding = s.WaitingQuestions().Count + (s.CallUpStopDue ? 1 : 0) + (rotationHolds ? 1 : 0);
         if (holding > 0) return holding == 1 ? "One thing needs you before we play on." : $"{holding} things need you before we play on.";
+        // H575 (run 456): one voice on day one. While Home's first-week strip shows its steps, the assistant points to it rather
+        // than saying "Ready to play on" beside three "To do" steps.
+        if (firstWeek && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
+            return "First week: set the steps on Home, or hand them to me. All optional.";
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
             : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
             : "Nothing urgent. We're good to play on.";
@@ -443,8 +447,8 @@ public static class Assistant
             .OrderByDescending(x => x.pot).Take(2).ToList();
         foreach (var (p, pot, mpg, _) in young)
             tips.Add(new($"young-{p.Id}-{s.Phase == SessionPhase.Offseason}", s.Phase == SessionPhase.Offseason
-                ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot)} but played {mpg:F0} minutes a game last season. Plan real minutes for him next year."
-                : $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot)} but plays {mpg:F0} minutes. Young players develop faster with real minutes."));
+                ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)} but played {mpg:F0} minutes a game last season. Plan real minutes for him next year."
+                : $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)} but plays {mpg:F0} minutes. Young players develop faster with real minutes."));
 
         // Heavy minutes.
         var tired = s.Phase == SessionPhase.Offseason ? new List<Player>()
@@ -499,6 +503,12 @@ public static class Assistant
         }
         return tips;
     }
+
+    /// <summary>H574 (run 456): in the top league a potential is told against that league (Dëmin, a lottery pick already in the
+    /// NBA, read "could become a pro in a good league").</summary>
+    private static string Level(int ca, bool topLeague) => topLeague && ca < 140
+        ? ca >= 120 ? "rotation player here" : "bench player here"
+        : Level(ca);
 
     private static string Level(int ca) => ca switch
     {
