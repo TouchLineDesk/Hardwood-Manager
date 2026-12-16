@@ -111,8 +111,27 @@ public sealed partial class GameSession
             _myGraduates = null;
         }
         if (Employed && !InCollege && ours.Count > 0)
-            Post("Your draft", string.Join("\n", ours.Select(d => $"Pick {d.Pick}: {d.Player.Name} ({d.Player.PrimaryPosition}, age {d.Player.Age(Offseason.Date)}), ${d.Player.Contract!.Salary / 1e6:F2}M a year for {d.Player.Contract.Years} years (your option on the last)."))
+        {
+            // Run 458 (K79): your pick is draft night's story, not a list line: where the board had him, the studio's grade,
+            // and for a top-three pick the city's welcome.
+            var board = DraftNight.BoardOf(Offseason, p => p.PotentialAbility);
+            string Line(DraftPick d)
+            {
+                var p = d.Player;
+                int rank = board.IndexOf(p) + 1;
+                return $"Pick {d.Pick}: {p.Name} ({p.PrimaryPosition}, age {p.Age(Offseason.Date)}, CA {p.CurrentAbility}, potential {p.PotentialAbility}"
+                    + (SchoolOfGraduate(p) is { } sch ? $", from {sch}" : "") + $"). Our board had him {DraftNight.OrdinalOf(Math.Max(1, rank))}: the studio's {DraftNight.GradeLine(Math.Max(1, rank), d.Pick)}."
+                    + $"\nHis deal: ${p.Contract!.Salary / 1e6:F2}M a year for {p.Contract.Years} years (your option on the last).";
+            }
+            var top = ours.OrderBy(d => d.Pick).First();
+            string welcome = top.Pick <= 3
+                ? $"\n\n{HumanTeam.City} has its new face: {top.Player.Name} was the {DraftNight.OrdinalOf(top.Pick)} pick in the country, and the fans at the draft party chanted his name. He reports for summer workouts next week."
+                : "";
+            Post(ours.Count == 1 ? $"Draft night: {top.Player.Name} is yours at No. {top.Pick}" : $"Draft night: your {ours.Count} picks",
+                string.Join("\n\n", ours.OrderBy(d => d.Pick).Select(Line)) + welcome
+                + "\n\nThe night's broadcast is on the Offseason page (Draft night)."
                 + (League.Finance.OpenMarket ? "\n\nA pick is compulsory, so the owner has added each rookie's wage to your wage budget." : ""), "Draft");
+        }
     }
 
     /// <summary>Human draft pick; then AI picks run until the human is on the clock again or the draft ends.</summary>

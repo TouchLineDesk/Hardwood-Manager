@@ -146,7 +146,7 @@ public class CollegeDraftSessionTests
             Assert.Contains(choice, back.HumanTeam.Roster);
             Assert.Equal(3, choice.Contract!.Years);
             Assert.Equal(OffseasonPhase.FreeAgency, back.Offseason.Phase);
-            Assert.Contains(back.Inbox, m => m.Title == "Your draft");
+            Assert.Contains(back.Inbox, m => m.Title.StartsWith("Draft night: ")); // run 458 (K79): your pick is draft night's story
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

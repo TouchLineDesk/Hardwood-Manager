@@ -74,7 +74,7 @@ public sealed partial class GameSession
             // H456's review (run 372): playoff games outside the NBA no longer bring a weekly message.
             && (InNabl || World.FixturesOf(HumanTeam.Id).Any(x => !x.fixture.Played && x.fixture.Stage == CompetitionSeason.RegularSeason))));
         if (!now && resultsComing && WorldDigest.Count < 80 && WeekRecruiting.Count < 12) return;
-        if (!now && Today.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
+        if (!now && DigestDay.DayNumber - LastDigest.DayNumber < 14 && WorldDigest.Count < 40 && WeekRecruiting.Count < 12) return; // fortnightly (review #4)
         // H579 (run 432): a coach outside college isn't sent a digest that is only high-school recruiting (Phoenix's October
         // digests were four commitments and nothing else); the stories stay on the Leagues page's news.
         if (WeekRecruiting.Count == 0 && OnlyRecruitingForAPro())

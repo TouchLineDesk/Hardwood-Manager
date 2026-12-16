@@ -121,8 +121,7 @@ public static class DraftNight
         if (picks.Count == 0 && o.Phase != OffseasonPhase.Draft) return beats;
         bool Grad(Player p) => myGraduates != null && myGraduates.Contains(p.Id);
         // The pros' board as the viewer reads it: every graduate in the pool, best read of potential first.
-        var pool = picks.Select(d => d.Player).Concat(o.Prospects).Distinct()
-            .OrderByDescending(p => range(p).Mid).ThenByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+        var pool = BoardOf(o, p => range(p).Mid);
         int Rank(Player p) => pool.IndexOf(p) + 1;
         var ours = (myClass ?? (IReadOnlyCollection<Player>)pool.Where(Grad).ToList()).OrderByDescending(p => range(p).Mid).ToList();
         beats.Add(new DraftBeat(DraftOpen, 0, null, null, "", "", "DRAFT NIGHT", Host,
@@ -140,7 +139,7 @@ public static class DraftNight
             string first = p.Name.Split(' ')[^1];
             StudioAnalyst who; string line;
             if (grad) { who = Host; line = $"One of yours, Coach. {first} leaves {sch} as the {Ordinal(d.Pick)} pick, and recruits will hear about it."; }
-            else if (myClub) { who = Host; line = $"That's your pick: {p.Name}, {Pos(p)} out of {sch}."; }
+            else if (myClub) { who = Host; line = $"That's your pick: {p.Name}, {Pos(p)} out of {sch}. Our board had him {Ordinal(rank)}: {GradeLine(rank, d.Pick)}."; }
             else if (rank == 1) { who = Numbers; line = d.Pick == 1 ? $"The best graduate on our board goes first. No surprise." : $"The best graduate on our board, and he lasted to {Ordinal(d.Pick)}. {d.Team.FullName} will be thrilled."; }
             else if (rank <= d.Pick - 4) { who = Numbers; line = $"A steal at {d.Pick}: our board had {first} {Ordinal(rank)}."; }
             else if (rank >= d.Pick + 5) { who = Numbers; line = $"A reach: our board had {first} {Ordinal(rank)}. {d.Team.FullName} see something we don't."; }
@@ -166,6 +165,32 @@ public static class DraftNight
         beats.Add(new DraftBeat(DraftClose, 0, null, null, "", "", "THE DRAFT IS DONE", Host, close, false, false));
         return beats;
     }
+
+    /// <summary>The pros' board as the viewer reads it: every graduate of this draft (picked or still in the pool), the best
+    /// read of potential first.</summary>
+    public static List<Player> BoardOf(Offseason o, Func<Player, double> mid) =>
+        o.Report.Draft.OrderBy(d => d.Pick).Select(d => d.Player).Concat(o.Prospects).Distinct()
+            .OrderByDescending(mid).ThenByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+
+    /// <summary>Run 458 (K79): the studio's grade for a pick, by where the board had him against where he went.</summary>
+    public static string Grade(int boardRank, int pick) => (pick - boardRank) switch
+    {
+        >= 4 => "A",
+        >= 1 => "A-",
+        0 => "B+",
+        >= -4 => "B",
+        _ => "C",
+    };
+
+    /// <summary>The grade with its reason ("grade A-, value at 5").</summary>
+    public static string GradeLine(int boardRank, int pick)
+    {
+        string g = Grade(boardRank, pick);
+        string why = pick - boardRank >= 4 ? "a steal" : pick > boardRank ? $"value at {pick}" : pick == boardRank ? "the right man at the right pick" : pick - boardRank >= -4 ? "a fair pick" : "a reach";
+        return $"grade {g}, {why}";
+    }
+
+    public static string OrdinalOf(int n) => Ordinal(n);
 
     private static string Pos(Player p, bool cap = false)
     {

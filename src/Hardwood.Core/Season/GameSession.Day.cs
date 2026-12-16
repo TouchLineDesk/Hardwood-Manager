@@ -275,8 +275,10 @@ public sealed partial class GameSession
             if (Today == TradeDeadline && !InCollege && !League.Finance.OpenMarket)
                 Post("Trade deadline has passed", "No more trades until the season ends.", "League");
             // On the open market there are no trades (#80): the January window has shut instead (critic review #8).
-            if (Today == new DateOnly(League.Season + 1, 2, 1) && !InCollege && League.Finance.OpenMarket)
+            // Run 458 (K78): the eve's story (Jan 31) told the coach already, so the shut line comes only without it.
+            if (Today == new DateOnly(League.Season + 1, 2, 1) && !InCollege && League.Finance.OpenMarket && !WindowEveTold)
                 Post("The January window has shut", "No more transfers until the summer window opens.", "League");
+            JanuaryWindowDay(); // run 458 (K78): veteran bids on Jan 8 and 22, the window-eve story on Jan 31
 
             if (Today == AllStarDate && Midseason == null)
             {

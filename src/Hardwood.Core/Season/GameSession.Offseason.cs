@@ -25,6 +25,7 @@ public sealed partial class GameSession
         Postseason!.FillOutcome(outcome);
 
         Phase = SessionPhase.Offseason;
+        SummerBegan = Today;   // run 458 (K79): the summer's own first day, for the jump once the summer's clock has moved
         MarkFacilityDecider();
         Offseason = new Offseason(League, outcome, Stats, _rng) { HumanTeamId = ControlledTeamId, PendingCommitments = PendingCommitments, BarredFromHuman = BarredFromYou };
         DraftBoard.Clear();   // run 365: a new class, a new board
@@ -230,6 +231,7 @@ public sealed partial class GameSession
                 Offseason.AdvanceToDraft();
                 if (Offseason.CollegeDraftOn)
                 {
+                    SummerClockTo(SummerCalendar.DraftNight(SummerYear)); // run 458 (K79): draft night is its own day
                     // D40: the computer clubs pick until you're on the clock (or the draft is over).
                     Offseason.AutoDraftUntil(ControlledTeamId);
                     // Review #12, Top fix 1 (run 42): no separate "on the clock" message: the lottery message says how to pick,
@@ -239,9 +241,11 @@ public sealed partial class GameSession
                 }
                 if (League.Finance.OpenMarket)
                 {
+                    SummerClockTo(SummerCalendar.FreeAgencyOpens(SummerYear)); // run 458 (K79): no draft for you: free agency's day
                     OpenFreeAgencyOnTheOpenMarket();
                     break;
                 }
+                SummerClockTo(SummerCalendar.DraftNight(SummerYear));
                 Offseason.AutoDraftUntil(ControlledTeamId);
                 if (Offseason.DraftComplete) AdvanceOffseason();
                 else Post("You're on the clock", $"Pick {Offseason.NextPickIndex + 1} (round {Offseason.CurrentRound}). {Offseason.Prospects.Count} prospects remain.", "Draft");
@@ -255,6 +259,7 @@ public sealed partial class GameSession
                 }
                 Offseason.AdvanceToFreeAgency(); // your scouts make any pick you haven't
                 AnnounceDraft();
+                SummerClockTo(SummerCalendar.FreeAgencyOpens(SummerYear)); // run 458 (K79): free agency opens on its own day
                 // Run 338: the real world's college draft (D40) took this path, which skipped K1's start-of-free-agency choice,
                 // so a relegated club's stars used their release clauses only at the summer's end, after every club had signed,
                 // and opened the season unsigned (Zion Williamson, Brandon Ingram, Trae Young and Darius Garland on seed 2026).
@@ -262,6 +267,7 @@ public sealed partial class GameSession
                 OpenFreeAgencyOnTheOpenMarket();
                 break;
             case OffseasonPhase.Draft:
+                SummerClockTo(SummerCalendar.FreeAgencyOpens(SummerYear));
                 Offseason.AdvanceToFreeAgency();
                 UseReleaseClauses();   // K1 (run 111): before anyone signs, so released stars are in the top league's pool
                 Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason, ControlledTeamId);
@@ -280,6 +286,7 @@ public sealed partial class GameSession
                 Offseason.HumanRosterMin = Employed && InNabl && GoingDown() ? GameWorld.RosterMinimum : null;
                 World.DelegateSignings = Employed && Delegated.Signings;
                 World.HumanClubId = Employed && !InCollege ? HumanTeam.Id : null;
+                SummerClockTo(SummerCalendar.SummerCloses(SummerYear)); // run 458 (K79): the end-of-summer fill is dated when it happens
                 Offseason.Complete();
                 PostSummerSignings();
                 CloseSummerOpenings();
