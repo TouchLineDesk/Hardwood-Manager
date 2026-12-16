@@ -173,6 +173,7 @@ public sealed class SaveFile
         Exec(conn, "INSERT INTO meta(key, value) VALUES('second_careers', $v)", ("$v", ToJson(league.SecondCareers)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('ability_log', $v)", ("$v", ToJson(league.AbilityLog)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('hall_pending', $v)", ("$v", ToJson(league.HallPending)));
+        Exec(conn, "INSERT INTO meta(key, value) VALUES('honour_nights', $v)", ("$v", ToJson(league.Honours)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('rivalry_heat', $v)", ("$v", ToJson(league.RivalryHeat)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('staff_shortlist', $v)", ("$v", ToJson(league.StaffShortlist)));
 
@@ -352,6 +353,11 @@ public sealed class SaveFile
         {
             cmd.CommandText = "SELECT value FROM meta WHERE key = 'hall_pending'"; // H244 (run 240); older saves have none
             if (cmd.ExecuteScalar() is string json && FromJson<Dictionary<int, int>>(json) is { } pending) league.HallPending = pending;
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT value FROM meta WHERE key = 'honour_nights'"; // run 453; older saves have none
+            if (cmd.ExecuteScalar() is string json && FromJson<Season.HonourBook>(json) is { } honours) league.Honours = honours;
         }
         using (var cmd = conn.CreateCommand())
         {

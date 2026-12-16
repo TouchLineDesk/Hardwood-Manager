@@ -55,6 +55,7 @@ public sealed partial class GameSession
         if (CollegeDraft.SetUp(Offseason, League, World, _rng)) AnnounceDraftLottery();
 
         AnnounceAwards(Offseason.Summary!);
+        PlanHonourNights(); // run 453: the Hall's induction night, jersey nights and statues
         PostAlmanac(); // W2 (run 225): the season's almanac, after the summer's retirements and Hall of Fame
         FacilitiesSummerNews();
         // Run 42 (review #12, Top fix 1): in the NBA the summer's notes ride in "Contract decisions"; elsewhere they post as before.
@@ -173,9 +174,7 @@ public sealed partial class GameSession
         var ours = a.AllLeague.SelectMany(t => t).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => Name(id)).ToList();
         if (ours.Count > 0) parts.Insert(0, $"Your All-League honourees: {string.Join(", ", ours)}.");
         PostPro($"Season awards: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards");
-        var honours = Offseason!.Report.HallOfFame.Select(h => HallOfFameLine(h, League.Careers[h.Id]))
-            .Concat(Offseason.Report.RetiredNumbers.Select(x => $"{x.Item2.FullName} retire {x.Item1.Name}'s number.")).ToList();
-        if (honours.Count > 0) PostPro(honours.Count == 1 ? honours[0].Split(',')[0].Split(" retire ")[0] : $"Hall of Fame and retired numbers ({honours.Count})", string.Join("\n", honours), "Awards");
+        // Run 453 (honours at the arena): the Hall class and the retired jerseys are told on their own nights (PlanHonourNights).
     }
 
     /// <summary>

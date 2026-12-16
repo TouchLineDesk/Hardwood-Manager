@@ -239,6 +239,7 @@ public sealed partial class GameSession
         VisitsDay(); // K75 B (run 439): official visits booked for today's home game
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final
+        HonourNightsDay(); // run 453: the Hall's induction night, jerseys raised, statues unveiled
         ProgramRecordDay(); // W7 (run 251): your program's record chases
         PlayFibaWindows(); // I3 (run 210): the qualifying windows, by quick result on their own stream
         NationalJobDay(); // I6a (run 214): the national-team offers, on their own stream
