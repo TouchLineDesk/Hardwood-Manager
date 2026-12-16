@@ -46,12 +46,13 @@ public sealed partial class GameSession
         if (book.Nights.Count == 0) return;
         foreach (var n in book.Nights.Where(n => n.On == null && Today >= n.From).ToList())
         {
-            if (n.Kind == "hall") { n.On = jump ? n.From : Today; TellHallNight(n); continue; }
+            // Review: a night is marked told only when it can be told (a man the save no longer has waits, then drops).
+            if (n.Kind == "hall") { if (TellHallNight(n, jump ? n.From : Today)) n.On = jump ? n.From : Today; continue; }
             if (jump) continue;   // a club's night waits for its home game
             var g = Schedule.FirstOrDefault(x => x.Date == Today && x.Home.Id == n.ClubId && Results.ContainsKey(x.Index));
             if (g == null) continue;
+            if (!TellClubNight(n, g.Home, g.Away)) continue;
             n.On = Today; n.OpponentId = g.Away.Id;
-            TellClubNight(n, g.Home, g.Away);
         }
         // Told nights leave the book after a while (statues stay in Statues); a club night that never found a home game
         // (the club went down the pyramid) is dropped after a year.
@@ -73,36 +74,38 @@ public sealed partial class GameSession
         return lines;
     }
 
-    /// <summary>A player of yours: he played for your current club, or for you in college.</summary>
+    /// <summary>A player of yours: he played for the club you coach now (in any year), or for you in college. Review:
+    /// not "played for you" at an earlier pro club (the career book counts games by club, not by coach).</summary>
     private bool HonouredIsYours(int id) =>
         Employed && (League.Careers.TryGetValue(id, out var c) && c.GamesByTeam.ContainsKey(HumanTeam.Id)
             || AnyPlayer(id) is { } p && PlayedForYou(p) != null);
 
-    private void TellHallNight(HonourNight n)
+    private bool TellHallNight(HonourNight n, DateOnly night)
     {
         var who = n.PlayerIds.Select(id => (id, p: AnyPlayer(id))).Where(x => x.p != null && League.Careers.ContainsKey(x.id)).ToList();
-        if (who.Count == 0) return;
+        if (who.Count == 0) return false;
         var names = who.Select(x => x.p!.Name).ToList();
         var lines = new List<string>
         {
-            $"{NameList(names)} {(names.Count == 1 ? "is" : "are")} enshrined in the Hall of Fame tonight, the class of {n.Year}.",
+            $"{NameList(names)} {(night < Today ? $"{(names.Count == 1 ? "was" : "were")} enshrined in the Hall of Fame on {night:dddd, MMMM d}" : $"{(names.Count == 1 ? "is" : "are")} enshrined in the Hall of Fame tonight")}, the class of {n.Year}.",
         };
         foreach (var (id, p) in who)
         {
             var c = League.Careers[id];
             var club = MainClub(c);
-            lines.Add($"{p!.Name}{(club != null ? $" ({club.FullName})" : "")}: {HonourNights.Speech(p.Name, c, club?.City ?? "This league", n.Year)}");
+            lines.Add($"{p!.Name}{(club != null ? $" ({club.FullName})" : "")}: {HonourNights.Speech(p.Name, c, club?.City, n.Year)}");
         }
         string title = $"Hall of Fame night: the class of {n.Year} is enshrined";
         string body = string.Join("\n\n", lines);
         // The summer jumps to the new season's first day, so a night told at the jump is dated its own Saturday.
-        if (!InCollege && who.Any(x => HonouredIsYours(x.id))) Post(title, body, "Awards", on: n.On < Today ? n.On : null);
+        if (!InCollege && who.Any(x => HonouredIsYours(x.id))) Post(title, body, "Awards", on: night < Today ? night : null);
         else PostWorld(title, body);
+        return true;
     }
 
-    private void TellClubNight(HonourNight n, Team home, Team away)
+    private bool TellClubNight(HonourNight n, Team home, Team away)
     {
-        if (AnyPlayer(n.PlayerIds[0]) is not { } p) return;
+        if (AnyPlayer(n.PlayerIds[0]) is not { } p) return false;
         string title, body;
         if (n.Kind == "statue")
         {
@@ -122,9 +125,10 @@ public sealed partial class GameSession
         bool yours = Employed && !InCollege && (home == HumanTeam || away == HumanTeam || HonouredIsYours(p.Id));
         if (yours) Post(title, body, "Awards");
         else PostWorld(title, body);
+        return true;
     }
 
-    /// <summary>"He played 9 seasons here." from his games with the club (60 games a season).</summary>
+    /// <summary>"He played 9 seasons here." from his games with the club (about 75 games a season).</summary>
     private string SeasonsAt(int id, Team club)
     {
         if (!League.Careers.TryGetValue(id, out var c) || !c.GamesByTeam.TryGetValue(club.Id, out int games) || games <= 0) return "";
@@ -133,7 +137,7 @@ public sealed partial class GameSession
     }
 
     private Team? MainClub(CareerTotals c) =>
-        c.GamesByTeam.Count == 0 ? null : League.Teams.FirstOrDefault(t => t.Id == c.GamesByTeam.OrderByDescending(kv => kv.Value).First().Key);
+        c.GamesByTeam.Count == 0 ? null : League.Teams.Concat(World.Clubs).FirstOrDefault(t => t.Id == c.GamesByTeam.OrderByDescending(kv => kv.Value).First().Key);
 
     private static string NameList(List<string> names) =>
         names.Count <= 1 ? string.Join("", names) : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];

@@ -52,16 +52,16 @@ public static class HonourNights
     public static DateOnly StatueFrom(int seasonStartYear) => new(seasonStartYear + 1, 1, 15);
 
     /// <summary>The short speech line each inductee gives, picked by a stable hash of the man and the year (no random draw).</summary>
-    public static string Speech(string name, CareerTotals c, string club, int year)
+    public static string Speech(string name, CareerTotals c, string? club, int year)
     {
         var lines = new List<string>
         {
-            $"\"{club} gave me a home. Every night I played, I played for that city.\"",
             "\"To every coach who believed in me before anyone else did: this is yours too.\"",
             "\"I wasn't the most talented man in the gym. I just stayed in it longer than anybody.\"",
             "\"My mother drove me to every practice. Mom, this one's for you.\"",
             "\"I've had a lot of nights on that floor. None like this one.\"",
         };
+        if (club != null) lines.Add($"\"{club} gave me a home. Every night I played, I played for that city.\"");   // review: no city, no line
         if (c.Titles > 0) lines.Add(c.Titles == 1 ? "\"We won one. You never forget the one.\"" : $"\"{c.Titles} rings, and I still remember every loss that taught us how to win them.\"");
         if (c.Mvps > 0) lines.Add("\"The trophies are nice. The teammates are what I'll miss.\"");
         if (c.Seasons >= 15) lines.Add($"\"{c.Seasons} seasons. My knees would like a word with all of you.\"");
