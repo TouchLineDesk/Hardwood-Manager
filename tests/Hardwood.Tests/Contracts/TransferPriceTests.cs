@@ -39,29 +39,34 @@ public class TransferPriceTests
     [Fact]
     public void A_new_three_year_deal_does_not_triple_his_value()
     {
-        // H406: one year left was worth a fifth of three (years × 0.5 and a further × 0.6); now 0.6 of it.
+        // H406: one year left was worth a fifth of three in the ask (years × 0.5 and a further × 0.6); now 0.45 of it,
+        // in the value and the ask alike.
         var fin = Finance.HardCapDefault;
         var p = Make(140, 150, 26, 1);
-        long one = TransferMarket.Valuation(p, On, 1, fin);
+        var club = new Team { Id = 9, City = "C", Name = "N", Abbreviation = "CN", Division = "D" };
+        club.Roster.Add(p);
+        long one = TransferMarket.Valuation(p, On, 1, fin), askOne = TransferMarket.Ask(p, club, On, 1, fin);
         p.Contract!.Years = 3;
-        long three = TransferMarket.Valuation(p, On, 1, fin);
-        Assert.InRange(three / (double)one, 1.5, 1.8);
+        long three = TransferMarket.Valuation(p, On, 1, fin), askThree = TransferMarket.Ask(p, club, On, 1, fin);
+        Assert.InRange(three / (double)one, 2.0, 2.4);
+        Assert.InRange(askThree / (double)askOne, 2.0, 2.4);
     }
 
     [Fact]
     public void A_star_s_price_moves_by_steps_from_one_summer_to_the_next()
     {
-        // H334: a birthday across a band and the summer's countdown moved a price up to four times in a year.
+        // H334: a birthday across a band and the summer's countdown moved a price up to four times in a year. The
+        // biggest step left is a 33-year-old going into his last year (about 1.9×).
         var fin = Finance.HardCapDefault;
         foreach (int age in new[] { 22, 24, 27, 29, 31, 33 })
-            foreach (int years in new[] { 2, 3, 4 })
+            foreach (int years in new[] { 2, 3, 4, 5 })
             {
                 var p = Make(160, 170, age, years);
                 long now = TransferMarket.Valuation(p, On, 1, fin);
                 var later = Make(160, 170, age + 1, years - 1);
                 long next = TransferMarket.Valuation(later, On, 1, fin);
                 double swing = Math.Max(now, next) / (double)Math.Min(now, next);
-                Assert.True(swing < 1.7, $"age {age}, {years} years: {now / 1e6:F0}M → {next / 1e6:F0}M");
+                Assert.True(swing < 2.0, $"age {age}, {years} years: {now / 1e6:F0}M → {next / 1e6:F0}M");
             }
         // The age factor has no step between neighbouring birthdays bigger than a tenth.
         for (int a = 18; a < 40; a++)

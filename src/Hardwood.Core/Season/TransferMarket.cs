@@ -47,7 +47,7 @@ public static class TransferMarket
         double worth = Worth(p.CurrentAbility, fin) * sellerScale;
         double upside = Math.Clamp((p.PotentialAbility - p.CurrentAbility) / 40.0, 0, 1);
         double v = worth * ValueMultiple * YearsFactor(p.Contract?.Years ?? 1) * AgeFactor(p.Age(on)) * (1 + upside * UpsideLift);
-        return Round(Math.Max(worth * 0.25, v));
+        return Round(v);   // the smallest product (one year, 34+) is 0.41 of worth: no floor needed
     }
 
     /// <summary>Run 447: a season's worth of a player of this ability: the market wage curve without its $45M stop
@@ -62,9 +62,11 @@ public static class TransferMarket
     /// <summary>Run 447: a key player costs a quarter more (was 1.4).</summary>
     public const double KeyPremium = 1.25;
 
-    /// <summary>Run 447 (H334/H406): the years left on his deal. One year 0.6 (he'd leave for nothing next summer), two
-    /// 0.85, three 1.0, four or more 1.1. Was years × the age band with a further × 0.6 at one year: 5× between 1 and 3.</summary>
-    public static double YearsFactor(int years) => Math.Max(years, 1) switch { 1 => 0.6, 2 => 0.85, 3 => 1.0, _ => 1.1 };
+    /// <summary>Run 447 (H334/H406): the years left on his deal. One year 0.45 (he'd leave for nothing next summer), two
+    /// 0.75, three 1.0, four or more 1.1. Was years × the age band with a further × 0.6 at one year: 5× between 1 and 3.
+    /// 0.6/0.85 was tried first: it priced expiring and young players out of the computer clubs' windows (6/6/6 deals by
+    /// February → 3/1/4 on seeds 2026/77/31); 0.45/0.75 keeps 6/6/6.</summary>
+    public static double YearsFactor(int years) => Math.Max(years, 1) switch { 1 => 0.45, 2 => 0.75, 3 => 1.0, _ => 1.1 };
 
     /// <summary>Run 447 (H334): youth is worth up to a fifth more, falling evenly to 1.0 at 28; from 30 the value falls
     /// evenly to 0.6 at 34. Was steps of 1.6 / 1.3 / 1.0 / 0.8 / 0.6, so a 25th birthday cut a price by a fifth overnight.</summary>
