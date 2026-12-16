@@ -56,6 +56,7 @@ public sealed partial class GameSession
         RoadOverSummer(summerDay, Today); // run 197: the June camp and the July evaluation period
         if (Today > summerDay) InvitationalDays(summerDay.AddDays(1), Today.AddDays(-1)); // run 392 (I1): replies and fields over the summer
         PlayInternationalOverSummer(summerDay, Today); // run 209 (I2): the World Cup, on its own stream
+        HonourNightsOverSummer(); // run 453: the Hall's induction night the jump passed
         if (NationalJobState.CallUp is { Summer: true }) { NationalJobState.CallUp = null; RefreshInternationalMoods(); } // N2: the summer's call-up is over
         // H185 (run 182): next season's goal is dated the day the season starts. The date stands still all summer, so it was
         // dated the day of the Season review ("Expectations for 2027-28" and the review both on May 8) and sorted above it.

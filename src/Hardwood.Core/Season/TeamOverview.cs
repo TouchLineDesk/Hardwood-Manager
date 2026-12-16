@@ -242,7 +242,8 @@ public sealed class TeamOverview
                 awards.Add(new("Coach of the Year", coy));
             }
             foreach (var pid in t.RetiredNumbers)
-                if (s.AnyPlayer(pid) is { } rp) retired.Add(("", rp.Name));
+                if (s.AnyPlayer(pid) is { } rp)
+                    retired.Add(("", rp.Name + (s.League.Honours.Statues.TryGetValue(t.Id, out var st) && st.Contains(pid) ? " · statue" : "")));   // run 453
         }
 
         return new TeamOverview

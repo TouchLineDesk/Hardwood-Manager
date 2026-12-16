@@ -269,6 +269,9 @@ public sealed class League
     /// <summary>H244 (run 240): retired players who have the Hall of Fame score but are still waiting out the real rule
     /// (four full seasons retired). Player id → the class they join. Saved as optional meta <c>hall_pending</c>.</summary>
     public Dictionary<int, int> HallPending { get; set; } = new();
+    /// <summary>Run 453 (honours at the arena): the Hall's induction nights, jersey nights and statues. Saved as optional
+    /// meta <c>honour_nights</c>; older saves have none.</summary>
+    public Season.HonourBook Honours { get; set; } = new();
     public int NextPickId { get; set; } = 1;
     public const int PickYearsAhead = 7;
 

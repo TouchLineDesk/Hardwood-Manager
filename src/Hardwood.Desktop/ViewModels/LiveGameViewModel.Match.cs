@@ -134,6 +134,8 @@ public sealed partial class LiveGameViewModel
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
+        // Run 453 (honours at the arena): a jersey raised or a statue unveiled by the home club tonight.
+        else if (!IsNationalGame) _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378
