@@ -285,10 +285,14 @@ public static class Budgets
     {
         var m = t.Money;
         long revenue = Revenue(t, LeagueRevenue(salaryScale), typicalArena, 0.5);
-        long parachute = oldScale > salaryScale ? (m.ParachuteYears > 0 ? m.Parachute : Round(MediaMoney(oldScale) * ParachuteShares[0])) : m.Parachute;
+        // H414 (run 446): going up, the parachute stops (Rescale), and a solvent owner keeps the old budget and funds the deals carried up.
+        bool up = oldScale > 0 && oldScale < salaryScale;
+        long parachute = oldScale > salaryScale ? (m.ParachuteYears > 0 ? m.Parachute : Round(MediaMoney(oldScale) * ParachuteShares[0])) : up ? 0 : m.Parachute;
         long budget = Round((revenue + parachute) * WageShare(t.Owner));
         if (oldScale > salaryScale && m.Balance >= 0)
             budget = Math.Max(budget, (long)Math.Ceiling(payrollAfter / 100_000.0) * 100_000);
+        if (up && m.Balance >= 0)
+            budget = Math.Max(budget, Math.Max(m.WageBudget, (long)Math.Ceiling(payrollAfter / 100_000.0) * 100_000));
         return budget;
     }
 
@@ -311,6 +315,24 @@ public static class Budgets
         if (!m.Ready || m.Balance < 0 || committed <= m.WageBudget) return 0;
         long was = m.WageBudget;
         m.WageBudget = (long)Math.Ceiling(committed / 100_000.0) * 100_000;
+        return m.WageBudget - was;
+    }
+
+    /// <summary>
+    /// H354 (run 446, seen 23×): a top-league club's wage budget read its payroll to the $10K all season (Phoenix $187.54M of
+    /// $187.60M; the Spurs $225.08M of $225.11M). A real NBA payroll is above the owner's share of revenue, so the budget is
+    /// whatever the owner funded, and every renewal he covered set it to the deals exactly (<see cref="OwnerFunds"/>), leaving no
+    /// room even for an injury signing. At the summer's end a solvent owner keeps room for one minimum deal past the payroll,
+    /// once a season (so it can't ratchet through the summer's renewals). Returns how much the budget went up.
+    /// </summary>
+    public static long KeepInjuryRoom(Team t, long minWage)
+    {
+        var m = t.Money;
+        if (!m.Ready || m.Balance < 0 || minWage <= 0) return 0;
+        long payroll = ContractMarket.Payroll(t);
+        if (m.WageBudget - payroll >= minWage) return 0;
+        long was = m.WageBudget;
+        m.WageBudget = Math.Max(m.WageBudget, (long)Math.Ceiling((payroll + minWage) / 100_000.0) * 100_000);
         return m.WageBudget - was;
     }
 

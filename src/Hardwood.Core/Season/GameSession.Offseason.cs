@@ -127,7 +127,7 @@ public sealed partial class GameSession
     {
         if (Offseason.WontReSign(p) || p.TeamId != HumanTeam.Id) return "";
         long with = DemandOf(p).Wage;
-        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: true, floor: MyAskingFloor(p), personality: false).Wage;
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: true, floor: MyAskingFloor(p), personality: false).Wage;
         if (with > without * 1.005) return "; a mercenary: he asks more to stay";
         if (with < without * 0.995)
         {

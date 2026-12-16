@@ -48,7 +48,9 @@ public class Run88FixesTests
 
         Assert.True(sas.Roster.Count >= league.Finance.RosterMin);
         Assert.True(ContractMarket.Payroll(sas) <= sas.Money.WageBudget, $"{ContractMarket.Payroll(sas)} on {sas.Money.WageBudget}");
-        Assert.True(sas.Money.WageBudget - ContractMarket.Payroll(sas) < 100_000);
+        // H354 (run 446): funded to the deals plus room for one injury signing (a minimum deal), no more.
+        long gap = sas.Money.WageBudget - ContractMarket.Payroll(sas);
+        Assert.InRange(gap, league.Finance.MinSalary, league.Finance.MinSalary + 100_000);
         // Computer clubs don't answer to a wage goal: their budgets aren't touched (results elsewhere unchanged).
         Assert.Equal(lalBudget, lal.Money.WageBudget);
     }

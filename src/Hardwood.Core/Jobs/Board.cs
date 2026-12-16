@@ -596,6 +596,16 @@ public static class Board
             if ((int)e.Goal < (int)floorGoal) e.Goal = floorGoal;
             if (e.TargetWins < previous.TargetWins) e.TargetWins = previous.TargetWins;
         }
+        // H376 (run 446): a target follows what the squad just did. Grant's Boston went 41-41 against 49 and reached the
+        // conference finals (goal beaten), so the next target took the full 8-win step to 57; Phoenix's ran 41 → 49 → 57 over
+        // seasons of 35–41 wins. A target that was missed isn't raised, whatever the playoffs did, and no target runs more
+        // than TargetRiseOverWins (of 82) past the wins the club just managed. College keeps its own rule below.
+        if (!ctx.IsCollege && previous.Wins is { } justWon && previous.TargetWins > 0 && !previous.Survive)
+        {
+            if (justWon < previous.TargetWins && e.TargetWins > previous.TargetWins) e.TargetWins = previous.TargetWins;
+            int rise = (int)Math.Round(TargetRiseOverWins * ctx.SeasonGames / 82.0);
+            if (e.TargetWins > justWon + rise) e.TargetWins = justWon + rise;
+        }
         // H189 (run 182): a "build the program" target starts from the season just played. Virginia Tech went 14-16 and was
         // asked for 20; Providence 14-15 and 20 again, and was sacked short of it. Progress is last season's regular-season
         // wins and a few more, never below a .400 season nor above what the program's rank would ask.
@@ -603,6 +613,9 @@ public static class Board
             e.TargetWins = Math.Min(e.TargetWins, Math.Max(lastRegular + CollegeProgressWins, (int)Math.Round(ctx.SeasonGames * 0.4)));
         return e;
     }
+
+    /// <summary>H376 (run 446): the most (of 82) a pro target asks past the wins the club just managed.</summary>
+    public const int TargetRiseOverWins = 6;
 
     /// <summary>H189 (run 182): the wins past last season that a "build the program" target asks for.</summary>
     public const int CollegeProgressWins = 3;
