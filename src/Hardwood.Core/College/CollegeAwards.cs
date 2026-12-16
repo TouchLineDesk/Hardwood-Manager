@@ -232,7 +232,7 @@ public sealed partial class CollegeWorld
         // Run 454 (awards night, `danny-choices-dec16`): the honours are presented on stage the night of the title game, and
         // the winner of the night's top award says a few words (a stable hash, no draw).
         string night = a.PlayerOfYearId is { } poy
-            ? $"The college awards night, after the title game: {a.NameOf(poy)} took the stage. {AwardsNight.Speech(a.NameOf(poy), "Player of the Year", a.Year, Program(a.ProgramOf.GetValueOrDefault(poy))?.Name)}\n\n"
+            ? $"The college awards night, after the title game: {a.NameOf(poy)} took the stage. {AwardsNight.Speech(a.NameOf(poy), "Player of the Year", a.Year, Program(a.ProgramOf.GetValueOrDefault(poy))?.Name, a.ProgramOf.GetValueOrDefault(poy) == Season.ChampionId)}\n\n"
             : "";
         return ($"{Who(a.PlayerOfYearId)} is the National Player of the Year", night + string.Join("\n", lines) + ".");
     }

@@ -10,7 +10,8 @@ public static class AwardsNight
 {
     /// <summary>A winner's acceptance line for <paramref name="award"/> ("MVP", "DPOY", "ROY", "Sixth Man", "Coach",
     /// "Player of the Year", "Freshman", "Defensive", "MOP").</summary>
-    public static string Speech(string name, string award, int season, string? club)
+    /// <param name="noRingLine">Leave out "I want the one that comes with a ring" (he just won it, or has retired).</param>
+    public static string Speech(string name, string award, int season, string? club, bool noRingLine = false)
     {
         var lines = award switch
         {
@@ -49,15 +50,16 @@ public static class AwardsNight
                 "\"I'll remember this weekend for the rest of my life.\"",
             },
         };
+        if (noRingLine) lines.RemoveAll(l => l.Contains("comes with a ring"));
         if (club != null && award is "MVP" or "Player of the Year") lines.Add($"\"{club}, this is yours. You were loud every night.\"");
         uint h = 2166136261;
         foreach (char ch in $"{name}:{award}:{season}:awards") { h ^= ch; h *= 16777619; }
         return lines[(int)(h % (uint)lines.Count)];
     }
 
-    /// <summary>The night's opening line: "The league's awards night: the season's honours were handed out on stage,
-    /// presented by Hall of Famer X." (no presenter when the Hall is empty).</summary>
+    /// <summary>The night's opening line: "The NBA's awards night: the season's honours were handed out on stage tonight;
+    /// Hall of Famer X presented the MVP." (no presenter when the Hall is empty).</summary>
     public static string Opening(string league, string? presenter) =>
         $"{league}'s awards night: the season's honours were handed out on stage tonight"
-        + (presenter != null ? $", the MVP presented by Hall of Famer {presenter}." : ".");
+        + (presenter != null ? $"; Hall of Famer {presenter} presented the MVP." : ".");
 }

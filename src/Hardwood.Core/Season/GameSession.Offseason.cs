@@ -166,7 +166,8 @@ public sealed partial class GameSession
         // Run 454 (awards night, `danny-choices-dec16`): the one message (critic review #4) tells the night: the stage, the
         // MVP's presenter (a Hall of Famer) and each winner's acceptance line (a stable hash, no draw).
         string? City(int? id) => id is { } i && all.TryGetValue(i, out var p) && p.TeamId is { } t ? League.Teams.FirstOrDefault(x => x.Id == t)?.City : null;
-        string Said(int? id, string award) => id is { } i && all.TryGetValue(i, out var p) ? $"\n{p.Name}: {AwardsNight.Speech(p.Name, award, summary.Season, City(id))}" : "";
+        bool Champ(int? id) => id is { } i && all.TryGetValue(i, out var p) && p.TeamId == summary.ChampionTeamId;
+        string Said(int? id, string award) => id is { } i && all.TryGetValue(i, out var p) ? $"\n{p.Name}: {AwardsNight.Speech(p.Name, award, summary.Season, City(id), Champ(id) || p.TeamId == null)}" : "";
         var parts = new List<string> { AwardsNight.Opening($"The {Hardwood.Core.Names.Brand.TopShort}", AwardsPresenter(summary.Season)) };
         parts.Add($"MVP: {Name(a.Mvp)}{Said(a.Mvp, "MVP")}\n{Voting(a.MvpVoting)}");
         if (a.RoyVoting.Count > 0) parts.Add($"Rookie of the Year: {Name(a.Roy)}{Said(a.Roy, "ROY")}\n{Voting(a.RoyVoting)}");
@@ -186,7 +187,8 @@ public sealed partial class GameSession
     /// a stable hash of the season), or null with nobody in the Hall.</summary>
     private string? AwardsPresenter(int season)
     {
-        var top = League.HallOfFame.OrderByDescending(h => h.Score).ThenBy(h => h.PlayerId)
+        // Review (PR #535): not this summer's class, who is enshrined on its own night in September.
+        var top = League.HallOfFame.Where(h => Offseason?.Report.HallOfFame.All(p => p.Id != h.PlayerId) ?? true).OrderByDescending(h => h.Score).ThenBy(h => h.PlayerId)
             .Select(h => AnyPlayer(h.PlayerId)).Where(p => p != null).Take(3).ToList();
         return top.Count == 0 ? null : top[(int)((uint)(season * 2654435761u) % (uint)top.Count)]!.Name;
     }

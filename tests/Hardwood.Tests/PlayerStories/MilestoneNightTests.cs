@@ -72,8 +72,14 @@ public class MilestoneNightTests
         Assert.NotNull(watch);
         var mark = Assert.Single(watch!.Value.Marks, m => m.PlayerId == star.Id && m.Stat == "points");
         Assert.Equal(2, mark.Need);
-        Assert.Contains(s.CareerMarksTonight(watch.Value.Game.Home ? me : watch.Value.Game.Opponent, watch.Value.Game.Home ? watch.Value.Game.Opponent : me),
-            m => m.PlayerId == star.Id);
+        var g = watch.Value.Game;
+        var tonight = s.CareerMarksTonight(g.Home ? me : g.Opponent, g.Home ? g.Opponent : me);
+        if (g.Date == s.Today) Assert.Contains(tonight, m => m.PlayerId == star.Id);
+        else Assert.Empty(tonight);   // not tonight's game yet
+
+        // Review (PR #535): only tonight's regular-season game is watched: no pairing that isn't on today's schedule.
+        var notTonight = s.League.Teams.First(t => t != me && !s.Schedule.Any(x => x.Date == s.Today && (x.Home == t || x.Away == t)));
+        Assert.Empty(s.CareerMarksTonight(me, notTonight));
 
         int guard = 0;
         while (!s.League.Records.Milestones.Any(m => m.PlayerId == star.Id && m.Threshold == 10_000) && guard++ < 60) s.AdvanceDay();
@@ -92,7 +98,9 @@ public class MilestoneNightTests
         Assert.Equal(AwardsNight.Speech("A Name", "MVP", 2027, "Boston"), AwardsNight.Speech("A Name", "MVP", 2027, "Boston"));
         int said = Enumerable.Range(0, 40).Select(i => AwardsNight.Speech($"Player {i}", "MVP", 2027, "Boston")).Distinct().Count();
         Assert.True(said >= 4, $"only {said} different lines");
-        Assert.Contains("presented by Hall of Famer Ann Legend", AwardsNight.Opening("The NBA", "Ann Legend"));
+        Assert.EndsWith("; Hall of Famer Ann Legend presented the MVP.", AwardsNight.Opening("The NBA", "Ann Legend"));
+        // A champion (or a retired man) never says he still wants the ring.
+        Assert.All(Enumerable.Range(0, 60), i => Assert.DoesNotContain("comes with a ring", AwardsNight.Speech($"P {i}", "MVP", 2027, null, noRingLine: true)));
         Assert.EndsWith("on stage tonight.", AwardsNight.Opening("The NBA", null));
         foreach (var award in new[] { "DPOY", "ROY", "Sixth Man", "Coach", "Freshman", "Defensive", "MOP", "Player of the Year" })
             Assert.StartsWith("\"", AwardsNight.Speech("B Name", award, 2028, null));

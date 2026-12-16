@@ -17,7 +17,8 @@ public sealed partial class GameSession
     public List<CareerMark> CareerMarksTonight(Team home, Team away)
     {
         var list = new List<CareerMark>();
-        if (!League.Teams.Contains(home) || !League.Teams.Contains(away)) return list;
+        // Review (PR #535): only a regular-season game counts toward careers (the playoffs and the cup's knockouts don't).
+        if (!CountsForCareers(home, away, Today)) return list;
         foreach (var t in new[] { home, away })
             list.AddRange(CareerMarksFor(t));
         return list;
@@ -27,7 +28,8 @@ public sealed partial class GameSession
     public List<CareerMark> CareerMarksFor(Team t)
     {
         var list = new List<CareerMark>();
-        if (!League.Teams.Contains(t)) return list;
+        // Review: in the summer the careers already hold last season's stats (until the new season is drawn).
+        if (!League.Teams.Contains(t) || Phase is not (SessionPhase.Preseason or SessionPhase.RegularSeason)) return list;
         foreach (var p in t.Roster.Where(p => !p.IsHurt(Today)).OrderBy(p => p.Id))
         {
             var career = League.Careers.GetValueOrDefault(p.Id);
@@ -51,6 +53,11 @@ public sealed partial class GameSession
         return list;
     }
 
+    /// <summary>A top-league regular-season game on <paramref name="date"/> between the two (the games career totals count).</summary>
+    private bool CountsForCareers(Team home, Team away, DateOnly date) =>
+        Phase is (SessionPhase.Preseason or SessionPhase.RegularSeason) && League.Teams.Contains(home) && League.Teams.Contains(away)
+        && Schedule.Any(x => x.Date == date && x.Home == home && x.Away == away && !Results.ContainsKey(x.Index));
+
     private static double PerGame(int? seasonTotal, int? seasonGames, int? careerTotal, int? careerGames) =>
         seasonGames is > 0 ? (double)seasonTotal!.Value / seasonGames.Value
         : careerGames is > 0 ? (double)careerTotal!.Value / careerGames.Value : 0;
@@ -59,7 +66,9 @@ public sealed partial class GameSession
     /// with that game. Empty out of work, in college, or with no top-league game next.</summary>
     public (MyGame Game, List<CareerMark> Marks)? MilestoneWatch()
     {
-        if (!Employed || InCollege || NextClubGame is not { } g) return null;
+        if (!Employed || InCollege || NextMyGame is not { } g) return null;
+        var home = g.Home ? HumanTeam : g.Opponent; var away = g.Home ? g.Opponent : HumanTeam;
+        if (!CountsForCareers(home, away, g.Date)) return null;
         var marks = CareerMarksFor(HumanTeam);
         return marks.Count == 0 ? null : (g, marks);
     }

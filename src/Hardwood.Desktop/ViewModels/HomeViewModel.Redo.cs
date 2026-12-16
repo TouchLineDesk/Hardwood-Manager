@@ -443,7 +443,7 @@ public sealed partial class HomeViewModel
             };
             Headlines.Add(w);
         }
-        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(6))
+        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(Headlines.Count > 0 ? 5 : 6))   // review: six rows with the watch
         {
             NewsItem? item = null;
             var (tag, bg, fg) = InboxRules.Tag(m);
@@ -463,7 +463,7 @@ public sealed partial class HomeViewModel
             };
             Headlines.Add(item);
         }
-        NewsEmpty = Headlines.Any(h => h.Tag != "WATCH") ? "" : s.Inbox.Any(m => InboxRules.IsQuestion(s, m))
+        NewsEmpty = Headlines.Count > 0 ? "" : s.Inbox.Any(m => InboxRules.IsQuestion(s, m))
             ? "No new stories. What's waiting on you is under Needs you."
             : "No stories yet. They arrive as the season moves.";
     }
