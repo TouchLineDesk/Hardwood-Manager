@@ -57,7 +57,7 @@ public class ResultsMessageTests
 
         // The open market has no trades and no draft (#80): the calendar news says so.
         Assert.True(s.League.Finance.OpenMarket);
-        Assert.Contains(s.Inbox, m => m.Title == "The January window has shut");
+        Assert.Contains(s.Inbox, m => m.Title == "The window closes tomorrow"); // run 458 (K78): the eve's story replaces the shut line
         Assert.DoesNotContain(s.Inbox, m => m.Title == "Trade deadline has passed" || m.Body.Contains("lottery awaits"));
     }
 }

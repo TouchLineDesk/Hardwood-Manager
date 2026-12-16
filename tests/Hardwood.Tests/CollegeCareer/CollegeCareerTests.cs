@@ -100,7 +100,7 @@ public class CollegeCareerTests
             Assert.All(games, g => Assert.True(g.Played));
             Assert.InRange(games.Count, 24, 40);
             // No pro-league calendar news for a college coach (critic review #8).
-            Assert.DoesNotContain(s.Inbox, m => m.Title is "All-Star Game" or "Trade deadline has passed" or "The January window has shut");
+            Assert.DoesNotContain(s.Inbox, m => m.Title is "All-Star Game" or "Trade deadline has passed" or "The January window has shut" or "The window closes tomorrow");
             // The AD judged the season in college terms (or let a first-year coach go on).
             var review = s.Inbox.Last(m => m.Category == "Board" && (m.Title == "Season review" || m.Title == "You have been sacked"));
             Assert.Matches("Result: (won the national championship|reached the national final|reached the Final Four|reached the Elite Eight|reached the Sweet 16|won a game in March Madness|made March Madness|made the First Four|missed March Madness)", review.Body);
