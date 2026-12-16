@@ -166,7 +166,8 @@ public sealed partial class ProgramViewModel : PageViewModel
             // H617 (run 450): once March is over for the program, the chip judges the goal named, not the win target (Florida,
             // out in the Round of 32 against a Sweet 16 goal, read "TARGET MET").
             if (!reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && MarchDone(c, t.Id))
-                met = Board.CollegeStep(Board.Achieved(c, t.Id)) >= Board.CollegeStep(e.Goal);
+                met = Board.Judge(e, ctx, Board.Achieved(c, t.Id), rec.Wins, rec.Losses,   // review: the review's own rule (a seed beaten counts)
+                    seed: c.Season.Seeds.TryGetValue(t.Id, out var sd) ? sd : 0, madnessRound: c.MadnessReached(t.Id)).GoalMet;
             var (tag, bg, fg) = (reviewed || met != null) && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
                 : rec.Games >= ctx.SeasonGames ? (rec.Wins >= e.TargetWins ? ("TARGET MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("TARGET MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))   // H428 (run 373): the season is played, the review still to come
                 : early ? ("TOO EARLY", RecruitingViewModel.ChipGreyBg, RecruitingViewModel.Grey)

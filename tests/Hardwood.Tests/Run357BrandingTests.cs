@@ -39,7 +39,7 @@ public class Run357BrandingTests
         foreach (var b in all)
         {
             Assert.True(BroadcastPackage.Contrast(b.Ink, b.Back) >= 4.5, b.Title);
-            Assert.InRange(b.Small.Length, 2, 7);
+            Assert.InRange(b.Small.Length, 2, 8);   // H596 (run 450): "G LEAGUE"
             Assert.InRange(b.Text.Length, 2, 9);
         }
         _out.WriteLine(string.Join("\n", all.Select(b => $"{b.Title}: {b.Text}/{b.Line}/{b.Small} <- {b.Names}").Distinct()));

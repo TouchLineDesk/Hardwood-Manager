@@ -46,6 +46,8 @@ public class PolishBatch450Tests
         Assert.DoesNotContain("is pleased", body);
         Assert.DoesNotContain("is delighted", body);
         Assert.DoesNotContain("hoped to go further", body);
+        Assert.Contains("is satisfied with the regular season", body);
+        Assert.Contains("the goal was to make the playoffs", body);
     }
 
     /// <summary>H591: Zalgiris, 20th of 20 in the EuroLeague, read "delighted" with a league goal met.</summary>

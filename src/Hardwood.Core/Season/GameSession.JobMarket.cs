@@ -219,9 +219,9 @@ public sealed partial class GameSession
                 v.DecideOn = until; // H124 (run 254): an older application waits too (no random number is drawn)
             else if (v.Status == "applied" && v.DecideOn <= Today)
             {
-                // H623 (run 450): a coach sacked with a small name hears yes from one club at a time; the others go another
-                // way (Anchorage's coach, sacked at reputation 22, had five offers on one October morning). The chance is
-                // drawn as before.
+                // H623 (run 450): a coach sacked with a small name (the wait after a sacking was set, and stays set until he is
+                // hired) hears yes from one club at a time; the others go another way (Anchorage's coach, sacked at reputation 22,
+                // had five offers on one October morning). The chance is drawn as before.
                 bool yes = _rng.Chance(HireChanceFor(t));
                 if (yes && Job.ClubsWaitUntil != null && Coach.Reputation < SackedProReputation && Job.Vacancies.Any(x => x.Status == "offered")) yes = false;
                 if (yes)

@@ -54,7 +54,7 @@ public sealed partial class GameSession
             : mine.Count > 0 ? $"out in the {mine[^1].Round.ToLowerInvariant()}"
             : s.Series.Any(x => x.HighId == teamId || x.LowId == teamId) ? "out in the play-in" : "missed the playoffs";
         return new(p.Name, $"{p.Name}: {row.Wins}-{row.Losses}, {AwardsEngine.Ordinal(place)} {(group.Length > 0 ? $"in {group}" : $"of {rows.Count}")}; {end}.", lastFour,
-            Bottom: !lastFour && mine.Count == 0 && rows.Count >= 8 && place > rows.Count * 3 / 4);
+            Bottom: !lastFour && mine.Count == 0 && rows.Count >= 8 && place * 4 > rows.Count * 3);
     }
 
     /// <summary>H456 (run 372): one message when a playoff series of yours outside the NBA's bracket ends (a league's abroad or in the

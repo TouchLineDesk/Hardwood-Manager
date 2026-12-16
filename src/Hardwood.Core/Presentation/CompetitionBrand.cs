@@ -13,7 +13,7 @@ namespace Hardwood.Core.Presentation;
 /// </summary>
 /// <param name="Text">The badge's letters ("NBA", "BIG TEN").</param>
 /// <param name="Line">A second line on a big badge ("PLAYOFFS"), or "".</param>
-/// <param name="Small">The letters on a small badge: seven at most ("PO", "CUP", "BIG TEN").</param>
+/// <param name="Small">The letters on a small badge: eight at most ("PO", "CUP", "BIG TEN", "G LEAGUE").</param>
 /// <param name="Title">The competition in words, for the tooltip.</param>
 public sealed record CompetitionBrand(string Names, string Text, string Line, string Small, string Back, string Ink, string Title)
 {
