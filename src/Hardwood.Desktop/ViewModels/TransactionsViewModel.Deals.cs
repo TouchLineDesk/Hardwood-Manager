@@ -312,7 +312,7 @@ public sealed partial class TransactionsViewModel
             var from = s.FindTeam(b.FromTeamId);
             if (p == null || from == null) continue;
             var bid = b;
-            long value = TransferMarket.Valuation(p, s.Today, s.MySalaryScale, s.League.Finance);
+            long value = s.ValueOf(p, s.MySalaryScale);
             bool starts = Enum.GetValues<Position>().Any(x => squad.StarterAt(x) == p);
             Incoming.Add(new IncomingCard
             {

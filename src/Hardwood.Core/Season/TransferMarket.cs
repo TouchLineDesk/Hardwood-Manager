@@ -42,12 +42,39 @@ public static class TransferMarket
     /// Age (<see cref="AgeFactor"/>) and the years left (<see cref="YearsFactor"/>) are smooth and narrow, so a birthday,
     /// a summer's countdown or a new three-year deal moves the price by steps, not by three to five times.
     /// </summary>
-    public static long Valuation(Player p, DateOnly on, double sellerScale, Finance fin)
+    public static long Valuation(Player p, DateOnly on, double sellerScale, Finance fin, Paid? paid = null)
     {
         double worth = Worth(p.CurrentAbility, fin) * sellerScale;
         double upside = Math.Clamp((p.PotentialAbility - p.CurrentAbility) / 40.0, 0, 1);
         double v = worth * ValueMultiple * YearsFactor(p.Contract?.Years ?? 1) * AgeFactor(p.Age(on)) * (1 + upside * UpsideLift);
-        return Round(v);   // the smallest product (one year, 34+) is 0.41 of worth: no floor needed
+        return Round(Anchored(v, paid, on));   // the smallest product (one year, 34+) is 0.41 of worth: no floor needed
+    }
+
+    /// <summary>H627/H598 (run 451): the fee a club paid for the player it holds, and when.</summary>
+    public readonly record struct Paid(long Fee, DateOnly On);
+
+    /// <summary>H627: a new signing is worth at most this many times his fee while the anchor holds (Rook's flip: a $0.54M
+    /// buy from Franca read $29.73M the day he signed).</summary>
+    public const double PaidCeiling = 2.0;
+    /// <summary>H598: and at least this share of it (Kyle Anderson's $0.70M fee read $0.07M the day he signed).</summary>
+    public const double PaidFloor = 0.5;
+    /// <summary>The anchor holds in full for a year (the next summer window and the next January), then lets go evenly over a
+    /// second year, so the price never jumps on one day (run 447's lesson: no cliffs).</summary>
+    public const int PaidHoldDays = 365, PaidFadeDays = 365;
+
+    /// <summary>
+    /// H627 + H598 (run 451): a value moved by a transfer alone (a new league's money, a new deal's years) is held near the fee
+    /// paid: within <see cref="PaidFloor"/>–<see cref="PaidCeiling"/> × the fee for <see cref="PaidHoldDays"/>, then eased to the
+    /// market value over <see cref="PaidFadeDays"/>. No fee (a free agent, a draft pick) means no anchor.
+    /// </summary>
+    public static double Anchored(double value, Paid? paid, DateOnly on)
+    {
+        if (paid is not { Fee: > 0 } b) return value;
+        int days = on.DayNumber - b.On.DayNumber;
+        if (days < 0 || days >= PaidHoldDays + PaidFadeDays) return value;
+        double held = Math.Clamp(value, b.Fee * PaidFloor, b.Fee * PaidCeiling);
+        double t = days < PaidHoldDays ? 0 : (days - PaidHoldDays) / (double)PaidFadeDays;
+        return held + (value - held) * t;
     }
 
     /// <summary>Run 447: a season's worth of a player of this ability: the market wage curve without its $45M stop
@@ -78,22 +105,22 @@ public static class TransferMarket
         club.Roster.OrderByDescending(x => x.CurrentAbility).Take(3).Contains(p);
 
     /// <summary>The fee the selling club wants.</summary>
-    public static long Ask(Player p, Team seller, DateOnly on, double sellerScale, Finance fin)
+    public static long Ask(Player p, Team seller, DateOnly on, double sellerScale, Finance fin, Paid? paid = null)
     {
         double ask = Valuation(p, on, sellerScale, fin);
         if (KeyPlayer(p, seller)) ask *= KeyPremium;
         if (seller.Money.Ready && seller.Money.Balance < 0) ask *= 0.85;   // needs the money
         if (Unsettled(p)) ask *= 0.85;                                     // he wants out, or is unhappy: they'll cash in
-        return Round(ask);                                                 // one year left: in YearsFactor
+        return Round(Anchored(ask, paid, on));                             // H627: the premiums can't lift a new signing past the band
     }
 
     /// <summary>The selling club's answer to a bid: the release clause forces it; otherwise accept the ask, counter near it, or refuse.</summary>
-    public static BidReply Answer(Player p, Team seller, long bid, DateOnly on, double sellerScale, Finance fin)
+    public static BidReply Answer(Player p, Team seller, long bid, DateOnly on, double sellerScale, Finance fin, Paid? paid = null)
     {
         long clause = p.Contract?.Buyout ?? 0;
         if (clause > 0 && bid >= clause)
             return new(BidAnswer.Accepted, bid, $"{seller.FullName} accept: your bid meets {p.LastName}'s release clause (${clause / 1e6:F2}M).");
-        long ask = Ask(p, seller, on, sellerScale, fin);
+        long ask = Ask(p, seller, on, sellerScale, fin, paid);
         if (bid >= ask) return new(BidAnswer.Accepted, bid, $"{seller.FullName} accept your bid of ${bid / 1e6:F2}M for {p.Name}.");
         var stance = Stance(p, seller);
         if (bid >= ask * (stance.Stance == TransferStance.WontSell ? 0.85 : 0.75))

@@ -25,7 +25,7 @@ public sealed partial class TargetRow : ObservableObject
     private FeeRange? _fee;
     /// <summary>What your front office expects the fee to be (zero for a free agent).</summary>
     public FeeRange Fee => _fee ??= Club == null ? default
-        : TransferMarket.LikelyFee(Player, TransferMarket.Ask(Player, Club, Session.Today, Scale, Session.League.Finance), Scouting.Knowledge(Session.HumanTeam, Player));
+        : TransferMarket.LikelyFee(Player, TransferMarket.Ask(Player, Club, Session.Today, Scale, Session.League.Finance, Session.PaidFor(Player)), Scouting.Knowledge(Session.HumanTeam, Player));
     private StanceInfo? _stance;
     public StanceInfo? Stance => Club == null ? null : _stance ??= TransferMarket.Stance(Player, Club);
     private bool _asked; private string? _wont;
