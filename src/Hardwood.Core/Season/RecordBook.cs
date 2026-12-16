@@ -18,6 +18,19 @@ public sealed class RecordEntry
     public string Detail { get; set; } = "";
 }
 
+/// <summary>H501 (run 449): one club's bests in the top league's regular season, kept across seasons.</summary>
+public sealed class ClubBests
+{
+    /// <summary>The biggest winning margin (Detail holds the score and where, "131-92 vs").</summary>
+    public RecordEntry? BiggestWin { get; set; }
+    public int LongestStreak { get; set; }
+    /// <summary>The season (first year) of <see cref="LongestStreak"/>.</summary>
+    public int StreakSeason { get; set; }
+    /// <summary>The current run of wins in <see cref="RunSeason"/>.</summary>
+    public int Run { get; set; }
+    public int RunSeason { get; set; }
+}
+
 /// <summary>A career milestone: the game a player passed a round number.</summary>
 public sealed class Milestone
 {
@@ -54,6 +67,10 @@ public sealed class RecordBook
     /// <summary>W7 (run 251): the single-season record watches already told ("pace:season-3pm:1234:2027"), so each is told once.
     /// Missing in older saves (empty).</summary>
     public List<string> Watched { get; set; } = new();
+    /// <summary>H501 (run 449): each club's own bests in the top league's regular season, kept across seasons (the league's
+    /// top ten above forgets a club's biggest night once ten bigger ones are played). Missing in older saves (empty), so a
+    /// club's book starts with the first game played on this build.</summary>
+    public Dictionary<int, ClubBests> Clubs { get; set; } = new();
 
     /// <summary>The single-game player categories: key, heading, unit, and how to read a box-score line.</summary>
     public static readonly (string Key, string Label, string Unit, Func<PlayerLine, int> Of)[] PlayerGame =
@@ -110,6 +127,7 @@ public sealed class RecordBook
             var pts = new RecordEntry { Category = "team-pts", Value = box.Points, TeamId = box.Team.Id, Team = box.Team.Abbreviation, Opponent = opp.Team.Abbreviation, Season = season, Date = date, Detail = $"{box.Points}-{opp.Points} vs {opp.Team.Abbreviation}" };
             if (Insert(pts, out var oldPts) && newsworthy) news.Add($"League record: {box.Team.FullName} scored {box.Points} against {opp.Team.Abbreviation}" + (oldPts == null ? "" : $", passing {oldPts.Team}'s {oldPts.Value:0}") + ".");
             int margin = box.Points - opp.Points;
+            NoteClub(box.Team.Id, margin, opp.Team.Abbreviation, season, date, $"{box.Points}-{opp.Points} {(box == r.Home ? "vs" : "at")}");
             if (margin > 0)
             {
                 var m = new RecordEntry { Category = "margin", Value = margin, TeamId = box.Team.Id, Team = box.Team.Abbreviation, Opponent = opp.Team.Abbreviation, Season = season, Date = date, Detail = $"{box.Points}-{opp.Points} vs {opp.Team.Abbreviation}" };
@@ -117,6 +135,18 @@ public sealed class RecordBook
             }
         }
         return news;
+    }
+
+    /// <summary>H501: one club's game in its book: the biggest win (ties keep the earlier) and the win streak, which runs
+    /// within a season (a new season starts it again, as the page has always counted it).</summary>
+    internal void NoteClub(int teamId, int margin, string opponent, int season, DateOnly date, string score)
+    {
+        if (!Clubs.TryGetValue(teamId, out var c)) Clubs[teamId] = c = new ClubBests();
+        if (c.RunSeason != season) { c.Run = 0; c.RunSeason = season; }
+        c.Run = margin > 0 ? c.Run + 1 : 0;
+        if (c.Run > c.LongestStreak) { c.LongestStreak = c.Run; c.StreakSeason = season; }
+        if (margin > 0 && (c.BiggestWin == null || margin > c.BiggestWin.Value))
+            c.BiggestWin = new RecordEntry { Category = "margin", Value = margin, TeamId = teamId, Opponent = opponent, Season = season, Date = date, Detail = score };
     }
 
     /// <summary>Keep the entry if it makes the top <see cref="Keep"/>. True when it's a new number one (beating an earlier record, not just setting the first).</summary>

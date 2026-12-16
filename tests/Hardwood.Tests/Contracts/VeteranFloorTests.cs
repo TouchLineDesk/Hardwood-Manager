@@ -1,0 +1,32 @@
+using Hardwood.Core.Season;
+using Xunit;
+
+namespace Hardwood.Tests;
+
+/// <summary>H315 (run 449): a starter-level veteran who settles with no club's room isn't paid the minimum.</summary>
+public class VeteranFloorTests
+{
+    [Fact]
+    public void No_starter_level_player_signs_a_new_minimum_deal_in_the_summer()
+    {
+        // Seed 77's first summer: Duncan Robinson (CA 130, 33) signed with the Knicks for $1.2M x1 before this run, and Fred
+        // VanVleet (123) and Domantas Sabonis (122) with the Spurs.
+        var s = GameSession.NewGame(77, 1, null);
+        int season = s.League.Season, guard = 0;
+        OffseasonReport? report = null;
+        while (s.League.Season == season && guard++ < 3000)
+        {
+            if (s.Phase == SessionPhase.Offseason) { report = s.Offseason!.Report; s.AdvanceOffseason(); }
+            else s.AdvanceDay();
+        }
+        Assert.NotNull(report);
+        var fin = s.League.Finance;
+        var cheap = s.League.Teams.SelectMany(t => t.Roster)
+            .Where(p => p.Contract is { } c && c.StartSeason == s.League.Season && p.CurrentAbility >= Offseason.VeteranFloorLine && c.Salary <= fin.MinSalary * 2)
+            .ToList();
+        Assert.True(cheap.Count == 0, string.Join(", ", cheap.Select(p => $"{p.Name} CA {p.CurrentAbility} {p.Contract!.Salary}")));
+        foreach (var (p, _, salary) in report!.Settled.Where(x => x.player.CurrentAbility >= Offseason.VeteranFloorLine))
+            Assert.True(salary > fin.MinSalary * 2, $"{p.Name} settled at {salary}");
+        Assert.Contains(report.Settled, x => x.player.CurrentAbility >= Offseason.VeteranFloorLine);
+    }
+}

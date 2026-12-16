@@ -544,17 +544,28 @@ public sealed partial class TeamViewModel
             var best = s.League.History.SelectMany(h => h.Records.Where(x => x.teamId == t.Id).Select(x => (h.Season, x.wins, x.losses)))
                 .OrderByDescending(x => x.wins).FirstOrDefault();
             if (best.wins > 0) records.Add(new OverviewLine("Most wins, one season", $"{best.wins} · {best.Season}-{(best.Season + 1) % 100:00}"));
+            // H501 (run 449): the top league's clubs keep their biggest win and longest streak across seasons in the league's
+            // record book; this season's games still count for a club the book hasn't seen (an older save, a league abroad).
+            // A club outside the top league now shows this season's games only, as before: its kept bests are top-league ones.
+            var kept = s.League.Teams.Contains(t) ? s.League.Records.Clubs.GetValueOrDefault(t.Id) : null;
             var big = counted.Select(g => (g, m: g.Home == t ? g.HomePts!.Value - g.AwayPts!.Value : g.AwayPts!.Value - g.HomePts!.Value)).Where(x => x.m > 0).OrderByDescending(x => x.m).FirstOrDefault();
-            if (big.g != null)
-                records.Add(new OverviewLine("Biggest win, this season", $"{big.m} · {(big.g.Home == t ? "vs" : "at")} {(big.g.Home == t ? big.g.Away : big.g.Home).Abbreviation}, {big.g.Date:MMM d}"));
+            if (kept?.BiggestWin is { } bw && (big.g == null || bw.Value >= big.m))
+                records.Add(new OverviewLine("Biggest win", $"{bw.Value:0} · {bw.Detail} {bw.Opponent}, {Season(bw.Season)}"));
+            else if (big.g != null)
+                records.Add(new OverviewLine("Biggest win", $"{big.m} · {(big.g.Home == t ? "vs" : "at")} {(big.g.Home == t ? big.g.Away : big.g.Home).Abbreviation}, {home0(s, t)}"));
             int streak = 0, run = 0;
             foreach (var g in counted) { bool w = g.Home == t ? g.HomePts > g.AwayPts : g.AwayPts > g.HomePts; run = w ? run + 1 : 0; streak = Math.Max(streak, run); }
-            if (streak > 0) records.Add(new OverviewLine("Longest win streak, this season", streak.ToString()));
+            if (kept != null && kept.LongestStreak > 0 && kept.LongestStreak >= streak)
+                records.Add(new OverviewLine("Longest win streak", $"{kept.LongestStreak} · {Season(kept.StreakSeason)}"));
+            else if (streak > 0) records.Add(new OverviewLine("Longest win streak", $"{streak} · {home0(s, t)}"));
         }
         ClubRecords = records;
         RecordsNote = records.Count == 0
             ? "Club records start with this career: they fill in as seasons are played."
-            : o.College ? "The program's full record book is further down this tab." : "The biggest win and the streak are this regular season's; most wins is the best of this career's seasons.";
+            : o.College ? "The program's full record book is further down this tab."
+            : s.League.Teams.Contains(t)
+                ? "Regular-season records from this career's seasons in the top league."
+                : "Outside the top league the biggest win and the streak are this regular season's (the book keeps top-league seasons only).";
     }
 
     private const int RealBanners = 6;
