@@ -565,7 +565,7 @@ public sealed partial class TeamViewModel
             : o.College ? "The program's full record book is further down this tab."
             : s.League.Teams.Contains(t)
                 ? "Regular-season records from this career's seasons in the top league."
-                : "Outside the top league the game keeps no past seasons' games: the biggest win and the streak are this regular season's.";
+                : "Outside the top league the biggest win and the streak are this regular season's (the book keeps top-league seasons only).";
     }
 
     private const int RealBanners = 6;

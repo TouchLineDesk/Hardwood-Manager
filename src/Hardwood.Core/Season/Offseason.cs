@@ -726,12 +726,13 @@ public sealed class Offseason
             var (team, wage) = offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + Pull(x.t, p)).First();
             // H315 (run 449): a starter-level veteran (VeteranFloorLine and up) doesn't play a season for the minimum: the
             // club that would have signed him at it pays the settle floor for one season instead, and the owner covers it,
-            // as SettlePrime does. Same clubs and draws as before; only the wage and the owner's budget move.
+            // as SettlePrime does. This player's club and draw are as before (later players see that club's higher payroll).
+            // Review (#530): an owner in debt funds nothing (Budgets.OwnerFunds), so then he takes the minimum as before
+            // rather than leave the league.
             if (minimum && p.CurrentAbility >= VeteranFloorLine)
             {
-                wage = floor;
-                ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);
-                if (SignFreeAgent(team, p, 1, wage)) Report.Settled.Add((p, team, wage));
+                ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + floor, Season + 1);
+                if (SignFreeAgent(team, p, 1, floor) || SignAtMinimum(team, p)) Report.Settled.Add((p, team, p.Contract!.Salary));
                 continue;
             }
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
