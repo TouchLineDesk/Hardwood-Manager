@@ -604,7 +604,16 @@ public static class Board
         {
             if (justWon < previous.TargetWins && e.TargetWins > previous.TargetWins) e.TargetWins = previous.TargetWins;
             int rise = (int)Math.Round(TargetRiseOverWins * ctx.SeasonGames / 82.0);
+            int asked = e.TargetWins;
             if (e.TargetWins > justWon + rise) e.TargetWins = justWon + rise;
+            // H624 (run 450): when the cap takes off more than a season's rise, the place the goal names would take far more
+            // wins than the target asks (Anchorage, 6-56, was set "top three in the division … about 11 wins"); the goal
+            // follows the target: show progress.
+            if ((!goalMet || previous.Goal == SeasonGoal.Develop) && asked - e.TargetWins > rise && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a place goal met (the finder: 11-51 met "progress", then "top three, about 16 wins")
+            {
+                e.Goal = SeasonGoal.Develop; e.PromoteNote = null;
+                e.Demands.Remove(Demand.MakePlayoffs);
+            }
         }
         // H189 (run 182): a "build the program" target starts from the season just played. Virginia Tech went 14-16 and was
         // asked for 20; Providence 14-15 and 20 again, and was sacked short of it. Progress is last season's regular-season
@@ -1497,6 +1506,10 @@ public static class Board
             : relegated && rebuildYear ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. Board confidence: {job.Confidence:0}/100."
             : relegated && e.Survive ? $"{owner} set one job, to stay up, and the club is going down. Board confidence: {job.Confidence:0}/100."
             : savedByPlayoff ? $"{owner} is relieved, not pleased: last in the division, and only the promotion playoff kept the club up. Board confidence: {job.Confidence:0}/100."
+            // H591 (run 450): a continental season at the bottom of the table is never "delighted" (Zalgiris, 20th of 20 in the
+            // EuroLeague, read "delighted" with the league). Review: only in place of a "delighted"; the other verdicts stand.
+            : continentalRun is { Bottom: true } cr && !relegated && !midSeasonHire && job.Confidence >= ContentLine && (champions || up || diff >= 1)
+                ? $"{owner} is pleased with the league{(champions ? " title" : "")}, but not with the {cr.Name}: {cr.Line[(cr.Name.Length + 2)..].TrimEnd('.')}. Board confidence: {job.Confidence:0}/100."
             : up && !relegated ? $"{owner} is delighted: the club goes up."
             // H372 (run 340): the league goal missed, but the club won its continent: the owner names the title first.
             : continental && diff < 0 ? $"{owner} is pleased with the {continentalTitle} title, though the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."
@@ -1564,7 +1577,8 @@ public static class Board
             : shortOfSeed && !relegated ? $"{owner} is disappointed: {SeedPhrase(seed)} {ExitPhrase(madnessRound)} falls short of what the seed promised{(j.BeatTarget ? $", though the regular season was {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "")}. AD confidence: {job.Confidence:0}/100."
             : onPar && !relegated && j.BeatTarget ? $"{owner} is pleased with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), and {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised, though the goal was to {goalText}. AD confidence: {job.Confidence:0}/100."
             : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised. AD confidence: {job.Confidence:0}/100."
-            : !relegated && j.BeatTarget ? $"{owner} is pleased with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), but hoped to go further. Board confidence: {job.Confidence:0}/100."
+            // H622 (run 450): the goal was missed, so the regular season is "satisfied" at most, and the verdict names the goal.
+            : !relegated && j.BeatTarget ? $"{owner} is satisfied with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), but the goal was to {goalText}. Board confidence: {job.Confidence:0}/100."
             : !relegated && winsVsTarget >= 0 ? (reachedPost
                 ? $"{owner} is disappointed with the {(ctx.IsCollege ? "tournament" : "playoff")} exit; the regular season was on target. Board confidence: {job.Confidence:0}/100."
                 : $"{owner} is disappointed to fall short of the goal, though the record was on target. Board confidence: {job.Confidence:0}/100.")

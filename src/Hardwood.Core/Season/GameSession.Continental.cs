@@ -12,7 +12,8 @@ public sealed record ContinentalNight(string Name, Standings Table, IReadOnlyLis
 
 /// <summary>H482 (run 372): a club's continental season for the board's review. <paramref name="LastFour"/>: it reached the last
 /// four, or finished in the top four of one big table.</summary>
-public sealed record ContinentalRun(string Name, string Line, bool LastFour);
+/// <summary>H591 (run 450): <paramref name="Bottom"/> = out before the playoffs in the bottom quarter of the table.</summary>
+public sealed record ContinentalRun(string Name, string Line, bool LastFour, bool Bottom = false);
 
 public sealed partial class GameSession
 {
@@ -52,7 +53,8 @@ public sealed partial class GameSession
         string end = s.ChampionId == teamId ? "won the title" : s.RunnerUpId == teamId ? "lost the final"
             : mine.Count > 0 ? $"out in the {mine[^1].Round.ToLowerInvariant()}"
             : s.Series.Any(x => x.HighId == teamId || x.LowId == teamId) ? "out in the play-in" : "missed the playoffs";
-        return new(p.Name, $"{p.Name}: {row.Wins}-{row.Losses}, {AwardsEngine.Ordinal(place)} {(group.Length > 0 ? $"in {group}" : $"of {rows.Count}")}; {end}.", lastFour);
+        return new(p.Name, $"{p.Name}: {row.Wins}-{row.Losses}, {AwardsEngine.Ordinal(place)} {(group.Length > 0 ? $"in {group}" : $"of {rows.Count}")}; {end}.", lastFour,
+            Bottom: !lastFour && mine.Count == 0 && rows.Count >= 8 && place * 4 > rows.Count * 3);
     }
 
     /// <summary>H456 (run 372): one message when a playoff series of yours outside the NBA's bracket ends (a league's abroad or in the

@@ -105,7 +105,7 @@ public sealed partial class ProgramViewModel : PageViewModel
 
         // The AD's mood, in the game's own words.
         var (label, colour) = Board.Mood(job.Confidence, BoardViewModel.WinningForMood(s));
-        string pace = e == null ? "" : BoardViewModel.PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e.TargetWins, BoardViewModel.RegularSeasonOver(s)).TrimEnd('.');   // H544 (run 400): no ".."
+        string pace = e == null ? "" : BoardViewModel.PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e.TargetWins, BoardViewModel.RegularSeasonOver(s), done: "Regular season").TrimEnd('.');   // H544 (run 400): no ".."
         Headline = $"Your AD: {label.ToLowerInvariant()}" + (pace.Length > 0 ? $" · {pace}." : ".");
         HeadlineBrush = B(colour);
         Approval = job.Confidence; ApprovalNumber = $"{job.Confidence:0}"; ApprovalWord = label; ApprovalColor = Color.Parse(colour); ApprovalBrush = B(colour);
@@ -163,7 +163,12 @@ public sealed partial class ProgramViewModel : PageViewModel
             var met = Board.GoalMet(e, ctx);
             bool early = rec.Games < 5 && !reviewed;
             double onPace = rec.Games > 0 ? (double)rec.Wins / rec.Games * ctx.SeasonGames : 0;
-            var (tag, bg, fg) = reviewed && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
+            // H617 (run 450): once March is over for the program, the chip judges the goal named, not the win target (Florida,
+            // out in the Round of 32 against a Sweet 16 goal, read "TARGET MET").
+            if (!reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && MarchDone(c, t.Id))
+                met = Board.Judge(e, ctx, Board.Achieved(c, t.Id), rec.Wins, rec.Losses,   // review: the review's own rule (a seed beaten counts)
+                    seed: c.Season.Seeds.TryGetValue(t.Id, out var sd) ? sd : 0, madnessRound: c.MadnessReached(t.Id)).GoalMet;
+            var (tag, bg, fg) = (reviewed || met != null) && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
                 : rec.Games >= ctx.SeasonGames ? (rec.Wins >= e.TargetWins ? ("TARGET MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("TARGET MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))   // H428 (run 373): the season is played, the review still to come
                 : early ? ("TOO EARLY", RecruitingViewModel.ChipGreyBg, RecruitingViewModel.Grey)
                 : onPace >= e.TargetWins ? ("ON COURSE", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("AT RISK", RecruitingViewModel.ChipAmberBg, SquadHeaderModel.SoftAmber);
@@ -252,5 +257,14 @@ public sealed partial class ProgramViewModel : PageViewModel
             maxed ? "Nothing more to build" : $"{ProgramBuilding.Money(cost)} · {(opensNow ? "opens now" : "opens next summer")}", ok, blocked ?? "",
             ok ? SquadHeaderModel.Gold : Track, ok ? RecruitingViewModel.GoldInk : RecruitingViewModel.Grey, ok ? SquadHeaderModel.Gold : RecruitingViewModel.PillLine,
             new RelayCommand(() => { Reply = build(); Session.SaveNow(); Refresh(); Shell.RefreshHeader(); }, () => ok));
+    }
+    /// <summary>H617 (run 450): the program's March is decided: the title is won, or the field is picked without it, or it lost a game.</summary>
+    internal static bool MarchDone(CollegeWorld c, int id)
+    {
+        var s = c.Season;
+        if (s.ChampionId != null) return true;
+        if (!s.Selected) return false;
+        var mine = s.Games.Where(g => g.Event == CollegeWorld.Madness && (g.HomeId == id || g.AwayId == id)).ToList();
+        return mine.Count == 0 ? !s.Seeds.ContainsKey(id) : mine.Any(g => g.Played && g.WinnerId != id);
     }
 }

@@ -96,7 +96,11 @@ public sealed partial class GameSession
 
     private void JudgeColumnPicks(List<ColumnPicks> picks)
     {
-        var finished = MyTable.Select(r => r.Team.Id).ToList();
+        // H614 (run 450): college reads the conference table that seeds its tournament (Championship Week said 9th, the
+        // columnists 8th, three days apart).
+        var finished = InCollege && World.College is { } cw && MyConference is { } mc
+            ? cw.ConferenceTable(mc.Key).Select(r => r.TeamId).ToList()
+            : MyTable.Select(r => r.Team.Id).ToList();
         var teams = MyTable.Select(r => r.Team).ToList();
         foreach (var p in picks)
         {

@@ -292,14 +292,14 @@ public sealed partial class BoardViewModel : PageViewModel
     /// passes its length, as college tournament games do) the finished record against the target.
     /// H314 (run 375): never "met" or "missed": the playoffs decide the goal, and the review says so.
     /// </summary>
-    public static string PaceLine(int wins, int losses, int seasonGames, int? target, bool seasonOver)
+    public static string PaceLine(int wins, int losses, int seasonGames, int? target, bool seasonOver, string done = "Finished")
     {
         int games = wins + losses;
         if (games == 0) return seasonOver ? "No games played this season." : "The season hasn't started.";
         if (seasonOver || games >= seasonGames)
             return target is { } tw
-                ? $"Finished {wins}-{losses}, {(wins == tw ? "on" : $"{Math.Abs(wins - tw)} {(wins > tw ? "past" : "short of")}")} the {tw}-win target"
-                : $"Finished {wins}-{losses}";
+                ? $"{done} {wins}-{losses}, {(wins == tw ? "on" : $"{Math.Abs(wins - tw)} {(wins > tw ? "past" : "short of")}")} the {tw}-win target"
+                : $"{done} {wins}-{losses}";
         return $"{wins}-{losses}: on pace for {(double)wins / games * seasonGames:0} wins of {seasonGames}";
     }
 
