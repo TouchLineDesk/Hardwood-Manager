@@ -160,7 +160,7 @@ public class AdDeclineTests
         Assert.True(job.Confidence > 40, $"{job.Confidence}");
         Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Develop, w, l, None, Spring, 2029, conferencePlace: 6);
         Assert.InRange(job.Confidence, 41, 27 + Board.YearRiseCap);
-        // The pros keep their drift.
+        // The pros keep more of their drift: H629 (run 452) lets a pro season past its target rise further than a college one.
         var pro = new LeagueContext("NBA", ctx.Teams, 82, 16, true, null, 0, 0, false);
         var proJob = new JobState { Confidence = 27, HiredSeason = 2025, Current = new Expectations { Season = 2029, Goal = SeasonGoal.Playoffs, TargetWins = 35, TeamId = team.Id, League = "nba" } };
         w = 0; l = 0;
@@ -170,6 +170,7 @@ public class AdDeclineTests
             if (g % 3 == 2) Board.Weekly(proJob, pro, team, w, l, None, new DateOnly(2029, 10, 25).AddDays(2 * g), 2029);
         }
         Assert.True(proJob.Confidence > 27 + Board.YearRiseCap, $"{proJob.Confidence}");
+        Assert.True(proJob.Confidence <= Board.RiseCeiling(27, (w - 35) * 82.0 / (w + l), college: false) + 1e-9, $"{proJob.Confidence}");
     }
 
     [Fact]
