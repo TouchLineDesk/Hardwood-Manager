@@ -56,7 +56,7 @@ public sealed record CompetitionBrand(string Names, string Text, string Line, st
     public static CompetitionBrand League(string name, string shortName, bool top = false)
     {
         string mark = LeagueMark(top ? shortName : name);
-        return new(Join(name, top ? "National Basketball Association" : Alias(name, shortName)), mark, "", mark == "G LEAGUE" ? "G LGE" : mark, top ? TopBack : ColourOf(name), White, top ? shortName : name);
+        return new(Join(name, top ? "National Basketball Association" : Alias(name, shortName)), mark, "", mark, top ? TopBack : ColourOf(name), White, top ? shortName : name);
     }
 
     /// <summary>A league's playoffs (black and gold, as the broadcast is), its finals, or the series that aren't the playoffs.</summary>

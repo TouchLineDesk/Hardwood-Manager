@@ -56,7 +56,7 @@ public class H70BoardTests
         var (_, body, sacked) = Board.SeasonReview(job, new Coach(), LeagueContext.Nabl(league), team, SeasonGoal.ConferenceFinals, 69, 13, None, new DateOnly(2027, 6, 1), 2026);
         Assert.False(sacked);
         Assert.DoesNotContain("expected more", body);
-        Assert.True(body.Contains("is pleased with the regular season (9 wins past the target), but hoped to go further"), body);
+        Assert.True(body.Contains("is satisfied with the regular season (9 wins past the target), but the goal was to win the championship"), body);   // H622 (run 450)
         Assert.True(job.Confidence >= 72, $"confidence {job.Confidence}");
         Assert.Equal(2027, job.ProtectedSeason);
 
@@ -97,7 +97,7 @@ public class H70BoardTests
             wonDivision: true, goingUp: false);
         Assert.Contains("won your division but lost the promotion playoff", body2);
         Assert.DoesNotContain("go up", body2);
-        Assert.Contains("pleased with the regular season", body2);
+        Assert.Contains("satisfied with the regular season", body2);   // H622 (run 450): the goal was missed
     }
 
     [Fact]

@@ -219,7 +219,12 @@ public sealed partial class GameSession
                 v.DecideOn = until; // H124 (run 254): an older application waits too (no random number is drawn)
             else if (v.Status == "applied" && v.DecideOn <= Today)
             {
-                if (_rng.Chance(HireChanceFor(t)))
+                // H623 (run 450): a coach sacked with a small name hears yes from one club at a time; the others go another
+                // way (Anchorage's coach, sacked at reputation 22, had five offers on one October morning). The chance is
+                // drawn as before.
+                bool yes = _rng.Chance(HireChanceFor(t));
+                if (yes && Job.ClubsWaitUntil != null && Coach.Reputation < SackedProReputation && Job.Vacancies.Any(x => x.Status == "offered")) yes = false;
+                if (yes)
                 {
                     v.Status = "offered"; v.DecideOn = Today.AddDays(7);
                     Post($"Job offer: {t.FullName}", $"{t.Owner.Name} wants you as head coach of {t.TheFullName}. Accept or decline on the Board page within a week.", "Board");
