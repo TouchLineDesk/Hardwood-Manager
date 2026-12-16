@@ -185,7 +185,25 @@ public sealed partial class GameSession
 
     /// <summary>The fee a club would want for its player (what your front office expects).</summary>
     public long AskingPrice(Player p) =>
-        FindTeam(p.TeamId ?? 0) is { } club ? TransferMarket.Ask(p, club, Today, ScaleOf(club), League.Finance) : 0;
+        FindTeam(p.TeamId ?? 0) is { } club ? TransferMarket.Ask(p, club, Today, ScaleOf(club), League.Finance, PaidFor(p)) : 0;
+
+    /// <summary>
+    /// H627/H598 (run 451): what his club paid for him and when, from the transfer log: his latest move, if it was to the club
+    /// he's at now. Null for a player who joined without a fee (or whose move has dropped off the log).
+    /// </summary>
+    public TransferMarket.Paid? PaidFor(Player p)
+    {
+        for (int i = TransferLog.Count - 1; i >= 0; i--)
+        {
+            var r = TransferLog[i];
+            if (r.PlayerId != p.Id) continue;
+            return r.ToTeamId == p.TeamId && r.Fee > 0 ? new TransferMarket.Paid(r.Fee, r.Date) : null;
+        }
+        return null;
+    }
+
+    /// <summary>His value at <paramref name="scale"/>'s money, held near any fee paid for him (H627/H598).</summary>
+    public long ValueOf(Player p, double scale) => TransferMarket.Valuation(p, Today, scale, League.Finance, PaidFor(p));
 
     /// <summary>The selling club's stance on one of its players (roadmap 2b).</summary>
     public StanceInfo? StanceOn(Player p) => FindTeam(p.TeamId ?? 0) is { } club && club != HumanTeam ? TransferMarket.Stance(p, club) : null;
@@ -244,7 +262,7 @@ public sealed partial class GameSession
                 + (TransferBudgetLeft(p) < HumanTeam.Money.TransferBudget ? $", ${TransferBudgetLeft(p) / 1e6:F2}M of it left after the fees you've agreed." : "."));
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
-        var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance);
+        var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance, PaidFor(p));
         // H309 (run 381): a counter above what the owner will fund for fees can't be met, so the answer says so instead of
         // reading as an invitation to raise (the owner then refused the raise).
         bool overBudget = reply.Answer == BidAnswer.Countered && reply.Fee > TransferBudgetLeft(p);
@@ -354,7 +372,7 @@ public sealed partial class GameSession
                                        && x.p.CurrentAbility >= fifth + 4 && x.p.CurrentAbility <= best + 6
                                        && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum))
                 .OrderByDescending(x => x.p.CurrentAbility + _rng.NextDouble() * 8).Take(6)
-                .Select(x => (x.p, x.t, fee: TransferMarket.Ask(x.p, x.t, Today, ScaleOf(x.t), League.Finance),
+                .Select(x => (x.p, x.t, fee: TransferMarket.Ask(x.p, x.t, Today, ScaleOf(x.t), League.Finance, PaidFor(x.p)),
                               wage: ContractTalks.Demand(x.p, buyer, Today, scale, League.Finance, false, floor: FloorAt(x.p, buyer))))
                 .FirstOrDefault(x => x.fee <= buyer.Money.TransferBudget && x.wage.Wage <= Budgets.Room(buyer)
                                      && TransferMarket.WontJoin(x.p, ScaleOf(x.t), scale, Today) == null);
@@ -402,7 +420,7 @@ public sealed partial class GameSession
         if (mine.Count == 0) return;
         var p = mine[_rng.Next(mine.Count)];
         double myScale = MySalaryScale;
-        long value = TransferMarket.Valuation(p, Today, myScale, League.Finance);
+        long value = ValueOf(p, myScale);
         var bidders = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
             .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= value * 0.8)
             .Where(t => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(4).FirstOrDefault() <= p.CurrentAbility)
@@ -410,6 +428,7 @@ public sealed partial class GameSession
         if (bidders.Count == 0) return;
         var buyer = bidders[_rng.Next(bidders.Count)];
         long fee = Math.Min(buyer.Money.TransferBudget, (long)(value * (0.85 + _rng.NextDouble() * 0.4)) / 10_000 * 10_000);
+        if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);   // H627: a bid can't pass the band either
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         IncomingBids.Add(bid);
         Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}. "
