@@ -63,8 +63,9 @@ public class BudgetsAndTargetsTests
         var after = Board.NextExpectations(ctx, best, 2027, beat, "nabl", 1, 1);
         _out.WriteLine($"after 58-24 v 49: {after.Goal}, {after.TargetWins}");
         Assert.InRange(after.TargetWins, 49, 57);
-        // College keeps its own rule.
-        Assert.True(Board.TargetRiseOverWins > 0);
+        // Missed by two (47 v 49): the cap alone would allow 53; a missed target isn't raised.
+        var close = new Expectations { TeamId = best.Id, League = "nabl", Goal = SeasonGoal.SecondRound, TargetWins = 49, Wins = 47, Achieved = SeasonGoal.ConferenceFinals };
+        Assert.True(Board.NextExpectations(ctx, best, 2027, close, "nabl", 1, 1).TargetWins <= 49);
     }
 
     [Fact]

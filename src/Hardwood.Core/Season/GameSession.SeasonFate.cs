@@ -138,6 +138,7 @@ public sealed partial class GameSession
     /// </summary>
     public (string? Key, double Scale)? MyPromotion()
     {
+        if (!Employed || Phase != SessionPhase.Offseason) return null;   // review: checked before the day's cache
         var key = (Today, Offseason?.Phase, HumanTeam.Id);
         if (_upKey == key) return _up;
         _upKey = key;
@@ -148,6 +149,8 @@ public sealed partial class GameSession
             UsaPyramid.Tier2 => null, UsaPyramid.Tier3 => UsaPyramid.Tier2, UsaPyramid.Tier4 => UsaPyramid.Tier3, UsaPyramid.Tier5 => UsaPyramid.Tier4, _ => c.Key,
         };
         if (above == c.Key) return null;
+        // Review: GoingUp counts an unfinished promotion playoff as up; prices move only once the club has won it.
+        if (c.Key == UsaPyramid.Tier2 && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: false }) return null;
         _up = (above, above == null ? 1.0 : Competitions.Get(above).SalaryScale);
         return _up;
     }
@@ -167,7 +170,8 @@ public sealed partial class GameSession
     /// </summary>
     public long? MyPromotedBudget()
     {
-        if (MyPromotion() is not { } up) return null;
+        // Review: an owner in debt funds nothing past the new league's revenue share, which the projection can't promise.
+        if (MyPromotion() is not { } up || HumanTeam.Money.Balance < 0) return null;
         var clubs = up.Key == null ? League.Teams : World.Competitions.FirstOrDefault(c => c.Key == up.Key)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
         return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, MyCommittedWages);
