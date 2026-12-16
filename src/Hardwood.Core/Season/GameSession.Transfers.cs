@@ -188,11 +188,14 @@ public sealed partial class GameSession
         FindTeam(p.TeamId ?? 0) is { } club ? TransferMarket.Ask(p, club, Today, ScaleOf(club), League.Finance, PaidFor(p)) : 0;
 
     /// <summary>
-    /// H627/H598 (run 451): what his club paid for him and when, from the transfer log: his latest move, if it was to the club
-    /// he's at now. Null for a player who joined without a fee (or whose move has dropped off the log).
+    /// H627/H598 (run 451): what your club paid for him and when, from the transfer log: his latest move, if it was to your
+    /// club and he's still there. Null for a player who joined without a fee (or whose move has dropped off the log), and for
+    /// every player at a computer club: anchoring their asks let you buy a computer club's cheap January signing at twice its
+    /// small fee (review High), so the band only stops your own buy-and-flip (H627) and your own signing's drop (H598).
     /// </summary>
     public TransferMarket.Paid? PaidFor(Player p)
     {
+        if (!Employed || p.TeamId != HumanTeam.Id) return null;
         for (int i = TransferLog.Count - 1; i >= 0; i--)
         {
             var r = TransferLog[i];

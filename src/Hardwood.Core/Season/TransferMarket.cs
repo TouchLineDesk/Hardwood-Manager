@@ -111,7 +111,7 @@ public static class TransferMarket
         if (KeyPlayer(p, seller)) ask *= KeyPremium;
         if (seller.Money.Ready && seller.Money.Balance < 0) ask *= 0.85;   // needs the money
         if (Unsettled(p)) ask *= 0.85;                                     // he wants out, or is unhappy: they'll cash in
-        return Round(Anchored(ask, paid, on));                             // H627: the premiums can't lift a new signing past the band                                                 // one year left: in YearsFactor
+        return Round(Anchored(ask, paid, on));                             // H627: the premiums can't lift a new signing past the band
     }
 
     /// <summary>The selling club's answer to a bid: the release clause forces it; otherwise accept the ask, counter near it, or refuse.</summary>

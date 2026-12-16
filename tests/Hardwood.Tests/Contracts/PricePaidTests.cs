@@ -56,6 +56,13 @@ public class PricePaidTests
             var again = l.HumanTeam.Roster.First(x => x.Id == p.Id);
             Assert.InRange(l.AskingPrice(again), 270_000, 1_080_000);
 
+            // A computer club's paid signing keeps his market price: an anchor there would be a bargain for you (review High).
+            var theirs = s.League.Teams.First(t => t != s.HumanTeam).Roster.OrderByDescending(x => x.CurrentAbility).First();
+            long theirAsk = s.AskingPrice(theirs);
+            s.TransferLog.Add(new TransferRecord(s.Today, theirs.Id, theirs.Name, 999, "Franca", theirs.TeamId!.Value, "Them", 540_000));
+            Assert.Null(s.PaidFor(theirs));
+            Assert.Equal(theirAsk, s.AskingPrice(theirs));
+
             // He moves on: the record no longer names his club, so the fee no longer holds his price.
             s.TransferLog.Add(new TransferRecord(s.Today, p.Id, p.Name, s.HumanTeam.Id, s.HumanTeam.FullName, 998, "Elsewhere", 900_000));
             Assert.Null(s.PaidFor(p));
