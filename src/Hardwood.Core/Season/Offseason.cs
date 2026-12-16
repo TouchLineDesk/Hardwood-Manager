@@ -865,7 +865,10 @@ public sealed class Offseason
         // the budget to reach the roster minimum) are the owner's to fund, as run 87 did abroad (GameWorld) and for your own
         // minimum offers. The Spurs opened 2027-28 at $172.93M on $171.90M (nba-real-strong, seed 31) without it.
         if (fin.OpenMarket && HumanTeamId is int hid && _league.Teams.FirstOrDefault(t => t.Id == hid) is { } human)
+        {
             Budgets.OwnerFunds(human, ContractMarket.Payroll(human));
+            Budgets.KeepInjuryRoom(human, fin.MinSalary);   // H354 (run 446): room for one injury signing, once a season
+        }
         AiHireStaff(DelegateStaff ? null : HumanTeamId);
         if (HumanTeamId is int me)
         {

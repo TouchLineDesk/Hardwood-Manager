@@ -132,6 +132,48 @@ public sealed partial class GameSession
     }
 
     /// <summary>
+    /// H414 (run 446): in a summer your club goes up (<see cref="GoingUp"/>), the league it plays in next season: its key (null for
+    /// the top league) and wage scale. Null in season, out of work, or when the club stays where it is. Kept for the day and the
+    /// summer's step, as lists ask it once a player.
+    /// </summary>
+    public (string? Key, double Scale)? MyPromotion()
+    {
+        var key = (Today, Offseason?.Phase, HumanTeam.Id);
+        if (_upKey == key) return _up;
+        _upKey = key;
+        _up = null;
+        if (Phase != SessionPhase.Offseason || !Employed || ShowsLastSeason || !GoingUp() || HumanLeague is not { } c) return null;
+        string? above = c.Key switch
+        {
+            UsaPyramid.Tier2 => null, UsaPyramid.Tier3 => UsaPyramid.Tier2, UsaPyramid.Tier4 => UsaPyramid.Tier3, UsaPyramid.Tier5 => UsaPyramid.Tier4, _ => c.Key,
+        };
+        if (above == c.Key) return null;
+        _up = (above, above == null ? 1.0 : Competitions.Get(above).SalaryScale);
+        return _up;
+    }
+    private (DateOnly, OffseasonPhase?, int)? _upKey;
+    private (string? Key, double Scale)? _up;
+
+    /// <summary>
+    /// H414 (run 446): the wage scale a deal signed now is priced on. In a summer your club goes up, the league above's: the
+    /// promoted Aces renewed Egor Dëmin at $0.60M × 4, Huerter and Kispert at G League wages, into an NBA season.
+    /// </summary>
+    public double MyTalksScale => MyPromotion() is { } up ? up.Scale : MySalaryScale;
+
+    /// <summary>
+    /// H414 (run 446): next season's wage budget in a summer your club goes up, as <see cref="Budgets.Rescale"/> will set it at
+    /// the summer's end (the league above's revenue at the owner's share, never below this budget or the deals carried up for a
+    /// solvent owner). Null when you aren't going up.
+    /// </summary>
+    public long? MyPromotedBudget()
+    {
+        if (MyPromotion() is not { } up) return null;
+        var clubs = up.Key == null ? League.Teams : World.Competitions.FirstOrDefault(c => c.Key == up.Key)?.Clubs;
+        double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
+        return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, MyCommittedWages);
+    }
+
+    /// <summary>
     /// Your club finished last in its division and goes down at the summer (review #14 bug #16): the top league's last in each
     /// division and the last in each division of tiers 2-4 (UsaPyramid.Promote's rule; nobody goes down from the bottom tier).
     /// </summary>
@@ -216,6 +258,8 @@ public sealed partial class GameSession
         {
             long budget = HumanTeam.Money.WageBudget;
             if (Phase != SessionPhase.Offseason) return budget;
+            // H414 (run 446): going up, the deals are priced on the league above's scale, so they answer to its budget.
+            if (MyPromotedBudget() is long up) return Math.Max(budget, up);
             // Review (run 229): pages read this many times a refresh; the room depends only on the day, the summer's step,
             // the roster's contracts and the money, so it's kept until one of them changes.
             long committed = MyCommittedWages;

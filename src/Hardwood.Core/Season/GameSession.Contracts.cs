@@ -66,7 +66,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Over the wage budget by more than a rounding margin (1%), as the owner sees it.</summary>
-    public bool OverWageBudget => HumanTeam.Money.Ready && MyCommittedWages > HumanTeam.Money.WageBudget * 1.01;
+    public bool OverWageBudget => HumanTeam.Money.Ready && MyCommittedWages > Math.Max(HumanTeam.Money.WageBudget, MyPromotedBudget() ?? 0) * 1.01;   // H414 (run 446): going up, the budget it will have
 
     /// <summary>Wages already committed for the season a new contract would start in.</summary>
     public long MyCommittedWages => HumanTeam.Roster.Where(p => !MyExpiring.Contains(p)).Sum(p => p.Contract?.Salary ?? 0);
@@ -89,7 +89,7 @@ public sealed partial class GameSession
         {
             int signed = HumanTeam.Roster.Count(x => !MyExpiring.Contains(x)) + (Phase == SessionPhase.Offseason ? PendingCommitments(HumanTeam).count : 0);
             int missing = Math.Max(0, MyRosterMin - signed - 1);
-            return missing * (long)(League.Finance.MinSalary * MySalaryScale);
+            return missing * (long)(League.Finance.MinSalary * MyTalksScale);
         }
     }
 
@@ -115,7 +115,7 @@ public sealed partial class GameSession
     public bool CanKeep(Player p, long wage) => MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p);
 
     /// <summary>H280 (run 267): the league's minimum deal for your club (the minimum salary at your league's wage level).</summary>
-    public long MyMinimumDeal => (long)(League.Finance.MinSalary * MySalaryScale);
+    public long MyMinimumDeal => (long)(League.Finance.MinSalary * MyTalksScale);   // H414: the league above's in a promotion summer
 
     /// <summary>H280 (the review of #337): the minimum deal as an offer can be typed: rounded up to $10K, as the talks panel sends
     /// offers (a 0.14-scale league's $168,000 minimum goes in as $170,000, and must still count as the minimum).</summary>
@@ -211,7 +211,7 @@ public sealed partial class GameSession
     public string? AskingFloorNote(Player p)
     {
         long floor = MyAskingFloor(p);
-        long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MySalaryScale);
+        long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MyTalksScale);
         if (floor <= scaled) return null;
         if (MyRelegationFloor(p) is > 0 and var down && down >= floor && RelegationOutlook() is { } o)
             return $"{p.Name} knows {HumanTeam.TheFullName} are going down: the relegation clause would cut his deal to the {o.League}'s scale at the end of the summer, so he asks at least {Budgets.Money(floor)} a year (about {Budgets.Money((long)(floor * o.Keep))} once cut).";
@@ -239,8 +239,8 @@ public sealed partial class GameSession
         if (line == null) return null;
         bool renewal = p.TeamId == HumanTeam.Id;
         long floor = MyAskingFloor(p);
-        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor).Wage;
-        long with = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal, floor, tie: share).Wage;
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor).Wage;
+        long with = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor, tie: share).Wage;
         if (with >= without) return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
         // Review (PR #510): the floor or the minimum can take back part of the cut; say what he really gives.
         int full = (int)Math.Round(share * 100), real = (int)Math.Round((without - with) * 100.0 / without);
@@ -258,7 +258,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         if (_talks.TryGetValue(p.Id, out var t)) return t.opening;
-        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
+        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
         _talks[p.Id] = (d, 0);
         return d;
     }
@@ -268,7 +268,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         return _talks.TryGetValue(p.Id, out var t) ? t.opening
-        : ContractTalks.Demand(p, HumanTeam, ContractDate, MySalaryScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
+        : ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
     }
 
     /// <summary>
