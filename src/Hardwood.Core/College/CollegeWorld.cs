@@ -1375,7 +1375,9 @@ public sealed partial class CollegeWorld
                 .Select(g => WithSeed(g.HomeId == id ? g.AwayId : g.HomeId)).ToList();
             News.Add(($"Cinderella: {Season.Seeds.GetValueOrDefault(id)}-seed {t.FullName} reach {stage}",
                 $"{t.FullName}, {Article(Season.Seeds.GetValueOrDefault(id))}-seed from the {ConferenceShort(id)}, are into {stage} after beating {string.Join(", then ", beaten)}."
-                + (MarchLegends.Best(this, id) is { } was ? $" They've done this before: {MarchLegends.MarchOf(was.Year)}, {MarchLegends.RunWords(was.Run, withRoad: false)}." : "")));   // run 457
+                + (reached == 3 || !IsCinderella(Season.Seeds.GetValueOrDefault(id), reached - 1)   // run 457: once a March, in its first Cinderella story
+                   ? MarchLegends.Best(this, id) is { } was ? $" They have a March legend already: in {MarchLegends.MarchOf(was.Year)}, {MarchLegends.RunWords(was.Run, withRoad: false)}." : ""
+                   : "")));
         }
     }
 

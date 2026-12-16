@@ -8,7 +8,12 @@ namespace Hardwood.Core.College;
 /// <param name="Reached">The furthest round played: 3 Sweet 16, 4 Elite Eight, 5 Final Four, 6 the final, 7 champions
 /// (<see cref="CollegeWorld.MadnessReached"/>).</param>
 /// <param name="Beaten">The teams it beat in the field of 64, with their seeds ("5 Kansas"), round by round.</param>
-public sealed record CinderellaRun(int Id, string Name, int Seed, int Reached, List<string> Beaten);
+public sealed record CinderellaRun(int Id, string Name, int Seed, int Reached, List<string> Beaten)
+{
+    /// <summary>The program's full name that March ("Vermont Catamounts"); older records fall back to <see cref="Name"/>.</summary>
+    public string? Full { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string FullName => Full ?? Name;
+}
 
 /// <summary>
 /// Run 457 (Danny's `danny-choices-dec16`: CINDERELLAS REMEMBERED): a low seed's deep March run becomes program legend. It is
@@ -47,7 +52,7 @@ public static class MarchLegends
             var beaten = s.Games.Where(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.WinnerId == id).OrderBy(g => g.Round)
                 .Select(g => g.HomeId == id ? g.AwayId : g.HomeId)
                 .Select(o => $"{s.Seeds.GetValueOrDefault(o)} {c.Program(o)?.City ?? "?"}").ToList();
-            runs.Add(new CinderellaRun(id, t.City, seed, reached, beaten));
+            runs.Add(new CinderellaRun(id, t.City, seed, reached, beaten) { Full = t.FullName });
         }
         return runs.OrderByDescending(r => r.Reached).ThenByDescending(r => r.Seed).ThenBy(r => r.Name, StringComparer.Ordinal).ToList();
     }
@@ -80,18 +85,18 @@ public static class MarchLegends
     {
         var others = runs.Where(r => r.Id != championId).ToList();
         if (others.Count == 0) return null;
-        return "Legends made this March: " + string.Join(", ", others.Select(r => $"{r.Seed} {r.Name} ({Stage(r.Reached)})")) + ".";
+        return "Legends made this March: " + string.Join(", ", others.Select(r => $"{r.Seed} {r.FullName} ({Stage(r.Reached)})")) + ".";
     }
 
     /// <summary>The field's story on Selection Sunday: the programs back in March with a legend run behind them, deepest first.</summary>
     public static string? FieldLine(CollegeWorld c)
     {
         var back = c.Season.Bracket.Concat(c.Season.Games.Where(g => g.Event == CollegeWorld.Madness && g.Round == 0).SelectMany(g => new[] { g.HomeId, g.AwayId }))
-            .Distinct().Select(id => (Id: id, Best: Best(c, id))).Where(x => x.Best != null)
+            .Distinct().Where(id => id > 0).Select(id => (Id: id, Best: Best(c, id))).Where(x => x.Best != null)
             .OrderByDescending(x => x.Best!.Value.Run.Reached).ThenByDescending(x => x.Best!.Value.Run.Seed).ThenBy(x => x.Id).Take(FieldLines).ToList();
         if (back.Count == 0) return null;
         return "Back in March: " + string.Join("; ", back.Select(x =>
-            $"{c.WithSeed(x.Id)}, remembered for {MarchOf(x.Best!.Value.Year)} {RunWords(x.Best.Value.Run, withRoad: false)}")) + ".";
+            $"{c.WithSeed(x.Id)}, remembered for {MarchOf(x.Best!.Value.Year)}, {RunWords(x.Best.Value.Run, withRoad: false)}")) + ".";
     }
 
     /// <summary>Before the tip of a March game: "Vermont are back in March, remembered for 2028, as a 12-seed to the Elite Eight,

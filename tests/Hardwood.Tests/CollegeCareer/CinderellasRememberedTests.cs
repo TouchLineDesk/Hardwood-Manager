@@ -41,7 +41,7 @@ public class CinderellasRememberedTests
         var run = runs[0];
         Assert.Equal((dog, 12, 3), (run.Id, run.Seed, run.Reached));
         Assert.Equal(new[] { $"5 {cw.Program(five)!.City}", $"4 {cw.Program(four)!.City}" }, run.Beaten);
-        Assert.Equal($"Legends made this March: 12 {cw.Program(dog)!.City} (the Sweet 16).", MarchLegends.MadeLine(runs, one));
+        Assert.Equal($"Legends made this March: 12 {cw.Program(dog)!.FullName} (the Sweet 16).", MarchLegends.MadeLine(runs, one));
         Assert.Null(MarchLegends.MadeLine(runs, dog));   // the champion's own title says "Cinderella's crown"
 
         // Kept with the season (an optional field: older seasons read null), through a save.
@@ -56,7 +56,7 @@ public class CinderellasRememberedTests
         // Back in March: the field's story and the tip of its first March game (not the next round's).
         string? field = MarchLegends.FieldLine(cw);
         _out.WriteLine(field);
-        Assert.Equal($"Back in March: 12 {cw.Program(dog)!.FullName}, remembered for {s.Year} as a 12-seed to the Sweet 16.", field);
+        Assert.Equal($"Back in March: 12 {cw.Program(dog)!.FullName}, remembered for {s.Year}, as a 12-seed to the Sweet 16.", field);
         var a = cw.Program(dog)!; var b = cw.Program(five)!;
         s.Games.RemoveAll(g => g.Event == CollegeWorld.Madness);
         var first = Tip(1, five, dog); s.Games.Add(first);
@@ -66,6 +66,15 @@ public class CinderellasRememberedTests
         s.Games[^1] = Win(1, dog, five);
         var second = Tip(2, dog, four); s.Games.Add(second);
         Assert.DoesNotContain(CollegeNights.Stakes(cw, second, a, b, a.City, b.City), l => l.Contains("back in March"));
+
+        // A First Four team is remembered at the First Four, not again in the Round of 64 (review).
+        s.Games.RemoveAll(g => g.Event == CollegeWorld.Madness);
+        var c6 = cw.Program(six)!;
+        var playIn = Tip(0, six, dog); s.Games.Add(playIn);
+        Assert.Contains(CollegeNights.Stakes(cw, playIn, c6, a, c6.City, a.City), l => l.Contains("back in March"));
+        s.Games[^1] = Win(0, dog, six);
+        var r64 = Tip(1, five, dog); s.Games.Add(r64);
+        Assert.DoesNotContain(CollegeNights.Stakes(cw, r64, b, a, b.City, a.City), l => l.Contains("back in March"));
     }
 
     [Fact]

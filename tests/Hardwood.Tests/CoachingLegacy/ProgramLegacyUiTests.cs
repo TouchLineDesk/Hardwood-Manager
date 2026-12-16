@@ -88,8 +88,8 @@ public class ProgramLegacyUiTests
             Assert.Equal("Class of 2030", page.Hall[0].Class);
             Assert.Equal(7, page.LegacyTables.Count); // no "Best seasons" before a season's honours; run 457's March legends
             var legends = page.LegacyTables.Single(x => x.Title == "March legends");
-            Assert.Equal(("14 seed", "Final, 2028", "Beat 1 Mississippi State and 5 Louisiana-Monroe"), (legends.Rows[0].Value, legends.Rows[0].Name, legends.Rows[0].When));
-            Assert.Equal("Sweet 16, 2027", legends.Rows[1].Name);
+            Assert.Equal(("14-seed", "Final, 2027-28", "Beat 1 Mississippi State and 5 Louisiana-Monroe"), (legends.Rows[0].Value, legends.Rows[0].Name, legends.Rows[0].When));
+            Assert.Equal("Sweet 16, 2026-27", legends.Rows[1].Name);
             Assert.Contains("still playing", page.LegacyTables[0].Rows[4].When);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px full | {p}");
             Shot("run199-legacy-1480.png");
