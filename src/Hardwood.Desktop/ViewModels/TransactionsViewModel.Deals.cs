@@ -322,7 +322,7 @@ public sealed partial class TransactionsViewModel
                     new DrawnFact("THEIR BID", Budgets.Money(b.Fee), b.Fee >= value ? Drawn.Green : Drawn.Amber), new DrawnFact("YOUR VALUE ON HIM", Budgets.Money(value), Drawn.Ink),
                     new DrawnFact("WAGES IT FREES", $"{Budgets.Money(p.Contract?.Salary ?? 0)} a year", Drawn.Green),
                 },
-                Advice = s.SaleBlocked() is { } blocked ? blocked : Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),
+                Advice = s.SaleBlocked() is { } blocked ? "Reject. " + blocked : Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),
                 Foot = $"If you accept, he talks terms with {from.TheFullName}; if they can't agree, he stays. Leave it and it lapses on {b.Expires:MMM d}.",
                 // H592 (run 456): greyed while the sale would leave the roster short; the advice line says why.
                 Accept = new RelayCommand(() => { IncomingReply = Session.AcceptBid(bid); Update(); }, () => Session.SaleBlocked() == null),

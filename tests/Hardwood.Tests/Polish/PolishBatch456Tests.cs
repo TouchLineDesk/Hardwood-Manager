@@ -47,6 +47,12 @@ public class PolishBatch456Tests
         Assert.True(next.TargetWins <= 22 + Board.TargetRiseOverWins);
         Assert.Equal(SeasonGoal.Develop, next.Goal);
         Assert.DoesNotContain(Demand.MakePlayoffs, next.Demands);
+        // A near miss trimmed by a win keeps its place goal (review): 38-44 against 45.
+        var near = new Expectations { TeamId = best.Id, League = "nabl", Goal = SeasonGoal.Playoffs, TargetWins = 45, Wins = 38, Achieved = SeasonGoal.Develop };
+        var kept = Board.NextExpectations(ctx, best, 2028, near, "nabl", 1, 1);
+        _out.WriteLine($"after 38-44 v 45: {kept.Goal}, {kept.TargetWins}");
+        Assert.True(kept.TargetWins >= 43, $"target {kept.TargetWins}");
+        Assert.NotEqual(SeasonGoal.Develop, kept.Goal);
     }
 
     /// <summary>H633: Altiri Chiba went 30-30, missed the playoffs, and the owner went 47 → 85.</summary>
@@ -76,6 +82,10 @@ public class PolishBatch456Tests
         _out.WriteLine(string.Join("\n", outlook.Drivers.Select(d => $"{d.Label}: {d.Text} {d.Points:0.0}")));
         Assert.NotNull(rise);
         Assert.Contains("under .500", rise!.Text);
+        // From a low start the season's rise is the tighter limit, and the line says so (review).
+        var low = Board.Outlook(Job(team, SeasonGoal.Develop, 10, 60, 30), ctx, team, 20, 30, None, new DateOnly(2027, 2, 1))!;
+        var lowRise = low.Drivers.FirstOrDefault(d => d.Label == "A season's rise");
+        if (lowRise != null) Assert.Contains("rises at most", lowRise.Text);
     }
 
     /// <summary>H634: Charlotte went 34-48 twice, met a "show progress" target of 34, and the owner was "delighted".</summary>
