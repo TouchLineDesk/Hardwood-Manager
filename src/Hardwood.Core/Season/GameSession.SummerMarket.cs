@@ -114,6 +114,7 @@ public sealed partial class GameSession
         {
             // Run 458 (K79): your pick is draft night's story, not a list line: where the board had him, the studio's grade,
             // and for a top-three pick the city's welcome.
+            // The draft's pool is one graduate a pick, so the drafted are the whole board the broadcast ranked (review answered).
             var board = DraftNight.BoardOf(Offseason, p => p.PotentialAbility);
             string Line(DraftPick d)
             {

@@ -22,7 +22,14 @@ public sealed partial class GameSession
     /// <summary>Moves the summer's clock forward to <paramref name="day"/> (never back).</summary>
     private void SummerClockTo(DateOnly day)
     {
-        if (SummerClockOn && day > Today) Today = day;
+        if (!SummerClockOn || day <= Today) return;
+        SummerBegan ??= Today;   // review (PR #539): a save from before v0.444.0 has no first day: it's today, before the move
+        // Review: a federation's offer open when the clock moves keeps the days it had left (the summer used to stand still).
+        var job = NationalJobState;
+        int moved = day.DayNumber - Today.DayNumber;
+        for (int i = 0; i < job.Offers.Count; i++)
+            if (job.Offers[i].Expires >= Today) job.Offers[i] = job.Offers[i] with { Expires = job.Offers[i].Expires.AddDays(moved) };
+        Today = day;
     }
 
     /// <summary>A drafted graduate's college program (the alumni record), or null.</summary>
@@ -75,6 +82,8 @@ public sealed partial class GameSession
         {
             if (made >= count) break;
             if (IncomingBids.Any(b => b.PlayerId == p.Id)) continue;
+            // Review (PR #539): one veteran bid a man a window: a bid rejected on the 8th doesn't come back on the 22nd.
+            if (Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Date.Year == Today.Year && m.Date.Month == 1 && m.Body.Contains("ends this summer"))) continue;
             long value = ValueOf(p, myScale);
             if (value <= 0) continue;
             long fee = VeteranBids.Fee(value, VeteranBids.Unit(Seed, League.Season, p.Id, salt));

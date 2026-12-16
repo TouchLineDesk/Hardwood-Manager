@@ -103,7 +103,7 @@ public sealed partial class GameSession
     /// </summary>
     private void LapseOtherOffers(Team taken, IReadOnlyCollection<Team> lapsed)
     {
-        var since = Today.AddDays(-30); // offers are answered within a week, a summer approach before the season starts
+        var since = (Phase == SessionPhase.Offseason ? SummerFirstDay() : Today).AddDays(-30); // run 458: the summer's clock moves // offers are answered within a week, a summer approach before the season starts
         string note = $"Lapsed: you took the job at {taken.TheFullName} on {Today:MMM d, yyyy}.";
         for (int i = 0; i < Inbox.Count; i++)
         {
