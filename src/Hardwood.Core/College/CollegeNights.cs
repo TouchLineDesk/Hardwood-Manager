@@ -52,10 +52,17 @@ public static class CollegeNights
                 var (dog, dogSeed, fav) = hs > aws ? (homeName, hs, awayName) : (awayName, aws, homeName);
                 lines.Add($"{fav} are the favourites; the {dogSeed}-seed {dog} are looking for the upset.");
             }
+            // Run 457: a program with a Cinderella run behind it is remembered before the tip (its first game of this March only).
+            if (FirstMarchGame(cw, g, away.Id) && MarchLegends.TipLine(cw, away.Id, awayName) is { } al) lines.Add(al);
+            if (FirstMarchGame(cw, g, home.Id) && MarchLegends.TipLine(cw, home.Id, homeName) is { } hl) lines.Add(hl);
         }
         if (cw.RivalryOf(home.Id, away.Id) is { } rv) lines.Add(SeriesWords(cw, rv, home, away, homeName, awayName));
         return lines;
     }
+
+    /// <summary>Run 457: this is the program's first March game this season (no earlier round on its record).</summary>
+    public static bool FirstMarchGame(CollegeWorld cw, CollegeGame g, int id) =>
+        !cw.Season.Games.Any(o => o.Event == CollegeWorld.Madness && o.Round < g.Round && (o.HomeId == id || o.AwayId == id));
 
     /// <summary>"The Backyard Brawl: Pittsburgh lead the series 3-2 since 2026-27." or the first meeting's line.</summary>
     public static string SeriesWords(CollegeWorld cw, Rivalry rv, Team home, Team away, string homeName, string awayName)

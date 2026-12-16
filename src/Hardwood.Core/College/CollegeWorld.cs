@@ -97,6 +97,9 @@ public sealed record CollegeChampion(int Year, int ChampionId, string Champion, 
     /// <summary>Run 393 (I2): the season's invitationals, event key → what happened ("Duke beat Kansas 81-74" or a showcase's
     /// two results), for an event's Past champions. Null in seasons kept before v0.380.0.</summary>
     public Dictionary<string, InvitationalResult>? Invitationals { get; init; }
+    /// <summary>Run 457: the season's Cinderella runs (program legend, <see cref="MarchLegends"/>). Null in seasons kept before
+    /// v0.443.0 and in a March with none.</summary>
+    public List<CinderellaRun>? Cinderellas { get; init; }
 }
 
 /// <summary>
@@ -1255,8 +1258,11 @@ public sealed partial class CollegeWorld
             var final = s.Games.Where(g => g.Event == Madness).OrderBy(g => g.Round).Last();
             s.ChampionId = champ; s.RunnerUpId = final.HomeId == champ ? final.AwayId : final.HomeId;
             var c = Program(champ)!; var r = Program(s.RunnerUpId.Value)!;
-            History.Add(new CollegeChampion(s.Year, champ, c.FullName, r.Id, r.FullName) { Invitationals = InvitationalResults(s) }); // run 393: past champions
-            News.Add(ChampionNews(final));
+            var legends = MarchLegends.Of(this);   // run 457: Cinderellas remembered
+            History.Add(new CollegeChampion(s.Year, champ, c.FullName, r.Id, r.FullName)
+                { Invitationals = InvitationalResults(s), Cinderellas = legends.Count > 0 ? legends : null }); // run 393: past champions
+            var (champTitle, champBody) = ChampionNews(final);
+            News.Add((champTitle, MarchLegends.MadeLine(legends, champ) is { } made ? champBody + "\n" + made : champBody));
             // CS5 (run 135): the season's honours are voted with the title decided (their own random stream, #972).
             // Review (run 136): the honours are voted on the poll as the regular season left it, not the final (March) poll,
             // which Coach of the Year's March term already counts; then the final poll takes over (H154).
@@ -1368,7 +1374,8 @@ public sealed partial class CollegeWorld
             var beaten = Season.Games.Where(g => g.Event == Madness && g.Round >= 1 && g.WinnerId == id)
                 .Select(g => WithSeed(g.HomeId == id ? g.AwayId : g.HomeId)).ToList();
             News.Add(($"Cinderella: {Season.Seeds.GetValueOrDefault(id)}-seed {t.FullName} reach {stage}",
-                $"{t.FullName}, {Article(Season.Seeds.GetValueOrDefault(id))}-seed from the {ConferenceShort(id)}, are into {stage} after beating {string.Join(", then ", beaten)}."));
+                $"{t.FullName}, {Article(Season.Seeds.GetValueOrDefault(id))}-seed from the {ConferenceShort(id)}, are into {stage} after beating {string.Join(", then ", beaten)}."
+                + (MarchLegends.Best(this, id) is { } was ? $" They've done this before: {MarchLegends.MarchOf(was.Year)}, {MarchLegends.RunWords(was.Run, withRoad: false)}." : "")));   // run 457
         }
     }
 
@@ -1481,7 +1488,8 @@ public sealed partial class CollegeWorld
         var ones = field.Take(4).Select(i => Program(i)!.FullName);
         string Names(List<int> ids) => string.Join(", ", ids.Select(i => Program(i)!.FullName));
         News.Add(("March Madness: the field is set", $"68 teams are in. The No. 1 seeds: {string.Join(", ", ones)}."
-            + (p.LastFourIn.Count > 0 ? $"\nLast four in: {Names(p.LastFourIn)}.\nFirst four out: {Names(p.FirstFourOut)}." : "")));
+            + (p.LastFourIn.Count > 0 ? $"\nLast four in: {Names(p.LastFourIn)}.\nFirst four out: {Names(p.FirstFourOut)}." : "")
+            + (MarchLegends.FieldLine(this) is { } back ? "\n" + back : "")));   // run 457: legends back in March
         SelectNit(p);
         SelectionNews(p);
     }
