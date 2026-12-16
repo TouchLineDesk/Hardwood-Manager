@@ -609,7 +609,7 @@ public static class Board
             // H624 (run 450): when the cap takes off more than a season's rise, the place the goal names would take far more
             // wins than the target asks (Anchorage, 6-56, was set "top three in the division … about 11 wins"); the goal
             // follows the target: show progress.
-            if (!goalMet && asked - e.TargetWins > rise && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a goal met
+            if ((!goalMet || previous.Goal == SeasonGoal.Develop) && asked - e.TargetWins > rise && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a place goal met (the finder: 11-51 met "progress", then "top three, about 16 wins")
             {
                 e.Goal = SeasonGoal.Develop; e.PromoteNote = null;
                 e.Demands.Remove(Demand.MakePlayoffs);

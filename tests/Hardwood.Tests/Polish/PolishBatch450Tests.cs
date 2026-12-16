@@ -83,6 +83,11 @@ public class PolishBatch450Tests
             // The cap took far more than a season's rise off: the goal is "show progress", not a place.
             Assert.Equal(SeasonGoal.Develop, next.Goal);
         }
+        // A "show progress" goal met at 11-51 doesn't climb to a place the capped target can't reach (the finder's Anchorage).
+        var progress = new Expectations { TeamId = worst.Id, League = "nabl", Goal = SeasonGoal.Develop, TargetWins = 11, Wins = 11, Achieved = SeasonGoal.Develop };
+        var third = Board.NextExpectations(ctx, worst, 2028, progress, "nabl", 1, 1);
+        _out.WriteLine($"after 11-71 v 11 (progress met): {third.Goal}, {third.TargetWins}");
+        Assert.True(third.Goal == SeasonGoal.Develop || third.TargetWins >= 11 + Board.TargetRiseOverWins - 1);
         // A target the cap barely touches keeps its goal (41-41 v 49, the H376 case).
         var close = new Expectations { TeamId = best.Id, League = "nabl", Goal = SeasonGoal.SecondRound, TargetWins = 49, Wins = 45, Achieved = SeasonGoal.ConferenceFinals };
         Assert.NotEqual(SeasonGoal.Develop, Board.NextExpectations(ctx, best, 2027, close, "nabl", 1, 1).Goal);
