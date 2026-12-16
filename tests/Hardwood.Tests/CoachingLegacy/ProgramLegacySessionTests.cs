@@ -40,7 +40,9 @@ public class ProgramLegacySessionTests
                     _out.WriteLine($"class of {cls}: {now.Count} inducted, {now.Count(h => h.Jersey != null)} jerseys; {s.HumanTeam.FullName}: {mine.Hall.Count(h => h.Class == cls)} (book: {mine.Careers.Count} careers, {mine.Seasons.Count} seasons)");
                     foreach (var h in now.OrderByDescending(h => h.Score).Take(3)) _out.WriteLine($"   {h.Score,5:0.0} {h.Name}: {string.Join("; ", h.Why.Take(3))}");
                     if (mine.Hall.Any(h => h.Class == cls))
-                        Assert.Contains(s.Inbox, m => m.Date == s.Today && (m.Title.Contains("Hall of Fame") || m.Title.StartsWith("Into the rafters")));
+                        // Posted the night of the induction: AdvanceDay posts on the day it plays, then moves Today on (this seed's
+                        // Duke reached a class only from run 447; before, the check never ran here).
+                        Assert.Contains(s.Inbox, m => (m.Date == s.Today || m.Date == s.Today.AddDays(-1)) && (m.Title.Contains("Hall of Fame") || m.Title.StartsWith("Into the rafters")));
                 }
             }
             Assert.True(seen >= 2, $"classes {seen}");
