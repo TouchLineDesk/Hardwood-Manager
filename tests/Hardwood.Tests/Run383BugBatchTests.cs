@@ -120,9 +120,9 @@ public class Run383BugBatchTests
         {
             vm.Navigate("Home"); Dispatcher.UIThread.RunJobs();
             var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
-            Assert.Empty(home.Headlines);
+            Assert.Empty(home.Headlines.Where(h => h.Tag != "WATCH"));   // run 454: a milestone watch may lead the card
             _out.WriteLine(home.NewsEmpty);
-            Assert.True(home.HasNewsEmpty);
+            Assert.Equal(home.Headlines.Count == 0, home.HasNewsEmpty);   // review (PR #535): no "No stories yet" under a watch
         }
         finally { w.Close(); }
     }

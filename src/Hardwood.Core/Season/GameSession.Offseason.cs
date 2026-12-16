@@ -163,18 +163,34 @@ public sealed partial class GameSession
         var all = League.AllActivePlayers.Concat(League.FreeAgents).Concat(League.Retired).ToDictionary(p => p.Id);
         string Name(int? id) => id is { } i && all.TryGetValue(i, out var p) ? p.Name : "-";
         string Voting(List<VoteLine> v) => string.Join("\n", v.Take(5).Select((l, i) => $"{i + 1}. {l.Name} ({l.Team}) {l.Share * 100:F0}% — {l.StatLine}"));
-        // One message for the season's awards (critic review #4: seven separate award messages a summer).
-        var parts = new List<string> { $"MVP: {Name(a.Mvp)}\n{Voting(a.MvpVoting)}" };
-        if (a.RoyVoting.Count > 0) parts.Add($"Rookie of the Year: {Name(a.Roy)}\n{Voting(a.RoyVoting)}");
-        parts.Add($"Defensive Player of the Year: {Name(a.Dpoy)}\n{Voting(a.DpoyVoting)}");
-        if (a.SixthManVoting.Count > 0) parts.Add($"Sixth Man of the Year: {Name(a.SixthMan)}\n{Voting(a.SixthManVoting)}");
-        if (a.CoachOfYearTeamId is { } coy) parts.Add($"Coach of the Year: {(a.CoachOfYearName.Length > 0 ? a.CoachOfYearName + ", " : "")}{League.TeamById(coy).FullName}. {a.CoachOfYearNote}" + (coy == HumanTeam.Id ? " That's you." : ""));
+        // Run 454 (awards night, `danny-choices-dec16`): the one message (critic review #4) tells the night: the stage, the
+        // MVP's presenter (a Hall of Famer) and each winner's acceptance line (a stable hash, no draw).
+        string? City(int? id) => id is { } i && all.TryGetValue(i, out var p) && p.TeamId is { } t ? League.Teams.FirstOrDefault(x => x.Id == t)?.City : null;
+        bool Champ(int? id) => id is { } i && all.TryGetValue(i, out var p) && p.TeamId == summary.ChampionTeamId;
+        string Said(int? id, string award) => id is { } i && all.TryGetValue(i, out var p) ? $"\n{p.Name}: {AwardsNight.Speech(p.Name, award, summary.Season, City(id), Champ(id) || p.TeamId == null)}" : "";
+        var parts = new List<string> { AwardsNight.Opening($"The {Hardwood.Core.Names.Brand.TopShort}", AwardsPresenter(summary.Season)) };
+        parts.Add($"MVP: {Name(a.Mvp)}{Said(a.Mvp, "MVP")}\n{Voting(a.MvpVoting)}");
+        if (a.RoyVoting.Count > 0) parts.Add($"Rookie of the Year: {Name(a.Roy)}{Said(a.Roy, "ROY")}\n{Voting(a.RoyVoting)}");
+        parts.Add($"Defensive Player of the Year: {Name(a.Dpoy)}{Said(a.Dpoy, "DPOY")}\n{Voting(a.DpoyVoting)}");
+        if (a.SixthManVoting.Count > 0) parts.Add($"Sixth Man of the Year: {Name(a.SixthMan)}{Said(a.SixthMan, "Sixth Man")}\n{Voting(a.SixthManVoting)}");
+        if (a.CoachOfYearTeamId is { } coy) parts.Add($"Coach of the Year: {(a.CoachOfYearName.Length > 0 ? a.CoachOfYearName + ", " : "")}{League.TeamById(coy).FullName}. {a.CoachOfYearNote}"
+            + (coy == HumanTeam.Id ? $" That's you. Your speech: {AwardsNight.Speech(a.CoachOfYearName, "Coach", summary.Season, null)}" : ""));
         parts.Add(string.Join("\n", a.AllLeague.Select((t, i) => $"All-League {(i == 0 ? "first" : i == 1 ? "second" : "third")} team: {string.Join(", ", t.Select(id => Name(id)))}")));
         if (summary.FinalsMvpPlayerId is { } fm) parts.Add($"Finals MVP: {Name(fm)} ({League.TeamById(summary.ChampionTeamId).FullName}).");
         var ours = a.AllLeague.SelectMany(t => t).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => Name(id)).ToList();
-        if (ours.Count > 0) parts.Insert(0, $"Your All-League honourees: {string.Join(", ", ours)}.");
-        PostPro($"Season awards: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards");
+        if (ours.Count > 0) parts.Insert(1, $"Your All-League honourees: {string.Join(", ", ours)}.");
+        PostPro($"Awards night: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards");
         // Run 453 (honours at the arena): the Hall class and the retired jerseys are told on their own nights (PlanHonourNights).
+    }
+
+    /// <summary>Run 454: the Hall of Famer who hands over the MVP (one of the three highest Hall scores still in the save, by
+    /// a stable hash of the season), or null with nobody in the Hall.</summary>
+    private string? AwardsPresenter(int season)
+    {
+        // Review (PR #535): not this summer's class, who is enshrined on its own night in September.
+        var top = League.HallOfFame.Where(h => Offseason?.Report.HallOfFame.All(p => p.Id != h.PlayerId) ?? true).OrderByDescending(h => h.Score).ThenBy(h => h.PlayerId)
+            .Select(h => AnyPlayer(h.PlayerId)).Where(p => p != null).Take(3).ToList();
+        return top.Count == 0 ? null : top[(int)((uint)(season * 2654435761u) % (uint)top.Count)]!.Name;
     }
 
     /// <summary>
