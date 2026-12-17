@@ -558,7 +558,7 @@ public sealed class GameSimulator
         private (OffensiveSystem System, DefensiveScheme Scheme)? DueRead(Side us, Side them)
         {
             var t = us.Team.Tactic;
-            if (t.Auto || !t.HalftimeAdjust || t.KeepSystem) return null;   // K52: "keep my system" keeps it all game
+            if (t.Auto || !t.HalftimeAdjust || (t.KeepSystem && !t.AssistantPlans)) return null;   // K52: "keep my system" keeps it all game
             // Both benches read what the other ran in the first half, even when the other's own read is already on.
             if (Read(us, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
             return sys == t.System && sch == t.Scheme ? null : (sys, sch);

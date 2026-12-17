@@ -279,13 +279,13 @@ public sealed partial class TacticsViewModel
             {
                 Mine("Yes", HalftimeAdjust, () => HalftimeAdjust = true, "Your assistant switches to the counter for the second half. Your saved plan doesn't change."),
                 Mine("No", !HalftimeAdjust, () => HalftimeAdjust = false, "The plan stays the same all game."),
-            }, Tac.Auto ? "Your staff play their own plan." : KeepSystem ? "Off while you keep your system." : HalftimeAdjust ? "Your assistant counters what they're running." : "You keep the same plan all game."),
+            }, Tac.Auto ? "Your staff play their own plan." : KeepSystem && !Tac.AssistantPlans ? "Off while you keep your system." : HalftimeAdjust ? "Your assistant counters what they're running." : "You keep the same plan all game."),
             // K52 (run 463): keep your own system and scheme all game; the assistant sets the star matchup and the double per opponent.
             new("Keep my system?", new[]
             {
-                Mine("Yes", KeepSystem, () => KeepSystem = true, "Your system and scheme stay all game, so your players keep learning them. Before every game your assistant sets the star matchup and the double for that opponent."),
+                Mine("Yes", KeepSystem, () => KeepSystem = true, "Your system and scheme stay all game (a late-game plan you pick below still takes over), so your players keep learning them. Before every game your assistant sets the star matchup and the double for that opponent."),
                 Mine("No", !KeepSystem, () => KeepSystem = false, "The halftime choice above decides."),
-            }, Tac.Auto ? "Your staff play their own plan." : KeepSystem ? "Your plan all game; the assistant adjusts the matchups per opponent." : "Off."),
+            }, Tac.Auto || Tac.AssistantPlans ? "Your staff play their own plan." : KeepSystem ? "Your plan all game; the assistant adjusts the matchups per opponent." : "Off."),
             new("Close game, late?", LateGameOptions.Select(o => Mine(o == NoPreset ? "Same plan" : o, o == LateGame, () => LateGame = o, "The last 5 minutes and overtime, within 6 points.")).ToList(),
                 Presets.Count == 0 ? "Save a plan below to use it here." : "Last 5 minutes, within 6 points."),
         };

@@ -677,11 +677,12 @@ public sealed partial class TacticsViewModel : PageViewModel
             pw.Add(new TacticWord("Defend", TheirAttackEdge, TheirAttack, TheirAttackBrush));
         }
         else pw.Add(new TacticWord("Next", "No game", "No game on your schedule yet.", text));
-        pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : "You set the plan; the assistant only advises.", text));
+        pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : t.KeepSystem ? "Your system and scheme all game; before every game the assistant sets the star matchup and the double." : "You set the plan; the assistant only advises.", text));
         // K52 (run 463): how well the side knows the plan it would run (familiarity grows with use).
-        double fo = Familiarity.Of(t, t.System), fd = Familiarity.Of(t, t.Scheme);
+        var (fs, fsc) = (ShownSystem, ShownScheme);   // review: the plan that will be played
+        double fo = Familiarity.Of(t, fs), fd = Familiarity.Of(t, fsc);
         pw.Add(new TacticWord("Familiar", $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
-            $"How well your players know {Hardwood.Core.Model.Systems.Name(t.System).ToLower()} ({fo * 100:F0}%) and {Hardwood.Core.Model.Systems.Name(t.Scheme).ToLower()} defence ({fd * 100:F0}%). "
+            $"How well your players know {Hardwood.Core.Model.Systems.Name(fs).ToLower()} ({fo * 100:F0}%) and {Hardwood.Core.Model.Systems.Name(fsc).ToLower()} defence ({fd * 100:F0}%). "
             + "Every game you run a plan they learn it a little more, and forget the others a little: about 20 games of one plan makes it fluid. "
             + "A plan above the league's usual is worth a little on every shot; one they rarely run costs a little." + FamiliarGames(fo, fd), text));
         pw.Add(new TacticWord("Late", t.LateGamePreset ?? "As is", "Late-game tactics (last 5 minutes, within 6 points): " + (t.LateGamePreset is { } lg ? $"the \"{lg}\" preset." : "keep the current tactics."), text));

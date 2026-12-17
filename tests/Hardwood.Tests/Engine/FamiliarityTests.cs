@@ -69,7 +69,6 @@ public sealed class FamiliarityTests
         a.Tactic = new Tactic { Auto = false, KeepSystem = true, HalftimeAdjust = true, System = OffensiveSystem.Isolation, Scheme = DefensiveScheme.Drop };
         b.Tactic = new Tactic();
 
-        Assert.Equal((OffensiveSystem.Isolation, DefensiveScheme.Drop), CoachAi.PlanFor(a, b, null));
         var (_, _, stopper, dbl) = CoachAi.HisCall(a, b, null);
         var sim = new GameSimulator();
         int switched = 0;

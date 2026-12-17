@@ -427,6 +427,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         (_system, _scheme) = (t.System, t.Scheme);
         int? stopper = t.StarStopperId; _double = t.DoubleStar;
         if (his && CoachAi.Rotation(us, game.Date).Count > 0) (_system, _scheme, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);
+        else if (t.KeepSystem && CoachAi.Rotation(us, game.Date).Count > 0) (_, _, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);   // K52: his matchup at tip-off
 
         _bothRosters = us.Roster.Concat(them.Roster).ToList();
         var ours = TacticSetups.StartingFive(us, game.Date, _rest); var theirs = TacticSetups.StartingFive(them, game.Date, _rest);
