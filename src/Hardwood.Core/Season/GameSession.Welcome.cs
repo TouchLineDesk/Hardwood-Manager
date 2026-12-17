@@ -185,8 +185,20 @@ public sealed partial class GameSession
         if (MyLeagueFormat() is { Count: > 0 } own && HumanLeague is { } mine)
             text = $"How the {mine.Profile.Name} works:\n" + string.Join("\n", own.Select(l => "• " + l))
                 + (MyLevel < 5 ? "\nThe Standings page's key marks the promotion and relegation places." : "\nThe Standings page's key marks the promotion places.") + "\n\n" + text;
+        if (LeftOutLine() is { } gone) text += "\n\n" + gone;
         if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Pitch, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
+    }
+
+    /// <summary>Run 461: the leagues this world was built without (the world setup's choice), or null.</summary>
+    public string? LeftOutLine()
+    {
+        var names = World.LeftOut.Select(k => Hardwood.Core.World.Competitions.All.FirstOrDefault(p => p.Key == k))
+            .OfType<Hardwood.Core.World.CompetitionProfile>().Select(p => p.Country.Length > 0 ? $"{p.Country}'s {p.Name}" : p.Name).ToList();
+        if (names.Count == 0) return null;
+        string list = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+        return $"Left out of this world, as you chose: {list}. {(names.Count == 1 ? "Its" : "Their")} clubs and players aren't in the game, "
+            + $"so national teams pick only from players who play elsewhere: a nation left with fewer than {International.NationalTeams.MinPool} drops out of FIBA events.";
     }
 
     /// <summary>The college career's first message (a new career).</summary>
@@ -203,6 +215,7 @@ public sealed partial class GameSession
         if (World.College?.IsReal == true)
             text += $"\n\nThe world is real: every Division I program in its 2026-27 conference, with its real name, colours and tournament history (checked {Hardwood.Core.RealWorld.RealColleges.Checked}). "
                 + "The college players and coaches are made up; the pros your graduates join are the real ones (the History and Leagues pages).";
+        if (LeftOutLine() is { } gone) text += "\n\n" + gone;
         return text;
     }
 

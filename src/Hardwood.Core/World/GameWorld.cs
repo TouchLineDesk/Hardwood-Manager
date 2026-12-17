@@ -1673,6 +1673,33 @@ public sealed class GameWorld
     /// </summary>
     public Dictionary<string, double> Levels { get; } = new();
 
+    /// <summary>Run 461 (world setup part 2, `danny-world-setup-fm-dec5`): the leagues the coach left out when the career
+    /// began (saved as optional meta <c>left_out</c>; older saves: none). Read only by the words that describe the world.</summary>
+    public List<string> LeftOut { get; } = new();
+
+    /// <summary>Run 461: a league a new career may leave out: a league abroad that sends no club to a continental cup. The
+    /// USA pyramid (promotion and relegation), the cups and the leagues that feed them stay, so nothing else is built
+    /// differently. </summary>
+    public static bool CanLeaveOut(CompetitionProfile p) =>
+        p.Kind == CompetitionKind.Domestic && !UsaPyramid.IsPyramid(p.Key) && p.Clubs.Length + p.More.Length > 0
+        && !Hardwood.Core.World.Competitions.Current.Any(c => c.Kind == CompetitionKind.Continental && c.Entrants.Any(e => e.LeagueKey == p.Key));
+
+    /// <summary>Run 461: take leagues out of a world just built: their clubs and players are gone. Called once, after the
+    /// whole world (and its first season) is drawn, so every stream draws what it drew before and the rest of the world is
+    /// the same. A league that <see cref="CanLeaveOut"/> refuses, or the one <paramref name="keepTeam"/> plays in, stays.</summary>
+    public void LeaveOut(IEnumerable<string> keys, int? keepTeam = null)
+    {
+        var drop = keys.ToHashSet();
+        foreach (var c in Competitions.Where(c => drop.Contains(c.Key) && CanLeaveOut(c.Profile)
+                     && (keepTeam is not int k || c.Clubs.All(t => t.Id != k))).ToList())
+        {
+            Competitions.Remove(c);
+            Levels.Remove(c.Key);
+            LeftOut.Add(c.Key);
+        }
+        Index();
+    }
+
     /// <summary>How far to lean this summer's signings: a multiple of the gap between the league's home level and where it has drifted.</summary>
     private int AnchorCorrection(WorldCompetition c)
     {
