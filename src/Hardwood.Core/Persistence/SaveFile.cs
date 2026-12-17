@@ -176,6 +176,7 @@ public sealed class SaveFile
         Exec(conn, "INSERT INTO meta(key, value) VALUES('honour_nights', $v)", ("$v", ToJson(league.Honours)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('rivalry_heat', $v)", ("$v", ToJson(league.RivalryHeat)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('staff_shortlist', $v)", ("$v", ToJson(league.StaffShortlist)));
+        Exec(conn, "INSERT INTO meta(key, value) VALUES('staff_talks_off', $v)", ("$v", ToJson(league.StaffTalksOff)));
 
         foreach (var pk in league.Picks)
             Exec(conn, "INSERT INTO draft_pick(id, year, round, original_team_id, owner_team_id, protected_top) VALUES($id, $y, $r, $o, $w, $p)",
@@ -368,6 +369,11 @@ public sealed class SaveFile
         {
             cmd.CommandText = "SELECT value FROM meta WHERE key = 'staff_shortlist'"; // Staff F2 (run 310); older saves have none
             if (cmd.ExecuteScalar() is string json && FromJson<List<int>>(json) is { } shortlist) league.StaffShortlist = shortlist;
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT value FROM meta WHERE key = 'staff_talks_off'"; // run 459; older saves have none
+            if (cmd.ExecuteScalar() is string json && FromJson<Season.StaffTalksOff>(json) is { } off) league.StaffTalksOff = off;
         }
         using (var cmd = conn.CreateCommand())
         {

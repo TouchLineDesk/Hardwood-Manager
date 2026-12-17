@@ -1022,7 +1022,9 @@ public sealed class Offseason
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             if (team.Staff.Any(s => s.Role == role)) continue;
-            var best = _league.FreeStaff.Where(s => s.Role == role).OrderByDescending(s => s.KeyAttribute).FirstOrDefault();
+            // Run 459 (review): your general manager doesn't hire a man who ended the talks with you this season.
+            var best = _league.FreeStaff.Where(s => s.Role == role && !(team.Id == HumanTeamId && _league.StaffTalksOff.Bars(s.Id, team.Id, _league.Season)))
+                .OrderByDescending(s => s.KeyAttribute).FirstOrDefault();
             if (best == null) continue;
             Hire(team, best);
         }
