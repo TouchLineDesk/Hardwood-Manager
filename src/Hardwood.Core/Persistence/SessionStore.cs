@@ -346,6 +346,7 @@ public static class SessionStore
                 session.RestorePostseason(stage!, rows);
                 for (int i = 0; i < session.Postseason!.Series.Count; i++)
                     if (games.TryGetValue(i, out var list)) session.Postseason.Series[i].Games.AddRange(list);
+                session.Postseason.RestoreCalendar();   // S1 (run 469): the next game's day from the games already played
             }
             else
             {

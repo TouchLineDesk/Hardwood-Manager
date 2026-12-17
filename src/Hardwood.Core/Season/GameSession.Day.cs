@@ -26,7 +26,7 @@ public sealed partial class GameSession
         Abroad ? Employed && Phase != SessionPhase.Offseason && (InCollege ? World.College!.GameOn(HumanTeam.Id, Today) != null : World.GameOn(HumanTeam.Id, Today) != null) :
         Employed && (Phase == SessionPhase.RegularSeason || (Phase == SessionPhase.Preseason && Today >= OpeningNight)) && GamesOn(Today).Any(g => g.Home == HumanTeam || g.Away == HumanTeam)
         || (Employed && Phase == SessionPhase.RegularSeason && MyCupTieToday != null) // run 223
-        || (Employed && Phase == SessionPhase.Postseason && Postseason != null && !Postseason.Complete && Postseason.Active.Any(se => se.Higher == HumanTeam || se.Lower == HumanTeam))
+        || (Employed && Phase == SessionPhase.Postseason && Postseason != null && !Postseason.Complete && Postseason.PlayingOn(Today).Any(se => se.Higher == HumanTeam || se.Lower == HumanTeam))
         // A promotion playoff (run 102): the top league's 4th-placed club plays it in tier 2's fixtures.
         || (Employed && Phase == SessionPhase.Postseason && World.GameOn(HumanTeam.Id, Today) != null);
 
@@ -89,7 +89,7 @@ public sealed partial class GameSession
         }
         else if (Phase == SessionPhase.Postseason && Postseason != null)
         {
-            var mine = clubLive ? Postseason.Active.FirstOrDefault(se => se.Higher == HumanTeam || se.Lower == HumanTeam) : null;
+            var mine = clubLive ? Postseason.PlayingOn(Today).FirstOrDefault(se => se.Higher == HumanTeam || se.Lower == HumanTeam) : null;   // S1: only on its game day
             _stageBefore = Postseason.Stage;
             played = Postseason.PlayDayExcept(_sim, _rng, Today, mine != null ? HumanTeam : null);
             foreach (var r in played) if (r.Home.Team == HumanTeam || r.Away.Team == HumanTeam) ReportGame(r, HumanSeries);
@@ -295,7 +295,7 @@ public sealed partial class GameSession
             if (Schedule.All(g => Results.ContainsKey(g.Index)))
             {
                 Phase = SessionPhase.Postseason;
-                Postseason = new Postseason(League, Standings);
+                Postseason = new Postseason(League, Standings, Today);   // S1 (run 469): the playoff calendar starts from tonight
                 var promotion = World.StartPromotionPlayoffs(Standings, Today);
                 if (InNabl && Postseason.DivisionFormat)
                 {
@@ -327,7 +327,8 @@ public sealed partial class GameSession
             {
                 bool third = Postseason.IsThirdPlace(mineNow.Round);
                 var round = Postseason.Active.Where(x => Postseason.IsThirdPlace(x.Round) == third).ToList();
-                Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} begins", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}")), "League");
+                Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} begins", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}"))
+                    + (mineNow.NextOn is { } g1 ? $"\n\nYour {(mineNow.WinsNeeded > 1 ? "Game 1" : "game")}: {g1:ddd, MMM d}." : ""), "League");   // S1 (run 469)
             }
             if (Postseason.DivisionFormat && _stageBefore == "Conference Finals" && Postseason.Stage == "Finals" && Postseason.ThirdPlaceWinner is { } tw)
             {

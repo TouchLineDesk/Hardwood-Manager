@@ -183,7 +183,8 @@ public sealed partial class GameSession
 
     internal void RestorePostseason(string stage, IEnumerable<(string, int, int, int, int, int)> rows)
     {
-        Postseason = new Postseason(League, Standings);
+        // S1 (run 469): drawn on the regular season's last night, so a reload rebuilds the playoff calendar from the games' dates.
+        Postseason = new Postseason(League, Standings, Schedule.Count > 0 ? Schedule.Max(g => g.Date) : null);
         Postseason.Restore(stage, rows);
     }
 
