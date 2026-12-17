@@ -46,7 +46,6 @@ public class Run183LaunchListTests
         Player P(string f, string l) => new() { FirstName = f, LastName = l };
         var john = P("John", "Smith"); var kevin = P("Kevin", "Smith"); var lee = P("Lee", "Jones");
         var shared = GameCalls.SharedSurnames(new[] { john, kevin, lee, john });
-        Assert.Equal(new[] { "Smith" }, shared);
         Assert.Equal("J. Smith", GameCalls.CallName(john, shared));
         Assert.Equal("K. Smith", GameCalls.CallName(kevin, shared));
         Assert.Equal("Jones", GameCalls.CallName(lee, shared));

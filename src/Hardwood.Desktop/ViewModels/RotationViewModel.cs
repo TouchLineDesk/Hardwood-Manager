@@ -49,7 +49,8 @@ public sealed partial class RotationRow : ObservableObject
 
     // Run 73 (review #13 rank 10): the depth chart's cards, chips and minute bars.
     public Team? Team { get; init; }
-    public string ShortName => Player.FirstName.Length > 0 ? $"{Player.FirstName[0]}. {Player.LastName}" : Player.LastName;
+    /// <summary>K76 (run 467): "J. Williams", or the full name when a team-mate has the same surname and initial.</summary>
+    public string ShortName => Lineups.Initialled(Player, Team?.Roster ?? (IEnumerable<Player>)new[] { Player });
     /// <summary>The line under a starter's name on the court: rating and minutes, or why he can't play.</summary>
     public string CardLine => Healthy ? $"CA {Ca} · {Minutes:0} min" : $"CA {Ca} · {Health}";
     /// <summary>A bench chip: who, where, and how much he plays.</summary>

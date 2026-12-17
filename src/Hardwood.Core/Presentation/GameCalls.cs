@@ -96,14 +96,13 @@ public sealed class GameCalls
 
     private bool Say(Player p, string what) => _said.Add((p, what));
 
-    /// <summary>K25's leftover (run 183): the surnames two players in this game share (either side's box score).</summary>
-    public static HashSet<string> SharedSurnames(IEnumerable<Player> players) =>
-        players.Distinct().GroupBy(p => p.LastName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+    /// <summary>K25's leftover (run 183): the names for this game's players (either side's box score); K76 (run 467):
+    /// the full name when two share a surname and an initial.</summary>
+    public static CallNames SharedSurnames(IEnumerable<Player> players) => CallNames.For(players);
 
     /// <summary>K25's leftover (run 183): a milestone or foul call says "J. Smith" when two players in the game are Smiths,
-    /// as the possession's lines already do (run 174).</summary>
-    public static string CallName(Player p, IReadOnlySet<string> shared) =>
-        shared.Contains(p.LastName) && p.FirstName.Length > 0 ? $"{p.FirstName[0]}. {p.LastName}" : p.LastName;
+    /// as the possession's lines already do (run 174), and "Jalen Williams" beside "Jaylin Williams" (K76).</summary>
+    public static string CallName(Player p, CallNames names) => names.Of(p);
 
     /// <summary>K25 (run 174): a name as a broadcaster says it: "Miami (FL)" is "Miami", unless the other side would then
     /// sound the same ("Miami (OH)" against "Miami (FL)").</summary>

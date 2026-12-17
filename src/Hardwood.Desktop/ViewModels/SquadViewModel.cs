@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
 using Hardwood.Core.People;
 
@@ -26,7 +27,9 @@ public sealed partial class MoodRow : ObservableObject
     public bool HasStatus => Status.Length > 0;
     public bool StatusBad => Player.TradeRequested;
     public bool HasWorry => MainReason.Length > 0;
-    public string ShortName => Player.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 1 } n ? $"{n[0][0]}. {string.Join(' ', n.Skip(1))}" : Player.Name;
+    /// <summary>K76 (run 467): "J. Williams", or the full name when a team-mate has the same surname and initial.</summary>
+    public string ShortName => Team != null ? Lineups.Initialled(Player, Team.Roster)
+        : Player.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 1 } n ? $"{n[0][0]}. {string.Join(' ', n.Skip(1))}" : Player.Name;
     public string CardLine => $"{Pos} · {Player.Age(Today)} · {Mood}";
     public string WorryLine => HasWorry ? MainReason : "Nothing on his mind";
     public string CardTip => $"{Player.Name}: {Mood.ToLower()} ({Morale}/100)" + (HasWorry ? $". Biggest worry: {MainReason}" : "") + (HasStatus ? $". {Status}" : "") + ". Click to talk to him.";
@@ -73,7 +76,9 @@ public sealed class NationalSquadRow
     public string? Blocked { get; init; }
     public IRelayCommand? Toggle { get; init; }
     public string Name => Player.Name;
-    public string ShortName => Player.FirstName.Length > 0 ? $"{Player.FirstName[0]}. {Player.LastName}" : Player.LastName;
+    /// <summary>The twelve he's listed with (K76: the full name when one shares his surname and initial).</summary>
+    public IReadOnlyList<Player>? Mates { get; init; }
+    public string ShortName => Lineups.Initialled(Player, Mates ?? (IReadOnlyList<Player>)new[] { Player });
     public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
     public string Ovr => Player.CurrentAbility.ToString();   // H135 (run 385): ability (CA), as every page shows it
     public string Role => Starter ? "Starter" : "Bench";
@@ -121,6 +126,7 @@ public sealed partial class SquadViewModel : PageViewModel
             NationRows.Add(new NationalSquadRow
             {
                 Player = p,
+                Mates = side.Roster,
                 Club = pick?.Club?.FullName ?? "Free agent",
                 Age = p.Age(Session.Today),
                 Captain = side.CaptainIds.Contains(p.Id),
