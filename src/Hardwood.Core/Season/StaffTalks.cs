@@ -2,6 +2,16 @@ using Hardwood.Core.Model;
 
 namespace Hardwood.Core.Season;
 
+/// <summary>Run 459: the staff who ended talks with your club this season (saved, so a reload can't reopen them).</summary>
+public sealed class StaffTalksOff
+{
+    public int Season { get; set; }
+    public int ClubId { get; set; }
+    public List<int> Ids { get; set; } = new();
+    /// <summary>Is he closed to this club this season?</summary>
+    public bool Bars(int staffId, int clubId, int season) => Season == season && ClubId == clubId && Ids.Contains(staffId);
+}
+
 /// <summary>Staff contract talks (Danny's `danny-choices-dec16`, run 459): what you offer a coach or a member of staff.</summary>
 public sealed record StaffOffer(long Wage, int Years, StaffRole Role);
 
@@ -12,7 +22,7 @@ public sealed record StaffReply(bool Accepted, bool WalkedAway, long Ask, int Ye
 /// <summary>
 /// Staff contract talks, offer and counter, as player talks (<see cref="ContractTalks"/>) work: he opens at his going rate for
 /// the post (the interview's terms), comes down 4% a round for up to three rounds, takes an offer within 2% of his ask, and
-/// ends the talks after three offers below 80% of it. Two things are his own: the post and the years.
+/// ends the talks when an offer from the third round on is below 80% of it. Two things are his own: the post and the years.
 /// <list type="bullet">
 /// <item>The post: he'll take another post on your staff only if his rating for it is <see cref="RoleFloor"/>+; the
 /// assistant's chair is a promotion for anyone, any other move a step across (+<see cref="SideStep"/>) and the assistant

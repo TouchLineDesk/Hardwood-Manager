@@ -85,10 +85,32 @@ public class StaffContractTalksTests
         Assert.Equal(Hardwood.Core.Generation.StaffGenerator.SalaryFor(physio), StaffTalks.PayFor(physio, physio.Role));
     }
 
-    internal static GameSession Boston()
+    internal static GameSession Boston(string? path = null)
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-        return GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "BOS").Id, null);
+        return GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "BOS").Id, path);
+    }
+
+    [Fact]
+    public void Ended_talks_survive_a_reload_for_this_club_and_season()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hw-run459-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = Boston(path);
+            var him = s.League.FreeStaff.First(x => s.Interview(x).Willing);
+            for (int i = 0; i < StaffTalks.Patience; i++) s.OfferStaff(him, 10_000, 3, him.Role);
+            Assert.True(s.StaffTalksOver(him));
+            var again = GameSession.Load(path);
+            var same = again.League.FreeStaff.Single(x => x.Id == him.Id);
+            Assert.True(again.StaffTalksOver(same));
+            Assert.False(again.Interview(same).Willing);
+            // The delegated end-of-summer hiring reads the same book (Offseason.AiHireStaff) for your club only.
+            Assert.True(again.League.StaffTalksOff.Bars(same.Id, again.HumanTeam.Id, again.League.Season));
+            Assert.False(again.League.StaffTalksOff.Bars(same.Id, again.HumanTeam.Id + 1, again.League.Season));
+            Assert.False(again.League.StaffTalksOff.Bars(same.Id, again.HumanTeam.Id, again.League.Season + 1));
+        }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileNameWithoutExtension(path) + "*")) File.Delete(f); }
     }
 
     [Fact]

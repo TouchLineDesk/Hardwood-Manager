@@ -266,6 +266,9 @@ public sealed class League
     /// <summary>Staff F2 (run 310): the staff you starred on Staff search, by staff id. Saved as optional meta
     /// <c>staff_shortlist</c>; older saves have none. Ids of men hired since stay until hired by you (then removed).</summary>
     public List<int> StaffShortlist { get; set; } = new();
+    /// <summary>Run 459: staff who ended contract talks with you this season (they won't talk again until the next). Saved as
+    /// optional meta <c>staff_talks_off</c>; older saves have none.</summary>
+    public Season.StaffTalksOff StaffTalksOff { get; set; } = new();
     /// <summary>H244 (run 240): retired players who have the Hall of Fame score but are still waiting out the real rule
     /// (four full seasons retired). Player id → the class they join. Saved as optional meta <c>hall_pending</c>.</summary>
     public Dictionary<int, int> HallPending { get; set; } = new();

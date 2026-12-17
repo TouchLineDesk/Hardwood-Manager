@@ -208,17 +208,20 @@ public sealed partial class StaffViewModel
         var him = _hired?.Him ?? SelectedMarket?.Staff;
         if (him == null) { HirePanel = null; CanHire = false; SearchTalk = null; return; }
         var s = Session; bool hired = _hired != null, college = s.CollegeWords;
-        var yours = hired ? _hired!.Value.Before : s.HumanTeam.Staff.FirstOrDefault(x => x.Role == him.Role);
+        // Run 459 (review): the post picked in the talks strip decides whose place he takes.
+        var post = !hired && SearchTalk?.Staff == him ? SearchTalk.Role : him.Role;
+        var yours = hired ? _hired!.Value.Before : s.HumanTeam.Staff.FirstOrDefault(x => x.Role == post);
         var a = hired ? new StaffAnswer(true, him.Salary, him.ContractYears, "") : s.Interview(him);
         bool asked = hired || _interviewed.Contains(him.Id);
-        long wage = asked && a.Willing ? a.Wage : s.StaffPayFor(him);
-        string key = StaffCards.KeyName(him.Role), means = KeyMeans(him.Role, StaffTrainsHere, college);
+        long wage = post != him.Role && !hired ? s.StaffOpening(him, post).Wage : asked && a.Willing ? a.Wage : s.StaffPayFor(him);
+        string key = StaffCards.KeyName(post), means = KeyMeans(post, StaffTrainsHere, college);
+        int rate = StaffTalks.Rating(him, post);
         string M(long v) => PlayerViewModel.Money(v);
         var adds = new List<PlanChip>(); var costs = new List<PlanChip>();
-        int gap = him.KeyAttribute - (yours?.KeyAttribute ?? 0);
-        bool idle = him.Role == StaffRole.DevelopmentCoach && !StaffTrainsHere;
-        if (idle) adds.Add(PlanChip.Plain($"{key} {him.KeyAttribute}: {means}"));
-        else if (yours == null) adds.Add(PlanChip.Add($"{key} {him.KeyAttribute}: {means}"));
+        int gap = StaffTalks.Rating(him, post) - (yours?.KeyAttribute ?? 0);
+        bool idle = post == StaffRole.DevelopmentCoach && !StaffTrainsHere;
+        if (idle) adds.Add(PlanChip.Plain($"{key} {rate}: {means}"));
+        else if (yours == null) adds.Add(PlanChip.Add($"{key} {rate}: {means}"));
         else if (gap > 0) adds.Add(PlanChip.Add($"{gap} {key}: {means}"));
         else if (gap == 0) adds.Add(PlanChip.Plain($"Same {key} as {yours.LastName}"));
         else costs.Add(PlanChip.Cost($"{-gap} {key}: weaker than {yours.LastName}"));
@@ -235,7 +238,7 @@ public sealed partial class StaffViewModel
 
         CanHire = !hired && asked && a.Willing;
         // Run 459: once he has named his terms, make your own offer (wage, years, post); "Hire on his terms" still takes his.
-        SearchTalk = !CanHire || !s.Employed ? null : SearchTalk?.Staff == him ? SearchTalk : new StaffTalkViewModel(s, him, AfterSearchOffer);
+        SearchTalk = !CanHire || !s.Employed ? null : SearchTalk?.Staff == him ? SearchTalk : new StaffTalkViewModel(s, him, AfterSearchOffer, FillHire);
         string answer = hired ? $"{him.Name} has joined: {M(him.Salary)} a year{(s.InNabl ? $" for {Drawn.Plural(him.ContractYears, "year")}" : "")}." : !a.Willing || asked ? a.Text : "";
         HirePanel = new(Initials(him), him.Name, $"{him.Age(s.Today)} · {(hired ? Staff.RoleName(him.Role, college) : "Out of work")} · {him.Style}",
             yours == null ? "HIM vs NOBODY (VACANT)" : $"HIM vs {yours.Name.ToUpperInvariant()} ({(hired ? "BEFORE" : "YOURS")})",

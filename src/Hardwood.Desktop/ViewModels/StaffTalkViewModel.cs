@@ -38,9 +38,11 @@ public sealed partial class StaffTalkViewModel : ObservableObject
     public decimal WageStep => 0.01m;
     private decimal BigStep => 0.05m;
 
-    public StaffTalkViewModel(GameSession s, Staff st, Action<StaffReply, Staff?> after)
+    private readonly Action? _roleChanged;
+
+    public StaffTalkViewModel(GameSession s, Staff st, Action<StaffReply, Staff?> after, Action? roleChanged = null)
     {
-        _s = s; _after = after; Staff = st; Renewal = s.IsMyStaff(st);
+        _s = s; _after = after; _roleChanged = roleChanged; Staff = st; Renewal = s.IsMyStaff(st);
         var open = s.StaffOpening(st);
         _role = st.Role; _years = open.Years;
         _wage = Math.Round(s.StaffAskNow(st, open.Years, st.Role) / 1_000_000m, 2);
@@ -54,6 +56,7 @@ public sealed partial class StaffTalkViewModel : ObservableObject
         // A new post has its own going rate: the box follows his ask for it.
         Wage = Math.Round(_s.StaffAskNow(Staff, Years, value) / 1_000_000m, 2);
         Draw();
+        _roleChanged?.Invoke();   // the hire panel compares him with the man in this post
     }
 
     [RelayCommand] private void WageDown() => Wage = Math.Max(0.01m, (Wage ?? 0) - BigStep);

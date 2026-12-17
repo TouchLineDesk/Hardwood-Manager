@@ -5,22 +5,24 @@ namespace Hardwood.Core.Season;
 /// <summary>
 /// Staff contract talks (Danny's `danny-choices-dec16`, run 459): negotiate a coach's or staff member's wage, years and post, as
 /// you negotiate a player's. "Hire on his terms" and "Extend" still sign at his opening ask; an offer of your own goes through
-/// <see cref="StaffTalks"/>. The rounds live in the session (as player talks do): a reload starts the talks over, and a man who
-/// ended the talks won't talk again until the next season.
+/// <see cref="StaffTalks"/>. The rounds live in the session (as player talks do: a reload starts the rounds over); a man who
+/// ended the talks won't talk again until the next season, and that is saved.
 /// </summary>
 public sealed partial class GameSession
 {
     private readonly Dictionary<int, int> _staffRounds = new();
-    private readonly HashSet<int> _staffTalksOver = new();
-    private int _staffTalksSeason = int.MinValue;
+    private (int Season, int Club) _staffRoundsFor = (int.MinValue, int.MinValue);
 
-    /// <summary>A new season: everyone talks again.</summary>
+    private int StaffClubId => Employed ? HumanTeam.Id : -1;
+
+    /// <summary>A new season or a new club: everyone talks again (the rounds live in the session; who ended the talks is saved,
+    /// review of run 459, so a reload can't reopen them).</summary>
     private void StaffTalksSeason()
     {
-        if (_staffTalksSeason == League.Season) return;
-        _staffTalksSeason = League.Season;
-        _staffRounds.Clear();
-        _staffTalksOver.Clear();
+        var now = (League.Season, StaffClubId);
+        if (_staffRoundsFor != now) { _staffRoundsFor = now; _staffRounds.Clear(); }
+        var off = League.StaffTalksOff;
+        if (off.Season != League.Season || off.ClubId != StaffClubId) { off.Season = League.Season; off.ClubId = StaffClubId; off.Ids.Clear(); }
     }
 
     /// <summary>Do staff deals run out here (and so do the years matter)? Only in the NBA (run 367).</summary>
@@ -34,7 +36,7 @@ public sealed partial class GameSession
     public bool IsMyStaff(Staff st) => Employed && st.TeamId == HumanTeam.Id && HumanTeam.Staff.Contains(st);
 
     /// <summary>Has he ended the talks this season?</summary>
-    public bool StaffTalksOver(Staff st) { StaffTalksSeason(); return _staffTalksOver.Contains(st.Id); }
+    public bool StaffTalksOver(Staff st) => League.StaffTalksOff.Bars(st.Id, StaffClubId, League.Season);
 
     /// <summary>The rounds of talks with him so far (0 = none, or he signed).</summary>
     public int StaffTalkRound(Staff st) { StaffTalksSeason(); return _staffRounds.GetValueOrDefault(st.Id); }
@@ -89,7 +91,8 @@ public sealed partial class GameSession
         if (round == 0) _staffRounds.Remove(st.Id); else _staffRounds[st.Id] = round;
         if (reply.WalkedAway)
         {
-            _staffTalksOver.Add(st.Id);
+            StaffTalksSeason();
+            League.StaffTalksOff.Ids.Add(st.Id);
             _staffRounds.Remove(st.Id);
             League.StaffShortlist.Remove(st.Id);
             Post($"Talks off: {st.Name}", reply.Text + (renewal ? $" He leaves when his deal ends in the summer of {StaffDealEnds(st)}." : ""), "Staff");
