@@ -325,7 +325,7 @@ public sealed class EngineConfig
     /// a scaled knock or strain stops a day short of the shortest scaled Severe stay, so the labels keep their order.</summary>
     public double SevereInjuryDaysScale { get; set; } = 1.4;
     /// <summary>H357 (run 391): a computer coach's nights off for fit men (<c>Lineups.Sits</c>), pro games only, October to
-    /// March. The ninth and tenth men sit this share of nights on a coach's decision.</summary>
+    /// March (a coasting club's April nights too, H616). The ninth and tenth men sit this share of nights on a coach's decision.</summary>
     public double CoachDecisionChance { get; set; } = 0.30;
     /// <summary>H357 (run 391): a veteran in the top eight rests 5% of nights at 32, 1.5 points more a year, at most 15%.</summary>
     public double VeteranRestBase { get; set; } = 0.05;

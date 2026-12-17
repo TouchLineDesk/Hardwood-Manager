@@ -32,7 +32,8 @@ public static class Lineups
     /// H357 (run 391): the nights a computer coach sits a fit man, as NBA coaches do: the end of the rotation (the ninth and
     /// tenth best) on a coach's decision, and his veterans (32+) and his two best on a rest night. Only a computer-run pro club (never
     /// yours, even when your assistant decides; not a national side)
-    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs), and never below
+    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs; H616, run 464: a club
+    /// coasting to the top seed also rests its three best on its marked April nights), and never below
     /// nine dressed. Each night is a hash of the man and the date, not a draw, so no other result's dice move and the same
     /// night always gives the same answer. A coach's own rotation (a depth chart with minutes) is never touched.
     /// </summary>
@@ -71,7 +72,7 @@ public static class Lineups
     /// <see cref="Sits"/>). Call it with the standings before the night's games.</summary>
     public static void MarkCoasting(Team team, int wins, int losses, DateOnly on, EngineConfig cfg)
     {
-        if (Coasts(wins, losses, cfg)) team.CoastOn = on;
+        if (cfg.CoastRestChance > 0 && Coasts(wins, losses, cfg)) team.CoastOn = on;   // review: a config with no coasting marks nothing
         else if (team.CoastOn == on) team.CoastOn = null;
     }
 
