@@ -224,4 +224,42 @@ public static class Lineups
         bool initialShared = same.Any(o => o.FirstName.Length > 0 && char.ToUpperInvariant(o.FirstName[0]) == char.ToUpperInvariant(p.FirstName[0]));
         return initialShared ? p.Name : $"{p.FirstName[0]}. {p.LastName}";
     }
+
+    /// <summary>K76 (run 467): a man's short name on a list that always shows an initial ("J. Williams"), with his full
+    /// name when someone else in <paramref name="squad"/> has the same surname and initial (OKC's Jalen and Jaylin Williams).</summary>
+    public static string Initialled(Player p, IEnumerable<Player> squad)
+    {
+        if (p.FirstName.Length == 0) return p.LastName;
+        bool twin = squad.Any(o => !CallNames.SameMan(o, p) && string.Equals(o.LastName, p.LastName, StringComparison.OrdinalIgnoreCase)
+            && o.FirstName.Length > 0 && char.ToUpperInvariant(o.FirstName[0]) == char.ToUpperInvariant(p.FirstName[0]));
+        return twin ? p.Name : $"{p.FirstName[0]}. {p.LastName}";
+    }
+}
+
+/// <summary>K76 (run 467): the names a game's voice uses, worked out once over everyone in the game (both rosters):
+/// a surname nobody else in the game has, "J. Williams" beside "K. Williams", and the full name when the initial is
+/// shared too ("Jalen Williams" and "Jaylin Williams"; Portland's Zach Hunt and Auburn's Clay Hunt are "Z. Hunt" and
+/// "C. Hunt"). The same rule as <see cref="Lineups.Label"/>, read over the whole game rather than one side.</summary>
+public sealed class CallNames
+{
+    private readonly Dictionary<Player, string> _of = new(ReferenceEqualityComparer.Instance);
+
+    private CallNames(IEnumerable<Player> players)
+    {
+        var all = players.Where(p => p != null).Distinct().ToList();
+        foreach (var p in all)
+        {
+            var same = all.Where(o => !SameMan(o, p) && string.Equals(o.LastName, p.LastName, StringComparison.OrdinalIgnoreCase)).ToList();
+            bool initialShared = p.FirstName.Length > 0 && same.Any(o => o.FirstName.Length > 0 && char.ToUpperInvariant(o.FirstName[0]) == char.ToUpperInvariant(p.FirstName[0]));
+            _of[p] = same.Count == 0 || p.FirstName.Length == 0 ? p.LastName : initialShared ? p.Name : $"{p.FirstName[0]}. {p.LastName}";
+        }
+    }
+
+    /// <summary>One man: the same object, or two copies of him (a national side's dressed clone) with one id.</summary>
+    internal static bool SameMan(Player a, Player b) => ReferenceEquals(a, b) || (a.Id != 0 && a.Id == b.Id);
+
+    public static CallNames For(IEnumerable<Player> players) => new(players);
+
+    /// <summary>The name to say for <paramref name="p"/>; a man not in the game is said by his surname.</summary>
+    public string Of(Player? p) => p == null ? "" : _of.TryGetValue(p, out var s) ? s : p.LastName;
 }

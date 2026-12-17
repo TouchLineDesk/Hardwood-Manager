@@ -390,6 +390,8 @@ public sealed class GameSimulator
         private readonly bool _log;
         /// <summary>The commentary (#614): null when the game keeps no log, so a quick game builds no strings at all.</summary>
         private readonly PlayByPlay? _pbp;
+        private readonly CallNames? _names;
+        private string Nm(Player p) => _names?.Of(p) ?? p.LastName;
         private readonly List<int> _homeByPeriod = new(), _awayByPeriod = new();
         private readonly TimeoutRules _to;
         /// <summary>K38 (run 208): the next media timeout mark of this half (an index into <see cref="TimeoutRules.MediaMarks"/>).</summary>
@@ -412,7 +414,12 @@ public sealed class GameSimulator
             _home = home; _away = away; _rules = rules; _rng = rng; _cfg = cfg; _result = result; _log = log;
             _to = TimeoutRules.For(rules);
             foreach (var side in new[] { home, away }) { side.TimeoutsLeft = _to.AtTip; side.Box.Timeouts = _to.AtTip; }
-            if (log) _pbp = new PlayByPlay(result, rules);
+            if (log)
+            {
+                // K76 (run 467): the voice's names, worked out once over both rosters ("Jalen Williams" beside "Jaylin Williams").
+                _names = CallNames.For(new[] { home, away }.SelectMany(s => s.Team.Roster.Concat(s.Rotation).Concat(s.OnCourt.Where(p => p != null))));
+                _pbp = new PlayByPlay(result, rules, _names);
+            }
             _offense = home; _defense = away;
             result.Periods = rules.Periods; result.PeriodSeconds = rules.MinutesPerPeriod * 60; result.OvertimeSeconds = cfg.OvertimeMinutes * 60;
             if (log)
@@ -800,7 +807,7 @@ public sealed class GameSimulator
             foreach (var p in current) { if (next.Count >= 5) break; if (!next.Contains(p)) next.Add(p); }
             for (int i = 0; i < 5 && i < next.Count; i++) side.OnCourt[i] = next[i];
             side.ManualHoldUntil = _elapsed + _cfg.ManualLineupHoldSeconds;
-            Log($"Lineup change: {string.Join(", ", want.Select(p => p.LastName))}");
+            Log($"Lineup change: {string.Join(", ", want.Select(Nm))}");
         }
 
         // --------------------------------------------------------------------------------------
@@ -937,9 +944,8 @@ public sealed class GameSimulator
                     ShootBonus(off, def, target);
                     if (_pbp != null)
                     {
-                        // K25's leftover (run 186): two players who share a surname are told apart by a first initial.
-                        bool twins = fouler.LastName == target.LastName;
-                        string a = twins ? Initialled(fouler) : fouler.LastName, b = twins ? Initialled(target) : target.LastName;
+                        // K25's leftover (run 186), K76 (run 467): two players who share a surname are told apart.
+                        string a = Nm(fouler), b = Nm(target);
                         Log(lateFoul == LateGame.Foul.OneAndOne
                             ? $"{a} fouls {b}, sending him to the one-and-one"
                             : $"{a} fouls {b} to stop the clock");
@@ -1024,10 +1030,10 @@ public sealed class GameSimulator
                 var thief = def.OnCourt[_rng.WeightedIndex(stealWeights)];
                 def.Line(thief).Steals++;
                 _transition = true;
-                Log(_pressed ? $"{thief.LastName} picks it off in the press from {culprit.LastName}" : $"{thief.LastName} steals from {culprit.LastName}");
+                Log(_pressed ? $"{Nm(thief)} picks it off in the press from {Nm(culprit)}" : $"{Nm(thief)} steals from {Nm(culprit)}");
                 Play(PlayKind.Steal, def, thief, culprit);
             }
-            else { Log($"Turnover by {culprit.LastName}"); Play(PlayKind.Turnover, off, culprit); }
+            else { Log($"Turnover by {Nm(culprit)}"); Play(PlayKind.Turnover, off, culprit); }
             return true;
         }
 
@@ -1325,7 +1331,7 @@ public sealed class GameSimulator
                     blocker = pool[^1];
                     for (int i = 0; i < pool.Length; i++) { pick -= w[i]; if (pick < 0) { blocker = pool[i]; break; } }
                     def.Line(blocker).Blocks++;
-                    Log($"{blocker.LastName} blocks {shooter.LastName}");
+                    Log($"{Nm(blocker)} blocks {Nm(shooter)}");
                 }
             }
 
@@ -1419,7 +1425,7 @@ public sealed class GameSimulator
                 chanceIndex++;
                 // D91 C (run 412): the board is logged when it is taken (the 2D court runs the clock from the release to
                 // it), then the second chance takes its time. A putback chance is quick.
-                Log($"Offensive rebound {r.LastName}");
+                Log($"Offensive rebound {Nm(r)}");
                 Play(PlayKind.OffensiveRebound, off, r);
                 BurnClock(Math.Clamp(_rng.NextGaussian(6, 3), 1, 14));
                 return _clock > 0;
@@ -1487,7 +1493,7 @@ public sealed class GameSimulator
             if (l.Fouls >= _rules.FoulsToFoulOut && !l.FouledOut)
             {
                 l.FouledOut = true;
-                Log($"{fouler.LastName} fouls out");
+                Log($"{Nm(fouler)} fouls out");
                 ReplacePlayer(def, fouler, force: true);
             }
         }
@@ -1622,7 +1628,6 @@ public sealed class GameSimulator
         }
 
         private void Log(string s) => _pbp?.Line(_period, _clock, s);
-        private static string Initialled(Player p) => p.FirstName.Length > 0 ? $"{p.FirstName[0]}. {p.LastName}" : p.LastName;
 
         /// <summary>Record a play as data for the tracker (logged games only; reads no random numbers, run 80).</summary>
         private void Play(PlayKind kind, Side side, Player? actor, Player? other = null, ShotZone zone = ShotZone.Rim, bool made = false, Player? defender = null)

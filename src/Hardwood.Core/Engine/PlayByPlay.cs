@@ -14,6 +14,8 @@ internal sealed class PlayByPlay
 {
     private readonly GameResult _result;
     private readonly Rules _rules;
+    private readonly CallNames? _names;
+    private string Nm(Player p) => _names?.Of(p) ?? p.LastName;
 
     /// <summary>Points scored by each player in the period being played (for the period recap).</summary>
     private readonly Dictionary<Player, int> _periodPoints = new();
@@ -22,9 +24,9 @@ internal sealed class PlayByPlay
     private static readonly string[] Rims = { "finishes at the rim", "lays it in", "attacks the basket and scores", "gets to the rim for two", "finishes inside" };
     private static readonly string[] Jumpers = { "hits the jumper", "pulls up and connects", "knocks down the mid-range J", "rises and hits", "sinks the jumper" };
 
-    public PlayByPlay(GameResult result, Rules rules)
+    public PlayByPlay(GameResult result, Rules rules, CallNames? names = null)
     {
-        _result = result; _rules = rules;
+        _result = result; _rules = rules; _names = names;
     }
 
     /// <summary>Add a plain line to the log, stamped with the period and the clock ("Q3 04:12  ...").</summary>
@@ -47,15 +49,15 @@ internal sealed class PlayByPlay
         _periodPoints[shooter] = _periodPoints.GetValueOrDefault(shooter) + pts;
         int pick = _result.PlayLog.Count;
         string verb = zone.IsThree() ? Threes[pick % Threes.Length] : zone == ShotZone.Rim ? Rims[pick % Rims.Length] : Jumpers[pick % Jumpers.Length];
-        string call = $"{shooter.LastName} {verb}" + (andOne ? ", and the foul! And one" : "") + (assister is { } a ? $" (assist {a.LastName})" : "");
+        string call = $"{Nm(shooter)} {verb}" + (andOne ? ", and the foul! And one" : "") + (assister is { } a ? $" (assist {Nm(a)})" : "");
         int before = us - pts;
         bool late = period >= _rules.Periods && clock <= 120;
         string? context =
             late && before < them && us > them ? $"{offAbbr} take the lead, {us}-{them}!" :
             late && us == them ? $"All square at {us}!" :
             before < them && us > them ? $"{offAbbr} back in front, {us}-{them}." :
-            line.Points - pts < 30 && line.Points >= 30 ? $"That's 30 for {shooter.LastName} tonight." :
-            line.Points - pts < 20 && line.Points >= 20 ? $"{shooter.LastName} has 20." :
+            line.Points - pts < 30 && line.Points >= 30 ? $"That's 30 for {Nm(shooter)} tonight." :
+            line.Points - pts < 20 && line.Points >= 20 ? $"{Nm(shooter)} has 20." :
             zone.IsThree() && line.ThreePM >= 4 ? $"His {Ordinal(line.ThreePM)} three of the night." :
             null;
         Line(period, clock, context == null ? call : $"{call}. {context}");
@@ -77,7 +79,7 @@ internal sealed class PlayByPlay
         // H459 (run 371): the man who led the way played for the side that won the period.
         var won = h == a ? null : h > a ? _result.Home : _result.Away;
         var top = _periodPoints.Where(kv => won == null || won.Lines.Any(l => l.Player == kv.Key)).OrderByDescending(kv => kv.Value).FirstOrDefault();
-        Line(period, clock, top.Key == null ? $"{who}." : $"{who}. {top.Key.LastName} led the way with {top.Value} in the period.");
+        Line(period, clock, top.Key == null ? $"{who}." : $"{who}. {Nm(top.Key)} led the way with {top.Value} in the period.");
         _periodPoints.Clear();
     }
 

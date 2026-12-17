@@ -774,7 +774,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         // H55: say who can't go in, rather than quietly sending four.
         var ourBox = _live.Result.Home.Team == Us ? _live.Result.Home : _live.Result.Away;
         var out_ = five.Where(p => ourBox.LineFor(p!).FouledOut).ToList();
-        if (out_.Count > 0) { Status = $"{string.Join(", ", out_.Select(p => p!.LastName))} fouled out: pick someone else."; return; }
+        if (out_.Count > 0) { Status = $"{string.Join(", ", out_.Select(p => Nm(p!)))} fouled out: pick someone else."; return; }
         AskFor(five!);
         Status = Running ? "Lineup goes in at the next dead ball." : "Lineup set; it goes in at the next dead ball once you press Play.";
     }

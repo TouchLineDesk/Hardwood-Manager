@@ -544,8 +544,9 @@ public static class PossessionChoreographer
         var players = home.Concat(away).ToArray();
         // K25 (run 174): a surname two players share (on the floor, just coming off or, H215, on either bench) is said with a first initial.
         var named = players.Concat(input.Start?.Keys ?? Enumerable.Empty<Player>()).Concat(input.Dressed ?? Array.Empty<Player>()).Distinct().ToList();
-        var shared = named.GroupBy(p => p.LastName).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-        string N(Player? p) => p == null ? "" : shared.Contains(p.LastName) && p.FirstName.Length > 0 ? $"{p.FirstName[0]}. {p.LastName}" : p.LastName;
+        // K76 (run 467): the full name when the initial is shared too ("Jalen Williams" and "Jaylin Williams").
+        var calls = CallNames.For(named);
+        string N(Player? p) => calls.Of(p);
         var c = new Choreography { Input = input, Players = players, HomeOffense = homeOff };
         int Slot(Player? p) => p == null ? -1 : Array.IndexOf(players, p);
         int offBase = homeOff ? 0 : 5, defBase = homeOff ? 5 : 0;

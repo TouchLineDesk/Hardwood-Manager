@@ -98,8 +98,11 @@ public sealed partial class LiveGameViewModel
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
     /// <summary>H462 (run 373): white, like the away score: a club's blue or grey didn't read on the dark box.</summary>
     public IBrush AwayInk => Brushes.White;
-    /// <summary>H460 (run 373): a surname, with an initial (or the first name) when a team-mate shares it.</summary>
-    private string Nm(Player p) => Lineups.Label(p, (HomeTeam.Roster.Contains(p) ? HomeTeam : AwayTeam).Roster);
+    /// <summary>H460 (run 373): a surname, with an initial (or the first name) when someone shares it; K76 (run 467): over
+    /// both rosters, as the engine's lines say it (Portland's Z. Hunt against Auburn's C. Hunt).</summary>
+    private string Nm(Player p) => CallsTonight.Of(p);
+    private CallNames? _callsTonight;
+    private CallNames CallsTonight => _callsTonight ??= CallNames.For(HomeTeam.Roster.Concat(AwayTeam.Roster));
 
     /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
     public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
@@ -324,8 +327,9 @@ public sealed partial class LiveGameViewModel
             bool rebound = text.StartsWith("Offensive rebound ", StringComparison.Ordinal);
             foreach (var e in at[(period, sec)].OrderBy(e => (e.Kind == PlayKind.Shot && e.Made) != rebound ? 0 : 1))
             {
-                var who = new[] { e.Actor, e.Other }.OfType<Player>().FirstOrDefault(p => text.StartsWith(p.LastName + " ", StringComparison.Ordinal)
-                    || text == $"Turnover by {p.LastName}" || text == $"Offensive rebound {p.LastName}");
+                // K76 (run 467): the engine names a man as CallNames does ("Jalen Williams" beside "Jaylin Williams").
+                var who = new[] { e.Actor, e.Other }.OfType<Player>().FirstOrDefault(p => Nm(p) is var n && (text.StartsWith(n + " ", StringComparison.Ordinal)
+                    || text == $"Turnover by {n}" || text == $"Offensive rebound {n}"));
                 if (who == null) continue;
                 side = SideBrush(HomeTeam.Roster.Contains(who));
                 // Our score first, as the rest of the panel reads.
