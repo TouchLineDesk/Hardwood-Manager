@@ -239,6 +239,9 @@ public sealed class PlayerGenerator
         t.IsolationRate = Math.Clamp((int)Math.Round((a[Attr.ShotCreation] - 10) * 3 + _rng.NextGaussian(15, 6)), 0, 50);
         t.PassFirst = Math.Clamp((int)Math.Round((a[Attr.Passing] - a[Attr.ShotCreation]) * 4 + _rng.NextGaussian(50, 12)), 10, 90);
         t.CrashGlass = Math.Clamp((int)Math.Round((a[Attr.OffensiveRebounding] - 10) * 4 + _rng.NextGaussian(40, 10)), 5, 90);
-        t.GambleSteals = Math.Clamp((int)Math.Round((a[Attr.Steal] - 10) * 3 + _rng.NextGaussian(30, 10)), 5, 80);
+        // H609 (run 465): a real player's gamble comes from his real steal rate (15 + 15 a steal per 36: 31 for a typical
+        // 1.1, 52 for a 2.5 specialist). The generator gave a steal-18 guard 54 on average, so made-up players gambled like
+        // specialists and, with the thief's pick leaning on gamble, 7-16 men a season averaged 2.0+. Same draw, a lower slope.
+        t.GambleSteals = Math.Clamp((int)Math.Round((a[Attr.Steal] - 10) * 2 + _rng.NextGaussian(28, 8)), 5, 80);
     }
 }

@@ -353,7 +353,7 @@ public static class RealPlayers
         {
             double shift = before - AttrInfo.All.Average(x => (double)a[x]);
             if (Math.Abs(shift) < 0.15) break;
-            foreach (var x in AttrInfo.All.Except(DefenceRatings)) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
+            foreach (var x in AttrInfo.All.Except(RatedFromPlay)) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
         }
 
         var t = p.Tendencies;
@@ -371,6 +371,12 @@ public static class RealPlayers
     /// <summary>H508: the three ratings a real player is judged on as a defender. The generator deals them by overall
     /// ability, so a real star guarded the rim like Gobert and the perimeter like nobody else.</summary>
     public static readonly Attr[] DefenceRatings = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense };
+    /// <summary>H609 (run 465): the ratings <see cref="Shape"/>'s attribute-mean restore leaves alone: the three defence
+    /// ratings and the steal rating, all rated from what he does.</summary>
+    public static readonly Attr[] RatedFromPlay = DefenceRatings.Append(Attr.Steal).ToArray();
+    /// <summary>H609 (run 465): share of the ability gap above CA 130's mean taken out of the steal rating (the defence
+    /// ratings take <see cref="DefenceAbilityPull"/>). Before, star scorers sat at 17-20 and averaged 2.0+ steals.</summary>
+    public const double StealAbilityPull = 1.0;
 
     /// <summary>H508: share of the gap above the reference player's attribute mean that the generator put into his defence
     /// and that is taken back out.</summary>
@@ -403,15 +409,20 @@ public static class RealPlayers
         double load = Math.Clamp((usage - LoadCentre) / 5.0, LoadFloor, 3.0);
         double honours = Math.Min(2, dpoys) * DpoyBonus;
         bool big = p.PrimaryPosition is Position.PF or Position.C;
-        void Set(Attr x, double evidence)
+        void Set(Attr x, double evidence, double pull = DefenceAbilityPull)
         {
             double g = a[x];
             // The generator's value is his ability's mean times the position's shape: take most of the ability part out.
             double shape = g / Math.Max(1, abilityMean);
             double gap = abilityMean - refMean;
-            double v = g - (gap > 0 ? DefenceAbilityPull : DefenceAbilityLift) * gap * shape + evidence;
+            double v = g - (gap > 0 ? pull : DefenceAbilityLift) * gap * shape + evidence;
             a[x] = (int)Math.Round(Math.Clamp(v, 1, 20));
         }
+        // H609 (run 465): the steal rating already carries his real steal rate (Shape's nudge); take the ability tie out of it
+        // too, so a star scorer's hands are rated by his steals, not his overall ability.
+        // (Review Low: the pull scales with the nudged value, so a high-ability specialist gives back a little more than a
+        // scorer of his ability; his real rate still puts him well ahead.)
+        Set(Attr.Steal, 0, StealAbilityPull);
         Set(Attr.PerimeterDefense, 0.6 * stlZ - LoadPerimeter * load + (big ? 0 : honours));
         Set(Attr.InteriorDefense, 1.0 * blkZ - LoadInterior * load + (big ? honours : 0));
         Set(Attr.HelpDefense, 0.4 * stlZ + 0.6 * blkZ - LoadHelp * load + honours);

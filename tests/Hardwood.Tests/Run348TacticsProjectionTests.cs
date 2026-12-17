@@ -43,10 +43,14 @@ public class Run348TacticsProjectionTests
         Assert.True(nudged.ThreeShare > dflt.ThreeShare + 0.02);
         Assert.Null(TacticProjection.SystemDefault(plan).Levers);
         // Pace: Fast plays more possessions than Normal.
+        // Run 465: 24 seeded games carry about a possession of noise between two plans, and a five-point pace step is worth
+        // about 2.5 (the other side keeps its own pace), so set the two ends ten apart: slow 94 v fast 104.
+        var normal = TacticProjection.Clone(team.Tactic); normal.Pace = Paces.Nba - 5;
+        var pn = TacticProjection.Project(team, normal, next.Opponent, s.League.Rules, next.Date)!;
         var fast = TacticProjection.Clone(team.Tactic); fast.Pace = 104;
         var pf = TacticProjection.Project(team, fast, next.Opponent, s.League.Rules, next.Date)!;
-        _out.WriteLine($"possessions: normal {a.Possessions:0.0}, fast {pf.Possessions:0.0}");
-        Assert.True(pf.Possessions > a.Possessions + 1);
+        _out.WriteLine($"possessions: plan {a.Possessions:0.0} (pace {team.Tactic.Pace}), slow {pn.Possessions:0.0}, fast {pf.Possessions:0.0}");
+        Assert.True(pf.Possessions > pn.Possessions + 1, $"slow {pn.Possessions:0.0} v fast {pf.Possessions:0.0}");
         var mix = TacticProjection.Clone(team.Tactic); mix.System = OffensiveSystem.Balanced; mix.Pace = 104;
         mix.SetLever(PossessionLever.CatchAndShoot, 2); mix.SetPickAndRoll(-1);
         var pm = TacticProjection.Project(team, mix, next.Opponent, s.League.Rules, next.Date)!;

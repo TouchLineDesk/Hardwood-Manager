@@ -70,6 +70,12 @@ public sealed class GameSimulator
         * Math.Pow(Roles.Info(role).Usage, cfg.RoleUsagePower)
         * (1 + StarTermOf(cfg, p) * star);
 
+    /// <summary>H609 + H599 (run 465): one defender's share of a live-ball steal (<see cref="EngineConfig.StealRatingPower"/>).</summary>
+    public static double ThiefWeight(Player pl, int stealsTonight, EngineConfig cfg) =>
+        Math.Pow(pl.Attributes[Attr.Steal], cfg.StealRatingPower)
+        * Math.Pow(1 + pl.Tendencies.GambleSteals / 100.0, cfg.StealGamblePower)
+        * Math.Pow(cfg.StealRepeatDecay, stealsTonight);
+
     /// <summary>H105: how far above the league's star line a player is (0 below it, at most StarAbilityCap).</summary>
     internal static double StarTermOf(EngineConfig cfg, Player p) =>
         Math.Min(cfg.StarAbilityCap, Math.Max(0, p.CurrentAbility - cfg.StarAbilityFloor) / cfg.StarAbilityScale);
@@ -1014,7 +1020,7 @@ public sealed class GameSimulator
             if (_pressed) _result.PressTurnovers[off.IsHome ? 0 : 1]++;
             if (_rng.Chance(_pressed ? Tactics.PressLiveBallShare : _cfg.LiveBallTurnoverShare))
             {
-                var stealWeights = def.OnCourt.Select(pl => Math.Pow(pl.Attributes[Attr.Steal], 2) * (1 + pl.Tendencies.GambleSteals / 100.0)).ToArray();
+                var stealWeights = def.OnCourt.Select(pl => ThiefWeight(pl, def.Line(pl).Steals, _cfg)).ToArray();
                 var thief = def.OnCourt[_rng.WeightedIndex(stealWeights)];
                 def.Line(thief).Steals++;
                 _transition = true;
