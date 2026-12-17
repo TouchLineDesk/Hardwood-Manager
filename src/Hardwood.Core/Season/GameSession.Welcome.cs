@@ -75,7 +75,7 @@ public sealed partial class GameSession
         if (Job.Current is { } e)
         {
             string g = Jobs.Board.GoalText(e, ContextOf(HumanTeam));
-            goal = $" Owner {HumanTeam.Owner.Name} wants you to {g.TrimEnd('.')} (the owner reckons that takes about {e.TargetWins} wins).";   // H248 (run 385)
+            goal = $" Owner {HumanTeam.Owner.Name} wants you to {g.TrimEnd('.')} ({Jobs.Board.TargetClause(e, "the owner")}).";   // H248 (run 385)
         }
         string text = $"You are the new head coach and general manager of {HumanTeam.TheFullName} ({HumanLeagueName}).{goal}\n\n"
             + (NextMyGame is { } next ? FirstGameSentence("", next) : "Set your rotation and tactics, then press Continue."); // review: no college summer line

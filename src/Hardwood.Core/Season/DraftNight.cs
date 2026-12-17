@@ -139,9 +139,9 @@ public static class DraftNight
             string first = p.Name.Split(' ')[^1];
             StudioAnalyst who; string line;
             if (grad) { who = Host; line = $"One of yours, Coach. {first} leaves {sch} as the {Ordinal(d.Pick)} pick, and recruits will hear about it."; }
-            else if (myClub) { who = Host; line = $"That's your pick: {p.Name}, {Pos(p)} out of {sch}. Our board had him {Ordinal(rank)}: {GradeLine(rank, d.Pick)}."; }
+            else if (myClub) { who = Host; line = $"That's your pick: {p.Name}, {Pos(p)} out of {sch}. Our board had him {Ordinal(rank)}: {GradeLine(rank, d.Pick, PassedOver(pool, picks, d))}."; }
             else if (rank == 1) { who = Numbers; line = d.Pick == 1 ? $"The best graduate on our board goes first. No surprise." : $"The best graduate on our board, and he lasted to {Ordinal(d.Pick)}. {d.Team.FullName} will be thrilled."; }
-            else if (rank <= d.Pick - 4) { who = Numbers; line = $"A steal at {d.Pick}: our board had {first} {Ordinal(rank)}."; }
+            else if (Steal(rank, d.Pick)) { who = Numbers; line = $"A steal at {d.Pick}: our board had {first} {Ordinal(rank)}."; }
             else if (rank >= d.Pick + 5) { who = Numbers; line = $"A reach: our board had {first} {Ordinal(rank)}. {d.Team.FullName} see something we don't."; }
             else { who = Host; line = $"{Pos(p, true)} out of {sch}; potential {r}."; }
             beats.Add(new DraftBeat(PickIn, d.Pick, d.Team, p, sch, r.ToString(), announce, who, line, myClub, grad));
@@ -172,21 +172,38 @@ public static class DraftNight
         o.Report.Draft.OrderBy(d => d.Pick).Select(d => d.Player).Concat(o.Prospects).Distinct()
             .OrderByDescending(mid).ThenByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
 
-    /// <summary>Run 458 (K79): the studio's grade for a pick, by where the board had him against where he went.</summary>
-    public static string Grade(int boardRank, int pick) => (pick - boardRank) switch
+    /// <summary>H641 (run 462): how many men the board had above this pick who were still on the board when he was taken.</summary>
+    public static int PassedOver(List<Player> board, IEnumerable<DraftPick> picks, DraftPick d)
     {
-        >= 4 => "A",
-        >= 1 => "A-",
-        0 => "B+",
-        >= -4 => "B",
-        _ => "C",
-    };
+        var gone = picks.Where(x => x.Pick < d.Pick).Select(x => x.Player).ToHashSet();
+        int at = board.IndexOf(d.Player);
+        return at <= 0 ? 0 : board.Take(at).Count(p => !gone.Contains(p));
+    }
 
-    /// <summary>The grade with its reason ("grade A-, value at 5").</summary>
-    public static string GradeLine(int boardRank, int pick)
+    /// <summary>A steal: the board had him at half his pick or better, and at least <see cref="StealGap"/> places higher.</summary>
+    public const int StealGap = 5;
+    public static bool Steal(int boardRank, int pick) => pick - boardRank >= StealGap && boardRank * 2 <= pick;
+    /// <summary>Value: the board had him at 60% of his pick or better, at least 3 places higher.</summary>
+    public static bool Value(int boardRank, int pick) => pick - boardRank >= 3 && boardRank * 10 <= pick * 6;
+
+    /// <summary>
+    /// Run 458 (K79): the studio's grade for a pick. H641 (run 462): judged on who was still there, not only where the board had
+    /// him. Every pick read "A, a steal" (OKC's 25th, the board's 16th): a club that takes the best man left always "beats"
+    /// the board's order. Now the best man left is a B+; an A needs the board's man to have fallen far (<see cref="Steal"/>);
+    /// passing over men the board had higher costs B, B- or C, as 2K's grades run C to A+ with most picks B's.
+    /// </summary>
+    public static string Grade(int boardRank, int pick, int passedOver) =>
+        passedOver >= 5 ? "C" : passedOver >= 2 ? "B-" : passedOver == 1 ? "B"
+        : Steal(boardRank, pick) ? "A" : Value(boardRank, pick) ? "A-" : "B+";
+
+    /// <summary>The grade with its reason ("grade A-, value at 9").</summary>
+    public static string GradeLine(int boardRank, int pick, int passedOver)
     {
-        string g = Grade(boardRank, pick);
-        string why = pick - boardRank >= 4 ? "a steal" : pick > boardRank ? $"value at {pick}" : pick == boardRank ? "the right man at the right pick" : pick - boardRank >= -4 ? "a fair pick" : "a reach";
+        string g = Grade(boardRank, pick, passedOver);
+        string why = passedOver >= 5 ? $"a reach: {passedOver} men our board had higher were still there"
+            : passedOver >= 2 ? $"{passedOver} men our board had higher were still there"
+            : passedOver == 1 ? "one man our board had higher was still there"
+            : Steal(boardRank, pick) ? "a steal" : Value(boardRank, pick) ? $"value at {pick}" : "the best man left on our board";
         return $"grade {g}, {why}";
     }
 

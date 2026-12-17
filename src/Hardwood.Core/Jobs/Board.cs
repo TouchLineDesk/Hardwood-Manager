@@ -433,6 +433,12 @@ public static class Board
         return e;
     }
 
+    /// <summary>H639 (run 462): the goal's win count in words. A "stay up" goal is met by the table (the place above last), not
+    /// by a win count, so its number is the owner's hope, not what it takes (Memphis BC won 28 against "takes about 25" and went down).</summary>
+    public static string TargetClause(Expectations e, string reckoner, string wins = "wins") =>
+        e.Survive ? $"{reckoner} hopes for about {e.TargetWins} {wins}, but only the table decides"
+        : $"{reckoner} reckons that takes about {e.TargetWins} {wins}";
+
     /// <summary>What "stay up" means for a club set to survive (K7): its own note, or the promoted club's general aim.</summary>
     public static string SurviveText(Expectations e) => e.SurviveNote ?? "newly promoted, avoid the relegation places";
 
@@ -646,6 +652,9 @@ public static class Board
 
     /// <summary>K7 (run 115): the least a relegation costs in board confidence, and in a season the board had protected.</summary>
     public const double RelegationCost = 20, RelegationProtectedCost = 30;
+    /// <summary>H639 (run 462): the weekly mood's cost of sitting in the relegation place under a "stay up" goal (on top of
+    /// losing whatever the win pace was earning).</summary>
+    public const double StayUpPlaceCost = 12;
     /// <summary>H372 (run 340): what a continental title (the EuroLeague) adds to the season review's confidence, and to the
     /// coach's reputation before the league weight (a domestic title adds 10).</summary>
     public const double ContinentalCredit = 8, ContinentalReputation = 6;
@@ -875,7 +884,7 @@ public static class Board
     /// moves confidence with exactly these numbers. Null before the board starts judging (game five).
     /// </summary>
     public static BoardOutlook? Outlook(JobState job, LeagueContext ctx, Team team, int wins, int losses,
-        IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today)
+        IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, string? lastInDivision = null)
     {
         var e = job.Current;
         bool own = false;
@@ -902,6 +911,10 @@ public static class Board
             bool met = Meeting(d, ctx, team, stats, today, wins, games);
             drivers.Add(new BoardDriver("Owner's demand", $"{Describe(d)}: {(met ? "being done" : "not being done")}", met ? 0 : -5));
         }
+        // H639 (run 462): a "stay up" goal is met by the table, not the win count. Memphis BC (ABA) was told 25 wins would do,
+        // won 28, sat last in its division all spring and kept a 69 at the review. Last in the division costs the pace's credit.
+        if (e.Survive && lastInDivision is { Length: > 0 } div)
+            drivers.Add(new BoardDriver("Relegation place", $"Last in the {div} division: that place goes down", -StayUpPlaceCost - Math.Max(0, pace)));
         // H305 (run 319): last season's final warning stands, and the Board page says so (no points: the review decides).
         if (WarnedLastSeason(job, e.Season))
             drivers.Add(new BoardDriver("Final warning", "Warned last season: miss the goal and the win target again and you're out", 0));
@@ -983,7 +996,7 @@ public static class Board
         Weekly(job, LeagueContext.Nabl(league), team, wins, losses, stats, today, league.Season);
 
     public static (string? title, string? body, bool sacked) Weekly(JobState job, LeagueContext ctx, Team team, int wins, int losses,
-        IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season)
+        IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season, string? lastInDivision = null)
     {
         var e = job.Current;
         int games = wins + losses;
@@ -993,7 +1006,7 @@ public static class Board
             job.SeasonStartConfidence = job.Confidence;
             job.SeasonStartSeason = season;
         }
-        var outlook = Outlook(job, ctx, team, wins, losses, stats, today);
+        var outlook = Outlook(job, ctx, team, wins, losses, stats, today, lastInDivision);
         if (e == null || outlook == null) return (null, null, false);
         (wins, losses, bool own) = JudgedRecord(job, e.Season, wins, losses);   // H265 (run 375): as the outlook counts them
         string under = own ? " under you" : "";

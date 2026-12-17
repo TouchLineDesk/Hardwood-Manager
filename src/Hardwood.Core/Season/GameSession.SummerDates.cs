@@ -117,7 +117,7 @@ public sealed partial class GameSession
         var lines = new List<string>();
         foreach (var b in IncomingBids.Where(b => b.Expires >= Today))
             if (HumanTeam.Roster.FirstOrDefault(p => p.Id == b.PlayerId) is { } p && FindTeam(b.FromTeamId) is { } club)
-                lines.Add($"{club.FullName}'s {Budgets.Money(b.Fee)} bid for {p.Name} is waiting for your answer.");
+                lines.Add($"{Possessive(club.FullName)} {Budgets.Money(b.Fee)} bid for {p.Name} is waiting for your answer.");
         foreach (var m in MyBids.Where(m => m.Open))
             lines.Add(m.Status == MyBidStatus.FeeAgreed ? $"{m.Club} accepted your fee for {m.Player}: agree his terms today, or the deal falls through."
                 : $"{m.Club} countered at {Budgets.Money(m.Counter)} for {m.Player}: bid again today, or he stays.");

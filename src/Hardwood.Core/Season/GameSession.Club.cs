@@ -164,6 +164,11 @@ public sealed partial class GameSession
     public TeamRecord MyBoardRecord => InCollege ? CollegeRegularRecord(HumanTeam) : MyRecord;
 
     /// <summary>H265 (run 375): the record the board judges you on: your own games in a season you joined mid-way.</summary>
+    /// <summary>H631 (run 462): hired this season, with fewer than five games of his own played: the board hasn't judged him
+    /// yet (the Board page says it "starts judging after five games"), so the mood word isn't "Secure" on his first morning.</summary>
+    public bool NotYetJudged => Employed && Job.Current is { } e && Job.HiredSeason == e.Season && e.Season != 0
+        && MyJudgedRecord is var r && r.Wins + r.Losses < 5;
+
     public (int Wins, int Losses, bool Own) MyJudgedRecord => Jobs.Board.JudgedRecord(Job, Job.Current?.Season ?? 0, MyBoardRecord.Wins, MyBoardRecord.Losses);
 
     /// <summary>CS2: a program's regular-season record (<see cref="College.CollegeWorld.IsRegularSeason"/>).</summary>
