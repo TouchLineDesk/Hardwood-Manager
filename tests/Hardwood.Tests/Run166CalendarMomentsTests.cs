@@ -71,7 +71,8 @@ public class Run166CalendarMomentsTests
         Assert.Contains("signing day", es.Body);
 
         var cw = Assert.Single(moments, m => m.Title.StartsWith("Championship Week"));
-        Assert.Equal(GameSession.ConferenceTournamentDay(year).AddDays(-1), cw.Date);
+        // H382 (run 468): the day before the conference's own tournament (a 15-team ACC starts on Wednesday).
+        Assert.Equal(c.Season.RoundDates[$"{s.MyConference!.Short} tournament"][0].AddDays(-1), cw.Date);
         Assert.Contains(s.MyConference!.Short, cw.Title);
 
         var sel = Assert.Single(moments, m => m.Title.StartsWith("Selection Sunday"));

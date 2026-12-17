@@ -380,7 +380,9 @@ public sealed partial class LiveGameViewModel
         string lead = run != null ? run.Team : Momentum.Swing == 0 ? "" : (Momentum.Swing > 0 ? HomeTeam : AwayTeam).Abbreviation;
         // H595/H611 (run 444): the swing is the last four minutes', not the score: say so, so "AUB +3" beside a 1-point Auburn
         // lead and "Even" beside an 18-point rout no longer read as the margin.
-        RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "4 min: level" : $"4 min: {Momentum.Label}";
+        // H649 (run 468): "4 min: UIC +4" still read as a lead while UIC trailed 28-34: give both sides' points of the spell.
+        RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "4 min: level"
+            : $"{(Momentum.Swing > 0 ? HomeTeam : AwayTeam).Abbreviation} {Momentum.For}-{Momentum.Against}, 4 min";
         RunFg = lead.Length == 0 ? LvMuted : lead == Us.Abbreviation ? LvGreenText : LvRedText;
     }
 

@@ -144,7 +144,7 @@ public class Run246RivalryHeatTests
             Assert.Equal(RivalryRules.CoreSize, book.Core.Count);
             // Every heated rivalry was told, once.
             var heated = mine.Where(r => r.Level >= RivalryRules.ToldFrom).ToList();
-            var told = s.Inbox.Where(m => m.Title.StartsWith("Rivalry: ") || m.Title.EndsWith("rivalries have heated up")).ToList();
+            var told = s.Inbox.Where(m => m.Title.StartsWith("Rivalry with ") || m.Title.EndsWith("rivalries have heated up")).ToList();
             Assert.Equal(heated.Count > 0 ? 1 : 0, told.Count);
             Assert.All(heated, r => Assert.Contains(r.OpponentName, told[0].Body));
 

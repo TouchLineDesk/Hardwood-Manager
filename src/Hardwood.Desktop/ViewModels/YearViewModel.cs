@@ -153,6 +153,15 @@ public sealed partial class YearViewModel : PageViewModel
          ?? Events.Where(e => !e.Past(s.Today)).OrderBy(e => e.Start).FirstOrDefault()
          ?? Events.LastOrDefault())?.Id ?? "";
 
+    /// <summary>H382 (run 468): "All 14 play" / "The top 15 play" for a conference's tournament.</summary>
+    private static string FieldWords(CollegeWorld cw, string? confKey)
+    {
+        if (confKey == null) return "The conference's teams play";
+        int places = cw.TournamentPlaces(confKey);
+        int members = cw.InConference(confKey).Count();
+        return places >= members ? $"All {members} play" : $"The top {places} play";
+    }
+
     /// <summary>The year's events from the game's own calendar rules.</summary>
     public static List<YearEvent> Build(GameSession s, CollegeWorld cw, int y)
     {
@@ -180,10 +189,12 @@ public sealed partial class YearViewModel : PageViewModel
         var confGames = mine.Where(g => g.Stage == "Conference").ToList();
         if (confGames.Count > 0)
             list.Add(new("conf", "season", $"{confShort} play", confGames.Min(g => g.Date), confGames.Max(g => g.Date),
-                $"{confGames.Count} conference games. The top eight make the {confShort} tournament."));
-        var ct = MarchCalendar.ConferenceTournament(y, weekdays);
+                $"{confGames.Count} conference games. {FieldWords(cw, conf?.Key)} the {confShort} tournament."));
+        // H382 (run 468): each conference's own field and days (drawn dates once the tournament is drawn).
+        var ct = thisSeason && cw.Season.RoundDates.TryGetValue($"{confShort} tournament", out var drawnCt) && drawnCt.Count > 0 ? drawnCt
+            : MarchCalendar.ConferenceTournament(y, weekdays, conf != null ? cw.TournamentRounds(conf.Key) : 3);
         list.Add(new("ctourn", "season", $"{confShort} tournament", ct[0], ct[^1],
-            "The top eight play it. Win it and you're in March Madness, whatever the seed lines say."));
+            $"{FieldWords(cw, conf?.Key)} it. Win it and you're in March Madness, whatever the seed lines say."));
         list.Add(new("ssun", "season", "Selection Sunday", weekdays ? MarchCalendar.SelectionSunday(y) : ct[^1], null, "The field of 68 is revealed on the Selection Show."));
         var mm = MarchCalendar.Madness(y, weekdays);
         list.Add(new("ncaa", "season", "March Madness", mm[0], mm[^1],
@@ -344,8 +355,11 @@ public sealed partial class YearViewModel : PageViewModel
                 {
                     var table = cw.ConferenceTable(s.MyConference!.Key);
                     int place = table.FindIndex(r => r.TeamId == me.Id) + 1;
-                    if (place <= 0 || table.All(r => r.Wins + r.Losses == 0)) return "The top eight qualify";
-                    return place <= 8 ? $"You're {Hardwood.Core.Presentation.GameCalls.Ordinal(place)}: inside the top 8" : $"You're {Hardwood.Core.Presentation.GameCalls.Ordinal(place)}: outside the top 8";
+                    int places = cw.TournamentPlaces(s.MyConference!.Key);
+                    bool everyone = places >= table.Count;
+                    if (place <= 0 || table.All(r => r.Wins + r.Losses == 0)) return everyone ? "Every team plays" : $"The top {places} qualify";
+                    if (everyone) return $"You're {Hardwood.Core.Presentation.GameCalls.Ordinal(place)}: the No. {place} seed";
+                    return place <= places ? $"You're {Hardwood.Core.Presentation.GameCalls.Ordinal(place)}: inside the top {places}" : $"You're {Hardwood.Core.Presentation.GameCalls.Ordinal(place)}: outside the top {places}";
                 }
                 case "ssun":
                 case "ncaa":

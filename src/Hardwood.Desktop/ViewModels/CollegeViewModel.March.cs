@@ -196,7 +196,7 @@ public sealed partial class CollegeViewModel
         MarchRows = rows;
         MovesNote = !alive && now.Standing != MarchStanding.Won ? "Your conference tournament is over: the committee decides by the selection rating."
             : now.Standing == MarchStanding.Won ? "" : drawn ? $"The committee picks by the selection rating and the automatic bids: win the {conf.Short} tournament and you're in whatever happens."
-            : $"The committee picks by the selection rating and the automatic bids. The top {CollegeStandingsViewModel.TournamentPlaces} play the {conf.Short} tournament: win it and you're in whatever happens.";
+            : $"The committee picks by the selection rating and the automatic bids. {(c.TournamentPlaces(conf.Key) >= c.InConference(conf.Key).Count() ? $"All {c.TournamentPlaces(conf.Key)}" : $"The top {c.TournamentPlaces(conf.Key)}")} play the {conf.Short} tournament: win it and you're in whatever happens.";
         BubbleChip Chip(int id) => new(c.Program(id)!, c.Program(id)!.City, c.Record(id) is var (bw, bl) ? $"{bw}-{bl}" : "", c.Resume(id), id == me ? SquadHeaderModel.Gold : MarchLine);
         BubbleWatch = new List<BubbleGroup>
         {
@@ -216,9 +216,11 @@ public sealed partial class CollegeViewModel
         string ev = $"{conf.Short} tournament";
         if (c.Season.EventWinners.ContainsKey(ev)) return false;
         var games = c.Season.Games.Where(g => g.Event == ev).ToList();
-        if (games.Count == 0) return c.RegularGamesLeft(me).Count > 0 || c.ConferenceTable(conf.Key).FindIndex(r => r.TeamId == me) < CollegeWorld.ConferenceTournamentPlaces;
+        if (games.Count == 0) return c.RegularGamesLeft(me).Count > 0 || c.ConferenceTable(conf.Key).FindIndex(r => r.TeamId == me) < c.TournamentPlaces(conf.Key);
         var mine = games.Where(g => g.HomeId == me || g.AwayId == me).ToList();
-        return mine.Count > 0 && mine.All(g => !g.Played || g.WinnerId == me);
+        // H382 (run 468): a top seed with a first-round bye has no game yet and is still alive.
+        bool bye = c.WaitingOnBye(ev, me);
+        return (mine.Count > 0 || bye) && mine.All(g => !g.Played || g.WinnerId == me);
     }
 
     /// <summary>A scenario in words: the seeds it runs to, and the tag of its worse end.</summary>
@@ -230,7 +232,7 @@ public sealed partial class CollegeViewModel
         MarchSpot a = x.Best, b = x.Worst;
         string seeds = a.Seed == b.Seed ? $"{a.Seed} seed" : Math.Abs(a.Seed - b.Seed) == 1 ? $"{Math.Min(a.Seed, b.Seed)} or {Math.Max(a.Seed, b.Seed)} seed" : $"{Math.Min(a.Seed, b.Seed)} to {Math.Max(a.Seed, b.Seed)} seed";
         string An(string n) => (n.StartsWith('8') || n.StartsWith("11") ? "An " : "A ") + n;
-        string unless = b.InTournament ? $"unless you win the {conf} tournament" : $"and not in the {conf} tournament's top {CollegeWorld.ConferenceTournamentPlaces}";
+        string unless = b.InTournament ? $"unless you win the {conf} tournament" : $"and outside the {conf} tournament's field";
         return !a.In ? new(what, (-b.Cushion is >= 1 and <= 4 ? "First four out " : "Out ") + unless, "AT RISK", BadFill, SquadHeaderModel.SoftRed)
             : !b.In ? new(what, a.Standing == MarchStanding.TitleOnly ? $"Out {unless}" : $"{An($"{a.Seed} seed")} at best, or just out", a.Standing == MarchStanding.TitleOnly ? "AT RISK" : "BUBBLE",
                 a.Standing == MarchStanding.TitleOnly ? BadFill : WarnFill, a.Standing == MarchStanding.TitleOnly ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber)

@@ -90,6 +90,11 @@ public sealed class CollegeSeason
     /// <summary>K39 (run 204): March on the real weekdays (<see cref="MarchCalendar"/>). False for a season started before
     /// v0.192.0, which keeps its fixed day numbers.</summary>
     public bool Weekdays { get; set; }
+    /// <summary>H382 (run 468): a knockout laid in a power-of-two bracket with empty places (0), event → the bracket's
+    /// slots in order. A team whose neighbour block is empty goes through without a game (a bye), so a 15-team conference
+    /// tournament gives its top four seeds two byes and seeds 5-8 one, as the real ones do. Empty for every event without
+    /// byes and in seasons drawn before v0.454.0.</summary>
+    public Dictionary<string, List<int>> Brackets { get; set; } = new();
 }
 
 public sealed record CollegeChampion(int Year, int ChampionId, string Champion, int RunnerUpId, string RunnerUp)
@@ -1015,6 +1020,114 @@ public sealed partial class CollegeWorld
             s.Games.Add(new CollegeGame { Date = dates[0], HomeId = bracket[i], AwayId = bracket[i + 1], Stage = stage, Event = name, Round = 0, Slot = i / 2 });
     }
 
+    /// <summary>H382 (run 468): a conference tournament's bracket, the real formats' shape. Up to eight teams: the usual
+    /// seeded bracket (1 v 8, 4 v 5 …; a missing seed is a bye). Nine to twelve: the top four wait for the quarter-finals, 5-8
+    /// meet 12-9 first. Thirteen to sixteen: the top four wait two rounds, 5-8 one, and 9-12 meet 16-13 first. Empty places are 0.</summary>
+    public static List<int> TournamentBracket(List<int> bySeed)
+    {
+        int n = bySeed.Count;
+        int Seed(int k) => k >= 1 && k <= n ? bySeed[k - 1] : 0;
+        if (n <= 8)
+        {
+            int size = n <= 2 ? 2 : n <= 4 ? 4 : 8;
+            return Seeded(Enumerable.Range(1, size).Select(Seed).ToList());
+        }
+        var core = Seeded(Enumerable.Range(1, 8).ToList());   // the quarter-final order of seeds 1-8
+        var bracket = new List<int>();
+        foreach (int k in core)
+        {
+            if (n <= 12) bracket.AddRange(k <= 4 ? new[] { Seed(k), 0 } : new[] { Seed(k), Seed(17 - k) });
+            else bracket.AddRange(k <= 4 ? new[] { Seed(k), 0, 0, 0 } : new[] { Seed(k), 0, Seed(17 - k), Seed(8 + k) });
+        }
+        return bracket;
+    }
+
+    /// <summary>The rounds a bracket of <paramref name="slots"/> takes (8 → 3, 32 → 5).</summary>
+    public static int RoundsOf(int slots) => (int)Math.Round(Math.Log2(Math.Max(2, slots)));
+
+    private static void AddBracket(CollegeSeason s, string name, string stage, List<int> bracket, List<DateOnly> dates)
+    {
+        s.RoundDates[name] = dates;
+        if (bracket.All(t => t != 0)) { AddKnockout(s, name, stage, bracket, dates); s.Brackets.Remove(name); return; }
+        s.Brackets[name] = bracket;
+        for (int i = 0; i < bracket.Count; i += 2)
+            if (bracket[i] != 0 && bracket[i + 1] != 0)
+                s.Games.Add(new CollegeGame { Date = dates[0], HomeId = bracket[i], AwayId = bracket[i + 1], Stage = stage, Event = name, Round = 0, Slot = i / 2 });
+    }
+
+    /// <summary>H382 (run 468): who holds each slot after <paramref name="round"/> of a bracketed event (round −1: the bracket
+    /// itself): a game's winner, the one team of a pair with an empty place, 0 for an empty pair, −1 while a game is unplayed.</summary>
+    private int[] Through(string ev, List<int> bracket, int round)
+    {
+        var level = bracket.ToArray();
+        for (int r = 0; r <= round; r++)
+        {
+            var next = new int[level.Length / 2];
+            for (int k = 0; k < next.Length; k++)
+            {
+                int a = level[2 * k], b = level[2 * k + 1];
+                if (a < 0 || b < 0) { next[k] = -1; continue; }
+                if (a == 0 || b == 0) { next[k] = a + b; continue; }
+                var g = Season.Games.FirstOrDefault(x => x.Event == ev && x.Round == r && x.Slot == k);
+                next[k] = g is { Played: true, WinnerId: { } w } ? w : -1;
+            }
+            level = next;
+        }
+        return level;
+    }
+
+    /// <summary>The round a team plays its first game of a bracketed event (0 without byes; −1 if it isn't in it).</summary>
+    public int FirstRoundOf(string ev, int teamId)
+    {
+        if (!Season.Brackets.TryGetValue(ev, out var b))
+            return Season.Games.Any(g => g.Event == ev && g.Round == 0 && (g.HomeId == teamId || g.AwayId == teamId)) ? 0 : -1;
+        int p = b.IndexOf(teamId);
+        if (p < 0) return -1;
+        for (int r = 0; (1 << (r + 1)) <= b.Count; r++)
+        {
+            int half = 1 << r, start = (p / (half * 2)) * (half * 2), other = (p - start) < half ? start + half : start;
+            if (b.Skip(other).Take(half).Any(t => t != 0)) return r;
+        }
+        return -1;
+    }
+
+    /// <summary>Whether a team holds a bye (in the field, no game yet) in a bracketed event.</summary>
+    public bool WaitingOnBye(string ev, int teamId) =>
+        FirstRoundOf(ev, teamId) > 0 && !Season.Games.Any(g => g.Event == ev && (g.HomeId == teamId || g.AwayId == teamId));
+
+    /// <summary>Whether a knockout game is its event's final (the bracket's last round, or the round's one game).</summary>
+    public bool IsKnockoutFinal(CollegeGame g) => g.Event != null && (Season.Brackets.TryGetValue(g.Event, out var b)
+        ? g.Round == RoundsOf(b.Count) - 1 : Season.Games.Count(x => x.Event == g.Event && x.Round == g.Round) == 1);
+
+    /// <summary>H382 (run 468): real conferences (keys as a real career's, "r-" + the data's key) whose real tournament leaves teams out (the ACC and the Big Ten take 15 of 18,
+    /// the Ivy League its top four, the MAC and a few one-bid leagues eight). Every other conference takes everyone, up to 16.</summary>
+    public static readonly IReadOnlyDictionary<string, int> RealTournamentFields = new Dictionary<string, int>
+    {
+        ["r-acc"] = 15, ["r-b1g"] = 15, ["r-ivy"] = 4, ["r-mac"] = 8, ["r-nec"] = 8, ["r-ae"] = 8, ["r-ovc"] = 8, ["r-summit"] = 8,
+    };
+
+    /// <summary>H382 (run 468): how many of a conference's programs play its tournament.</summary>
+    public int TournamentPlaces(string conferenceKey)
+    {
+        // Review: a season drawn before v0.454.0 keeps the top eight it was drawn with.
+        if (Conferences.FirstOrDefault(c => c.Key == conferenceKey) is { } info && $"{info.Short} tournament" is var ev
+            && Season.RoundDates.ContainsKey(ev) && !Season.Brackets.ContainsKey(ev))
+        {
+            var drawn = Season.Games.Where(g => g.Event == ev && g.Round == 0).SelectMany(g => new[] { g.HomeId, g.AwayId }).Distinct().Count();
+            if (drawn > 0) return drawn;
+        }
+        int members = InConference(conferenceKey).Count();
+        int cap = RealTournamentFields.TryGetValue(conferenceKey, out var f) ? f : 16;
+        return Math.Max(2, Math.Min(Math.Min(members, cap), 16));
+    }
+
+    /// <summary>The rounds a conference's tournament takes (13-16 teams: 5; 9-12: 4; 5-8: 3; 3-4: 2).</summary>
+    public int TournamentRounds(string conferenceKey)
+    {
+        int n = TournamentPlaces(conferenceKey);
+        return n > 12 ? 5 : n > 8 ? 4 : n > 4 ? 3 : n > 2 ? 2 : 1;
+    }
+
     // ------------------------------------------------------------------------------------------
     // Playing
 
@@ -1182,20 +1295,29 @@ public sealed partial class CollegeWorld
                 changed = true;
                 continue;
             }
-            if (current.Count == 1)
+            // H382 (run 468): a bracketed event's slots come from its byes and games (a round can hold a single game).
+            bool bracketed = s.Brackets.TryGetValue(name, out var br);
+            if (!bracketed && current.Count == 1)
             {
                 if (!s.EventWinners.ContainsKey(name)) { s.EventWinners[name] = current[0].WinnerId!.Value; changed = true; Crowned(name, current[0]); }
+                continue;
+            }
+            int[] through = bracketed ? Through(name, br!, round) : current.Select(g => g.WinnerId!.Value).ToArray();
+            if (bracketed && through.Length == 1)
+            {
+                if (!s.EventWinners.ContainsKey(name)) { s.EventWinners[name] = through[0]; changed = true; Crowned(name, current.Single(g => g.WinnerId == through[0])); }
                 continue;
             }
             int next = round + 1;
             if (name == Madness) MadnessRoundNews(round, current);
             int dateIndex = name == Madness ? next : next;
             var date = dateIndex < dates.Count ? dates[dateIndex] : current.Max(g => g.Date).AddDays(1);
-            for (int i = 0; i < current.Count; i += 2)
+            for (int i = 0; i < through.Length; i += 2)
             {
+                if (through[i] == 0 || through[i + 1] == 0) continue;   // H382: a bye, decided when the round after is built
                 // K39 (run 204): March Madness's early rounds are split over two days, half the bracket each.
-                var day = name == Madness && MarchCalendar.SplitRound(next, s.Weekdays) ? MarchCalendar.SecondDay(date, i / 2, current.Count / 2) : date;
-                var ng = new CollegeGame { Date = day, HomeId = current[i].WinnerId!.Value, AwayId = current[i + 1].WinnerId!.Value, Stage = current[i].Stage, Event = name, Round = next, Slot = i / 2 };
+                var day = name == Madness && MarchCalendar.SplitRound(next, s.Weekdays) ? MarchCalendar.SecondDay(date, i / 2, through.Length / 2) : date;
+                var ng = new CollegeGame { Date = day, HomeId = through[i], AwayId = through[i + 1], Stage = current[0].Stage, Event = name, Round = next, Slot = i / 2 };
                 if (name == Nit) NitHost(ng);
                 if (s.EventHosts.TryGetValue(name, out int at)) AtHome(ng, at); // I3: the host's own event in its arena
                 s.Games.Add(ng);
@@ -1233,15 +1355,17 @@ public sealed partial class CollegeWorld
             }
             return true;
         }
-        // Conference tournaments: the top eight of each conference, after the regular season.
+        // Conference tournaments: each conference's field (H382), after the regular season.
         if (!s.Games.Any(g => g.Stage == "Conference tournament") && s.Games.Where(g => g.Stage == "Conference").All(g => g.Played) && s.Games.Any(g => g.Stage == "Conference"))
         {
             VoteConferenceHonours(); // K74 (run 437): each conference's honours, the day its regular season ends
-            var dates = MarchCalendar.ConferenceTournament(s.Year, s.Weekdays);
             foreach (var conf in Active)
             {
-                var table = ConferenceTable(conf.Key).Take(8).Select(r => r.TeamId).ToList();
-                AddKnockout(s, $"{conf.Short} tournament", "Conference tournament", Seeded(table), dates);
+                // H382 (run 468): each conference's real field (everyone, up to 16, unless the real league leaves teams out),
+                // with byes for the top seeds, over as many days as its rounds need, the final on Selection Sunday.
+                var table = ConferenceTable(conf.Key).Take(TournamentPlaces(conf.Key)).Select(r => r.TeamId).ToList();
+                var dates = MarchCalendar.ConferenceTournament(s.Year, s.Weekdays, TournamentRounds(conf.Key));
+                AddBracket(s, $"{conf.Short} tournament", "Conference tournament", TournamentBracket(table), dates);
             }
             return true;
         }

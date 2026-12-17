@@ -75,7 +75,7 @@ public class Run204MarchCalendarTests
         var sel = MarchCalendar.SelectionSunday(2026);
         var conf = s.Games.Where(g => g.Stage == "Conference tournament").ToList();
         Assert.Equal(sel, conf.Max(g => g.Date));
-        Assert.All(conf, g => Assert.InRange(g.Date, sel.AddDays(-2), sel));
+        Assert.All(conf, g => Assert.InRange(g.Date, sel.AddDays(-4), sel)); // H382 (run 468): a 13-16 team field starts Wednesday
         var madness = s.Games.Where(g => g.Event == CollegeWorld.Madness).ToList();
         var expect = new Dictionary<int, DayOfWeek[]>
         {

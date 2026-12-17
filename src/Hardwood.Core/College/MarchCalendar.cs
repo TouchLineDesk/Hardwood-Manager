@@ -21,12 +21,16 @@ public static class MarchCalendar
     /// <summary>Selection Sunday: three weeks before the Final Four (between Mar 12 and Mar 18).</summary>
     public static DateOnly SelectionSunday(int seasonYear) => FinalFour(seasonYear).AddDays(-20);
 
-    /// <summary>The conference tournaments' three days (quarter-finals, semi-finals, final).</summary>
-    public static List<DateOnly> ConferenceTournament(int seasonYear, bool weekdays)
+    /// <summary>An eight-team conference tournament's three days (quarter-finals, semi-finals, final).</summary>
+    public static List<DateOnly> ConferenceTournament(int seasonYear, bool weekdays) => ConferenceTournament(seasonYear, weekdays, 3);
+
+    /// <summary>H382 (run 468): a conference tournament of <paramref name="rounds"/> rounds, one a day, the final on Selection
+    /// Sunday (a 9-12 team field starts on Thursday, 13-16 on Wednesday). Seasons before v0.192.0 start on March 10.</summary>
+    public static List<DateOnly> ConferenceTournament(int seasonYear, bool weekdays, int rounds)
     {
-        if (!weekdays) return new() { new(seasonYear + 1, 3, 10), new(seasonYear + 1, 3, 11), new(seasonYear + 1, 3, 12) };
-        var s = SelectionSunday(seasonYear);
-        return new() { s.AddDays(-2), s.AddDays(-1), s };
+        rounds = Math.Clamp(rounds, 1, 5);
+        var first = weekdays ? SelectionSunday(seasonYear).AddDays(1 - rounds) : new DateOnly(seasonYear + 1, 3, 10);
+        return Enumerable.Range(0, rounds).Select(first.AddDays).ToList();
     }
 
     /// <summary>March Madness by round: the First Four, the Round of 64, 32, the Sweet 16, the Elite Eight, the semi-finals and the

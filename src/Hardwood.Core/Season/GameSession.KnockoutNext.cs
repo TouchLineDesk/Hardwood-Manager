@@ -34,7 +34,7 @@ public sealed partial class GameSession
                 string when = cw.Season.RoundDates.TryGetValue(CollegeWorld.Madness, out var d) && g.Round + 1 < d.Count ? $"From {d[g.Round + 1]:ddd MMM d}" : "Opponent to come";
                 return new(round, when, $"Next up: the {round}.");
             }
-            bool final = cw.Season.Games.Count(x => x.Event == g.Event && x.Round == g.Round) == 1;
+            bool final = cw.IsKnockoutFinal(g); // H382 (run 468): byes count as slots
             if (g.Event == CollegeWorld.Nit)
                 return !won ? new("Season over", "Out of the NIT", "That ends their season.")
                     : final ? new("Champions", "NIT champions", "They are the NIT champions.") : new("NIT, next round", "Opponent to come", "They move on in the NIT.");

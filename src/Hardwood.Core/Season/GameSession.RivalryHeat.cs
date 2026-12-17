@@ -90,7 +90,7 @@ public sealed partial class GameSession
             var recent = r.Moments.TakeLast(3).Select(m => m.Line);
             return $"{r.OpponentName}: {r.Word.ToLower()}.\n" + string.Join("\n", recent.Select(x => "· " + x));
         });
-        string title = risen.Count == 1 ? $"Rivalry: {risen[0].OpponentName} is now {risen[0].Word.ToLower()}" : $"{risen.Count} rivalries have heated up";
+        string title = risen.Count == 1 ? $"Rivalry with {risen[0].OpponentName}: now {risen[0].Word.ToLower()}" /* H619 (run 468): no "is" for a plural club name */ : $"{risen.Count} rivalries have heated up";
         Post(title, $"What happened {when} has raised the temperature.\n\n" + string.Join("\n\n", lines)
             + "\n\nEvery meeting with a rival says how hot it is (Schedule, the head-to-head card). A season without a big meeting cools it.", "News");
     }

@@ -18,6 +18,11 @@ public sealed class CardGrid : UniformGrid
     public static readonly StyledProperty<bool> BalanceProperty = AvaloniaProperty.Register<CardGrid, bool>(nameof(Balance));
     public bool Balance { get => GetValue(BalanceProperty); set => SetValue(BalanceProperty, value); }
 
+    /// <summary>H566 (run 468): when set, the grid never has more columns than visible cards, so a page whose second card is
+    /// hidden (Recruiting with no prospect picked) gives the first the whole width instead of half and a blank half.</summary>
+    public static readonly StyledProperty<bool> FillWhenFewProperty = AvaloniaProperty.Register<CardGrid, bool>(nameof(FillWhenFew));
+    public bool FillWhenFew { get => GetValue(FillWhenFewProperty); set => SetValue(FillWhenFewProperty, value); }
+
     /// <summary>H512 (run 388): the column count that leaves no short last row, at most <paramref name="cols"/>. All the
     /// cards on one row stay as they are; otherwise the widest count whose last row is full or one short wins.</summary>
     public static int Balanced(int cols, int count)
@@ -39,6 +44,7 @@ public sealed class CardGrid : UniformGrid
     {
         int cols = ColumnsFor(availableSize.Width, MinItemWidth, MaxColumns);
         if (Balance) cols = Balanced(cols, Children.Count(c => c.IsVisible));
+        if (FillWhenFew) cols = Math.Clamp(Children.Count(c => c.IsVisible), 1, cols);
         if (Columns != cols) Columns = cols;
         return base.MeasureOverride(availableSize);
     }
