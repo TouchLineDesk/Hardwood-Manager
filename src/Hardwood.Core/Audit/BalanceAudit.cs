@@ -103,6 +103,7 @@ public static class BalanceAudit
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
+        var at2stl = new List<double>(); var stlGameMax = new List<double>(); // H609 + H599 (run 465)
         var at33 = new List<double>(); var bigTop = new List<double>(); var wins70 = new List<double>(); // H615 + H616 (run 464)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
         var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var elite170 = new List<double>(); var elite180 = new List<double>(); var meanAge = new List<double>();
@@ -269,6 +270,13 @@ public static class BalanceAudit
                 .Where(g => g.Count() >= 50).Select(g => g.Average(l => (double)l.Rebounds)).ToList();
             at12reb.Add(rpg.Count(r => r >= 12));
             rebLeader.Add(rpg.DefaultIfEmpty(0).Max());
+            // H609 + H599 (run 465): who steals, and the most steals one man takes in a game.
+            var spgs = boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
+                .Where(g => g.Count() >= 50).Select(g => (p: g.Key, spg: g.Average(l => (double)l.Steals))).ToList();
+            at2stl.Add(spgs.Count(x => x.spg >= 2.0));
+            report.Notes.Add($"{year} steals: {spgs.Count(x => x.spg >= 2.0)} at 2.0+; " + string.Join(", ", spgs.OrderByDescending(x => x.spg).Take(5)
+                .Select(x => $"{x.p.LastName} {x.spg:0.00} (st {x.p.Attributes[Attr.Steal]}, gam {x.p.Tendencies.GambleSteals}, CA {x.p.CurrentAbility})")));
+            stlGameMax.Add(boxes.SelectMany(b => b.Lines).Select(l => l.Steals).DefaultIfEmpty(0).Max());
             home.Add(games.Count(g => g.Winner == g.Home) / (double)games.Count);
             ot.Add(games.Count(g => g.Overtimes > 0) / (double)games.Count);
             var table = played.Outcome.Standings.All();
@@ -319,6 +327,10 @@ public static class BalanceAudit
         // 3-6 players at 12+ (50+ games), the leader 13.5-15.6 (Drummond 15.6, Gobert 14.7, Sabonis 13.9).
         m.Add(new("NABL competitive balance", "Players at 12+ rebounds a game (50+ games)", "0", at12reb, 2, 8, "NBA 2018-25: about 3-6"));
         m.Add(new("NABL competitive balance", "Rebounding leader (per game)", "0.0", rebLeader, 12.5, 16.0, "NBA 2018-25: 13.5-15.6"));
+        // H609 + H599 (run 465): 9-17 men averaged 2.0+ steals (star scorers among them) and 11-12 steal games came every
+        // few seasons. Real 2024-25: about 3 at 2.0+; 11 steals in a game twice in 50 years, 10 a handful of times.
+        m.Add(new("NABL competitive balance", "Players at 2.0+ steals a game (50+ games)", "0", at2stl, 1, 6, "NBA 2018-25: about 1-4"));
+        m.Add(new("NABL competitive balance", "Most steals by one player in a game", "0", stlGameMax, 5, 10, "NBA: 11 is the record (twice); 7-9 most seasons"));
         m.Add(new("NABL games", "Home win %", "0.000", home, 0.53, 0.60, "NBA 2018-25"));
         m.Add(new("NABL games", "Games going to overtime", "0.000", ot, 0.04, 0.08, "NBA ~5-6%"));
         // Records: NBA best record 57-68 wins, worst 15-25, spread (SD of wins) ~11-14 over recent seasons.

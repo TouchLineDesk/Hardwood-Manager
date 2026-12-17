@@ -391,6 +391,10 @@ public static class Program
             if (ArgValue(args, "--liveball") is { } lb) cfg.LiveBallClock = double.Parse(lb, inv); // D91 C (run 412)
             if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
             if (ArgValue(args, "--famk") is { } fk) cfg.FamiliarityLogit = double.Parse(fk, inv); // K52 (run 463): 0 = no familiarity
+            // H609 + H599 (run 465): the thief weights; --stlpow 2 --gampow 1 --stldecay 1 = the old pick.
+            if (ArgValue(args, "--stlpow") is { } spw) cfg.StealRatingPower = double.Parse(spw, inv);
+            if (ArgValue(args, "--gampow") is { } gpw) cfg.StealGamblePower = double.Parse(gpw, inv);
+            if (ArgValue(args, "--stldecay") is { } sdc) cfg.StealRepeatDecay = double.Parse(sdc, inv);
             // H271 + H581 (run 443): the three-point zones' base (added to both) and the shooting knobs.
             if (ArgValue(args, "--three") is { } th) { double d = double.Parse(th, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + d : x).ToArray(); }
             if (ArgValue(args, "--two") is { } tw) { double d = double.Parse(tw, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z < 3 ? x + d : x).ToArray(); }
@@ -425,6 +429,25 @@ public static class Program
             Console.WriteLine($"20+ scorers: {top20.Count}, FG {(top20.Count == 0 ? 0 : top20.Average(x => x.fg)):.000}, 3P {(top20.Count == 0 ? 0 : top20.Where(x => x.tpa >= 2).DefaultIfEmpty().Average(x => x.tp)):.000}   " +
                 $"5+ 3PA at .400+: {vol.Count(x => x.tp >= 0.40)} of {vol.Count}   7+ 3PA on .520+ FG: {qual.Count(x => x.tpa >= 7 && x.fg >= 0.52)}");
             Console.WriteLine("reb: " + string.Join(", ", qual.OrderByDescending(x => x.rpg).Take(4).Select(x => $"{x.p.LastName} {x.rpg:F1}")));
+            // H609 + H599 (run 465): who steals. Real 2024-25: about 3 players at 2.0+ a game (50+ games), the leaders
+            // defensive specialists (Daniels 3.0); scorers like Brunson under 1.2; an 11-steal game twice in 50 years.
+            var stl = new Dictionary<Player, (int g, int s)>();
+            int bestGame = 0; string bestWho = "";
+            foreach (var g in games)
+            foreach (var box in new[] { g.Home, g.Away })
+            foreach (var l in box.Lines.Where(l => l.Seconds > 0))
+            {
+                var t = stl.GetValueOrDefault(l.Player);
+                stl[l.Player] = (t.g + 1, t.s + l.Steals);
+                if (l.Steals > bestGame) (bestGame, bestWho) = (l.Steals, l.Player.LastName);
+            }
+            var spg = stl.Where(kv => kv.Value.g >= 50).Select(kv => (p: kv.Key, v: (double)kv.Value.s / kv.Value.g)).ToList();
+            var realStl = Hardwood.Core.RealWorld.RealPlayers.Rate().GroupBy(r => r.Line.Name).ToDictionary(r => r.Key, r => r.First().Rates["STL"]);
+            string Real(Player p) => realStl.TryGetValue(p.Name, out var r) ? $" [real {r:F1}/36]" : "";
+            Console.WriteLine($"2.0+ spg: {spg.Count(x => x.v >= 2.0)}   1.5+ spg: {spg.Count(x => x.v >= 1.5)}   most in a game: {bestGame} ({bestWho})");
+            Console.WriteLine("stl: " + string.Join(", ", spg.OrderByDescending(x => x.v).Take(8).Select(x => $"{x.p.LastName} {x.v:F2} (st {x.p.Attributes[Attr.Steal]}, gam {x.p.Tendencies.GambleSteals}){Real(x.p)}")));
+            var scorers = qual.OrderByDescending(x => x.ppg).Take(10).Select(x => x.p).ToHashSet();
+            Console.WriteLine("top-10 scorers' spg: " + string.Join(", ", spg.Where(x => scorers.Contains(x.p)).OrderByDescending(x => x.v).Select(x => $"{x.p.LastName} {x.v:F2} (st {x.p.Attributes[Attr.Steal]}, gam {x.p.Tendencies.GambleSteals})")));
             return 0;
         }
 

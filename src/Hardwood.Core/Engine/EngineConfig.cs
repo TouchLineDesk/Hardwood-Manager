@@ -84,6 +84,17 @@ public sealed class EngineConfig
     public double TurnoverBase { get; set; } = 0.134;
     public double TurnoverSkillBeta { get; set; } = 0.0085; // per point of (ball security - defence pressure)
     public double LiveBallTurnoverShare { get; set; } = 0.58;
+    /// <summary>H609 (run 465): who gets the steal on a live-ball turnover. Each defender on the floor is weighted
+    /// steal^<see cref="StealRatingPower"/> × (1 + gamble/100)^<see cref="StealGamblePower"/> × <see cref="StealRepeatDecay"/>^(his
+    /// steals so far tonight). Before: 2 / 1 / 1, so a star's steal rating (17-20, dealt by ability) beat a specialist's gamble
+    /// and 9-17 men averaged 2.0+ (real 2024-25 about 3), Brunson 2.1 (real under 1). The gamble tendency comes from his real
+    /// steal rate, so it now carries more of the choice; the decay (H599) stops one man taking a hot night to 11-12.
+    /// College and 40-minute games keep the old weights (<see cref="OutsideNbaStealWeights"/>).</summary>
+    public double StealRatingPower { get; set; } = 1.2;
+    public double StealGamblePower { get; set; } = 5.0;
+    public double StealRepeatDecay { get; set; } = 0.7;
+    /// <summary>H609 (run 465): the old thief weights (rating power, gamble power, repeat decay) for college and every 40-minute game.</summary>
+    public static readonly (double Rating, double Gamble, double Decay) OutsideNbaStealWeights = (2.0, 1.0, 1.0);
     public double NonShootingFoulRate { get; set; } = 0.065;
     public double[] ShootingFoulRateByZone { get; set; } = { 0.175, 0.065, 0.040, 0.016, 0.016 };
     /// <summary>A fouled shot goes in at this share of its normal chance (Nov 11: and-ones were 4-8 a team a game).</summary>
@@ -394,6 +405,7 @@ public sealed class EngineConfig
         var baseWeight = outsideNba ? OutsideNbaZoneBaseWeight : ZoneBaseWeight;
         c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;
         if (outsideNba) { c.ShotSkillKnee = 99; c.ShotSkillAboveKnee = 1.0; if (!college) c.UsageSharpness = FortyMinuteUsageSharpness; }
+        if (outsideNba) (c.StealRatingPower, c.StealGamblePower, c.StealRepeatDecay) = OutsideNbaStealWeights;   // H609 (run 465)
         if (rules.ShotLogitShift != 0) c.ZoneBaseLogit = baseLogit.Select(x => x + rules.ShotLogitShift).ToArray();
         // K11 (run 134): the college profile. Threes are zones 3 and 4 (corner, above the break).
         if (rules.ThreeLogitShift != 0) c.ZoneBaseLogit = c.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + rules.ThreeLogitShift : x).ToArray();
