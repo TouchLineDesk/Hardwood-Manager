@@ -173,8 +173,10 @@ public class Run148MatchViewTests
             var home = s.HumanTeam; var away = s.League.Teams.First(t => t != home);
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
             var hurt = home.Roster.Concat(away.Roster).ToDictionary(p => p, p => p.Injury);   // run 389: the first game's injuries stay with the players
+            var history = home.Roster.Concat(away.Roster).ToDictionary(p => p, p => (p.InjuryHistory.Count, p.Attributes.Clone(), p.CurrentAbility));   // run 463: and its injury history and lasting loss (seed 314's first game now tears Brunson's ACL)
             var plain = new GameSimulator().StartLive(home, away, s.League.Rules, 314, s.Today); plain.Finish();
             foreach (var (p, inj) in hurt) p.Injury = inj;
+            foreach (var (p, (n, attrs, ca)) in history) { p.InjuryHistory.RemoveRange(n, p.InjuryHistory.Count - n); foreach (var x in Enum.GetValues<Attr>()) p.Attributes[x] = attrs[x]; p.CurrentAbility = ca; }
             home.Tactic = new Tactic(); away.Tactic = new Tactic();
             var game = new GameSimulator().StartLive(home, away, s.League.Rules, 314, s.Today);
             var page = new LiveGameViewModel(vm, game, new());
