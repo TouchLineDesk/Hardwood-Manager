@@ -191,12 +191,15 @@ public sealed partial class GameSession
         if (rngState != null) League.Cup.Current = savedCup;
     }
 
-    /// <summary>Start a new career (out of work when <paramref name="outOfWork"/>: run 460). Every career is a real-world one since v0.74.0 (D61 B, #478): the NBA's real teams,
+    /// <summary>Start a new career (out of work when <paramref name="outOfWork"/>: run 460; without the leagues in <paramref name="leftOut"/>: run 461). Every career is a real-world one since v0.74.0 (D61 B, #478): the NBA's real teams,
     /// players and history and the real Division I on top of the generated lower tiers, clubs abroad and college players.</summary>
     public static GameSession NewGame(ulong seed, int humanTeamId, string? savePath, int season = 2026, IEnumerable<string>? fullSim = null, Jobs.Coach? coach = null,
-        Names.NamePack? names = null, bool outOfWork = false)
+        Names.NamePack? names = null, bool outOfWork = false, IEnumerable<string>? leftOut = null)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, season, fullSim ?? DefaultFullSim);
+        // Run 461: the leagues abroad the coach left out go now, after the whole world is drawn (the rest is unchanged).
+        // The club picked keeps its league, even when it is only where an out-of-work start looked from.
+        if (leftOut != null) world.LeaveOut(leftOut, humanTeamId);
         // A name pack renames the clubs before anything is written about them (the welcome, the first news).
         names?.ApplyToClubs(league, world);
         var team = league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId)

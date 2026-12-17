@@ -30,6 +30,8 @@ public static class WorldStore
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('summer_top_level', $v)", ("$v", world.SummerTopLevel.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('departed', $v)", ("$v", SaveFile.ToJson(world.Departed)));
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('levels', $v)", ("$v", SaveFile.ToJson(world.Levels)));
+        if (world.LeftOut.Count > 0) // run 461: optional; older saves and full worlds have no row
+            SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('left_out', $v)", ("$v", SaveFile.ToJson(world.LeftOut)));
         // Paired divisions (#424): the national tiers' clubs keep their division from season to season (no schema change: a
         // save without this row lays them out by geography at its next summer).
         SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('pyramid_divisions', $v)", ("$v", SaveFile.ToJson(
@@ -157,6 +159,8 @@ public static class WorldStore
             cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'levels'";
             if (cmd.ExecuteScalar() is string lj && SaveFile.FromJson<Dictionary<string, double>>(lj) is { } levels)
                 foreach (var (k, lv) in levels) world.Levels[k] = lv;
+            cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'left_out'";
+            if (cmd.ExecuteScalar() is string lo && SaveFile.FromJson<List<string>>(lo) is { } leftOut) world.LeftOut.AddRange(leftOut);
             cmd.CommandText = "SELECT value FROM world_meta WHERE key = 'pyramid_divisions'";
             if (cmd.ExecuteScalar() is string pj && SaveFile.FromJson<Dictionary<int, string>>(pj) is { } divs)
                 foreach (var (id, label) in divs)

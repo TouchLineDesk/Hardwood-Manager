@@ -37,7 +37,7 @@ public sealed partial class WorldRow : ObservableObject
     public required IReadOnlyList<WorldDepth> Depths { get; init; }
     public required IReadOnlyList<WorldLeague> Leagues { get; init; }
     public int PlayerCount { get; init; }
-    public string Players => PlayerCount > 0 ? PlayerCount.ToString("N0") : "—";
+    public string Players => PlayerCount > 0 && !IsOut ? PlayerCount.ToString("N0") : "—";
     public bool Mine { get; init; }
     public string Feeds { get; init; } = "";
     public bool IsUsa => Id == StartViewModel.UsaRow;
@@ -46,13 +46,33 @@ public sealed partial class WorldRow : ObservableObject
 
     public string CardKicker => Mine ? IsCup ? "YOUR CUP" : "YOUR NATION" : Kicker;
     public IBrush CardEdge => Mine ? Drawn.GreenBar : Drawn.Line;
-    public string Why => Mine ? IsCup ? "✓ Your team plays in it" : "✓ Your team plays here" : IsUsa || IsCollege ? "★ Major nation" : Feeds.Length > 0 ? "★ " + Feeds : "Always loaded";
-    public IBrush WhyFg => Mine ? Drawn.Green : IsUsa || IsCollege || Feeds.Length > 0 ? Drawn.Gold : Drawn.Muted;
-    public string RemoveWhy => Mine && !IsCup ? "Greyed out: your team plays here" : IsUsa ? "Greyed out: the NBA is always loaded, it is the world's top league"
-        : "Greyed out: every league is always loaded for now. Leaving leagues out comes later";
+    public string Why => IsOut ? "Left out" : Mine ? IsCup ? "✓ Your team plays in it" : "✓ Your team plays here" : IsUsa || IsCollege ? "★ Major nation" : Feeds.Length > 0 ? "★ " + Feeds : "Loaded";
+    public IBrush WhyFg => IsOut ? Drawn.Muted : Mine ? Drawn.Green : IsUsa || IsCollege || Feeds.Length > 0 ? Drawn.Gold : Drawn.Muted;
+
+    // ---- Run 461: leaving a league out. Only a league abroad that sends no club to a cup (GameWorld.CanLeaveOut), and never the picked team's.
+    /// <summary>Whether this nation can be left out of the world (or put back).</summary>
+    public bool Removable { get; init; }
+    public bool IsOut => _owner.IsLeftOut(Id);
+    public double RowOpacity => IsOut ? 0.5 : 1;
+    public string RemoveGlyph => IsOut ? "+" : "−";
+    public string RemoveName => IsOut ? "Put this nation back" : "Leave this nation out";
+    public string RemoveTip => !Removable ? "" : IsOut ? $"Put {Name} back: its clubs and players are built with the world"
+        : $"Leave {Name} out: its clubs and players aren't built, and its national team picks only from players who play elsewhere. The game's days get a little quicker";
+    public string RemoveWhy => Removable ? "" : _owner.AnchorIn(_keys) ? (_owner.OutOfWork ? "Greyed out: the team you picked plays here, and the world is built around it" : IsCup ? "Greyed out: your team plays in it" : "Greyed out: your team plays here")
+        : IsUsa ? "Greyed out: the NBA and the leagues below it are always loaded: clubs go up and down between them"
+        : IsCollege ? "Greyed out: college is always loaded: it is where the pros come from"
+        : IsCup ? "Greyed out: a cup stays while the leagues that send clubs to it are loaded"
+        : Feeds.Length > 0 ? $"Greyed out: its clubs play in the {Feeds[10..]}, so it stays" : "Greyed out: this league stays";
+    [RelayCommand(CanExecute = nameof(Removable))]
+    private void ToggleOut()
+    {
+        _owner.SetLeftOut(Id, !IsOut);
+        OnPropertyChanged(string.Empty);
+        FullCommand.NotifyCanExecuteChanged(); QuickCommand.NotifyCanExecuteChanged();
+    }
 
     // Full detail or quick results. The USA's switch is for the leagues below the NBA: the NBA always plays in full.
-    public bool IsFull => !IsCollege && _keys.All(_owner.InFull);
+    public bool IsFull => !IsCollege && !IsOut && _keys.All(_owner.InFull);
     private bool Locked => _keys.All(_owner.PlaysIn);
     public string FullLabel => IsUsa ? "All in full" : "Full detail";
     public string QuickLabel => !IsUsa ? "Quick results" : _keys.Any(_owner.PlaysIn) ? "NBA + yours" : "NBA in full";
@@ -67,8 +87,8 @@ public sealed partial class WorldRow : ObservableObject
     public IBrush QuickBg => IsFull ? Drawn.Row : Drawn.GoldBg;
     public IBrush QuickFg => IsFull ? Drawn.Grey : Drawn.Gold;
     public IBrush QuickEdge => IsFull ? Drawn.PillLine : Drawn.Gold;
-    private bool CanFull => !IsCollege;
-    private bool CanQuick => IsCollege || !Locked;
+    private bool CanFull => !IsCollege && !IsOut;
+    private bool CanQuick => (IsCollege || !Locked) && !IsOut;
     [RelayCommand(CanExecute = nameof(CanFull))] private void Full() => Set(true);
     [RelayCommand(CanExecute = nameof(CanQuick))] private void Quick() => Set(false);
     private void Set(bool full)
@@ -92,7 +112,7 @@ public sealed record PickCard(TeamChoice Choice, string Line, bool On, IRelayCom
 /// Run 370 (queue item 17, part 2, `danny-world-setup-fm-dec5`): the new career's last step, set out like Football Manager's: your
 /// team, the active nations and leagues with their detail, the advanced options, the game's size and speed. What a world can't do yet
 /// (leaving leagues out, league depth, a summer start) is drawn greyed, with the reason. Run 460: starting out of work and a saved
-/// setup work.
+/// setup work. Run 461: a league abroad that sends no club to a cup can be left out (<see cref="GameWorld.CanLeaveOut"/>).
 /// </summary>
 public sealed partial class StartViewModel
 {
@@ -102,7 +122,17 @@ public sealed partial class StartViewModel
     /// <summary>The competitions the picked team starts in play in full. The detail is set when the world is built: a later club's league keeps what was chosen here.</summary>
     private HashSet<string> _mine = new();
     public bool PlaysIn(string key) => _mine.Contains(key);
-    public bool InFull(string key) => PlaysIn(key) || Leagues.Any(l => l.Key == key && l.FullSim);
+
+    /// <summary>Run 461: the leagues abroad left out of the new world (<see cref="GameWorld.LeaveOut"/>).</summary>
+    private readonly HashSet<string> _leftOut = new();
+    public bool IsLeftOut(string key) => _leftOut.Contains(key);
+    public void SetLeftOut(string key, bool on) { if (on) _leftOut.Add(key); else _leftOut.Remove(key); SizeDrawn(); }
+    /// <summary>The competitions of the team picked, even for an out-of-work start (its league is where the world is built from).</summary>
+    private HashSet<string> _anchor = new();
+    public bool AnchorIn(string[] keys) => keys.Length > 0 && keys.Any(_anchor.Contains);
+    /// <summary>The leagues a new career leaves out: never one the team picked plays in.</summary>
+    public List<string> LeftOutKeys() => _leftOut.Except(CompetitionsOf(SelectedTeam?.Team)).ToList();
+    public bool InFull(string key) => !IsLeftOut(key) && (PlaysIn(key) || Leagues.Any(l => l.Key == key && l.FullSim));
     public void SetDetail(string[] keys, bool full) { foreach (var l in Leagues.Where(l => keys.Contains(l.Key))) l.FullSim = full; SizeDrawn(); }
 
     /// <summary>The competitions a new career plays on the match engine.</summary>
@@ -126,6 +156,8 @@ public sealed partial class StartViewModel
     {
         if (!Step4 || Screen != NewScreen || _preview == null || _previewWorld == null || SelectedTeam is not { } mine) return;
         _mine = OutOfWork ? new() : CompetitionsOf(mine.Team);
+        _anchor = CompetitionsOf(mine.Team);
+        _leftOut.ExceptWith(_anchor); // run 461: a team picked in a league left out brings it back
         WorldTeamTitle = OutOfWork ? "No team: you start out of work" : $"{mine.Name} · {PlayLeague}";
         WorldTeamSub = OutOfWork ? $"A few {(InCollege ? "programs" : "clubs")} have a job open on day one, the most from {(InCollege ? "college" : PlayLeague)}. Apply on the Board page."
             : string.Join(" · ", new[] { mine.Group, mine.Strength, $"{Boss(InCollege)} asks: {Lower(TeamGoal)}" }.Where(x => x.Length > 0));
@@ -184,6 +216,7 @@ public sealed partial class StartViewModel
                 Name = nation ? p.Country : p.Name, Kicker = nation ? "NATION" : "REGION", Nation = nation ? p.Country : null, Depth = nation ? $"{p.Country} · {p.Name}" : p.Name,
                 Brand = CompetitionBrand.League(p.Name, p.Short), Depths = deeper, Leagues = new[] { new WorldLeague(p.Name, N(Count(c.Clubs))) }, PlayerCount = Count(c.Clubs),
                 Mine = PlaysIn(c.Key), Feeds = feeds != null ? $"Feeds the {CupName(feeds)}" : "",
+                Removable = GameWorld.CanLeaveOut(p) && !_anchor.Contains(c.Key),
             });
         }
         foreach (var c in cups)
@@ -215,19 +248,20 @@ public sealed partial class StartViewModel
     {
         if (_previewWorld is not { } w || Nations.Count == 0) return;
         var full = w.Competitions.Where(c => InFull(c.Key)).ToList();
-        var plays = w.Competitions.Where(c => c.Profile.Kind != CompetitionKind.GuestPool).ToList();
+        var plays = w.Competitions.Where(c => c.Profile.Kind != CompetitionKind.GuestPool && !IsLeftOut(c.Key)).ToList();
+        var gone = Nations.Where(n => n.IsOut).Select(n => n.Name).ToList();
         double slower = 1 + full.Sum(c => c.Season.Fixtures.Count) * GameMs / SeasonDays / QuickDayMs;
-        PlayerTotal = Nations.Sum(n => n.PlayerCount).ToString("N0");
-        PlayerNote = "Every league in the game is loaded.";
+        PlayerTotal = Nations.Where(n => !n.IsOut).Sum(n => n.PlayerCount).ToString("N0");
+        PlayerNote = gone.Count == 0 ? "Every league in the game is loaded." : $"Left out: {string.Join(", ", gone)}.";
         Speed = Math.Clamp(5.6 - slower * 0.75, 0.5, 5);
         SpeedText = slower < 1.15 ? "Quick days: about as fast as the game gets."
             : $"{(Speed >= 4 ? "Quick" : Speed >= 3 ? "Average" : "Slower")} days: about {slower:0.0}× as long as with quick results everywhere.";
-        int domestic = Nations.Count(n => !n.IsCup && !n.IsCollege);
+        int domestic = Nations.Count(n => !n.IsCup && !n.IsCollege && !n.IsOut);
         Sees = new DrawnFact[]
         {
             new("Nations and regions", domestic.ToString(), Drawn.Ink, "A region is a league shared by several countries, such as the ABA League"),
             new("Leagues and cups in full", $"{full.Count + 1} of {plays.Count + 1}", Drawn.Ink, "The NBA always plays in full. College isn't counted: your own games and March Madness play in full"),
-            new("Clubs and programs", (_preview!.Teams.Count + w.Competitions.Sum(c => c.Clubs.Count) + (w.College?.Programs.Count ?? 0)).ToString("N0"), Drawn.Ink),
+            new("Clubs and programs", (_preview!.Teams.Count + w.Competitions.Where(c => !IsLeftOut(c.Key)).Sum(c => c.Clubs.Count) + (w.College?.Programs.Count ?? 0)).ToString("N0"), Drawn.Ink),
             new("Lower USA tiers", $"All {UsaPyramid.LowerTiers.Length}", Drawn.Ink),
         };
     }
@@ -235,7 +269,7 @@ public sealed partial class StartViewModel
     // ---- Drawn, and not in the game yet ---------------------------------------------------------------
     // ---- Run 460: a saved setup (one, kept beside the careers): which leagues play in full, and whether you start out of work ----
     /// <summary>What a saved setup keeps. The leagues your team plays in always play in full, whatever it says.</summary>
-    public sealed record WorldSetupFile(List<string> Full, bool OutOfWork, DateTime Saved);
+    public sealed record WorldSetupFile(List<string> Full, bool OutOfWork, DateTime Saved, List<string>? LeftOut = null);
     public static string SetupPath => Path.Combine(CareersFolder, "world-setup.json");
     [ObservableProperty] private string _setupNote = "";
     private WorldSetupFile? ReadSetup()
@@ -245,19 +279,21 @@ public sealed partial class StartViewModel
     }
     public bool HasSetup => ReadSetup() != null;
     public string LoadSetupWhy => HasSetup ? "" : File.Exists(SetupPath) ? "Greyed out: the saved setup can't be read. Save setup writes a new one" : "Greyed out: no setup saved yet. Save setup keeps these choices for your next career";
-    public string LoadSetupTip => ReadSetup() is { } f ? $"Your setup of {f.Saved:MMM d, yyyy}: {SetupWords(f.Full.Count, f.OutOfWork)}" : "";
-    public string SaveSetupTip => "Keep which leagues play in full, and whether you start out of work, for your next career";
-    private static string SetupWords(int full, bool outOfWork) => $"{(full == 0 ? "no league" : Drawn.Plural(full, "league"))} abroad and below the NBA in full{(outOfWork ? ", starting out of work" : "")}";
+    public string LoadSetupTip => ReadSetup() is { } f ? $"Your setup of {f.Saved:MMM d, yyyy}: {SetupWords(f.Full.Count, f.OutOfWork, f.LeftOut?.Count ?? 0)}" : "";
+    public string SaveSetupTip => "Keep which leagues play in full, which are left out, and whether you start out of work, for your next career";
+    private static string SetupWords(int full, bool outOfWork, int leftOut) => $"{(full == 0 ? "no league" : Drawn.Plural(full, "league"))} abroad and below the NBA in full"
+        + (leftOut > 0 ? $", {Drawn.Plural(leftOut, "league")} left out" : "") + (outOfWork ? ", starting out of work" : "");
 
     [RelayCommand]
     private void SaveSetup()
     {
-        var full = Leagues.Where(l => l.FullSim).Select(l => l.Key).ToList();
+        var full = Leagues.Where(l => l.FullSim && !IsLeftOut(l.Key)).Select(l => l.Key).ToList();
+        var leftOut = _leftOut.ToList();
         try
         {
             Directory.CreateDirectory(CareersFolder);
-            File.WriteAllText(SetupPath, System.Text.Json.JsonSerializer.Serialize(new WorldSetupFile(full, OutOfWork, DateTime.Now)));
-            SetupNote = $"Setup saved: {SetupWords(full.Count, OutOfWork)}.";
+            File.WriteAllText(SetupPath, System.Text.Json.JsonSerializer.Serialize(new WorldSetupFile(full, OutOfWork, DateTime.Now, leftOut.Count > 0 ? leftOut : null)));
+            SetupNote = $"Setup saved: {SetupWords(full.Count, OutOfWork, leftOut.Count)}.";
         }
         catch (Exception ex) { SetupNote = $"The setup couldn't be saved: {ex.Message}"; }
         SetupChanged();
@@ -268,9 +304,12 @@ public sealed partial class StartViewModel
     {
         if (ReadSetup() is not { } f) { SetupChanged(); return; }
         foreach (var l in Leagues) l.FullSim = f.Full.Contains(l.Key);
+        _leftOut.Clear();
+        foreach (var k in f.LeftOut ?? new()) if (Hardwood.Core.World.Competitions.All.FirstOrDefault(p => p.Key == k) is { } p && GameWorld.CanLeaveOut(p)) _leftOut.Add(k);
         OutOfWork = f.OutOfWork;
         WorldDrawn();
-        SetupNote = $"Setup of {f.Saved:MMM d, yyyy} loaded: {SetupWords(f.Full.Count, f.OutOfWork)}" + (!f.OutOfWork && _mine.Count > 0 ? ". Your team's leagues play in full as always." : ".");
+        int kept = _leftOut.Count;
+        SetupNote = $"Setup of {f.Saved:MMM d, yyyy} loaded: {SetupWords(f.Full.Count, f.OutOfWork, kept)}" + (!f.OutOfWork && _mine.Count > 0 ? ". Your team's leagues play in full and stay in as always." : ".");
     }
 
     private void SetupChanged()
