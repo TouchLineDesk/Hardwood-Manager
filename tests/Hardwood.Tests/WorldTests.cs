@@ -140,7 +140,10 @@ public class WorldTests
         world.Rollover(2027, new GameSimulator());
         Assert.All(world.Playing, c => Assert.Equal(2027, c.Season.Year));
         Assert.All(world.Playing, c => Assert.False(c.Season.IsComplete));
-        Assert.All(world.Clubs, t => Assert.Equal(GameWorld.RosterSize, t.Roster.Count));
+        // #1902 (run 466): a club may also take one stranded top-league-level free agent past the usual size. Rollover has no
+        // top-league market in between, so the summer's departures who'd go there are left for this step (21 here).
+        Assert.All(world.Clubs, t => Assert.Equal(GameWorld.RosterSize + world.StrandedSigned.Count(x => x.to == t), t.Roster.Count));
+        Assert.All(world.Clubs, t => Assert.InRange(world.StrandedSigned.Count(x => x.to == t), 0, GameWorld.StrandedPerClub));
         Assert.Contains(world.Players, p => before.TryGetValue(p.Id, out var ca) && ca != p.CurrentAbility); // development happened
         Assert.Contains(world.Players, p => !before.ContainsKey(p.Id));                                         // new young players
         var ids = nabl.AllActivePlayers.Concat(world.Players).Concat(nabl.Retired).Select(p => p.Id).ToList();
