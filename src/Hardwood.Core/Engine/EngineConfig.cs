@@ -174,9 +174,10 @@ public sealed class EngineConfig
     public double StarAbilityFloor { get; set; } = 155;
     public double StarAbilityScale { get; set; } = 20;
     /// <summary>The most the star term adds (×1.7 at CA 169+ with the neutral Star usage; the slider scales it): uncapped, ten seasons of development took leaders to 40+ ppg.</summary>
-    /// H615 (run 464): 1.0 → 0.7. Bigs who grew to CA 180+ took 23–25 shots and scored 34–38 a game from season two (the
-    /// audit's new rows, 4 seasons, seeds 31/77/2026: 33+ scorers 1.25/1.75/1.50 a season, best big 34.3/36.0/35.1). At 0.7
-    /// with the coasting rule: 0.25/1.00/0.00 and 31.6/34.4/32.0; the scoring leader 32.2/33.7/31.3; 0.5 left leaders at 30.6–32.
+    /// H615 (run 464): 1.0 → 0.7. Bigs who grew to CA 180+ took 23–25 shots and scored 34–38 a game from season two. The
+    /// audit's new rows (`audit --seasons 8`, seeds 31/77/2026, main → this with <see cref="RimSkillAboveKnee"/> and the
+    /// coasting rule): 33+ scorers a season 1.38/1.25/1.00 → 0.25/0.50/0.25, best big 34.4/34.7/34.2 → 32.1/32.7/31.5,
+    /// scoring leader 33.6/34.3/33.4 → 31.8/32.4/31.8. 0.5 left the leaders at 30.6–32.0.
     public double StarAbilityCap { get; set; } = 0.7;
     /// <summary>H105: the soft cap on one player's share of the five's shots (see GameSimulator.SoftCapShare) and the part
     /// of the share above it that he keeps.</summary>
@@ -336,10 +337,12 @@ public sealed class EngineConfig
     /// <summary>H616 (run 464): computer clubs won 70+ in 5 of 12 real-world seasons (real: once in ten). A club on a pace of
     /// this win share or better after <see cref="CoastFromGames"/> games has the top seed all but won, and its coach rests his
     /// three best <see cref="CoastRestChance"/> of nights to the end of the regular season (April included), as real top
-    /// seeds do. Only the 48-minute pro game's computer clubs; your club never.</summary>
-    public double CoastPace { get; set; } = 0.78;
-    public int CoastFromGames { get; set; } = 55;
-    public double CoastRestChance { get; set; } = 0.30;
+    /// seeds do. Only the 48-minute pro game's computer clubs; your club never. Measured (`audit --seasons 8`, seeds
+    /// 31/77/2026, with the star ceiling): .780/55/0.30 left 70+ seasons at 3 of 24 (main 3 of 24); .760/50/0.50 gives 1 of
+    /// 24 and the best record 63/62/64 (main 66/67/65).</summary>
+    public double CoastPace { get; set; } = 0.76;
+    public int CoastFromGames { get; set; } = 50;
+    public double CoastRestChance { get; set; } = 0.50;
 
     // --- Overtime
     public int OvertimeMinutes { get; set; } = 5;

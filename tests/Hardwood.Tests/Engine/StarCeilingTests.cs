@@ -34,10 +34,10 @@ public sealed class StarCeilingTests
     public void A_club_coasts_only_late_and_far_ahead()
     {
         var cfg = EngineConfig.Default;
-        Assert.True(Lineups.Coasts(45, 10, cfg));    // 55 games, .818
-        Assert.True(Lineups.Coasts(50, 14, cfg));    // .781
-        Assert.False(Lineups.Coasts(49, 15, cfg));   // .766
-        Assert.False(Lineups.Coasts(44, 10, cfg));   // 54 games: too early
+        Assert.True(Lineups.Coasts(40, 10, cfg));    // 50 games, .800
+        Assert.True(Lineups.Coasts(38, 12, cfg));    // .760
+        Assert.False(Lineups.Coasts(37, 13, cfg));   // .740
+        Assert.False(Lineups.Coasts(45, 4, cfg));    // 49 games: too early
         Assert.False(Lineups.Coasts(30, 0, cfg));
     }
 
@@ -69,12 +69,12 @@ public sealed class StarCeilingTests
         }
         double share = rested / (3.0 * nights);
         _out.WriteLine($"{team.Abbreviation}: top three rested {rested} of {3 * nights} man-nights ({share:P0})");
-        Assert.InRange(share, 0.18, 0.42);
+        Assert.InRange(share, 0.35, 0.65);
 
         // A record off the pace clears the night; your club never coasts.
         var april = new DateOnly(2027, 4, 2);
         Lineups.MarkCoasting(team, 52, 12, april, cfg);
-        Lineups.MarkCoasting(team, 45, 19, april, cfg);
+        Lineups.MarkCoasting(team, 45, 19, april, cfg);   // .703
         Assert.Null(team.CoastOn);
         Lineups.MarkCoasting(team, 52, 12, april, cfg);
         team.Coach = new Coach();
