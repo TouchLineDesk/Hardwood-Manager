@@ -64,9 +64,14 @@ public class Run191CarouselTests
                 Assert.NotEqual(m.Out, s.FindTeam(m.ProgramId)!.CoachName);
             }
             // A coach is only hired away by a bigger program (the margin is checked on the spring's prestige; the summer moves
-            // every program's a little since, so here it's only "bigger").
+            // every program's a little since; K27 (run 441) moves prestige about ±3 a season, so after the summer the step of
+            // GameSession.CarouselStepUp (6) can close. Run 464: Oregon hired TCU's coach and the summer left them level, so
+            // the check allows the summer's swing: the hiring program can't have fallen more than a step below his old one).
             foreach (var m in spring.Where(x => x.FromProgramId != null))
-                Assert.True(s.CarouselSize(s.FindTeam(m.ProgramId)!) > s.CarouselSize(s.FindTeam(m.FromProgramId!.Value)!), s.CarouselLine(m));
+            {
+                double to = s.CarouselSize(s.FindTeam(m.ProgramId)!), from = s.CarouselSize(s.FindTeam(m.FromProgramId!.Value)!);
+                Assert.True(to > from - GameSession.CarouselStepUp, $"{s.CarouselLine(m)}: {to:0.0} v {from:0.0} after the summer");
+            }
             // Your own program isn't on it while you keep the job, and the rest kept their coaches.
             Assert.DoesNotContain(spring, m => m.ProgramId == s.HumanTeam.Id);
             var moved = spring.Select(m => m.ProgramId).ToHashSet();

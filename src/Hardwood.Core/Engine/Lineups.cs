@@ -32,7 +32,8 @@ public static class Lineups
     /// H357 (run 391): the nights a computer coach sits a fit man, as NBA coaches do: the end of the rotation (the ninth and
     /// tenth best) on a coach's decision, and his veterans (32+) and his two best on a rest night. Only a computer-run pro club (never
     /// yours, even when your assistant decides; not a national side)
-    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs), and never below
+    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs; H616, run 464: a club
+    /// coasting to the top seed also rests its three best on its marked April nights), and never below
     /// nine dressed. Each night is a hash of the man and the date, not a draw, so no other result's dice move and the same
     /// night always gives the same answer. A coach's own rotation (a depth chart with minutes) is never touched.
     /// </summary>
@@ -41,21 +42,38 @@ public static class Lineups
         var sits = new HashSet<Player>();
         if (team.Coach != null || !team.Tactic.Auto || team.DepthChart is { MinutesTargets.Count: > 0 }) return sits;   // your club: never
         if (team.Division == "FIBA") return sits;   // a national side (NationalTeams' division): a window has no nights to spare
-        if (on.Month is >= 4 and <= 9 || healthy.Count <= 9) return sits;
+        // H616 (run 464): a club coasting to the top seed rests its best men, April's last regular-season nights included.
+        bool coast = team.CoastOn == on && cfg.CoastRestChance > 0;
+        bool spring = on.Month is >= 4 and <= 9;
+        if ((spring && !coast) || healthy.Count <= 9) return sits;
         for (int i = 0; i < healthy.Count && healthy.Count - sits.Count > 9; i++)
         {
             var p = healthy[i];
             double chance = 0;
-            if (i is 8 or 9) chance = cfg.CoachDecisionChance;
-            else if (i < 8)
+            if (i is 8 or 9) chance = spring ? 0 : cfg.CoachDecisionChance;
+            else if (i < 8 && !spring)
             {
                 int age = p.Age(on);
                 if (age >= 32) chance = Math.Min(cfg.VeteranRestMax, cfg.VeteranRestBase + (age - 32) * cfg.VeteranRestPerYear);
                 if (i < 2) chance = Math.Max(chance, cfg.StarRestChance);
             }
+            if (coast && i < 3) chance = Math.Max(chance, cfg.CoastRestChance);
             if (chance > 0 && Night(p.Id, on) < chance) sits.Add(p);
         }
         return sits;
+    }
+
+    /// <summary>H616 (run 464): whether a club with this record coasts tonight: <see cref="EngineConfig.CoastFromGames"/>+ games
+    /// played at a <see cref="EngineConfig.CoastPace"/>+ win share.</summary>
+    public static bool Coasts(int wins, int losses, EngineConfig cfg) =>
+        wins + losses >= cfg.CoastFromGames && wins >= cfg.CoastPace * (wins + losses);
+
+    /// <summary>H616 (run 464): marks the clubs that coast on <paramref name="on"/>'s regular-season night (read by
+    /// <see cref="Sits"/>). Call it with the standings before the night's games.</summary>
+    public static void MarkCoasting(Team team, int wins, int losses, DateOnly on, EngineConfig cfg)
+    {
+        if (cfg.CoastRestChance > 0 && Coasts(wins, losses, cfg)) team.CoastOn = on;   // review: a config with no coasting marks nothing
+        else if (team.CoastOn == on) team.CoastOn = null;
     }
 
     /// <summary>A uniform number in [0, 1) from the man and the night (FNV-1a), the same every time it's asked.</summary>

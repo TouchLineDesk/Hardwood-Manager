@@ -71,6 +71,7 @@ public sealed partial class GameSession
 
         if (Phase == SessionPhase.RegularSeason)
         {
+            MarkCoasting(Today);   // H616 (run 464)
             foreach (var g in GamesOn(Today))
             {
                 bool human = g.Home == HumanTeam || g.Away == HumanTeam;
@@ -360,8 +361,18 @@ public sealed partial class GameSession
         }
 
         Today = Today.AddDays(1);
+        if (Phase == SessionPhase.RegularSeason) MarkCoasting(Today);   // H616 (run 464): the pages read tomorrow's rest nights
         SaveIfDue();
         return played;
+    }
+
+    /// <summary>H616 (run 464): marks the top league's clubs that coast on <paramref name="day"/>'s regular-season games, from
+    /// the standings (<see cref="Lineups.MarkCoasting"/>), so the engine and every page that draws a five read the same nights.</summary>
+    internal void MarkCoasting(DateOnly day)
+    {
+        foreach (var g in GamesOn(day))
+        foreach (var t in new[] { g.Home, g.Away })
+            if (Standings.Has(t)) Lineups.MarkCoasting(t, Standings[t].Wins, Standings[t].Losses, day, _sim.Config);
     }
 
     /// <summary>Advance until the human team's next game has been played, or the phase changes.</summary>
