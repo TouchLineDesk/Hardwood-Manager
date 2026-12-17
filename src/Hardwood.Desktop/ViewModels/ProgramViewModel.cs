@@ -104,7 +104,7 @@ public sealed partial class ProgramViewModel : PageViewModel
         var books = s.MyProgramBooks;
 
         // The AD's mood, in the game's own words.
-        var (label, colour) = Board.Mood(job.Confidence, BoardViewModel.WinningForMood(s));
+        var (label, colour) = BoardViewModel.MoodNow(s);
         string pace = e == null ? "" : BoardViewModel.PaceLine(rec.Wins, rec.Losses, ctx.SeasonGames, e.TargetWins, BoardViewModel.RegularSeasonOver(s), done: "Regular season").TrimEnd('.');   // H544 (run 400): no ".."
         Headline = $"Your AD: {label.ToLowerInvariant()}" + (pace.Length > 0 ? $" · {pace}." : ".");
         HeadlineBrush = B(colour);

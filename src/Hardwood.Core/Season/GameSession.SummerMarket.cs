@@ -121,7 +121,7 @@ public sealed partial class GameSession
                 var p = d.Player;
                 int rank = board.IndexOf(p) + 1;
                 return $"Pick {d.Pick}: {p.Name} ({p.PrimaryPosition}, age {p.Age(Offseason.Date)}, CA {p.CurrentAbility}, potential {p.PotentialAbility}"
-                    + (SchoolOfGraduate(p) is { } sch ? $", from {sch}" : "") + $"). Our board had him {DraftNight.OrdinalOf(Math.Max(1, rank))}: the studio's {DraftNight.GradeLine(Math.Max(1, rank), d.Pick)}."
+                    + (SchoolOfGraduate(p) is { } sch ? $", from {sch}" : "") + $"). Our board had him {DraftNight.OrdinalOf(Math.Max(1, rank))}: the studio's {DraftNight.GradeLine(Math.Max(1, rank), d.Pick, DraftNight.PassedOver(board, Offseason.Report.Draft, d))}."
                     + $"\nHis deal: ${p.Contract!.Salary / 1e6:F2}M a year for {p.Contract.Years} years (your option on the last).";
             }
             var top = ours.OrderBy(d => d.Pick).First();
@@ -131,7 +131,7 @@ public sealed partial class GameSession
             Post(ours.Count == 1 ? $"Draft night: {top.Player.Name} is yours at No. {top.Pick}" : $"Draft night: your {ours.Count} picks",
                 string.Join("\n\n", ours.OrderBy(d => d.Pick).Select(Line)) + welcome
                 + "\n\nThe night's broadcast is on the Offseason page (Draft night)."
-                + (League.Finance.OpenMarket ? "\n\nA pick is compulsory, so the owner has added each rookie's wage to your wage budget." : ""), "Draft");
+                + (League.Finance.OpenMarket ? (ours.Count == 1 ? "\n\nA pick is compulsory, so the owner has added the rookie's wage to your wage budget." : "\n\nA pick is compulsory, so the owner has added each rookie's wage to your wage budget.") : ""), "Draft");
         }
     }
 

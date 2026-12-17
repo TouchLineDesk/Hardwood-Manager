@@ -277,6 +277,11 @@ public sealed partial class BoardViewModel : PageViewModel
 
     public static (string label, string colour) Mood(double c) => Board.Mood(c, false);
 
+    /// <summary>H631 (run 462): the one mood word every page shows: "New" until the board has five games of yours to judge,
+    /// then <see cref="Board.Mood"/>.</summary>
+    public static (string Label, string Colour) MoodNow(Hardwood.Core.Season.GameSession s) =>
+        s.NotYetJudged ? ("New", "#8B96A5") : Board.Mood(s.Job.Confidence, WinningForMood(s));
+
     /// <summary>H70 (run 123): "Critical" needs a losing record; before a ball is bounced, last season's record counts.</summary>
     public static bool WinningForMood(Hardwood.Core.Season.GameSession s) =>
         s.MyRecord is { Games: > 0 } r ? r.Wins >= r.Losses : s.Job.LastSeasonWinning ?? false;
@@ -318,7 +323,7 @@ public sealed partial class BoardViewModel : PageViewModel
             // H169 (run 172): the bars say what they're out of, and each has the word its style uses.
             PatienceText = $"{o.Patience} of 20 · {o.PatienceWord}"; AmbitionText = $"{o.Ambition} of 20 · {o.AmbitionWord}";
             var e = job.Current;
-            Goal = e == null ? "" : $"{Board.Upper(Board.GoalText(e, ctx))} · about {e.TargetWins} wins needed";
+            Goal = e == null ? "" : $"{Board.Upper(Board.GoalText(e, ctx))} · " + (e.Survive ? $"the owner hopes for about {e.TargetWins} wins; the table decides" : $"about {e.TargetWins} wins needed");
             bool over = s.Phase is Hardwood.Core.Season.SessionPhase.Postseason or Hardwood.Core.Season.SessionPhase.Offseason;
             if (s.MyLeagueGamesLeft) over = false;   // H318 (run 324): abroad, the NBA's calendar isn't your league's
             bool hiredAfter = HiredAfterSeason(s) && (over || rec.Games >= ctx.SeasonGames);
@@ -343,7 +348,7 @@ public sealed partial class BoardViewModel : PageViewModel
                 }
             }
             Confidence = job.Confidence;
-            var (label, colour) = Board.Mood(job.Confidence, WinningForMood(s));
+            var (label, colour) = MoodNow(s);
             ConfidenceText = $"{label} ({job.Confidence:0}/100)";
             ConfidenceBrush = new SolidColorBrush(Color.Parse(colour));
             var m = t.Money;
@@ -382,7 +387,7 @@ public sealed partial class BoardViewModel : PageViewModel
             if (s.InCollege) FinanceChips = ProgramChips(s);
             // H180 (run 172): the record of a season you were hired after isn't yours, so nothing is judged on it.
             // K70 (run 336): the weekly drift runs in the regular season only, so after the review there's no pace to show.
-            var outlook = HiredAfterSeason(s) || reviewed ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today);
+            var outlook = HiredAfterSeason(s) || reviewed ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today, s.MyLastInDivision);
             ConfidenceDrivers = outlook == null ? new() : DriverChips(outlook);
             ConfidenceHeading = reviewed
                 ? "Season reviewed · weekly judging resumes with next season's games."

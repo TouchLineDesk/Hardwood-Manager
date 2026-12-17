@@ -49,6 +49,7 @@ public class TopBarPressureTests
             {
                 s.AdvanceDay();
                 s.Job.Confidence = 40;
+                s.Job.HiredSeason = s.Job.Current!.Season - 1;   // H631 (run 462): a coach with a season here (a new hire reads "New")
                 vm.AfterTick();
                 if (!vm.ContinueShort.StartsWith("Answer") && day % 10 != 0) continue;
                 if (vm.ContinueShort.StartsWith("Answer")) pressured++;

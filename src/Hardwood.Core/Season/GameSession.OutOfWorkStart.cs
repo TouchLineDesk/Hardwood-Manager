@@ -27,7 +27,7 @@ public sealed partial class GameSession
     {
         bool college = IsCollegeProgram(anchor);
         var pool = (college ? World.College!.Programs.AsEnumerable() : League.Teams.Concat(World.Clubs).Where(t => !IsCollegeProgram(t)))
-            .Where(t => t != anchor).Distinct()
+            .Where(t => t != anchor && !RealBench(t)).Distinct()
             .Select(t => (Team: t, Chance: HireChanceFor(t), Prestige: Board.Prestige(ContextOf(t), t))).ToList();
         var own = college ? pool.Where(x => World.College!.ConferenceOf.GetValueOrDefault(x.Team.Id) == World.College.ConferenceOf.GetValueOrDefault(anchor.Id))
             : pool.Where(x => SameLeague(x.Team, anchor));
@@ -37,6 +37,12 @@ public sealed partial class GameSession
             picked.AddRange(pool.Where(x => !picked.Contains(x)).OrderByDescending(x => x.Chance).ThenBy(x => x.Team.Id).Take(FirstOpeningsMin - picked.Count));
         return picked.Select(x => x.Team).ToList();
     }
+
+    /// <summary>H640 (run 462): a top-league club still led by its real head coach (the data's). Its job never opens on day
+    /// one: Indiana and New Orleans lost Rick Carlisle and Jamahl Mosley before opening night on an out-of-work start, with
+    /// no story of why. The expansion clubs and every made-up bench can open.</summary>
+    private bool RealBench(Team t) =>
+        League.Teams.Contains(t) && Hardwood.Core.RealWorld.RealPlayers.CoachesByTeam.TryGetValue(t.Abbreviation, out var real) && real == t.CoachName;
 
     private bool SameLeague(Team a, Team b) =>
         League.Teams.Contains(a) ? League.Teams.Contains(b) : World.Competitions.Any(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && c.Clubs.Contains(a) && c.Clubs.Contains(b));

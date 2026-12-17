@@ -23,13 +23,17 @@ public class SummerDatesTests
             Assert.InRange(d, new DateOnly(y, 6, 21), new DateOnly(y, 6, 27));
             Assert.True(d < SummerCalendar.FreeAgencyOpens(y) && SummerCalendar.FreeAgencyOpens(y) < SummerCalendar.SummerCloses(y));
         }
-        Assert.Equal("A", DraftNight.Grade(1, 7));
-        Assert.Equal("A-", DraftNight.Grade(4, 5));
-        Assert.Equal("B+", DraftNight.Grade(3, 3));
-        Assert.Equal("B", DraftNight.Grade(6, 3));
-        Assert.Equal("C", DraftNight.Grade(12, 3));
-        Assert.Contains("a steal", DraftNight.GradeLine(1, 7));
-        Assert.Contains("a reach", DraftNight.GradeLine(12, 3));
+        // H641 (run 462): the grade reads who was still there, not only the board's order.
+        Assert.Equal("A", DraftNight.Grade(1, 7, 0));
+        Assert.Equal("A-", DraftNight.Grade(5, 9, 0));
+        Assert.Equal("B+", DraftNight.Grade(3, 3, 0));
+        Assert.Equal("B+", DraftNight.Grade(16, 25, 0));   // OKC's 25th, the board's 16th: the best man left, not a steal
+        Assert.Equal("B", DraftNight.Grade(6, 3, 1));
+        Assert.Equal("B-", DraftNight.Grade(6, 3, 3));
+        Assert.Equal("C", DraftNight.Grade(12, 3, 9));
+        Assert.Contains("a steal", DraftNight.GradeLine(1, 7, 0));
+        Assert.Contains("the best man left", DraftNight.GradeLine(16, 25, 0));
+        Assert.Contains("a reach", DraftNight.GradeLine(12, 3, 9));
         // The veterans' bids: a stable draw, a fee within 80-110% of value, and a framing by the record.
         Assert.Equal(VeteranBids.Unit(31, 2026, 7, 1), VeteranBids.Unit(31, 2026, 7, 1));
         Assert.NotEqual(VeteranBids.Unit(31, 2026, 7, 1), VeteranBids.Unit(31, 2026, 7, 2));

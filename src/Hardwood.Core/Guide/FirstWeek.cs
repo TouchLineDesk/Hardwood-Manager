@@ -42,8 +42,12 @@ public static class FirstWeek
         return marks;
     }
 
-    /// <summary>Games you've coached in this job so far.</summary>
-    public static int GamesCoached(GameSession s) => s.MyGames().Count(g => g.Played && g.Date > s.Job.HiredOn);
+    /// <summary>Games you've coached in this job so far, for the strip's rule only (never shown). H644 (run 462): the games are
+    /// this season's, so a coach starting his second season at the club read 0 and got the first week back (Dąbrowa, Sep 23
+    /// 2027): a job begun before this season counts as past its first week (<see cref="GamesShown"/>).</summary>
+    public static int GamesCoached(GameSession s) =>
+        s.Job.Current is { } e && s.Job.HiredSeason != 0 && s.Job.HiredSeason < e.Season ? GamesShown
+        : s.MyGames().Count(g => g.Played && g.Date > s.Job.HiredOn);
 
     /// <summary>Whether Home shows the strip: you coach a club, the job is young, something is left and you haven't hidden it.</summary>
     public static bool Shows(GameSession s, GuideProgress progress)

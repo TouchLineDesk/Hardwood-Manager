@@ -694,7 +694,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // Bug hunt H15 (run 71): out of work, the top bar shows no club, record or next game.
         HeaderTeam = s.Employed ? s.HumanTeam : null;
         TeamText = s.Employed ? s.HumanTeam.FullName : $"{s.Coach.Name} · out of work";
-        var (jobLabel, jobColour) = s.Employed ? Hardwood.Core.Jobs.Board.Mood(s.Job.Confidence, BoardViewModel.WinningForMood(s)) : ("Looking for work", "#8B96A5");
+        var (jobLabel, jobColour) = s.Employed ? BoardViewModel.MoodNow(s) : ("Looking for work", "#8B96A5");
         JobText = s.Employed ? $"{(s.InCollege ? "AD" : "Board")}: {jobLabel}" : jobLabel;
         // H396 (run 404): at big text "Under pressure" with "Answer 1 first" pushed the bar's right half to 584 of 957 (Wake
         // Forest at 1280/130%) and dropped the date and buttons to a second row: the short form is one word; the tooltip keeps it whole.

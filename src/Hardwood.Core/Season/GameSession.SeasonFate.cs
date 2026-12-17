@@ -17,7 +17,7 @@ public sealed partial class GameSession
         var e = Job.Current!;
         var o = HumanTeam.Owner;
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
-            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} (that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning)."   // H248 (run 385)
+            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} ({(e.Survive ? Jobs.Board.TargetClause(e, "the board") : $"that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning")})."   // H248 (run 385)
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
             + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
     }
@@ -36,7 +36,7 @@ public sealed partial class GameSession
     {
         if (!Employed) return;
         var rec = MyBoardRecord;
-        var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season);
+        var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision);
         if (title != null) Post(Boss(title), Boss(body!), "Board");
         if (sacked) Fire();
     }
@@ -46,6 +46,10 @@ public sealed partial class GameSession
     internal string? ContinentalTitleWon(int teamId) =>
         World.Competitions.FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental
             && c.Season.ChampionId == teamId && c.Season.Stage == Hardwood.Core.World.CompetitionSeason.Complete)?.Profile.Name;
+
+    /// <summary>H639 (run 462): the division your tier 2–4 club is last in today under a "stay up" goal, or null.</summary>
+    public string? MyLastInDivision =>
+        Employed && !InCollege && Job.Current?.Survive == true && HumanLeague is { } c ? UsaPyramid.LastInDivision(c, HumanTeam) : null;
 
     /// <summary>H385 (run 374): last in your NBA division, and the promotion playoff kept you up.</summary>
     internal bool SavedByPlayoff => InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.WinnerId == HumanTeam.Id;

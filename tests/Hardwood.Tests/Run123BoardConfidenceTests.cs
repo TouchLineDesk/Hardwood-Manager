@@ -179,6 +179,7 @@ public class Run123BoardMoodScreenTests
             var s = GameSession.NewGame(2026, team, null);
             s.Job.Confidence = 30;
             s.Job.LastSeasonWinning = true;
+            s.Job.HiredSeason = s.League.Season - 1;   // H631 (run 462): a coach with a season here; a new hire reads "New"
             var vm = new Hardwood.Desktop.ViewModels.MainViewModel();
             window = new Hardwood.Desktop.Views.MainWindow { DataContext = vm, Width = 1480, Height = 900 };
             window.Show();

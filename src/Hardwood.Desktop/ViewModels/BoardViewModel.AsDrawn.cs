@@ -83,7 +83,7 @@ public sealed partial class BoardViewModel
         var s = Session; var job = s.Job; var t = s.HumanTeam; var o = t.Owner; var m = t.Money; var e = job.Current; var ctx = s.ContextOf(t); var rec = s.MyBoardRecord;
         static string M(long v) => Budgets.Money(v);
         IBrush good = SquadHeaderModel.SoftGreen, warn = SquadHeaderModel.SoftAmber, bad = SquadHeaderModel.SoftRed, plain = SquadHeaderModel.Ink;
-        var (mood, _) = Board.Mood(job.Confidence, WinningForMood(s));
+        var (mood, _) = MoodNow(s);
         double sack = Board.SackLine(o);
         IBrush Tone(double c) => c >= 50 ? good : c >= 35 ? warn : bad;
         IBrush Edge(IBrush b) => b == good ? SquadHeaderModel.Green : b == warn ? SquadHeaderModel.Amber : b == bad ? SquadHeaderModel.Red : SquadHeaderModel.Line;
