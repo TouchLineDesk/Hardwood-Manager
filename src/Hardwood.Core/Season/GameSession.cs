@@ -191,16 +191,17 @@ public sealed partial class GameSession
         if (rngState != null) League.Cup.Current = savedCup;
     }
 
-    /// <summary>Start a new career. Every career is a real-world one since v0.74.0 (D61 B, #478): the NBA's real teams,
+    /// <summary>Start a new career (out of work when <paramref name="outOfWork"/>: run 460). Every career is a real-world one since v0.74.0 (D61 B, #478): the NBA's real teams,
     /// players and history and the real Division I on top of the generated lower tiers, clubs abroad and college players.</summary>
     public static GameSession NewGame(ulong seed, int humanTeamId, string? savePath, int season = 2026, IEnumerable<string>? fullSim = null, Jobs.Coach? coach = null,
-        Names.NamePack? names = null)
+        Names.NamePack? names = null, bool outOfWork = false)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, season, fullSim ?? DefaultFullSim);
         // A name pack renames the clubs before anything is written about them (the welcome, the first news).
         names?.ApplyToClubs(league, world);
         var team = league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId)
                    ?? throw new ArgumentException($"No club with id {humanTeamId}.", nameof(humanTeamId));
+        string realCoach = team.CoachName;   // run 460 (review): an out-of-work start gives the club its own coach back
         var session = new GameSession(league, team, seed, savePath != null ? new SaveFile(savePath) : null, world: world);
         if (coach != null) { session.Coach = coach; session.HumanTeam.Coach = coach; }
         session.HumanTeam.CoachName = session.Coach.Name;
@@ -213,6 +214,15 @@ public sealed partial class GameSession
         session.SeedRealAlumni(); // K12b (run 137): a real program's NBA alumni from day one
         session.RefreshProPitch(); // CP3: the pitch (a real program's alumni count from day one)
         session.PlayWorld(session.Today.AddDays(-1));
+        if (outOfWork)
+        {
+            // Run 460: a career that starts without a team. The team picked is only where the world was looked at from.
+            session.StartOutOfWork(realCoach);
+            // Review: written after the hand-back, so it doesn't explain the anchor's league as "yours".
+            if (!session.InCollege) session.Post("About this world", session.ProWorldNoteBody(), "Board");
+            session.SaveNow();
+            return session;
+        }
         // H195 (run 182): the inbox lists the newest first, so the hand-back's news goes in before the goal and the Welcome,
         // and the Welcome leads ("1 recruit has reopened his recruitment" sat on top of it).
         session.HandBackOnHire();

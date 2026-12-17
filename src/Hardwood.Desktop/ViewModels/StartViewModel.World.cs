@@ -91,7 +91,8 @@ public sealed record PickCard(TeamChoice Choice, string Line, bool On, IRelayCom
 /// <summary>
 /// Run 370 (queue item 17, part 2, `danny-world-setup-fm-dec5`): the new career's last step, set out like Football Manager's: your
 /// team, the active nations and leagues with their detail, the advanced options, the game's size and speed. What a world can't do yet
-/// (leaving leagues out, a summer start, starting out of work, saved setups) is drawn greyed, with the reason.
+/// (leaving leagues out, league depth, a summer start) is drawn greyed, with the reason. Run 460: starting out of work and a saved
+/// setup work.
 /// </summary>
 public sealed partial class StartViewModel
 {
@@ -107,7 +108,7 @@ public sealed partial class StartViewModel
     /// <summary>The competitions a new career plays on the match engine.</summary>
     public List<string> FullDetail()
     {
-        _mine = CompetitionsOf(SelectedTeam?.Team);
+        _mine = OutOfWork ? new() : CompetitionsOf(SelectedTeam?.Team);
         return Leagues.Select(l => l.Key).Where(InFull).ToList();
     }
 
@@ -124,10 +125,13 @@ public sealed partial class StartViewModel
     private void WorldDrawn()
     {
         if (!Step4 || Screen != NewScreen || _preview == null || _previewWorld == null || SelectedTeam is not { } mine) return;
-        _mine = CompetitionsOf(mine.Team);
-        WorldTeamTitle = $"{mine.Name} · {PlayLeague}";
-        WorldTeamSub = string.Join(" · ", new[] { mine.Group, mine.Strength, $"{Boss(InCollege)} asks: {Lower(TeamGoal)}" }.Where(x => x.Length > 0));
-        StartDay = GameSession.FirstDay(GameSession.OpeningNightOf(_preview.Season), _previewWorld.LeagueOf(mine.Team)).ToString("MMM d, yyyy") + " · rosters set, straight into the season";
+        _mine = OutOfWork ? new() : CompetitionsOf(mine.Team);
+        WorldTeamTitle = OutOfWork ? "No team: you start out of work" : $"{mine.Name} · {PlayLeague}";
+        WorldTeamSub = OutOfWork ? $"A few {(InCollege ? "programs" : "clubs")} have a job open on day one, the most from {(InCollege ? "college" : PlayLeague)}. Apply on the Board page."
+            : string.Join(" · ", new[] { mine.Group, mine.Strength, $"{Boss(InCollege)} asks: {Lower(TeamGoal)}" }.Where(x => x.Length > 0));
+        StartDay = GameSession.FirstDay(GameSession.OpeningNightOf(_preview.Season), _previewWorld.LeagueOf(mine.Team)).ToString("MMM d, yyyy")
+            + (OutOfWork ? " · out of work, jobs open" : " · rosters set, straight into the season");
+        foreach (var p in new[] { nameof(ChangeTeamLabel), nameof(StripBanner), nameof(StripEdge), nameof(ShowTeamLogo) }) OnPropertyChanged(p);
         Nations = BuildNations();
         SizeDrawn();
     }
@@ -155,7 +159,7 @@ public sealed partial class StartViewModel
         {
             Name = "USA · pro", Kicker = "MAJOR NATION", Nation = "USA", Depth = $"USA · all {tiers.Count + 1} tiers", Brand = CompetitionBrand.League(Hardwood.Core.Names.Brand.Top, top, true),
             Depths = depths, Leagues = tiers.Select(t => new WorldLeague(t.Profile.Name, N(Count(t.Clubs)))).Prepend(new WorldLeague(top, N(Count(nba.Teams)))).ToList(),
-            PlayerCount = Count(nba.Teams) + Count(tiers.SelectMany(t => t.Clubs)), Mine = InUsa,
+            PlayerCount = Count(nba.Teams) + Count(tiers.SelectMany(t => t.Clubs)), Mine = InUsa && !OutOfWork,
         });
         if (w.College is { } cw)
         {
@@ -165,7 +169,7 @@ public sealed partial class StartViewModel
                 Name = "USA · college", Kicker = "COLLEGE", Nation = null, Depth = $"College · all {conferences} conferences", Brand = CompetitionBrand.Ncaa(),
                 Depths = new WorldDepth[] { new($"Division I · all {conferences} conferences", $"{programs} programs", true), new("Power conferences only", Later, false), new("Division II", NotYet, false) },
                 Leagues = new WorldLeague[] { new($"Division I · {programs} programs", N(Count(cw.Programs))), new("High-school prospects", N(all - Count(cw.Programs))) },
-                PlayerCount = all, Mine = InCollege,
+                PlayerCount = all, Mine = InCollege && !OutOfWork,
             });
         }
         foreach (var c in plays.Where(c => c.Profile.Kind == CompetitionKind.Domestic && !UsaPyramid.IsPyramid(c.Key)))
@@ -229,14 +233,67 @@ public sealed partial class StartViewModel
     }
 
     // ---- Drawn, and not in the game yet ---------------------------------------------------------------
-    public string SetupWhy => "Greyed out: saved setups come later";
-    public string NoTeamWhy => "Greyed out: starting out of work comes later. Pick a team for now";
+    // ---- Run 460: a saved setup (one, kept beside the careers): which leagues play in full, and whether you start out of work ----
+    /// <summary>What a saved setup keeps. The leagues your team plays in always play in full, whatever it says.</summary>
+    public sealed record WorldSetupFile(List<string> Full, bool OutOfWork, DateTime Saved);
+    public static string SetupPath => Path.Combine(CareersFolder, "world-setup.json");
+    [ObservableProperty] private string _setupNote = "";
+    private WorldSetupFile? ReadSetup()
+    {
+        try { return File.Exists(SetupPath) ? System.Text.Json.JsonSerializer.Deserialize<WorldSetupFile>(File.ReadAllText(SetupPath)) : null; }
+        catch (Exception) { return null; }
+    }
+    public bool HasSetup => ReadSetup() != null;
+    public string LoadSetupWhy => HasSetup ? "" : File.Exists(SetupPath) ? "Greyed out: the saved setup can't be read. Save setup writes a new one" : "Greyed out: no setup saved yet. Save setup keeps these choices for your next career";
+    public string LoadSetupTip => ReadSetup() is { } f ? $"Your setup of {f.Saved:MMM d, yyyy}: {SetupWords(f.Full.Count, f.OutOfWork)}" : "";
+    public string SaveSetupTip => "Keep which leagues play in full, and whether you start out of work, for your next career";
+    private static string SetupWords(int full, bool outOfWork) => $"{(full == 0 ? "no league" : Drawn.Plural(full, "league"))} abroad and below the NBA in full{(outOfWork ? ", starting out of work" : "")}";
+
+    [RelayCommand]
+    private void SaveSetup()
+    {
+        var full = Leagues.Where(l => l.FullSim).Select(l => l.Key).ToList();
+        try
+        {
+            Directory.CreateDirectory(CareersFolder);
+            File.WriteAllText(SetupPath, System.Text.Json.JsonSerializer.Serialize(new WorldSetupFile(full, OutOfWork, DateTime.Now)));
+            SetupNote = $"Setup saved: {SetupWords(full.Count, OutOfWork)}.";
+        }
+        catch (Exception ex) { SetupNote = $"The setup couldn't be saved: {ex.Message}"; }
+        SetupChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSetup))]
+    private void LoadSetup()
+    {
+        if (ReadSetup() is not { } f) { SetupChanged(); return; }
+        foreach (var l in Leagues) l.FullSim = f.Full.Contains(l.Key);
+        OutOfWork = f.OutOfWork;
+        WorldDrawn();
+        SetupNote = $"Setup of {f.Saved:MMM d, yyyy} loaded: {SetupWords(f.Full.Count, f.OutOfWork)}" + (!f.OutOfWork && _mine.Count > 0 ? ". Your team's leagues play in full as always." : ".");
+    }
+
+    private void SetupChanged()
+    {
+        foreach (var p in new[] { nameof(HasSetup), nameof(LoadSetupWhy), nameof(LoadSetupTip) }) OnPropertyChanged(p);
+        LoadSetupCommand.NotifyCanExecuteChanged();
+    }
     public string SummerWhy => "Greyed out: a summer start comes later. Careers start before the season for now";
     public IReadOnlyList<WorldOption> Advanced { get; } = new WorldOption[]
     {
-        new("Quiet first window", "Computer clubs don't buy or sell until the first January window.", "Greyed out: comes later"),
-        new("Start without a team", "Build the world first, then apply for jobs.", "Greyed out: comes later. Pick a team for now"),
+        new("Quiet first window", "Computer clubs don't buy or sell until the first January window.", "Greyed out: careers start in October, after the summer window, so January is already the first window. It comes with the summer start"),
     };
+
+    // ---- Run 460: starting out of work -----------------------------------------------------------------
+    /// <summary>Start without a team: the world is built around the team picked (its league is the one you looked at), and you
+    /// apply for jobs from day one (<see cref="GameSession.NewGame"/>'s <c>outOfWork</c>).</summary>
+    [ObservableProperty] private bool _outOfWork;
+    partial void OnOutOfWorkChanged(bool value) { SuggestName(); WorldDrawn(); PickerDrawn(); }
+    [RelayCommand] private void StartWithoutTeam() { OutOfWork = true; CloseDialogs(); }
+    public string ChangeTeamLabel => OutOfWork ? "Pick a team" : "Change team";
+    public IBrush StripBanner => OutOfWork ? Drawn.Card : TeamBanner;
+    public IBrush StripEdge => OutOfWork ? Drawn.Line : TeamEdge;
+    public bool ShowTeamLogo => !OutOfWork;
     /// <summary>The mock-up's nations that have no league in the game.</summary>
     public IReadOnlyList<WorldDepth> Addable => new[] { "France", "Italy", "Greece", "Germany", "Lithuania", "Serbia", "Israel", "Argentina", "Japan", "Philippines", "Canada" }
         .Where(n => !Domestic.Any(c => c.Country == n || c.LocalNationalities.Contains(n))).Select(n => new WorldDepth(n, NotYet, false)).ToList();
@@ -303,7 +360,7 @@ public sealed partial class StartViewModel
         var list = found.ToList();
         PickCards = list.Take(q.Length > 0 ? PickMost : int.MaxValue).Select(x => new PickCard(x.Team,
             $"{(q.Length > 0 ? x.League + " · " : "")}{x.Team.Strength} · {Boss(x.League == CollegeChoice)} asks: {GameSession.FirstGoal(_preview, _previewWorld, x.Team.Team).Text}",
-            x.Team.Team.Id == SelectedTeam?.Team.Id, new RelayCommand(() => PickFrom(x.League, x.Team.Team.Id)))).ToList();
+            !OutOfWork && x.Team.Team.Id == SelectedTeam?.Team.Id, new RelayCommand(() => PickFrom(x.League, x.Team.Team.Id)))).ToList();
         PickNote = list.Count == 0 ? "No team matches." : list.Count > PickCards.Count ? $"The first {PickCards.Count} of {list.Count}: type more of the name." : "";
     }
 
@@ -312,6 +369,7 @@ public sealed partial class StartViewModel
 
     private void PickFrom(string league, int id)
     {
+        OutOfWork = false;
         if (PlayLeague != league) PlayLeague = league;
         if (_teams.FirstOrDefault(t => t.Team.Id == id) is { } t) PickTeam(t);
         CloseDialogs();

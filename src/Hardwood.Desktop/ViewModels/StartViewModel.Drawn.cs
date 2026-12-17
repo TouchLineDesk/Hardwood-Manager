@@ -320,7 +320,7 @@ public sealed partial class StartViewModel
         GroupPills = pills;
     }
 
-    private void PickTeam(TeamChoice c) { _teamPicked = true; SelectedTeam = c; }
+    private void PickTeam(TeamChoice c) { _teamPicked = true; OutOfWork = false; SelectedTeam = c; }   // run 460 (review): a team picked anywhere is the team you coach
 
     /// <summary>A random team from the ones shown.</summary>
     [RelayCommand]
@@ -421,7 +421,7 @@ public sealed partial class StartViewModel
     private void SuggestName()
     {
         if (Screen != NewScreen || SelectedTeam == null || _nameTyped) return;
-        string stem = Slug($"{SelectedTeam.Team.City} {CoachFullName.Split(' ')[^1]}");
+        string stem = Slug($"{(OutOfWork ? "free agent" : SelectedTeam.Team.City)} {CoachFullName.Split(' ')[^1]}");   // run 460 (review)
         string path = Path.Combine(CareersFolder, stem + ".hwsave");
         for (int n = 2; Taken(path); n++) path = Path.Combine(CareersFolder, $"{stem}-{n}.hwsave");
         SavePath = path; _saveName = Path.GetFileName(path);
