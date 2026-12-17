@@ -337,24 +337,25 @@
             <!-- 4: the world, set out like Football Manager (run 370, `danny-world-setup-fm-dec5`) -->
             <c:SplitPanel x:Name="StepFour" IsVisible="{Binding Step4}" Ratio="2.9" StackBelow="900" Gap="16">
               <StackPanel Spacing="14">
-                <Border x:Name="WorldTeam" CornerRadius="10" BorderThickness="1" BorderBrush="{Binding TeamEdge}" Background="{Binding TeamBanner}" Padding="14,12">
+                <Border x:Name="WorldTeam" CornerRadius="10" BorderThickness="1" BorderBrush="{Binding StripEdge}" Background="{Binding StripBanner}" Padding="14,12">
                   <Grid ColumnDefinitions="Auto,14,*,12,Auto">
-                    <c:TeamLogo Team="{Binding SelectedTeam.Team, FallbackValue={x:Null}}" Width="46" Height="46" ShowText="False" VerticalAlignment="Center"/>
+                    <c:TeamLogo Team="{Binding SelectedTeam.Team, FallbackValue={x:Null}}" Width="46" Height="46" ShowText="False" VerticalAlignment="Center" IsVisible="{Binding ShowTeamLogo}"/>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
                       <TextBlock Text="{Binding WorldTeamTitle}" FontSize="16" FontWeight="Black" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding WorldTeamSub}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding HeadCoach}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <Button x:Name="ChangeTeam" Grid.Column="4" Classes="plain" Content="Change team" Command="{Binding OpenPickerCommand}" Padding="12,8" CornerRadius="6" VerticalAlignment="Center"/>
+                    <Button x:Name="ChangeTeam" Grid.Column="4" Classes="plain" Content="{Binding ChangeTeamLabel}" Command="{Binding OpenPickerCommand}" Padding="12,8" CornerRadius="6" VerticalAlignment="Center"/>
                   </Grid>
                 </Border>
                 <Border Classes="recruitCard" CornerRadius="10" Padding="14">
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,8,Auto,6,Auto">
                       <TextBlock Text="Active nations and leagues" FontSize="15" FontWeight="Black" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                      <Button Grid.Column="2" Classes="plain" Content="Load setup…" IsEnabled="False" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Reason="{Binding SetupWhy}"/>
-                      <Button Grid.Column="4" Classes="plain" Content="Save setup…" IsEnabled="False" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Reason="{Binding SetupWhy}"/>
+                      <Button x:Name="LoadSetup" Grid.Column="2" Classes="plain" Content="Load setup" Command="{Binding LoadSetupCommand}" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Tip="{Binding LoadSetupTip}" c:Greyed.Reason="{Binding LoadSetupWhy}"/>
+                      <Button x:Name="SaveSetup" Grid.Column="4" Classes="plain" Content="Save setup" Command="{Binding SaveSetupCommand}" Padding="12,6" CornerRadius="6" FontSize="12" c:Greyed.Tip="{Binding SaveSetupTip}"/>
                     </Grid>
+                    <TextBlock x:Name="SetupLine" Text="{Binding SetupNote}" Foreground="#7FDCA0" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SetupNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <TextBlock Text="Full detail plays every game on the match engine; quick results are faster." Foreground="#9AA3B2" FontSize="12" TextWrapping="Wrap"/>
                     <Grid Classes="drawnCols" ColumnDefinitions="*,8,178,8,56,10,150,28" Margin="8,0,22,0">
                       <TextBlock Text="NATION · HOW DEEP"/><TextBlock Grid.Column="2" Text="DETAIL"/><TextBlock Grid.Column="4" Text="PLAYERS" TextAlignment="Right"/><TextBlock Grid.Column="6" Text="WHY IT'S HERE"/>
@@ -391,6 +392,9 @@
                 <Border Classes="recruitCard" CornerRadius="10" Padding="14">
                   <StackPanel Spacing="8">
                     <TextBlock Text="Advanced options" FontSize="15" FontWeight="Black"/>
+                    <CheckBox x:Name="OutOfWorkBox" IsChecked="{Binding OutOfWork}" VerticalContentAlignment="Top">
+                      <StackPanel Spacing="2"><TextBlock Text="Start without a team" FontWeight="Bold" TextWrapping="Wrap"/><TextBlock Text="Build the world first, then apply for jobs: a few clubs have one open on day one." Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                    </CheckBox>
                     <ItemsControl x:Name="AdvancedList" ItemsSource="{Binding Advanced}">
                       <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="250" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
@@ -485,7 +489,7 @@
             </StackPanel>
           </ScrollViewer>
           <Border Grid.Row="4" BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
-            <Grid ColumnDefinitions="*,10,Auto"><TextBlock Text="Starting out of work, then applying for jobs, comes later." Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/><Button Grid.Column="2" Classes="plain" Content="Start without a team" IsEnabled="False" Padding="14,8" CornerRadius="6" c:Greyed.Reason="{Binding NoTeamWhy}"/></Grid>
+            <Grid ColumnDefinitions="*,10,Auto"><TextBlock Text="Or build the world first and apply for jobs from day one." Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/><Button x:Name="NoTeam" Grid.Column="2" Classes="plain" Content="Start without a team" Command="{Binding StartWithoutTeamCommand}" Padding="14,8" CornerRadius="6"/></Grid>
           </Border>
         </Grid>
       </Border>

@@ -298,7 +298,7 @@ public sealed partial class StartViewModel : ViewModelBase
             Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";
             var session = GameSession.NewGame(seed, SelectedTeam.Team.Id, SavePath, fullSim: FullDetail(), coach: BuildCoach(),
-                names: Hardwood.Desktop.Graphics.NamePackService.Current(out _));
+                names: Hardwood.Desktop.Graphics.NamePackService.Current(out _), outOfWork: OutOfWork);
             Hardwood.Desktop.Graphics.LogoPackService.Reload();
             _shell.AttachSession(session);
         }
