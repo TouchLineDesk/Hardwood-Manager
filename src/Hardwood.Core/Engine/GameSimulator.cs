@@ -90,6 +90,8 @@ public sealed class GameSimulator
     private readonly EngineConfig _cfg;
 
     public GameSimulator(EngineConfig? cfg = null) => _cfg = cfg ?? EngineConfig.Default;
+    /// <summary>The config this simulator plays with (H616, run 464: the coasting rule reads it).</summary>
+    public EngineConfig Config => _cfg;
 
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
     {
@@ -1244,9 +1246,11 @@ public sealed class GameSimulator
         }
 
         /// <summary>H271 + H581 (run 443): shooting skill above <see cref="EngineConfig.ShotSkillKnee"/> counts at
-        /// <see cref="EngineConfig.ShotSkillAboveKnee"/>.</summary>
-        private double KneedSkill(double skill) =>
-            skill <= _cfg.ShotSkillKnee ? skill : _cfg.ShotSkillKnee + (skill - _cfg.ShotSkillKnee) * _cfg.ShotSkillAboveKnee;
+        /// <see cref="EngineConfig.ShotSkillAboveKnee"/>.
+        /// H615 (run 464): at the rim the part above the knee counts at <see cref="EngineConfig.RimSkillAboveKnee"/>.</summary>
+        private double KneedSkill(double skill, ShotZone zone) =>
+            skill <= _cfg.ShotSkillKnee ? skill
+            : _cfg.ShotSkillKnee + (skill - _cfg.ShotSkillKnee) * (zone == ShotZone.Rim ? _cfg.RimSkillAboveKnee : _cfg.ShotSkillAboveKnee);
 
         private static double Sigmoid(double x) => 1.0 / (1.0 + Math.Exp(-x));
 
@@ -1270,7 +1274,7 @@ public sealed class GameSimulator
             if (def.Tac.DoubleStar && _offStar != null && off.OnCourt.Contains(_offStar))
                 contest += shooter == _offStar ? _cfg.DoubleStarContest : -_cfg.DoubleStarOpenLook;
             double logit = _cfg.ZoneBaseLogit[z]
-                           + _cfg.SkillBeta * (zone.IsThree() ? _cfg.ThreeSkillShare : 1.0) * (KneedSkill(Skill(shooter, zone)) - 11)
+                           + _cfg.SkillBeta * (zone.IsThree() ? _cfg.ThreeSkillShare : 1.0) * (KneedSkill(Skill(shooter, zone), zone) - 11)
                            - _cfg.ContestBeta * (contest - 11)
                            - _cfg.FatigueBeta * (1 - off.Energy[shooter])
                            + (off.IsHome ? _cfg.HomeLogit : 0)

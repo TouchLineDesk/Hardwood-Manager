@@ -56,6 +56,10 @@ public sealed class EngineConfig
     /// the field 3/5/6 → 1/0/0; points 111.3/112.0/111.0 → 111.0/111.2/110.9. College and 40-minute games: off.
     public double ShotSkillKnee { get; set; } = 13;
     public double ShotSkillAboveKnee { get; set; } = 0.4;
+    /// <summary>H615 (run 464): at the rim, the share of finishing skill above the knee that counts. 0.4 left the bigs who
+    /// grew to CA 180+ at .600–.630 on 22 shots (Duren .633, Jokić .603; real high-volume bigs .55–.60); 0.2 gives .55–.61
+    /// with league FG% and points unchanged (audit 4 seasons, seed 77: .475 → .473, 111.0 → 111.0).</summary>
+    public double RimSkillAboveKnee { get; set; } = 0.2;
     public double ContestBeta { get; set; } = 0.060;
     public double FatigueBeta { get; set; } = 0.55;
     public double HomeLogit { get; set; } = 0.07;
@@ -169,8 +173,11 @@ public sealed class EngineConfig
     /// relative to teammates, so a thin team's best player gains nothing from being the best of a thin team.</summary>
     public double StarAbilityFloor { get; set; } = 155;
     public double StarAbilityScale { get; set; } = 20;
-    /// <summary>The most the star term adds (x2 at CA 175+ with the neutral Star usage; the slider scales it): uncapped, ten seasons of development took leaders to 40+ ppg.</summary>
-    public double StarAbilityCap { get; set; } = 1.0;
+    /// <summary>The most the star term adds (×1.7 at CA 169+ with the neutral Star usage; the slider scales it): uncapped, ten seasons of development took leaders to 40+ ppg.</summary>
+    /// H615 (run 464): 1.0 → 0.7. Bigs who grew to CA 180+ took 23–25 shots and scored 34–38 a game from season two (the
+    /// audit's new rows, 4 seasons, seeds 31/77/2026: 33+ scorers 1.25/1.75/1.50 a season, best big 34.3/36.0/35.1). At 0.7
+    /// with the coasting rule: 0.25/1.00/0.00 and 31.6/34.4/32.0; the scoring leader 32.2/33.7/31.3; 0.5 left leaders at 30.6–32.
+    public double StarAbilityCap { get; set; } = 0.7;
     /// <summary>H105: the soft cap on one player's share of the five's shots (see GameSimulator.SoftCapShare) and the part
     /// of the share above it that he keeps.</summary>
     /// <remarks>H394 (run 389) tried 0.25 with <see cref="StarShareBonus"/> 0.09: first-season 28+ scorers 7 / 10 / 5 →
@@ -326,6 +333,13 @@ public sealed class EngineConfig
     public double VeteranRestMax { get; set; } = 0.15;
     /// <summary>H357 (run 391): a club's two best rest at least this share of nights (load management).</summary>
     public double StarRestChance { get; set; } = 0.03;
+    /// <summary>H616 (run 464): computer clubs won 70+ in 5 of 12 real-world seasons (real: once in ten). A club on a pace of
+    /// this win share or better after <see cref="CoastFromGames"/> games has the top seed all but won, and its coach rests his
+    /// three best <see cref="CoastRestChance"/> of nights to the end of the regular season (April included), as real top
+    /// seeds do. Only the 48-minute pro game's computer clubs; your club never.</summary>
+    public double CoastPace { get; set; } = 0.78;
+    public int CoastFromGames { get; set; } = 55;
+    public double CoastRestChance { get; set; } = 0.30;
 
     // --- Overtime
     public int OvertimeMinutes { get; set; } = 5;

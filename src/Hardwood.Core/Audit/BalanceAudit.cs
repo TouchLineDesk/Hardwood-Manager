@@ -103,6 +103,7 @@ public static class BalanceAudit
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
+        var at33 = new List<double>(); var bigTop = new List<double>(); var wins70 = new List<double>(); // H615 + H616 (run 464)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
         var meanCa = new List<double>(); var topCa = new List<double>(); var stars = new List<double>(); var elite170 = new List<double>(); var elite180 = new List<double>(); var meanAge = new List<double>();
         var devYoung = new List<double>(); var devPrime = new List<double>(); var devOld = new List<double>();
@@ -253,6 +254,17 @@ public static class BalanceAudit
             orebPer.Add(boxes.Average(b => b.OReb));
             at28.Add(boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
                 .Count(g => g.Count() >= 50 && g.Average(l => l.Points) >= 28));
+            // H615 (run 464): the top of the scoring table, and the best big's line (PF/C).
+            var ppgs = boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
+                .Where(g => g.Count() >= 50).Select(g => (p: g.Key, ppg: g.Average(l => (double)l.Points))).ToList();
+            at33.Add(ppgs.Count(x => x.ppg >= 33));
+            report.Notes.Add($"{year} top scorers: " + string.Join(", ", ppgs.OrderByDescending(x => x.ppg).Take(4).Select(x =>
+            {
+                var ls = boxes.SelectMany(b => b.Lines).Where(l => l.Player == x.p && l.Seconds > 0).ToList();
+                double fgp = ls.Sum(l => l.FGM) / (double)Math.Max(1, ls.Sum(l => l.FGA));
+                return $"{x.p.LastName} {x.p.PrimaryPosition} {x.ppg:0.0} ({fgp:.000}, {ls.Average(l => (double)l.FGA):0.0} FGA, {ls.Average(l => (double)l.FTA):0.0} FTA, {ls.Average(l => l.Minutes):0} min, CA {x.p.CurrentAbility})";
+            })));
+            bigTop.Add(ppgs.Where(x => x.p.PrimaryPosition is Position.C or Position.PF).Select(x => x.ppg).DefaultIfEmpty(0).Max());
             var rpg = boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
                 .Where(g => g.Count() >= 50).Select(g => g.Average(l => (double)l.Rebounds)).ToList();
             at12reb.Add(rpg.Count(r => r >= 12));
@@ -261,6 +273,7 @@ public static class BalanceAudit
             ot.Add(games.Count(g => g.Overtimes > 0) / (double)games.Count);
             var table = played.Outcome.Standings.All();
             best.Add(table.Max(r => r.Wins)); worst.Add(table.Min(r => r.Wins));
+            wins70.Add(table.Count(r => r.Wins >= 70)); // H616 (run 464)
             double mw = table.Average(r => r.Wins);
             spread.Add(Math.Sqrt(table.Average(r => (r.Wins - mw) * (r.Wins - mw))));
             leader.Add(played.Stats.Values.Where(x => x.Games >= 58).Select(x => x.Ppg).DefaultIfEmpty(0).Max());
@@ -313,6 +326,12 @@ public static class BalanceAudit
         m.Add(new("NABL competitive balance", "Worst record (wins)", "0", worst, 12, 26, "NBA 2015-25"));
         m.Add(new("NABL competitive balance", "Spread of wins (std dev)", "0.0", spread, 10, 14.5, "NBA 2015-25"));
         m.Add(new("NABL competitive balance", "Scoring leader (points per game)", "0.0", leader, 28, 36, "NBA 2015-25"));
+        // H615 + H616 (run 464): big men at 34-38 a game from season two, and computer clubs at 70+ wins in 5 of 12 seasons.
+        // NBA 2015-25: a 33+ scorer in about one season in three (Harden 36.1, Curry 32.0 under), no big above 33 (Embiid
+        // 33.1, 2022-23); 70+ wins once (Golden State 73, 2015-16).
+        m.Add(new("NABL competitive balance", "Players at 33+ points a game (50+ games)", "0.00", at33, 0, 1, "NBA 2015-25: 0-1"));
+        m.Add(new("NABL competitive balance", "Best big's points a game (PF/C, 50+ games)", "0.0", bigTop, 24, 34, "NBA 2015-25: about 26-33"));
+        m.Add(new("NABL competitive balance", "Clubs at 70+ wins", "0.00", wins70, 0, 0.25, "NBA 2015-25: once in ten seasons"));
         // Gated since run 19 (#255): the leader averaged 424-514 before the engine's three-point volume was tuned
         // (seasons up to 618). NBA leaders 2015-25 made about 240-400 threes (record 402). Run 20 (#259, Danny's D15 B):
         // a little looser, so the record falls now and then; the gate is 250-425.

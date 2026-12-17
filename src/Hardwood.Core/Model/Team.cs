@@ -48,6 +48,13 @@ public sealed class Team
     [System.Text.Json.Serialization.JsonIgnore]
     public double? FitLeague { get; set; }
 
+    /// <summary>H616 (run 464): the day this club plays a regular-season game with the top of its league sewn up (a pace of
+    /// <see cref="Engine.EngineConfig.CoastPace"/>+ late in the season), so a computer coach rests his best men more that
+    /// night (<see cref="Engine.Lineups.Sits"/>). Not saved: the season's day loop marks it from the standings before the
+    /// night's games (<see cref="Engine.Lineups.MarkCoasting"/>), and only that date counts, so a playoff night never coasts.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateOnly? CoastOn { get; set; }
+
     /// <summary>Human-set rotation. When null or empty the engine picks starters and minutes itself.</summary>
     public DepthChart? DepthChart { get; set; }
 

@@ -63,6 +63,8 @@ public sealed class SeasonSimulator
                 People.PeopleEngine.Weekly(league, g.Date, t => standings[t].Games > 0 ? standings[t].WinPct : 0.5, running, null);
                 nextWeekly = nextWeekly.Value.AddDays(7);
             }
+            // H616 (run 464): a club with the top seed all but won rests its best men tonight.
+            foreach (var t in new[] { g.Home, g.Away }) Lineups.MarkCoasting(t, standings[t].Wins, standings[t].Losses, g.Date, _sim.Config);
             var r = _sim.Simulate(g.Home, g.Away, league.Rules, _rng.NextULong(), date: g.Date);
             standings.Record(r);
             outcome.RegularSeason.Add(r);
