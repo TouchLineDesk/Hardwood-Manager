@@ -1625,6 +1625,7 @@ public sealed class GameWorld
                     + (DelegateSignings ? "" : " Who handles the summer signings is on the Staff page (Delegate).")));
             }
         }
+        SignStranded(newYear, freeAgents, date);
         // H151 (run 266): once the summer's moves are done, each league's money is set to what its squads cost (not yours).
         var keep = new HashSet<int>(new[] { ManagedClubId, HumanClubId }.OfType<int>());
         foreach (var comp in Competitions.Where(c => c.Clubs.Count > 0 && c.Profile.Kind == CompetitionKind.Domestic))
@@ -1656,6 +1657,70 @@ public sealed class GameWorld
         string names = string.Join(", ", gone.Take(3).Select(p => $"{p.Name} ({p.Age(date)})")) + (gone.Count > 3 ? $" and {gone.Count - 3} more" : "");
         News.Add((gone.Count == 1 ? $"{gone[0].Name} retires" : $"{gone[0].Name} and {gone.Count - 1} more veterans retire",
             $"{names}: no {Hardwood.Core.Names.Brand.Top} club offered a deal this summer, and {(gone.Count == 1 ? "he" : "they")} would rather retire than play on for a smaller league's wage."));
+    }
+
+    /// <summary>#1902 (run 466): how far under the top league's mean ability a free agent still counts as "top-league level".</summary>
+    public const int StrandedReach = 10;
+    /// <summary>#1902: a club takes at most this many such players a summer, so they spread across the clubs that want them.</summary>
+    public const int StrandedPerClub = 1;
+    /// <summary>#1902: a player this age or older signs for one season, a younger one for two.</summary>
+    public const int StrandedOneYearAge = 30;
+    /// <summary>#1902: off only for the probe's A/B (the old rule: he sits out the season).</summary>
+    public static bool SignStrandedOn = true;
+    /// <summary>#1902 (run 466): who signed through <see cref="SignStranded"/> this summer (for the probe and tests).</summary>
+    public List<(Player player, Team to)> StrandedSigned { get; } = new();
+
+    /// <summary>
+    /// #1902 (run 466, Danny's change in `danny-choices-dec16`: "I'd prefer NBA level free agents to find the next best club
+    /// to sign for. Could be on a smaller deal with a smaller team but perhaps with a smaller total years to try and get back
+    /// to the NBA"). Run 448's ladder floor priced a top-league-level free agent out of the lower tiers, so 5–17 a summer
+    /// under 34 sat the season out. At the very end of the summer, after every club has made up its roster, each one still
+    /// unsigned (best first; ability within <see cref="StrandedReach"/> of the top league's mean, under
+    /// <see cref="ContractMarket.FadingStarAge"/>, no draft rights held) signs with the strongest club that will have him:
+    /// a computer club with a roster place left (under <see cref="RosterMaximum"/>), room for him as an import if he is one,
+    /// the league's age rule met, and he would be in its rotation (at least its eighth man's ability). He takes that league's
+    /// own wage (a smaller deal) for one or two seasons, so he is back on the market soon. The ladder floor stands: a pyramid
+    /// club below a tier that would pay him more doesn't count (in practice, the G League does and tiers 3–5 don't), nor does
+    /// a club abroad for an American who would rather stay home (#932, <see cref="HomeFloor"/>). No random number is read;
+    /// your own clubs are never handed a player.
+    /// </summary>
+    private void SignStranded(int newYear, List<Player> freeAgents, DateOnly date)
+    {
+        StrandedSigned.Clear();
+        if (!SignStrandedOn || Nabl.Teams.Count == 0) return;
+        double top = Nabl.Teams.SelectMany(t => t.Roster).Select(x => (double)x.CurrentAbility).DefaultIfEmpty(0).Average();
+        if (top <= 0) return;
+        var stranded = freeAgents.Where(p => p.Age(date) < ContractMarket.FadingStarAge && p.CurrentAbility >= top - StrandedReach
+                && p.DraftRightsTeamId == null)
+            .Distinct().OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+        if (stranded.Count == 0) return;
+        var clubs = Competitions.Where(c => c.Clubs.Count > 0 && c.Profile.Kind == CompetitionKind.Domestic)
+            .SelectMany(c => c.Clubs.Where(t => t.Id != ManagedClubId && t.Id != HumanClubId).Select(t => (comp: c, team: t)))
+            .OrderByDescending(x => Strength(x.team)).ThenBy(x => x.team.Id).ToList();
+        var taken = new Dictionary<int, int>();
+        foreach (var p in stranded)
+        {
+            foreach (var (comp, team) in clubs)
+            {
+                if (taken.GetValueOrDefault(team.Id) >= StrandedPerClub || team.Roster.Count >= RosterMaximum) continue;
+                if (p.Age(date) < comp.Profile.MinAge) continue;
+                var club = ClubOf(comp, team);
+                var locals = LocalsOf(comp.Profile, club);
+                if (!locals.Contains(p.Nationality) && team.Roster.Count(x => !locals.Contains(x.Nationality)) >= comp.Profile.ForeignLimit) continue;
+                long wage = Salary(p, comp.Profile, date);
+                if (UsaPyramid.IsPyramid(comp.Key) ? LadderFloor(p, comp.Profile, date).Floor > wage : HomeFloor(p, date) > 0) continue;
+                int eighth = team.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(DirectorSlot).DefaultIfEmpty(0).First();
+                if (p.CurrentAbility < eighth) continue;
+                freeAgents.RemoveAll(x => x == p);
+                p.TeamId = team.Id;
+                p.Contract = NewContract(p, comp.Profile, p.Age(date) >= StrandedOneYearAge ? 1 : 2, date, newYear);
+                team.Roster.Add(p);
+                SignedAbroad.Add((p, team));
+                StrandedSigned.Add((p, team));
+                taken[team.Id] = taken.GetValueOrDefault(team.Id) + 1;
+                break;
+            }
+        }
     }
 
     /// <summary>Whole summer in one go (no NABL market in between): used by tests and tools that only need the world to roll on.</summary>

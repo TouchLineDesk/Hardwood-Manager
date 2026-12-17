@@ -27,6 +27,7 @@ public class LowerTierProbe
         if (string.IsNullOrEmpty(env)) return;
         bool old = Environment.GetEnvironmentVariable("HW_LOWERPROBE_OLD") == "1";
         if (old) GameWorld.LadderForComputer = false;
+        if (Environment.GetEnvironmentVariable("HW_LOWERPROBE_SITOUT") == "1") GameWorld.SignStrandedOn = false;   // #1902's A/B
         bool sim = Environment.GetEnvironmentVariable("HW_LOWERPROBE_SIM") == "1";
         try {
         foreach (var seed in env.Split(',').Select(ulong.Parse))
@@ -79,8 +80,11 @@ public class LowerTierProbe
                     + string.Join("; ", realHere.OrderByDescending(p => p.CurrentAbility).Take(5).Select(p => $"{p.Name} {p.CurrentAbility} {Budgets.Money(p.Contract?.Salary ?? 0)}")));
             }
             var pool = s.League.FreeAgents.Where(p => p.Age(s.Today) <= 33).ToList();
+            _out.WriteLine($"  #1902 signed elsewhere: {w.StrandedSigned.Count}: " + string.Join("; ", w.StrandedSigned.Select(x =>
+                $"{x.player.Name} {x.player.CurrentAbility} ({x.player.Age(s.Today)}) {w.Competitions.FirstOrDefault(c => c.Clubs.Contains(x.to))?.Key} {x.to.Abbreviation} "
+                + $"{Budgets.Money(x.player.Contract?.Salary ?? 0)} x {x.player.Contract?.Years}")));
             _out.WriteLine($"  pool <=33: {pool.Count}; CA >= top-10: {pool.Count(p => p.CurrentAbility >= topNow - 10)}; CA >= 100: {pool.Count(p => p.CurrentAbility >= 100)}; NBA rosters {s.League.Teams.Sum(t => t.Roster.Count)}");
         }
-        } finally { GameWorld.LadderForComputer = true; }
+        } finally { GameWorld.LadderForComputer = true; GameWorld.SignStrandedOn = true; }
     }
 }
