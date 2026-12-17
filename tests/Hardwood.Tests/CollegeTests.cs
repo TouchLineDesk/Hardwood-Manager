@@ -63,7 +63,7 @@ public class CollegeTests
         Assert.Equal(5, s.Games.Where(g => g.Stage == "Showcase").Select(g => g.Event).Distinct().Count());     // and the five showcase nights
         var records = c.Programs.Select(t => c.Record(t.Id)).Select(r => r.wins + r.losses).ToList();
         // Run 193: the NIT adds up to five games for 32 programs (about 0.3 a program on average).
-        Assert.InRange(records.Average(), 24, 33);
+        Assert.InRange(records.Average(), 24, 34); // H382 (run 468): every program of most conferences plays its tournament
         Assert.Equal(31, s.Games.Count(g => g.Event == CollegeWorld.Nit));
         Assert.Contains(c.History, h => h.Year == s.Year && h.ChampionId == s.ChampionId);
         Assert.Equal(25, c.Top25().Count);

@@ -21,7 +21,7 @@ public enum MarchStanding
 public sealed record MarchSpot(MarchStanding Standing, int Seed, int Cushion)
 {
     public bool In => Standing != MarchStanding.Out;
-    /// <summary>Whether the results behind it leave the program in its conference tournament (the top <see cref="CollegeWorld.ConferenceTournamentPlaces"/>).</summary>
+    /// <summary>Whether the results behind it leave the program in its conference tournament (its field, <see cref="CollegeWorld.TournamentPlaces"/>).</summary>
     public bool InTournament { get; init; } = true;
 }
 
@@ -38,8 +38,6 @@ public sealed partial class CollegeWorld
 {
     /// <summary>At-large teams below a program for its place to read as safe: three seed lines.</summary>
     public const int SafeCushion = 12;
-    /// <summary>The teams drawn into a conference tournament.</summary>
-    public const int ConferenceTournamentPlaces = 8;
     /// <summary>The margin a "what if" result is given (about the usual one).</summary>
     public const int WhatIfMargin = 9;
 
@@ -149,6 +147,6 @@ public sealed partial class CollegeWorld
             if (mine) MoveElo(s.Elo, played);
             s.Games.Add(played);
         }
-        return SpotIn(ProjectNow(s), id, s) with { InTournament = ConferenceTable(conf, s).FindIndex(r => r.TeamId == id) < ConferenceTournamentPlaces };
+        return SpotIn(ProjectNow(s), id, s) with { InTournament = ConferenceTable(conf, s).FindIndex(r => r.TeamId == id) < TournamentPlaces(conf) };
     }
 }

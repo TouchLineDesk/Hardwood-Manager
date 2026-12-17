@@ -22,7 +22,9 @@ public sealed record FloorRow(Player Player, string Pos, string Name, int Pts, i
 
 /// <summary>The momentum chip: home points minus away points over the last <see cref="ArenaBoard.MomentumWindow"/>
 /// seconds played, and the line it shows.</summary>
-public sealed record MomentumRead(int Swing, string Label);
+/// <summary>The last four minutes' swing. H649 (run 468): <see cref="For"/>/<see cref="Against"/> are the points the side
+/// named in <see cref="Label"/> scored and gave up in that spell, so the chip can say "UIC 10-6, 4 min", not a margin.</summary>
+public sealed record MomentumRead(int Swing, string Label, int For = 0, int Against = 0);
 
 /// <summary>
 /// B2b (run 141, broadcast-presentation-design.md): what the arena's jumbotron, the two "On the floor" panels and the
@@ -97,7 +99,8 @@ public static class ArenaBoard
         int swing = (now.Home - h0) - (now.Away - a0);
         if (swing == 0) return new MomentumRead(0, "EVEN");
         var team = swing > 0 ? r.Home.Team : r.Away.Team;
-        return new MomentumRead(swing, $"{team.Abbreviation} +{Math.Abs(swing)}");
+        int hp = now.Home - h0, ap = now.Away - a0;
+        return new MomentumRead(swing, $"{team.Abbreviation} +{Math.Abs(swing)}", swing > 0 ? hp : ap, swing > 0 ? ap : hp);
     }
 
     /// <summary>The share of the momentum bar the home side fills (0.5 at level; a 12-point swing or more fills it).</summary>

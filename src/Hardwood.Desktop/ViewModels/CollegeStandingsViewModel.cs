@@ -37,7 +37,7 @@ public sealed record PollCard(int Rank, Team Team, string Name, string Line, str
 /// Conference / Top 25 switch. CONFERENCE: pills for yours and the big ones (and every other in the list), the table in the
 /// game's own conference order (<see cref="CollegeWorld.ConferenceTable"/>; overall record before conference play, H134) with
 /// the conference W-L, overall, games back, streak, last five, points for and against, the margin and today's bracketology
-/// chip; the top eight (who play the conference tournament) on a blue edge with the cut line. TOP 25: you in the poll, your
+/// chip; the tournament's field (H382: each conference's own size) on a blue edge with the cut line. TOP 25: you in the poll, your
 /// conference's teams in it, this week's movement, then the 25 cards and who else is receiving votes
 /// (<see cref="CollegeWorld.Poll"/>, <see cref="CollegeWorld.PollPosition"/>).
 /// </summary>
@@ -51,8 +51,6 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         MineBg = B("#2A2414"), RowLine = B("#20252F"), WinBox = B("#22C55E"), WinInk = B("#06210F"), LossBox = B("#EF4444"),
         InBg = B("#1B2E24"), InFg = B("#A9E3BF"), OutBg = B("#2A1B1E"), OutFg = B("#D58A8A"), DimInk = B("#6B7383");
 
-    /// <summary>The teams that play a conference tournament (CollegeWorld's tournament draw: the top eight).</summary>
-    public const int TournamentPlaces = CollegeWorld.ConferenceTournamentPlaces;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _closedText = "";
@@ -146,8 +144,12 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         var confRec = table.ToDictionary(r => r.TeamId, r => (r.Wins, r.Losses));
         var lead = confRec[order[0]];
         var confGames = cw.Season.Games.Where(g => g.Stage == "Conference" && cw.ConferenceOf.GetValueOrDefault(g.HomeId) == conf.Key).ToList();
-        var dates = MarchCalendar.ConferenceTournament(cw.Season.Year, cw.Season.Weekdays);
-        TourneyLegend = $"{conf.Short} tournament (top {TournamentPlaces}), {dates[0]:MMM d}–{dates[^1]:MMM d}";
+        // H382 (run 468): the conference's own field and days (everyone up to 16 unless its real tournament leaves teams out).
+        int TournamentPlaces = cw.TournamentPlaces(conf.Key);
+        bool everyone = TournamentPlaces >= order.Count;
+        var dates = cw.Season.RoundDates.TryGetValue($"{conf.Short} tournament", out var drawn) && drawn.Count > 0 ? drawn
+            : MarchCalendar.ConferenceTournament(cw.Season.Year, cw.Season.Weekdays, cw.TournamentRounds(conf.Key));
+        TourneyLegend = $"{conf.Short} tournament ({(everyone ? $"all {TournamentPlaces}" : $"top {TournamentPlaces}")}), {dates[0]:MMM d}–{dates[^1]:MMM d}";
         EndLegend = confGames.Count > 0 ? $"Regular season ends {confGames.Max(g => g.Date):MMM d}" : "";
         string tourney = $"{conf.Short} tournament";
         int? champion = cw.Season.EventWinners.TryGetValue(tourney, out var w) ? w : null;
@@ -178,7 +180,7 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
                 me ? SquadHeaderModel.SoftAmber : SquadHeaderModel.Ink, me,
                 new Avalonia.Thickness(0, 0, 0, !before && pos == TournamentPlaces && order.Count > TournamentPlaces ? 2 : 1),
                 !before && pos == TournamentPlaces ? Blue : RowLine,
-                inT ? $"Top {TournamentPlaces}: plays the {conf.Short} tournament" : before ? "Conference play hasn't started: ordered by overall record" : $"Outside the top {TournamentPlaces}: no {conf.Short} tournament"));
+                inT ? (everyone ? $"Plays the {conf.Short} tournament (all {TournamentPlaces} do)" : $"Top {TournamentPlaces}: plays the {conf.Short} tournament") : before ? "Conference play hasn't started: ordered by overall record" : $"Outside the top {TournamentPlaces}: no {conf.Short} tournament"));
         }
         Table = rows;
         ConfNote = $"NCAA column: today's bracketology. LOCK = in whatever happens (the field is picked, or won the {conf.Short} tournament); IN · 9 = in today as a 9 seed; "
@@ -201,7 +203,8 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         {
             string back = myRow.Gb == "—" ? (myRow.Pos == 1 ? "top of the table" : "level with the leaders") : $"{myRow.Gb} {(myRow.Gb == "1" ? "game" : "games")} back";
             bool inside = myRow.Pos <= TournamentPlaces;
-            Headline = $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: {(inside ? "inside" : "outside")} the top {TournamentPlaces} for the {conf.Short} tournament.";
+            Headline = everyone ? $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: all {TournamentPlaces} play the {conf.Short} tournament."
+                : $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: {(inside ? "inside" : "outside")} the top {TournamentPlaces} for the {conf.Short} tournament.";
             HeadlineBrush = inside ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber;
         }
     }

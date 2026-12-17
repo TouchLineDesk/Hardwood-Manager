@@ -10,8 +10,22 @@ namespace Hardwood.Core.Season;
 public sealed partial class GameSession
 {
     /// <summary>A computer-run club changes coach; while you're out of work the job is open to you.</summary>
+    /// <summary>H652 (run 468): the day each club's current coach started (a change seen this session), so a struggling club
+    /// gives a new coach <see cref="NewCoachGraceDays"/> before it judges him. Not saved: after a reload the grace runs from the
+    /// job market's own record (the club's latest vacancy).</summary>
+    private readonly Dictionary<int, DateOnly> _coachSince = new();
+
+    /// <summary>H652 (run 468): about 20 games: a club doesn't fire a coach it hired this recently (Richmond fired three in a month).</summary>
+    public const int NewCoachGraceDays = 42;
+
+    /// <summary>Whether a club changed coach within <see cref="NewCoachGraceDays"/>.</summary>
+    private bool NewCoachAt(Team t) =>
+        (_coachSince.TryGetValue(t.Id, out var since) && Today.DayNumber - since.DayNumber < NewCoachGraceDays)
+        || Job.Vacancies.Any(v => v.TeamId == t.Id && Today.DayNumber - v.Opened.DayNumber < NewCoachGraceDays + 21);
+
     public void CoachLeaves(Team t, string how = "parted ways with")
     {
+        _coachSince[t.Id] = Today;
         string old = t.CoachName;
         if (Employed && IsStepUp(t))
         {
@@ -233,7 +247,7 @@ public sealed partial class GameSession
                 {
                     v.Status = "rejected";
                     t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
-                    Post($"{t.Abbreviation} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
+                    Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
                 }
             }
             else if (v.Status == "offered" && v.DecideOn <= Today) DeclineOffer(v.TeamId);
@@ -241,6 +255,7 @@ public sealed partial class GameSession
             {
                 v.Status = "filled";
                 t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
+                _coachSince[t.Id] = Today;
                 // Openings you didn't go for are news, not mail (critic review: 146 of these in one spell out of work).
                 PostWorld($"{t.Abbreviation} hire a coach", $"{t.FullName} have filled their opening with {t.CoachName}.", college: IsCollegeProgram(t));
             }
@@ -248,7 +263,8 @@ public sealed partial class GameSession
         // Keep the market moving: struggling clubs sometimes change coach mid-season.
         if (Phase == SessionPhase.RegularSeason && Today.DayOfWeek == DayOfWeek.Monday && !Job.Vacancies.Any(v => v.Status is "open" or "applied" or "offered"))
         {
-            var struggling = League.Teams.Where(t => Standings[t].Games >= 10 && Standings[t].WinPct < 0.42).OrderBy(t => Standings[t].WinPct).FirstOrDefault();
+            // H652 (run 468): a coach hired in the last six weeks gets his chance (the worst club fired three in a month).
+            var struggling = League.Teams.Where(t => Standings[t].Games >= 10 && Standings[t].WinPct < 0.42 && !NewCoachAt(t)).OrderBy(t => Standings[t].WinPct).FirstOrDefault();
             if (struggling != null && _rng.Chance(0.4)) CoachLeaves(struggling, "fired");
             // Overseas clubs too: a struggling club abroad sometimes looks for a new coach.
             else if (_rng.Chance(0.3))
@@ -257,7 +273,7 @@ public sealed partial class GameSession
                 if (comp != null)
                 {
                     var table = TableOf(comp);
-                    var weak = comp.Clubs.Where(t => table[t].Games >= 6 && table[t].WinPct < 0.35).OrderBy(t => table[t].WinPct).FirstOrDefault();
+                    var weak = comp.Clubs.Where(t => table[t].Games >= 6 && table[t].WinPct < 0.35 && !NewCoachAt(t)).OrderBy(t => table[t].WinPct).FirstOrDefault();
                     if (weak != null) CoachLeaves(weak, "fired");
                 }
             }

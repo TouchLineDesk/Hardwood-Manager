@@ -467,7 +467,7 @@ public sealed partial class GameSession
                 {
                     v.Status = "rejected";
                     t.CoachName = Successor(v, rng);
-                    Post($"{t.Abbreviation} went another way", $"{t.FullName} have hired {t.CoachName} instead. You stay with {HumanTeam.TheFullName}.", "Board");
+                    Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead. You stay with {HumanTeam.TheFullName}.", "Board");
                 }
             }
             else if (v.Status == "offered" && !summer && v.DecideOn <= Today) DeclineOffer(v.TeamId);
@@ -497,7 +497,7 @@ public sealed partial class GameSession
             {
                 v.Status = "rejected";
                 t.CoachName = Successor(v, rng);
-                Post($"{t.Abbreviation} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
+                Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
             }
         }
     }

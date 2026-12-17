@@ -564,7 +564,7 @@ public static class Assistant
                       "Watch who graduates next summer (the chip at the top) and who grows into their minutes."),
         ["Board"] = ("Your athletic director: the season goal (judged by March Madness), how confident the AD is in you, and the program's prestige and national rank. ADs fire coaches.",
                      "Track the target wins and the tournament goal; the rank says where the selection committee sees you."),
-        ["Standings"] = ("Your conference's table from conference games, and the national Top 25. The top eight in each conference play its tournament; the champion gets an automatic bid.",
+        ["Standings"] = ("Your conference's table from conference games, and the national Top 25. Each conference's tournament takes its real field (most take everyone, the top seeds with byes); the champion gets an automatic bid.",
                          "Win the conference tournament and you're in March Madness whatever your rating."),
         ["Schedule & Results"] = ("Every game this season: non-conference in November and December, conference play from January, then the conference tournament and March Madness.",
                                   "Invitationals and showcases against big names lift your rating for Selection Sunday."),

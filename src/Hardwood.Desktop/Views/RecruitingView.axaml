@@ -36,7 +36,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <c:CardGrid x:Name="RecruitColumns" MinItemWidth="340" MaxColumns="2" IsVisible="{Binding IsOpen}">
+      <c:CardGrid x:Name="RecruitColumns" MinItemWidth="340" MaxColumns="2" FillWhenFew="True" IsVisible="{Binding IsOpen}">
         <!-- Your board -->
         <Border x:Name="RecruitBoard" Classes="recruitCard" Margin="0,0,12,12" Padding="0" VerticalAlignment="Top">
           <StackPanel>

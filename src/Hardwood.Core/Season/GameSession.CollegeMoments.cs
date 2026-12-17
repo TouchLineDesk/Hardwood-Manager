@@ -25,8 +25,8 @@ public sealed partial class GameSession
     /// <summary>Other programs' court storms reach your digest only when the visitor was ranked this high or better.</summary>
     public const int StormRankNational = 5;
 
-    /// <summary>The day the conference tournaments begin: the Friday before Selection Sunday (K39, run 204; March 10 in a
-    /// season started before v0.192.0).</summary>
+    /// <summary>The day an eight-team conference tournament begins: the Friday before Selection Sunday (K39, run 204; March 10
+    /// in a season started before v0.192.0). H382 (run 468): bigger fields start earlier; read the drawn <c>RoundDates</c>.</summary>
     public static DateOnly ConferenceTournamentDay(int seasonYear, bool weekdays = true) => MarchCalendar.ConferenceTournament(seasonYear, weekdays)[0];
 
     /// <summary>The first Friday on or after October 10 of a season's year: Midnight Madness.</summary>
@@ -141,15 +141,27 @@ public sealed partial class GameSession
     // ------------------------------------------------------------------------------------------
     // Championship Week
 
+    private static readonly string[] SmallNumbers = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen" };
+
+    /// <summary>"four", "fifteen": a small count in words (digits from 17).</summary>
+    private static string Words(int n) => n >= 0 && n < SmallNumbers.Length ? SmallNumbers[n] : n.ToString();
+
     private void ChampionshipWeek(CollegeWorld c)
     {
-        var start = ConferenceTournamentDay(c.Season.Year, c.Season.Weekdays);
-        if (Today != start.AddDays(-1)) return;
         var conf = MyConference;
         if (conf == null) return;
         string ev = $"{conf.Short} tournament";
+        // H382 (run 468): each conference's own days (a 16-team field starts Thursday, an 8-team one Friday).
+        var days = c.Season.RoundDates.TryGetValue(ev, out var drawn) && drawn.Count > 0 ? drawn
+            : MarchCalendar.ConferenceTournament(c.Season.Year, c.Season.Weekdays, c.TournamentRounds(conf.Key));
+        var start = days[0]; var finalDay = days[^1];
+        if (Today != start.AddDays(-1)) return;
         var games = c.Season.Games.Where(g => g.Event == ev).ToList();
         if (games.Count == 0) return; // the regular season isn't over (the tournaments are drawn when it is)
+        int places = c.TournamentPlaces(conf.Key);
+        int firstRound = c.FirstRoundOf(ev, HumanTeam.Id);
+        bool bye = firstRound > 0;
+        int toWin = days.Count - Math.Max(0, firstRound);
         var p = c.Bracketology();
         string status = p.StatusOf(HumanTeam.Id);
         bool lockIn = p.Seeds.TryGetValue(HumanTeam.Id, out var seed) && seed <= 8 && !p.AutoBids.ContainsKey(HumanTeam.Id);
@@ -158,17 +170,28 @@ public sealed partial class GameSession
             : p.LastFourIn.Contains(HumanTeam.Id) ? "We're one of the last four in: a win or two this week should be enough; an early loss leaves it to the committee."
             : p.FirstFourOut.Contains(HumanTeam.Id) || p.NextFourOut.Contains(HumanTeam.Id) ? $"We're on the wrong side of the bubble ({status.ToLowerInvariant()}): a run to the final would change that, and the title takes the automatic bid."
             : p.AutoBids.ContainsKey(HumanTeam.Id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
-            : "Our only way into March Madness is the automatic bid: win three games in three days.";
+            : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
         var mine = games.FirstOrDefault(g => g.HomeId == HumanTeam.Id || g.AwayId == HumanTeam.Id);
+        bool inField = firstRound >= 0;
         var table = c.ConferenceTable(conf.Key);
         int place = table.FindIndex(r => r.TeamId == HumanTeam.Id) + 1;
         string title, body;
-        if (mine == null)
+        if (!inField)
         {
             title = $"Championship Week: we're not in the {ev}";
-            body = $"Only the top eight of the {conf.Name} play in its tournament, and {HumanTeam.FullName} finished {Ordinal(place)}. "
+            body = $"Only the top {Words(places)} of the {conf.Name} play in its tournament, and {HumanTeam.FullName} finished {Ordinal(place)}. "
                 + (p.In(HumanTeam.Id) ? "We'll wait for Selection Sunday: " + stakes : "March Madness is gone unless the committee surprises everyone; the NIT takes the 32 best teams left out.")
-                + $"\nThe {ev} runs {start:MMM d}-{start.AddDays(2).Day}.";
+                + $"\nThe {ev} runs {start:MMM d}-{finalDay.Day}.";
+        }
+        else if (mine == null)
+        {
+            var leader = c.Program(table[0].TeamId)!;
+            title = $"Championship Week: a bye in the {ev}";
+            var firstDay = days[Math.Min(firstRound, days.Count - 1)];
+            body = $"{HumanTeam.FullName} are the No. {place} seed in the {ev} and skip {(firstRound == 1 ? "the first round" : $"the first {Words(firstRound)} rounds")}: we play on {firstDay:ddd, MMM d} against the winner of the games before. "
+                + $"The final is on {finalDay:ddd, MMM d}; the champions take the {conf.Short}'s automatic bid to March Madness."
+                + (leader != HumanTeam ? $" {leader.FullName} are the top seed." : "")
+                + $"\n{stakes}\nEvery conference crowns its champion by Selection Sunday.";
         }
         else
         {
@@ -176,7 +199,7 @@ public sealed partial class GameSession
             var leader = c.Program(table[0].TeamId)!;
             title = $"Championship Week: the {ev} starts tomorrow";
             body = $"{HumanTeam.FullName} are the No. {place} seed in the {ev}: first up, {CollegeWorld.WithRank(c.Rank(opp), c.Program(opp)!.FullName)} on {mine.Date:ddd, MMM d}. "
-                + $"The final is on {start.AddDays(2):ddd, MMM d}; the champions take the {conf.Short}'s automatic bid to March Madness."
+                + $"The final is on {finalDay:ddd, MMM d}; the champions take the {conf.Short}'s automatic bid to March Madness."
                 + (leader != HumanTeam ? $" {leader.FullName} are the top seed." : "")
                 + $"\n{stakes}\nEvery conference crowns its champion by Selection Sunday.";
         }
