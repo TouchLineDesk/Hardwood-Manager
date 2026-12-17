@@ -558,7 +558,7 @@ public sealed class GameSimulator
         private (OffensiveSystem System, DefensiveScheme Scheme)? DueRead(Side us, Side them)
         {
             var t = us.Team.Tactic;
-            if (t.Auto || !t.HalftimeAdjust) return null;
+            if (t.Auto || !t.HalftimeAdjust || t.KeepSystem) return null;   // K52: "keep my system" keeps it all game
             // Both benches read what the other ran in the first half, even when the other's own read is already on.
             if (Read(us, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
             return sys == t.System && sch == t.Scheme ? null : (sys, sch);
@@ -1093,7 +1093,8 @@ public sealed class GameSimulator
             static long Key(Player[] five) { long k = 0; foreach (var p in five) k += (long)p.Id * 2654435761L; return k; }
             int tac = (int)off.Tac.System * 16 + (int)def.Tac.Scheme;
             var key = (Key(off.OnCourt), Key(def.OnCourt), tac);
-            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague);
+            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague)
+                + Familiarity.Logit(off.Team.Tactic, off.Tac.System, def.Team.Tactic, def.Tac.Scheme, _cfg);   // K52 (run 463)
             return v;
         }
         private double _fitLogit;

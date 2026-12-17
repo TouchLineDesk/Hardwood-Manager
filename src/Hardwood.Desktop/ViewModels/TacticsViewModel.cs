@@ -278,6 +278,15 @@ public sealed partial class TacticsViewModel : PageViewModel
     [ObservableProperty] private string _pressFitText = "";
     [ObservableProperty] private bool _halftimeAdjust;
     partial void OnHalftimeAdjustChanged(bool value) { if (!_loading) { Tac.HalftimeAdjust = value; Changed(); } }
+    /// <summary>K52 (run 463): how many more games of this plan until it is fluid (85%).</summary>
+    private static string FamiliarGames(double fo, double fd)
+    {
+        int n = Math.Max(Familiarity.GamesTo(fo), Familiarity.GamesTo(fd));
+        return n == 0 ? " Fluid now." : $" {n} more game{(n == 1 ? "" : "s")} of this plan to make it fluid.";
+    }
+    /// <summary>K52 (run 463): "keep my system, adjust per opponent".</summary>
+    [ObservableProperty] private bool _keepSystem;
+    partial void OnKeepSystemChanged(bool value) { if (!_loading) { Tac.KeepSystem = value; Changed(); } }
     [ObservableProperty] private bool _assistantPlans;
     partial void OnAssistantPlansChanged(bool value) { if (!_loading) SetAssistantDecides(value); }   // run 347: one hand-over for both switches
 
@@ -561,6 +570,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         PressFitText = $"Your rotation suits the press {StarText(pf * 5)}"
                        + (Hardwood.Core.Model.Systems.PressReasons(rot).FirstOrDefault() is { } why ? $": {char.ToLowerInvariant(why.Text[0])}{why.Text[1..]}." : ".");
         HalftimeAdjust = t.HalftimeAdjust;
+        KeepSystem = t.KeepSystem;
         AssistantPlans = t.AssistantPlans;
 
         Presets.Clear();
@@ -668,6 +678,12 @@ public sealed partial class TacticsViewModel : PageViewModel
         }
         else pw.Add(new TacticWord("Next", "No game", "No game on your schedule yet.", text));
         pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : "You set the plan; the assistant only advises.", text));
+        // K52 (run 463): how well the side knows the plan it would run (familiarity grows with use).
+        double fo = Familiarity.Of(t, t.System), fd = Familiarity.Of(t, t.Scheme);
+        pw.Add(new TacticWord("Familiar", $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
+            $"How well your players know {Hardwood.Core.Model.Systems.Name(t.System).ToLower()} ({fo * 100:F0}%) and {Hardwood.Core.Model.Systems.Name(t.Scheme).ToLower()} defence ({fd * 100:F0}%). "
+            + "Every game you run a plan they learn it a little more, and forget the others a little: about 20 games of one plan makes it fluid. "
+            + "A plan above the league's usual is worth a little on every shot; one they rarely run costs a little." + FamiliarGames(fo, fd), text));
         pw.Add(new TacticWord("Late", t.LateGamePreset ?? "As is", "Late-game tactics (last 5 minutes, within 6 points): " + (t.LateGamePreset is { } lg ? $"the \"{lg}\" preset." : "keep the current tactics."), text));
         PlanWords = pw;
 

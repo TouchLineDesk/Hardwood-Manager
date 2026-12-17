@@ -390,6 +390,7 @@ public static class Program
             if (ArgValue(args, "--stretch") is { } st) cfg.HalfCourtStretch = double.Parse(st, inv); // D84 B (run 409)
             if (ArgValue(args, "--liveball") is { } lb) cfg.LiveBallClock = double.Parse(lb, inv); // D91 C (run 412)
             if (ArgValue(args, "--rebpow") is { } rpw) cfg.ReboundSharePower = double.Parse(rpw, inv);
+            if (ArgValue(args, "--famk") is { } fk) cfg.FamiliarityLogit = double.Parse(fk, inv); // K52 (run 463): 0 = no familiarity
             // H271 + H581 (run 443): the three-point zones' base (added to both) and the shooting knobs.
             if (ArgValue(args, "--three") is { } th) { double d = double.Parse(th, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + d : x).ToArray(); }
             if (ArgValue(args, "--two") is { } tw) { double d = double.Parse(tw, inv); cfg.ZoneBaseLogit = cfg.ZoneBaseLogit.Select((x, z) => z < 3 ? x + d : x).ToArray(); }

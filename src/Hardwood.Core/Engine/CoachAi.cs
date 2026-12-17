@@ -143,7 +143,7 @@ public static class CoachAi
     public static (OffensiveSystem system, DefensiveScheme scheme) PlanFor(Team team, Team opp, DateOnly? on, bool college = false)
     {
         var rot = Rotation(team, on);
-        if (rot.Count == 0) return (team.Tactic.System, team.Tactic.Scheme);
+        if (rot.Count == 0 || (team.Tactic.KeepSystem && !team.Tactic.Auto && !team.Tactic.AssistantPlans)) return (team.Tactic.System, team.Tactic.Scheme);
         var (theirSystem, theirScheme) = TheirPlan(opp, team, on, college);
         var miss = Misses(team, opp, on);
         var sys = RankSystems(rot, theirScheme, FitLevel.Of(team, college), team.Lean); var sch = RankSchemes(rot, theirSystem, FitLevel.Of(team, college), team.Lean);
@@ -260,7 +260,13 @@ public static class CoachAi
     public static void Prepare(Team team, Team opp, DateOnly? on, bool college = false, EngineConfig? cfg = null)
     {
         var t = team.Tactic;
-        if (!t.Auto && !t.AssistantPlans) return;
+        if (!t.Auto && !t.AssistantPlans)
+        {
+            // K52 (run 463): "keep my system, adjust per opponent": his system and scheme stay; the assistant sets the
+            // star matchup and the double for tonight's opponent (his misses and all, as for every call he makes).
+            if (t.KeepSystem && Rotation(team, on).Count > 0) (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);
+            return;
+        }
         var rot = Rotation(team, on);
         if (rot.Count == 0) return;
         (t.System, t.Scheme) = PlanFor(team, opp, on, college);
@@ -279,6 +285,7 @@ public static class CoachAi
         t.RecentSchemes.Add(t.Scheme);
         if (t.RecentSystems.Count > RecentKept) t.RecentSystems.RemoveRange(0, t.RecentSystems.Count - RecentKept);
         if (t.RecentSchemes.Count > RecentKept) t.RecentSchemes.RemoveRange(0, t.RecentSchemes.Count - RecentKept);
+        Familiarity.Record(t);   // K52 (run 463): running a plan is practising it
     }
 
     /// <summary>

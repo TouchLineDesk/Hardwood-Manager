@@ -125,6 +125,9 @@ public sealed class EngineConfig
     /// old fit logit): measured with `hardwood planrange --college`, a college bench's best plan is worth no more than
     /// Balanced/man (its plan weighs fit at the pros' rate, run 351's review M1), so raising the stakes there waits on that.</summary>
     public double CollegeMatchupLogit { get; set; } = 1.0;
+    /// <summary>K52 (run 463): shot logit per unit of familiarity above the league's usual (<see cref="Familiarity"/>), the
+    /// offence's with its system less the defence's with its scheme. Measured with `TacticsLab`.</summary>
+    public double FamiliarityLogit { get; set; } = 0.1;
     /// <summary>Logit per role-suitability star above 3 for the shooter.</summary>
     public double RoleFitLogit { get; set; } = 0.015;
     /// <summary>Doubled star: his shot share is multiplied by this; he faces this much extra contest; his teammates this much less.</summary>
