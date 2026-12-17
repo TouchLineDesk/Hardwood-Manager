@@ -277,12 +277,12 @@ public sealed partial class BoardViewModel : PageViewModel
 
     public static (string label, string colour) Mood(double c) => Board.Mood(c, false);
 
-    /// <summary>H70 (run 123): "Critical" needs a losing record; before a ball is bounced, last season's record counts.</summary>
     /// <summary>H631 (run 462): the one mood word every page shows: "New" until the board has five games of yours to judge,
     /// then <see cref="Board.Mood"/>.</summary>
     public static (string Label, string Colour) MoodNow(Hardwood.Core.Season.GameSession s) =>
         s.NotYetJudged ? ("New", "#8B96A5") : Board.Mood(s.Job.Confidence, WinningForMood(s));
 
+    /// <summary>H70 (run 123): "Critical" needs a losing record; before a ball is bounced, last season's record counts.</summary>
     public static bool WinningForMood(Hardwood.Core.Season.GameSession s) =>
         s.MyRecord is { Games: > 0 } r ? r.Wins >= r.Losses : s.Job.LastSeasonWinning ?? false;
 
@@ -323,7 +323,7 @@ public sealed partial class BoardViewModel : PageViewModel
             // H169 (run 172): the bars say what they're out of, and each has the word its style uses.
             PatienceText = $"{o.Patience} of 20 · {o.PatienceWord}"; AmbitionText = $"{o.Ambition} of 20 · {o.AmbitionWord}";
             var e = job.Current;
-            Goal = e == null ? "" : $"{Board.Upper(Board.GoalText(e, ctx))} · about {e.TargetWins} wins needed";
+            Goal = e == null ? "" : $"{Board.Upper(Board.GoalText(e, ctx))} · " + (e.Survive ? $"the owner hopes for about {e.TargetWins} wins; the table decides" : $"about {e.TargetWins} wins needed");
             bool over = s.Phase is Hardwood.Core.Season.SessionPhase.Postseason or Hardwood.Core.Season.SessionPhase.Offseason;
             if (s.MyLeagueGamesLeft) over = false;   // H318 (run 324): abroad, the NBA's calendar isn't your league's
             bool hiredAfter = HiredAfterSeason(s) && (over || rec.Games >= ctx.SeasonGames);

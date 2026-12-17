@@ -410,11 +410,11 @@ public static class UsaPyramid
         return div != null && table.FirstOrDefault(id => div.Any(x => x.Id == id)) == t.Id;
     }
 
-    /// <summary>H639 (run 462): the division a tier 2–4 club is last in today (the place that goes down), or null: not in the
-    /// relegation place, no game played yet, or tier 5 (nothing below it). Read by the board's weekly mood for a "stay up" goal.</summary>
+    /// <summary>H639 (run 462): the division a tier 2–4 club (national or regional) is last in today (the place that goes
+    /// down), or null: not in the relegation place, no game played yet, or tier 5 (nothing below it). Read by the board's weekly mood for a "stay up" goal.</summary>
     public static string? LastInDivision(WorldCompetition c, Team t)
     {
-        if (!IsNational(c.Key) || c.Key == Tier5 || !c.Season.Fixtures.Any(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id))) return null;
+        if (Level(c.Key) is < 2 or > 4 || !c.Season.Fixtures.Any(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id))) return null;
         var table = c.Season.Table().Select(r => r.TeamId).ToList();
         var (name, teams) = Divisions(c.Key, c.Clubs).FirstOrDefault(d => d.Teams.Contains(t));
         if (teams == null || teams.Count < 2) return null;

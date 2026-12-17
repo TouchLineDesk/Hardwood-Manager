@@ -142,7 +142,7 @@ public static class DraftNight
             else if (myClub) { who = Host; line = $"That's your pick: {p.Name}, {Pos(p)} out of {sch}. Our board had him {Ordinal(rank)}: {GradeLine(rank, d.Pick, PassedOver(pool, picks, d))}."; }
             else if (rank == 1) { who = Numbers; line = d.Pick == 1 ? $"The best graduate on our board goes first. No surprise." : $"The best graduate on our board, and he lasted to {Ordinal(d.Pick)}. {d.Team.FullName} will be thrilled."; }
             else if (Steal(rank, d.Pick)) { who = Numbers; line = $"A steal at {d.Pick}: our board had {first} {Ordinal(rank)}."; }
-            else if (rank >= d.Pick + 5) { who = Numbers; line = $"A reach: our board had {first} {Ordinal(rank)}. {d.Team.FullName} see something we don't."; }
+            else if (PassedOver(pool, picks, d) >= 5) { who = Numbers; line = $"A reach: our board had {first} {Ordinal(rank)}. {d.Team.FullName} see something we don't."; }
             else { who = Host; line = $"{Pos(p, true)} out of {sch}; potential {r}."; }
             beats.Add(new DraftBeat(PickIn, d.Pick, d.Team, p, sch, r.ToString(), announce, who, line, myClub, grad));
         }

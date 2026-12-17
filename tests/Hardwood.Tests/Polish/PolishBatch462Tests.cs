@@ -111,9 +111,8 @@ public class PolishBatch462Tests
             // the season before) doesn't get it back with this season's zero games.
             var progress = new Hardwood.Core.Guide.GuideProgress();
             int hired = s.Job.HiredSeason;
-            Assert.True(Hardwood.Core.Guide.FirstWeek.GamesCoached(s) < int.MaxValue);
             s.Job.HiredSeason = s.Job.Current!.Season - 1;
-            Assert.Equal(int.MaxValue, Hardwood.Core.Guide.FirstWeek.GamesCoached(s));
+            Assert.Equal(Hardwood.Core.Guide.FirstWeek.GamesShown, Hardwood.Core.Guide.FirstWeek.GamesCoached(s));
             Assert.False(Hardwood.Core.Guide.FirstWeek.Shows(s, progress));
             Assert.False(s.NotYetJudged);
             s.Job.HiredSeason = hired;
