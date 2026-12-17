@@ -113,6 +113,9 @@ public sealed class JobState
     public int? HiredWins { get; set; }
     public int? HiredLosses { get; set; }
     public List<Vacancy> Vacancies { get; set; } = new();
+    /// <summary>H652 (run 468): the day each computer club's current coach started, for clubs that changed coach since
+    /// v0.454.0 (a club gives a new coach six weeks before it judges him). Older saves load it empty.</summary>
+    public Dictionary<int, DateOnly> CoachSince { get; set; } = new();
     public List<ConfidencePoint> History { get; set; } = new();
     /// <summary>The last warning level the board gave (0 none, 1 concerned, 2 under threat), so warnings aren't repeated.</summary>
     public int WarningLevel { get; set; }

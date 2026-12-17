@@ -9,23 +9,20 @@ namespace Hardwood.Core.Season;
 /// <summary>Your job, part 2: coaches leaving, sackings, applications, offers and the daily job market. (Moved out of GameSession.cs; no logic changes.)</summary>
 public sealed partial class GameSession
 {
-    /// <summary>A computer-run club changes coach; while you're out of work the job is open to you.</summary>
-    /// <summary>H652 (run 468): the day each club's current coach started (a change seen this session), so a struggling club
-    /// gives a new coach <see cref="NewCoachGraceDays"/> before it judges him. Not saved: after a reload the grace runs from the
-    /// job market's own record (the club's latest vacancy).</summary>
-    private readonly Dictionary<int, DateOnly> _coachSince = new();
-
     /// <summary>H652 (run 468): about 20 games: a club doesn't fire a coach it hired this recently (Richmond fired three in a month).</summary>
     public const int NewCoachGraceDays = 42;
 
     /// <summary>Whether a club changed coach within <see cref="NewCoachGraceDays"/>.</summary>
     private bool NewCoachAt(Team t) =>
-        (_coachSince.TryGetValue(t.Id, out var since) && Today.DayNumber - since.DayNumber < NewCoachGraceDays)
+        (Job.CoachSince.TryGetValue(t.Id, out var since) && Today.DayNumber - since.DayNumber < NewCoachGraceDays)
         || Job.Vacancies.Any(v => v.TeamId == t.Id && Today.DayNumber - v.Opened.DayNumber < NewCoachGraceDays + 21);
 
+    /// <summary>A computer-run club changes coach; while you're out of work the job is open to you.</summary>
     public void CoachLeaves(Team t, string how = "parted ways with")
     {
-        _coachSince[t.Id] = Today;
+        foreach (var id in Job.CoachSince.Where(kv => Today.DayNumber - kv.Value.DayNumber >= NewCoachGraceDays).Select(kv => kv.Key).ToList())
+            Job.CoachSince.Remove(id);   // only the grace period needs remembering
+        Job.CoachSince[t.Id] = Today;
         string old = t.CoachName;
         if (Employed && IsStepUp(t))
         {
@@ -255,7 +252,7 @@ public sealed partial class GameSession
             {
                 v.Status = "filled";
                 t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
-                _coachSince[t.Id] = Today;
+                Job.CoachSince[t.Id] = Today;
                 // Openings you didn't go for are news, not mail (critic review: 146 of these in one spell out of work).
                 PostWorld($"{t.Abbreviation} hire a coach", $"{t.FullName} have filled their opening with {t.CoachName}.", college: IsCollegeProgram(t));
             }

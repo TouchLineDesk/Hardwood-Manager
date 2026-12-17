@@ -196,7 +196,7 @@ public sealed partial class CollegeViewModel
         MarchRows = rows;
         MovesNote = !alive && now.Standing != MarchStanding.Won ? "Your conference tournament is over: the committee decides by the selection rating."
             : now.Standing == MarchStanding.Won ? "" : drawn ? $"The committee picks by the selection rating and the automatic bids: win the {conf.Short} tournament and you're in whatever happens."
-            : $"The committee picks by the selection rating and the automatic bids. The top {c.TournamentPlaces(conf.Key)} play the {conf.Short} tournament: win it and you're in whatever happens.";
+            : $"The committee picks by the selection rating and the automatic bids. {(c.TournamentPlaces(conf.Key) >= c.InConference(conf.Key).Count() ? $"All {c.TournamentPlaces(conf.Key)}" : $"The top {c.TournamentPlaces(conf.Key)}")} play the {conf.Short} tournament: win it and you're in whatever happens.";
         BubbleChip Chip(int id) => new(c.Program(id)!, c.Program(id)!.City, c.Record(id) is var (bw, bl) ? $"{bw}-{bl}" : "", c.Resume(id), id == me ? SquadHeaderModel.Gold : MarchLine);
         BubbleWatch = new List<BubbleGroup>
         {

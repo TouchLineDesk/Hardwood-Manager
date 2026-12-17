@@ -1109,6 +1109,13 @@ public sealed partial class CollegeWorld
     /// <summary>H382 (run 468): how many of a conference's programs play its tournament.</summary>
     public int TournamentPlaces(string conferenceKey)
     {
+        // Review: a season drawn before v0.454.0 keeps the top eight it was drawn with.
+        if (Conferences.FirstOrDefault(c => c.Key == conferenceKey) is { } info && $"{info.Short} tournament" is var ev
+            && Season.RoundDates.ContainsKey(ev) && !Season.Brackets.ContainsKey(ev))
+        {
+            var drawn = Season.Games.Where(g => g.Event == ev && g.Round == 0).SelectMany(g => new[] { g.HomeId, g.AwayId }).Distinct().Count();
+            if (drawn > 0) return drawn;
+        }
         int members = InConference(conferenceKey).Count();
         int cap = RealTournamentFields.TryGetValue(conferenceKey, out var f) ? f : 16;
         return Math.Max(2, Math.Min(Math.Min(members, cap), 16));

@@ -153,7 +153,6 @@ public sealed partial class YearViewModel : PageViewModel
          ?? Events.Where(e => !e.Past(s.Today)).OrderBy(e => e.Start).FirstOrDefault()
          ?? Events.LastOrDefault())?.Id ?? "";
 
-    /// <summary>The year's events from the game's own calendar rules.</summary>
     /// <summary>H382 (run 468): "All 14 play" / "The top 15 play" for a conference's tournament.</summary>
     private static string FieldWords(CollegeWorld cw, string? confKey)
     {
@@ -163,6 +162,7 @@ public sealed partial class YearViewModel : PageViewModel
         return places >= members ? $"All {members} play" : $"The top {places} play";
     }
 
+    /// <summary>The year's events from the game's own calendar rules.</summary>
     public static List<YearEvent> Build(GameSession s, CollegeWorld cw, int y)
     {
         var list = new List<YearEvent>();
