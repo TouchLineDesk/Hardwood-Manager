@@ -48,6 +48,8 @@ public sealed class StealSpreadTests
             Assert.Equal(EngineConfig.OutsideNbaStealWeights, (c.StealRatingPower, c.StealGamblePower, c.StealRepeatDecay));
         }
         Assert.Equal(5.0, EngineConfig.Default.For(Rules.Nba).StealGamblePower);
+        // A 48-minute game that takes For's clone path (a neutral floor) keeps the pros' pick.
+        Assert.Equal(5.0, EngineConfig.Default.For(Rules.Nba with { NeutralSite = true }).StealGamblePower);
     }
 
     [Fact]

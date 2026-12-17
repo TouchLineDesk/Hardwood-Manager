@@ -329,7 +329,7 @@ public static class BalanceAudit
         m.Add(new("NABL competitive balance", "Rebounding leader (per game)", "0.0", rebLeader, 12.5, 16.0, "NBA 2018-25: 13.5-15.6"));
         // H609 + H599 (run 465): 9-17 men averaged 2.0+ steals (star scorers among them) and 11-12 steal games came every
         // few seasons. Real 2024-25: about 3 at 2.0+; 11 steals in a game twice in 50 years, 10 a handful of times.
-        m.Add(new("NABL competitive balance", "Players at 2.0+ steals a game (50+ games)", "0", at2stl, 1, 6, "NBA 2018-25: about 1-4"));
+        m.Add(new("NABL competitive balance", "Players at 2.0+ steals a game (50+ games)", "0", at2stl, 1, 6, "NBA 2018-25: about 1-4 (band 1-6: the 25-season mean)"));
         m.Add(new("NABL competitive balance", "Most steals by one player in a game", "0", stlGameMax, 5, 10, "NBA: 11 is the record (twice); 7-9 most seasons"));
         m.Add(new("NABL games", "Home win %", "0.000", home, 0.53, 0.60, "NBA 2018-25"));
         m.Add(new("NABL games", "Games going to overtime", "0.000", ot, 0.04, 0.08, "NBA ~5-6%"));

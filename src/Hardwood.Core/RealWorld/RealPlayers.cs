@@ -373,7 +373,7 @@ public static class RealPlayers
     public static readonly Attr[] DefenceRatings = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense };
     /// <summary>H609 (run 465): the ratings <see cref="Shape"/>'s attribute-mean restore leaves alone: the three defence
     /// ratings and the steal rating, all rated from what he does.</summary>
-    public static readonly Attr[] RatedFromPlay = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense, Attr.Steal };
+    public static readonly Attr[] RatedFromPlay = DefenceRatings.Append(Attr.Steal).ToArray();
     /// <summary>H609 (run 465): share of the ability gap above CA 130's mean taken out of the steal rating (the defence
     /// ratings take <see cref="DefenceAbilityPull"/>). Before, star scorers sat at 17-20 and averaged 2.0+ steals.</summary>
     public const double StealAbilityPull = 1.0;
@@ -420,6 +420,8 @@ public static class RealPlayers
         }
         // H609 (run 465): the steal rating already carries his real steal rate (Shape's nudge); take the ability tie out of it
         // too, so a star scorer's hands are rated by his steals, not his overall ability.
+        // (Review Low: the pull scales with the nudged value, so a high-ability specialist gives back a little more than a
+        // scorer of his ability; his real rate still puts him well ahead.)
         Set(Attr.Steal, 0, StealAbilityPull);
         Set(Attr.PerimeterDefense, 0.6 * stlZ - LoadPerimeter * load + (big ? 0 : honours));
         Set(Attr.InteriorDefense, 1.0 * blkZ - LoadInterior * load + (big ? honours : 0));
