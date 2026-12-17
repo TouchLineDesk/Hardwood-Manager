@@ -372,6 +372,7 @@ public sealed class EngineConfig
         bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
         // H271 + H581 (run 443): only the 48-minute game takes the new shooting bases, three rate and knee.
         bool outsideNba = college || rules.GameMinutes < 48;
+        if (outsideNba) c.FamiliarityLogit = 0;   // K52 (run 463): familiarity is the pros' (48-minute) game only for now
         var baseLogit = outsideNba ? OutsideNbaZoneBaseLogit : ZoneBaseLogit;
         var baseWeight = outsideNba ? OutsideNbaZoneBaseWeight : ZoneBaseWeight;
         c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;

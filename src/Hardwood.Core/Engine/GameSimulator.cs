@@ -286,6 +286,9 @@ public sealed class GameSimulator
         /// plan and the read that took its place in <see cref="Team.Tactic"/> (so every live control shows what is played).</summary>
         public (OffensiveSystem System, DefensiveScheme Scheme) TipPlan;
         public bool ReadSettled;
+        /// <summary>K52 (run 463): the side's familiarity as it stood at tip-off (copied, so a page that swaps or edits the
+        /// team's tactic during a watched game can't move the result).</summary>
+        public Tactic Known { get; }
         public ((OffensiveSystem System, DefensiveScheme Scheme) Own, (OffensiveSystem System, DefensiveScheme Scheme) Read)? LiveRead;
 
         public Tactic ClutchTactic(TacticPreset preset)
@@ -302,6 +305,7 @@ public sealed class GameSimulator
         {
             Tac = team.Tactic;
             TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
+            Known = new Tactic { SystemFamiliarity = (double[]?)team.Tactic.SystemFamiliarity?.Clone(), SchemeFamiliarity = (double[]?)team.Tactic.SchemeFamiliarity?.Clone() };   // K52: fixed at tip-off
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
             // H397 (run 336): one rule for every page that shows the five. H357 (run 391): in a pro game a computer coach
@@ -1094,7 +1098,7 @@ public sealed class GameSimulator
             int tac = (int)off.Tac.System * 16 + (int)def.Tac.Scheme;
             var key = (Key(off.OnCourt), Key(def.OnCourt), tac);
             if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague)
-                + Familiarity.Logit(off.Team.Tactic, off.Tac.System, def.Team.Tactic, def.Tac.Scheme, _cfg);   // K52 (run 463)
+                + Familiarity.Logit(off.Known, off.Tac.System, def.Known, def.Tac.Scheme, _cfg);   // K52 (run 463)
             return v;
         }
         private double _fitLogit;
