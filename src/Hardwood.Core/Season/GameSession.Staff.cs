@@ -58,6 +58,8 @@ public sealed partial class GameSession
         double gap = Standing(st) - ClubPull;
         long baseWage = StaffPayFor(st);
         int years = st.Age(Today) < 50 ? 3 : 2;
+        if (StaffTalksOver(st))   // run 459: he ended the talks
+            return new StaffAnswer(false, baseWage, years, $"{st.Name} has ended the talks: he won't talk to you again this season.");
         if (gap > 12)
             return new StaffAnswer(false, baseWage, years,
                 $"{st.Name} thanks you for your time, but he's after a bigger club (his standing {Standing(st):0}, your club's pull {ClubPull:0}). Win more, or grow your reputation, and ask again.");
@@ -89,6 +91,7 @@ public sealed partial class GameSession
         if (st.TeamId != HumanTeam.Id) return new StaffAnswer(false, 0, 0, $"{st.Name} doesn't work for you.");
         if (!InNabl) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} stays: staff contracts don't run out in this league.", NoEnd: true);   // run 367
         if (st.ContractYears > 1) return new StaffAnswer(false, st.Salary, st.ContractYears, $"{st.Name} has {st.ContractYears} years left; talk again in his final year.");
+        if (StaffTalksOver(st)) return new StaffAnswer(false, st.Salary, 0, $"{st.Name} has ended the talks: he leaves when his deal ends in the summer of {StaffDealEnds(st)}.");   // run 459
         double gap = Standing(st) - ClubPull;
         double winPct = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
         if (gap > 18 && winPct < 0.45)

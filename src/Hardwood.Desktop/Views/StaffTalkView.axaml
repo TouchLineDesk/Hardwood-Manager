@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.StaffTalkView"
+             x:DataType="vm:StaffTalkViewModel">
+  <!-- Run 459 (`danny-choices-dec16`): staff contract talks. A wage, the years where staff deals run out, and a candidate's post. -->
+  <Border Background="#1D2433" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="8" Padding="12">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Title}" Classes="drawnHead" VerticalAlignment="Center"/>
+        <TextBlock x:Name="StaffAskLine" Grid.Column="1" Text="{Binding AskLine}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0,0,0"/>
+      </Grid>
+      <TextBlock Text="Wage a year, $M" FontSize="12" Foreground="#C8CDD6"/>
+      <Grid ColumnDefinitions="36,*,36">
+        <Button x:Name="StaffWageDown" Content="−" Command="{Binding WageDownCommand}" Height="34" Padding="0" FontSize="18" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Lower the wage"/>
+        <NumericUpDown x:Name="StaffWageBox" Grid.Column="1" Value="{Binding Wage}" ShowButtonSpinner="False" Increment="{Binding WageStep}" Minimum="0" FormatString="0.00" FontSize="16" FontWeight="ExtraBold" HorizontalContentAlignment="Center" Margin="6,0"/>
+        <Button x:Name="StaffWageUp" Grid.Column="2" Content="+" Command="{Binding WageUpCommand}" Height="34" Padding="0" FontSize="18" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Raise the wage"/>
+      </Grid>
+      <StackPanel Spacing="6" IsVisible="{Binding ShowYears}">
+        <TextBlock Text="Years" FontSize="12" Foreground="#C8CDD6"/>
+        <ItemsControl x:Name="StaffYearPicks" ItemsSource="{Binding YearPicks}" Margin="0,0,-4,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+            <Button Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" Height="32" Padding="0" Margin="0,0,4,0" ToolTip.Tip="{Binding Tip}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold"/></Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel Spacing="6" IsVisible="{Binding ShowRoles}">
+        <TextBlock Text="Post" FontSize="12" Foreground="#C8CDD6"/>
+        <ItemsControl x:Name="StaffRolePicks" ItemsSource="{Binding RolePicks}" Margin="0,0,-4,-4">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+            <Button Command="{Binding Go}" Background="{Binding Bg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="6" MinHeight="30" Padding="9,3" Margin="0,0,4,4" ToolTip.Tip="{Binding Tip}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="StaffRoleLine" Text="{Binding RoleLine}" Foreground="{Binding RoleFg}" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding RoleLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </StackPanel>
+      <WrapPanel><TextBlock Text="His answer" FontSize="12" Foreground="#C8CDD6" Margin="0,0,8,0"/><TextBlock x:Name="StaffAcceptText" Text="{Binding AcceptText}" Foreground="{Binding AcceptFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/></WrapPanel>
+      <Button x:Name="StaffOfferButton" Classes="primary" Content="Make offer" Command="{Binding OfferCommand}" IsEnabled="{Binding CanOffer}" c:Greyed.Reason="{Binding Why}" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+      <TextBlock x:Name="StaffTalkReply" Text="{Binding Reply}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#F0C56A" FontSize="12" IsVisible="{Binding HasReply}"/>
+    </StackPanel>
+  </Border>
+</UserControl>

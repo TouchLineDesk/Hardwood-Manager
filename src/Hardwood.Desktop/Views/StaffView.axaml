@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.StaffView"
              x:DataType="vm:StaffViewModel" x:Name="Staff">
   <UserControl.Styles>
@@ -115,6 +116,10 @@
                   <Button x:Name="ReleaseStaff" Content="Release" Command="{Binding FireCommand}" Margin="0,0,12,4" ToolTip.Tip="He leaves at once and the post is empty until you hire"/>
                   <TextBlock x:Name="RenewalLine" Text="{Binding Renewal}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding RenewalTip}"/>
                 </WrapPanel>
+                <!-- Run 459: a new deal on your own terms (wage and years). -->
+                <ContentControl x:Name="RenewTalk" Content="{Binding RenewTalk}" HorizontalContentAlignment="Stretch">
+                  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:StaffTalkViewModel"><v:StaffTalkView/></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
               </StackPanel>
             </Border>
 
@@ -273,6 +278,10 @@
                   <Button x:Name="HireButton" Classes="goldPick" Content="{Binding Button}" Command="{Binding #Staff.DataContext.HireStepCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Why}"
                           FontSize="14" FontWeight="Black" Height="40" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                   <TextBlock Text="{Binding Why}" Foreground="{Binding WhyFg}" FontSize="11" TextWrapping="Wrap"/>
+                  <!-- Run 459: or make your own offer (wage, years, post). -->
+                  <ContentControl x:Name="SearchTalk" Content="{Binding #Staff.DataContext.SearchTalk}" HorizontalContentAlignment="Stretch">
+                    <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:StaffTalkViewModel"><v:StaffTalkView/></DataTemplate></ContentControl.ContentTemplate>
+                  </ContentControl>
                   </StackPanel></DataTemplate></ContentControl.ContentTemplate>
                 </ContentControl>
               </Border>

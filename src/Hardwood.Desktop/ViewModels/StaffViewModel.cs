@@ -172,6 +172,8 @@ public sealed partial class StaffViewModel : PageViewModel
     [ObservableProperty] private string _renewal = "";
     [ObservableProperty] private string _renewalTip = "";
     [ObservableProperty] private bool _canExtend;
+    /// <summary>Run 459: the new-deal strip for the picked man when his deal ends this summer (his own wage and years).</summary>
+    [ObservableProperty] private StaffTalkViewModel? _renewTalk;
     /// <summary>Run 286: outside the NBA and college, what training does and doesn't change here (empty where it all counts).</summary>
     public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. Intensity still changes the injury risk.";
     public bool TrainingManual => !DelegateTraining;
@@ -260,11 +262,12 @@ public sealed partial class StaffViewModel : PageViewModel
     {
         FillPick();
         CanExtend = false;
-        if (value == null) { Renewal = ""; return; }
+        if (value == null) { Renewal = ""; RenewTalk = null; return; }
         var a = Session.StaffRenewal(value.Staff);
         CanExtend = a.Willing;
         (Renewal, RenewalTip) = RenewalLine(value.Staff, a);
         CanExtend = a.Willing;
+        RenewTalk = !a.Willing ? null : RenewTalk?.Staff == value.Staff ? RenewTalk : new StaffTalkViewModel(Session, value.Staff, AfterRenewOffer);
     }
 
     /// <summary>Staff F3 (run 311): the picked man's renewal as one short line; his answer in full is its tooltip.</summary>
@@ -274,13 +277,21 @@ public sealed partial class StaffViewModel : PageViewModel
             : st.ContractYears > 1 ? $"{st.Name} · {st.ContractYears} yrs left"
             : $"{st.Name} · won't extend", a.Text);
 
+    /// <summary>Run 459: after a new-deal offer: signed or talks ended, the page re-reads him; a counter stays in the strip.</summary>
+    private void AfterRenewOffer(Hardwood.Core.Season.StaffReply r, Staff? _)
+    {
+        if (!r.Accepted && !r.WalkedAway) return;
+        Status = r.Text; Renewal = ""; CanExtend = false; RenewTalk = null;
+        Shell.AfterTick();
+    }
+
     /// <summary>Extend the selected staff member on the terms he asked for (staff part 2).</summary>
     [RelayCommand]
     public void Extend()
     {
         if (SelectedOurs == null) return;
         Status = Session.ExtendStaff(SelectedOurs.Staff);
-        Renewal = ""; CanExtend = false;
+        Renewal = ""; CanExtend = false; RenewTalk = null;
         Shell.AfterTick();
     }
 

@@ -48,8 +48,8 @@ public sealed record HirePanel(string Initials, string Name, string Sub, string 
 }
 
 /// <summary>Run 368 (queue item 16, `danny-staff-search-mockup-dec5`): Staff search as drawn. A card per post, its candidates, and one
-/// candidate against the man you have, then Interview and Hire on his terms. The mock-up's own offer waits for the staff-negotiation
-/// engine, and its "staff budget room" isn't here: the game has no staff budget (wages come out of the club's money).</summary>
+/// candidate against the man you have, then Interview and Hire on his terms. Run 459: the mock-up's own offer is the talks strip
+/// (<see cref="StaffTalkViewModel"/>: wage, years, post); its "staff budget room" isn't here: the game has no staff budget (wages come out of the club's money).</summary>
 public sealed partial class StaffViewModel
 {
     public const string AllFilter = "All", ComeFilter = "Would come", BetterFilter = "Better than yours", StarFilter = "★ Shortlist";
@@ -63,6 +63,8 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private string _searchLine = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasHire)), NotifyPropertyChangedFor(nameof(HireEdge))] private HirePanel? _hirePanel;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEmptyNote))] private string _emptyNote = "";
+    /// <summary>Run 459: the offer strip for the interviewed candidate (null until he has named his terms, or once hired).</summary>
+    [ObservableProperty] private StaffTalkViewModel? _searchTalk;
     public bool HasEmptyNote => EmptyNote.Length > 0;
     public bool HasHire => HirePanel != null;
     public IBrush? HireEdge => HirePanel?.Edge;
@@ -204,7 +206,7 @@ public sealed partial class StaffViewModel
     private void FillHire()
     {
         var him = _hired?.Him ?? SelectedMarket?.Staff;
-        if (him == null) { HirePanel = null; CanHire = false; return; }
+        if (him == null) { HirePanel = null; CanHire = false; SearchTalk = null; return; }
         var s = Session; bool hired = _hired != null, college = s.CollegeWords;
         var yours = hired ? _hired!.Value.Before : s.HumanTeam.Staff.FirstOrDefault(x => x.Role == him.Role);
         var a = hired ? new StaffAnswer(true, him.Salary, him.ContractYears, "") : s.Interview(him);
@@ -232,6 +234,8 @@ public sealed partial class StaffViewModel
         if (yours != null) costs.Add(PlanChip.Cost($"{yours.Name} {(hired ? "was" : "is")} released to make room"));
 
         CanHire = !hired && asked && a.Willing;
+        // Run 459: once he has named his terms, make your own offer (wage, years, post); "Hire on his terms" still takes his.
+        SearchTalk = !CanHire || !s.Employed ? null : SearchTalk?.Staff == him ? SearchTalk : new StaffTalkViewModel(s, him, AfterSearchOffer);
         string answer = hired ? $"{him.Name} has joined: {M(him.Salary)} a year{(s.InNabl ? $" for {Drawn.Plural(him.ContractYears, "year")}" : "")}." : !a.Willing || asked ? a.Text : "";
         HirePanel = new(Initials(him), him.Name, $"{him.Age(s.Today)} · {(hired ? Staff.RoleName(him.Role, college) : "Out of work")} · {him.Style}",
             yours == null ? "HIM vs NOBODY (VACANT)" : $"HIM vs {yours.Name.ToUpperInvariant()} ({(hired ? "BEFORE" : "YOURS")})",
@@ -253,6 +257,18 @@ public sealed partial class StaffViewModel
         _rolePicked = true; _wanted = SelectedMarket.Staff;
         _interviewed.Add(SelectedMarket.Staff.Id);
         FillHire();
+    }
+
+    /// <summary>Run 459: after an offer from the talks strip: a signing reads as "Hire on his terms" does; ended talks re-read the market.</summary>
+    private void AfterSearchOffer(StaffReply r, Staff? before)
+    {
+        if (r.Accepted && SearchTalk?.Staff is { } st && Session.HumanTeam.Staff.Contains(st))
+        {
+            _rolePicked = true; _hired = (st, before, Session.Today); _wanted = null; SelectedMarket = null; Status = "";
+            SearchTalk = null;
+            Shell.AfterTick();
+        }
+        else if (r.WalkedAway) { Status = r.Text; FillHire(); Shell.AfterTick(); }
     }
 
     public void Hire()
