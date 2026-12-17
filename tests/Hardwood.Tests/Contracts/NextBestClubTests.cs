@@ -63,6 +63,29 @@ public class NextBestClubTests
     }
 
     [Fact]
+    public void With_no_place_in_the_G_League_or_abroad_the_ladder_floor_still_keeps_him_out_of_tiers_3_to_5()
+    {
+        var (s, w, top) = World();
+        int year = s.League.Season + 1;
+        var star = FreeAgent(s, 990_005, (int)Math.Round(top), 27);
+        var pool = new List<Player>();
+        w.BeginSummer(year, new GameSimulator(), pool);
+        // Review (run 466): every club above tier 3 is full, so only the lower tiers have room for him.
+        var low = new[] { UsaPyramid.Tier3, UsaPyramid.Tier4, UsaPyramid.Tier5 };
+        int id = 991_000;
+        foreach (var c in w.Competitions.Where(c => c.Clubs.Count > 0 && !low.Contains(c.Key)))
+            foreach (var t in c.Clubs)
+                while (t.Roster.Count < GameWorld.RosterMaximum)
+                    t.Roster.Add(new Player { Id = id++, FirstName = "Pad", LastName = $"{id}", Nationality = "USA", CurrentAbility = 40, PotentialAbility = 40,
+                        BirthDate = new DateOnly(year - 25, 1, 1), TeamId = t.Id, Contract = new Contract { Years = 2, Salary = 60_000, StartSeason = year } });
+        pool.Add(star);
+        w.EndSummer(year, new GameSimulator(), pool);
+        Assert.Contains(star, pool);
+        Assert.Null(star.TeamId);
+        Assert.DoesNotContain(w.StrandedSigned, x => x.player == star);
+    }
+
+    [Fact]
     public void Off_he_sits_out_as_before_and_a_fringe_player_is_left_to_the_usual_market()
     {
         var (s, w, top) = World();
