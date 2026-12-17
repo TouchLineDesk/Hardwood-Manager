@@ -386,6 +386,10 @@ public sealed class Postseason
             if (se.Games.Count > 0)
                 se.NextOn = se.Games[^1].Date!.Value.AddDays(PlayoffCalendar.DaysAfter(se.Games.Count, se.WinsNeeded, se.Round == "Finals"));
             else if (last == null) se.NextOn = _restoreFirstOn;
+            // Review (run 469): a round already under way (a save on Game 1's day, the other series played) opens on the
+            // day its round opened, not a day off after today's games.
+            else if (Series.Where(x => x.Round == se.Round && x.Games.Count > 0).Select(x => x.Games[0].Date!.Value).DefaultIfEmpty().Min() is var open && open != default)
+                se.NextOn = open;
         }
         _lastDay = last;
         if (last != null) DateNewSeries(last);
