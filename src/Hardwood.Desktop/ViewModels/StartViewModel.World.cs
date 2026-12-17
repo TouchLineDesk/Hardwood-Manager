@@ -288,7 +288,7 @@ public sealed partial class StartViewModel
     /// <summary>Start without a team: the world is built around the team picked (its league is the one you looked at), and you
     /// apply for jobs from day one (<see cref="GameSession.NewGame"/>'s <c>outOfWork</c>).</summary>
     [ObservableProperty] private bool _outOfWork;
-    partial void OnOutOfWorkChanged(bool value) { WorldDrawn(); PickerDrawn(); }
+    partial void OnOutOfWorkChanged(bool value) { SuggestName(); WorldDrawn(); PickerDrawn(); }
     [RelayCommand] private void StartWithoutTeam() { OutOfWork = true; CloseDialogs(); }
     public string ChangeTeamLabel => OutOfWork ? "Pick a team" : "Change team";
     public IBrush StripBanner => OutOfWork ? Drawn.Card : TeamBanner;

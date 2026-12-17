@@ -21,9 +21,6 @@ public sealed partial class GameSession
     /// <summary>At least this many open, the likeliest first, when few clubs would have him.</summary>
     public const int FirstOpeningsMin = 3;
 
-    /// <summary>True when this career began out of work (saved only through its effects: no job, no history, open jobs).</summary>
-    public bool BeganOutOfWork { get; private set; }
-
     /// <summary>The clubs whose job is open on the first morning: from the anchor's world (college programs for a college
     /// anchor, every pro club for a pro one), never the anchor itself.</summary>
     public IReadOnlyList<Team> FirstOpeningsFor(Team anchor)
@@ -45,12 +42,11 @@ public sealed partial class GameSession
         League.Teams.Contains(a) ? League.Teams.Contains(b) : World.Competitions.Any(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && c.Clubs.Contains(a) && c.Clubs.Contains(b));
 
     /// <summary>Hand the anchor back to the computer and open the first jobs. Called once, by <see cref="NewGame"/>.</summary>
-    private void StartOutOfWork()
+    private void StartOutOfWork(string realCoach)
     {
         var anchor = HumanTeam;
-        BeganOutOfWork = true;
-        // The anchor's bench: a name from its own stream (the session's stream runs as it would for any new career).
-        ReleaseClub(FreshCoachName(new Rng(Seed ^ 0x0B5E_17ED_00FFUL)));
+        // The anchor keeps its own (real) head coach; a made-up name from its own stream only if it had none.
+        ReleaseClub(realCoach is { Length: > 0 } && realCoach != Coach.Name ? realCoach : FreshCoachName(new Rng(Seed ^ 0x0B5E_17ED_00FFUL)));
         var openings = FirstOpeningsFor(anchor);
         foreach (var t in openings) CoachLeaves(t, "parted ways with");
         JobOpenings.Clear();   // told below, in one message

@@ -201,6 +201,7 @@ public sealed partial class GameSession
         names?.ApplyToClubs(league, world);
         var team = league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId)
                    ?? throw new ArgumentException($"No club with id {humanTeamId}.", nameof(humanTeamId));
+        string realCoach = team.CoachName;   // run 460 (review): an out-of-work start gives the club its own coach back
         var session = new GameSession(league, team, seed, savePath != null ? new SaveFile(savePath) : null, world: world);
         if (coach != null) { session.Coach = coach; session.HumanTeam.Coach = coach; }
         session.HumanTeam.CoachName = session.Coach.Name;
@@ -216,8 +217,9 @@ public sealed partial class GameSession
         if (outOfWork)
         {
             // Run 460: a career that starts without a team. The team picked is only where the world was looked at from.
+            session.StartOutOfWork(realCoach);
+            // Review: written after the hand-back, so it doesn't explain the anchor's league as "yours".
             if (!session.InCollege) session.Post("About this world", session.ProWorldNoteBody(), "Board");
-            session.StartOutOfWork();
             session.SaveNow();
             return session;
         }

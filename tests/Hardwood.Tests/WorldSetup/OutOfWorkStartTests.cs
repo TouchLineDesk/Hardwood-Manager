@@ -25,9 +25,8 @@ public class OutOfWorkStartTests
         {
             var s = GameSession.NewGame(2026, bos, path, outOfWork: true);
             Assert.False(s.Employed);
-            Assert.True(s.BeganOutOfWork);
             Assert.Empty(s.Coach.History);
-            Assert.NotEqual(s.Coach.Name, s.HumanTeam.CoachName);   // Boston has its own coach
+            Assert.Equal(probe.Teams.First(t => t.Id == bos).CoachName, s.HumanTeam.CoachName);   // Boston keeps its real coach
             Assert.Null(s.HumanTeam.Coach);
             var open = s.Job.Vacancies.Where(v => v.Status == "open").ToList();
             foreach (var v in open) { var t = s.FindTeam(v.TeamId)!; _out.WriteLine($"{t.FullName} ({s.ContextOf(t).Name}) {s.HireChanceFor(t):P0} {t.CoachName}"); }
@@ -39,6 +38,7 @@ public class OutOfWorkStartTests
             var msg = Assert.Single(s.Inbox, m => m.Title == "You start out of work");
             Assert.All(open, v => Assert.Contains(s.FindTeam(v.TeamId)!.FullName, msg.Body));
             Assert.DoesNotContain(s.Inbox, m => m.Title.StartsWith("Welcome to"));
+            Assert.DoesNotContain("above you", s.Inbox.Single(m => m.Title == "About this world").Body);
             // A reload keeps it.
             var again = GameSession.Load(path);
             Assert.False(again.Employed);
@@ -50,12 +50,17 @@ public class OutOfWorkStartTests
             for (int i = 0; i < 10 && s.Job.Vacancies.First(v => v.TeamId == best.Id).Status == "applied"; i++) s.AdvanceDay();
             var status = s.Job.Vacancies.First(v => v.TeamId == best.Id).Status;
             _out.WriteLine($"{best.FullName}: {status}");
-            if (status == "offered")
-            {
-                Assert.Null(s.AcceptOffer(best.Id));
-                Assert.True(s.Employed); Assert.Same(best, s.HumanTeam);
-            }
-            else Assert.Equal("rejected", status);
+            Assert.Contains(status, new[] { "offered", "rejected" });
+            // Taking a job: force the club's yes, so the hire path always runs, then reload.
+            var take = s.Job.Vacancies.First(v => v.Status == "open");
+            take.Status = "offered"; take.DecideOn = s.Today.AddDays(7);
+            Assert.Null(s.AcceptOffer(take.TeamId));
+            Assert.True(s.Employed); Assert.Equal(take.TeamId, s.HumanTeam.Id); Assert.NotNull(s.Job.Current);
+            Assert.Contains(s.Inbox, m => m.Title == $"Welcome to {s.HumanTeam.TheFullName}");
+            for (int i = 0; i < 5; i++) s.AdvanceDay();
+            s.SaveNow();
+            var hired = GameSession.Load(path);
+            Assert.True(hired.Employed); Assert.Equal(take.TeamId, hired.HumanTeam.Id);
         }
         finally { File.Delete(path); Hardwood.Core.Persistence.SaveBackups.DeleteFor(path); }
     }
