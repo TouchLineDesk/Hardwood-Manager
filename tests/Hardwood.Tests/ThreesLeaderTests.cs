@@ -27,6 +27,7 @@ public class ThreesLeaderTests
 
     private static (double tpa, double pct, int bigNights) Shooter(EngineConfig cfg)
     {
+        cfg.FamiliarityLogit = 0;   // run 463 (K52): measure the cap alone (familiarity moves this 60-game seed's big nights)
         var league = new WorldGenerator(new Rng(19)).Generate("Test League", 2026, new DateOnly(2026, 10, 1));
         var home = league.Teams[0];
         var gunner = home.Roster.OrderByDescending(p => p.CurrentAbility).First();

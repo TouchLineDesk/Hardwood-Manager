@@ -286,6 +286,9 @@ public sealed class GameSimulator
         /// plan and the read that took its place in <see cref="Team.Tactic"/> (so every live control shows what is played).</summary>
         public (OffensiveSystem System, DefensiveScheme Scheme) TipPlan;
         public bool ReadSettled;
+        /// <summary>K52 (run 463): the side's familiarity as it stood at tip-off (copied, so a page that swaps or edits the
+        /// team's tactic during a watched game can't move the result).</summary>
+        public Tactic Known { get; }
         public ((OffensiveSystem System, DefensiveScheme Scheme) Own, (OffensiveSystem System, DefensiveScheme Scheme) Read)? LiveRead;
 
         public Tactic ClutchTactic(TacticPreset preset)
@@ -302,6 +305,7 @@ public sealed class GameSimulator
         {
             Tac = team.Tactic;
             TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
+            Known = new Tactic { SystemFamiliarity = (double[]?)team.Tactic.SystemFamiliarity?.Clone(), SchemeFamiliarity = (double[]?)team.Tactic.SchemeFamiliarity?.Clone() };   // K52: fixed at tip-off
             Team = team; Box = box; IsHome = isHome;
             // Injured players are not dressed. Below eight healthy bodies, the hurt ones play anyway (the sim must still run).
             // H397 (run 336): one rule for every page that shows the five. H357 (run 391): in a pro game a computer coach
@@ -558,7 +562,7 @@ public sealed class GameSimulator
         private (OffensiveSystem System, DefensiveScheme Scheme)? DueRead(Side us, Side them)
         {
             var t = us.Team.Tactic;
-            if (t.Auto || !t.HalftimeAdjust) return null;
+            if (t.Auto || !t.HalftimeAdjust || (t.KeepSystem && !t.AssistantPlans)) return null;   // K52: "keep my system" keeps it all game
             // Both benches read what the other ran in the first half, even when the other's own read is already on.
             if (Read(us, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
             return sys == t.System && sch == t.Scheme ? null : (sys, sch);
@@ -1093,7 +1097,8 @@ public sealed class GameSimulator
             static long Key(Player[] five) { long k = 0; foreach (var p in five) k += (long)p.Id * 2654435761L; return k; }
             int tac = (int)off.Tac.System * 16 + (int)def.Tac.Scheme;
             var key = (Key(off.OnCourt), Key(def.OnCourt), tac);
-            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague);
+            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague)
+                + Familiarity.Logit(off.Known, off.Tac.System, def.Known, def.Tac.Scheme, _cfg);   // K52 (run 463)
             return v;
         }
         private double _fitLogit;

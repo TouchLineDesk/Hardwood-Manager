@@ -165,6 +165,10 @@ public class Run377TacticsStepsTests
                 // 5 Game day: save a plan, use it late, change the plan, load it back, delete it.
                 t.SelectedTab = TacticsViewModel.GameDayTab; Settle();
                 Press("Adjust at halftime?", "No"); Assert.False(tac.HalftimeAdjust);
+                // K52 (run 463): keep my system, adjust per opponent.
+                Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem);
+                Assert.Contains("Off while you keep your system.", t.StepRows.Single(r => r.Ask == "Adjust at halftime?").Line);
+                Press("Keep my system?", "No"); Assert.False(tac.KeepSystem);
                 t.NewPresetName = "Small ball"; t.SavePresetCommand.Execute(null); Settle();
                 Press("Close game, late?", "Small ball"); Assert.Equal("Small ball", tac.LateGamePreset);
                 tac.System = OffensiveSystem.Isolation; t.Refresh(); Settle();

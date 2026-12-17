@@ -125,6 +125,9 @@ public sealed class EngineConfig
     /// old fit logit): measured with `hardwood planrange --college`, a college bench's best plan is worth no more than
     /// Balanced/man (its plan weighs fit at the pros' rate, run 351's review M1), so raising the stakes there waits on that.</summary>
     public double CollegeMatchupLogit { get; set; } = 1.0;
+    /// <summary>K52 (run 463): shot logit per unit of familiarity above the league's usual (<see cref="Familiarity"/>), the
+    /// offence's with its system less the defence's with its scheme. Measured with `TacticsLab`.</summary>
+    public double FamiliarityLogit { get; set; } = 0.1;
     /// <summary>Logit per role-suitability star above 3 for the shooter.</summary>
     public double RoleFitLogit { get; set; } = 0.015;
     /// <summary>Doubled star: his shot share is multiplied by this; he faces this much extra contest; his teammates this much less.</summary>
@@ -369,6 +372,7 @@ public sealed class EngineConfig
         bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
         // H271 + H581 (run 443): only the 48-minute game takes the new shooting bases, three rate and knee.
         bool outsideNba = college || rules.GameMinutes < 48;
+        if (outsideNba) c.FamiliarityLogit = 0;   // K52 (run 463): familiarity is the pros' (48-minute) game only for now
         var baseLogit = outsideNba ? OutsideNbaZoneBaseLogit : ZoneBaseLogit;
         var baseWeight = outsideNba ? OutsideNbaZoneBaseWeight : ZoneBaseWeight;
         c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;

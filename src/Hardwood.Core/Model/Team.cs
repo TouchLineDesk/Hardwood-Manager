@@ -134,6 +134,20 @@ public sealed class Tactic
     public bool AssistantPlans { get; set; }
     public List<DefensiveScheme> RecentSchemes { get; set; } = new();
 
+    /// <summary>K52 (run 463): how familiar the side is with each offensive system (by the enum's value, 0–1), grown by
+    /// running it (<see cref="Engine.Familiarity"/>). Null until the side's first game (then every option reads the
+    /// league's usual), and then not written, so an older save reads as before.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double[]? SystemFamiliarity { get; set; }
+    /// <summary>K52 (run 463): the same for each defensive scheme.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double[]? SchemeFamiliarity { get; set; }
+    /// <summary>K52 (run 463): "keep my system, adjust per opponent". A manual coach keeps his own system and scheme all
+    /// game (no halftime switch), and before every game his assistant sets the star matchup and the double for that
+    /// opponent (<see cref="Engine.CoachAi.Prepare"/>). False when off, and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepSystem { get; set; }
+
     public Role RoleOf(Player p) => Roles.TryGetValue(p.Id, out var r) ? r : Hardwood.Core.Model.Roles.Best(p);
 
     /// <summary>Target pace, possessions per 48 minutes.</summary>

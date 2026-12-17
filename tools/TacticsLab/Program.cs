@@ -120,7 +120,38 @@ if (args.Length > 0 && (args[0] == "location" || args[0] == "possession"))
         }
     return;
 }
-var sim = new GameSimulator();
+if (args.Length > 0 && args[0] == "familiar")
+{
+    // K52 (run 463): the familiarity a computer bench's own plan reaches when it re-plans for every opponent. Every club
+    // of a real world plays 82 games against random opponents; from game 21 on, the familiarity of the system and scheme
+    // each side runs at tip-off is averaged (the centres in Familiarity.OffCentre / DefCentre).
+    var fsim = new GameSimulator();
+    double so = 0, sd = 0; int nn = 0;
+    foreach (ulong seed in new ulong[] { 11, 12, 13 })
+    {
+        var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed).League;
+        var rng = new Random((int)seed);
+        var teams = lg.Teams.ToList();
+        for (int round = 0; round < 82; round++)
+        {
+            var order = teams.OrderBy(_ => rng.Next()).ToList();
+            for (int i = 0; i + 1 < order.Count; i += 2)
+            {
+                fsim.Simulate(order[i], order[i + 1], lg.Rules, (ulong)(seed * 100000 + (ulong)(round * 100 + i)));
+                if (round < 20) continue;
+                foreach (var t in new[] { order[i], order[i + 1] })
+                { so += Familiarity.Of(t.Tactic, t.Tactic.System); sd += Familiarity.Of(t.Tactic, t.Tactic.Scheme); nn++; }
+            }
+        }
+        Console.Error.WriteLine($"seed {seed}: off {so / nn:F3} def {sd / nn:F3}");
+    }
+    Console.WriteLine($"Played system familiarity {so / nn:F3}, played scheme {sd / nn:F3} ({nn} side-games)");
+    return;
+}
+// K52 (run 463): HW_FAMK sets the familiarity logit for an A/B (0 = no familiarity).
+var labCfg = new EngineConfig();
+if (Environment.GetEnvironmentVariable("HW_FAMK") is { } famk) labCfg.FamiliarityLogit = double.Parse(famk, System.Globalization.CultureInfo.InvariantCulture);
+var sim = new GameSimulator(labCfg);
 var results = new Dictionary<string, List<double>>();
 int nGames = int.Parse(args.Length > 0 ? args[0] : "160");
 foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
@@ -128,23 +159,33 @@ foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
     var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed).League; // real teams only (D61 B, #478)
     var teams = lg.Teams.OrderBy(t => QuickSim.Strength(t)).ToList();
     var a = teams[15]; var b = teams[14];
+    double early = 0, late = 0;   // K52 (run 463): win % in the first 20 games and after (familiarity grows with use)
     double Win(Action<Team> set, bool everyGame = false)
     {
+        int we = 0, wl = 0;
         a.Tactic = new Tactic(); set(a); b.Tactic = new Tactic();
         if (!a.Tactic.Auto) { var (star, dbl) = CoachAi.TheirStar(b, null); a.Tactic.StarStopperId = star != null ? CoachAi.Stopper(CoachAi.Rotation(a, null))?.Id : null; a.Tactic.DoubleStar = dbl; }
         int w = 0;
         for (int i = 0; i < nGames; i++)
         {
             if (everyGame) set(a);
+            // K52 (run 463): in a season a bench that re-plans for every opponent sits at the league's usual familiarity
+            // (the lab plays one opponent all along, so auto would learn its one plan); only a side that keeps one plan
+            // (a fixed system or "keep my system") learns it here.
+            if (a.Tactic.Auto || everyGame) { a.Tactic.SystemFamiliarity = null; a.Tactic.SchemeFamiliarity = null; }
+            b.Tactic.SystemFamiliarity = null; b.Tactic.SchemeFamiliarity = null;
             var r = i % 2 == 0 ? sim.Simulate(a, b, lg.Rules, (ulong)(5000 + i)) : sim.Simulate(b, a, lg.Rules, (ulong)(5000 + i));
             var mine = r.Home.Team == a ? r.Home : r.Away; var them = r.Home.Team == a ? r.Away : r.Home;
-            if (mine.Points > them.Points) w++;
+            if (mine.Points > them.Points) { w++; if (i < 20) we++; else wl++; }
         }
+        early = we * 100.0 / Math.Min(20, nGames); late = nGames > 20 ? wl * 100.0 / (nGames - 20) : 0;
         return w * 100.0 / nGames;
     }
     void Add(string k, double v) { (results.TryGetValue(k, out var l) ? l : results[k] = new()).Add(v); }
     double auto = Win(_ => { });
+    double autoEarly = early, autoLate = late;
     Add("auto", 0);
+    void Split(string k) { Add(k + " g1-20", early - autoEarly); Add(k + " g21+", late - autoLate); }
     // The halftime read is on by default (D20), so every row but "scout+half" turns it off to measure the choice alone (review #10).
     // A manual coach who copies, before the game, exactly what auto would pick: measures the cost of being "read".
     Add("M mirror-auto", Win(t => { t.Tactic.Auto = true; CoachAi.Prepare(t, b, null); t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; }, everyGame: true) - auto);
@@ -154,8 +195,11 @@ foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
     // The same, plus the halftime read (#268): the assistant counters what they're really running for the second half.
     Add("M scout+half", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = true; var rot = CoachAi.Rotation(t, null); var (ts, td) = CoachAi.TheirPlan(b, t, null);
         t.Tactic.System = CoachAi.BestSystem(rot, td); t.Tactic.Scheme = CoachAi.BestScheme(rot, ts); }, everyGame: true) - auto);
-    foreach (var os in Enum.GetValues<OffensiveSystem>()) Add($"O {os}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.System = os; t.Tactic.Scheme = CoachAi.BestScheme(CoachAi.Rotation(t, null)); }) - auto);
-    foreach (var d in Enum.GetValues<DefensiveScheme>()) Add($"D {d}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.Scheme = d; t.Tactic.System = CoachAi.BestSystem(CoachAi.Rotation(t, null)); }) - auto);
+    foreach (var os in Enum.GetValues<OffensiveSystem>()) { Add($"O {os}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.System = os; t.Tactic.Scheme = CoachAi.BestScheme(CoachAi.Rotation(t, null)); }) - auto); Split($"O {os}"); }
+    foreach (var d in Enum.GetValues<DefensiveScheme>()) { Add($"D {d}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.Scheme = d; t.Tactic.System = CoachAi.BestSystem(CoachAi.Rotation(t, null)); }) - auto); Split($"D {d}"); }
+    // K52 (run 463): "keep my system, adjust per opponent": the roster's best system and scheme, kept all game, with the
+    // assistant's star matchup and double for the night.
+    Add("K keep best", Win(t => { t.Tactic.Auto = false; t.Tactic.KeepSystem = true; var rot = CoachAi.Rotation(t, null); t.Tactic.System = CoachAi.BestSystem(rot); t.Tactic.Scheme = CoachAi.BestScheme(rot); }) - auto); Split("K keep best");
     Console.Error.WriteLine($"seed {seed} auto {auto:F1}");
 }
 foreach (var (k, l) in results) Console.WriteLine($"{k,-22} {l.Average():+0.0;-0.0}  [{string.Join(" ", l.Select(x => x.ToString("+0;-0")))}]");
