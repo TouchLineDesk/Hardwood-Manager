@@ -76,7 +76,8 @@ public static class CrowdCalls
                     else if (deepest < BlowoutDeficit && away - home >= BlowoutDeficit) reads.Add((t, CrowdRead.Hushed));
                     deepest = Math.Max(deepest, away - home);
                     break;
-                case PlayKind.Shot when e.Home && !e.Blocked && three && Math.Abs(hBefore - aBefore) <= 6:
+                // Run 464 (found by Run237 in CI): a home airball groans (Reactions' airball cue), so the words don't say "ohh".
+                case PlayKind.Shot when e.Home && !e.Blocked && three && Math.Abs(hBefore - aBefore) <= 6 && !c.Airballs.Contains(e):
                     // The sound's "ohh" plays at every close miss from deep; the words only in a one-possession game, late
                     // (or now and then earlier), so it isn't said a dozen times a game.
                     if (late && Math.Abs(hBefore - aBefore) <= 3 || input.Index % 5 == 0) reads.Add((t, CrowdRead.Oh));
