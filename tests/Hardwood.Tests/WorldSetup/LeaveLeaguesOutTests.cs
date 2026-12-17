@@ -118,6 +118,10 @@ public class LeaveLeaguesOutUiTests
         Assert.Contains("Japan", start.PlayerNote);
         Assert.NotEqual(before, start.PlayerTotal);
         Assert.Contains(WorldLeagues.Japan, start.LeftOutKeys());
+        // Review: the tip says which national teams would be left too few players (measured on the preview world).
+        var korea = start.Nations.Single(n => n.Id == WorldLeagues.Korea);
+        Assert.Contains("Korea", korea.RemoveTip);
+        Assert.Contains("drop out of FIBA events", korea.RemoveTip);
         d.Named<ScrollViewer>("NationScroll").ScrollToEnd(); d.Settle();
         d.Sizes("step4-left-out");
         start.OpenLeaguesCommand.Execute(null); d.Settle();
@@ -138,5 +142,40 @@ public class LeaveLeaguesOutUiTests
         Assert.DoesNotContain(vm.Session!.World.Competitions, c => c.Key == WorldLeagues.Japan);
         Assert.Equal(new[] { WorldLeagues.Japan }, vm.Session.World.LeftOut);
         Assert.True(d.Problems.Count == 0, string.Join("\n", d.Problems));
+    }
+}
+
+/// <summary>Run 461 (review): every league that can go, gone at once, played to the summer; the national teams it leaves.</summary>
+public class LeaveEveryLeagueOutTests
+{
+    private readonly ITestOutputHelper _out;
+    public LeaveEveryLeagueOutTests(ITestOutputHelper output) => _out = output;
+
+    [Fact]
+    public void Every_league_that_can_go_gone_to_the_summer()
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
+        int bos = probe.Teams.First(t => t.Abbreviation == "BOS").Id;
+        var all = Competitions.Current.Where(GameWorld.CanLeaveOut).Select(p => p.Key).ToList();
+        string a = Path.Combine(Path.GetTempPath(), $"hw-461-{Guid.NewGuid():N}.hwsave"), b = Path.Combine(Path.GetTempPath(), $"hw-461-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var full = GameSession.NewGame(2026, bos, a);
+            var s = GameSession.NewGame(2026, bos, b, leftOut: all);
+            Assert.Equal(all.Count, s.World.LeftOut.Count);
+            var before = Hardwood.Core.International.NationalTeams.Build(full).Select(t => t.Nation.Code).ToHashSet();
+            var after = Hardwood.Core.International.NationalTeams.Build(s).Select(t => t.Nation.Code).ToHashSet();
+            _out.WriteLine($"national teams {before.Count} -> {after.Count}; gone: {string.Join(", ", before.Except(after))}");
+            Assert.Contains("drops out of FIBA events", s.LeftOutLine());
+            Assert.Contains("KOR", before.Except(after));   // the KBL is nearly all of Korea's players
+            int guard = 0;
+            while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+            Assert.Equal(SessionPhase.Offseason, s.Phase);
+            s.SaveNow();
+            var again = GameSession.Load(b);
+            Assert.Equal(s.World.LeftOut, again.World.LeftOut);
+            Assert.DoesNotContain(again.World.Competitions, c => all.Contains(c.Key));
+        }
+        finally { foreach (var p in new[] { a, b }) { File.Delete(p); Hardwood.Core.Persistence.SaveBackups.DeleteFor(p); } }
     }
 }

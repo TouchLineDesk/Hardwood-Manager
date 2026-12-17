@@ -223,6 +223,7 @@ public sealed partial class GameSession
             session.StartOutOfWork(realCoach);
             // Review: written after the hand-back, so it doesn't explain the anchor's league as "yours".
             if (!session.InCollege) session.Post("About this world", session.ProWorldNoteBody(), "Board");
+            else if (session.LeftOutLine() is { } gone) session.Post("About this world", gone, "Board");   // run 461 (review)
             session.SaveNow();
             return session;
         }

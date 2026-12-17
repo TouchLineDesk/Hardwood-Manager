@@ -57,7 +57,10 @@ public sealed partial class WorldRow : ObservableObject
     public string RemoveGlyph => IsOut ? "+" : "−";
     public string RemoveName => IsOut ? "Put this nation back" : "Leave this nation out";
     public string RemoveTip => !Removable ? "" : IsOut ? $"Put {Name} back: its clubs and players are built with the world"
-        : $"Leave {Name} out: its clubs and players aren't built, and its national team picks only from players who play elsewhere. The game's days get a little quicker";
+        : $"Leave {Name} out: its clubs and players aren't built, so national teams pick only from players who play elsewhere. "
+          + (_owner.NationsLostWithout(new[] { Id }) is { Count: > 0 } lost
+              ? $"Left with fewer than {Hardwood.Core.International.NationalTeams.MinPool} players, {Drawn.Plural(lost.Count, "national team")} would drop out of FIBA events: {string.Join(", ", lost)}"
+              : "Every national team keeps enough players");
     public string RemoveWhy => Removable ? "" : _owner.AnchorIn(_keys) ? (_owner.OutOfWork ? "Greyed out: the team you picked plays here, and the world is built around it" : IsCup ? "Greyed out: your team plays in it" : "Greyed out: your team plays here")
         : IsUsa ? "Greyed out: the NBA and the leagues below it are always loaded: clubs go up and down between them"
         : IsCollege ? "Greyed out: college is always loaded: it is where the pros come from"
@@ -130,6 +133,31 @@ public sealed partial class StartViewModel
     /// <summary>The competitions of the team picked, even for an out-of-work start (its league is where the world is built from).</summary>
     private HashSet<string> _anchor = new();
     public bool AnchorIn(string[] keys) => keys.Length > 0 && keys.Any(_anchor.Contains);
+    /// <summary>Run 461 (review): the national teams that would have fewer than <see cref="Hardwood.Core.International.NationalTeams.MinPool"/>
+    /// players (and so drop out of FIBA events) with these leagues left out, by name. Read from the preview world, the way a
+    /// national team picks (<see cref="Hardwood.Core.International.NationalTeams.Build(IEnumerable{ValueTuple{Player, Team?, bool}}, DateOnly, IReadOnlyDictionary{string, IReadOnlyCollection{int}}?, IReadOnlyCollection{int}?, int)"/>).</summary>
+    public IReadOnlyList<string> NationsLostWithout(IEnumerable<string> keys)
+    {
+        if (_preview == null || _previewWorld is not { } w) return Array.Empty<string>();
+        var drop = keys.ToHashSet();
+        if (drop.Count == 0) return Array.Empty<string>();
+        if (!ReferenceEquals(_nationsFor, w)) { _nationsFor = w; _lostCache.Clear(); _nationsAll = null; }
+        string cacheKey = string.Join("|", drop.OrderBy(k => k));
+        if (_lostCache.TryGetValue(cacheKey, out var hit)) return hit;
+        var day = GameSession.OpeningNightOf(_preview.Season);
+        IEnumerable<(Player, Team?, bool)> Pool(Func<WorldCompetition, bool> keep) =>
+            _preview.Teams.SelectMany(t => t.Roster.Select(p => (p, (Team?)t, false)))
+                .Concat(w.Competitions.Where(keep).SelectMany(c => c.Clubs).SelectMany(t => t.Roster.Select(p => (p, (Team?)t, false))))
+                .Concat((w.College?.Players ?? Enumerable.Empty<Player>()).Select(p => (p, (Team?)null, true)));
+        _nationsAll ??= Hardwood.Core.International.NationalTeams.Build(Pool(_ => true), day).Select(t => t.Nation.Code).ToHashSet();
+        var left = Hardwood.Core.International.NationalTeams.Build(Pool(c => !drop.Contains(c.Key)), day).Select(t => t.Nation.Code).ToHashSet();
+        var lost = _nationsAll.Except(left).Select(c => Hardwood.Core.International.NationalTeams.ByCode(c)?.Name ?? c).OrderBy(n => n).ToList();
+        return _lostCache[cacheKey] = lost;
+    }
+    private GameWorld? _nationsFor;
+    private HashSet<string>? _nationsAll;
+    private readonly Dictionary<string, IReadOnlyList<string>> _lostCache = new();
+
     /// <summary>The leagues a new career leaves out: never one the team picked plays in.</summary>
     public List<string> LeftOutKeys() => _leftOut.Except(CompetitionsOf(SelectedTeam?.Team)).ToList();
     public bool InFull(string key) => !IsLeftOut(key) && (PlaysIn(key) || Leagues.Any(l => l.Key == key && l.FullSim));
@@ -252,7 +280,9 @@ public sealed partial class StartViewModel
         var gone = Nations.Where(n => n.IsOut).Select(n => n.Name).ToList();
         double slower = 1 + full.Sum(c => c.Season.Fixtures.Count) * GameMs / SeasonDays / QuickDayMs;
         PlayerTotal = Nations.Where(n => !n.IsOut).Sum(n => n.PlayerCount).ToString("N0");
-        PlayerNote = gone.Count == 0 ? "Every league in the game is loaded." : $"Left out: {string.Join(", ", gone)}.";
+        var lostNations = NationsLostWithout(Nations.Where(n => n.IsOut).Select(n => n.Id));
+        PlayerNote = gone.Count == 0 ? "Every league in the game is loaded." : $"Left out: {string.Join(", ", gone)}."
+            + (lostNations.Count > 0 ? $" National teams left with too few players for FIBA events: {string.Join(", ", lostNations)}." : "");
         Speed = Math.Clamp(5.6 - slower * 0.75, 0.5, 5);
         SpeedText = slower < 1.15 ? "Quick days: about as fast as the game gets."
             : $"{(Speed >= 4 ? "Quick" : Speed >= 3 ? "Average" : "Slower")} days: about {slower:0.0}× as long as with quick results everywhere.";
@@ -308,8 +338,10 @@ public sealed partial class StartViewModel
         foreach (var k in f.LeftOut ?? new()) if (Hardwood.Core.World.Competitions.All.FirstOrDefault(p => p.Key == k) is { } p && GameWorld.CanLeaveOut(p)) _leftOut.Add(k);
         OutOfWork = f.OutOfWork;
         WorldDrawn();
-        int kept = _leftOut.Count;
-        SetupNote = $"Setup of {f.Saved:MMM d, yyyy} loaded: {SetupWords(f.Full.Count, f.OutOfWork, kept)}" + (!f.OutOfWork && _mine.Count > 0 ? ". Your team's leagues play in full and stay in as always." : ".");
+        // Review: count what this world will do (the team's leagues stay in and play in full whatever the file says).
+        int kept = _leftOut.Count, full = Leagues.Count(l => l.FullSim && !IsLeftOut(l.Key));
+        SetupNote = $"Setup of {f.Saved:MMM d, yyyy} loaded: {SetupWords(full, f.OutOfWork, kept)}"
+            + (kept < (f.LeftOut?.Count ?? 0) ? ". The team you picked keeps its league in." : !f.OutOfWork && _mine.Count > 0 ? ". Your team's leagues play in full as always." : ".");
     }
 
     private void SetupChanged()

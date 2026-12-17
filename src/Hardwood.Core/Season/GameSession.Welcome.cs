@@ -198,7 +198,7 @@ public sealed partial class GameSession
         if (names.Count == 0) return null;
         string list = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
         return $"Left out of this world, as you chose: {list}. {(names.Count == 1 ? "Its" : "Their")} clubs and players aren't in the game, "
-            + "so a national team from there picks only from players who play elsewhere.";
+            + $"so national teams pick only from players who play elsewhere: a nation left with fewer than {International.NationalTeams.MinPool} drops out of FIBA events.";
     }
 
     /// <summary>The college career's first message (a new career).</summary>
