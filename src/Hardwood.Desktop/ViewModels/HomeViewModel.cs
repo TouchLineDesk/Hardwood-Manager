@@ -324,7 +324,9 @@ public sealed partial class HomeViewModel : PageViewModel
         {
             // Run 474 (H661): a lower-tier or overseas club past its last game (Tucson's last game was Apr 6; the summer opens in June).
             Opponent = null; NextGame = "Season over"; Scouting = "";
-            NextDetail = $"Your season is done. The owner's review and the summer come {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";
+            // U2 (run 478): the owner reviews the season the day it ends; the summer still opens with the Finals.
+            NextDetail = (s.ReviewedThisSeason ? "Your season is done and the owner has reviewed it (in your inbox)." : "Your season is done; the owner's review comes next.")
+                + $" The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";
         }
         else if (MainViewModel.CollegeSpring(s))
         {
