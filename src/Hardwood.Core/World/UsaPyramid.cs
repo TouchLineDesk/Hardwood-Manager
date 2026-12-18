@@ -606,7 +606,10 @@ public static class UsaPyramid
     {
         Key = key, Name = name, Short = shortName, RealName = realName, RealShort = realShort, Country = "USA", LocalNationalities = new[] { "USA" },
         StrengthOffset = strength, ForeignLimit = imports, SalaryScale = wages, JobPrestige = prestige, Rules = Rules.Nba, MinAge = 22,
-        Start = (10, 21), RoundDays = new[] { DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Saturday }, Clubs = clubs.ToArray(), // 62 games in 32-club tiers (#355)
+        // S2 (run 470): 50 games, Tuesdays and Saturdays, in a 32-club tier (was #355's 62 on Mon/Wed/Sat), so a midweek night
+        // stays free for a cup. Mid-October to early April, so tier 2 is done before the top league's last night and the
+        // promotion playoffs start with the top league's playoffs.
+        Start = (10, 14), RegularEnd = (4, 8), RoundDays = new[] { DayOfWeek.Tuesday, DayOfWeek.Saturday }, DivisionSchedule = true, Clubs = clubs.ToArray(),
         // The division format's playoffs (D36, #364): 16 teams by conference, then the final; third place plays its own tournament.
         DivisionPlayoffs = true,
         Playoffs = new[] { new PlayoffRound("First round", 5, 16), new PlayoffRound("Conference semi-finals", 5, 8), new PlayoffRound("Conference finals", 7, 4), new PlayoffRound("Final", 7, 2) },
@@ -634,6 +637,69 @@ public static class UsaPyramid
         }
         List<int> Sort(List<int> ids) => ids.OrderBy(id => order.GetValueOrDefault(id, int.MaxValue)).ToList();
         return (Sort(east), Sort(west), Sort(thirds));
+    }
+
+    /// <summary>S2 (run 470, Danny's USA depth plan): the games a club plays in a 32-club tier's season.</summary>
+    public const int DivisionScheduleGames = 50;
+
+    /// <summary>
+    /// S2 (run 470, Danny's USA depth plan, `danny-usa-depth-dec17`): a 32-club tier (two conferences of four divisions of four)
+    /// plays 50 league games, two a week, instead of #355's 62, leaving a midweek night free for a cup with no back-to-back:
+    /// each division rival four times (12), the other twelve in the conference twice (24) and fourteen of the sixteen in the
+    /// other conference once (14). Every round is a full round (all 32 play), each club hosts 25, and the three kinds of round
+    /// are spread evenly through the season. The two cross-conference opponents left out turn over each <paramref name="year"/>.
+    /// No random draw. Null when the tier isn't laid out in eight divisions of four (an older save's 24 before its summer).
+    /// </summary>
+    public static List<List<(int h, int a)>>? DivisionRounds(string key, IReadOnlyList<Team> clubs, int year)
+    {
+        var divs = Divisions(key, clubs);
+        if (divs.Count != 8 || divs.Any(d => d.Teams.Count != 4)) return null;
+        var east = divs.Where(d => d.Name.StartsWith("East")).Select(d => d.Teams.Select(t => t.Id).ToList()).ToList();
+        var west = divs.Where(d => !d.Name.StartsWith("East")).Select(d => d.Teams.Select(t => t.Id).ToList()).ToList();
+        if (east.Count != 4 || west.Count != 4) return null;
+        var division = new List<List<(int, int)>>();
+        var conference = new List<List<(int, int)>>();
+        var cross = new List<List<(int, int)>>();
+        // Division: a round robin of each division four times, the venues swapped on the second and fourth passes.
+        for (int pass = 0; pass < 4; pass++)
+            for (int r = 0; r < 3; r++)
+            {
+                var round = new List<(int, int)>();
+                foreach (var d in east.Concat(west))
+                    foreach (var (h, a) in GameWorld.Rounds(d, 1)[r]) round.Add(pass % 2 == 0 ? (h, a) : (a, h));
+                division.Add(round);
+            }
+        // Conference: the four divisions paired three ways; in each pair, four matchings (team j against team j + o).
+        var pairings = new[] { new[] { (0, 1), (2, 3) }, new[] { (0, 2), (1, 3) }, new[] { (0, 3), (1, 2) } };
+        for (int pass = 0; pass < 2; pass++)
+            foreach (var pairing in pairings)
+                for (int o = 0; o < 4; o++)
+                {
+                    var round = new List<(int, int)>();
+                    foreach (var conf in new[] { east, west })
+                        foreach (var (x, y) in pairing)
+                            for (int j = 0; j < 4; j++)
+                            {
+                                int a = conf[x][j], b = conf[y][(j + o) % 4];
+                                bool aHome = ((j + o) % 2 == 0) == (pass == 0);
+                                round.Add(aHome ? (a, b) : (b, a));
+                            }
+                    conference.Add(round);
+                }
+        // The other conference: fourteen of the sixteen matchings (east j against west j + offset), home on alternate offsets.
+        var e = east.SelectMany(x => x).ToList(); var w = west.SelectMany(x => x).ToList();
+        int skip = (int)(((uint)year * 7u) % 16u);
+        for (int k = 0; k < 14; k++)
+        {
+            int off = (skip + 2 + k) % 16;
+            var round = new List<(int, int)>();
+            for (int j = 0; j < 16; j++) round.Add(k % 2 == 0 ? (e[j], w[(j + off) % 16]) : (w[(j + off) % 16], e[j]));
+            cross.Add(round);
+        }
+        // Spread each kind evenly through the season.
+        return new[] { division, conference, cross }
+            .SelectMany((kind, ki) => kind.Select((round, i) => (key: (i + 0.5) / kind.Count, ki, round)))
+            .OrderBy(x => x.key).ThenBy(x => x.ki).Select(x => x.round).ToList();
     }
 
     private static CompetitionProfile Lower(string key, string name, string shortName, int strength, double wages, int imports, double prestige, int roundsPerWeek, IEnumerable<ClubSeed> clubs, bool legacy = false) => new()

@@ -210,7 +210,7 @@ public class Run339RelegationTests
         // The record is the one on that day: games played plus games left make the season.
         var m = System.Text.RegularExpressions.Regex.Match(posted[0].Body, @"^(\d+)-(\d+) with (\d+) games left");
         Assert.True(m.Success, posted[0].Body);
-        Assert.Equal(62, int.Parse(m.Groups[1].Value) + int.Parse(m.Groups[2].Value) + int.Parse(m.Groups[3].Value));
+        Assert.Equal(UsaPyramid.DivisionScheduleGames, int.Parse(m.Groups[1].Value) + int.Parse(m.Groups[2].Value) + int.Parse(m.Groups[3].Value));
         Assert.Equal("0", m.Groups[1].Value);
         for (int i = 0; i < 5; i++) s.AdvanceDay();
         Assert.Single(s.Inbox.Where(m => m.Title.StartsWith("Relegated: down to ")));
