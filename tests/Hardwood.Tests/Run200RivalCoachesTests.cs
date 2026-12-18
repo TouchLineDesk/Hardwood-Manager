@@ -72,7 +72,7 @@ public class Run200RivalCoachesTests
             Assert.Equal(cw.Programs.Count - 1, cw.Benches.Count);
             _out.WriteLine("Day one: " + string.Join("; ", cw.RivalsOf(me.Id).Take(2).Select(r => cw.Program(r.RivalId)!.FullName + ": " + cw.CoachLine(r.RivalId))));
 
-            var end = new DateOnly(2029, 6, 1);
+            var end = new DateOnly(2029, 7, 1);   // run 469 (S1): the summer, and its carousel, now begin after the mid-June Finals
             int springs = 0, highFired = 0, earlyFired = 0;
             var tenure = new Dictionary<int, int>();
             int lastYear = 0;
