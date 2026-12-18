@@ -106,12 +106,13 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="" Width="64">
+              <!-- H663 (run 474): Auto, so a league with no box scores (the quick-simmed lower tiers) gives the names that room. -->
+              <DataGridTemplateColumn Header="" Width="Auto">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:LeagueGameRow"><Button Content="Box" Command="{Binding Open}" IsVisible="{Binding HasBox}" Padding="8,1" FontSize="11"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="200"/>
+              <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="Auto" MinWidth="90"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

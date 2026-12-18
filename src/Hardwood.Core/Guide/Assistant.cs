@@ -261,7 +261,8 @@ public static class Assistant
                 yield return new($"short-{today}", 4, $"We're short: {team.Roster.Count} players",
                     $"A club needs at least {min}. Sign a free agent on the Transactions page.", "Transactions");
             var chart = team.DepthChart;
-            if (chart != null)
+            // H620 (run 474): once the club's season is over there's no next game to start, so no hurt-starter or ineligible card.
+            if (chart != null && !s.MySeasonDone)
             {
                 var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(today)).ToList();
                 if (hurt.Count > 0)

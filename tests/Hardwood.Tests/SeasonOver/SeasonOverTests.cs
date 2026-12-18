@@ -1,0 +1,160 @@
+using Avalonia.Headless;
+using Hardwood.Core.Guide;
+using Hardwood.Core.Model;
+using Hardwood.Core.People;
+using Hardwood.Core.Season;
+using Hardwood.Core.World;
+using Hardwood.Desktop;
+using Hardwood.Desktop.ViewModels;
+using Hardwood.Desktop.Views;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Hardwood.Tests.SeasonOver;
+
+/// <summary>
+/// Run 474 (polish): what a club hears once its own season is over and the summer waits for the NBA Finals (run 469).
+/// H662: no streak press conference after the last game; K73: a "Next up" press conference lapses once that game is played;
+/// H620: no hurt-starter card with no games left; H661 (its smaller half): Continue becomes "Skip to the summer" for any
+/// club whose season is done, and Home, Schedule and Board say when the summer opens; H655: the Boosters tile says its move
+/// was last season's.
+/// </summary>
+[Collection(SharedUiState.Name)]
+public class SeasonOverTests
+{
+    private readonly ITestOutputHelper _out;
+    public SeasonOverTests(ITestOutputHelper output) => _out = output;
+
+    private static GameSession Career(ulong seed, string key)
+    {
+        var world = GameSession.NewGame(seed, humanTeamId: 1, savePath: null).World;
+        var club = world.Competitions.First(c => c.Key == key).Clubs.OrderBy(t => t.Id).First();
+        return GameSession.NewGame(seed, club.Id, null);
+    }
+
+    private static void AnswerAll(GameSession s) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); }
+
+    private static PendingDecision Inject(GameSession s, string topic, string title)
+    {
+        var d = new PendingDecision
+        {
+            Kind = "press", Topic = topic, Title = $"Press conference: {title}", Text = "?", TeamId = s.HumanTeam.Id, Created = s.Today, Expires = s.Today.AddDays(7),
+            Options = new() { new() { Label = "A" }, new() { Label = "B" }, new() { Label = "C" } }, SafeOption = 0, Id = s.Media.NextId++,
+        };
+        s.Media.Decisions.Add(d);
+        return d;
+    }
+
+    [Fact]
+    public void A_tier_five_club_past_its_last_game_hears_nothing_about_games_and_waits_for_the_summer()
+    {
+        var s = Career(77, UsaPyramid.Tier5);
+        Assert.False(s.MySeasonDone);
+        int guard = 0;
+        while (!s.MySeasonDone && s.Phase != SessionPhase.Offseason && guard++ < 400) { AnswerAll(s); s.AdvanceDay(); }
+        var done = s.Today;
+        var lastGame = s.MyGames().Where(g => g.Played).Max(g => g.Date);
+        _out.WriteLine($"{s.HumanTeam.FullName}: last game {lastGame:MMM d yyyy}, season done {done:MMM d}, phase {s.Phase}");
+        Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+        Assert.True(done.Month <= 5, "a tier-5 season ends in the spring, before the NBA Finals");
+        Assert.Null(s.NextMyGame);
+        Assert.True(MainViewModel.WaitingForSummer(s));
+
+        // H662: a streak question asked before the end lapses; none is asked after it.
+        var stale = Inject(s, "losing-streak", "4 straight defeats");
+        // H620: a hurt starter gives no card once there's no game to start.
+        var team = s.HumanTeam;
+        team.DepthChart ??= new DepthChart { Starters = team.Roster.OrderByDescending(p => p.CurrentAbility).Take(5).Select(p => p.Id).ToList() };
+        var starter = team.Roster.First(p => p.Id == team.DepthChart.Starters[0]);
+        starter.Injury = new Injury { Name = "Sprained ankle", Occurred = s.Today, ReturnDate = s.Today.AddDays(30) };
+        for (int i = 0; i < 21 && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();
+        Assert.False(stale.Open);
+        Assert.Contains("lapsed", stale.Outcome);
+        Assert.DoesNotContain(s.Media.Decisions, d => d.Kind == "press" && d.Created > done && d.TeamId == team.Id);
+        Assert.Empty(s.WaitingQuestions());
+        var tasks = Assistant.Tasks(s, GuideStage.Beginner, new GuideProgress()).ToList();
+        foreach (var t in tasks) _out.WriteLine($"   {t.Priority} {t.Title}");
+        Assert.DoesNotContain(tasks, t => t.Key.StartsWith("hurt-"));
+    }
+
+    [Fact]
+    public void A_next_up_press_conference_lapses_once_that_game_is_played()
+    {
+        var s = Career(31, UsaPyramid.Tier3);
+        int guard = 0;
+        while (s.NextMyGame == null && guard++ < 120) s.AdvanceDay();
+        var next = Assert.IsType<MyGame>(s.NextMyGame);
+        var d = Inject(s, "big-game", $"Next up: {next.Opponent.FullName}");
+        Assert.Contains(d, s.OpenDecisions);
+        while (!s.MyGames().Any(g => g.Played && g.Date >= d.Created && g.Opponent == next.Opponent) && guard++ < 200) s.AdvanceDay();
+        Assert.False(d.Open);
+        Assert.Equal("That game has been played, so the question lapsed. Nothing changed.", d.Outcome);
+        Assert.False(s.MySeasonDone);   // mid-season: the club still has games
+    }
+
+    [Fact]
+    public void The_boosters_move_names_last_season()
+    {
+        Assert.Equal("Moved 27 → 30 after last season (10-21, no tournament, 3-1 against rivals)",
+            ProgramViewModel.BoostersMoveLine(new[] { "Prestige 60.1 → 60.5.", "Booster mood 27 → 30 (10-21, no tournament, 3-1 against rivals)." }));
+        Assert.Equal("Moves each summer: the record, March and rivals", ProgramViewModel.BoostersMoveLine(Array.Empty<string>()));
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void Skip_to_the_summer_takes_a_finished_lower_tier_club_to_the_summer_in_one_press()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        MainWindow? window = null;
+        try
+        {
+            var s = Career(2026, UsaPyramid.Tier4);
+            int guard = 0;
+            while (!s.MySeasonDone && guard++ < 400) { AnswerAll(s); s.AdvanceDay(); }
+            AnswerAll(s);
+            var vm = new MainViewModel();
+            window = new MainWindow { DataContext = vm, Width = 1280, Height = 800 };
+            window.Show();
+            vm.AttachSession(s);
+            vm.AfterTick();
+            vm.Navigate("Home");
+            void Settle() { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); } }
+            void Check(string name)
+            {
+                Settle();
+                if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir) { using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run474-{name}.png")); }
+                var problems = LayoutCheck.Scan(window);
+                Assert.True(problems.Count == 0, name + ":\n" + string.Join("\n", problems));
+            }
+            Assert.True(vm.InCollegeSpring);
+            Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
+            Assert.False(vm.ShowSimButtons);
+            var home = (HomeViewModel)vm.CurrentPage!;
+            Assert.EndsWith("over", home.NextGame);   // "Season over", or "Your season is over" after a playoff exit
+            Assert.Contains("mid-June: Skip to the summer takes you there", home.NextDetail);
+            Check("home");
+            vm.Navigate("Schedule & Results");
+            Assert.Contains("The summer opens when the", ((ScheduleViewModel)vm.CurrentPage!).SeasonOver);
+            Check("schedule");
+            vm.Navigate("Board");
+            Check("board");
+
+            for (int press = 0; press < 12 && s.Phase != SessionPhase.Offseason; press++)
+            {
+                BugFinderTests.AnswerQuestions(vm);
+                var task = vm.ContinueCommand.ExecuteAsync(null);
+                for (int i = 0; i < 100_000 && !task.IsCompleted; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+                Assert.True(task.IsCompleted);
+            }
+            _out.WriteLine($"Summer: {s.Today:MMM d yyyy}");
+            Assert.Equal(SessionPhase.Offseason, s.Phase);
+            Assert.IsType<OffseasonViewModel>(vm.CurrentPage);
+        }
+        finally
+        {
+            window?.Close();
+            AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
+        }
+    }
+}

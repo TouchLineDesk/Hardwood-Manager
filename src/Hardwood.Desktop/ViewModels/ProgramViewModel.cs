@@ -129,7 +129,7 @@ public sealed partial class ProgramViewModel : PageViewModel
                 $"{prestige:0} of 100 · No. {rank} nationally" + (Math.Abs(form) >= 0.05 ? $" · form {CollegeWorld.Signed(form)}" : ""),
                 goodPrestige ? SquadHeaderModel.Green : SquadHeaderModel.Line, BoardViewModel.PrestigeMemoryLine(c, t.Id)),
             new("BOOSTERS", $"{books.Boosters:0} · {RecruitingText.Cap(ProgramBuilding.Mood(books.Boosters))}", books.Boosters >= 60 ? SquadHeaderModel.SoftGreen : books.Boosters >= 45 ? RecruitingViewModel.Grey : SquadHeaderModel.SoftAmber,
-                books.LastLines.FirstOrDefault(x => x.StartsWith("Booster mood", StringComparison.Ordinal)) is { } moved ? moved.TrimEnd('.') : "Moves each summer: the record, March and rivals",
+                BoostersMoveLine(books.LastLines),
                 books.Boosters >= 60 ? SquadHeaderModel.Green : books.Boosters >= 45 ? SquadHeaderModel.Line : SquadHeaderModel.Amber,
                 "The boosters' mood, 0 to 100: each summer it moves with the record, the tournament, March wins, a title and the rivalry games, and drifts back toward 50."),
             new("BOOSTER FUND", ProgramBuilding.Money(books.Fund), RecruitingViewModel.Grey, $"Next summer's gift: about {ProgramBuilding.Money(gift)}", SquadHeaderModel.Line,
@@ -267,4 +267,11 @@ public sealed partial class ProgramViewModel : PageViewModel
         var mine = s.Games.Where(g => g.Event == CollegeWorld.Madness && (g.HomeId == id || g.AwayId == id)).ToList();
         return mine.Count == 0 ? !s.Seeds.ContainsKey(id) : mine.Any(g => g.Played && g.WinnerId != id);
     }
+
+    /// <summary>H655 (run 474): the boosters' last move is last summer's, so it says so ("Moved 27 → 30 after last season (10-21, …)"),
+    /// rather than reading as this season's after a different record.</summary>
+    public static string BoostersMoveLine(IEnumerable<string> lastLines) =>
+        lastLines.FirstOrDefault(x => x.StartsWith("Booster mood ", StringComparison.Ordinal)) is { } moved
+            ? $"Moved {moved["Booster mood ".Length..].TrimEnd('.').Replace(" (", " after last season (")}"
+            : "Moves each summer: the record, March and rivals";
 }
