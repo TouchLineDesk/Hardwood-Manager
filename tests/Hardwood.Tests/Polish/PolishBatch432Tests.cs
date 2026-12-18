@@ -162,6 +162,7 @@ public class PolishBatch432Tests
         int guard = 0;
         while (hl.Season.Stage == CompetitionSeason.RegularSeason && guard++ < 400) s.AdvanceDay();
         s.Job.Confidence = 70;
+        s.Job.Current.Achieved = null;   // U2 (run 478): a club out of its playoffs is reviewed that day; this is the line before the review (a club still alive in them)
         s.Job.Current.TargetWins = Math.Max(s.Job.Current.TargetWins, s.MyRecord.Wins + 5);   // the review: always a missed target
         var vm = new MainViewModel(); vm.AttachSession(s);
         vm.Navigate("Board");

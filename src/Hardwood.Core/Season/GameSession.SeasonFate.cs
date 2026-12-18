@@ -70,8 +70,9 @@ public sealed partial class GameSession
         bool springDone = CarouselRanThisSpring;
         if (!springDone) CollegeCoachingChanges();
         _sackedAtReview = false;
-        // A college coach heard from the programs at the carousel; a pro coach hears now, with every league's changes made.
-        if (!(springDone && Employed && InCollege)) CareerApproaches(overachieved);
+        // Clubs that may call come now, with every league's changes made (a college coach's April carousel openings included:
+        // the review of PR #559 found offers made in April lapsed in a week, and the summer's pro openings went unheard).
+        CareerApproaches(overachieved);
     }
 
     /// <summary>U2 (run 478, H661): your board has reviewed this season (the review comes the day your own season ends).</summary>
@@ -87,24 +88,38 @@ public sealed partial class GameSession
     private void OwnSeasonEndDay()
     {
         if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return;
-        bool review = Employed && MySeasonDone && !ReviewedThisSeason && Job.Current is { } cur && cur.Season <= League.Season && !InSummerTournament;
+        bool review = Employed && MySeasonDone && !ReviewedThisSeason && Job.Current is { } cur && cur.Season <= League.Season && !InSummerTournament
+            && !PromotionPlayoffAhead;
         bool spring = World.College is { } cw && cw.Season.ChampionId != null && !CarouselRanThisSpring;
         if (!review && !spring) return;
-        bool overachieved = review && ReviewMySeason();
+        if (review) ReviewMySeason();   // whether clubs call is asked at the summer, when every league has changed coaches
         if (spring)
         {
-            _carouselSpring = Today.Year;
+            CarouselSpring = Today.Year;
             CollegeCoachingChanges();
-            if (Employed && InCollege && review) CareerApproaches(overachieved);   // the programs that changed coach may call
         }
         _sackedAtReview = false;
     }
 
+    /// <summary>Review of PR #559: a top-league club last in its division waits for its promotion playoff, which starts only
+    /// once tier 2's regular season is over too.</summary>
+    private bool PromotionPlayoffAhead => InNabl && PromotionPlayoffFor(HumanTeam) && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) == null
+        && World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2 && t2.Season.Stage == CompetitionSeason.RegularSeason
+        && Postseason.UsesDivisions(League) && LastInMyDivision();
+
+    private bool LastInMyDivision()
+    {
+        var order = Standings.All().Select((r, i) => (r.Team, i)).ToDictionary(x => x.Team, x => x.i);
+        var div = League.Teams.Where(t => t.Conference == HumanTeam.Conference && t.Division == HumanTeam.Division).ToList();
+        return div.Count >= 2 && div.OrderByDescending(t => order[t]).First() == HumanTeam;
+    }
+
     /// <summary>U2 (run 478): this spring's college carousel has turned (after the national final, before the summer).</summary>
     private bool CarouselRanThisSpring => Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && World.College?.Season.ChampionId != null
-        && (_carouselSpring == Today.Year || (Carousel.Count > 0 && Carousel[0].Year == Today.Year));
-    /// <summary>A spring whose carousel turned with no change (not saved: a reload turns it once more, as rare as it is).</summary>
-    private int _carouselSpring;
+        && (CarouselSpring == Today.Year || (Carousel.Count > 0 && Carousel[0].Year == Today.Year));
+    /// <summary>The spring whose carousel last turned before the summer (saved, optional: a spring with no change mustn't turn
+    /// twice after a reload, since the benches count the season as it turns; review of PR #559). 0 in older saves.</summary>
+    internal int CarouselSpring { get; set; }
 
     /// <summary>
     /// The board's review of your season (decisions #70-74), once. Returns whether you beat its expectations, for the clubs

@@ -140,7 +140,7 @@ public sealed partial class BoardViewModel
         BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
             : done && s.MySeasonDone ? "Your season is over: the owner's review comes today."   // U2 (run 478): the day the season ends
-            : done ? "The regular season is over: the owner's review comes after the playoffs."
+            : done ? "The regular season is over: the owner's review comes when your playoff run ends."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
         bool notJudging = met == null && (hiredAfter || (games < 5 && !done));   // H536 (run 422): "starts judging after five games" isn't a warning
         var lineTone = notJudging ? plain : paceTone;
