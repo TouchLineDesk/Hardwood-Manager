@@ -35,7 +35,7 @@ public sealed record LeagueContext(string Name, IReadOnlyList<Team> Teams, int S
         int n = comp.Clubs.Count;
         int games = (n - 1) * p.RoundRobins + ExtraGames(n, p.ExtraRounds);
         // S2 (run 470): a 32-club USA tier plays 50.
-        if (p.DivisionSchedule && UsaPyramid.DivisionRounds(comp.Key, comp.Clubs, comp.Season?.Year ?? 0) != null) games = UsaPyramid.DivisionScheduleGames;
+        if (p.DivisionSchedule && UsaPyramid.HasDivisionLayout(comp.Key, comp.Clubs)) games = UsaPyramid.DivisionScheduleGames;
         // Review (run 404): a season saved before its league's length changed (the LKL's 27 → 36, H539) is judged on the games
         // it actually holds: count them from its own fixtures (each club plays 2 × regular fixtures / clubs).
         if (comp.Season is { Grouped: false } season && n > 1

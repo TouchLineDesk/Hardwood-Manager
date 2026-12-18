@@ -650,6 +650,13 @@ public static class UsaPyramid
     /// are spread evenly through the season. The two cross-conference opponents left out turn over each <paramref name="year"/>.
     /// No random draw. Null when the tier isn't laid out in eight divisions of four (an older save's 24 before its summer).
     /// </summary>
+    /// <summary>S2: whether a tier is laid out for <see cref="DivisionRounds"/> (eight divisions of four, four in each conference).</summary>
+    public static bool HasDivisionLayout(string key, IReadOnlyList<Team> clubs)
+    {
+        var divs = Divisions(key, clubs);
+        return divs.Count == 8 && divs.All(d => d.Teams.Count == 4) && divs.Count(d => d.Name.StartsWith("East")) == 4;
+    }
+
     public static List<List<(int h, int a)>>? DivisionRounds(string key, IReadOnlyList<Team> clubs, int year)
     {
         var divs = Divisions(key, clubs);
@@ -697,9 +704,79 @@ public static class UsaPyramid
             cross.Add(round);
         }
         // Spread each kind evenly through the season.
-        return new[] { division, conference, cross }
+        var ordered = new[] { division, conference, cross }
             .SelectMany((kind, ki) => kind.Select((round, i) => (key: (i + 0.5) / kind.Count, ki, round)))
             .OrderBy(x => x.key).ThenBy(x => x.ki).Select(x => x.round).ToList();
+        BreakVenueRuns(ordered);
+        return ordered;
+    }
+
+    /// <summary>S2 (run 470, H236's rule): no club plays more than three in a row at one end. Two meetings of the same pair with
+    /// opposite venues swap venues (each club keeps its home count) while that shortens the runs; no random draw.</summary>
+    private static void BreakVenueRuns(List<List<(int h, int a)>> rounds)
+    {
+        var clubs = rounds[0].SelectMany(g => new[] { g.h, g.a }).Distinct().ToList();
+        int Over(int club)
+        {
+            int run = 0, over = 0; bool? last = null;
+            foreach (var r in rounds)
+                foreach (var (h, a) in r)
+                {
+                    if (h != club && a != club) continue;
+                    bool home = h == club;
+                    run = home == last ? run + 1 : 1; last = home;
+                    if (run > 2) over += run > 3 ? 10 * (run - 2) : 1;   // a fourth in a row costs most; a third a little
+                }
+            return over;
+        }
+        var meetings = new Dictionary<(int, int), List<(int r, int i)>>();
+        for (int r = 0; r < rounds.Count; r++)
+            for (int i = 0; i < rounds[r].Count; i++)
+            {
+                var (h, a) = rounds[r][i];
+                var key = (Math.Min(h, a), Math.Max(h, a));
+                if (!meetings.TryGetValue(key, out var l)) meetings[key] = l = new();
+                l.Add((r, i));
+            }
+        for (int pass = 0; pass < 60; pass++)
+        {
+            bool improved = false;
+            foreach (var l in meetings.Values.Where(l => l.Count > 1))
+                for (int x = 0; x < l.Count; x++)
+                    for (int y = x + 1; y < l.Count; y++)
+                    {
+                        var (r1, i1) = l[x]; var (r2, i2) = l[y];
+                        var g1 = rounds[r1][i1]; var g2 = rounds[r2][i2];
+                        if (g1.h == g2.h) continue;   // same venue: swapping changes nothing
+                        int before = Over(g1.h) + Over(g1.a);
+                        if (before == 0) continue;
+                        rounds[r1][i1] = (g1.a, g1.h); rounds[r2][i2] = (g2.a, g2.h);
+                        if (Over(g1.h) + Over(g1.a) < before) improved = true;
+                        else { rounds[r1][i1] = g1; rounds[r2][i2] = g2; }
+                    }
+            // Then neighbouring rounds trade places (the kinds stay spread through the season) while that shortens them.
+            int Total() => clubs.Sum(Over);
+            int total = Total();
+            for (int r = 0; r + 1 < rounds.Count && total > 0; r++)
+                for (int k = r + 1; k < rounds.Count && k <= r + 3; k++)
+                {
+                    (rounds[r], rounds[k]) = (rounds[k], rounds[r]);
+                    int t = Total();
+                    if (t < total) { total = t; improved = true; }
+                    else (rounds[r], rounds[k]) = (rounds[k], rounds[r]);
+                }
+            if (!improved) break;
+            // The meetings' round numbers moved with their rounds.
+            meetings.Clear();
+            for (int r = 0; r < rounds.Count; r++)
+                for (int i = 0; i < rounds[r].Count; i++)
+                {
+                    var (h, a) = rounds[r][i];
+                    var key = (Math.Min(h, a), Math.Max(h, a));
+                    if (!meetings.TryGetValue(key, out var l)) meetings[key] = l = new();
+                    l.Add((r, i));
+                }
+        }
     }
 
     private static CompetitionProfile Lower(string key, string name, string shortName, int strength, double wages, int imports, double prestige, int roundsPerWeek, IEnumerable<ClubSeed> clubs, bool legacy = false) => new()

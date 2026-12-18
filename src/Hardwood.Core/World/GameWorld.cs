@@ -400,7 +400,7 @@ public sealed class GameWorld
     {
         foreach (var comp in Playing.Where(c => c.Profile.DivisionSchedule && c.Season.Fixtures.Count > 0 && !c.Season.Fixtures.Any(f => f.Played)))
         {
-            if (UsaPyramid.DivisionRounds(comp.Key, comp.Clubs, comp.Season.Year) == null) continue;
+            if (!UsaPyramid.HasDivisionLayout(comp.Key, comp.Clubs)) continue;
             comp.Season.Participants = comp.Clubs.Select(t => t.Id).ToList();
             comp.Season.Fixtures = RoundRobin(comp.Season.Participants, comp.Profile, comp.Season.Year);
         }
