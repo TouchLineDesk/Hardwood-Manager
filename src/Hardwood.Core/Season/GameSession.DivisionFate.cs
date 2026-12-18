@@ -54,7 +54,7 @@ public sealed partial class GameSession
                     $"{record}: last in the {div} division, so {HumanTeam.FullName} go down to {below} at the end of the summer. The relegation clauses cut the contracts to the new league's scale. The season review follows when the season ends.");
             case UsaPyramid.Fate.Stays when offBottom && (was is { Bottom: true } || was is { DownAlive: true } && left == 0):
                 return ($"The great escape: staying in {here}",
-                    $"{record}: {HumanTeam.FullName} climb off the bottom of the {div} division {(left == 0 ? "on the final night" : $"with {PromotionRace.Games(left)} left")}"
+                    $"{record}: {HumanTeam.FullName} {(was is { Bottom: true } ? "climb off the bottom" : "stay clear of the bottom")} of the {div} division {(left == 0 ? "on the final night" : $"with {PromotionRace.Games(left)} left")}"
                     + (was is { Bottom: true } ? ", from last place the day before" : "") + $". They stay in {here} next season.");
             case UsaPyramid.Fate.Stays when offTop && was is { First: true } && left <= 5:
                 return ($"Season settled: staying in {here}",

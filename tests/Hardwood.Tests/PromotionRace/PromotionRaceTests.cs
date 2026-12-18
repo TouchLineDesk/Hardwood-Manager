@@ -118,7 +118,7 @@ public class PromotionRaceTests
         _out.WriteLine($"{promoted.Date} {promoted.Title}\n{promoted.Body}\nCard: {card}");
         Assert.Contains("Promotion night", promoted.Body);
         Assert.StartsWith("The race: top by", card);
-        Assert.Contains("if it ended today, go up to", card);
+        Assert.Contains("if it ended today, you'd go up to", card);
         // Played on, nothing repeats.
         for (int i = 0; i < 5; i++) s.AdvanceDay();
         Assert.Equal(race.Count, s.Inbox.Count(m => m.Title.StartsWith("The promotion race") || m.Title.StartsWith("The relegation fight")));

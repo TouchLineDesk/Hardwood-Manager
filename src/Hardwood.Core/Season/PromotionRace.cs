@@ -34,9 +34,9 @@ public static class PromotionRace
         /// <summary>You could still finish last (and last goes down).</summary>
         public bool DownAlive => Relegates && Fate == UsaPyramid.Fate.Open && !Order.Where(o => o != Me).Any(o => Max(o) < Min(Me));
         /// <summary>Games behind the leader (or ahead of second, as a negative, when you lead).</summary>
-        public double Back => First ? -GamesBack(Order.Count > 1 ? Order[1] : Me, Me) : GamesBack(Me, Leader);
+        public double Back => First ? -Math.Max(0, GamesBack(Order[1], Me)) : Math.Max(0, GamesBack(Me, Leader));
         /// <summary>Games above last (or below the next club, as a negative, when you're last).</summary>
-        public double AboveLast => Bottom ? -GamesBack(Me, Order[^2]) : GamesBack(Last, Me);
+        public double AboveLast => Bottom ? -Math.Max(0, GamesBack(Me, Order[^2])) : Math.Max(0, GamesBack(Last, Me));
         /// <summary>The wins you need on your own to finish first whatever the rest do (0 = clinched; above your games left = you need help).</summary>
         public int WinsToClinch => Math.Max(0, Order.Where(o => o != Me).Select(o => o.MaxWins).DefaultIfEmpty(0).Max() - Me.W + 1);
         /// <summary>The wins you need on your own to be sure of staying off last.</summary>

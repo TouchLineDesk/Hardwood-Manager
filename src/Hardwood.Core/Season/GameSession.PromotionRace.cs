@@ -88,18 +88,44 @@ public sealed partial class GameSession
                 : $"Win {k} of your last {left} and first place is yours, whatever anyone else does: that's {up}.";
         else
         {
-            // Winning out isn't enough alone: who has to slip, and by how much.
-            var helpers = r.Order.Where(o => o != r.Me && o.MaxWins >= r.Me.MaxWins).Take(2)
-                .Select(o => (o, n: Math.Min(o.Left, o.MaxWins - r.Me.MaxWins + 1))).ToList();
-            string Help((PromotionRace.Club o, int n) h) => h.n >= h.o.Left && h.o.Left > 0
-                ? $"{h.o.Team.FullName} to lose {(h.o.Left == 1 ? "their last game" : $"all {h.o.Left} of their last {h.o.Left}")}"
-                : $"{h.o.Team.FullName} to lose {h.n} of their last {h.o.Left}";
-            need = $"Winning out isn't enough on its own: you also need {string.Join(" and ", helpers.Select(Help))}"
-                + (helpers.Any(h => h.o.MaxWins - r.Me.MaxWins + 1 > h.o.Left) ? " (level on wins at best, and point difference decides)" : "") + ".";
+            // Review (run 476): if you win out, your games against a rival are its losses; who else has to slip, and by how much.
+            var helpers = r.Order.Where(o => o != r.Me)
+                .Select(o => (o, other: o.Left - r.HeadToHeadLeft(o.Team, asOf)))
+                .Select(x => (x.o, x.other, n: x.o.W + x.other - r.Me.MaxWins + 1)).Where(x => x.n > 0).ToList();
+            if (helpers.Count == 0)
+                need = $"Win {(left == 1 ? "tonight" : $"all {left}")} and first place is yours: your games against the clubs ahead decide it. That's {up}.";
+            else if (helpers.All(h => h.other <= 0 && h.n == 1))
+                need = $"Win {(left == 1 ? "tonight" : $"all {left}")} and the best you can do is draw level on wins with {string.Join(" and ", helpers.Select(h => h.o.Team.FullName))}: point difference decides.";
+            else
+                need = $"Winning out isn't enough on its own: you also need {string.Join(" and ", helpers.Take(2).Select(Help))}"
+                    + (helpers.Count > 2 ? ", and others to slip" : "") + ".";
         }
         int h2h = r.HeadToHeadLeft(r.First ? chief.Team : r.Leader.Team, asOf);
         string meet = h2h > 0 ? $" {(h2h == 1 ? "One" : NumberWord(h2h))} of your games left {(h2h == 1 ? "is" : "are")} against {(r.First ? chief : r.Leader).Team.FullName}." : "";
         return $"{standing} {need}{meet}";
+    }
+
+    /// <summary>Review (run 476): when winning out alone isn't enough to stay up: winning out makes your games against them their
+    /// losses, so the club with the fewest wins in reach after that is the one that must slip.</summary>
+    private static string SafetyHelp(PromotionRace.State r, DateOnly asOf)
+    {
+        var best = r.Order.Where(o => o != r.Me)
+            .Select(o => (o, other: o.Left - r.HeadToHeadLeft(o.Team, asOf)))
+            .Select(x => (x.o, x.other, n: x.o.W + x.other - r.Me.MaxWins + 1)).OrderBy(x => x.n).First();
+        string winOut = r.Me.Left == 1 ? "Win tonight" : $"Win all {r.Me.Left}";
+        return best.n <= 0 ? $"{winOut} and you're safe: your games against {best.o.Team.FullName} decide it."
+            : best.other <= 0 && best.n == 1 ? $"{winOut} and the best you can do is draw level on wins with {best.o.Team.FullName}: point difference decides."
+            : $"Winning out isn't enough on its own: you also need {Help(best)}.";
+    }
+
+    /// <summary>Review (run 476): the help one club must give: losses among its games not against you, or a tie at best.</summary>
+    private static string Help((PromotionRace.Club o, int other, int n) h)
+    {
+        string name = h.o.Team.FullName;
+        string all = h.other == 1 ? "their other game" : $"all {h.other} of their other games";
+        if (h.other <= 0) return $"to finish level on wins with {name}, with point difference deciding";
+        if (h.n > h.other) return $"{name} to lose {all}, for a tie on wins that point difference decides";
+        return h.n == h.other ? $"{name} to lose {all}" : $"{name} to lose {h.n} of their other {h.other}";
     }
 
     private string DownLine(PromotionRace.State r, DateOnly asOf)
@@ -116,14 +142,13 @@ public sealed partial class GameSession
         string need = k <= left
             ? left == 1 ? "Win and you're safe, whatever happens below."
               : $"Win {k} more and you're safe, whatever happens below."
-            : $"Winning out isn't enough on its own: you also need {floor.Team.FullName} to lose {(floor.Left == 1 ? "their last game" : $"{Math.Min(floor.Left, floor.MaxWins - r.Me.MaxWins + 1)} of their last {floor.Left}")}"
-              + (floor.MaxWins - r.Me.MaxWins + 1 > floor.Left ? " (level on wins at best, and point difference decides)" : "") + ".";
+            : SafetyHelp(r, asOf);
         int h2h = r.HeadToHeadLeft(floor.Team, asOf);
         string meet = h2h > 0 ? $" {(h2h == 1 ? "One" : NumberWord(h2h))} of your games left {(h2h == 1 ? "is" : "are")} against {floor.Team.FullName}." : "";
         return $"{standing} {need}{meet}";
     }
 
-    private string IfEndedWords(PromotionRace.State r, bool playoff, bool who = true) => (who ? $"{HumanTeam.FullName} " : "") + IfItEndedToday(r) switch
+    private string IfEndedWords(PromotionRace.State r, bool playoff, bool who = true) => (who ? $"{HumanTeam.FullName} " : "you'd ") + IfItEndedToday(r) switch
     {
         UsaPyramid.Fate.Up when playoff => "win the division and play the promotion playoff",
         UsaPyramid.Fate.Up => $"go up to {TierNameAbove(r.Comp)}",
@@ -166,6 +191,19 @@ public sealed partial class GameSession
 
     /// <summary>A league's name in a sentence: "the American Basketball Association" (the NBA G League keeps its own "the").</summary>
     private static string? The(string? name) => name == null ? null : name.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? name : "the " + name;
+
+    /// <summary>Review (run 476): the studio's last-night sentence, for the half of the race that matters most.</summary>
+    internal string FinalNightNeed(PromotionRace.State r)
+    {
+        if (!r.EvenSchedule) return "";
+        var (tellUp, tellDown) = RaceHalves(r);
+        bool upFirst = tellUp && (!tellDown || r.First || r.Back <= r.AboveLast);
+        int Best(PromotionRace.Club o) => o.W + o.Left - r.HeadToHeadLeft(o.Team, Today);
+        var others = r.Order.Where(o => o != r.Me).ToList();
+        if (upFirst) return others.All(o => Best(o) < r.Me.MaxWins) ? "A win settles it." : "A win isn't enough on its own: they need help from elsewhere.";
+        if (tellDown) return others.Any(o => Best(o) < r.Me.MaxWins) ? "A win keeps them up." : "A win isn't enough on its own: they need help from elsewhere.";
+        return "";
+    }
 
     private static string NumberWord(int n) => n switch { 2 => "Two", 3 => "Three", 4 => "Four", 5 => "Five", 6 => "Six", 7 => "Seven", 8 => "Eight", 9 => "Nine", _ => n.ToString() };
 }
