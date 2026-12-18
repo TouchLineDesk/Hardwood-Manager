@@ -88,7 +88,7 @@ public sealed partial class GameSession
     private void OwnSeasonEndDay()
     {
         if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return;
-        bool review = Employed && MySeasonDone && !ReviewedThisSeason && Job.Current is { } cur && cur.Season <= League.Season && !InSummerTournament
+        bool review = Employed && MySeasonDone && !ReviewedThisSeason && Job.Current is { } cur && cur.Season == League.Season && !InSummerTournament
             && !PromotionPlayoffAhead;
         bool spring = World.College is { } cw && cw.Season.ChampionId != null && !CarouselRanThisSpring;
         if (!review && !spring) return;
