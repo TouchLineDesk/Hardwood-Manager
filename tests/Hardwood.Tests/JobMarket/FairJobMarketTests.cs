@@ -66,6 +66,11 @@ public class FairJobMarketTests
         // The jobs he is offered are ones he could get.
         Assert.Contains(open, t => s.HireChanceFor(t) >= GameSession.FirstOpeningChance);
         Assert.Contains("NBA clubs hire coaches with a name", s.StandingBarNote());
+
+        // H651's case once the sacking rule has lapsed (no SackedFromLevel): reputation 25 is still a long shot for every NBA bench.
+        Assert.Null(s.SackedFromLevel);
+        s.Coach.Reputation = 25;
+        Assert.All(s.League.Teams, t => Assert.True(s.HireChanceFor(t) < 0.06, $"{t.FullName} {s.HireChanceFor(t):P1}"));
     }
 
     [Fact]
@@ -85,7 +90,9 @@ public class FairJobMarketTests
         s.Coach.Reputation = GameSession.NbaBenchReputation;
         Assert.Equal(1, s.StandingBarFactor(nba), 9);
         s.Coach.Reputation = GameSession.NbaBenchReputation - 10;
-        Assert.InRange(s.StandingBarFactor(nba), 0.2, 0.3);
+        Assert.Equal(2 / (1 + Math.Exp(2)), s.StandingBarFactor(nba), 9);   // 10 below: about a quarter
+        s.Coach.Reputation = GameSession.NbaBenchReputation - 20;
+        Assert.Equal(2 / (1 + Math.Exp(4)), s.StandingBarFactor(nba), 9);   // 20 below: under 4%
         s.Coach.Reputation = 25;
         Assert.Equal(1, s.StandingBarFactor(t5), 9);
         // A top club wants more than a weak one in the same league.
@@ -111,7 +118,7 @@ public class FairJobMarketTests
         // Hired three weeks ago: only the games since count.
         var since = s.Today.AddDays(-21);
         s.Job.CoachSince[club.Id] = since;
-        var games = s.Schedule.Where(g => g.Date >= since && (g.Home == club || g.Away == club) && s.Results.ContainsKey(g.Index)).ToList();
+        var games = s.Schedule.Where(g => g.Date > since && (g.Home == club || g.Away == club) && s.Results.ContainsKey(g.Index)).ToList();
         int w = games.Count(g => g.Home == club ? s.Results[g.Index].Home.Points > s.Results[g.Index].Away.Points
                                                  : s.Results[g.Index].Away.Points > s.Results[g.Index].Home.Points);
         var mine = s.RecordUnderCoach(club);

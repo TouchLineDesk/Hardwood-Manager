@@ -27,13 +27,17 @@ public sealed partial class GameSession
         int w = 0, l = 0;
         foreach (var g in Schedule)
         {
-            if (g.Date < since || (g.Home != t && g.Away != t) || !Results.TryGetValue(g.Index, out var r)) continue;
+            // The hire is made after the day's games (PlayWorld runs before the job market), so that day's game was his predecessor's.
+            if (g.Date <= since || (g.Home != t && g.Away != t) || !Results.TryGetValue(g.Index, out var r)) continue;
             bool home = g.Home == t;
             int us = home ? r.Home.Points : r.Away.Points, them = home ? r.Away.Points : r.Home.Points;
             if (us > them) w++; else l++;
         }
         return (w, l);
     }
+
+    /// <summary>U1 review (run 477): a club's new head coach starts today (his grace and his own record count from here).</summary>
+    private void NoteNewCoach(Team t) => Job.CoachSince[t.Id] = Today;
 
     /// <summary>Whether a club changed coach within <see cref="NewCoachGraceDays"/>.</summary>
     private bool NewCoachAt(Team t) =>
@@ -119,7 +123,7 @@ public sealed partial class GameSession
         foreach (var other in Job.Vacancies.Where(x => x.Status is "open" or "applied" or "offered" && x != v))
         {
             other.Status = "filled";
-            if (other.NextCoach is { Length: > 0 } n && FindTeam(other.TeamId) is { } ot && ot != team) ot.CoachName = n;
+            if (other.NextCoach is { Length: > 0 } n && FindTeam(other.TeamId) is { } ot && ot != team) { ot.CoachName = n; NoteNewCoach(ot); }
         }
         v.Status = "filled";
         if (moving) MoveTo(team);
@@ -165,6 +169,7 @@ public sealed partial class GameSession
             v.Status = "filled";
             // An offer made while you're in work names its successor from the start (#651); out of work, as before.
             t.CoachName = v.NextCoach is { Length: > 0 } n ? n : FreshCoachName(new Rng(_rng.NextULong()));
+            NoteNewCoach(t);
         }
         SaveNow();
     }
@@ -268,6 +273,7 @@ public sealed partial class GameSession
                 {
                     v.Status = "rejected";
                     t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
+                    NoteNewCoach(t);
                     Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
                 }
             }
@@ -276,7 +282,7 @@ public sealed partial class GameSession
             {
                 v.Status = "filled";
                 t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
-                Job.CoachSince[t.Id] = Today;
+                NoteNewCoach(t);
                 // Openings you didn't go for are news, not mail (critic review: 146 of these in one spell out of work).
                 PostWorld($"{t.Abbreviation} hire a coach", $"{t.FullName} have filled their opening with {t.CoachName}.", college: IsCollegeProgram(t));
             }
