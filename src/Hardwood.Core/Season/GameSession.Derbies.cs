@@ -27,10 +27,11 @@ public sealed partial class GameSession
         var opp = home == HumanTeam ? away : home;
         lines.Add(d.SameCity ? $"It's {d.Name} tonight. {Cap(The(away))} have come across town, and this place is split down the middle."
             : d.SameMetro ? $"It's {d.Name} tonight. {Cap(The(away))} have made the short trip, and they've brought plenty of their own."
+            : d.Abroad ? $"It's {d.Name} tonight, the biggest rivalry these two clubs have, and nobody here has forgotten the last one."
             : $"It's {d.Name} tonight: two clubs from one state, and the bragging rights go home with the winner.");
         var h = HeadToHead(opp);
         lines.Add(h.Games == 0 ? $"The first derby of this coach's time with {The(HumanTeam)}. Nobody here needs telling what it means."
-            : $"{Cap(The(HumanTeam))} are {h.Wins}-{h.Losses} against {The(opp)} in his time here"
+            : $"{Cap(The(HumanTeam))} are {h.Wins}-{h.Losses} against {The(opp)} in this coach's time here"
               + (h.LastDate != null ? $", and {(h.LastUs > h.LastThem ? The(HumanTeam) : The(opp))} took the last one, {Math.Max(h.LastUs, h.LastThem)}-{Math.Min(h.LastUs, h.LastThem)}." : "."));
         return lines;
     }

@@ -245,6 +245,7 @@ public sealed partial class GameSession
         if (!InCollege && DerbyOf(s.Home, s.Away) is { } derby)
             all.Add(new("THE OPEN", derby.Title, Array.Empty<DeskRow>(), new(s.Host, derby.SameMetro
                 ? $"And it's {derby.Name}: {(derby.SameCity ? "one city" : "one metro")}, two clubs, and the form book goes out the window."
+                : derby.Abroad ? $"And it's {derby.Name}: the great rivalry, and the form book goes out the window."
                 : $"And it's {derby.Name}: two clubs from one state, and nobody wants to hear about it till next time.")));
         var beats = all.OrderBy(b => StudioProgram.Place(b.Kicker)).ToList();   // stable: each segment keeps its own order
         return Air(n, p, false, s.ShowName, beats, new[] { s.Host }.Concat(s.Panel).ToList(), s.Home, s.Away, s.Date, null, series);

@@ -116,7 +116,9 @@ public sealed partial class GameSession
                 var opp = a == HumanTeam ? h : a;
                 var hh = HeadToHead(opp);
                 int us = hh.Wins, them = hh.Losses;
-                if (Won(HumanTeam) is { } win) { us += win; them += 1 - win; }
+                // Review: tonight is recorded on Continue, after the postgame, whatever the competition (a playoff or cup derby
+                // too, which LiveGameCountsInRecord leaves out of the league record but the head-to-head counts).
+                if (final) { int win = r.Winner.Team == HumanTeam ? 1 : 0; us += win; them += 1 - win; }
                 int aw = a == HumanTeam ? us : them, hw = a == HumanTeam ? them : us;
                 if (aw + hw > 0) rows.Add(new("Derby record", aw.ToString(), hw.ToString(), Math.Sign(hw - aw)));
             }

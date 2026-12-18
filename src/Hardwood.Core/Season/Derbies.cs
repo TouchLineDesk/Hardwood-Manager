@@ -8,7 +8,7 @@ namespace Hardwood.Core.Season;
 /// Francisco); otherwise two clubs in one state at tiers 3–5 ("the Wisconsin derby"), or one of the great derbies abroad (H457). Derived from the clubs' cities every time it's asked: nothing
 /// is saved, and nothing here draws a random number or changes a result.
 /// </summary>
-public sealed record Derby(int A, int B, string Name, bool SameCity, bool SameMetro = true)
+public sealed record Derby(int A, int B, string Name, bool SameCity, bool SameMetro = true, bool Abroad = false)
 {
     /// <summary>"Milwaukee derby": a heading or a score-bug tag.</summary>
     public string Title => Name.StartsWith("the ", StringComparison.Ordinal) ? char.ToUpperInvariant(Name[4]) + Name[5..] : Name;
@@ -129,6 +129,6 @@ public static class Derbies
     {
         var (lo, hi) = a.Id < b.Id ? (a, b) : (b, a);
         bool same = string.Equals(a.City, b.City, StringComparison.OrdinalIgnoreCase);
-        return new Derby(lo.Id, hi.Id, same ? $"the {a.City} derby" : $"the {lo.City}–{hi.City} derby", same, same);
+        return new Derby(lo.Id, hi.Id, same ? $"the {a.City} derby" : $"the {lo.City}–{hi.City} derby", same, same, Abroad: true);
     }
 }

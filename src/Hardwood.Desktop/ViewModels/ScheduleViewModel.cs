@@ -54,7 +54,7 @@ public sealed class GameRow
     public bool CupGroupGame => Game.Group == ScheduleFilter.Regular && Game.Stage == NbaCup.Name;
     public bool HasTag => Tag.Length > 0;
     public string TagTip => Game.Rivalry is { } r ? $"{r.Title}: {(r.InState ? "in-state conference rivals" : "a real college rivalry")}"
-        : Derby is { } d ? $"{d.Title}: {(d.SameCity ? "two clubs from one city" : d.SameMetro ? "two clubs from one metro area" : "two clubs from one state")}"
+        : Derby is { } d ? $"{d.Title}: {(d.SameCity ? "two clubs from one city" : d.SameMetro ? "two clubs from one metro area" : d.Abroad ? "one of the great derbies" : "two clubs from one state")}"
         : CupGroupGame ? $"An {NbaCup.Name} group game: it counts in the league table and the cup's group" : HasTag ? "Both sides ranked in the Top 25 at tip-off" : "";
     public bool HasEvent => Competition.Length > 0;
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>

@@ -120,4 +120,18 @@ public class DerbyTests
         Assert.Null(s.DerbyOf(s.HumanTeam, other));
         Assert.Equal(10, s.RivalryFloor(s.HumanTeam.Id, other.Id));
     }
+
+    [Fact]
+    public void A_great_derby_abroad_keeps_its_heat_and_isnt_called_a_state_derby()
+    {
+        var probe = GameSession.NewGame(31, humanTeamId: 1, savePath: null);
+        var madrid = probe.World.Clubs.First(t => t.FullName == "Real Madrid");
+        var s = GameSession.NewGame(31, madrid.Id, null);
+        var barca = s.World.Clubs.First(t => t.FullName == "FC Barcelona");
+        var d = s.DerbyOf(s.HumanTeam, barca)!;
+        Assert.True(d.Abroad);
+        Assert.Equal(Hardwood.Core.Season.Derbies.CityFloor, s.RivalryFloor(s.HumanTeam.Id, barca.Id));
+        Assert.DoesNotContain("one state", string.Join(" ", s.DerbyTip(s.HumanTeam, barca)));
+        _out.WriteLine(string.Join(" | ", s.DerbyTip(s.HumanTeam, barca)));
+    }
 }
