@@ -1059,7 +1059,7 @@ public sealed class GameWorld
                             if ((near && p.FinalFour || p.PlayoffDays.Contains(d.DayOfWeek)) && !Beside(around, series.HighId, d) && !Beside(around, series.LowId, d)
                                 && !(p.FinalFour ? d > FinalFourPace(s, series, gameNo) : false)) { date = d; break; }
                     // A continental series on the Final Four's pace can't wait: the clubs' domestic games beside it move instead.
-                    if (Beside(busy, series.HighId, date) || Beside(busy, series.LowId, date)) ClearBeside(comp, new[] { series.HighId, series.LowId }, date);
+                    if (Beside(busy, series.HighId, date) || Beside(busy, series.LowId, date)) { ClearBeside(comp, new[] { series.HighId, series.LowId }, date); busy = null; }
                 }
             }
             bool highHome = series.BestOf switch { 3 => gameNo != 2, 5 => gameNo is 1 or 2 or 5, 7 => gameNo is 1 or 2 or 5 or 7, _ => true };

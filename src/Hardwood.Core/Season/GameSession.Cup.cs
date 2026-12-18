@@ -243,8 +243,9 @@ public sealed partial class GameSession
     /// after a club's cup knockout game (or a knockout night still ahead of a club alive in the cup) is moved, as the real NBA
     /// reschedules around its cup nights. First to the nearest free day (after today, inside the regular season, not a knockout
     /// night) where neither club plays, neither has a knockout game beside it, and neither would then play three days running
-    /// or four games in five days; failing that, it swaps days with another unplayed game whose two clubs can take its day under
-    /// the same rules. No random draw; a game with neither inside three weeks stays where it is.
+    /// or four games in five days (nearest first, anywhere in the rest of the season); failing that, it swaps days with another
+    /// unplayed game within three weeks whose two clubs can take its day under the same rules. No random draw; a game with
+    /// neither stays where it is.
     /// </summary>
     private List<(ScheduledGame Game, DateOnly To)> RestAroundCupTies(CupSeason cup)
     {
@@ -256,7 +257,7 @@ public sealed partial class GameSession
         var tieNights = new HashSet<(int, DateOnly)>();
         foreach (var t in cup.Ties) { tieNights.Add((t.HomeId, t.Date)); tieNights.Add((t.AwayId, t.Date)); }
         // Clubs still alive (in the newest round) keep the later knockout nights clear too.
-        var newest = cup.Ties.Where(t => t.Date == cup.Ties.Max(x => x.Date)).ToList();
+        var newest = cup.Ties.Where(t => t.Round == cup.Ties[^1].Round).ToList();
         foreach (var t in newest)
             foreach (var night in koNights.Where(n => n > t.Date))
             { tieNights.Add((t.HomeId, night)); tieNights.Add((t.AwayId, night)); }
@@ -295,7 +296,8 @@ public sealed partial class GameSession
             foreach (int j in Enumerable.Range(0, Schedule.Count).OrderBy(j => Math.Abs(Schedule[j].Date.DayNumber - g.Date.DayNumber)))
             {
                 var o = Schedule[j];
-                if (j == i || Math.Abs(o.Date.DayNumber - g.Date.DayNumber) > 21) break;
+                if (Math.Abs(o.Date.DayNumber - g.Date.DayNumber) > 21) break;
+                if (j == i) continue;
                 if (Results.ContainsKey(o.Index) || !Open(o.Date) || o.Home == g.Home || o.Home == g.Away || o.Away == g.Home || o.Away == g.Away) continue;
                 Take(o);
                 bool ok = Fits(g.Home.Id, o.Date) && Fits(g.Away.Id, o.Date) && Fits(o.Home.Id, g.Date) && Fits(o.Away.Id, g.Date);
