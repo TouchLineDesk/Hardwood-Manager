@@ -23,12 +23,24 @@ public sealed partial class GameSession
     private void WindowDutyDay()
     {
         var h = World.International;
-        if (h.Duty is { } duty && duty.RemoveAll(d => h.Windows.Any(w => w.Key == d.Key) || d.Lines.All(l => l.Until < Today) && d.Lines.Count > 0) > 0 && duty.Count == 0)
+        // Review: kept until the window is played, so a window whose last game is early isn't named (and told) again.
+        if (h.Duty is { } duty && duty.RemoveAll(d => h.Windows.Any(w => w.Key == d.Key)) > 0 && duty.Count == 0)
             h.Duty = null;
         foreach (var w in FibaCalendar.InYear(Today.Year).Where(e => e.Kind == FibaEventKind.Window && Today >= e.Start.AddDays(-1) && Today < e.End))
         {
             string key = Qualifying.KeyOf(w);
-            if (h.Windows.Any(x => x.Key == key) || h.Duty?.Any(d => d.Key == key) == true) continue;
+            if (h.Windows.Any(x => x.Key == key)) continue;
+            if (h.Duty?.FirstOrDefault(d => d.Key == key) is { } named)
+            {
+                // Review: a twelve changed mid-window (a withdrawn pick replaced, a man fit again) sends its new men too.
+                if (Today >= w.Start && DutyFor(w) is { } now)
+                {
+                    var have = named.Lines.Select(l => l.PlayerId).ToHashSet();
+                    var added = now.Lines.Where(l => !have.Contains(l.PlayerId)).ToList();
+                    if (added.Count > 0) { named.Lines.AddRange(added); SyncWindowDuty(); TellWindowDuty(new WindowDuty { Key = key, Lines = added }); }
+                }
+                continue;
+            }
             var record = DutyFor(w);
             if (record == null) continue;
             (h.Duty ??= new()).Add(record);
@@ -80,11 +92,11 @@ public sealed partial class GameSession
     /// <summary>Run 471: your players away with their nations now or in the window about to start, earliest back first.</summary>
     public IReadOnlyList<Player> MyPlayersOnDuty =>
         !Employed ? Array.Empty<Player>()
-        : HumanTeam.Roster.Where(p => p.AwayClubId == HumanTeam.Id && p.AwayUntil is { } u && u >= Today).OrderBy(p => p.AwayUntil).ThenBy(p => p.Name).ToList();
+        : HumanTeam.Roster.Where(p => p.AwayClubId != null && p.AwayUntil is { } u && u >= Today).OrderBy(p => p.AwayUntil).ThenBy(p => p.Name).ToList();
 
     /// <summary>Run 471: your club's games a player misses while he's away.</summary>
     public IReadOnlyList<MyGame> GamesMissed(Player p) =>
-        p.AwayFrom is not { } f || p.AwayUntil is not { } u || p.AwayClubId != (Employed ? HumanTeam.Id : -1)
+        p.AwayFrom is not { } f || p.AwayUntil is not { } u || p.AwayClubId == null || !Employed
             ? Array.Empty<MyGame>()
             : MyGames().Where(g => !g.Played && g.Date >= f && g.Date <= u && g.Date >= Today).OrderBy(g => g.Date).ToList();
 
@@ -93,7 +105,8 @@ public sealed partial class GameSession
     private void TellWindowDuty(WindowDuty record)
     {
         if (!Employed) return;
-        var mine = record.Lines.Where(l => l.ClubId == HumanTeam.Id).ToList();
+        var ids = HumanTeam.Roster.Select(p => p.Id).ToHashSet();
+        var mine = record.Lines.Where(l => ids.Contains(l.PlayerId)).ToList();
         if (mine.Count == 0) return;
         var lines = new List<string>();
         int missedAll = 0;

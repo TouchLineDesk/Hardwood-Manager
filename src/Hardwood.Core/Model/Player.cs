@@ -119,9 +119,11 @@ public sealed class Player
     /// <summary>The nation he's with ("Serbia").</summary>
     public string? AwayWith { get; set; }
     /// <summary>Run 471: away from <paramref name="club"/> on national duty that day (outside the NBA, whose clubs keep their
-    /// players, K42). The national side itself still has him.</summary>
-    public bool IsAwayFrom(Team club, DateOnly on) =>
-        AwayClubId == club.Id && AwayFrom is { } f && AwayUntil is { } u && on >= f && on <= u;
+    /// players, K42). The national side itself still has him; a club that signs him mid-window doesn't (review: he's still with
+    /// his nation).</summary>
+    public bool IsAwayFrom(Team club, DateOnly on) => club.Division != NationalSideDivision && IsAway(on);
+    /// <summary>The division every national side carries (<c>NationalTeam.Side</c>).</summary>
+    public const string NationalSideDivision = "FIBA";
     /// <summary>Away on national duty that day, from whichever club.</summary>
     public bool IsAway(DateOnly on) => AwayClubId != null && AwayFrom is { } f && AwayUntil is { } u && on >= f && on <= u;
     /// <summary>Run 471: he can play for <paramref name="team"/> that day: fit, eligible, and not away with his nation.</summary>

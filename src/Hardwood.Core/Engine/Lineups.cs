@@ -149,10 +149,10 @@ public static class Lineups
         if (slot < 0) return;
         var pool = team.Roster.Where(p => p.Id != gone.Id && !chart.Starters.Contains(p.Id)).ToList();
         if (chart.Starters.Count != 5 || slot > 4 || pool.Count == 0) { chart.Starters.RemoveAt(slot); return; }
-        var next = pool.OrderByDescending(p => on is not { } d || p.IsAvailable(d)).ThenByDescending(p => SlotFit(p, (Position)slot))
+        var next = pool.OrderByDescending(p => on is not { } d || p.PlaysFor(team, d)).ThenByDescending(p => SlotFit(p, (Position)slot))
             .ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
         chart.Starters[slot] = next.Id;
-        if (chart.MinutesTargets.GetValueOrDefault(next.Id) < mins && (on is not { } day || next.IsAvailable(day))) chart.MinutesTargets[next.Id] = mins;
+        if (chart.MinutesTargets.GetValueOrDefault(next.Id) < mins && (on is not { } day || next.PlaysFor(team, day))) chart.MinutesTargets[next.Id] = mins;
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public static class Lineups
     {
         if (team.DepthChart is not { } chart) return;
         if (chart.Starters.Contains(p.Id) || chart.MinutesTargets.GetValueOrDefault(p.Id) > 0) return;   // already in your plan
-        if (on is { } d && !p.IsAvailable(d)) return;
+        if (on is { } d && !p.PlaysFor(team, d)) return;
         bool topNine = team.Roster.Where(x => x.Id != p.Id).Count(x => x.CurrentAbility > p.CurrentAbility) < 9;
         if (!topNine) return;
         var weakest = team.Roster.Where(x => x.Id != p.Id && !chart.Starters.Contains(x.Id) && chart.MinutesTargets.GetValueOrDefault(x.Id) > 0
