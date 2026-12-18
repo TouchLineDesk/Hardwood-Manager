@@ -290,7 +290,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
         Form.Clear();
         foreach (var b in boxes) Form.Add(b);
         HasForm = Form.Count > 0;
-        SeasonOver = MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. Continue or Sim week moves on to the summer." : "";
+        // Run 474 (H661): the summer's date, and the one button that gets there; a lower-tier or overseas club past its last game too.
+        SeasonOver = MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there."
+            : MainViewModel.WaitingForSummer(s) && !s.InCollege ? $"Your season is over. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there." : "";
         ShowRival(Selected?.OpponentTeam);
 
         Series.Clear();

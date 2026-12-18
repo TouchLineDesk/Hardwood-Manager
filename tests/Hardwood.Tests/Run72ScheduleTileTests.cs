@@ -150,7 +150,8 @@ public class Run72ScheduleTileTests
             vm.AfterTick();
             Assert.True(vm.SeasonOver);
             Assert.False(vm.ShowNextGameButton);
-            Assert.True(vm.ShowSimButtons);   // Sim week and Continue still move on
+            Assert.False(vm.ShowSimButtons);   // run 474 (H661): Continue becomes "Skip to the summer"; Sim week goes
+            Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
             page.Refresh(); Settle();
             Assert.StartsWith(char.ToUpper(over![0]) + over[1..] + ": the rest of the playoffs go on without you", page.SeasonOver);
             Assert.DoesNotContain(page.Games, g => g.IsNext);

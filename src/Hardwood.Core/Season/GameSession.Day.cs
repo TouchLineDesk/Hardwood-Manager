@@ -268,6 +268,7 @@ public sealed partial class GameSession
         MaybePostDigest();
         MaybePostJobs();
         MaybePostResults(now: Phase == SessionPhase.Offseason || Phase == SessionPhase.Postseason && !Abroad);   // H456 (run 372): the NBA's playoffs don't make your week abroad a day long
+        LapseStalePress(); // run 474 (H662, K73): a question about a game already played, or a season already over, lapses
         AttachPressToResults();
         AttachPowerRankings(); // W1 (run 221)
         MaybeAutoClear();

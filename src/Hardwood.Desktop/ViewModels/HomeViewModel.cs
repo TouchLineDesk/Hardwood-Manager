@@ -314,14 +314,21 @@ public sealed partial class HomeViewModel : PageViewModel
         {
             // H20 (run 72): out of the postseason, the card says why there's no game.
             Opponent = null; NextGame = $"{char.ToUpper(over[0])}{over[1..]}"; Scouting = "";
-            NextDetail = "The rest of the playoffs go on without you. Continue or Sim week (Week at big text sizes) moves on to the summer.";
+            // Run 474 (H661): the summer opens when the top league's Finals end; one press takes you there.
+            NextDetail = $"The rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";
+        }
+        else if (MainViewModel.WaitingForSummer(s) && !s.InCollege)
+        {
+            // Run 474 (H661): a lower-tier or overseas club past its last game (Tucson's last game was Apr 6; the summer opens in June).
+            Opponent = null; NextGame = "Season over"; Scouting = "";
+            NextDetail = $"Your season is done. The owner's review and the summer come {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";
         }
         else if (MainViewModel.CollegeSpring(s))
         {
             // H77 (bug hunt Nov 17, run 97): a college coach's spring has no games; say why, and how to move on.
             // Run 107: one button for the whole wait (the top bar's "Skip to the summer").
             Opponent = null; NextGame = "Season over"; Scouting = "";
-            NextDetail = $"Your college season is done. The summer starts when the pro playoffs end, in mid-May: {MainViewModel.SkipToSummerText} takes you there.";
+            NextDetail = $"Your college season is done. The summer starts {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";   // run 474 (H661): June since run 469
         }
         else { Opponent = null; NextGame = "No game scheduled"; NextDetail = s.Phase == SessionPhase.Offseason ? "It's the offseason." : ""; Scouting = ""; }
 

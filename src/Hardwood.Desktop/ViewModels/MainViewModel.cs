@@ -94,6 +94,17 @@ public sealed partial class MainViewModel : ViewModelBase
     public static bool CollegeSpring(GameSession s) =>
         s.Employed && s.InCollege && s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && s.Today.Month is >= 3 and <= 7
         && (s.World.College?.Season.ChampionId != null || s.Today.Month >= 5) && s.NextMyGame == null;
+    /// <summary>
+    /// Run 474 (H661): any club's season over before the summer opens (the summer waits for the NBA Finals, run 469): a college
+    /// spring as before, and now a pro club out of the playoffs or a lower-tier or overseas club past its last game. Continue
+    /// becomes "Skip to the summer" for all of them.
+    /// </summary>
+    public static bool WaitingForSummer(GameSession s) =>
+        CollegeSpring(s) || (s.Employed && !s.InCollege && s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && !s.InSummerTournament && s.MySeasonDone);
+
+    /// <summary>Run 474 (H661): when the summer opens, in words ("when the NBA Finals end, in mid-June").</summary>
+    public static string SummerOpensWords => $"when the {Hardwood.Core.Names.Brand.TopShort} Finals end, in mid-June";
+
     /// <summary>Next game needs a club (bug hunt H15): out of work, Sim week and Continue still move time on.</summary>
     [ObservableProperty] private bool _employed = true;
     /// <summary>H20 (run 72): out of the postseason there's no next game to sim to, so Next game goes too.</summary>
@@ -389,7 +400,17 @@ public sealed partial class MainViewModel : ViewModelBase
             {
                 // H77 (run 107): nothing to coach until the summer, so play the days through in one go.
                 var s = Session;
-                await Task.Run(() => { for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && CollegeSpring(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++) s.AdvanceDay(); });   // review (run 343): a question stops the run
+                await Task.Run(() =>
+                {
+                    // Review (run 474): a job offer (a club's or a nation's) stops the run too, so it isn't declined unseen.
+                    int Offers() => s.LiveVacancies.Count(v => v.Status == "offered") + s.NationalJobState.Offers.Count;
+                    int offers = Offers();
+                    for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && WaitingForSummer(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++)
+                    {
+                        s.AdvanceDay();
+                        if (Offers() > offers) break;
+                    }
+                });   // review (run 343): a question stops the run
                 if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
             }
             else if (Session.Phase == SessionPhase.Offseason && Session.SummerStopDue)
@@ -705,7 +726,7 @@ public sealed partial class MainViewModel : ViewModelBase
         RecordText = !s.Employed ? "" : rec.Games > 0 ? $"{rec.Wins}-{rec.Losses}" : "0-0";
         var outText = SeasonOverText(s);
         SeasonOver = outText != null;
-        InCollegeSpring = CollegeSpring(s);
+        InCollegeSpring = WaitingForSummer(s);   // run 474 (H661): every club whose season is over, not only college
         // N3a (run 326): your nation's summer tournament holds the summer (college and pro alike).
         PhaseText = s.Phase == SessionPhase.Offseason && s.InSummerTournament ? $"{s.SummerTournamentTitle ?? "Summer"} · {s.NationalJobState.Code}"
             : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season

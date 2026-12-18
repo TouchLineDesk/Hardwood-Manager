@@ -386,6 +386,35 @@ public sealed partial class GameSession
               && !AwaitingPromotionPlayoff);
 
     /// <summary>
+    /// Run 474 (H661, H662, H620, K73): your club has played its last game of the season in every competition, so nothing
+    /// about the next game applies until the summer: no streak press conference, no hurt-starter card, and Continue becomes
+    /// "Skip to the summer". Unlike <see cref="HumanSeasonOver"/> it is false in the top league's regular season and while a
+    /// top-league club is still alive in the playoffs (a won series waiting for its next round included).
+    /// </summary>
+    public bool MySeasonDone
+    {
+        get
+        {
+            if (!Employed) return false;
+            if (Phase == SessionPhase.Offseason) return true;
+            if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return false;
+            if (InCollege) return World.College?.Season.ChampionId != null && NextMyGame == null;
+            if (InNabl)
+            {
+                if (Phase != SessionPhase.Postseason || Postseason == null || NextClubGame != null) return false;
+                if (UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: false }) return false;
+                var last = HumanSeries;
+                if (last == null || Postseason.Complete) return true;
+                if (!last.Complete) return false;
+                if (last.Round == Hardwood.Core.Season.Postseason.ThirdFinal) return true;   // review (run 474): the third-place final ends a season, won or lost
+                if (last.Loser != HumanTeam) return false;
+                return !last.Round.Contains("Play-In 7/8");   // losing the 7/8 game still leaves the 8th-seed game
+            }
+            return HumanSeasonOver && NextMyGame == null && World.FixturesOf(HumanTeam.Id).Any(x => x.fixture.Played);
+        }
+    }
+
+    /// <summary>
     /// H80 (run 105): has this club played its last game of the season? A coach hired after that is hired for next season:
     /// his goal, his first season and the board's review all start with the coming one. Conservative in the top league's
     /// playoffs: only a club that missed them (and has no promotion playoff to play) counts as finished.
