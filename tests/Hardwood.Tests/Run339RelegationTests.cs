@@ -216,7 +216,7 @@ public class Run339RelegationTests
         Assert.Single(s.Inbox.Where(m => m.Title.StartsWith("Relegated: down to ")));
 
         var up = s.DivisionFateMessage(c, UsaPyramid.Fate.Up)!.Value;
-        Assert.Equal($"Promoted: up to {world[UsaPyramid.Tier3].Profile.Name}", up.Title);
+        Assert.Equal($"Promoted: up to the {world[UsaPyramid.Tier3].Profile.Name}", up.Title);
         Assert.StartsWith("Season settled: staying in ", s.DivisionFateMessage(c, UsaPyramid.Fate.Stays)!.Value.Title);
     }
 }

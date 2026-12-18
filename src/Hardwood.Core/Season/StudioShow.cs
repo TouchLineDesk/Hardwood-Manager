@@ -726,6 +726,11 @@ public sealed partial class GameSession
             // Run 102 (Danny, Nov 17): between the top league and tier 2, fourth and the tier-2 winner play a promotion playoff.
             bool playoff = UsaPyramid.PlaysPromotion(World, League);
             string tier2 = World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2)?.Profile.Name ?? "the tier below";
+            // Run 476 (L3): the last night of a live race says where it ends as it stands, and what tonight does to it.
+            if (!InNabl && HumanLeague is { } racing && gamesLeft == 1 && PromotionRace.Of(racing, us, Today) is { } race && Worth(race))
+                show.ImpactLines.Add(new(host, $"The final night of the regular season, and the {race.Division} race is still open. If it ends as it stands, {IfEndedWords(race, racing.Key == UsaPyramid.Tier2 && playoff)}. "
+                    + (race.UpAlive && race.EvenSchedule ? race.WinsToClinch <= 1 ? "A win settles it." : "A win isn't enough on its own: they need help from elsewhere."
+                       : race.DownAlive && race.EvenSchedule ? race.WinsToSafety <= 1 ? "A win keeps them up." : "A win isn't enough on its own: they need help from elsewhere." : "")));
             if (InNabl && zNow == "Relegation" && gamesLeft > 0)
                 show.ImpactLines.Add(new(host, playoff
                     ? $"Fourth in the division means a best-of-three promotion playoff against the {tier2}'s {us.Division} winner, with your place on the line. {gamesLeft} games left to climb out."

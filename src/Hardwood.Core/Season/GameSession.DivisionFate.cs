@@ -32,11 +32,13 @@ public sealed partial class GameSession
         }
         string div = UsaPyramid.DivisionOf(c.Key, c.Clubs, HumanTeam) is { Length: > 0 } d ? d.Split(" · ")[^1] : HumanTeam.Division;
         string record = $"{wins}-{losses}" + (left > 0 ? $" with {left} game{(left == 1 ? "" : "s")} left" : "");
-        string here = c.Profile.Name;
-        string? Name(string key) => World.Competitions.FirstOrDefault(x => x.Key == key)?.Profile.Name;
-        string above = c.Key switch { UsaPyramid.Tier2 => "the " + Hardwood.Core.Names.Brand.Top, UsaPyramid.Tier3 => Name(UsaPyramid.Tier2), UsaPyramid.Tier4 => Name(UsaPyramid.Tier3), _ => Name(UsaPyramid.Tier4) } ?? "the tier above";
-        string below = c.Key switch { UsaPyramid.Tier2 => Name(UsaPyramid.Tier3), UsaPyramid.Tier3 => Name(UsaPyramid.Tier4), _ => Name(UsaPyramid.Tier5) } ?? "the tier below";
+        string here = The(c.Profile.Name)!;
+        string above = TierNameAbove(c), below = TierNameBelow(c);
         bool playoff = c.Key == UsaPyramid.Tier2 && TopLeagueDropsToTier2();
+        // Run 476 (L3): promotion night and the great escape. Yesterday's table says whether it went to the wire.
+        var was = PromotionRace.Of(c, HumanTeam, Today.AddDays(-1));
+        bool offBottom = PromotionRace.Of(c, HumanTeam, Today) is { Bottom: false }, offTop = PromotionRace.Of(c, HumanTeam, Today) is { First: false };
+        string when = left == 0 ? "on the final night" : left <= 5 ? $"with {PromotionRace.Games(left)} to spare" : "";
         switch (fate)
         {
             case UsaPyramid.Fate.Up when playoff:
@@ -44,10 +46,19 @@ public sealed partial class GameSession
                     $"{record}: {HumanTeam.FullName} win the {div} division. Next: a best-of-three promotion playoff against the {Hardwood.Core.Names.Brand.Top} club that finishes last in the {div} division; the winner plays in the {Hardwood.Core.Names.Brand.Top} next season.");
             case UsaPyramid.Fate.Up:
                 return ($"Promoted: up to {above}",
-                    $"{record}: {HumanTeam.FullName} win the {div} division and go up to {above} at the end of the summer.");
+                    $"{record}: {HumanTeam.FullName} win the {div} division{(when.Length > 0 ? " " + when : "")} and go up to {above} at the end of the summer."
+                    + (was is { First: false, Back: > 0 } w ? $"\n\nThey were {PromotionRace.Games(w.Back)} back the day before." : "")
+                    + $"\n\nPromotion night: the players, the staff and the town celebrate. Next season it's {above}, and stronger opponents every night.");
             case UsaPyramid.Fate.Down:
                 return ($"Relegated: down to {below}",
                     $"{record}: last in the {div} division, so {HumanTeam.FullName} go down to {below} at the end of the summer. The relegation clauses cut the contracts to the new league's scale. The season review follows when the season ends.");
+            case UsaPyramid.Fate.Stays when offBottom && (was is { Bottom: true } || was is { DownAlive: true } && left == 0):
+                return ($"The great escape: staying in {here}",
+                    $"{record}: {HumanTeam.FullName} climb off the bottom of the {div} division {(left == 0 ? "on the final night" : $"with {PromotionRace.Games(left)} left")}"
+                    + (was is { Bottom: true } ? ", from last place the day before" : "") + $". They stay in {here} next season.");
+            case UsaPyramid.Fate.Stays when offTop && was is { First: true } && left <= 5:
+                return ($"Season settled: staying in {here}",
+                    $"{record}: caught at the top of the {div} division {(left == 0 ? "on the final night" : $"with {PromotionRace.Games(left)} left")}. First place, and {(playoff ? "the promotion playoff" : "promotion")}, are out of reach now. {HumanTeam.FullName} stay in {here} next season.");
             default:
                 bool safe = c.Key != UsaPyramid.Tier5;
                 return ($"Season settled: staying in {here}",
