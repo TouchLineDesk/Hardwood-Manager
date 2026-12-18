@@ -130,6 +130,8 @@ public static class RealWorldData
         Hardwood.Core.World.ClubColours.Dress(world, others: true);
         // Danny's eight divisions (#432); anyone left over is placed by RealignTop.
         Hardwood.Core.World.UsaPyramid.RealignTop(league, league.Teams.Skip(Teams.Count + Expansion.Count));
+        // S2 (run 470): the tiers' 50-game schedules follow divisions, and the real ones were laid out just now.
+        world.RedrawDivisionSchedules();
         if (players) RealPlayers.Apply(league, seed);
         Brand.Real = true;
     }

@@ -52,6 +52,7 @@ public class Run65BoxTests
 
             // The new club's next games are yours: they keep their box scores, through a reload.
             PlayUntil(s, () => s.MyGames().Count(g => g.Played) >= before + 3);
+            s.SaveNow();   // run 470: two league games a week, so three can fall between weekly autosaves
             var loaded = GameSession.Load(path);
             foreach (var x in new[] { s, loaded })
             {

@@ -199,13 +199,14 @@ public sealed partial class GameSession
         {
             if (cup.GroupGames.Count == 0 || !cup.GroupGames.All(Results.ContainsKey)) return;
             cup.Ties.AddRange(NbaCup.QuarterFinals(League, cup, Schedule, Results));
+            string movedQf = Rescheduled(RestAroundCupTies(cup));
             string Table(CupGroup g) => g.Name + ": " + string.Join(", ", NbaCup.Table(League, cup, g, Schedule, Results).Select(r => $"{r.Team.Abbreviation} {r.Wins}-{r.Losses}"));
             var mineTie = cup.Ties.FirstOrDefault(t => t.HomeId == HumanTeam.Id || t.AwayId == HumanTeam.Id);
             string you = !Employed || Abroad ? "" : mineTie != null
                 ? $"You're through: {NbaCup.Line(League, mineTie)}.\n\n"
                 : MyCupGroup != null ? "You're out of the cup.\n\n" : "";
             PostCup($"The {NbaCup.Name}: the quarter-finals", you + string.Join("\n", cup.Ties.Select(t => NbaCup.Line(League, t))) +
-                "\n\nThe groups:\n" + string.Join("\n", cup.Groups.Select(Table)));
+                "\n\nThe groups:\n" + string.Join("\n", cup.Groups.Select(Table)) + movedQf);
             return;
         }
         if (cup.WinnerId != null || cup.Ties.Any(t => !t.Played)) return;
@@ -214,12 +215,13 @@ public sealed partial class GameSession
         {
             var done = cup.Ties.Where(t => t.Round == (next[0].Round == NbaCup.Final ? NbaCup.SemiFinal : NbaCup.QuarterFinal)).ToList();
             cup.Ties.AddRange(next);
+            string moved = Rescheduled(RestAroundCupTies(cup));
             // H529: the title names the round just drawn ("is set"), and the body leads with it; the results of the round
             // just played follow under their own name, so the list's first line is never a semi-final called "the final".
             bool toFinal = next[0].Round == NbaCup.Final;
             PostCup($"The {NbaCup.Name}: the {(toFinal ? "final is set" : "semi-finals are set")}",
                 $"Next, in {NbaCup.Venue}:\n" + string.Join("\n", next.Select(t => NbaCup.Line(League, t))) +
-                $"\n\nThe {(toFinal ? "semi-finals" : "quarter-finals")}:\n" + string.Join("\n", done.Select(t => NbaCup.Line(League, t))));
+                $"\n\nThe {(toFinal ? "semi-finals" : "quarter-finals")}:\n" + string.Join("\n", done.Select(t => NbaCup.Line(League, t))) + moved);
             return;
         }
         if (cup.Ties.FirstOrDefault(t => t.Round == NbaCup.Final) is { Played: true } final)
@@ -234,5 +236,93 @@ public sealed partial class GameSession
                 (titles > 1 ? $" Their {Presentation.GameCalls.Ordinal(titles)} cup." : "") +
                 (Employed && w == HumanTeam ? " Silverware in December." : ""));
         }
+    }
+
+    /// <summary>
+    /// S4 (run 470, Danny's limit: back-to-backs only between regular-season games): a regular-season game the day before or
+    /// after a club's cup knockout game (or a knockout night still ahead of a club alive in the cup) is moved, as the real NBA
+    /// reschedules around its cup nights. First to the nearest free day (after today, inside the regular season, not a knockout
+    /// night) where neither club plays, neither has a knockout game beside it, and neither would then play three days running
+    /// or four games in five days (nearest first, anywhere in the rest of the season); failing that, it swaps days with another
+    /// unplayed game within three weeks whose two clubs can take its day under the same rules. No random draw; a game with
+    /// neither stays where it is.
+    /// </summary>
+    private List<(ScheduledGame Game, DateOnly To)> RestAroundCupTies(CupSeason cup)
+    {
+        var moves = new List<(ScheduledGame, DateOnly)>();
+        if (Schedule.Count == 0) return moves;
+        var lastDay = Schedule.Max(g => g.Date);
+        var (q1, q2, sf, fi) = NbaCup.KnockoutNights(cup.Season);
+        var koNights = new HashSet<DateOnly> { q1, q2, sf, fi };
+        var tieNights = new HashSet<(int, DateOnly)>();
+        foreach (var t in cup.Ties) { tieNights.Add((t.HomeId, t.Date)); tieNights.Add((t.AwayId, t.Date)); }
+        // Clubs still alive (in the newest round) keep the later knockout nights clear too.
+        var newest = cup.Ties.Where(t => t.Round == cup.Ties[^1].Round).ToList();
+        foreach (var t in newest)
+            foreach (var night in koNights.Where(n => n > t.Date))
+            { tieNights.Add((t.HomeId, night)); tieNights.Add((t.AwayId, night)); }
+        bool NearTie(int id, DateOnly d) => tieNights.Contains((id, d.AddDays(-1))) || tieNights.Contains((id, d)) || tieNights.Contains((id, d.AddDays(1)));
+        var nights = new Dictionary<int, SortedSet<DateOnly>>();
+        SortedSet<DateOnly> Of(int id) => nights.TryGetValue(id, out var n) ? n : nights[id] = new SortedSet<DateOnly>();
+        foreach (var g in Schedule) { Of(g.Home.Id).Add(g.Date); Of(g.Away.Id).Add(g.Date); }
+        foreach (var (id, d) in tieNights.Where(x => cup.Ties.Any(t => t.Date == x.Item2 && (t.HomeId == x.Item1 || t.AwayId == x.Item1)))) Of(id).Add(d);
+        bool Fits(int id, DateOnly d)
+        {
+            var n = Of(id);
+            if (n.Contains(d) || NearTie(id, d)) return false;
+            var near = n.GetViewBetween(d.AddDays(-4), d.AddDays(4)).Append(d).OrderBy(x => x).ToList();
+            for (int i = 2; i < near.Count; i++) if (near[i].DayNumber - near[i - 2].DayNumber == 2) return false;
+            for (int i = 3; i < near.Count; i++) if (near[i].DayNumber - near[i - 3].DayNumber < 5) return false;
+            return true;
+        }
+        bool Open(DateOnly d) => d > Today && d <= lastDay && !koNights.Contains(d);
+        void Take(ScheduledGame g) { Of(g.Home.Id).Remove(g.Date); Of(g.Away.Id).Remove(g.Date); }
+        void Put(ScheduledGame g, DateOnly d) { Of(g.Home.Id).Add(d); Of(g.Away.Id).Add(d); }
+        for (int i = 0; i < Schedule.Count; i++)
+        {
+            var g = Schedule[i];
+            if (Results.ContainsKey(g.Index) || g.Date <= Today || !(NearTie(g.Home.Id, g.Date) || NearTie(g.Away.Id, g.Date))) continue;
+            Take(g);
+            DateOnly? to = null;
+            int reach = 2 * Math.Max(lastDay.DayNumber - g.Date.DayNumber, g.Date.DayNumber - Today.DayNumber);
+            for (int k = 1; k <= reach && to == null; k++)
+            {
+                var d = g.Date.AddDays(k % 2 == 1 ? (k + 1) / 2 : -k / 2);
+                if (Open(d) && Fits(g.Home.Id, d) && Fits(g.Away.Id, d)) to = d;
+            }
+            if (to is { } day) { Put(g, day); Schedule[i] = g with { Date = day }; moves.Add((g, day)); continue; }
+            // A swap: another unplayed game, nearest first, whose clubs are clear of the cup.
+            int swap = -1;
+            foreach (int j in Enumerable.Range(0, Schedule.Count).OrderBy(j => Math.Abs(Schedule[j].Date.DayNumber - g.Date.DayNumber)))
+            {
+                var o = Schedule[j];
+                if (Math.Abs(o.Date.DayNumber - g.Date.DayNumber) > 21) break;
+                if (j == i) continue;
+                if (Results.ContainsKey(o.Index) || !Open(o.Date) || o.Home == g.Home || o.Home == g.Away || o.Away == g.Home || o.Away == g.Away) continue;
+                Take(o);
+                bool ok = Fits(g.Home.Id, o.Date) && Fits(g.Away.Id, o.Date) && Fits(o.Home.Id, g.Date) && Fits(o.Away.Id, g.Date);
+                Put(o, o.Date);
+                if (ok) { swap = j; break; }
+            }
+            if (swap < 0) { Put(g, g.Date); continue; }
+            var other = Schedule[swap];
+            Take(other);
+            Put(g, other.Date); Put(other, g.Date);
+            Schedule[i] = g with { Date = other.Date };
+            Schedule[swap] = other with { Date = g.Date };
+            moves.Add((g, other.Date)); moves.Add((other, g.Date));
+        }
+        return moves;
+    }
+
+    /// <summary>S4 (run 470): the cup message's line for your own games that moved for the knockout nights ("" when none).</summary>
+    private string Rescheduled(List<(ScheduledGame Game, DateOnly To)> moves)
+    {
+        if (!Employed || !InNabl) return "";
+        var mine = moves.Where(m => m.Game.Home == HumanTeam || m.Game.Away == HumanTeam).ToList();
+        if (mine.Count == 0) return "";
+        string One((ScheduledGame Game, DateOnly To) m) =>
+            $"{(m.Game.Home == HumanTeam ? "home to the " + m.Game.Away.FullName : "at the " + m.Game.Home.FullName)} moves from {m.Game.Date:ddd, MMM d} to {m.To:ddd, MMM d}";
+        return $"\n\nRescheduled around the knockout nights, so nobody plays the day before or after one: your game {string.Join("; your game ", mine.Select(One))}.";
     }
 }
