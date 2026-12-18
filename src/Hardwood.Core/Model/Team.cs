@@ -84,8 +84,8 @@ public sealed class Team
     public List<Staff> Staff { get; } = new();
     public TrainingPlan Training { get; set; } = new();
 
-    /// <summary>Players fit to play on a given day.</summary>
-    public IEnumerable<Player> Available(DateOnly on) => Roster.Where(p => p.IsAvailable(on));
+    /// <summary>Players fit to play for this team on a given day (run 471: not away with a national team).</summary>
+    public IEnumerable<Player> Available(DateOnly on) => Roster.Where(p => p.PlaysFor(this, on));
 
     public override string ToString() => FullName;
 }

@@ -71,6 +71,17 @@ public sealed class WorldCupRecord
 }
 
 /// <summary>Every international tournament played in this career (I2: the World Cup; later slices add more).</summary>
+/// <summary>Run 471: one qualifying window's call-ups as they affect the clubs: the players away from clubs outside the NBA.</summary>
+public sealed class WindowDuty
+{
+    /// <summary>The window's key ("2026-11").</summary>
+    public string Key { get; set; } = "";
+    public List<DutyLine> Lines { get; set; } = new();
+}
+
+/// <summary>Run 471: a player away from his club with his nation, from the eve of its first game of the window to its last.</summary>
+public sealed record DutyLine(int PlayerId, int ClubId, string Nation, DateOnly From, DateOnly Until);
+
 public sealed class InternationalHistory
 {
     public List<WorldCupRecord> WorldCups { get; set; } = new();
@@ -101,6 +112,9 @@ public sealed class InternationalHistory
     public List<string>? CeremoniesSeen { get; set; }
     /// <summary>I6a (run 214): your national-team job and the federations' offers.</summary>
     public NationalCoaching Coaching { get; set; } = new();
+    /// <summary>Run 471 (USA depth plan, S2): the qualifying windows whose twelves have been named and not yet played, with who is
+    /// away from his club and when. Optional in the save (null on an older one, and when no window is under way).</summary>
+    public List<WindowDuty>? Duty { get; set; }
 
     /// <summary>I4: the World Cups and Olympics played, oldest first: the medal table's tournaments.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public IEnumerable<WorldCupRecord> Majors => WorldCups.Concat(Olympics).OrderBy(r => r.Year);
@@ -110,6 +124,7 @@ public sealed class InternationalHistory
                            && U23Cups.Count == 0
                            && YouthCups.Count == 0
                            && (Draws?.Count ?? 0) == 0
+                           && (Duty?.Count ?? 0) == 0
                            && (Coaching?.IsEmpty ?? true);
 }
 

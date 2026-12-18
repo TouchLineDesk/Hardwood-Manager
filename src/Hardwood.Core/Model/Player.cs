@@ -108,9 +108,31 @@ public sealed class Player
     /// and copied here when the career loads or the grades come out).</summary>
     public DateOnly? IneligibleUntil { get; set; }
     public bool IsIneligible(DateOnly on) => IneligibleUntil is { } u && on < u;
-    /// <summary>Why he can't play, short ("Out 12d", "Ineligible 40d"), or "" when he can.</summary>
+
+    /// <summary>Run 471 (USA depth plan, S2's window half): away with a national team for a FIBA window, from this day…</summary>
+    public DateOnly? AwayFrom { get; set; }
+    /// <summary>… to this day (his nation's last game of the window), inclusive. Copied from the saved
+    /// <c>InternationalHistory.Duty</c> on load and when the window's twelves are named; never saved on the player.</summary>
+    public DateOnly? AwayUntil { get; set; }
+    /// <summary>The club he's away from (a national side never loses him: its id differs).</summary>
+    public int? AwayClubId { get; set; }
+    /// <summary>The nation he's with ("Serbia").</summary>
+    public string? AwayWith { get; set; }
+    /// <summary>Run 471: away from <paramref name="club"/> on national duty that day (outside the NBA, whose clubs keep their
+    /// players, K42). The national side itself still has him; a club that signs him mid-window doesn't (review: he's still with
+    /// his nation).</summary>
+    public bool IsAwayFrom(Team club, DateOnly on) => club.Division != NationalSideDivision && IsAway(on);
+    /// <summary>The division every national side carries (<c>NationalTeam.Side</c>).</summary>
+    public const string NationalSideDivision = "FIBA";
+    /// <summary>Away on national duty that day, from whichever club.</summary>
+    public bool IsAway(DateOnly on) => AwayClubId != null && AwayFrom is { } f && AwayUntil is { } u && on >= f && on <= u;
+    /// <summary>Run 471: he can play for <paramref name="team"/> that day: fit, eligible, and not away with his nation.</summary>
+    public bool PlaysFor(Team team, DateOnly on) => IsAvailable(on) && !IsAwayFrom(team, on);
+
+    /// <summary>Why he can't play, short ("Out 12d", "Ineligible 40d", "Away to Nov 30"), or "" when he can.</summary>
     public string OutShort(DateOnly on) =>
-        IsHurt(on) ? $"Out {Injury!.DaysOut(on)}d" : IsIneligible(on) ? $"Ineligible {IneligibleUntil!.Value.DayNumber - on.DayNumber}d" : "";
+        IsHurt(on) ? $"Out {Injury!.DaysOut(on)}d" : IsIneligible(on) ? $"Ineligible {IneligibleUntil!.Value.DayNumber - on.DayNumber}d"
+        : IsAway(on) ? $"Away to {AwayUntil:MMM d}" : "";
 
     public int Age(DateOnly on)
     {

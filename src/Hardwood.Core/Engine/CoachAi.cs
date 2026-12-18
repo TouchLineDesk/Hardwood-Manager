@@ -12,7 +12,7 @@ public static class CoachAi
 {
     /// <summary>The players a coach plans around: healthy, best first, top nine.</summary>
     public static List<Player> Rotation(Team t, DateOnly? on) =>
-        t.Roster.Where(p => on == null || p.IsAvailable(on.Value)).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
+        t.Roster.Where(p => on == null || p.PlaysFor(t, on.Value)).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
 
     /// <summary>H357 (run 391 review): <see cref="Rotation"/> without the men a computer coach sits tonight in a pro game
     /// (<see cref="Lineups.Sits"/>), so "their star" and "our stopper" are men who will play.</summary>
@@ -20,7 +20,7 @@ public static class CoachAi
     {
         if (college || on is not { } d) return Rotation(t, on);
         var dressed = Lineups.Dressed(t, d, EngineConfig.Default).ToHashSet();
-        var healthy = t.Roster.Where(p => p.IsAvailable(d)).ToList();
+        var healthy = t.Roster.Where(p => p.PlaysFor(t, d)).ToList();
         return healthy.Count < 8 ? Rotation(t, on) : healthy.Where(dressed.Contains).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
     }
 
