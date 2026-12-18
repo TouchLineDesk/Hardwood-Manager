@@ -67,9 +67,12 @@ public class MediaTests
         {
             Assert.True(d.Auto);
             Assert.Equal(d.SafeOption, d.Chosen);
+            // Run 474 (K73): a "Next up" question lapses (no effect) once its game is played.
+            if (d.Topic == "big-game" && d.Outcome!.Contains("lapsed")) continue;
             Assert.StartsWith("Your assistant answered", d.Outcome);
         }
-        Assert.True(s.Media.AutoAnswered >= mine.Count - 2);
+        int lapsed = mine.Count(d => d.Outcome?.Contains("lapsed") == true);
+        Assert.True(s.Media.AutoAnswered >= mine.Count - 2 - lapsed);
         // Moments ride on the weekly results message; they add a message of their own only in a week without results.
         Assert.True(mine.Count(d => s.Inbox.Any(m => m.Id == d.MessageId && GameSession.IsResultsTitle(m.Title))) >= mine.Count - 2);
     }

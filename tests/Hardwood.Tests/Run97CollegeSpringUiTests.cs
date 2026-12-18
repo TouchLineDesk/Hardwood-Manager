@@ -54,7 +54,7 @@ public class Run97CollegeSpringUiTests
             vm.Navigate("Home");
             var home = (HomeViewModel)vm.CurrentPage!;
             Assert.Equal("Season over", home.NextGame);
-            Assert.Contains("mid-May", home.NextDetail);
+            Assert.Contains("mid-June", home.NextDetail);   // run 474: the summer waits for the Finals (run 469)
             Assert.Contains(home.Pulse, r => r.Title == unhappy.Name && r.Detail.StartsWith(Hardwood.Core.People.PeopleEngine.Mood(unhappy.Morale)));
             Assert.DoesNotContain(home.Pulse, r => r.Detail.Contains("transfer", StringComparison.OrdinalIgnoreCase));
             Settle(window);
