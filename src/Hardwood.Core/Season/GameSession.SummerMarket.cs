@@ -69,19 +69,24 @@ public sealed partial class GameSession
         var o = Offseason!;
         string Line(int i) => $"{i + 1}. {o.PickOwners[i].FullName}" + (i == o.PickOwners.Count - 1 && o.Outcome.ThirdPlaceWinner == o.PickOwners[i] ? " (the third-place tournament's extra pick)" : "");
         var ours = Enumerable.Range(0, o.PickOwners.Count).Where(i => o.PickOwners[i] == HumanTeam).Select(i => i + 1).ToList();
-        string mine = !Employed || InCollege ? "" : ours.Count == 0 ? (InNabl ? NoPickReason : NoPickReasonOutsideNba) + "\n\n"
+        // Run 472: outside the NBA with no pick, the lottery is a digest line, so the no-pick reason isn't its first sentence.
+        string mine = !Employed || InCollege || (OutsideTopLeague && ours.Count == 0) ? "" : ours.Count == 0 ? (InNabl ? NoPickReason : NoPickReasonOutsideNba) + "\n\n"
             : $"You pick {string.Join(" and ", ours.Select(Ordinal))}. When the draft reaches you, choose on the Offseason page (Draft), or press Continue and your scouts pick for you.\n\n";
-        PostPro("The draft lottery", mine + $"The best {o.Prospects.Count} college graduates go in a one-round draft before free agency; everyone else from the class is a free agent. Every eligible club had the same odds.\n\n" + string.Join("\n", Enumerable.Range(0, o.PickOwners.Count).Select(Line)), "Draft");
+        PostPro("The draft lottery", mine + $"The best {o.Prospects.Count} college graduates go in a one-round draft before free agency; everyone else from the class is a free agent. Every eligible club had the same odds.\n\n" + string.Join("\n", Enumerable.Range(0, o.PickOwners.Count).Select(Line)), "Draft",
+            o.PickOwners.Count > 0 ? $"{o.PickOwners[0].FullName} pick first in the {Hardwood.Core.Names.Brand.TopShort}'s one-round draft." : null);
     }
 
     /// <summary>
     /// CS4 (run 129): pro league news (the champions, the third-place tournament, the awards, the Hall of Fame, the draft
     /// lottery) is world news for a college coach: it rides in the weekly digest instead of a message of its own.
     /// </summary>
-    public void PostPro(string title, string body, string category = "League")
+    public void PostPro(string title, string body, string category = "League", string? brief = null)
     {
         // K16 (run 155): of the pros' news, a college coach keeps only the draft's (his graduates' night).
         if (Employed && InCollege) PostWorld(title, body, college: category == "Draft");
+        // Run 472 (L1, K80/K71): a coach in the pyramid or abroad reads the NBA's nights in his digest, one line each (a story
+        // that names his club still comes to him: PostWorld's own rule).
+        else if (OutsideTopLeague) PostWorld(title, brief ?? body);
         else Post(title, body, category);
     }
 

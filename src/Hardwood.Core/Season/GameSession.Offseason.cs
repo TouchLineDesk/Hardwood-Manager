@@ -180,7 +180,8 @@ public sealed partial class GameSession
         if (summary.FinalsMvpPlayerId is { } fm) parts.Add($"Finals MVP: {Name(fm)} ({League.TeamById(summary.ChampionTeamId).FullName}).");
         var ours = a.AllLeague.SelectMany(t => t).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => Name(id)).ToList();
         if (ours.Count > 0) parts.Insert(1, $"Your All-League honourees: {string.Join(", ", ours)}.");
-        PostPro($"Awards night: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards");
+        PostPro($"Awards night: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards",
+            $"The {Hardwood.Core.Names.Brand.TopShort}'s MVP is {Name(a.Mvp)}; Defensive Player of the Year {Name(a.Dpoy)}.");   // run 472: the digest's line
         // Run 453 (honours at the arena): the Hall class and the retired jerseys are told on their own nights (PlanHonourNights).
     }
 
