@@ -148,6 +148,7 @@ public sealed partial class LiveGameViewModel
         // Run 453 (honours at the arena): a jersey raised or a statue unveiled by the home club tonight.
         else if (!IsNationalGame)
         {
+            _tipNotes.AddRange(Session.DerbyTip(HomeTeam, AwayTeam));   // L2 (run 475, K81): a derby is named, with your record in it
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
             if (Session.LiveSeries == null && Session.LiveCup == null) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455: tonight's league home night only (FanTip asks)
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
@@ -192,9 +193,16 @@ public sealed partial class LiveGameViewModel
         if (s.LiveCompetition is { } comp)
             return comp.Kind == Hardwood.Core.World.CompetitionKind.Continental
                 ? Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short, cup: comp.Name)
-                : Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short));
-        return Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries));
+                : Derby(s, home, away, Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short)));
+        return Derby(s, home, away, Fans(Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, s.LiveSeries)));
     }
+
+    /// <summary>L2 (run 475, K81): a derby's house is a step louder and fuller, and a same-city derby has the visitors' fans in
+    /// it too (they only came across town).</summary>
+    private static Hardwood.Core.College.ArenaDress Derby(Hardwood.Core.Season.GameSession s, Team home, Team away, Hardwood.Core.College.ArenaDress d) =>
+        s.LiveSeries == null && s.DerbyOf(home, away) is { } derby
+            ? d with { Crowd = Math.Min(1.0, d.Crowd + 0.1), AwayCrowdColour = derby.SameMetro ? away.PrimaryColor : d.AwayCrowdColour }
+            : d;
 
     /// <summary>The ten at the centre circle before the tip.</summary>
     private ChoreoFrame TipFrame()
@@ -246,6 +254,8 @@ public sealed partial class LiveGameViewModel
             var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam), _live?.HomeScore, _live?.AwayScore);
             return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
         }
+        // L2 (run 475): a derby's result is named ("The Milwaukee derby: this one goes to …").
+        if (!CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby) return new GameCalls.Occasion(Rivalry: derby);
         if (!CollegeGameNow || Session.World.College is not { } cw) return null;
         var g = cw.GameOn(Us.Id, Session.Today);
         if (g == null) return null;
@@ -324,6 +334,10 @@ public sealed partial class LiveGameViewModel
         if (!_secondHalfSaid && _bigNight != null && events.FirstOrDefault() is { Period: 2 } && r.Periods == 2 && Session.World.College is { } cw2
             && Hardwood.Core.College.CollegeNights.SecondHalf(cw2, _bigNight, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } half)
         { notes.Insert(0, half); _secondHalfSaid = true; }
+        // L2 (run 475): a derby's second half opens with the score and what's at stake.
+        if (!_secondHalfSaid && !CollegeGameNow && !IsNationalGame && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4
+            && Session.DerbySecondHalf(HomeTeam, AwayTeam, homeBefore, awayBefore) is { } derbyHalf)
+        { notes.Insert(0, derbyHalf); _secondHalfSaid = true; }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
         notes.AddRange(TakeChangeNotes());
         notes.AddRange(clutchNotes);

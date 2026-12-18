@@ -241,6 +241,12 @@ public sealed partial class GameSession
                 : "Thirty years on the sideline: games like this are decided in the last four minutes, by whoever keeps their composure.";
             all.Add(new("COACH'S CORNER", StudioShow.Coach.Name, rows, new(StudioShow.Coach, say)));
         }
+        // L2 (run 475, K81): the national desk names a derby too, straight after the open.
+        if (!InCollege && DerbyOf(s.Home, s.Away) is { } derby)
+            all.Add(new("THE OPEN", derby.Title, Array.Empty<DeskRow>(), new(s.Host, derby.SameMetro
+                ? $"And it's {derby.Name}: {(derby.SameCity ? "one city" : "one metro")}, two clubs, and the form book goes out the window."
+                : derby.Abroad ? $"And it's {derby.Name}: the great rivalry, and the form book goes out the window."
+                : $"And it's {derby.Name}: two clubs from one state, and nobody wants to hear about it till next time.")));
         var beats = all.OrderBy(b => StudioProgram.Place(b.Kicker)).ToList();   // stable: each segment keeps its own order
         return Air(n, p, false, s.ShowName, beats, new[] { s.Host }.Concat(s.Panel).ToList(), s.Home, s.Away, s.Date, null, series);
     }
@@ -257,8 +263,12 @@ public sealed partial class GameSession
         // Tonight.
         string title = $"{Nick(us)} {(s.Neutral || atHome ? "v" : "at")} {Nick(them)}";
         string from = s.Neutral ? $"{we}{R(rec)} and {they}{R(theirs)} meet on a neutral floor" : InCollege ? (atHome ? $"{they}{R(theirs)} visit {we}{R(rec)}" : $"{we}{R(rec)} visit {they}{R(theirs)}")   // a program's "city" is its school
+            : DerbyOf(us, them) is { SameCity: true } cd ? (atHome ? $"it's {cd.Name}: {they}{R(theirs)} come across town to face {we}{R(rec)}" : $"it's {cd.Name}: {we}{R(rec)} go across town to face {they}{R(theirs)}")   // L2 (run 475, K81): not "in Milwaukee" for a same-city game
+            : DerbyOf(us, them) is { SameMetro: true } md ? (atHome ? $"it's {md.Name}: {they}{R(theirs)} make the short trip to face {we}{R(rec)}" : $"it's {md.Name}: {we}{R(rec)} make the short trip to face {they}{R(theirs)}")
+            : DerbyOf(us, them) is { } sd ? (atHome ? $"it's {sd.Name}: {they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"it's {sd.Name}: {we}{R(rec)} are in {them.City} to face {they}{R(theirs)}")
             : atHome ? $"{they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"{we}{R(rec)} are in {them.City} to face {they}{R(theirs)}";
-        beats.Add(new("TONIGHT", title, matchup, new(host, $"Hello and welcome to {Nick(us)} Pregame. {Cap(from)}.{(s.Stakes != "" ? $" {s.Stakes}." : "")}")));
+        string derbyRecord = !InCollege && DerbyOf(us, them) is { } dr ? DerbyRecordLine(them, dr) is { } dl ? $" {dl}." : " The first derby of your time here." : "";
+        beats.Add(new("TONIGHT", title, matchup, new(host, $"Hello and welcome to {Nick(us)} Pregame. {Cap(from)}.{derbyRecord}{(s.Stakes != "" ? $" {s.Stakes}." : "")}")));
         int run = Form(us).streak;
         beats.Add(new("TONIGHT", title, matchup, new(pal, !MyGames().Any(g => g.Played) ? "First one of the season. I've been waiting all summer for this."
             : run >= 3 ? $"{run} straight wins. You can see it in how they walk in." : run <= -3 ? $"{-run} straight losses. I've been in that locker room. One win changes everything."

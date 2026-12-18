@@ -47,11 +47,14 @@ public sealed class GameRow
     /// <summary>Run 136: "home", "away" or "neutral" (the layout gate: "neutral site" was cut on Sundays in December) (invitationals, showcases, tournaments).</summary>
     public static string Site(MyGame g) => g.Neutral ? "neutral" : g.Home ? "home" : "away";
     /// <summary>C5 part 1 (run 94): "RIVALRY" / "IN-STATE", else "#5 v #9" for two ranked sides; empty otherwise.</summary>
-    public string Tag => Game.Rivalry?.Tag ?? (CupGroupGame ? "CUP" : Game.OurRank is { } a && Game.OpponentRank is { } b ? $"#{a} v #{b}" : "");
+    public string Tag => Game.Rivalry?.Tag ?? (Derby != null ? Hardwood.Core.Season.Derby.Tag : CupGroupGame ? "CUP" : Game.OurRank is { } a && Game.OpponentRank is { } b ? $"#{a} v #{b}" : "");
+    /// <summary>L2 (run 475): the derby this game is, if any (pro clubs).</summary>
+    public Hardwood.Core.Season.Derby? Derby { get; init; }
     /// <summary>Run 223: a league game that is also one of the in-season cup's group games.</summary>
     public bool CupGroupGame => Game.Group == ScheduleFilter.Regular && Game.Stage == NbaCup.Name;
     public bool HasTag => Tag.Length > 0;
     public string TagTip => Game.Rivalry is { } r ? $"{r.Title}: {(r.InState ? "in-state conference rivals" : "a real college rivalry")}"
+        : Derby is { } d ? $"{d.Title}: {(d.SameCity ? "two clubs from one city" : d.SameMetro ? "two clubs from one metro area" : d.Abroad ? "one of the great derbies" : "two clubs from one state")}"
         : CupGroupGame ? $"An {NbaCup.Name} group game: it counts in the league table and the cup's group" : HasTag ? "Both sides ranked in the Top 25 at tip-off" : "";
     public bool HasEvent => Competition.Length > 0;
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
@@ -189,6 +192,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
             string last = series?.LastDate is { } ld ? $" · last: {cw.Program(series.LastWinner)?.City} {series.LastWinnerPts}-{series.LastLoserPts}, {ld:MMM yyyy}" : "";
             RivalryLine = $"{rv.Title} · " + (cw.SeriesLine(s.HumanTeam.Id, opp.Id) ?? "no meetings yet in this career") + last;
         }
+        // L2 (run 475): a derby is named with your record in it.
+        if (!s.InCollege && s.DerbyOf(s.HumanTeam, opp) is { } derby)
+            RivalryLine = $"{derby.Title} · " + (s.DerbyRecordLine(opp, derby) ?? "no meetings yet in your time here");
         // W5 (run 246): how hot the rivalry is, and why (pros and college).
         if (s.RivalryHeatLine(opp) is { } heat) RivalryLine = RivalryLine.Length > 0 ? $"{RivalryLine}\n{heat}" : heat;
         foreach (var g in _all.Where(g => g.Opponent == opp))
@@ -281,6 +287,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
                 Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
                 Competition = comp, Score = score, Outcome = outcome, Record = g.Played ? $"{w}-{l}" : "", TopPerformer = top, TopShort = topShort,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
+                Derby = s.InCollege ? null : s.DerbyOf(s.HumanTeam, g.Opponent),
             });
         }
         FilterSummary = Filter == ScheduleFilter.All ? "" : $"{Filter}: {w}-{l}" + (Games.Count(g => !g.Played) is > 0 and var left ? $", {left} to play" : "");

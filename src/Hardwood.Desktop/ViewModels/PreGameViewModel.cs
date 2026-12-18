@@ -225,7 +225,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         var mine = s.MyGames().Where(g => season ? g.Group == game.Group && (s.InCollege || g.Competition == game.Competition) : g.Competition == game.Competition && g.Stage == game.Stage).ToList();
         int n = mine.FindIndex(g => g.Date == game.Date && g.Opponent == game.Opponent) + 1;
         string where = s.InCollege ? s.MyConference?.Name ?? "" : s.InNabl ? $"{s.HumanTeam.Conference}ern Conference, {s.HumanTeam.Division} Division" : "";
-        CompSub = string.Join(" · ", new[] { season && n > 0 && mine.Count > 1 ? $"Game {n} of {mine.Count}" : "", where, game.Rivalry is { Name: { } rivalry } ? rivalry : game.Rivalry != null || GameSession.IsDerby(s.HumanTeam, game.Opponent) ? "Rivalry game" : "" }.Where(x => x.Length > 0));
+        CompSub = string.Join(" · ", new[] { season && n > 0 && mine.Count > 1 ? $"Game {n} of {mine.Count}" : "", where, game.Rivalry is { Name: { } rivalry } ? rivalry : game.Rivalry != null ? "Rivalry game" : s.InCollege ? "" : s.DerbyOf(s.HumanTeam, game.Opponent)?.Title ?? "" }.Where(x => x.Length > 0));
         bool table = s.InCollege ? s.MyStandings.Has(s.HumanTeam) && s.MyStandings[s.HumanTeam].Games > 0 : s.MyRecord.Games > 0 && s.MyRank > 0;
         RoundMark = table ? $"{(s.InCollege ? s.MyConference!.Short : s.MyTableName)} · {Hardwood.Core.Presentation.GameCalls.Ordinal(s.MyRank)}".ToUpperInvariant() : "";
 
