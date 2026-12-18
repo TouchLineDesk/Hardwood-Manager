@@ -503,6 +503,10 @@ public sealed partial class BoardViewModel : PageViewModel
             flags.Add(new JobFlag(s.WaitsOutSummer ? "Clubs wait: summer" : $"Clubs wait: {s.Job.ClubsWaitUntil:MMM d}", s.SackingNote()));
         else if (s.SackingNote() is { Length: > 0 } top)
             flags.Add(new JobFlag($"Top clubs: rep {Hardwood.Core.Season.GameSession.SackedProReputation:0}+", top));
+        // U1 (run 477): the NBA's bar, when it holds you back and an opening (or an out-of-work search) makes it matter.
+        if ((HasVacancies || !s.Employed) && s.StandingBarNote() is { Length: > 0 } bar
+            && !(s.Employed && s.PyramidLevelOf(s.HumanTeam) == 1))
+            flags.Add(new JobFlag($"NBA: rep {Hardwood.Core.Season.GameSession.NbaBenchReputation:0}+", bar));
         if (s.LosingSeasonJobsNote() is { Length: > 0 } losing)
             flags.Add(new JobFlag("Losing season: no NBA", losing));
         if (s.Employed && HasVacancies && s.InCollege && s.Coach.Reputation < Hardwood.Core.Season.GameSession.CollegeToProReputation)

@@ -77,8 +77,52 @@ public sealed partial class GameSession
         // Brooklyn Nets came to Wichita's coach, because a pro club's standing is read in its own league's terms. After a
         // losing season a club one level up is less likely, and an NBA club or one two or more levels up won't take you.
         factor = Math.Min(factor, InWorkStepFactor(t));
+        // U1 (run 477, H651, H645, H594): a club hires from the standing of its own league as well as its place in it.
+        factor = Math.Min(factor, StandingBarFactor(t));
         return chance * factor;
     }
+
+    /// <summary>U1 (run 477): the reputation an NBA bench looks for. Below it an NBA job is a long shot for anyone, however
+    /// weak the club (a club's standing is read in its own league's terms, so the NBA's worst club looked like a fair match
+    /// for a coach sacked in tier 5 at reputation 24, and an out-of-work newcomer had two NBA jobs at "good chance").</summary>
+    public const double NbaBenchReputation = 45;
+
+    /// <summary>U1: how far a league's job standing (<see cref="Jobs.LeagueContext.PrestigeOffset"/>: the NBA 0, the G League
+    /// −10, a strong league abroad −8, the ABA −16, tier 5 −28) moves the bar: −10 lowers it by 15.</summary>
+    public const double StandingBarPerPrestige = 1.5;
+
+    /// <summary>U1: a top club in its league (<see cref="IsTopClub"/>) wants this much more (Real Madrid over Zaragoza).</summary>
+    public const double TopClubStandingBar = 8;
+
+    /// <summary>U1: the reputation a pro club looks for, from its league's standing and its own place in it. College programs
+    /// have their own ladder (0 here).</summary>
+    public double StandingBar(Team t) =>
+        IsCollegeProgram(t) ? 0
+        : NbaBenchReputation + StandingBarPerPrestige * ContextOf(t).PrestigeOffset + (IsTopClub(t) ? TopClubStandingBar : 0);
+
+    /// <summary>
+    /// U1 (run 477): what a club's chance is scaled by when your reputation is below its <see cref="StandingBar"/>: 1 at or
+    /// above it, about half 5 below, a quarter 10 below, under a tenth 15 below. So a reputation-25 coach is a long shot for
+    /// the NBA (about 0.04) and a real candidate at tiers 3–5 and in the weaker leagues abroad (1).
+    /// </summary>
+    public double StandingBarFactor(Team t)
+    {
+        if (IsCollegeProgram(t)) return 1;
+        // A reputation clear of even a top club's bar needs no ranking of the league (IsTopClub ranks every club in it).
+        double plain = NbaBenchReputation + StandingBarPerPrestige * ContextOf(t).PrestigeOffset;
+        if (Coach.Reputation >= plain + TopClubStandingBar) return 1;
+        // The bar is for the climb: a coach already in work at a club whose league stands as high (an NBA coach weighing
+        // another NBA bench) isn't held to it.
+        if (Employed && !InCollege && ContextOf(HumanTeam).PrestigeOffset >= ContextOf(t).PrestigeOffset) return 1;
+        double gap = Coach.Reputation - StandingBar(t);
+        return gap >= 0 ? 1 : 2 / (1 + Math.Exp(-gap / 5));
+    }
+
+    /// <summary>U1: the Board's line when the NBA's bar holds you back (empty in college or at the bar).</summary>
+    public string StandingBarNote() =>
+        InCollege && Employed || Coach.Reputation >= NbaBenchReputation ? ""
+        : $"NBA clubs hire coaches with a name: below reputation {NbaBenchReputation:0} an NBA bench is a long shot, and the top clubs in the strong leagues abroad want more too. "
+          + $"Yours is {Coach.Reputation:0}. Clubs in the lower US divisions and the smaller leagues abroad are where it's built.";
 
     /// <summary>H281 (run 269): in work at a pro club after a losing season, the chance at a club one level up is scaled by this.</summary>
     public const double LosingSeasonOneUpFactor = 0.3;

@@ -12,6 +12,29 @@ public sealed partial class GameSession
     /// <summary>H652 (run 468): about 20 games: a club doesn't fire a coach it hired this recently (Richmond fired three in a month).</summary>
     public const int NewCoachGraceDays = 42;
 
+    /// <summary>U1 (run 477): how long a club's hire date is remembered (a season), so his own record can be read.</summary>
+    public const int CoachSinceKeepDays = 365;
+
+    /// <summary>
+    /// U1 (run 477, H652's rest): an NBA club's record under its current coach. A coach hired this season is judged on the
+    /// games since his hire (Indiana fired Bobby Langston at 21-52 though he went 17-27); otherwise the season's record.
+    /// </summary>
+    public (int Wins, int Losses) RecordUnderCoach(Team t)
+    {
+        var rec = Standings[t];
+        if (!Job.CoachSince.TryGetValue(t.Id, out var since) || Schedule.Count == 0 || since <= Schedule.Min(g => g.Date))
+            return (rec.Wins, rec.Losses);
+        int w = 0, l = 0;
+        foreach (var g in Schedule)
+        {
+            if (g.Date < since || (g.Home != t && g.Away != t) || !Results.TryGetValue(g.Index, out var r)) continue;
+            bool home = g.Home == t;
+            int us = home ? r.Home.Points : r.Away.Points, them = home ? r.Away.Points : r.Home.Points;
+            if (us > them) w++; else l++;
+        }
+        return (w, l);
+    }
+
     /// <summary>Whether a club changed coach within <see cref="NewCoachGraceDays"/>.</summary>
     private bool NewCoachAt(Team t) =>
         (Job.CoachSince.TryGetValue(t.Id, out var since) && Today.DayNumber - since.DayNumber < NewCoachGraceDays)
@@ -20,8 +43,9 @@ public sealed partial class GameSession
     /// <summary>A computer-run club changes coach; while you're out of work the job is open to you.</summary>
     public void CoachLeaves(Team t, string how = "parted ways with")
     {
-        foreach (var id in Job.CoachSince.Where(kv => Today.DayNumber - kv.Value.DayNumber >= NewCoachGraceDays).Select(kv => kv.Key).ToList())
-            Job.CoachSince.Remove(id);   // only the grace period needs remembering
+        // U1 (run 477, H652): kept for a season, so a new coach is judged on his own games (the grace alone was 42 days).
+        foreach (var id in Job.CoachSince.Where(kv => Today.DayNumber - kv.Value.DayNumber >= CoachSinceKeepDays).Select(kv => kv.Key).ToList())
+            Job.CoachSince.Remove(id);
         Job.CoachSince[t.Id] = Today;
         string old = t.CoachName;
         if (Employed && IsStepUp(t))
@@ -261,7 +285,11 @@ public sealed partial class GameSession
         if (Phase == SessionPhase.RegularSeason && Today.DayOfWeek == DayOfWeek.Monday && !Job.Vacancies.Any(v => v.Status is "open" or "applied" or "offered"))
         {
             // H652 (run 468): a coach hired in the last six weeks gets his chance (the worst club fired three in a month).
-            var struggling = League.Teams.Where(t => Standings[t].Games >= 10 && Standings[t].WinPct < 0.42 && !NewCoachAt(t)).OrderBy(t => Standings[t].WinPct).FirstOrDefault();
+            // U1 (run 477, H652's rest): judged on the coach's own games, not the club's season before he came.
+            var struggling = League.Teams.Where(t => !NewCoachAt(t))
+                .Select(t => (Team: t, Rec: RecordUnderCoach(t)))
+                .Where(x => x.Rec.Wins + x.Rec.Losses >= 10 && x.Rec.Wins < 0.42 * (x.Rec.Wins + x.Rec.Losses))
+                .OrderBy(x => x.Rec.Wins / (double)(x.Rec.Wins + x.Rec.Losses)).Select(x => x.Team).FirstOrDefault();
             if (struggling != null && _rng.Chance(0.4)) CoachLeaves(struggling, "fired");
             // Overseas clubs too: a struggling club abroad sometimes looks for a new coach.
             else if (_rng.Chance(0.3))
