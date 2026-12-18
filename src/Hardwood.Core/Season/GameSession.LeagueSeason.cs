@@ -44,12 +44,17 @@ public sealed partial class GameSession
         string league = c.Profile.Name;
         var champ = World.TeamById(champId);
         if (champ == null) return;
+        // Review (run 472): a coach hired after this league's regular season ended didn't coach it: no story of "his" season.
+        var lastRegular = c.Season.Fixtures.Where(f => f.Stage == CompetitionSeason.RegularSeason).Select(f => f.Date).DefaultIfEmpty(DateOnly.MinValue).Max();
+        if (Job.HiredOn > lastRegular) return;
         string champTitle = LeagueChampionTitle(champ.FullName, league);
         // The world's own headline for it ("X win the ABA") would be a digest bullet (or, for your own title, a World line).
         World.News.RemoveAll(n => n.Title == champTitle);
         bool told = Inbox.Any(m => m.Title == champTitle && m.Date >= Today.AddDays(-150));
         if (!told) Post(champTitle, LeagueChampionBody(c, champ), "League");
-        if (LeagueAwards(c) is { } awards && !Inbox.Any(m => m.Title == awards.Title)) Post(awards.Title, awards.Body, "Awards");
+        // Review (run 472): found by the league and season, not the MVP's name (a recount after the summer's moves may differ).
+        string awardsPrefix = $"{league} awards {SeasonLabel(year)}: ";
+        if (!Inbox.Any(m => m.Title.StartsWith(awardsPrefix)) && LeagueAwards(c) is { } awards) Post(awards.Title, awards.Body, "Awards");
     }
 
     /// <summary>The champion message: the final, where you finished, and in the pyramid who goes up and down.</summary>
@@ -78,14 +83,14 @@ public sealed partial class GameSession
         {
             var divisions = UsaPyramid.Divisions(c.Key, c.Clubs).Where(d => d.Teams.Count > 1).ToList();
             var order = table.Select(x => x.TeamId).ToList();
-            var winners = divisions.Select(d => World.TeamById(order.First(id => d.Teams.Any(t => t.Id == id)))).OfType<Team>().ToList();
+            var winners = divisions.Select(d => order.FirstOrDefault(id => d.Teams.Any(t => t.Id == id))).Where(id => id != 0).Select(id => World.TeamById(id)).OfType<Team>().ToList();
             if (winners.Count > 0)
                 parts.Add(level == 2
                     ? $"Division winners (they play the {Names.Brand.Top}'s last clubs for a place in it): {Names2(winners)}."
                     : $"Going up at the end of the summer (division winners): {Names2(winners)}.");
             if (level <= 4)
             {
-                var down = divisions.Select(d => World.TeamById(order.Last(id => d.Teams.Any(t => t.Id == id)))).OfType<Team>().ToList();
+                var down = divisions.Select(d => order.LastOrDefault(id => d.Teams.Any(t => t.Id == id))).Where(id => id != 0).Select(id => World.TeamById(id)).OfType<Team>().ToList();
                 if (down.Count > 0) parts.Add($"Going down (last in their division): {Names2(down)}.");
             }
         }
@@ -159,10 +164,12 @@ public sealed partial class GameSession
     {
         if (table.Count < 4) return null;
         var expected = c.Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).Select((t, i) => (t.Id, rank: i + 1)).ToDictionary(x => x.Id, x => x.rank);
-        var best = table.Select((row, i) => (row, actual: i + 1))
+        var ranked = table.Select((row, i) => (row, actual: i + 1))
             .Where(x => expected.ContainsKey(x.row.TeamId))
             .Select(x => (x.row, x.actual, exp: expected[x.row.TeamId], score: expected[x.row.TeamId] - x.actual + (x.row.Pct - 0.5) * 10))
-            .OrderByDescending(x => x.score).ThenByDescending(x => x.row.Pct).ThenBy(x => x.row.TeamId).First();
+            .OrderByDescending(x => x.score).ThenByDescending(x => x.row.Pct).ThenBy(x => x.row.TeamId).ToList();
+        if (ranked.Count == 0) return null;
+        var best = ranked[0];
         var team = c.Clubs.First(t => t.Id == best.row.TeamId);
         return (team, best.exp, best.actual, best.row.Wins, best.row.Losses);
     }

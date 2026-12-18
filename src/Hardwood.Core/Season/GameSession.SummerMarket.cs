@@ -72,7 +72,9 @@ public sealed partial class GameSession
         // Run 472: outside the NBA with no pick, the lottery is a digest line, so the no-pick reason isn't its first sentence.
         string mine = !Employed || InCollege || (OutsideTopLeague && ours.Count == 0) ? "" : ours.Count == 0 ? (InNabl ? NoPickReason : NoPickReasonOutsideNba) + "\n\n"
             : $"You pick {string.Join(" and ", ours.Select(Ordinal))}. When the draft reaches you, choose on the Offseason page (Draft), or press Continue and your scouts pick for you.\n\n";
-        PostPro("The draft lottery", mine + $"The best {o.Prospects.Count} college graduates go in a one-round draft before free agency; everyone else from the class is a free agent. Every eligible club had the same odds.\n\n" + string.Join("\n", Enumerable.Range(0, o.PickOwners.Count).Select(Line)), "Draft",
+        // Review (run 472): a club outside the NBA that owns a pick (a tier-2 division winner) keeps the lottery as its own message.
+        if (ours.Count > 0 && OutsideTopLeague) Post("The draft lottery", mine + $"The best {o.Prospects.Count} college graduates go in a one-round draft before free agency; everyone else from the class is a free agent. Every eligible club had the same odds.\n\n" + string.Join("\n", Enumerable.Range(0, o.PickOwners.Count).Select(Line)), "Draft");
+        else PostPro("The draft lottery", mine + $"The best {o.Prospects.Count} college graduates go in a one-round draft before free agency; everyone else from the class is a free agent. Every eligible club had the same odds.\n\n" + string.Join("\n", Enumerable.Range(0, o.PickOwners.Count).Select(Line)), "Draft",
             o.PickOwners.Count > 0 ? $"{o.PickOwners[0].FullName} pick first in the {Hardwood.Core.Names.Brand.TopShort}'s one-round draft." : null);
     }
 
@@ -86,7 +88,12 @@ public sealed partial class GameSession
         if (Employed && InCollege) PostWorld(title, body, college: category == "Draft");
         // Run 472 (L1, K80/K71): a coach in the pyramid or abroad reads the NBA's nights in his digest, one line each (a story
         // that names his club still comes to him: PostWorld's own rule).
-        else if (OutsideTopLeague) PostWorld(title, brief ?? body);
+        else if (OutsideTopLeague)
+        {
+            // Review (run 472): told once, also after a reload while the NBA's postseason stays complete and his league plays on.
+            if (WorldDigest.Any(d => d.Title == title) || Inbox.Any(m => m.Date >= Today.AddDays(-60) && (m.Title == title || m.Body.Contains($"• {title}")))) return;
+            PostWorld(title, brief ?? body);
+        }
         else Post(title, body, category);
     }
 
