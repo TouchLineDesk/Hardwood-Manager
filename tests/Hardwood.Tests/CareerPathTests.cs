@@ -181,10 +181,11 @@ public class CareerPathTests
     {
         var s = WeakNbaCareer(31, null);
         var start = s.HumanTeam;
+        // U2 (run 478): the college carousel turns the night of the national final, before the NBA's postseason.
+        var collegeCoaches = s.World.College!.Programs.ToDictionary(p => p.Id, p => p.CoachName);
         int guard = 0;
         while (s.Phase != SessionPhase.Postseason && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
         s.Job.Current!.TargetWins = 0; // whatever the record, he beat it
-        var collegeCoaches = s.World.College!.Programs.ToDictionary(p => p.Id, p => p.CoachName);
         while (s.Phase != SessionPhase.Offseason && guard++ < 600) s.AdvanceDay();
         Assert.Equal(SessionPhase.Offseason, s.Phase);
         Assert.True(s.Employed, "a coach who beat his target isn't sacked");

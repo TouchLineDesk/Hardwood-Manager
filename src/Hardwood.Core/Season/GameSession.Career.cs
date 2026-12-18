@@ -628,7 +628,7 @@ public sealed partial class GameSession
         ReleaseClub(successor);
         // CS9: leaving a college program puts it on this spring's carousel.
         // Only in the summer: a move in the autumn belongs to next spring's carousel, not this one (review of PR #260).
-        if (IsCollegeProgram(club) && Phase == SessionPhase.Offseason && Carousel.Count > 0 && Carousel[0].Year == Today.Year)
+        if (IsCollegeProgram(club) && (Phase == SessionPhase.Offseason || CarouselRanThisSpring) && Carousel.Count > 0 && Carousel[0].Year == Today.Year)   // U2 (run 478): the spring turns in April
             Carousel.Insert(0, new CarouselMove(Today.Year, club.Id, club.FullName, Coach.Name, successor, "you", "", ToProgramId: team.Id));
         PostWorld($"{club.Abbreviation} change coach", $"{Coach.Name} has left {club.TheFullName} for {team.TheFullName}; {successor} takes over.", college: IsCollegeProgram(club));
     }

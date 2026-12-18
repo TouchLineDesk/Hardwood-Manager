@@ -225,13 +225,13 @@ public sealed partial class YearViewModel : PageViewModel
         list.Add(new("smid", "school", "Spring midterms", Academics.SpringMidterm(y), null, "Flags who needs study hall before the grades."));
         list.Add(new("sgr", "school", "Spring grades", Academics.SpringGrades(y), null, $"Below {Academics.PassMark:0.0}: out until {Academics.SpringBack(y):MMM d}."));
 
-        // PROGRAM: the season review comes when every season has ended (the pros' playoffs, in mid-May); the summer is July 1.
-        // Review: the season review runs the day every season has ended (after the pros' playoffs, about mid-May) and the summer
-        // then holds the date, so once the summer has begun it is done, on the held day.
-        bool summer = s.Phase == SessionPhase.Offseason && CollegeWorld.SchoolYear(s.Today) == y;
-        list.Add(new("review", "program", "AD review · carousel", summer ? s.Today : new DateOnly(y + 1, 5, 10), null,
+        // PROGRAM: U2 (run 478): the AD's review and the coaching carousel come the day of the national final (they waited for
+        // the pros' Finals until then); the summer is July 1.
+        var reviewDay = Hardwood.Core.College.MarchCalendar.FinalFour(y).AddDays(2);
+        bool summer = CollegeWorld.SchoolYear(s.Today) == y && (s.Phase == SessionPhase.Offseason || cw.Season.ChampionId != null);
+        list.Add(new("review", "program", "AD review · carousel", reviewDay, null,
             summer ? "Done: the AD judged your season against his goals, and programs changed coaches (the inbox and the Program page have his verdict)."
-                   : "When every season has ended (after the pros' playoffs, about mid-May): the AD judges your season against his goals, and programs change coaches. A big season brings calls.")
+                   : "The night of the national final: the AD judges your season against his goals, and programs change coaches. A big season brings calls.")
             { Done = summer, About = !summer });
         list.Add(new("grads", "program", "Seniors graduate", CollegeWorld.SummerAfter(y), null,
             "Your seniors finish their four years and turn pro (the draft follows). Everyone else stays: no early entry, no one-and-dones."));

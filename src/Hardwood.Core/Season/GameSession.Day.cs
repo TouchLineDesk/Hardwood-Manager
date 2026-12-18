@@ -238,6 +238,7 @@ public sealed partial class GameSession
         HomecomingDay(); // career ties step 2 (run 397): a player of yours plays where he grew up
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         PromotionRaceDay(); // run 476 (L3): the promotion race at 10, 5 and 1 games left
+        OwnSeasonEndDay(); // U2 (run 478): your review the day your season ends; the college carousel after the national final
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         CollegeMilestonesDay(played); // K74 (run 437): first starts, career highs and 1,000 points
         VisitsDay(); // K75 B (run 439): official visits booked for today's home game

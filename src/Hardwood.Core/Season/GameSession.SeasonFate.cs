@@ -34,7 +34,7 @@ public sealed partial class GameSession
 
     private void WeeklyBoard()
     {
-        if (!Employed) return;
+        if (!Employed || ReviewedThisSeason) return;   // U2 (run 478): a reviewed season isn't judged week by week
         var rec = MyBoardRecord;
         var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision);
         if (title != null) Post(Boss(title), Boss(body!), "Board");
@@ -54,50 +54,114 @@ public sealed partial class GameSession
     /// <summary>H385 (run 374): last in your NBA division, and the promotion playoff kept you up.</summary>
     internal bool SavedByPlayoff => InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.WinnerId == HumanTeam.Id;
 
-    /// <summary>After the playoffs: the board reviews your season; computer-run clubs change coaches.</summary>
+    /// <summary>
+    /// After the top league's playoffs (the shared summer): computer-run clubs change coaches. Your own review came the day your
+    /// season ended (U2, run 478, <see cref="OwnSeasonEndDay"/>); one not yet given (an older save, or a season that ended with
+    /// the summer) is given here, as before.
+    /// </summary>
     private void SeasonEndCoaching()
     {
         if (Abroad) PlayWorld(DateOnly.MaxValue); // every overseas season ends with the NABL's
-        bool overachieved = false;
-        // H80 (run 105): hired after your club's season ended, you aren't judged on it; the board reviews your own season.
-        bool hiredForNext = Employed && Job.Current is { } cur && cur.Season > League.Season;
-        if (Employed)
-        {
-            var rec = MyBoardRecord; var all = MyRecord;
-            var achieved = InCollege ? Jobs.Board.Achieved(World.College!, HumanTeam.Id)
-                : HumanLeague is { } c ? Jobs.Board.Achieved(HumanTeam.Id, c.Season, c.Profile) : Jobs.Board.Achieved(HumanTeam, Postseason);
-            // A division winner in tiers 2-3 goes up (#319): the board counts that as a top-three finish at least.
-            bool wonDivision = HumanLeague is { } hc && UsaPyramid.WonDivision(hc, HumanTeam);
-            if (wonDivision && achieved < Jobs.SeasonGoal.SecondRound) achieved = Jobs.SeasonGoal.SecondRound;
-            bool sacked = false;
-            // Slice 10 (run 201): your season goes in your coaching book before the review (a sacked coach's counts too).
-            if (!hiredForNext) RecordMyCollegeSeason();
-            var log = hiredForNext ? null : LogSeason(achieved, wonDivision); // run 361: read before a sacking changes your club
-            if (!hiredForNext)
-            {
-                (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
-                    relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
-                    goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
-                    continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
-                    savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0);
-                // K27 (run 180): the program's arc, said where the season is judged (the summer applies it tomorrow).
-                if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
-                Post(Boss(title), Boss(body), "Board");
-            }
-            if (RelegationTiebreak() is { } tie)
-                Post("Relegated on a tiebreak", tie + " The last club in each division goes down at the end of the summer; clubs level on record are split by point difference.", "Board");
-            if (InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.LoserId == HumanTeam.Id && FindTeam(ps.WinnerId!.Value) is { } beat)
-                Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {World[UsaPyramid.Tier2].Profile.Name} at the end of the summer.", "Board");
-            if (sacked) { Fire(); _sackedAtReview = true; }
-            else if (!hiredForNext) overachieved = Job.Current is { } e && Overachieved(e, achieved, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
-            if (log != null) Coach.SeasonLog.Add(log with { Reputation = Coach.Reputation });
-        }
+        bool overachieved = ReviewMySeason();
         foreach (var t in Jobs.Board.AiSeasonChanges(League, Standings, _rng, ControlledTeamId)) CoachLeaves(t, "parted ways with");
         WorldCoachingChanges();
         // The career path (#651): college programs change coaches too, then bigger clubs may come for you.
-        CollegeCoachingChanges();
+        // U2 (run 478): the college carousel turns the day after the national final; only one not yet turned turns here.
+        bool springDone = CarouselRanThisSpring;
+        if (!springDone) CollegeCoachingChanges();
         _sackedAtReview = false;
+        // Clubs that may call come now, with every league's changes made (a college coach's April carousel openings included:
+        // the review of PR #559 found offers made in April lapsed in a week, and the summer's pro openings went unheard).
         CareerApproaches(overachieved);
+    }
+
+    /// <summary>U2 (run 478, H661): your board has reviewed this season (the review comes the day your own season ends).</summary>
+    public bool ReviewedThisSeason => Employed && Job.Current is { Achieved: not null } e && e.Season == League.Season;
+
+    /// <summary>
+    /// U2 (run 478, H661): the season's end, by your own calendar. The day your club plays its last game of the season (in
+    /// every competition) the board reviews it, with any sacking; a tier-5 club out on Apr 6 heard on Jun 21 before. The college
+    /// coaching carousel turns the day after the national final (it waited for the NBA Finals, Jun 9). The NBA draft, free
+    /// agency and the rest of the summer keep their shared dates. Nothing is saved for it: a reviewed season is the goal's
+    /// <c>Achieved</c>, a turned spring the carousel's year.
+    /// </summary>
+    private void OwnSeasonEndDay()
+    {
+        if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return;
+        bool review = Employed && MySeasonDone && !ReviewedThisSeason && Job.Current is { } cur && cur.Season == League.Season && !InSummerTournament
+            && !PromotionPlayoffAhead;
+        bool spring = World.College is { } cw && cw.Season.ChampionId != null && !CarouselRanThisSpring;
+        if (!review && !spring) return;
+        if (review) ReviewMySeason();   // whether clubs call is asked at the summer, when every league has changed coaches
+        if (spring)
+        {
+            CarouselSpring = Today.Year;
+            CollegeCoachingChanges();
+        }
+        _sackedAtReview = false;
+    }
+
+    /// <summary>Review of PR #559: a top-league club last in its division waits for its promotion playoff, which starts only
+    /// once tier 2's regular season is over too.</summary>
+    private bool PromotionPlayoffAhead => InNabl && PromotionPlayoffFor(HumanTeam) && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) == null
+        && World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2 && t2.Season.Stage == CompetitionSeason.RegularSeason
+        && Postseason.UsesDivisions(League) && LastInMyDivision();
+
+    private bool LastInMyDivision()
+    {
+        var order = Standings.All().Select((r, i) => (r.Team, i)).ToDictionary(x => x.Team, x => x.i);
+        var div = League.Teams.Where(t => t.Conference == HumanTeam.Conference && t.Division == HumanTeam.Division).ToList();
+        return div.Count >= 2 && div.OrderByDescending(t => order[t]).First() == HumanTeam;
+    }
+
+    /// <summary>U2 (run 478): this spring's college carousel has turned (after the national final, before the summer).</summary>
+    private bool CarouselRanThisSpring => Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && World.College?.Season.ChampionId != null
+        && (CarouselSpring == Today.Year || (Carousel.Count > 0 && Carousel[0].Year == Today.Year));
+    /// <summary>The spring whose carousel last turned before the summer (saved, optional: a spring with no change mustn't turn
+    /// twice after a reload, since the benches count the season as it turns; review of PR #559). 0 in older saves.</summary>
+    internal int CarouselSpring { get; set; }
+
+    /// <summary>
+    /// The board's review of your season (decisions #70-74), once. Returns whether you beat its expectations, for the clubs
+    /// that may call. Already reviewed (U2): only that answer.
+    /// </summary>
+    private bool ReviewMySeason()
+    {
+        if (!Employed) return false;
+        // H80 (run 105): hired after your club's season ended, you aren't judged on it; the board reviews your own season.
+        bool hiredForNext = Job.Current is { } cur && cur.Season > League.Season;
+        var rec = MyBoardRecord; var all = MyRecord;
+        if (ReviewedThisSeason)
+            return Job.Current is { Achieved: { } was } done && Overachieved(done, was, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
+        bool overachieved = false;
+        var achieved = InCollege ? Jobs.Board.Achieved(World.College!, HumanTeam.Id)
+            : HumanLeague is { } c ? Jobs.Board.Achieved(HumanTeam.Id, c.Season, c.Profile) : Jobs.Board.Achieved(HumanTeam, Postseason);
+        // A division winner in tiers 2-3 goes up (#319): the board counts that as a top-three finish at least.
+        bool wonDivision = HumanLeague is { } hc && UsaPyramid.WonDivision(hc, HumanTeam);
+        if (wonDivision && achieved < Jobs.SeasonGoal.SecondRound) achieved = Jobs.SeasonGoal.SecondRound;
+        bool sacked = false;
+        // Slice 10 (run 201): your season goes in your coaching book before the review (a sacked coach's counts too).
+        if (!hiredForNext) RecordMyCollegeSeason();
+        var log = hiredForNext ? null : LogSeason(achieved, wonDivision); // run 361: read before a sacking changes your club
+        if (!hiredForNext)
+        {
+            (string title, string body, sacked) = Jobs.Board.SeasonReview(Job, Coach, ContextOf(HumanTeam), HumanTeam, achieved, rec.Wins, rec.Losses, MyStats, Today, League.Season,
+                relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
+                goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
+                continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
+                savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0);
+            // K27 (run 180): the program's arc, said where the season is judged (the summer applies it).
+            if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
+            Post(Boss(title), Boss(body), "Board");
+        }
+        if (RelegationTiebreak() is { } tie)
+            Post("Relegated on a tiebreak", tie + " The last club in each division goes down at the end of the summer; clubs level on record are split by point difference.", "Board");
+        if (InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.LoserId == HumanTeam.Id && FindTeam(ps.WinnerId!.Value) is { } beat)
+            Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {World[UsaPyramid.Tier2].Profile.Name} at the end of the summer.", "Board");
+        if (sacked) { Fire(); _sackedAtReview = true; }
+        else if (!hiredForNext) overachieved = Job.Current is { } e && Overachieved(e, achieved, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
+        if (log != null) Coach.SeasonLog.Add(log with { Reputation = Coach.Reputation });
+        return overachieved;
     }
 
     /// <summary>H549 (run 417): your program's place in its conference's regular-season table (1 = first), or 0 if it has none.</summary>
