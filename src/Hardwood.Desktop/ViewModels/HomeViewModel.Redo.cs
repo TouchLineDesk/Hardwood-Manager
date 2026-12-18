@@ -129,6 +129,9 @@ public sealed partial class HomeViewModel
     public ObservableCollection<StandMode> StandModes { get; } = new();
     public ObservableCollection<LegendItem> Legend { get; } = new();
     [ObservableProperty] private string _standCaption = "";
+    /// <summary>Run 476 (L3; K8): the promotion race in one line above the table, once 20 or fewer league games are left.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRace))] private string _raceLine = "";
+    public bool HasRace => RaceLine.Length > 0;
     [ObservableProperty] private string _standMode = "div";
     partial void OnStandModeChanged(string value) { if (Session is { } s && s.Employed) BuildStandings(s); }
     private bool _open;
@@ -143,7 +146,7 @@ public sealed partial class HomeViewModel
         BuildNews(s);
         if (!s.Employed)
         {
-            HomeHeadline = Subline; HomeHeadlineBrush = Muted2; ShowNext = false; StandCaption = "";
+            HomeHeadline = Subline; HomeHeadlineBrush = Muted2; ShowNext = false; StandCaption = ""; RaceLine = "";
             return;
         }
         BuildNeeds(s);
@@ -531,6 +534,7 @@ public sealed partial class HomeViewModel
             StandModes.Add(new StandMode(key, label, on ? Gold : B("#1D222C"), on ? GoldInk : B("#C8CDD6"), new RelayCommand(() => StandMode = key)));
         }
         StandCaption = StandMode == "div" ? divLabel : otherLabel + (s.InNabl ? " (colours follow each club's division place)" : "");
+        RaceLine = s.RaceCard();
         foreach (var l in LegendFor(s, rows, open)) Legend.Add(l);
     }
 

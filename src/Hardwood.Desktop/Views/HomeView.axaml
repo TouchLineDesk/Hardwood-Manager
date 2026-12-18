@@ -248,6 +248,10 @@
               <Button Classes="link" Content="Full standings ›" Command="{Binding FullStandingsCommand}" FontSize="12"/>
             </StackPanel>
           </Grid>
+          <!-- Run 476 (L3): the promotion race in one line -->
+          <Border x:Name="RaceCard" IsVisible="{Binding HasRace}" Background="#1A2230" BorderBrush="#F2BC00" BorderThickness="3,0,0,0" CornerRadius="6" Padding="10,7">
+            <TextBlock Text="{Binding RaceLine}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold" Foreground="#E8ECF2"/>
+          </Border>
           <!-- Header -->
           <Grid x:Name="StandHeader" ColumnDefinitions="44,46,*,34,40,56,44,64,64,56" Margin="0,0,0,0">
             <TextBlock Text="POS" Classes="muted" FontSize="11" Margin="8,0,0,0"/>
