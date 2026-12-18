@@ -1086,6 +1086,8 @@ public static class UsaPyramid
                 foreach (var p in t.Roster)
                     if (p.Contract is { } c) c.Salary = (long)Math.Round(c.Salary * Math.Min(2.0, 1 / Math.Max(0.01, ScaleOf(before[t]))) / 1000) * 1000;
         }
+        // Run 473 (L1 part 2): each tier's book keeps who went up and who went down from it this summer.
+        NoteMoves(world, nabl, before);
         // K1 (run 111): each league's rotation bar as it stood before the moves, for the release clauses' choice.
         var bars = tables.ToDictionary(kv => kv.Key, kv => RotationBar(kv.Value));
         double topBar = RotationBar(down.Concat(nabl.Teams.Except(up)));
@@ -1105,6 +1107,30 @@ public static class UsaPyramid
         news.AddRange(RebuildPromoted(world, nabl, up, on));
         world.Index();
         return news;
+    }
+
+    /// <summary>
+    /// Run 473 (USA depth plan L1, part 2): after the summer's moves, each pyramid league's season book names the clubs that went
+    /// up from it (to the top league or a higher tier) and down from it. <paramref name="before"/> is each club's league before
+    /// the moves. A season with no book (an older save, a league whose box scores weren't kept) gets one for its moves.
+    /// </summary>
+    internal static void NoteMoves(GameWorld world, League nabl, IReadOnlyDictionary<Team, string> before)
+    {
+        var top = nabl.Teams.ToHashSet();
+        foreach (var c in world.Competitions.Where(c => IsPyramid(c.Key)))
+        {
+            if (c.History.LastOrDefault() is not { } h || h.Season != c.Season.Year) continue;
+            var book = h.Book ??= new LeagueSeasonBook();
+            if (book.Moved) continue;
+            int level = Level(c.Key);
+            foreach (var (t, was) in before.Where(kv => kv.Value == c.Key).OrderBy(kv => kv.Key.Id))
+            {
+                int now = top.Contains(t) ? 1 : world.Competitions.FirstOrDefault(x => x.Clubs.Contains(t)) is { } to ? Level(to.Key) : level;
+                if (now == 0 || now == level) continue;
+                (now < level ? book.Up : book.Down).Add(new LeagueClubRef(t.Id, t.FullName));
+            }
+            book.Moved = true;
+        }
     }
 
     /// <summary>H54 (run 106): the summer's up-and-down news says how level records were split, as Standings' legend does.</summary>

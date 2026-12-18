@@ -62,7 +62,12 @@ public sealed class StatLine
 
 /// <summary>A finished season of a competition.</summary>
 public sealed record ChampionRecord(int Season, int ChampionId, int RunnerUpId, string ChampionName, string RunnerUpName,
-    string? ThirdPlaceName = null);
+    string? ThirdPlaceName = null)
+{
+    /// <summary>Run 473 (USA depth plan L1, part 2): a domestic league's season as its History tab and records book keep it
+    /// (best record, MVP, leaders, and in the pyramid who went up and down). Optional: null in older saves and for cups.</summary>
+    public LeagueSeasonBook? Book { get; set; }
+}
 
 /// <summary>A standings row computed from regular-season fixtures.</summary>
 public sealed record TableRow(int TeamId, int Wins, int Losses, int PointsFor, int PointsAgainst)
