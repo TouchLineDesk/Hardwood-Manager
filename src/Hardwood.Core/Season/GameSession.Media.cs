@@ -120,11 +120,12 @@ public sealed partial class GameSession
         if (Media.OpenFor(HumanTeam.Id).Count() >= 2 || HumanTeam.Roster.Count < 5) return;
         PendingDecision? opened = null;
         // H662 (run 474): once your club's season is over there's no press conference about it (a "4 straight defeats" a week
-        // after the last game held Continue); the locker room carries on.
-        if (!MySeasonDone && Today.DayNumber - Media.LastPress.DayNumber >= PressGapDays && NewPress() is { } press)
+        // after the last game held Continue). The week goes on as if it had been asked (the locker room's turn and the random
+        // stream unchanged), it just isn't put to you.
+        if (Today.DayNumber - Media.LastPress.DayNumber >= PressGapDays && NewPress() is { } press)
         {
             Media.LastPress = Today;
-            Open(opened = press);
+            if (!MySeasonDone) Open(opened = press);
         }
         else if (Today.DayNumber - Media.LastLocker.DayNumber >= LockerGapDays && _rng.Chance(0.5) && NewLocker() is { } locker)
         {
@@ -143,24 +144,19 @@ public sealed partial class GameSession
     private static bool AboutGames(PendingDecision d) => d.Kind == "press" && d.Topic is "losing-streak" or "winning-streak" or "blowout" or "big-game";
 
     /// <summary>
-    /// Run 474 (H662, K73), every day: a press conference about games lapses once its moment has passed, with no effect on
-    /// anyone: "Next up: X" once that game is played (Real Madrid's was still URGENT two weeks after the final), and any of
-    /// them once your season is over. It no longer holds Continue.
+    /// Run 474 (H662, K73), every day: once your season is over, a press conference about games (a streak, a blowout, "Next up")
+    /// lapses with no effect on anyone (Real Madrid's "Next up: Joventut" was still URGENT two weeks after the final). It no
+    /// longer holds Continue. During the season a question still holds the game until it's answered (run 343).
     /// </summary>
     internal void LapseStalePress()
     {
-        if (!Employed) return;
-        bool done = MySeasonDone;
-        foreach (var d in OpenDecisions.Where(d => AboutGames(d) && (done || d.Topic == "big-game" && BigGamePlayed(d))).ToList())
+        if (!Employed || !MySeasonDone) return;
+        foreach (var d in OpenDecisions.Where(AboutGames).ToList())
         {
             d.Chosen = d.SafeOption; d.Auto = true;
-            d.Outcome = done ? "Your season is over, so the question lapsed. Nothing changed." : "That game has been played, so the question lapsed. Nothing changed.";
+            d.Outcome = "Your season is over, so the question lapsed. Nothing changed.";
         }
     }
-
-    /// <summary>The game a "Next up" press conference asked about has been played (it named the opponent; asked up to four days before).</summary>
-    private bool BigGamePlayed(PendingDecision d) =>
-        MyGames().Any(g => g.Played && g.Date >= d.Created && d.Title.EndsWith(g.Opponent.FullName, StringComparison.Ordinal));
 
     /// <summary>Days before the same situation can come up again.</summary>
     private static int RepeatDays(string topic) => topic switch { "mentor" => 300, "feud" or "late" or "dinner" => 90, "winning-streak" or "losing-streak" => 35, _ => 0 };

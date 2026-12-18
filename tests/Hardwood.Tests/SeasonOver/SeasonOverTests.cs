@@ -14,7 +14,7 @@ namespace Hardwood.Tests.SeasonOver;
 
 /// <summary>
 /// Run 474 (polish): what a club hears once its own season is over and the summer waits for the NBA Finals (run 469).
-/// H662: no streak press conference after the last game; K73: a "Next up" press conference lapses once that game is played;
+/// H662: no streak press conference after the last game; K73: an open "Next up" (or any question about games) lapses then;
 /// H620: no hurt-starter card with no games left; H661 (its smaller half): Continue becomes "Skip to the summer" for any
 /// club whose season is done, and Home, Schedule and Board say when the summer opens; H655: the Boosters tile says its move
 /// was last season's.
@@ -62,6 +62,8 @@ public class SeasonOverTests
 
         // H662: a streak question asked before the end lapses; none is asked after it.
         var stale = Inject(s, "losing-streak", "4 straight defeats");
+        // K73: a "Next up" asked before the end lapses too.
+        var nextUp = Inject(s, "big-game", "Next up: Somebody");
         // H620: a hurt starter gives no card once there's no game to start.
         var team = s.HumanTeam;
         team.DepthChart ??= new DepthChart { Starters = team.Roster.OrderByDescending(p => p.CurrentAbility).Take(5).Select(p => p.Id).ToList() };
@@ -70,26 +72,13 @@ public class SeasonOverTests
         for (int i = 0; i < 21 && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();
         Assert.False(stale.Open);
         Assert.Contains("lapsed", stale.Outcome);
+        Assert.False(nextUp.Open);
+        Assert.Equal("Your season is over, so the question lapsed. Nothing changed.", nextUp.Outcome);
         Assert.DoesNotContain(s.Media.Decisions, d => d.Kind == "press" && d.Created > done && d.TeamId == team.Id);
         Assert.Empty(s.WaitingQuestions());
         var tasks = Assistant.Tasks(s, GuideStage.Beginner, new GuideProgress()).ToList();
         foreach (var t in tasks) _out.WriteLine($"   {t.Priority} {t.Title}");
         Assert.DoesNotContain(tasks, t => t.Key.StartsWith("hurt-"));
-    }
-
-    [Fact]
-    public void A_next_up_press_conference_lapses_once_that_game_is_played()
-    {
-        var s = Career(31, UsaPyramid.Tier3);
-        int guard = 0;
-        while (s.NextMyGame == null && guard++ < 120) s.AdvanceDay();
-        var next = Assert.IsType<MyGame>(s.NextMyGame);
-        var d = Inject(s, "big-game", $"Next up: {next.Opponent.FullName}");
-        Assert.Contains(d, s.OpenDecisions);
-        while (!s.MyGames().Any(g => g.Played && g.Date >= d.Created && g.Opponent == next.Opponent) && guard++ < 200) s.AdvanceDay();
-        Assert.False(d.Open);
-        Assert.Equal("That game has been played, so the question lapsed. Nothing changed.", d.Outcome);
-        Assert.False(s.MySeasonDone);   // mid-season: the club still has games
     }
 
     [Fact]
