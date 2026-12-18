@@ -283,6 +283,7 @@ public sealed partial class TeamViewModel : PageViewModel
         // Career ties step 6: a coach from your tree, or a former player of yours, runs your system.
         if (t.Lean != null) info.Insert(1, new OverviewLine("Plays like you", s.LeanText(t)));
         if (t.Money.Ready && !o.College) info.Add(new OverviewLine("Revenue", $"{PlayerViewModel.Money(t.Money.Revenue)} a season"));
+        info.AddRange(s.DerbyLines(t).Select(x => new OverviewLine(x.Label, x.Value)));   // L2 (run 475): its derbies, and your record in yours
         OverviewInfo = info;
         BossTitle = o.BossTitle == "Owner" ? "Owner" : "Athletic director";
         BossName = o.BossName.Length > 0 ? o.BossName : "-";

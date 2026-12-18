@@ -94,6 +94,13 @@ public sealed partial class GameSession
         {
             full = Phase == SessionPhase.Postseason;
             occasion = full ? "Postseason" : "";
+            // L2 (run 475, K81): a derby is a big night: the full show, named, with your record in it.
+            if (DerbyOf(a, h) is { } derby)
+            {
+                rivalryLabel = derby.Name;
+                if (!full) occasion = $"Derby · {derby.Title}";
+                full = true;
+            }
             rows.Add(new("Record", Rec(a), Rec(h)));
             string Form10(Team t)
             {
@@ -104,6 +111,15 @@ public sealed partial class GameSession
                 return ten.Count == 0 ? "-" : $"{ten.Count(x => x)}-{ten.Count(x => !x)}";
             }
             rows.Add(new("Last 10", Form10(a), Form10(h)));
+            if (rivalryLabel != null && Employed && (a == HumanTeam || h == HumanTeam))
+            {
+                var opp = a == HumanTeam ? h : a;
+                var hh = HeadToHead(opp);
+                int us = hh.Wins, them = hh.Losses;
+                if (Won(HumanTeam) is { } win) { us += win; them += 1 - win; }
+                int aw = a == HumanTeam ? us : them, hw = a == HumanTeam ? them : us;
+                if (aw + hw > 0) rows.Add(new("Derby record", aw.ToString(), hw.ToString(), Math.Sign(hw - aw)));
+            }
         }
         return new DeskContext(full ? DeskShowLength.Full : DeskShowLength.Short, occasion, rows, rivalryLabel, rankA, rankH, neutral);
     }

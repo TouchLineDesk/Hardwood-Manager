@@ -417,7 +417,7 @@ public sealed partial class GameSession
         // Playoff games arrive as one message when the series ends (critic review #4: up to 48 playoff messages in three seasons).
         bool weekly = series == null && !knockout;   // H456: a world playoff game is told by its series (ReportWorldSeries)
         if (weekly) _resultsSince ??= r.Date ?? Today;
-        if (weekly) WeekResults.Add($"{r.Date ?? Today:ddd MMM d}  {title}  · {line}");
+        if (weekly) WeekResults.Add($"{r.Date ?? Today:ddd MMM d}  {title}{DerbyResultNote(them.Team, won)}  · {line}");   // L2 (run 475): "· Won the Milwaukee derby"
         else if (series is { Complete: true })
         {
             bool weWon = series.Winner == HumanTeam;

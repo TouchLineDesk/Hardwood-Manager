@@ -283,8 +283,11 @@ public sealed partial class HomeViewModel : PageViewModel
             NextDetail = $"{next.Date:ddd MMM d}{(next.Date == s.Today ? " (today)" : "")}" + (next.Competition != s.HumanLeagueName ? $" · {next.Competition}" : "")
                 + (orec.Games > 0 ? $" · they're {orec.Wins}-{orec.Losses}" : "");
             GameTag = CollegeGameTag(s, team, next);
+            // L2 (run 475, K81): a derby says so, with your record in it.
+            if (!s.InCollege && s.DerbyOf(team, opp) is { } derby)
+                GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + derby.Title + (s.DerbyRecordLine(opp, derby) is { } dl ? $": {dl}" : "");
             // W5 (run 246): a Heated (or hotter) rivalry says so on the next game.
-            if (s.RivalryWith(opp) is { Level: >= Hardwood.Core.Season.RivalryRules.ToldFrom } heat)
+            if (s.RivalryWith(opp) is { Level: >= Hardwood.Core.Season.RivalryRules.ToldFrom } heat && (heat.Latest != null || s.InCollege || s.DerbyOf(team, opp) == null))   // L2: a derby's floor alone isn't said twice
                 GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + $"{heat.Word} rivalry" + (heat.Latest is { } m ? $": {m.Text} ({m.When})" : "");
             // N4 (run 335): your nation plays the same day; say who you coach (your assistant takes the other).
             if (s.MyNationalClashes.FirstOrDefault(g => g.Fixture.Day == next.Date) is { } clash)
