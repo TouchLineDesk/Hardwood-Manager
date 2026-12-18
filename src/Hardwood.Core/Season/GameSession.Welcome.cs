@@ -185,6 +185,11 @@ public sealed partial class GameSession
         if (MyLeagueFormat() is { Count: > 0 } own && HumanLeague is { } mine)
             text = $"How the {mine.Profile.Name} works:\n" + string.Join("\n", own.Select(l => "• " + l))
                 + (MyLevel < 5 ? "\nThe Standings page's key marks the promotion and relegation places." : "\nThe Standings page's key marks the promotion places.") + "\n\n" + text;
+        // Run 472 (L1/K71): a coach abroad reads his own league first, then the NBA's story.
+        if (MyLevel == 0 && !InCollege && HumanLeague is { } abroad && abroad.Profile.Kind != Hardwood.Core.World.CompetitionKind.Continental)
+            text = $"Your league: the {abroad.Profile.Name}" + (abroad.Profile.Country.Length > 0 ? $" ({abroad.Profile.Country})" : "")
+                + $", {abroad.Clubs.Count} clubs. Its tables, results and leaders are on the Leagues page, its champions on History; at the end of its season you'll hear its champion and its own awards.\n\n"
+                + $"The {Hardwood.Core.Names.Brand.TopShort}:\n" + text;
         if (LeftOutLine() is { } gone) text += "\n\n" + gone;
         if (TrailOpen) text += $"\n\nRecruiting: you have {College.CollegeWorld.WeeklyHours} coach hours a week for high-school prospects (College page, Recruiting). Pitch, call, visit and offer; a prospect can only commit to you once you've offered. Your assistant spends any hours you leave unused (Staff page, delegation).";
         return text;
