@@ -108,6 +108,8 @@ public sealed partial class HistoryViewModel
     /// <summary>Run 473: the league the Champions and Records tabs show: "" the NBA, else a world league's key (your league
     /// abroad, or any US tier). Null until the page first opens, then your own league outside the NBA.</summary>
     private string? _leagueKey;
+    /// <summary>The league the default was picked for (review, run 473: a club that moves tier opens on its new league).</summary>
+    private string? _defaultFor;
     [ObservableProperty] private string _movesTitle = "";
     [ObservableProperty] private List<string> _moveLines = new();
     [ObservableProperty] private bool _hasMoves;
@@ -215,6 +217,8 @@ public sealed partial class HistoryViewModel
     private WorldCompetition? ShownLeague(List<WorldCompetition> leagues)
     {
         var s = Session;
+        string ownKey = s.Employed && !s.InNabl && s.HumanLeague is { } mine ? mine.Key : "";
+        if (_defaultFor != ownKey) { _leagueKey = null; _defaultFor = ownKey; }
         _leagueKey ??= s.Employed && !s.InNabl && s.HumanLeague is { } own && leagues.Contains(own) ? own.Key : "";
         if (_leagueKey.Length > 0 && leagues.All(c => c.Key != _leagueKey)) _leagueKey = "";
         return leagues.FirstOrDefault(c => c.Key == _leagueKey);
@@ -244,7 +248,8 @@ public sealed partial class HistoryViewModel
             // Run 473: a league whose seasons keep their MVP shows him in the third column; H534 (run 390): a league with no
             // third-place game (the Liga ACB) and no kept MVP leaves it blank.
             bool mvps = shown.History.Any(h => h.Book?.Mvp != null);
-            bool thirds = !mvps && shown.History.Any(h => h.ThirdPlaceName != null);
+            bool anyThird = shown.History.Any(h => h.ThirdPlaceName != null);
+            bool thirds = !mvps && anyThird;
             ThirdHeader = mvps ? "MVP" : thirds ? "THIRD PLACE" : "";
             foreach (var h in shown.History.OrderByDescending(h => h.Season))
             {
@@ -256,6 +261,8 @@ public sealed partial class HistoryViewModel
                 _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, third, null, you, true, mine), false));
                 if (HasLatest) continue;
                 var facts = Facts(h.ChampionName, h.RunnerUpName, you, mine);
+                // Review (run 473): with the MVP in the third column, the third-place club stays on the banner.
+                if (mvps && h.ThirdPlaceName != null) facts.Add(new("THIRD PLACE", h.ThirdPlaceName, Drawn.Grey));
                 if (h.Book is { HasBest: true } b) facts.Add(new("BEST RECORD", $"{b.BestName} {b.BestWins}-{b.BestLosses}", Drawn.Grey));
                 if (h.Book is { Moved: true } m)
                 {
@@ -270,18 +277,21 @@ public sealed partial class HistoryViewModel
             ChampionsTitle = $"{shown.Profile.Name.ToUpperInvariant()} CHAMPIONS";
             ChampionsNote = shown.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played."
                 : $"Champions since {SeasonText(shown.History.Min(h => h.Season))}, the first season of this world: earlier titles aren't kept."
-                  + (mvps && shown.History.Any(h => h.Book?.Mvp == null) ? " MVPs are kept from v0.459.0 on." : "");
+                  + (mvps && shown.History.Any(h => h.Book == null) ? " MVPs are kept from v0.459.0 on." : "")
+                  + (shown.History.Any(h => h.Book != null && h.Book.Mvp == null) ? " A season with too few games to vote has no MVP." : "")
+                  + (mvps && anyThird ? " Third places: the banner, for the latest season." : "");
             Bars(shown.History.GroupBy(h => h.ChampionId).Select(g => (s.FindTeam(g.Key), g.Last().ChampionName, 0, g.Count())).OrderByDescending(x => x.Item4).ToList());
             // Run 473: the pyramid's ups and downs, season by season.
             if (UsaPyramid.IsPyramid(shown.Key))
             {
                 MovesTitle = "UP AND DOWN";
-                string Mark(LeagueClubRef c) => c.Id == s.HumanTeam.Id && s.Employed ? $"{c.Name} (you)" : c.Name;
+                // Review (run 473): "(you)" only on a season you coached that club.
+                string Mark(LeagueClubRef c, int season) => coached.Contains((c.Id, season)) ? $"{c.Name} (you)" : c.Name;
                 MoveLines = shown.History.Where(h => h.Book is { Moved: true }).OrderByDescending(h => h.Season).Select(h =>
                     $"{SeasonText(h.Season)}: " + string.Join(" · ", new[]
                     {
-                        h.Book!.Up.Count > 0 ? "up " + string.Join(", ", h.Book.Up.Select(Mark)) : "",
-                        h.Book.Down.Count > 0 ? "down " + string.Join(", ", h.Book.Down.Select(Mark)) : "",
+                        h.Book!.Up.Count > 0 ? "up " + string.Join(", ", h.Book.Up.Select(c => Mark(c, h.Season))) : "",
+                        h.Book.Down.Count > 0 ? "down " + string.Join(", ", h.Book.Down.Select(c => Mark(c, h.Season))) : "",
                     }.Where(x => x.Length > 0).DefaultIfEmpty("nobody moved"))).ToList();
                 HasMoves = true;
                 if (MoveLines.Count == 0)
@@ -426,7 +436,7 @@ public sealed partial class HistoryViewModel
         if (seasons.Count < league.History.Count)
             RecordsNote += $" Seasons before v0.459.0 kept only their champions ({league.History.Count - seasons.Count} of {league.History.Count}).";
         RecordTiles = tiles;
-        RecordsToSet = unset.Count == 0 ? "" : (tiles.Count == 0 ? $"No {league.Profile.Name} records yet: the first are set when its first season ends: " : "Still to be set: ") + string.Join(" · ", unset) + "."
+        RecordsToSet = unset.Count == 0 ? "" : (tiles.Count == 0 ? $"No {league.Profile.Name} records yet: the first are set when {(league.History.Count > 0 ? "this season" : "its first season")} ends: " : "Still to be set: ") + string.Join(" · ", unset) + "."
             + (unset.Contains("Promotions") ? " Promotions and relegations are written at the end of each summer, when the clubs move." : "");
     }
 

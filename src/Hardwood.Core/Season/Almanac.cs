@@ -147,7 +147,8 @@ public static class Almanac
 
         // Around the world: the cups first, then the leagues abroad (the pyramid's own tiers are left out).
         var world = new List<string>();
-        foreach (var comp in (s.World?.Competitions ?? new()).Where(c => c.Plays && !Hardwood.Core.World.UsaPyramid.IsPyramid(c.Key))
+        var ownComp = OwnLeague(s, h.Season)?.Comp;   // review (run 473): your league abroad is its own section, not listed twice
+        foreach (var comp in (s.World?.Competitions ?? new()).Where(c => c.Plays && c != ownComp && !Hardwood.Core.World.UsaPyramid.IsPyramid(c.Key))
                      .OrderBy(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental ? 0 : 1))
             if (comp.History.FirstOrDefault(r => r.Season == h.Season) is { } r)
                 world.Add($"{comp.Profile.Name}: {r.ChampionName}, over {r.RunnerUpName}.");
