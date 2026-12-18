@@ -66,7 +66,7 @@ public class CoachingLegacyTests
             // An assistant who is ready in spring 2028 (after two seasons together).
             int id = Enumerable.Range(900_000, 1000).First(i => CoachingLegacy.AssistantReady(Asst(i, 18), 2028, 2));
             s.HumanTeam.Staff.Add(new Staff { Id = id, FirstName = "Treeby", LastName = "Branchwell", Role = StaffRole.AssistantCoach, Coaching = 18, TeamId = s.HumanTeam.Id, BirthDate = new DateOnly(1985, 1, 1) });
-            var end = new DateOnly(2029, 6, 1);
+            var end = new DateOnly(2029, 7, 1);   // run 469 (S1): the summer, and its carousel, now begin after the mid-June Finals
             while (s.Today < end && s.Employed)
             {
                 if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();

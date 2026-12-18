@@ -24,10 +24,47 @@ public sealed class Series
     public string Score => $"{HigherWins}-{LowerWins}";
     /// <summary>H477 (run 371): the series score with <paramref name="t"/>'s wins first (a lower seed down 0-1 read "1-0").</summary>
     public string ScoreFor(Team t) => t == Lower ? $"{LowerWins}-{HigherWins}" : Score;
+
+    /// <summary>S1 (run 469, Danny's USA depth plan): the first day this series' next game may be played, or null for no
+    /// calendar (a test's bare series, or an older save's games without dates: one game a day, as before). Set by
+    /// <see cref="Postseason"/> when the series is drawn and after each game (<see cref="PlayoffCalendar.DaysAfter"/>).</summary>
+    public DateOnly? NextOn { get; set; }
+
+    /// <summary>S1: true when this series' next game is on <paramref name="date"/> (or overdue).</summary>
+    public bool PlaysOn(DateOnly date) => !Complete && (NextOn is not { } d || d <= date);
 }
 
 /// <summary>
-/// The top league's postseason, advancing one game per series per day so a human team's run can be followed.
+/// S1 (run 469, `danny-usa-depth-dec17`): the top league's playoff calendar. Every series plays with at least a day off
+/// between games, in the real pattern (a travel day before Game 3), a round starts once every series feeding it is over,
+/// with a day off between, and the Finals open three weeks before draft night (<see cref="SummerCalendar.DraftNight"/>),
+/// so the season ends in mid-June as the real NBA's does. Pure: the dates come from the games already played.
+/// </summary>
+public static class PlayoffCalendar
+{
+    /// <summary>Days from the regular season's last night to the first playoff (or play-in) night.</summary>
+    public const int FirstGap = 2;
+    /// <summary>Days from a round's last game to the next round's first (one day off).</summary>
+    public const int RoundGap = 2;
+    /// <summary>The Finals open this many days before draft night (a Thursday three weeks earlier).</summary>
+    public const int FinalsBeforeDraft = 21;
+
+    /// <summary>Days from game <paramref name="played"/> to the next game of a series. A best of seven: 2, 3 (travel), 2, 2, 2,
+    /// 2 (Games on days 0, 2, 5, 7, 9, 11, 13); the Finals: 3, 3, 2, 3, 3, 3 (0, 3, 6, 8, 11, 14, 17, the real Finals'
+    /// rhythm); a best of three every other day.</summary>
+    public static int DaysAfter(int played, int winsNeeded, bool finals)
+    {
+        if (finals) return played is 3 ? 2 : 3;
+        if (winsNeeded >= 4) return played == 2 ? 3 : 2;
+        return 2;
+    }
+
+    /// <summary>The earliest day the Finals open in the summer of <paramref name="year"/>.</summary>
+    public static DateOnly FinalsOpen(int year) => SummerCalendar.DraftNight(year).AddDays(-FinalsBeforeDraft);
+}
+
+/// <summary>
+/// The top league's postseason, played day by day on its calendar (S1, run 469: <see cref="PlayoffCalendar"/>), so a human team's run can be followed.
 /// <para>In a league of two conferences of four divisions of four (Danny's D33 design, #344, D36; run 30) the top two in
 /// each division make a 16-team bracket, seeded 1-8 by record within the conference, and the eight third-placed teams play
 /// the <see cref="ThirdPlaceName"/> alongside the first three rounds (best of three). Any other league (an older save's 30
@@ -57,6 +94,12 @@ public sealed class Postseason
     public Team? ThirdPlaceRunnerUp => Series.FirstOrDefault(s => s.Round == ThirdFinal)?.Loser;
 
     public IEnumerable<Series> Active => Series.Where(s => !s.Complete);
+
+    /// <summary>S1 (run 469): the series whose next game is on <paramref name="date"/>.</summary>
+    public IEnumerable<Series> PlayingOn(DateOnly date) => Series.Where(s => s.PlaysOn(date));
+
+    /// <summary>S1: the last day <see cref="PlayDayExcept"/> ran (a new round is dated from it).</summary>
+    private DateOnly? _lastDay;
 
     /// <summary>Is a round part of the third-place tournament (not the title bracket)?</summary>
     public static bool IsThirdPlace(string round) => round.StartsWith("Third-place");
@@ -94,10 +137,19 @@ public sealed class Postseason
         return standings.All().Select(r => r.Team).Where(thirds.Contains).ToList();
     }
 
-    public Postseason(League league, Standings standings)
+    /// <summary>Draw the bracket from the final table. <paramref name="seasonEnded"/> (S1, run 469) is the regular season's
+    /// last night: the first round is dated from it; null keeps the old one-game-a-day rhythm (tests, the bare simulator).</summary>
+    public Postseason(League league, Standings standings, DateOnly? seasonEnded = null)
     {
         _league = league; _standings = standings;
         DivisionFormat = UsesDivisions(league);
+        Build();
+        if (seasonEnded is { } e) { _dated = true; foreach (var se in Series) se.NextOn = e.AddDays(PlayoffCalendar.FirstGap); }
+    }
+
+    private void Build()
+    {
+        var standings = _standings;
         if (DivisionFormat)
         {
             _thirdSeeds.AddRange(ThirdPlaced(standings));
@@ -160,7 +212,8 @@ public sealed class Postseason
         var results = new List<GameResult>();
         if (Complete) return results;
 
-        foreach (var s in Active.ToList())
+        _lastDay = date;
+        foreach (var s in PlayingOn(date).ToList())
         {
             if (skip != null && (s.Higher == skip || s.Lower == skip)) continue;
             var (home, away) = NextMatchup(s);
@@ -179,12 +232,38 @@ public sealed class Postseason
     {
         s.Games.Add(r);
         if (r.Winner.Team == s.Higher) s.HigherWins++; else s.LowerWins++;
+        if (s.Complete) s.NextOn = null;
+        else if ((r.Date ?? _lastDay) is { } d && s.NextOn != null)
+            s.NextOn = d.AddDays(PlayoffCalendar.DaysAfter(s.Games.Count, s.WinsNeeded, s.Round == "Finals"));
     }
+
+    /// <summary>S1: date the series a new round just drew (those with no next day yet): a day off after the round that fed
+    /// them, and the Finals no earlier than <see cref="PlayoffCalendar.FinalsOpen"/>. Without a calendar (no dated day) they
+    /// stay undated.</summary>
+    private void DateNewSeries(DateOnly? lastGame)
+    {
+        if (lastGame is not { } d) return;
+        foreach (var se in Series.Where(x => !x.Complete && x.NextOn == null && x.Games.Count == 0))
+        {
+            var on = d.AddDays(PlayoffCalendar.RoundGap);
+            if (se.Round == "Finals" && PlayoffCalendar.FinalsOpen(d.Year) is var open && open > on) on = open;
+            se.NextOn = on;
+        }
+    }
+
+    /// <summary>S1: whether this postseason keeps a calendar (dated when drawn; a finished series drops its date).</summary>
+    public bool Dated => _dated || Series.Any(s => s.NextOn != null);
+    private bool _dated;
 
     /// <summary>Once every series has played today, advance the stage if the round is finished.</summary>
     public void AfterDay()
     {
-        if (!Active.Any() && !Complete) AdvanceStage();
+        if (!Active.Any() && !Complete)
+        {
+            bool dated = Dated;
+            AdvanceStage();
+            if (dated) DateNewSeries(_lastDay);
+        }
     }
 
     private void AdvanceStage()
@@ -263,7 +342,10 @@ public sealed class Postseason
     /// <summary>Rebuild from saved series rows (round, higher id, lower id, wins, wins needed) and the saved stage.</summary>
     public void Restore(string stage, IEnumerable<(string round, int higherId, int lowerId, int higherWins, int lowerWins, int winsNeeded)> rows)
     {
+        bool dated = Dated;
+        var firstOn = Series.Select(x => x.NextOn).FirstOrDefault(x => x != null);
         Series.Clear();
+        _restoreDated = dated; _restoreFirstOn = firstOn;
         foreach (var r in rows)
             Series.Add(new Series { Round = r.round, Higher = _league.TeamById(r.higherId), Lower = _league.TeamById(r.lowerId), HigherWins = r.higherWins, LowerWins = r.lowerWins, WinsNeeded = r.winsNeeded });
         Stage = stage;
@@ -284,6 +366,33 @@ public sealed class Postseason
             var seeds = new List<Team>(_top6[conf]) { s78.Winner, s8.Winner };
             (conf == Conference.East ? _eastSeeds : _westSeeds).AddRange(seeds);
         }
+    }
+
+    private bool _restoreDated;
+    private DateOnly? _restoreFirstOn;
+
+    /// <summary>S1 (run 469): after a reload adds each series' saved games, rebuild the calendar from their dates (no new save
+    /// field): a series with games plays next by its own rhythm; one with none waits a day off after the last game played
+    /// anywhere in the bracket, or, before any game, opens on the first day the bracket was drawn for. A save whose games have
+    /// no dates (before v0.79.2) keeps one game a day.</summary>
+    public void RestoreCalendar()
+    {
+        if (!_restoreDated) return;
+        var all = Series.SelectMany(x => x.Games).ToList();
+        if (all.Any(g => g.Date == null)) return;
+        DateOnly? last = all.Count == 0 ? null : all.Max(g => g.Date!.Value);
+        foreach (var se in Series.Where(x => !x.Complete))
+        {
+            if (se.Games.Count > 0)
+                se.NextOn = se.Games[^1].Date!.Value.AddDays(PlayoffCalendar.DaysAfter(se.Games.Count, se.WinsNeeded, se.Round == "Finals"));
+            else if (last == null) se.NextOn = _restoreFirstOn;
+            // Review (run 469): a round already under way (a save on Game 1's day, the other series played) opens on the
+            // day its round opened, not a day off after today's games.
+            else if (Series.Where(x => x.Round == se.Round && x.Games.Count > 0).Select(x => x.Games[0].Date!.Value).DefaultIfEmpty().Min() is var open && open != default)
+                se.NextOn = open;
+        }
+        _lastDay = last;
+        if (last != null) DateNewSeries(last);
     }
 
     /// <summary>Convert to the SeasonOutcome shape the offseason expects.</summary>

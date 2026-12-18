@@ -326,7 +326,7 @@ public sealed partial class GameSession
     /// <summary>Your next unplayed game (today's included).</summary>
     public MyGame? NextMyGame => MyGames().FirstOrDefault(g => !g.Played && g.Date >= Today);
 
-    /// <summary>Run 353: your next game, the top league's playoffs included. The bracket sets a playoff game day by day, so it isn't
+    /// <summary>Run 353: your next game, the top league's playoffs included. The bracket sets a playoff game as the series goes, so it isn't
     /// in <see cref="MyGames"/> until it is played; here it comes from the series. The Pre-game page, Tactics and Rotation read it.</summary>
     public MyGame? NextClubGame
     {
@@ -336,7 +336,9 @@ public sealed partial class GameSession
             if (!Employed || !InNabl || Phase != SessionPhase.Postseason || Postseason is not { Complete: false } ps
                 || ps.Active.FirstOrDefault(x => x.Higher == HumanTeam || x.Lower == HumanTeam) is not { } se) return null;
             var (home, away) = ps.NextMatchup(se);
-            return new MyGame(Today, home == HumanTeam ? away : home, home == HumanTeam, League.Name, se.Round, null, null, null)
+            // S1 (run 469): the series' own next day (a day off between games), never before today.
+            var on = se.NextOn is { } d && d > Today ? d : Today;
+            return new MyGame(on, home == HumanTeam ? away : home, home == HumanTeam, League.Name, se.Round, null, null, null)
                 { Group = ScheduleFilter.ProGroup(League.Name, se.Round, League.Name) };
         }
     }

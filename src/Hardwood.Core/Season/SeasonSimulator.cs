@@ -83,7 +83,7 @@ public sealed class SeasonSimulator
         if (Postseason.UsesDivisions(league))
         {
             // Danny's division format (D36): the same bracket the game plays, one day at a time.
-            var post = new Postseason(league, standings);
+            var post = new Postseason(league, standings, schedule.Count > 0 ? schedule.Last().Date : null);   // S1 (run 469): the playoff calendar
             var day = _date ?? new DateOnly(league.Season + 1, 4, 16);
             while (!post.Complete) { post.PlayDay(_sim, _rng, day); day = day.AddDays(1); }
             post.FillOutcome(outcome);

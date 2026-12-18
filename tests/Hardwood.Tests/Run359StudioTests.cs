@@ -166,9 +166,9 @@ public class Run359StudioTests
             Live(vm, window, "regional", problems, r => { Assert.True(r.Program.Local); Assert.Equal(2, r.Program.Cast.Count); });
             Assert.DoesNotContain(s.Media.Studio.Picks, p => p.Date >= s.Today.AddDays(-1));
 
-            // A playoff game live: the series box, THE SERIES, and the postgame show counts tonight.
+            // A playoff game live (run 469: on a game day; the playoffs have days off now): the series box, THE SERIES, and the postgame show counts tonight.
             int guard = 0;
-            while (!(s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs && hs.Games.Count >= 2) && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+            while (!(s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs && hs.Games.Count >= 2 && s.HumanPlaysToday) && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
             Assert.Equal(SessionPhase.Postseason, s.Phase);
             var po = Live(vm, window, "playoffs", problems, r => Assert.True(r.HasSeries));
             Assert.Contains(po.Beats, b => b.Kicker == "THE SERIES");
