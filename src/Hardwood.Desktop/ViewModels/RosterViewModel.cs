@@ -66,7 +66,8 @@ public sealed class PlayerRow
     {
         (p.TeamId == s.HumanTeam.Id ? s.MyStats : s.Stats).TryGetValue(p.Id, out var st);
         string status = p.IsHurt(s.Today) ? $"{p.Injury!.Name} ({p.Injury.DaysOut(s.Today)}d)"
-            : p.IsIneligible(s.Today) ? $"Ineligible to {p.IneligibleUntil:MMM d}" : ""; // CS7 part 2c (run 175)
+            : p.IsIneligible(s.Today) ? $"Ineligible to {p.IneligibleUntil:MMM d}" // CS7 part 2c (run 175)
+            : p.IsAway(s.Today) ? $"With {p.AwayWith} to {p.AwayUntil:MMM d}" : ""; // run 471: a FIBA window
         var club = p.TeamId is { } cid ? s.FindTeam(cid) : null;
         bool before = club != null && !s.ContractsCounted(club);
         var cls = PlayerViewModel.ShownClass(s, p); // H187 (run 184): the same class as the card

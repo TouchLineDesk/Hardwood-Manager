@@ -51,6 +51,8 @@ public static class Assistant
     public const double BoardPatienceLine = 40;
     /// <summary>H557 (run 432): a hurt starter is a heads-up, not NEEDS YOU (under 30): the engine already stands someone in.</summary>
     public const int HurtStarterPriority = 32;
+    /// <summary>Run 471: players away on national duty are a heads-up too (the engine plays around them).</summary>
+    public const int DutyPriority = 33;
 
     public static GuideStage StageFor(GuideLevel level, GuideProgress progress) => level switch
     {
@@ -281,6 +283,19 @@ public static class Assistant
                 if (benched.Count > 0)
                     yield return new($"inelig-{string.Join('.', benched.Select(p => p.Id))}", 10, $"{Names(benched)} {(benched.Count == 1 ? "is" : "are")} academically ineligible but still starting",
                         $"{(benched.Count == 1 ? "He sits" : "They sit")} out until {benched.Min(p => p.IneligibleUntil!.Value):MMM d} for {(benched.Count == 1 ? "his" : "their")} grades. Pick another starter on the Rotation page, or reset to the automatic rotation.", "Rotation");
+            }
+            // Run 471 (S2): players away with their national teams for a FIBA window, from three days before they leave.
+            var duty = s.MyPlayersOnDuty.Where(p => p.AwayFrom is { } f && f <= today.AddDays(3)).ToList();
+            if (duty.Count > 0)
+            {
+                var missed = duty.SelectMany(p => s.GamesMissed(p)).Select(g => g.Date).Distinct().Count();
+                string with = duty.Select(p => p.AwayWith).Distinct().Count() == 1 ? $"with {duty[0].AwayWith}" : "with their national teams";
+                var back = duty.Max(p => p.AwayUntil!.Value);
+                yield return new($"duty-{string.Join('.', duty.Select(p => p.Id))}", DutyPriority,
+                    $"{Names(duty)} {(duty.Count == 1 ? "is" : "are")} away {with} until {back:MMM d}",
+                    (missed == 0 ? "FIBA window: we have no games while they're away. "
+                        : $"FIBA window: {(duty.Count == 1 ? "he misses" : "they miss")} {missed} game{(missed == 1 ? "" : "s")} of ours. ")
+                    + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }
             // K37 A (run 442): nor a player who has soured for the season (he said his piece; the inbox told you once).
             var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today))

@@ -115,6 +115,11 @@ public sealed class SquadCells
         // Status: fit, out (red), or back within two days (amber, as the mock-up's "Back Tue").
         string status = "Fit"; int ssort = 2; IBrush sbg2 = None, sfg2 = SquadHeaderModel.SoftGreen;
         if (p.IsIneligible(s.Today)) { status = $"Ineligible · {p.IneligibleUntil:MMM d}"; ssort = 0; sbg2 = RedBg; sfg2 = SquadHeaderModel.SoftRed; }
+        else if (!hurt && p.AwayUntil is { } back && back >= s.Today && p.AwayFrom is { } leaves && leaves <= s.Today.AddDays(3) && p.AwayClubId == team.Id)
+        {   // run 471: away with his national team for a FIBA window (amber: he's fit and back within days)
+            status = leaves > s.Today ? $"Leaves {leaves:ddd} · {p.AwayWith}" : $"Away · back {back.AddDays(1):ddd}";
+            ssort = 1; sbg2 = AmberBg; sfg2 = SquadHeaderModel.SoftAmber;
+        }
         else if (hurt)
         {
             int days = p.Injury!.DaysOut(s.Today);

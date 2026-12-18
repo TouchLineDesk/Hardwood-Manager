@@ -18,8 +18,14 @@ public static class Lineups
     /// coach also sits the men <see cref="Sits"/> names tonight (H357, run 391).</summary>
     public static List<Player> Dressed(Team team, DateOnly? date, EngineConfig? cfg)
     {
-        var healthy = (date is { } d ? team.Roster.Where(p => p.IsAvailable(d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
-        if (healthy.Count < 8) return team.Roster.OrderByDescending(p => p.Overall).ToList();
+        var healthy = (date is { } d ? team.Roster.Where(p => p.PlaysFor(team, d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
+        if (healthy.Count < 8)
+        {
+            // Run 471: a man away with his national team is never dressed, even on a short night (he isn't in the building); the
+            // hurt and ineligible still make up the numbers, as before.
+            var here = date is { } day ? team.Roster.Where(p => !p.IsAwayFrom(team, day)).ToList() : team.Roster;
+            return (here.Count >= 5 ? here : team.Roster).OrderByDescending(p => p.Overall).ToList();
+        }
         if (cfg != null && date is { } on)
         {
             var sits = Sits(team, healthy, on, cfg);

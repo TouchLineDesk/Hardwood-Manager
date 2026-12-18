@@ -124,6 +124,7 @@ public sealed partial class GameSession
         session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
         session.SettlePace();
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books
+        session.SyncWindowDuty(); // run 471: who is away with his national team (the saved window record)
         session.ClearCollegeRequests(); // Danny, Nov 22: no college transfers (old saves may carry "thinking of transferring")
         session.CatchUpWorld();
         session.FixStaffPay();

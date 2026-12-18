@@ -23,16 +23,18 @@ public sealed partial class RotationRow : ObservableObject
     /// <summary>Run 344: his mood is in the Unhappy band (the minutes list's "Wants minutes" when he gets none).</summary>
     public bool Restless { get; init; }
     public bool OutForNext => !Healthy;
+    /// <summary>Run 471: out for the next game because he's away with his national team (the nation's name), not hurt.</summary>
+    public string? AwayWith { get; init; }
     /// <summary>Run 344: the card's tag on the court: why it's red or amber, else position and ability.</summary>
-    public string Tag => !Healthy ? "INJURED · DRAG A SUB HERE" : Doubtful ? $"{Health.ToUpperInvariant()} · FIT TO START" : $"{Pos} · {Player.CurrentAbility}";
+    public string Tag => !Healthy ? (AwayWith != null ? "AWAY · DRAG A SUB HERE" : "INJURED · DRAG A SUB HERE") : Doubtful ? $"{Health.ToUpperInvariant()} · FIT TO START" : $"{Pos} · {Player.CurrentAbility}";
     public Avalonia.Media.IBrush Ring => !Healthy ? Bad : Doubtful ? AmberBrush : GoodRing;
     public Avalonia.Media.IBrush TagBg => !Healthy ? Bad : Doubtful ? AmberBg : TagDark;
     public Avalonia.Media.IBrush TagFg => !Healthy ? White : Doubtful ? SoftAmber : TagInk;
     /// <summary>Run 344: the note beside his minutes (Tiring past 34, an injured player left in, a restless man with none).</summary>
-    public string Note => !Healthy && IsStarter ? "Injured starter" : !Healthy && Minutes > 0 ? "Injured: set 0" : !Healthy ? "Resting"
+    public string Note => !Healthy && IsStarter ? (AwayWith != null ? "Away starter" : "Injured starter") : !Healthy && Minutes > 0 ? (AwayWith != null ? "Away: set 0" : "Injured: set 0") : !Healthy ? (AwayWith != null ? $"With {AwayWith}" : "Resting")
         : Minutes > 34 ? "Tiring" : Minutes == 0 && Restless ? "Wants minutes" : "";
     public Avalonia.Media.IBrush NoteBrush => !Healthy && (IsStarter || Minutes > 0) ? SoftRed : !Healthy ? Muted : SoftAmber;
-    public string BenchTag => !Healthy ? "INJ" : Minutes > 0 ? $"{Minutes:0}'" : "";
+    public string BenchTag => !Healthy ? (AwayWith != null ? "AWAY" : "INJ") : Minutes > 0 ? $"{Minutes:0}'" : "";
     /// <summary>Run 344: the minutes list's tag: his spot (PG…C) for a starter, B off the bench, nothing out of the rotation.</summary>
     public string SlotTag => IsStarter ? SpotLabel : Minutes > 0 ? "B" : "";
     private string _spotLabel = "";
@@ -55,7 +57,8 @@ public sealed partial class RotationRow : ObservableObject
     public string CardLine => Healthy ? $"CA {Ca} · {Minutes:0} min" : $"CA {Ca} · {Health}";
     /// <summary>A bench chip: who, where, and how much he plays.</summary>
     public string ChipLine => $"{ShortName} · {Pos} · {Ca} · " + (!Healthy ? Health : Minutes > 0 ? $"{Minutes:0} min" : "DNP");
-    public string ChipTip => !Healthy ? $"{Name} is out: {Player.Injury?.Name}. He can't start until he's back."
+    public string ChipTip => !Healthy ? (AwayWith != null ? $"{Name} is away with {AwayWith} until {Player.AwayUntil:MMM d}. He can't start until he's back."
+            : $"{Name} is out: {Player.Injury?.Name}. He can't start until he's back.")
         : "Pick him to start: at the spot you picked on the court, or at his own position. He takes the starter's minutes.";
     /// <summary>Run 344 (the mock-up's bars): green, amber past 34 minutes, red for an injured player with minutes.</summary>
     public Avalonia.Media.IBrush BarBrush => !Healthy ? (Minutes > 0 ? Bad : Bench) : Minutes > 34 ? AmberBrush : GreenBar;
@@ -210,11 +213,12 @@ public sealed partial class RotationViewModel : PageViewModel
         var on = SuggestDate(Session, team);
         foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall))
         {
-            bool healthy = p.IsAvailable(on);
+            bool healthy = p.PlaysFor(team, on); // run 471: away with his nation counts as out
             Rows.Add(new RotationRow
             {
                 Player = p, Owner = this, Healthy = healthy, Team = team,
-                Doubtful = healthy && !p.IsAvailable(Session.Today), Restless = Hardwood.Desktop.ViewModels.MoodRow.Band(p.Morale) == 0,
+                AwayWith = p.IsAvailable(on) && p.IsAwayFrom(team, on) ? p.AwayWith : null,
+                Doubtful = healthy && !p.PlaysFor(team, Session.Today), Restless = Hardwood.Desktop.ViewModels.MoodRow.Band(p.Morale) == 0,
                 Health = p.OutShort(Session.Today),
                 IsStarter = chart.Starters.Contains(p.Id),
                 Minutes = Shown(chart.MinutesTargets.GetValueOrDefault(p.Id)),

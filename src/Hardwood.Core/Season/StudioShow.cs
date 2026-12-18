@@ -235,7 +235,7 @@ public sealed partial class GameSession
         var stats = InNabl ? Stats : MyStats;
         (Player p, PlayerSeasonStats? s)? Star(Team t)
         {
-            var avail = t.Roster.Where(p => p.IsAvailable(date)).ToList();
+            var avail = t.Roster.Where(p => p.PlaysFor(t, date)).ToList();
             var withStats = avail.Select(p => (p, s: stats.GetValueOrDefault(p.Id))).Where(x => x.s is { Games: >= 3 } && x.s.TeamId == t.Id).OrderByDescending(x => x.s!.Ppg).FirstOrDefault();
             if (withStats.p != null) return withStats;
             var best = avail.OrderByDescending(p => p.CurrentAbility).FirstOrDefault();
@@ -245,8 +245,8 @@ public sealed partial class GameSession
         var homeStar = Star(home); var awayStar = Star(away);
         var hurt = new Dictionary<Team, List<Player>>
         {
-            [home] = home.Roster.Where(p => !p.IsAvailable(date)).OrderByDescending(p => p.CurrentAbility).ToList(),
-            [away] = away.Roster.Where(p => !p.IsAvailable(date)).OrderByDescending(p => p.CurrentAbility).ToList(),
+            [home] = home.Roster.Where(p => !p.PlaysFor(home, date)).OrderByDescending(p => p.CurrentAbility).ToList(),
+            [away] = away.Roster.Where(p => !p.PlaysFor(away, date)).OrderByDescending(p => p.CurrentAbility).ToList(),
         };
 
         // --- The open ---
@@ -342,7 +342,7 @@ public sealed partial class GameSession
         if (style != "") watch.Add(new(big, style));
         foreach (var t in new[] { away, home })
             if (hurt[t].FirstOrDefault() is { } out1)
-                watch.Add(new(host, $"{t.Name} are without {out1.Name}{(out1.Injury != null ? $" ({out1.Injury.Name.ToLower()}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
+                watch.Add(new(host, $"{t.Name} are without {out1.Name}{(out1.IsAvailable(date) ? $" (away with {out1.AwayWith})" : out1.Injury != null ? $" ({out1.Injury.Name.ToLower()}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
                                     (hurt[t].Count > 1 ? $" and {hurt[t].Count - 1} more." : ".")));
         show.Segments.Add(new("KEYS TO THE GAME", "What to watch", watch));
 
@@ -587,7 +587,7 @@ public sealed partial class GameSession
             lines.Add(new(guard, $"I'm hearing {unhappy.Name} isn't happy in {us.City}. {People.PeopleEngine.Mood(unhappy.Morale)}, and it's starting to show. Watch his body language tonight."));
         // A player facing his old club.
         foreach (var (side, other) in new[] { (us, them), (them, us) })
-            foreach (var p in side.Roster.Where(p => p.IsAvailable(date)).OrderByDescending(p => p.CurrentAbility).Take(8))
+            foreach (var p in side.Roster.Where(p => p.PlaysFor(side, date)).OrderByDescending(p => p.CurrentAbility).Take(8))
                 if (League.Careers.GetValueOrDefault(p.Id) is { } c && c.GamesByTeam.TryGetValue(other.Id, out int gp) && gp >= 82)
                 {
                     lines.Add(new(host, $"{p.Name} faces {other.Name}, his old club: {gp} games in their colours. {(side == us ? "He'll get a reception." : "Expect a tribute video and a few boos.")}"));
@@ -598,7 +598,7 @@ public sealed partial class GameSession
         var stats = InNabl ? Stats : MyStats;
         foreach (var t in new[] { them, us })
         {
-            var core = t.Roster.Where(p => p.IsAvailable(date)).OrderByDescending(p => p.CurrentAbility).Take(6).ToList();
+            var core = t.Roster.Where(p => p.PlaysFor(t, date)).OrderByDescending(p => p.CurrentAbility).Take(6).ToList();
             // Run 120: Contract.Years counts down each summer, so in season Years 1 (or 0) is the final year, as GameSession.EndsThisSummer reads it (StartSeason + Years - 1 was right only in a deal's first season).
             if (core.FirstOrDefault(p => p.Contract is { Years: <= 1 } && p.Age(date) <= 34) is { } walk && rng.Chance(0.6))
             {
@@ -607,7 +607,7 @@ public sealed partial class GameSession
             }
         }
         foreach (var t in new[] { us, them })
-            if (t.Roster.Where(p => p.IsAvailable(date) && p.InjuryHistory.LastOrDefault() is { } inj && inj.ReturnDate > date.AddDays(-8) && inj.ReturnDate.DayNumber - inj.Occurred.DayNumber >= 14)
+            if (t.Roster.Where(p => p.PlaysFor(t, date) && p.InjuryHistory.LastOrDefault() is { } inj && inj.ReturnDate > date.AddDays(-8) && inj.ReturnDate.DayNumber - inj.Occurred.DayNumber >= 14)
                     .OrderByDescending(p => p.CurrentAbility).FirstOrDefault() is { } back)
             {
                 var inj = back.InjuryHistory[^1];

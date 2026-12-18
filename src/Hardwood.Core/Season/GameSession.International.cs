@@ -367,7 +367,10 @@ public sealed partial class GameSession
         string Name(string code) => ranked.FirstOrDefault(t => t.Nation.Code == code)?.Name ?? code;
         var lines = new List<string>
         {
-            $"{rec.Games.Count} qualifiers were played ({rec.Dates}), window {rec.Index + 1} of the {rec.Target} cycle. Club seasons carried on.",
+            $"{rec.Games.Count} qualifiers were played ({rec.Dates}), window {rec.Index + 1} of the {rec.Target} cycle. "
+                + (h.Duty?.FirstOrDefault(d => d.Key == rec.Key) is { Lines.Count: > 0 } duty // run 471: who the clubs gave up
+                    ? $"Clubs outside the NBA released {duty.Lines.Count} players, who missed their clubs' games that week; NBA clubs kept theirs."
+                    : "Club seasons carried on."),
             "FIBA world ranking: " + string.Join(", ", ranked.Take(5).Select(t => $"{t.Rank}. {t.Name}" + Move(h, t))) + ".",
         };
         var upsets = rec.Games.Select(g => (g, gap: 0))

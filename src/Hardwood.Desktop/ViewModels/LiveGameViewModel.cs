@@ -291,7 +291,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         _timer.Tick += (_, _) => FrameTick();
 
         var ours = _live.Result.Home.Team == Us ? _live.Result.Home : _live.Result.Away;
-        foreach (var p in ours.Lines.Where(l => Us.Roster.Contains(l.Player) && l.Player.IsAvailable(Session.Today)).Select(l => l.Player).OrderByDescending(p => p.Overall))
+        foreach (var p in ours.Lines.Where(l => Us.Roster.Contains(l.Player) && l.Player.PlaysFor(Us, Session.Today)).Select(l => l.Player).OrderByDescending(p => p.Overall))
             OurPlayers.Add(new OnCourtRow { Player = p });
         for (int i = 0; i < 5; i++)
         {
