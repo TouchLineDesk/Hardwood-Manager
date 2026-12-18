@@ -158,7 +158,7 @@ public class Run361ProfileHistoryAwardsTests
                 {
                     h.Tab = t;
                     if (t != 1) { Shot($"{when}-history{t}"); continue; }
-                    for (int k = 0; k < 3; k++) { h.RecordScopes[k].Go.Execute(null); Shot($"{when}-records{k}"); foreach (var r in h.RecordTiles) _out.WriteLine($"   {r.Cat} {r.Value} {r.Who} {r.Context} | yours {r.Best}"); }
+                    for (int k = 0; k < h.RecordScopes.Count; k++) { h.RecordScopes[k].Go.Execute(null); Shot($"{when}-records{k}"); foreach (var r in h.RecordTiles) _out.WriteLine($"   {r.Cat} {r.Value} {r.Who} {r.Context} | yours {r.Best}"); }
                 }
                 _out.WriteLine($"   {h.LatestKicker} / {h.LatestLine} / {h.LatestStarName} / {h.LatestExtra} | {h.PathTitle}: {h.PathNote}");
                 foreach (var c in h.ChampionLines.Take(3)) _out.WriteLine($"   {c.Year} {c.Champion} {c.RunnerUp} {c.Third} [{c.You}]");

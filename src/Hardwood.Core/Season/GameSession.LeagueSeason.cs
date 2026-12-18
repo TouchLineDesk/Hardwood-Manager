@@ -100,33 +100,22 @@ public sealed partial class GameSession
         string Names2(List<Team> teams) => string.Join(", ", teams.Select(t => t == HumanTeam ? $"{t.FullName} (you)" : t.FullName));
     }
 
-    /// <summary>One player's season in a world league, with his name and club.</summary>
-    internal sealed record LeagueLine(int PlayerId, string Name, Team Team, StatLine Stats, double Score);
-
     /// <summary>
     /// Your league's awards from its own box scores (regular season and playoffs): the MVP vote (top three), the Coach of the
     /// Year (the club that beat its squad's rank by most), two All-league fives and the leaders. Null when too few games were
-    /// played to vote (a league whose box scores weren't kept).
+    /// played to vote (a league whose box scores weren't kept). Run 473: the ranking is <see cref="LeagueHonours.Ranked"/>,
+    /// shared with the book the league keeps for History.
     /// </summary>
     internal (string Title, string Body)? LeagueAwards(WorldCompetition c)
     {
         var s = c.Season;
-        if (s.Stats.Count == 0) return null;
-        var clubs = c.Clubs.ToDictionary(t => t.Id);
-        var names = c.Clubs.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
+        if (LeagueHonours.Ranked(c) is not { } ranked) return null;
+        var (lines, need) = ranked;
         var table = s.Table();
-        var pct = table.ToDictionary(x => x.TeamId, x => x.Pct);
-        int most = s.Stats.Values.Max(x => x.G);
-        if (most < 10) return null;
-        int need = (int)Math.Ceiling(most * 0.6);
-        var lines = s.Stats.Where(kv => kv.Value.G >= need && clubs.ContainsKey(kv.Value.TeamId) && names.ContainsKey(kv.Key))
-            .Select(kv => new LeagueLine(kv.Key, names[kv.Key], clubs[kv.Value.TeamId], kv.Value, MvpScore(kv.Value, pct.GetValueOrDefault(kv.Value.TeamId))))
-            .OrderByDescending(l => l.Score).ThenBy(l => l.PlayerId).ToList();
-        if (lines.Count < 10) return null;
 
         string league = c.Profile.Name;
-        string Who(LeagueLine l) => $"{l.Name} ({l.Team.Abbreviation})";
-        string Line(LeagueLine l) => $"{l.Stats.Ppg:F1} pts, {l.Stats.Rpg:F1} reb, {l.Stats.Apg:F1} ast";
+        string Who(LeagueHonours.Line l) => $"{l.Name} ({l.Team.Abbreviation})";
+        string Line(LeagueHonours.Line l) => LeagueHonours.LineOf(l.Stats);
         var mvp = lines[0];
         var parts = new List<string>
         {
@@ -138,7 +127,7 @@ public sealed partial class GameSession
         if (CoachOfTheYear(c, table) is { } coy)
             parts.Add($"Coach of the Year: {(coy.Team == HumanTeam ? $"you ({Coach.Name})" : coy.Team.CoachName is { Length: > 0 } n ? $"{n}, {coy.Team.FullName}" : coy.Team.FullName)}. "
                 + $"Expected {Ordinal(coy.Expected)} on the squad, finished {Ordinal(coy.Actual)} at {coy.Wins}-{coy.Losses}.");
-        var fives = new List<List<LeagueLine>>();
+        var fives = new List<List<LeagueHonours.Line>>();
         var pool = lines.Take(10).ToList();
         fives.Add(pool.Take(5).ToList());
         fives.Add(pool.Skip(5).Take(5).ToList());
@@ -154,10 +143,6 @@ public sealed partial class GameSession
         if (ours.Count > 0) parts.Insert(1, $"Your All-league honourees: {string.Join(", ", ours)}.");
         return (LeagueAwardsTitle(league, s.Year, mvp.Name), string.Join("\n\n", parts));
     }
-
-    /// <summary>An MVP score from a season line: production a game, plus the club's winning share (the NBA vote's shape).</summary>
-    private static double MvpScore(StatLine x, double teamPct) => x.G == 0 ? 0
-        : (x.Pts + 0.9 * x.Reb + 1.3 * x.Ast + 1.6 * x.Stl + 1.4 * x.Blk - 0.5 * (x.Fga - x.Fgm)) / (double)x.G + teamPct * 12;
 
     /// <summary>The Coach of the Year: the club whose finish beat its squad's rank by most (ties: the better record).</summary>
     private static (Team Team, int Expected, int Actual, int Wins, int Losses)? CoachOfTheYear(WorldCompetition c, List<TableRow> table)

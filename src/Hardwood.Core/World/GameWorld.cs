@@ -1150,7 +1150,11 @@ public sealed class GameWorld
         s.ChampionId = champion; s.RunnerUpId = runnerUp; s.Stage = CompetitionSeason.Complete;
         var c = _teams[champion]; var r = _teams[runnerUp];
         comp.History.Add(new ChampionRecord(s.Year, champion, runnerUp, c.FullName, r.FullName,
-            s.ThirdPlaceId is { } tp && _teams.TryGetValue(tp, out var tpt) ? tpt.FullName : null));
+            s.ThirdPlaceId is { } tp && _teams.TryGetValue(tp, out var tpt) ? tpt.FullName : null)
+        {
+            // Run 473 (L1 part 2): a league keeps its season (best record, MVP, leaders) for History, its records and the Almanac.
+            Book = comp.Profile.Kind == CompetitionKind.Domestic ? LeagueHonours.Book(comp) : null,
+        });
         News.Add(($"{c.FullName} win the {comp.Profile.Name}", $"{c.FullName} beat {r.FullName} to win the {s.Year}-{(s.Year + 1) % 100:00} {comp.Profile.Name}."));
     }
 

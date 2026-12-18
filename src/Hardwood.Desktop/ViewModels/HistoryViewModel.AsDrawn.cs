@@ -105,7 +105,12 @@ public sealed partial class HistoryViewModel
     [ObservableProperty] private string _pathNote = "";
     private List<(ChampionLine Line, bool Near)> _allChampions = new();
     private int _filter, _scope;
-    private bool _ownLeague = true;
+    /// <summary>Run 473: the league the Champions and Records tabs show: "" the NBA, else a world league's key (your league
+    /// abroad, or any US tier). Null until the page first opens, then your own league outside the NBA.</summary>
+    private string? _leagueKey;
+    [ObservableProperty] private string _movesTitle = "";
+    [ObservableProperty] private List<string> _moveLines = new();
+    [ObservableProperty] private bool _hasMoves;
     private string _nearLabel = "";
     private Dictionary<int, Player> _players = new();
 
@@ -196,32 +201,92 @@ public sealed partial class HistoryViewModel
         BeforeLabel = $"before {firstSeason}-{(firstSeason + 1) % 100:00}";
     }
 
+    /// <summary>Run 473 (USA depth plan L1, part 2): the leagues History can show for a pro career: your league abroad, the
+    /// NBA, and every US tier below it.</summary>
+    private List<WorldCompetition> HistoryLeagues()
+    {
+        var s = Session;
+        var list = new List<WorldCompetition>();
+        if (s.Employed && !s.InNabl && s.HumanLeague is { } own && !UsaPyramid.IsPyramid(own.Key)) list.Add(own);
+        list.AddRange((s.World?.Competitions ?? new()).Where(c => UsaPyramid.IsNational(c.Key)).OrderBy(c => UsaPyramid.Level(c.Key)));
+        return list;
+    }
+
+    private WorldCompetition? ShownLeague(List<WorldCompetition> leagues)
+    {
+        var s = Session;
+        _leagueKey ??= s.Employed && !s.InNabl && s.HumanLeague is { } own && leagues.Contains(own) ? own.Key : "";
+        if (_leagueKey.Length > 0 && leagues.All(c => c.Key != _leagueKey)) _leagueKey = "";
+        return leagues.FirstOrDefault(c => c.Key == _leagueKey);
+    }
+
+    private void PickLeague(string key) { _leagueKey = key; ProChampionsDrawn(); ShowFiltered(); BuildRecordTiles(); }
+
     private void ProChampionsDrawn()
     {
-        var s = Session; var own = s.Employed && !s.InNabl ? s.HumanLeague : null;
-        LeaguePills = own == null ? new() : new[] { (own.Profile.Name, true), (s.League.Name, false) }.Select(x => new DrawnPill(x.Item1, _ownLeague == x.Item2, new RelayCommand(() => { _ownLeague = x.Item2; ProChampionsDrawn(); ShowFiltered(); }), true)).ToList();
+        var s = Session;
+        var leagues = HistoryLeagues();
+        var shown = ShownLeague(leagues);
+        string nbaName = Hardwood.Core.Names.Brand.TopShort;
+        var own = s.Employed && !s.InNabl ? s.HumanLeague : null;
+        LeaguePills = leagues.Count == 0 ? new()
+            : leagues.Take(own != null && leagues[0] == own && !UsaPyramid.IsPyramid(own.Key) ? 1 : 0).Select(c => (c.Key, c.Profile.Name))
+                .Append(("", nbaName))
+                .Concat(leagues.Where(c => UsaPyramid.IsNational(c.Key)).Select(c => (c.Key, c.Profile.Name + (c == own ? " (yours)" : ""))))
+                .Select(x => new DrawnPill(x.Item2, (_leagueKey ?? "") == x.Item1, new RelayCommand(() => PickLeague(x.Item1)), true)).ToList();
         _allChampions = new(); HasLatest = false; _nearLabel = "";
         var coached = s.CoachedSeasons(toTheEnd: true);
         TitlesTitle = "CHAMPIONSHIPS BY CLUB"; ChampionsNote = "";
-        if (own != null && _ownLeague)
+        MovesTitle = ""; MoveLines = new(); HasMoves = false;
+        if (shown != null)
         {
-            Brand = CompetitionBrand.League(own.Profile.Name, "");
-            // H534 (run 390): a league with no third-place game (the Liga ACB) kept a column of dashes: leave it blank.
-            bool thirds = own.History.Any(h => h.ThirdPlaceName != null);
-            ThirdHeader = thirds ? "THIRD PLACE" : "";
-            foreach (var h in own.History.OrderByDescending(h => h.Season))
+            Brand = CompetitionBrand.League(shown.Profile.Name, "");
+            // Run 473: a league whose seasons keep their MVP shows him in the third column; H534 (run 390): a league with no
+            // third-place game (the Liga ACB) and no kept MVP leaves it blank.
+            bool mvps = shown.History.Any(h => h.Book?.Mvp != null);
+            bool thirds = !mvps && shown.History.Any(h => h.ThirdPlaceName != null);
+            ThirdHeader = mvps ? "MVP" : thirds ? "THIRD PLACE" : "";
+            foreach (var h in shown.History.OrderByDescending(h => h.Season))
             {
                 Team? champ = s.FindTeam(h.ChampionId), runner = s.FindTeam(h.RunnerUpId);
-                string you = You(h.Season, h.ChampionId, h.RunnerUpId, out bool mine);
-                _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, h.ThirdPlaceName ?? (thirds ? "–" : ""), null, you, true, mine), false));
-                if (!HasLatest) Latest(champ, $"{SeasonText(h.Season)} CHAMPIONS", $"{h.ChampionName} beat {h.RunnerUpName}", "", null, "", "", Facts(h.ChampionName, h.RunnerUpName, you, mine));
+                string you = You(h.Season, h.ChampionId, h.RunnerUpId, out bool mine, league: shown.Profile.Name);
+                var mvp = h.Book?.Mvp;
+                var mvpPlayer = mvp != null ? _players.GetValueOrDefault(mvp.PlayerId) : null;
+                string third = mvps ? (mvp != null ? $"{mvp.Name} ({mvp.Club})" : "–") : h.ThirdPlaceName ?? (thirds ? "–" : "");
+                _allChampions.Add((new ChampionLine(SeasonText(h.Season), champ, h.ChampionName, runner, h.RunnerUpName, third, null, you, true, mine), false));
+                if (HasLatest) continue;
+                var facts = Facts(h.ChampionName, h.RunnerUpName, you, mine);
+                if (h.Book is { HasBest: true } b) facts.Add(new("BEST RECORD", $"{b.BestName} {b.BestWins}-{b.BestLosses}", Drawn.Grey));
+                if (h.Book is { Moved: true } m)
+                {
+                    if (m.Up.Count > 0) facts.Add(new("WENT UP", string.Join(", ", m.Up.Select(x => x.Name)), Drawn.Green));
+                    if (m.Down.Count > 0) facts.Add(new("WENT DOWN", string.Join(", ", m.Down.Select(x => x.Name)), Drawn.Amber));
+                }
+                Latest(champ, $"{SeasonText(h.Season)} {shown.Profile.Name.ToUpperInvariant()} CHAMPIONS", $"{h.ChampionName} beat {h.RunnerUpName}",
+                    mvp != null ? "MVP:" : "", mvpPlayer, mvp != null ? $"{mvp.Name} ({mvp.Club})" : "", mvp != null && h.Book!.MvpLine.Length > 0 ? h.Book.MvpLine : "", facts);
             }
             // H514 (run 388): the game keeps a league abroad's or a lower tier's champions only from the world's first season,
             // so the list doesn't say "every" champion and says where it starts.
-            ChampionsTitle = $"{own.Profile.Name.ToUpperInvariant()} CHAMPIONS";
-            ChampionsNote = own.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played."
-                : $"Champions since {SeasonText(own.History.Min(h => h.Season))}, the first season of this world: earlier titles aren't kept.";
-            Bars(own.History.GroupBy(h => h.ChampionId).Select(g => (s.FindTeam(g.Key), g.Last().ChampionName, 0, g.Count())).OrderByDescending(x => x.Item4).ToList());
+            ChampionsTitle = $"{shown.Profile.Name.ToUpperInvariant()} CHAMPIONS";
+            ChampionsNote = shown.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played."
+                : $"Champions since {SeasonText(shown.History.Min(h => h.Season))}, the first season of this world: earlier titles aren't kept."
+                  + (mvps && shown.History.Any(h => h.Book?.Mvp == null) ? " MVPs are kept from v0.459.0 on." : "");
+            Bars(shown.History.GroupBy(h => h.ChampionId).Select(g => (s.FindTeam(g.Key), g.Last().ChampionName, 0, g.Count())).OrderByDescending(x => x.Item4).ToList());
+            // Run 473: the pyramid's ups and downs, season by season.
+            if (UsaPyramid.IsPyramid(shown.Key))
+            {
+                MovesTitle = "UP AND DOWN";
+                string Mark(LeagueClubRef c) => c.Id == s.HumanTeam.Id && s.Employed ? $"{c.Name} (you)" : c.Name;
+                MoveLines = shown.History.Where(h => h.Book is { Moved: true }).OrderByDescending(h => h.Season).Select(h =>
+                    $"{SeasonText(h.Season)}: " + string.Join(" · ", new[]
+                    {
+                        h.Book!.Up.Count > 0 ? "up " + string.Join(", ", h.Book.Up.Select(Mark)) : "",
+                        h.Book.Down.Count > 0 ? "down " + string.Join(", ", h.Book.Down.Select(Mark)) : "",
+                    }.Where(x => x.Length > 0).DefaultIfEmpty("nobody moved"))).ToList();
+                HasMoves = true;
+                if (MoveLines.Count == 0)
+                    MoveLines = new() { "The clubs move at the end of each summer: each season's ups and downs join this list then (seasons before v0.459.0 kept only their champions)." };
+            }
             return;
         }
         Brand = CompetitionBrand.League(s.League.Name, Hardwood.Core.Names.Brand.TopShort, true);
@@ -263,13 +328,17 @@ public sealed partial class HistoryViewModel
         }
         Bars(titles.Values.OrderByDescending(x => x.B + x.C).ThenByDescending(x => x.C).ThenBy(x => x.N, StringComparer.Ordinal).ToList());
 
-        string You(int season, int champId, int runnerId, out bool mine, List<(int teamId, int wins, int losses)>? records = null)
+        string You(int season, int champId, int runnerId, out bool mine, List<(int teamId, int wins, int losses)>? records = null, string? league = null)
         {
             mine = coached.Contains((champId, season)) || coached.Contains((runnerId, season));
             if (mine) return coached.Contains((champId, season)) ? "CHAMPIONS" : "RUNNER-UP";
             if (records != null) foreach (var r in records) if (coached.Contains((r.teamId, season))) return $"{r.wins}-{r.losses} {s.FindTeam(r.teamId)?.Abbreviation}";
-            var log = s.Coach.SeasonLog.FirstOrDefault(x => x.Season == season && records == null && x.League == own?.Profile.Name);
-            return log != null ? $"{log.Wins}-{log.Losses}" : "";
+            var log = s.Coach.SeasonLog.FirstOrDefault(x => x.Season == season && records == null && league != null && x.League == league);
+            if (log != null) return $"{log.Wins}-{log.Losses}";
+            // Run 473: this season, before the review logs it: your club's record in the league you coach now.
+            if (shown != null && league == shown.Profile.Name && s.Employed && shown.Season.Year == season && shown.Clubs.Contains(s.HumanTeam)
+                && shown.Season.Table().FirstOrDefault(r => r.TeamId == s.HumanTeam.Id) is { Games: > 0 } row) return $"{row.Wins}-{row.Losses}";
+            return "";
         }
         static List<DrawnFact> Facts(string champ, string runner, string you, bool mine)
         {
@@ -284,6 +353,7 @@ public sealed partial class HistoryViewModel
         var s = Session; int us = s.HumanTeam.Id; string yours = s.Employed ? "" : "–";
         RecordScopes = new[] { "Single game", "Single season", "Career" }.Select((n, i) => new DrawnPill(n, _scope == i, new RelayCommand(() => { _scope = i; BuildRecordTiles(); }), true)).ToList();
         if (IsCollege) { CollegeTiles(); return; }
+        if (!IsCollege && ShownLeague(HistoryLeagues()) is { } league) { LeagueTiles(league); return; }
         var tables = _scope switch { 0 => GameRecords, 1 => SeasonRecords, _ => CareerRecords };
         string nba = Hardwood.Core.Names.Brand.TopShort;
         RecordsNote = _scope == 2 ? $"{nba} players' whole careers{(IsReal ? ", their real seasons included" : "")}. Gold: plays for you." : $"{nba} marks since your career began. Gold: held by your club.";
@@ -294,6 +364,70 @@ public sealed partial class HistoryViewModel
                 string.Join("\n", t.Rows.Select(r => $"{r.Rank}. {r.Value}  {r.Who} · {r.When}")));
         }).ToList();
         RecordsToSet = ToSet(tables);
+    }
+
+    /// <summary>
+    /// Run 473 (USA depth plan L1, part 2): a world league's records book, from the seasons it kept (<see cref="LeagueSeasonBook"/>):
+    /// single-season marks (the best record and each leader's average) and the clubs' and players' honours (titles, finals,
+    /// promotions, MVPs). Gold: your club.
+    /// </summary>
+    private void LeagueTiles(WorldCompetition league)
+    {
+        var s = Session; int us = s.Employed ? s.HumanTeam.Id : -1;
+        if (_scope > 1) _scope = 1;
+        RecordScopes = new[] { "Single season", "Clubs and players" }.Select((n, i) => new DrawnPill(n, _scope == i, new RelayCommand(() => { _scope = i; BuildRecordTiles(); }), true)).ToList();
+        var tiles = new List<RecordTile>(); var unset = new List<string>();
+        var seasons = league.History.Where(h => h.Book != null).ToList();
+        void Tile(string title, List<(int Team, double Value, string Show, Player? Player, string Who, string Context)> all)
+        {
+            var ranked = all.Where(x => x.Value > 0).OrderByDescending(x => x.Value).ThenBy(x => x.Context, StringComparer.Ordinal).ToList();
+            if (ranked.Count == 0) { unset.Add(title); return; }
+            var top = ranked[0]; var best = ranked.FirstOrDefault(x => x.Team == us);
+            tiles.Add(new RecordTile(title, top.Show, top.Who, top.Player, top.Context, top.Team == us, best.Show == null ? "–" : $"{best.Show} · {best.Context}",
+                string.Join("\n", ranked.Take(5).Select((x, i) => $"{i + 1}. {x.Show}  {x.Who} · {x.Context}"))));
+        }
+        if (_scope == 0)
+        {
+            Tile("Best record", seasons.Where(h => h.Book!.HasBest).Select(h =>
+            {
+                var b = h.Book!; int g = b.BestWins + b.BestLosses;
+                return (b.BestId, g == 0 ? 0 : (double)b.BestWins / g + b.BestWins / 1000.0, $"{b.BestWins}-{b.BestLosses}", (Player?)null, b.BestName, SeasonText(h.Season) + (b.BestId == h.ChampionId ? " · champions" : ""));
+            }).ToList());
+            foreach (var (key, label, _, _) in LeagueHonours.Stats)
+                Tile(label, seasons.Where(h => h.Book!.Leader(key) != null).Select(h =>
+                {
+                    var l = h.Book!.Leader(key)!;
+                    return (l.TeamId, l.Value, l.Value.ToString("F1"), _players.GetValueOrDefault(l.PlayerId), $"{l.Name} ({l.Club})", SeasonText(h.Season));
+                }).ToList());
+            RecordsNote = $"{league.Profile.Name} seasons since your world began: each season's leader (60% of the most games played). Gold: held by your club.";
+        }
+        else
+        {
+            var history = league.History;
+            string Name(int id, string fallback) => s.FindTeam(id)?.FullName ?? fallback;
+            List<(int, double, string, Player?, string, string)> Count(IEnumerable<(int Id, string Name, int Season)> rows) =>
+                rows.GroupBy(x => x.Id).Select(g => (g.Key, (double)g.Count(), g.Count().ToString(), (Player?)null, Name(g.Key, g.Last().Name),
+                    g.Count() == 1 ? SeasonText(g.First().Season) : $"last {SeasonText(g.Max(x => x.Season))}")).ToList();
+            Tile("League titles", Count(history.Select(h => (h.ChampionId, h.ChampionName, h.Season))));
+            Tile("Finals reached", Count(history.SelectMany(h => new[] { (h.ChampionId, h.ChampionName, h.Season), (h.RunnerUpId, h.RunnerUpName, h.Season) })));
+            if (UsaPyramid.IsPyramid(league.Key))
+            {
+                Tile("Promotions", Count(seasons.SelectMany(h => h.Book!.Up.Select(c => (c.Id, c.Name, h.Season)))));
+                Tile("Relegations", Count(seasons.SelectMany(h => h.Book!.Down.Select(c => (c.Id, c.Name, h.Season)))));
+            }
+            Tile("MVP awards", seasons.Where(h => h.Book!.Mvp != null).GroupBy(h => h.Book!.Mvp!.PlayerId).Select(g =>
+            {
+                var last = g.OrderBy(h => h.Season).Last().Book!.Mvp!;
+                return (last.TeamId, (double)g.Count(), g.Count().ToString(), _players.GetValueOrDefault(g.Key), $"{last.Name} ({last.Club})",
+                    string.Join(", ", g.Select(h => SeasonText(h.Season))));
+            }).ToList());
+            RecordsNote = $"{league.Profile.Name} honours since your world began. Gold: your club.";
+        }
+        if (seasons.Count < league.History.Count)
+            RecordsNote += $" Seasons before v0.459.0 kept only their champions ({league.History.Count - seasons.Count} of {league.History.Count}).";
+        RecordTiles = tiles;
+        RecordsToSet = unset.Count == 0 ? "" : (tiles.Count == 0 ? $"No {league.Profile.Name} records yet: the first are set when its first season ends: " : "Still to be set: ") + string.Join(" · ", unset) + "."
+            + (unset.Contains("Promotions") ? " Promotions and relegations are written at the end of each summer, when the clubs move." : "");
     }
 
     /// <summary>The college records: every program's book (<see cref="ProgramLegacy"/>), so they start with the career.</summary>

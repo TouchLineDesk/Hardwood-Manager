@@ -28,7 +28,7 @@ public static class Almanac
 {
     public const string Stories = "The year's stories", Honours = "The honours", Yours = "Your season", Calls = "The columnists' calls",
         Records = "Records and milestones", Hall = "The Hall of Fame", Carousel = "The coaching carousel", Abroad = "Around the world",
-        National = "Your national team";
+        National = "Your national team", League = "Your league's season";
 
     /// <summary>The career's editions, newest first: the college game's when this career has coached in college (or is
     /// there now, in work or not), the league's when it has coached anywhere else (review: a career that moves keeps both).</summary>
@@ -154,7 +154,58 @@ public static class Almanac
         if (world.Count > 0) sections.Add(new(Abroad, world.Take(8).ToList()));
 
         string cover = champ != null ? $"{champ.TheFullNameCap} are champions" : "The season in review";
-        return new AlmanacEdition(h.Season, SeasonLabel(h.Season), cover, champ?.Id, sections);
+        int? coverId = champ?.Id;
+        // Run 473 (USA depth plan L1, part 2; decision #1976): a coach outside the NBA that season reads his own league first:
+        // its champion on the cover, then its season (best record, MVP, leaders, who went up and down) and his place in it.
+        if (OwnLeague(s, h.Season) is { } own)
+        {
+            sections.Insert(0, new(League, LeagueLines(s, own.Comp, own.Record, own.Log)));
+            cover = $"{own.Record.ChampionName} win the {own.Comp.Profile.Name}";
+            coverId = s.FindTeam(own.Record.ChampionId)?.Id;
+        }
+        return new AlmanacEdition(h.Season, SeasonLabel(h.Season), cover, coverId, sections);
+    }
+
+    /// <summary>
+    /// Run 473: the league abroad or in the pyramid you coached in that season (your season log's, else today's league for the
+    /// season under way), with its kept season. Null for an NBA or college season, or a league season not finished.
+    /// </summary>
+    internal static (Hardwood.Core.World.WorldCompetition Comp, Hardwood.Core.World.ChampionRecord Record, Jobs.CoachLogSeason? Log)? OwnLeague(GameSession s, int season)
+    {
+        var log = s.Coach.SeasonLog.LastOrDefault(x => x.Season == season && !x.College);
+        string? name = log?.League;
+        if (log == null && s.OutsideTopLeague && s.HumanLeague is { } hl && hl.Season.Year == season && s.Job.HiredSeason <= season) name = hl.Profile.Name;
+        if (string.IsNullOrEmpty(name)) return null;
+        var comp = (s.World?.Competitions ?? new()).FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Domestic && c.Profile.Name == name);
+        if (comp?.History.FirstOrDefault(r => r.Season == season) is not { } rec) return null;
+        return (comp, rec, log);
+    }
+
+    /// <summary>Run 473: a league's season as the almanac tells it, from its kept book.</summary>
+    public static List<string> LeagueLines(GameSession s, Hardwood.Core.World.WorldCompetition comp, Hardwood.Core.World.ChampionRecord rec, Jobs.CoachLogSeason? log)
+    {
+        string league = comp.Profile.Name;
+        var lines = new List<string> { $"{rec.ChampionName} won the {league}, beating {rec.RunnerUpName} in the final." };
+        var b = rec.Book;
+        if (b is { HasBest: true })
+            lines.Add($"Best regular season: {b.BestName}, {b.BestWins}-{b.BestLosses}" + (b.BestId == rec.ChampionId ? ", and they finished the job." : "."));
+        if (b?.Mvp is { } mvp) lines.Add($"MVP: {mvp.Name} ({mvp.Club}), {b.MvpLine}.");
+        if (b is { Leaders.Count: > 0 })
+            lines.Add("Leaders: " + string.Join("; ", Hardwood.Core.World.LeagueHonours.Stats.Take(3)
+                .Select(x => b.Leader(x.Key) is { } l ? $"{x.Short} {l.Name} ({l.Club}) {l.Value:F1}" : "").Where(x => x.Length > 0)) + ".");
+        if (b is { Moved: true })
+        {
+            if (b.Up.Count > 0) lines.Add($"Went up: {string.Join(", ", b.Up.Select(x => x.Name))}.");
+            if (b.Down.Count > 0) lines.Add($"Went down: {string.Join(", ", b.Down.Select(x => x.Name))}.");
+        }
+        if (log != null)
+            lines.Add($"Your season: {log.Team} went {log.Wins}-{log.Losses}, {Ord(log.Place)} in the {log.Table}" + (log.Result.Length > 0 ? $". {char.ToUpperInvariant(log.Result[0])}{log.Result[1..].TrimEnd('.')}." : "."));
+        else if (s.Employed && comp.Clubs.Contains(s.HumanTeam) && comp.Season.Year == rec.Season && comp.Season.Table().FindIndex(r => r.TeamId == s.HumanTeam.Id) is var i and >= 0)
+        {
+            var row = comp.Season.Table()[i];
+            lines.Add($"Your season: {s.HumanTeam.FullName} went {row.Wins}-{row.Losses}, {Ord(i + 1)} in the {league} table.");
+        }
+        return lines;
     }
 
     // ------------------------------------------------------------------------------------------
@@ -324,7 +375,13 @@ public static class Almanac
     public static string MessageBody(AlmanacEdition e)
     {
         var lines = new List<string> { $"{e.Cover}." };
-        if (e.Section(Stories) is { } st) lines.AddRange(st.Lines.Take(3));
+        // Run 473: a coach outside the NBA reads his league's season first and the NBA's in one line.
+        if (e.Section(League) is { } lg)
+        {
+            lines.AddRange(lg.Lines.Skip(1).Where(l => l.StartsWith("Best ", StringComparison.Ordinal) || l.StartsWith("MVP", StringComparison.Ordinal)));
+            if (lg.Lines.FirstOrDefault(l => l.StartsWith("Your season", StringComparison.Ordinal)) is { } mine) lines.Add(mine);
+        }
+        if (e.Section(Stories) is { } st) lines.AddRange(st.Lines.Take(e.Section(League) != null ? 1 : 3));
         if (e.Section(Yours) is { } y) lines.Add(y.Lines[0]);
         if (e.Section(Calls) is { Lines.Count: > 0 } c) lines.Add(c.Lines.FirstOrDefault(l => l.StartsWith("Best call", StringComparison.Ordinal)) ?? c.Lines[0]);
         string inside = string.Join(" · ", e.Sections.Where(x => x.Title != Stories).Select(x => x.Title));
