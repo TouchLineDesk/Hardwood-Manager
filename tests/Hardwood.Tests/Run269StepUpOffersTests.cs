@@ -40,7 +40,7 @@ public class Run269StepUpOffersTests
 
         // A new job not yet judged: the clubs weigh only your name, as before.
         Assert.Null(s.Job.LastSeasonWinning);
-        Assert.Equal(Base(nba), s.HireChanceFor(nba), 9);
+        Assert.Equal(Base(nba) * s.StandingBarFactor(nba), s.HireChanceFor(nba), 9);   // U1 (run 477): below the NBA's bar
         Assert.Equal("", s.LosingSeasonJobsNote());
 
         s.Job.LastSeasonWinning = false; // 20-42
@@ -60,7 +60,7 @@ public class Run269StepUpOffersTests
 
         // A winning season puts them back.
         s.Job.LastSeasonWinning = true;
-        Assert.Equal(Base(nba), s.HireChanceFor(nba), 9);
+        Assert.Equal(Base(nba) * s.StandingBarFactor(nba), s.HireChanceFor(nba), 9);
         Assert.Equal(Base(three), s.HireChanceFor(three), 9);
         Assert.Equal("", s.LosingSeasonJobsNote());
     }

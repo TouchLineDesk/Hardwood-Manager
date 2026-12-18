@@ -68,11 +68,11 @@ public class Run144HuntFixesTests
             var college = s.World.College!.Programs.Where(p => p.Id != id).OrderBy(p => Board.Prestige(s.ContextOf(p), p)).First();
             // H194 (run 182): in work, a college coach below reputation 70 is a long shot for a pro bench too (a quarter of the
             // chance with no season judged yet).
-            Assert.Equal(Board.HireChance(s.Coach, s.ContextOf(pro), pro) * Hardwood.Core.Season.GameSession.CollegeToProFactor, s.HireChanceFor(pro), 9);
+            Assert.Equal(Board.HireChance(s.Coach, s.ContextOf(pro), pro) * Math.Min(Hardwood.Core.Season.GameSession.CollegeToProFactor, s.StandingBarFactor(pro)), s.HireChanceFor(pro), 9);   // U1 (run 477): the NBA's bar too
             s.Fire();
             Assert.True(s.RecentlySackedFromCollege);
             double baseChance = Board.HireChance(s.Coach, s.ContextOf(pro), pro);
-            Assert.Equal(baseChance * Hardwood.Core.Season.GameSession.SackedCollegeCoachProFactor, s.HireChanceFor(pro), 6);
+            Assert.Equal(baseChance * Math.Min(Hardwood.Core.Season.GameSession.SackedCollegeCoachProFactor, s.StandingBarFactor(pro)), s.HireChanceFor(pro), 6);
             Assert.Equal(Board.HireChance(s.Coach, s.ContextOf(college), college), s.HireChanceFor(college)); // college jobs: unchanged
             _out.WriteLine($"{pro.FullName}: {baseChance:P0} → {s.HireChanceFor(pro):P0}; {college.FullName}: {s.HireChanceFor(college):P0}");
             // A middling reputation is still a long shot (H194, run 182); a high one gets a pro club's ear.

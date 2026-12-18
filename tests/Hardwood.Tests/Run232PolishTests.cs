@@ -84,8 +84,8 @@ public class Run232PolishTests
         Assert.Equal(3, s.SackedFromLevel);
         double Base(Team t) => Board.HireChance(s.Coach, s.ContextOf(t), t);
         _out.WriteLine($"{nba.FullName}: {Base(nba):P0} → {s.HireChanceFor(nba):P1}; {gLeague.FullName}: {Base(gLeague):P0} → {s.HireChanceFor(gLeague):P1}; {sameLevel.FullName}: {s.HireChanceFor(sameLevel):P0}");
-        Assert.Equal(Base(nba) * GameSession.SackedProTwoUpFactor, s.HireChanceFor(nba), 9);
-        Assert.Equal(Base(gLeague) * GameSession.SackedProOneUpFactor, s.HireChanceFor(gLeague), 9);
+        Assert.Equal(Base(nba) * Math.Min(GameSession.SackedProTwoUpFactor, s.StandingBarFactor(nba)), s.HireChanceFor(nba), 9);   // U1 (run 477): the NBA's bar too
+        Assert.Equal(Base(gLeague) * Math.Min(GameSession.SackedProOneUpFactor, s.StandingBarFactor(gLeague)), s.HireChanceFor(gLeague), 9);
         Assert.Equal(Base(sameLevel), s.HireChanceFor(sameLevel), 9);
         // A high reputation gets an NBA club's ear again.
         s.Coach.Reputation = GameSession.SackedProReputation;

@@ -77,8 +77,78 @@ public sealed partial class GameSession
         // Brooklyn Nets came to Wichita's coach, because a pro club's standing is read in its own league's terms. After a
         // losing season a club one level up is less likely, and an NBA club or one two or more levels up won't take you.
         factor = Math.Min(factor, InWorkStepFactor(t));
+        // U1 (run 477, H651, H645, H594): a club hires from the standing of its own league as well as its place in it.
+        factor = Math.Min(factor, StandingBarFactor(t));
         return chance * factor;
     }
+
+    /// <summary>U1 (run 477): the reputation an NBA bench looks for. Below it an NBA job is a long shot for anyone, however
+    /// weak the club (a club's standing is read in its own league's terms, so the NBA's worst club looked like a fair match
+    /// for a coach sacked in tier 5 at reputation 24, and an out-of-work newcomer had two NBA jobs at "good chance").</summary>
+    public const double NbaBenchReputation = 45;
+
+    /// <summary>U1: how far a league's job standing (<see cref="Jobs.LeagueContext.PrestigeOffset"/>: the NBA 0, the G League
+    /// −10, a strong league abroad −8, the ABA −16, tier 5 −28) moves the bar: −10 lowers it by 15.</summary>
+    public const double StandingBarPerPrestige = 1.5;
+
+    /// <summary>U1: a top club in its league (<see cref="IsTopClub"/>) wants this much more (Real Madrid over Zaragoza).</summary>
+    public const double TopClubStandingBar = 8;
+
+    /// <summary>U1: the job standing of the strongest leagues abroad (the ACB's −8), for the Board's note.</summary>
+    public const double StrongAbroadPrestige = -8;
+
+    /// <summary>U1: the reputation a pro club looks for, from its league's standing and its own place in it. College programs
+    /// have their own ladder (0 here).</summary>
+    public double StandingBar(Team t) =>
+        IsCollegeProgram(t) ? 0
+        : NbaBenchReputation + StandingBarPerPrestige * ContextOf(t).PrestigeOffset + (TopClubToday(t) ? TopClubStandingBar : 0);
+
+    /// <summary>U1 review (run 477): <see cref="IsTopClub"/> for the bar, worked out once per league per day (the day-one
+    /// openings weigh every pro club in the world, and IsTopClub ranks a whole league each time).</summary>
+    private bool TopClubToday(Team t)
+    {
+        var ctx = ContextOf(t);
+        if (_topClubs is not { } cache || cache.Day != Today) _topClubs = cache = (Today, new Dictionary<object, HashSet<int>>(ReferenceEqualityComparer.Instance));
+        if (!cache.Top.TryGetValue(ctx.Teams, out var top))
+        {
+            var teams = ctx.Teams;
+            top = new HashSet<int>();
+            if (teams.Count >= 3)
+            {
+                var standing = teams.Select(o => (o.Id, P: JobPrestige(o))).ToList();
+                foreach (var x in standing)
+                    if (standing.Count(o => o.Id != x.Id && o.P > x.P) < teams.Count / 3) top.Add(x.Id);
+            }
+            cache.Top[ctx.Teams] = top;
+        }
+        return top.Contains(t.Id);
+    }
+    private (DateOnly Day, Dictionary<object, HashSet<int>> Top)? _topClubs;
+
+    /// <summary>
+    /// U1 (run 477): what a club's chance is scaled by when your reputation is below its <see cref="StandingBar"/>: 1 at or
+    /// above it, about half 5 below, a quarter 10 below, under a tenth 15 below. So a reputation-25 coach is a long shot for
+    /// the NBA (about 0.04) and a real candidate at tiers 3–5 and in the weaker leagues abroad (1).
+    /// </summary>
+    public double StandingBarFactor(Team t)
+    {
+        if (IsCollegeProgram(t)) return 1;
+        // A reputation clear of even a top club's bar needs no ranking of the league (IsTopClub ranks every club in it).
+        double plain = NbaBenchReputation + StandingBarPerPrestige * ContextOf(t).PrestigeOffset;
+        if (Coach.Reputation >= plain + TopClubStandingBar) return 1;
+        // The bar is for the climb: a coach already in work at a club whose league stands as high (an NBA coach weighing
+        // another NBA bench) isn't held to it.
+        if (Employed && !InCollege && ContextOf(HumanTeam).PrestigeOffset >= ContextOf(t).PrestigeOffset) return 1;
+        double gap = Coach.Reputation - StandingBar(t);
+        return gap >= 0 ? 1 : 2 / (1 + Math.Exp(-gap / 5));
+    }
+
+    /// <summary>U1: the Board's line when the NBA's bar holds you back (empty in college or at the bar).</summary>
+    public string StandingBarNote() =>
+        InCollege && Employed || Coach.Reputation >= NbaBenchReputation ? ""
+        : $"NBA clubs hire coaches with a name: below reputation {NbaBenchReputation:0} an NBA bench is a long shot"
+          + (Coach.Reputation < NbaBenchReputation + StandingBarPerPrestige * StrongAbroadPrestige + TopClubStandingBar ? ", and the top clubs in the strong leagues abroad are too. " : ". ")
+          + $"Yours is {Coach.Reputation:0}. Clubs in the lower US divisions and the smaller leagues abroad are where it's built.";
 
     /// <summary>H281 (run 269): in work at a pro club after a losing season, the chance at a club one level up is scaled by this.</summary>
     public const double LosingSeasonOneUpFactor = 0.3;
@@ -318,6 +388,7 @@ public sealed partial class GameSession
         club.Tactic.AssistantPlans = false; club.Tactic.Own = null;   // run 347 review: your kept set-up leaves with you
         club.DepthChart = null;
         club.CoachName = successor;
+        NoteNewCoach(club);   // U1 review: the successor is judged from his own first game
         // D81 (run 169 review): the computer runs the club you leave at standard prices: next season at once, this season too
         // if it hasn't started (a season already under way keeps the tickets it sold).
         var biz = club.Money.Business;
@@ -394,7 +465,7 @@ public sealed partial class GameSession
         // the club fills it (its held successor, else a name from the career path's own stream).
         var closer = CareerRng(7);
         foreach (var v in LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open").ToList())
-            if (FindTeam(v.TeamId) is { } shut && InWorkStepFactor(shut) == 0) { v.Status = "filled"; shut.CoachName = Successor(v, closer); }
+            if (FindTeam(v.TeamId) is { } shut && InWorkStepFactor(shut) == 0) { v.Status = "filled"; shut.CoachName = Successor(v, closer); NoteNewCoach(shut); }
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
@@ -467,6 +538,8 @@ public sealed partial class GameSession
                 {
                     v.Status = "rejected";
                     t.CoachName = Successor(v, rng);
+                NoteNewCoach(t);
+                    NoteNewCoach(t);
                     Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead. You stay with {HumanTeam.TheFullName}.", "Board");
                 }
             }
@@ -497,6 +570,7 @@ public sealed partial class GameSession
             {
                 v.Status = "rejected";
                 t.CoachName = Successor(v, rng);
+                NoteNewCoach(t);
                 Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
             }
         }
@@ -523,7 +597,7 @@ public sealed partial class GameSession
         foreach (var v in LiveVacancies.Where(v => v.WhileEmployed).ToList())
         {
             v.Status = "filled";
-            if (FindTeam(v.TeamId) is { } t && t != HumanTeam) t.CoachName = Successor(v, rng);
+            if (FindTeam(v.TeamId) is { } t && t != HumanTeam) { t.CoachName = Successor(v, rng); NoteNewCoach(t); }
         }
     }
 
