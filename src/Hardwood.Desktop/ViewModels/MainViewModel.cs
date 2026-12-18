@@ -400,7 +400,17 @@ public sealed partial class MainViewModel : ViewModelBase
             {
                 // H77 (run 107): nothing to coach until the summer, so play the days through in one go.
                 var s = Session;
-                await Task.Run(() => { for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && WaitingForSummer(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++) s.AdvanceDay(); });   // review (run 343): a question stops the run
+                await Task.Run(() =>
+                {
+                    // Review (run 474): a job offer (a club's or a nation's) stops the run too, so it isn't declined unseen.
+                    int Offers() => s.LiveVacancies.Count(v => v.Status == "offered") + s.NationalJobState.Offers.Count;
+                    int offers = Offers();
+                    for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && WaitingForSummer(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++)
+                    {
+                        s.AdvanceDay();
+                        if (Offers() > offers) break;
+                    }
+                });   // review (run 343): a question stops the run
                 if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
             }
             else if (Session.Phase == SessionPhase.Offseason && Session.SummerStopDue)

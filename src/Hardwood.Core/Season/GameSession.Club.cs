@@ -405,7 +405,9 @@ public sealed partial class GameSession
                 if (UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: false }) return false;
                 var last = HumanSeries;
                 if (last == null || Postseason.Complete) return true;
-                if (!last.Complete || last.Loser != HumanTeam) return false;
+                if (!last.Complete) return false;
+                if (last.Round == Hardwood.Core.Season.Postseason.ThirdFinal) return true;   // review (run 474): the third-place final ends a season, won or lost
+                if (last.Loser != HumanTeam) return false;
                 return !last.Round.Contains("Play-In 7/8");   // losing the 7/8 game still leaves the 8th-seed game
             }
             return HumanSeasonOver && NextMyGame == null && World.FixturesOf(HumanTeam.Id).Any(x => x.fixture.Played);
