@@ -46,6 +46,18 @@ public sealed class EngineConfig
     /// </summary>
     /// Run 20 (#259, D15 B): 8 -> 9.
     public int ThreeGameKnee { get; set; } = 9;
+    /// <summary>U3 (run 481, H666): the three-point rate (a share of his shots) above which a big role's three multipliers start
+    /// to rise toward 1, and how many points later they reach it (see <c>GameSimulator.RoleZone</c>).</summary>
+    public double StretchRateFrom { get; set; } = 15;
+    public double StretchRateSpan { get; set; } = 10;
+    /// <summary>U3 part 2 (run 482, H666): the share of a three-point shooter's own offensive-rebounding pull left on his miss
+    /// (he is 24 feet out, not in the pack). 1 = the old engine.</summary>
+    public double ThreeShooterCrashShare { get; set; } = 0.3;
+    /// <summary>Run 482 (CI): college keeps the game it was tuned on (K11's profile; the conference styles' quick-sim scale
+    /// reads the full engine, run 96): no stretch rule (a rate can't pass 100) and a college shooter keeps his whole pull on
+    /// his own miss. H666 is the pros' and FIBA's; college stretch bigs are a later item.</summary>
+    public double CollegeStretchRateFrom { get; set; } = 100;
+    public double CollegeThreeShooterCrashShare { get; set; } = 1.0;
     public double ThreeGameDecay { get; set; } = 0.2;
     /// <summary>H271 + H581 (run 443): shooting skill counts in full up to this rating; above it only
     /// <see cref="ShotSkillAboveKnee"/> of each further point counts (a great shooter is still the best, but the top of
@@ -414,6 +426,7 @@ public sealed class EngineConfig
         c.TurnoverBase = (college ? CollegeTurnoverBase : TurnoverBase) + rules.TurnoverShift;
         if (college) { c.AggressionFouls = CollegeAggressionFouls; c.GlassBackEdge = CollegeGlassBackEdge; } // #1350 (run 405)
         if (college) { c.ReboundSharePower = CollegeReboundSharePower; c.UsageSharpness = CollegeUsageSharpness; } // H537 (run 406)
+        if (college) { c.StretchRateFrom = CollegeStretchRateFrom; c.ThreeShooterCrashShare = CollegeThreeShooterCrashShare; }   // run 482: the pros' and FIBA's rules only
         // D84 B (run 409): only the 48-minute game (the NBA's rules) drops the stretch; college and every 40-minute game
         // (FIBA clubs at full detail, national teams tuned to real World Cups in run 212) keep their pace.
         if (college || rules.GameMinutes < 48) c.HalfCourtStretch = CollegeHalfCourtStretch;
