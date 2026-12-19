@@ -84,7 +84,7 @@ public sealed partial class GameSession
             if (made >= count) break;
             if (IncomingBids.Any(b => b.PlayerId == p.Id)) continue;
             // Review (PR #539): one veteran bid a man a window: a bid rejected on the 8th doesn't come back on the 22nd.
-            if (Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Date.Year == Today.Year && m.Date.Month == 1 && m.Body.Contains("ends this summer"))) continue;
+            if (Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Date.Year == Today.Year && m.Date.Month == 1 && (m.Body.Contains("ends this summer") || m.Body.Contains(StarBidMark)))) continue;
             long value = ValueOf(p, myScale);
             if (value <= 0) continue;
             long fee = VeteranBids.Fee(value, VeteranBids.Unit(Seed, League.Season, p.Id, salt));

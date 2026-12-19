@@ -78,6 +78,9 @@ public class StarSalesTests
             Assert.True(s.ScaleOf(buyer) >= mine * StarBids.BiggerBy, $"{buyer.FullName} {s.ScaleOf(buyer)} v {mine}");
             Assert.Matches(@"(your best player|one of your best three) \(CA \d+, \d+\)", m.Body);
         }
+        // Review (PR #565): one man never draws a star bid and a veteran bid in one January.
+        var vets = s.Inbox.Where(m => m.Title.StartsWith("Bid for ") && m.Body.Contains("ends this summer")).Select(m => m.Title).ToHashSet();
+        Assert.DoesNotContain(stars, m => vets.Contains(m.Title));
         // The eve's story lists the bids still waiting.
         var eve = Assert.Single(s.Inbox, m => m.Title == "The window closes tomorrow");
         foreach (var b in s.IncomingBids.Where(b => b.Expires >= new DateOnly(s.Today.Year, 1, 31)))

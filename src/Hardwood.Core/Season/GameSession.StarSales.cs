@@ -33,9 +33,12 @@ public sealed partial class GameSession
         if (StarBidsOn) BidForStars(StarBids.SummerBids, salt: 33, summer: true);
     }
 
-    /// <summary>The window's label for "one star bid a man a window": "Jan 2027" or "summer 2027".</summary>
-    private bool StarBidThisWindow(Player p, bool summer) => Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Body.Contains(StarBidMark)
-        && (summer ? m.Date.Year == Today.Year && m.Date.Month >= 5 : m.Date.Year == Today.Year && m.Date.Month == 1));
+    /// <summary>Whether he has had a bid this window that rules out a star bid (one bid a man a window).</summary>
+    /// Review (PR #565): in January any bid for him counts (a veteran bid on the 8th, or a star bid on the 5th), so one man
+    /// never draws a star bid and a veteran bid in one window.
+    private bool StarBidThisWindow(Player p, bool summer) => Inbox.Any(m => m.Title == $"Bid for {p.Name}"
+        && (summer ? m.Body.Contains(StarBidMark) && m.Date.Year == Today.Year && m.Date.Month >= 5
+                   : m.Date.Year == Today.Year && m.Date.Month == 1 && (m.Body.Contains(StarBidMark) || m.Body.Contains("ends this summer"))));
 
     /// <summary>The words every star bid carries (how a reload tells one from the other bids).</summary>
     private const string StarBidMark = "a step up for him";
