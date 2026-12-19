@@ -20,7 +20,9 @@ public sealed partial class GameSession
         {
             double scale = InNabl ? 1 : HumanLeague?.Profile.SalaryScale ?? 1;
             IReadOnlyList<Team> clubs = InNabl ? League.Teams : HumanLeague?.Clubs ?? (IReadOnlyList<Team>)Array.Empty<Team>();
-            return Franchise.Upkeep(MyFacilities, yours: true, leagueRevenue: clubs.Count == 0 ? MyLeagueRevenue : (long)(MyLeagueRevenue * Budgets.MarketFactor(clubs, scale)));
+            long lr = clubs.Count == 0 ? MyLeagueRevenue : (long)(MyLeagueRevenue * Budgets.MarketFactor(clubs, scale));
+            // L5 (run 485): as the summer charges it (Budgets.Summer): a tight lower division's running costs are at its share.
+            return Franchise.Upkeep(MyFacilities, yours: true, leagueRevenue: HumanTeam.Money.Tight ? (long)(lr * Budgets.TightRevenue) : lr);
         }
     }
 

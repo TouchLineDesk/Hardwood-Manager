@@ -27,7 +27,7 @@ public static class Budgets
     /// 1% in debt). Its owner lets nearly all of it go on wages (<see cref="TightWageShare"/>), so a season's books turn on
     /// results, the gate and sales, and promotion (the G League isn't tight) is a big money jump.
     /// </summary>
-    public const double TightRevenue = 0.55;
+    public const double TightRevenue = 0.62;
     /// <summary>L5 (run 485): a lower-division owner's share of revenue for wages: 86% (careful) to 95% (win-now).</summary>
     public static double TightWageShare(Jobs.Owner o) => Math.Clamp(0.90 + (o.Ambition - 11) * 0.01, 0.86, 0.95);
     /// <summary>The owner's wage share for this club: <see cref="TightWageShare"/> in a US lower division, else <see cref="WageShare(Jobs.Owner)"/>.</summary>
@@ -172,7 +172,8 @@ public static class Budgets
             long staff = t.Staff.Sum(s => s.Salary);
             m.Balance += m.Income - ContractMarket.Payroll(t) - staff;
             // Item M (#281): running costs, projects, ageing, and the owner's investments (or your proposals).
-            Franchise.Summer(t, lr, typical, endedSeason + 1);
+            // L5 (run 485): a lower division's facilities cost what its tight economy can pay (running costs and projects at its share).
+            Franchise.Summer(t, m.Tight ? (long)(lr * TightRevenue) : lr, typical, endedSeason + 1);
             // D81 (run 169): the season's match-day plan moves the fan base (0 at standard), then next season's prices come in.
             m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (FanBases.DriftTarget(t) - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
                 + Business.FanDelta(m.Business.Now)
