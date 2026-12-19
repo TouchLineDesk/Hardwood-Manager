@@ -46,6 +46,10 @@ public sealed class EngineConfig
     /// </summary>
     /// Run 20 (#259, D15 B): 8 -> 9.
     public int ThreeGameKnee { get; set; } = 9;
+    /// <summary>U3 (run 481, H666): the three-point rate (a share of his shots) above which a big role's three multipliers start
+    /// to rise toward 1, and how many points later they reach it (see <c>GameSimulator.RoleZone</c>).</summary>
+    public double StretchRateFrom { get; set; } = 15;
+    public double StretchRateSpan { get; set; } = 10;
     public double ThreeGameDecay { get; set; } = 0.2;
     /// <summary>H271 + H581 (run 443): shooting skill counts in full up to this rating; above it only
     /// <see cref="ShotSkillAboveKnee"/> of each further point counts (a great shooter is still the best, but the top of

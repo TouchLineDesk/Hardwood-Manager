@@ -1155,10 +1155,24 @@ public sealed class GameSimulator
             var roleMix = Roles.Info(off.Tac.RoleOf(shooter)).ZoneMix;
             var sysMix = Tactics.SystemZoneMix(off.Tac.System);
             var defMix = Tactics.SchemeZoneMix(_defense.Tac.Scheme);
-            for (int i = 0; i < 5; i++) w[i] *= roleMix[i] * sysMix[i] * defMix[i];
+            for (int i = 0; i < 5; i++) w[i] *= RoleZone(roleMix, i, t.ThreePointRate) * sysMix[i] * defMix[i];
             TacticLevers.ApplyPossession(off.Tac.Levers, w);   // TX3 (run 331): the Possession rows and the P&R card; Normal touches nothing
             TacticLevers.ApplyLocation(off.Tac.Levers, w);   // TX2 (run 330): the Location influence dials; Normal touches nothing
             return (ShotZone)_rng.WeightedIndex(w);
+        }
+
+        /// <summary>
+        /// U3 (run 481, H666): a role's zone mix, except that a big role (Post Scorer, Rim Runner, Rim Protector, Stretch Big)
+        /// no longer drowns a shooter's own three-point habit. From a three-point rate of <see cref="EngineConfig.StretchRateFrom"/>
+        /// (a share of his shots) the role's three multipliers rise toward 1, reaching it <see cref="EngineConfig.StretchRateSpan"/>
+        /// points later: Wembanyama (32) and Jokić (25) took 2.3 and 1.8 threes a game as post scorers (real about 7 and 4.7).
+        /// </summary>
+        private double RoleZone(double[] roleMix, int zone, int threeRate)
+        {
+            double m = roleMix[zone];
+            if (zone < (int)ShotZone.CornerThree || m >= 1 || threeRate <= _cfg.StretchRateFrom) return m;
+            double floor = Math.Min(1, (threeRate - _cfg.StretchRateFrom) / _cfg.StretchRateSpan);
+            return Math.Max(m, floor);
         }
 
         private Player PickDefender(Side def, Player? shooter, ShotZone zone)

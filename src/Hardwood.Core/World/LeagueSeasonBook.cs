@@ -62,20 +62,38 @@ public static class LeagueHonours
         var s = c.Season;
         if (s.Stats.Count == 0) return null;
         var clubs = c.Clubs.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
-        var names = c.Clubs.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
+        var people = c.Clubs.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         var pct = s.Table().ToDictionary(x => x.TeamId, x => x.Pct);
         int most = s.Stats.Values.Max(x => x.G);
         if (most < 10) return null;
         int need = (int)Math.Ceiling(most * 0.6);
-        var lines = s.Stats.Where(kv => kv.Value.G >= need && clubs.ContainsKey(kv.Value.TeamId) && names.ContainsKey(kv.Key))
-            .Select(kv => new Line(kv.Key, names[kv.Key], clubs[kv.Value.TeamId], kv.Value, MvpScore(kv.Value, pct.GetValueOrDefault(kv.Value.TeamId))))
+        var field = s.Stats.Where(kv => kv.Value.G >= need && clubs.ContainsKey(kv.Value.TeamId) && people.ContainsKey(kv.Key))
+            .Select(kv => (Id: kv.Key, St: kv.Value, Group: GroupOf(people[kv.Key].PrimaryPosition), Raw: MvpScore(kv.Value, pct.GetValueOrDefault(kv.Value.TeamId))))
+            .ToList();
+        if (field.Count < 10) return null;
+        // U3 (run 481, H664): the vote weighs each man against the starters at his position. A guard's and a centre's lines
+        // are made of different things (points and assists, rebounds and blocks), and a points-led score put a guard first in
+        // 26 of 28 leagues with one line between them. The bar for a group is the mean score of its best (one a club) men;
+        // half of the gap between a group's bar and the league's is taken off, so a big who dominates the bigs rises.
+        int starters = Math.Max(1, clubs.Count);
+        double Bar(IEnumerable<double> raws) => raws.OrderByDescending(x => x).Take(starters).DefaultIfEmpty(0).Average();
+        double league = Bar(field.Select(x => x.Raw));
+        var bars = field.GroupBy(x => x.Group).ToDictionary(g => g.Key, g => Bar(g.Select(x => x.Raw)));
+        var lines = field.Select(x => new Line(x.Id, people[x.Id].Name, clubs[x.St.TeamId], x.St, x.Raw - PositionWeight * (bars[x.Group] - league)))
             .OrderByDescending(l => l.Score).ThenBy(l => l.PlayerId).ToList();
-        return lines.Count < 10 ? null : (lines, need);
+        return (lines, need);
     }
 
-    /// <summary>An MVP score from a season line: production a game, plus the club's winning share (the NBA vote's shape).</summary>
+    /// <summary>U3 (run 481): the share of the gap between a position group's bar and the league's that the vote takes off.</summary>
+    public const double PositionWeight = 0.5;
+
+    /// <summary>U3 (run 481): the vote's position groups: guards, wings and bigs.</summary>
+    public static int GroupOf(Position p) => p switch { Position.PG or Position.SG => 0, Position.SF => 1, _ => 2 };
+
+    /// <summary>An MVP score from a season line: production a game, plus the club's winning share (the NBA vote's shape). U3 (run
+    /// 481): rebounds, assists and blocks count as the NBA vote's production does (1.2, 1.5, 1.8; were 0.9, 1.3, 1.4).</summary>
     public static double MvpScore(StatLine x, double teamPct) => x.G == 0 ? 0
-        : (x.Pts + 0.9 * x.Reb + 1.3 * x.Ast + 1.6 * x.Stl + 1.4 * x.Blk - 0.5 * (x.Fga - x.Fgm)) / (double)x.G + teamPct * 12;
+        : (x.Pts + 1.2 * x.Reb + 1.5 * x.Ast + 1.6 * x.Stl + 1.8 * x.Blk - 0.5 * (x.Fga - x.Fgm)) / (double)x.G + teamPct * 12;
 
     /// <summary>"24.1 pts, 4.0 reb, 6.0 ast".</summary>
     public static string LineOf(StatLine x) => $"{x.Ppg:F1} pts, {x.Rpg:F1} reb, {x.Apg:F1} ast";
