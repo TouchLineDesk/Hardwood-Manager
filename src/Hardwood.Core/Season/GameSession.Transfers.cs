@@ -109,7 +109,7 @@ public sealed partial class GameSession
 
     /// <summary>Run 364 (review): what's left of the transfer budget once the fees you've agreed are kept back. Each bid was checked
     /// against the whole budget, so $10M could agree three $10M fees. <paramref name="except"/>: a new bid for him replaces his.</summary>
-    public long TransferBudgetLeft(Player? except = null) => Math.Max(0, HumanTeam.Money.TransferBudget - AgreedFees.Where(a => a.Key != except?.Id).Sum(a => a.Value));
+    public long TransferBudgetLeft(Player? except = null) => Math.Max(0, HumanTeam.Money.TransferBudget + ContenderFund - AgreedFees.Where(a => a.Key != except?.Id).Sum(a => a.Value));   // H665 (run 483): plus the contender's push
 
     /// <summary>His agent has ended the talks for this window.</summary>
     public bool TalksAreOver(Player p) => _talksOver.Contains(p.Id);
@@ -275,9 +275,12 @@ public sealed partial class GameSession
         if (overBudget) MyBids[0].Reaction = "More than you can fund";   // review: not "Close" for a counter you can't meet
         if (reply.Answer == BidAnswer.Accepted)
         {
+            bool held = HeldPush != null;
             AgreedFees[p.Id] = fee;
+            ClaimPushForFee(p);   // H665 (run 483)
             _talks.Remove(p.Id);
-            reply = reply with { Text = reply.Text + $" Now agree personal terms with {p.Name}." };
+            reply = reply with { Text = reply.Text + (!held && HeldPush?.PlayerId == p.Id ? $" The owner funds the fee from the club's reserve: your one upgrade for the run-in." : "")
+                + $" Now agree personal terms with {p.Name}." };
             Post($"Fee agreed: {p.Name}", reply.Text + " His row is on the Transactions page, under My bids.", "Transactions");
         }
         SaveNow();
@@ -386,7 +389,10 @@ public sealed partial class GameSession
             int fifth = sorted[Math.Min(4, sorted.Count - 1)], best = sorted[0];
             var pick = pool.Where(x => x.t != buyer && x.t.Roster.Contains(x.p) && ScaleOf(x.t) <= scale + 1e-9
                                        && x.p.CurrentAbility >= fifth + 4 && x.p.CurrentAbility <= best + 6
-                                       && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum))
+                                       && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum)
+                                       // U4 (run 483): a club going down doesn't buy from a club staying up (the Aces bought back the
+                                       // rookie they had just sold to Atlanta, for $35.7M, on their way to the G League).
+                                       && !(SummerGoingDown(buyer) && League.Teams.Contains(x.t) && !SummerGoingDown(x.t)))
                 .OrderByDescending(x => x.p.CurrentAbility + _rng.NextDouble() * 8).Take(6)
                 .Select(x => (x.p, x.t, fee: TransferMarket.Ask(x.p, x.t, Today, ScaleOf(x.t), League.Finance, PaidFor(x.p)),
                               wage: ContractTalks.Demand(x.p, buyer, Today, scale, League.Finance, false, floor: FloorAt(x.p, buyer))))

@@ -1395,6 +1395,8 @@ public sealed class GameWorld
     {
         long floor = AskingFloor(p, on);
         if (profile.Kind != CompetitionKind.Domestic) return floor;
+        // U4 (run 483, H320): a free agent of the top league's calibre doesn't drop below the G League at all.
+        if (UsaPyramid.IsPyramid(profile.Key) && p.TeamId == null && UsaPyramid.BelowSecondTier(profile.Key) && ContractMarket.TopCalibre(p)) return long.MaxValue / 4;
         return UsaPyramid.IsPyramid(profile.Key)
             ? (LadderForComputer && p.TeamId == null ? Math.Max(floor, LadderFloor(p, profile, on).Floor) : floor)
             : Math.Max(floor, HomeFloor(p, on));

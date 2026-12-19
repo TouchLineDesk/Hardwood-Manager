@@ -186,6 +186,17 @@ public static class ContractMarket
     /// <summary>How many of the top league's biggest running deals carry a release clause at the start (K1 design, part 2).</summary>
     public const int ReleaseClauseTopDeals = 60;
 
+    /// <summary>
+    /// U4 (run 483, H320, seen 14×): the ability from which a free agent is a top-league player who won't drop below the G
+    /// League: tiers 3–5 can't sign him (he settles in the top league, takes the G League's or a club abroad's offer, or
+    /// retires). About an NBA starter. Before, a tier-5 club's best player in season two was Damian Lillard, Jrue Holiday or
+    /// Caris LeVert, at that tier's wage.
+    /// </summary>
+    public const int TopCalibreLine = 120;
+
+    /// <summary>U4 (run 483, H320): a player of the top league's calibre (<see cref="TopCalibreLine"/>).</summary>
+    public static bool TopCalibre(Player p) => p.CurrentAbility >= TopCalibreLine;
+
     /// <summary>The ability from which every top-league player asks for a relegation release clause.</summary>
     public const int ReleaseClauseCa = 148;
 

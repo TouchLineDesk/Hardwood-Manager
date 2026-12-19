@@ -83,6 +83,9 @@ public static class UsaPyramid
     public static string LocalKey(string area) => $"usa-l-{area}";
     public static bool IsPyramid(string key) => IsNational(key) || key.StartsWith("usa-");
 
+    /// <summary>U4 (run 483, H320): a pyramid league below the G League (tiers 3–5 and the regional and local leagues).</summary>
+    public static bool BelowSecondTier(string key) => IsPyramid(key) && key != Tier2;
+
     /// <summary>A club's home area: from its city, else (an NABL club from a city we don't list) its division.</summary>
     public static string AreaOf(Team t) =>
         GLeagueClubs.Of(t) is { } g ? g.Area : CityArea.TryGetValue(t.City, out var a) ? a : TopCityArea.TryGetValue(t.City, out var c) ? c
