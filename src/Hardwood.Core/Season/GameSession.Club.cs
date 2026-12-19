@@ -577,7 +577,8 @@ public sealed partial class GameSession
     private void LeagueSeasonEndDay()
     {
         if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return;
-        foreach (var comp in World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Season.IsComplete && c.Season.Year == League.Season))
+        foreach (var comp in World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Season.IsComplete && c.Season.Year == League.Season
+            && c.Season.Participants.Count >= 2 && !GameWorld.PromotionPending(c.Season)))   // review of PR #560: not mid promotion playoff, not an empty league
             LeagueCoachingChanges(comp);
     }
 

@@ -213,16 +213,34 @@ public class SeasonOverTests
             var tier5 = s.World.Competitions.First(c => c.Key == UsaPyramid.Tier5);
             var leagues = s.World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic).ToList();
             int guard = 0;
-            while (!tier5.Season.IsComplete && s.Phase != SessionPhase.Offseason && guard++ < 400) { AnswerAll(s); s.AdvanceDay(); }
+            var eve = tier5.Clubs.ToDictionary(t => t.Id, t => t.CoachName);
+            while (!tier5.Season.IsComplete && s.Phase != SessionPhase.Offseason && guard++ < 400)
+            {
+                AnswerAll(s);
+                Assert.DoesNotContain($"{UsaPyramid.Tier5}:{season}", s.LeagueChangesDone);
+                eve = tier5.Clubs.ToDictionary(t => t.Id, t => t.CoachName);
+                s.AdvanceDay();
+            }
             Assert.NotEqual(SessionPhase.Offseason, s.Phase);
             var ended = s.Today.AddDays(-1);   // the day its final was played (AdvanceDay has moved on)
             Assert.Contains($"{UsaPyramid.Tier5}:{season}", s.LeagueChangesDone);
             var before = tier5.Clubs.ToDictionary(t => t.Id, t => t.CoachName);
+            int turned = tier5.Clubs.Count(t => t.Id != club.Id && eve.TryGetValue(t.Id, out var n) && n != t.CoachName);
+            _out.WriteLine($"Tier-5 coaches changed the day its season ended: {turned}");
+            Assert.True(turned > 0, "a 32-club league's season end changes some coaches");
             _out.WriteLine($"Tier 5 complete {ended:MMM d yyyy}; leagues turned: {string.Join(", ", s.LeagueChangesDone)}");
             Assert.True(ended.Month <= 5, "a tier-5 season ends in the spring");
 
             // A reload keeps what's turned; nothing in tier 5 changes coach again before or at the summer.
             s.SaveNow();
+            // An older save (no league_changes) loads with none turned.
+            string older = path + ".old.db";
+            File.Copy(path, older, overwrite: true);
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={older};Pooling=False"))
+            {
+                conn.Open(); using var cmd = conn.CreateCommand(); cmd.CommandText = "DELETE FROM career_meta WHERE key = 'league_changes'"; cmd.ExecuteNonQuery();
+            }
+            Assert.Empty(GameSession.Load(older).LeagueChangesDone);
             var l = GameSession.Load(path);
             Assert.Contains($"{UsaPyramid.Tier5}:{season}", l.LeagueChangesDone);
             for (int i = 0; i < 200 && l.Phase != SessionPhase.Offseason; i++) { AnswerAll(l); l.AdvanceDay(); }

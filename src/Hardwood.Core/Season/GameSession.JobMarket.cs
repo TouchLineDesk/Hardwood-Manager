@@ -55,7 +55,7 @@ public sealed partial class GameSession
         if (Employed && IsStepUp(t))
         {
             // The career path (#651): a step up opens to you while you're in work. The successor is drawn now, as the
-            // computer's hire always was, so the session's random numbers run exactly as before.
+            // computer's hire always was (from the league's own stream at a league's season end, U2 part 2).
             string successor = FreshCoachName(new Rng((names ?? _rng).NextULong()));
             if (OpenWhileEmployed(t, successor)) return;
             t.CoachName = successor;
