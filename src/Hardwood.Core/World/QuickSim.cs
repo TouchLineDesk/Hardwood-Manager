@@ -51,10 +51,13 @@ public static class QuickSim
         var mins = rotation.Select((p, i) => Math.Max(0, Minutes[i] + rng.NextGaussian(0, 3))).ToArray();
         double scale = gameMinutes * 5 / mins.Sum();
         var weight = rotation.Select((p, i) => mins[i] * scale * Math.Pow(p.CurrentAbility / 100.0, 2) * Math.Exp(rng.NextGaussian(0, 0.25))).ToArray();
-        int teamReb = (int)Math.Round(rng.NextGaussian(36, 4)), teamAst = (int)Math.Round(rng.NextGaussian(18, 3));
+        // U3 (run 481, H664): 48-minute games have more of both (NBA 2024-25: about 44 rebounds and 26 assists a team); the
+        // draws are the same two, so every seeded score is untouched.
+        bool long48Game = gameMinutes >= 48;
+        int teamReb = (int)Math.Round(rng.NextGaussian(long48Game ? TeamRebounds48 : 36, 4)), teamAst = (int)Math.Round(rng.NextGaussian(long48Game ? TeamAssists48 : 18, 3));
         var pts = Share(points, weight);
-        var reb = Share(teamReb, rotation.Select((p, i) => mins[i] * (p.PrimaryPosition switch { Position.C => 1.8, Position.PF => 1.5, Position.SF => 1.0, _ => 0.7 })).ToArray());
-        var ast = Share(teamAst, rotation.Select((p, i) => mins[i] * (p.PrimaryPosition switch { Position.PG => 2.2, Position.SG => 1.2, Position.SF => 0.9, _ => 0.6 })).ToArray());
+        var reb = Share(teamReb, rotation.Select((p, i) => mins[i] * ReboundWeight(p)).ToArray());
+        var ast = Share(teamAst, rotation.Select((p, i) => mins[i] * AssistWeight(p)).ToArray());
         // H63 (run 91): steals, blocks, threes and shooting by skill come from a side stream seeded by the game itself,
         // so the main stream (and every seeded result) is untouched. Before this they were never recorded here, and the
         // League Leaders' steals, blocks, 3P% and FG% boards outside full-engine games held only your club's players.
@@ -75,6 +78,31 @@ public static class QuickSim
             var (fgm, threesA, threesM) = Shooting(p, pts[i], fga, tpa[i], side);
             st.Fga += fga; st.Fgm += fgm; st.Tpa += threesA; st.Tpm += threesM; st.Stl += stl[i]; st.Blk += blk[i];
         }
+    }
+
+    /// <summary>U3 (run 481): a 48-minute team's rebounds and assists a game in a quick result.</summary>
+    public const double TeamRebounds48 = 43, TeamAssists48 = 24;
+
+    /// <summary>
+    /// U3 (run 481, H664): a player's share of his team's rebounds a minute, by position and by his own rebounding. Before
+    /// this every guard took the same 4 a game and every centre the same 9 whatever he could do, so every league's MVP had one
+    /// line (about 4 rebounds and 5.5 assists) and a big man almost never made its top three. A centre who boards (16 on both
+    /// glasses) now takes about 3½ times a guard's share; a poor one about twice.
+    /// </summary>
+    public static double ReboundWeight(Player p)
+    {
+        double pos = p.PrimaryPosition switch { Position.C => 1.5, Position.PF => 1.3, Position.SF => 1.0, Position.SG => 0.8, _ => 0.72 };
+        double skill = (0.65 * p.Attributes[Attr.DefensiveRebounding] + 0.35 * p.Attributes[Attr.OffensiveRebounding]) / 10.0;
+        return pos * Math.Pow(Math.Max(0.3, skill), 0.8);
+    }
+
+    /// <summary>U3 (run 481, H664): a player's share of his team's assists a minute, by position and by his passing and vision
+    /// (a playmaking big like Jokić gets a guard's share; a poor passer at the point gets less).</summary>
+    public static double AssistWeight(Player p)
+    {
+        double pos = p.PrimaryPosition switch { Position.PG => 1.6, Position.SG => 1.1, Position.SF => 0.95, Position.PF => 0.75, _ => 0.7 };
+        double skill = (p.Attributes[Attr.Passing] + p.Attributes[Attr.CourtVision]) / 20.0;
+        return pos * Math.Pow(Math.Max(0.3, skill), 1.0);
     }
 
     /// <summary>A player's makes from his attempts: three-point % from his three-point rating (about 35% at 10 of 20), two-point %
