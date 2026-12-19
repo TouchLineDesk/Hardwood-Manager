@@ -30,6 +30,7 @@ public class OwnerMoneyTests
             var t = Club(s, key, i);
             t.Owner.Ambition = ambition;
             t.Money.Facilities.Building.Clear();
+            t.Money.Embargo = true;   // no new projects either: only the owner's money rules move the bank
             t.Money.Revenue = 4_000_000;
             t.Money.Balance = (long)(t.Money.Revenue * bank);
             return t;

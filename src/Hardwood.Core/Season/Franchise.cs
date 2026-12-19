@@ -223,7 +223,8 @@ public static class Franchise
         f.ArenaYears++;
 
         // Deep in debt: the owner cuts running costs, and the dearest facility to run slips a level.
-        if (m.Balance < -m.Revenue * 0.25)
+        // L5 part 2 (run 487): a lower-division benefactor clears the debt himself (Backstop) instead of cutting running costs.
+        if (m.Balance < -m.Revenue * 0.25 && !(m.Tight && StyleOf(t.Owner) == MoneyStyle.Benefactor))
         {
             var dear = Kept(Yours(t)).Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
             if (dear != null)
@@ -243,7 +244,7 @@ public static class Franchise
             long need = Reserve(t) + f.Proposals.Sum(p => p.Instalment);   // enough to fund every proposal on the table
             long paid = Distribute(t, Math.Max(0, need - (long)(m.Revenue * KeepShareFor(t))));
             if (paid > 0) f.LastNews.Add(m.Tight
-                ? $"The owner took {Money(paid)} out of the club: {StyleWords(t)}, the owner keeps only about {KeepShareFor(t):P0} of a season's revenue in the bank, or enough to fund every project on the table if that's more."
+                ? $"The owner took {Money(paid)} out of the club, keeping only a small cushion in the bank, or enough to fund every project on the table if that's more."
                 : $"The owner took {Money(paid)} out of the club as a distribution: the club keeps about a season's revenue, or enough to fund every project on the table if that's more.");
             Backstop(t);
             return;
@@ -281,8 +282,10 @@ public static class Franchise
     public const double TightKeep = 0.35, CarefulTightKeep = 0.6;
     /// <summary>The most a benefactor puts in a summer, as a share of revenue.</summary>
     public const double BenefactorCover = 0.25;
+    /// <summary>A benefactor takes nothing out: the cushion is far above anything a club could hold.</summary>
+    private const double BenefactorKeep = 100;
     public static double KeepShareFor(Team t) => !t.Money.Tight ? KeepShare
-        : StyleOf(t.Owner) switch { MoneyStyle.Benefactor => KeepShare, MoneyStyle.Careful => CarefulTightKeep, _ => TightKeep };
+        : StyleOf(t.Owner) switch { MoneyStyle.Benefactor => BenefactorKeep, MoneyStyle.Careful => CarefulTightKeep, _ => TightKeep };
 
     /// <summary>A benefactor at a tight club clears the summer's debt, up to <see cref="BenefactorCover"/> of revenue.</summary>
     private static void Backstop(Team t)
