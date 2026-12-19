@@ -128,6 +128,25 @@ public class Run381BugBatchTests
         Assert.DoesNotContain(Hardwood.Core.Names.Brand.Top + " champions", said);
     }
 
+    /// <summary>H669 (run 480): a tier-4 coach's season Welcome names his own league's champions, not the NBA's.</summary>
+    [Fact]
+    public void The_season_welcome_in_the_pyramid_names_its_own_champions()
+    {
+        var (_, world) = RealWorldData.NewWorld(77, 2026, GameSession.DefaultFullSim);
+        var s = GameSession.NewGame(77, world.Competitions.First(c => c.Key == UsaPyramid.Tier4).Clubs[0].Id, null);
+        Assert.Equal(4, s.MyLevel);
+        var line = typeof(GameSession).GetMethod("ChampionsLine", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var league = s.HumanLeague!;
+        league.History.Clear();
+        Assert.Equal("", (string)line.Invoke(s, new object?[] { null })!);
+        var club = league.Clubs.First(c => c != s.HumanTeam);
+        league.History.Add(new ChampionRecord(2026, club.Id, s.HumanTeam.Id, club.FullName, s.HumanTeam.FullName));
+        string said = (string)line.Invoke(s, new object?[] { null })!;
+        Assert.Contains(league.Profile.Name, said);
+        Assert.Contains(club.FullName, said);
+        Assert.DoesNotContain(Hardwood.Core.Names.Brand.Top + " champions", said);
+    }
+
     /// <summary>H510: the All-League teams are the 15 best in MVP order, five a team, with no position slots.</summary>
     [Fact]
     public void All_league_teams_follow_the_vote_not_positions()

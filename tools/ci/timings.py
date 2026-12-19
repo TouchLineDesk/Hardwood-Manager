@@ -7,8 +7,7 @@
 CI's `timings` job runs this on every run's three shard results and posts the merged JSON as
 the "test timings" check run. To refresh the committed file from a green run (run 480):
 
-    gh api "repos/TouchLineDesk/Hardwood-Manager/commits/<sha>/check-runs?check_name=test%20timings" \
-      --jq '.check_runs[0].output.text' | python3 tools/ci/timings.py --pretty > tools/ci/timings.json
+    gh api "repos/TouchLineDesk/Hardwood-Manager/commits/<sha>/check-runs?check_name=test%20timings" --jq '.check_runs[0].output.text' | python3 tools/ci/timings.py --pretty > tools/ci/timings.json
 """
 import collections, json, re, sys
 

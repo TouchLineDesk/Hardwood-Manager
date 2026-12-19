@@ -60,7 +60,8 @@ jobs:
     # Run 480: merges the three shards' .trx into seconds per test class and posts them as the
     # "test timings" check run, so a later run can refresh tools/ci/timings.json without the
     # artifact downloads (see tools/ci/timings.py). Never turns CI red.
-    if: needs.test-shard.result == 'success'
+    # Not on fork PRs (their token can't write checks; review of PR #561).
+    if: needs.test-shard.result == 'success' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     needs: test-shard
     runs-on: ubuntu-latest
     timeout-minutes: 10

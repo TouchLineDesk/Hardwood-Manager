@@ -87,10 +87,11 @@ public sealed partial class GameSession
     }
 
     /// <summary>H296 (run 381): the season Welcome's champions are your own league's: the NBA's in the NBA and its pyramid,
-    /// your league's abroad (none named before it has finished a season).</summary>
+    /// your league's abroad (none named before it has finished a season). H669 (run 480): the pyramid's tiers 2-5 name their own
+    /// league's champions too (K80), not the NBA's.</summary>
     private string ChampionsLine(SeasonSummary last)
     {
-        if (MyLevel == 0 && HumanLeague is { } mine)
+        if (MyLevel != 1 && HumanLeague is { } mine)
             return mine.History.LastOrDefault() is { } c ? $"Last season's {mine.Profile.Name} champions: {c.ChampionName}. " : "";
         return $"Last season's {Hardwood.Core.Names.Brand.Top} champions: {League.TeamById(last.ChampionTeamId).FullName}. ";
     }
