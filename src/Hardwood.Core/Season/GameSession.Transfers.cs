@@ -321,7 +321,7 @@ public sealed partial class GameSession
     {
         IncomingBids.Remove(bid);
         if (FindTeam(bid.FromTeamId) is { } t && HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is { } p)
-            Post($"Bid rejected: {p.Name}", $"You turned down {t.FullName}'s ${bid.Fee / 1e6:F2}M for {p.Name}.", "Transactions");
+            Post($"Bid rejected: {p.Name}", $"You turned down a ${bid.Fee / 1e6:F2}M bid from {t.FullName} for {p.Name}.", "Transactions");
         SaveNow();
     }
 
