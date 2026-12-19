@@ -39,6 +39,16 @@ public sealed class GameSimulator
         }
     }
 
+    /// <summary>U3 (run 481): the big roles' stretch rule (see Game.RoleZone) on one multiplier <paramref name="m"/> of <paramref name="role"/>'s zone mix.</summary>
+    public static double StretchZone(EngineConfig _cfg, Role role, double m, int zone, int threeRate)
+    {
+        // Review (PR #562): the big roles only; a Slasher's or Scoring Guard's lean away from threes stays as it was.
+        if (role is not (Role.PostScorer or Role.RimRunner or Role.RimProtector)) return m;
+        if (zone < (int)ShotZone.CornerThree || m >= 1 || threeRate <= _cfg.StretchRateFrom || _cfg.StretchRateSpan <= 0) return m;
+        double floor = Math.Min(1, (threeRate - _cfg.StretchRateFrom) / _cfg.StretchRateSpan);
+        return Math.Max(m, floor);
+    }
+
     /// <summary>H94 (run 109): how likely a defender is to be the one who blocks a shot near the basket: his Block rating
     /// (curved, so a 20 stands out), his position (QuickSim's C 2.6, PF 1.8, SF 0.9, guards 0.5) and his height.</summary>
     public static double BlockWeight(Player p) =>
@@ -1155,25 +1165,20 @@ public sealed class GameSimulator
             var roleMix = Roles.Info(off.Tac.RoleOf(shooter)).ZoneMix;
             var sysMix = Tactics.SystemZoneMix(off.Tac.System);
             var defMix = Tactics.SchemeZoneMix(_defense.Tac.Scheme);
-            for (int i = 0; i < 5; i++) w[i] *= RoleZone(roleMix, i, t.ThreePointRate) * sysMix[i] * defMix[i];
+            var role = off.Tac.RoleOf(shooter);
+            for (int i = 0; i < 5; i++) w[i] *= RoleZone(role, roleMix, i, t.ThreePointRate) * sysMix[i] * defMix[i];
             TacticLevers.ApplyPossession(off.Tac.Levers, w);   // TX3 (run 331): the Possession rows and the P&R card; Normal touches nothing
             TacticLevers.ApplyLocation(off.Tac.Levers, w);   // TX2 (run 330): the Location influence dials; Normal touches nothing
             return (ShotZone)_rng.WeightedIndex(w);
         }
 
         /// <summary>
-        /// U3 (run 481, H666): a role's zone mix, except that a big role (Post Scorer, Rim Runner, Rim Protector, Stretch Big)
+        /// U3 (run 481, H666): a role's zone mix, except that a big role (Post Scorer, Rim Runner, Rim Protector)
         /// no longer drowns a shooter's own three-point habit. From a three-point rate of <see cref="EngineConfig.StretchRateFrom"/>
         /// (a share of his shots) the role's three multipliers rise toward 1, reaching it <see cref="EngineConfig.StretchRateSpan"/>
         /// points later: Wembanyama (32) and Jokić (25) took 2.3 and 1.8 threes a game as post scorers (real about 7 and 4.7).
         /// </summary>
-        private double RoleZone(double[] roleMix, int zone, int threeRate)
-        {
-            double m = roleMix[zone];
-            if (zone < (int)ShotZone.CornerThree || m >= 1 || threeRate <= _cfg.StretchRateFrom) return m;
-            double floor = Math.Min(1, (threeRate - _cfg.StretchRateFrom) / _cfg.StretchRateSpan);
-            return Math.Max(m, floor);
-        }
+        private double RoleZone(Role role, double[] roleMix, int zone, int threeRate) => StretchZone(_cfg, role, roleMix[zone], zone, threeRate);
 
         private Player PickDefender(Side def, Player? shooter, ShotZone zone)
         {

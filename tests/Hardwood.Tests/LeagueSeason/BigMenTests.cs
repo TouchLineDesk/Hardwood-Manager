@@ -111,13 +111,32 @@ public class BigMenTests
     [Fact]
     public void A_big_with_no_three_habit_is_unchanged_by_the_stretch_rule()
     {
-        var league = new WorldGenerator(new Rng(61)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
-        var home = league.Teams[0]; var away = league.Teams[1];
-        foreach (var p in home.Roster.Concat(away.Roster)) p.Tendencies.ThreePointRate = Math.Min(p.Tendencies.ThreePointRate, 15);
+        GameResult Play(EngineConfig cfg)
+        {
+            var league = new WorldGenerator(new Rng(61)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
+            var home = league.Teams[0]; var away = league.Teams[1];
+            foreach (var p in home.Roster.Concat(away.Roster)) p.Tendencies.ThreePointRate = Math.Min(p.Tendencies.ThreePointRate, 15);
+            return new GameSimulator(cfg).Simulate(home, away, Rules.Nba, 4242);
+        }
         var off = EngineConfig.Default;
         off.StretchRateFrom = 1000;
-        var a = new GameSimulator(EngineConfig.Default).Simulate(home, away, Rules.Nba, 4242);
-        var b = new GameSimulator(off).Simulate(home, away, Rules.Nba, 4242);
-        Assert.Equal((a.Home.Points, a.Away.Points), (b.Home.Points, b.Away.Points));
+        var a = Play(EngineConfig.Default);
+        var b = Play(off);
+        Assert.Equal(a.Home.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)), b.Home.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)));
+        Assert.Equal(a.Away.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)), b.Away.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)));
+    }
+
+    [Fact]
+    public void Only_the_big_roles_are_lifted_and_only_for_a_shooter()
+    {
+        // Review (PR #562): the stretch rule is for the big roles only; a Slasher with a high three rate keeps his 0.7.
+        var cfg = EngineConfig.Default;
+        int corner = (int)ShotZone.CornerThree, rim = (int)ShotZone.Rim;
+        foreach (var r in new[] { Role.Slasher, Role.ScoringGuard, Role.PointForward, Role.ThreeAndD })
+            Assert.Equal(Roles.Info(r).ZoneMix[corner], GameSimulator.StretchZone(cfg, r, Roles.Info(r).ZoneMix[corner], corner, 40));
+        Assert.Equal(0.4, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 15));      // no three habit: as before
+        Assert.Equal(0.5, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 20), 3);   // halfway
+        Assert.Equal(1.0, GameSimulator.StretchZone(cfg, Role.RimProtector, 0.2, corner, 32));    // a Wembanyama
+        Assert.Equal(1.4, GameSimulator.StretchZone(cfg, Role.PostScorer, 1.4, rim, 32));         // the rim is untouched
     }
 }

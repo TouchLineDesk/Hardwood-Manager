@@ -73,12 +73,13 @@ public static class LeagueHonours
         if (field.Count < 10) return null;
         // U3 (run 481, H664): the vote weighs each man against the starters at his position. A guard's and a centre's lines
         // are made of different things (points and assists, rebounds and blocks), and a points-led score put a guard first in
-        // 26 of 28 leagues with one line between them. The bar for a group is the mean score of its best (one a club) men;
+        // 26 of 28 leagues with one line between them. The bar for a group is the mean score of its starters;
         // half of the gap between a group's bar and the league's is taken off, so a big who dominates the bigs rises.
-        int starters = Math.Max(1, clubs.Count);
-        double Bar(IEnumerable<double> raws) => raws.OrderByDescending(x => x).Take(starters).DefaultIfEmpty(0).Average();
-        double league = Bar(field.Select(x => x.Raw));
-        var bars = field.GroupBy(x => x.Group).ToDictionary(g => g.Key, g => Bar(g.Select(x => x.Raw)));
+        // Review (PR #562): a club starts two guards, one wing and two bigs, so each group's bar is its best (slots × clubs).
+        int clubsN = Math.Max(1, clubs.Count);
+        double Bar(IEnumerable<double> raws, int slots) => raws.OrderByDescending(x => x).Take(slots * clubsN).DefaultIfEmpty(0).Average();
+        double league = Bar(field.Select(x => x.Raw), 5);
+        var bars = field.GroupBy(x => x.Group).ToDictionary(g => g.Key, g => Bar(g.Select(x => x.Raw), g.Key == 1 ? 1 : 2));
         var lines = field.Select(x => new Line(x.Id, people[x.Id].Name, clubs[x.St.TeamId], x.St, x.Raw - PositionWeight * (bars[x.Group] - league)))
             .OrderByDescending(l => l.Score).ThenBy(l => l.PlayerId).ToList();
         return (lines, need);
