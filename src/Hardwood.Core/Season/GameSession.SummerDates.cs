@@ -65,6 +65,7 @@ public sealed partial class GameSession
         if (!JanuaryWindowStories) return;
         if (Today.Day == VeteranBids.FirstDay) BidForVeterans(VeteranBids.FirstDayBids, salt: 1);
         else if (Today.Day == VeteranBids.SecondDay) BidForVeterans(VeteranBids.SecondDayBids, salt: 2);
+        StarBidsJanuaryDay();   // run 484 (L4): bigger clubs bid for a lower club's best players on the 5th and 19th
         if (Today.Day == 31) WindowEve();
     }
 

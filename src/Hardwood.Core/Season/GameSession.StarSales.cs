@@ -1,0 +1,91 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// Run 484 (USA depth plan L4, "selling your stars"; the critic's K78 for the pyramid): in each window, bigger clubs (the NBA,
+/// a higher US tier, a richer league abroad) bid for a lower US club's best players. Each bid names the fee, the wages a sale
+/// saves, what he'd earn there and whether he wants to go; the assistant frames the choice by the promotion race. Bids come on
+/// fixed days (Jan 5 and 19, and the day free agency opens) and draw nothing from the world's random stream.
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>A coach of a lower US club, in work: the clubs above him shop in his roster.</summary>
+    private bool StarBidsOn => Employed && !InCollege && League.Finance.OpenMarket && HumanLeague is { } l && UsaPyramid.IsPyramid(l.Key);
+
+    /// <summary>Your best players a bigger club would pay for (best first): under contract past today, 31 or under.</summary>
+    public List<Player> StarsOnShow() => !StarBidsOn ? new()
+        : HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(StarBids.Considered)
+            .Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= StarBids.MaxAge).ToList();
+
+    /// <summary>January's star bids, on their days.</summary>
+    private void StarBidsJanuaryDay()
+    {
+        if (!StarBidsOn || !JanuaryWindowStories) return;
+        if (Today.Day == StarBids.FirstDay) BidForStars(StarBids.JanuaryBids, salt: 31, summer: false);
+        else if (Today.Day == StarBids.SecondDay) BidForStars(StarBids.JanuaryBids, salt: 32, summer: false);
+    }
+
+    /// <summary>The summer's star bids, the day free agency opens.</summary>
+    private void StarBidsSummerDay()
+    {
+        if (StarBidsOn) BidForStars(StarBids.SummerBids, salt: 33, summer: true);
+    }
+
+    /// <summary>The window's label for "one star bid a man a window": "Jan 2027" or "summer 2027".</summary>
+    private bool StarBidThisWindow(Player p, bool summer) => Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Body.Contains(StarBidMark)
+        && (summer ? m.Date.Year == Today.Year && m.Date.Month >= 5 : m.Date.Year == Today.Year && m.Date.Month == 1));
+
+    /// <summary>The words every star bid carries (how a reload tells one from the other bids).</summary>
+    private const string StarBidMark = "a step up for him";
+
+    private void BidForStars(int count, int salt, bool summer)
+    {
+        double myScale = MySalaryScale;
+        int made = 0;
+        var clubs = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
+            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale * StarBids.BiggerBy).ToList();
+        foreach (var p in StarsOnShow())
+        {
+            if (made >= count) break;
+            if (IncomingBids.Any(b => b.PlayerId == p.Id) || StarBidThisWindow(p, summer)) continue;
+            long value = ValueOf(p, myScale);
+            if (value <= 0) continue;
+            long fee = StarBids.Fee(value, VeteranBids.Unit(Seed, League.Season, p.Id, salt));
+            if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);
+            if (fee <= 0) continue;
+            var bidders = clubs
+                .Where(t => t.Money.TransferBudget >= fee && t.Roster.Count < (League.Teams.Contains(t) ? League.Finance.RosterMax : GameWorld.RosterMaximum))
+                // he'd play for them: at least their eighth man, and no further than six past their best
+                .Where(t => t.Roster.Count >= 8
+                         && t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(7).First() <= p.CurrentAbility
+                         && t.Roster.Max(x => x.CurrentAbility) + 6 >= p.CurrentAbility)
+                .Select(t => (t, d: ContractTalks.Demand(p, t, Today, ScaleOf(t), League.Finance, false, floor: FloorAt(p, t))))
+                .Where(x => x.d.Wage <= Math.Max(0, Budgets.Room(x.t)) && x.d.Wage > 0)
+                .OrderBy(x => x.t.Id).ToList();
+            if (bidders.Count == 0) continue;
+            var (buyer, demand) = bidders[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 10) * bidders.Count) % bidders.Count];
+            var expires = summer ? Today.AddDays(14) : new DateOnly(Today.Year, 1, 31);
+            IncomingBids.Add(new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = expires });
+            long wage = p.Contract!.Salary;
+            long saved = summer ? wage : (long)(wage * ShareOfSeasonLeft()) / 10_000 * 10_000;
+            bool wants = StarBids.WantsToGo(wage, demand.Wage);
+            int rank = HumanTeam.Roster.OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).ToList().IndexOf(p) + 1;
+            string who = rank == 1 ? "your best player" : "one of your best three";
+            var race = summer ? null : HumanLeague is { } lg ? PromotionRace.Of(lg, HumanTeam, Today) : null;
+            string? raceLine = race == null ? null
+                : race.First ? $"We're top of the {race.Division} division{(race.Back < 0 ? $", {PromotionRace.Games(-race.Back)} clear" : "")}."
+                : $"We're {Ordinal(race.Place)} in the {race.Division} division, {PromotionRace.Games(race.Back)} back.";
+            bool inRace = race != null && race.UpAlive && (race.First || race.Back <= 4);
+            Post($"Bid for {p.Name}",
+                $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid {Budgets.Money(fee)} for {p.Name}, {who} (CA {p.CurrentAbility}, {p.Age(Today)}). "
+                + $"It's {StarBidMark}: they'd pay him about {Budgets.Money(demand.Wage)} a year (he's on {Budgets.Money(wage)} with you). "
+                + (wants ? "He wants to go." : "He'd listen, but he's settled here.")
+                + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.\n\n"
+                + StarBids.Framing(fee, saved, raceLine, inRace, summer, race?.UpAlive == true) + $" Accept or reject on the Transactions page by {expires:MMM d}.", "Transactions");
+            made++;
+        }
+    }
+
+}
