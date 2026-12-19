@@ -19,8 +19,9 @@ jobs:
     # and says whether all three passed.
     name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # Each shard took about 10 minutes on PR #215; 45 leaves room for an unlucky split.
-    timeout-minutes: 45
+    # Each shard took about 10 minutes on PR #215 and 26-40 by run 479 (split by class count);
+    # 55 leaves room for a slow runner (runs 478-479 timed out at 45 with no failing test).
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +56,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.test-shard.result }}" = "success"
+  timings:
+    # Run 480: merges the three shards' .trx into seconds per test class and posts them as the
+    # "test timings" check run, so a later run can refresh tools/ci/timings.json without the
+    # artifact downloads (see tools/ci/timings.py). Never turns CI red.
+    if: needs.test-shard.result == 'success'
+    needs: test-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+      checks: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: results
+      - name: Post the test timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 tools/ci/timings.py --compact $(find results -name '*.trx') > timings.txt
+          python3 - <<'EOF'
+          import json, os
+          text = open("timings.txt").read().strip()
+          data = json.loads(text)
+          body = {
+              "name": "test timings",
+              "head_sha": os.environ["HEAD_SHA"],
+              "status": "completed",
+              "conclusion": "neutral",
+              "output": {
+                  "title": f"{len(data)} test classes, {sum(data.values()) / 60:.1f} min in all",
+                  "summary": "Seconds per test class from this run's three shards (tools/ci/timings.py).",
+                  "text": text if len(text) <= 65535 else exit("timings too long for a check run"),
+              },
+          }
+          json.dump(body, open("check.json", "w"))
+          EOF
+          gh api "repos/${{ github.repository }}/check-runs" --input check.json --jq '.html_url'
   windows-build:
     # The game ships for Windows; make sure it still publishes.
     runs-on: windows-latest
