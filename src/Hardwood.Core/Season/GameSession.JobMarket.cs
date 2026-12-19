@@ -45,7 +45,7 @@ public sealed partial class GameSession
         || Job.Vacancies.Any(v => v.TeamId == t.Id && Today.DayNumber - v.Opened.DayNumber < NewCoachGraceDays + 21);
 
     /// <summary>A computer-run club changes coach; while you're out of work the job is open to you.</summary>
-    public void CoachLeaves(Team t, string how = "parted ways with")
+    public void CoachLeaves(Team t, string how = "parted ways with", Rng? names = null)
     {
         // U1 (run 477, H652): kept for a season, so a new coach is judged on his own games (the grace alone was 42 days).
         foreach (var id in Job.CoachSince.Where(kv => Today.DayNumber - kv.Value.DayNumber >= CoachSinceKeepDays).Select(kv => kv.Key).ToList())
@@ -56,7 +56,7 @@ public sealed partial class GameSession
         {
             // The career path (#651): a step up opens to you while you're in work. The successor is drawn now, as the
             // computer's hire always was, so the session's random numbers run exactly as before.
-            string successor = FreshCoachName(new Rng(_rng.NextULong()));
+            string successor = FreshCoachName(new Rng((names ?? _rng).NextULong()));
             if (OpenWhileEmployed(t, successor)) return;
             t.CoachName = successor;
             if (League.Teams.Contains(t) || HumanLeague?.Clubs.Contains(t) == true)
@@ -71,7 +71,7 @@ public sealed partial class GameSession
         }
         else
         {
-            t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
+            t.CoachName = FreshCoachName(new Rng((names ?? _rng).NextULong()));   // U2 part 2 (run 479): a league's own stream
             // Other clubs' coaching changes go to the world digest (run 42, review #12 Top fix 1; a college coach's already did).
             if (League.Teams.Contains(t) || HumanLeague?.Clubs.Contains(t) == true)
                 PostWorld($"{t.Abbreviation} change coach", $"{t.FullName} have {how} {old} and hired {t.CoachName}.", college: IsCollegeProgram(t));

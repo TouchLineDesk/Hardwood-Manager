@@ -197,4 +197,53 @@ public class SeasonOverTests
         Assert.Equal(springs, s.Carousel.Select(m => m.Year).Distinct().Count());
         Assert.True(s.Inbox.Count(m => IsReview(m) && m.Date.Year == carousel.Date.Year) <= 1);
     }
+
+    // U2 part 2 (run 479, H661): each league's computer-run clubs change coach the day that league's season is complete, once,
+    // on the league's own stream; a reload doesn't turn it again, and the summer doesn't either.
+    [Fact]
+    public void A_lower_league_changes_coaches_the_day_its_season_ends_and_once()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hw-u2b-{Guid.NewGuid():N}.db");
+        try
+        {
+            var world = GameSession.NewGame(77, humanTeamId: 1, savePath: null).World;
+            var club = world.Competitions.First(c => c.Key == UsaPyramid.Tier5).Clubs.OrderBy(t => t.Id).First();
+            var s = GameSession.NewGame(77, club.Id, path);
+            int season = s.League.Season;
+            var tier5 = s.World.Competitions.First(c => c.Key == UsaPyramid.Tier5);
+            var leagues = s.World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic).ToList();
+            int guard = 0;
+            while (!tier5.Season.IsComplete && s.Phase != SessionPhase.Offseason && guard++ < 400) { AnswerAll(s); s.AdvanceDay(); }
+            Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+            var ended = s.Today.AddDays(-1);   // the day its final was played (AdvanceDay has moved on)
+            Assert.Contains($"{UsaPyramid.Tier5}:{season}", s.LeagueChangesDone);
+            var before = tier5.Clubs.ToDictionary(t => t.Id, t => t.CoachName);
+            _out.WriteLine($"Tier 5 complete {ended:MMM d yyyy}; leagues turned: {string.Join(", ", s.LeagueChangesDone)}");
+            Assert.True(ended.Month <= 5, "a tier-5 season ends in the spring");
+
+            // A reload keeps what's turned; nothing in tier 5 changes coach again before or at the summer.
+            s.SaveNow();
+            var l = GameSession.Load(path);
+            Assert.Contains($"{UsaPyramid.Tier5}:{season}", l.LeagueChangesDone);
+            for (int i = 0; i < 200 && l.Phase != SessionPhase.Offseason; i++) { AnswerAll(l); l.AdvanceDay(); }
+            Assert.Equal(SessionPhase.Offseason, l.Phase);
+            var t5 = l.World.Competitions.First(c => c.Key == UsaPyramid.Tier5);
+            int changed = t5.Clubs.Count(t => t.Id != club.Id && !l.Job.Vacancies.Any(v => v.TeamId == t.Id) && before.TryGetValue(t.Id, out var n) && n != t.CoachName);
+            _out.WriteLine($"Summer {l.Today:MMM d yyyy}: tier-5 coaches changed since its season ended: {changed}");
+            Assert.Equal(0, changed);
+            // Every domestic league has turned this season by the summer, each once.
+            foreach (var c in leagues) Assert.Contains($"{c.Key}:{season}", l.LeagueChangesDone);
+            Assert.Equal(l.LeagueChangesDone.Count, l.LeagueChangesDone.Distinct().Count());
+        }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) File.Delete(f); if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Fact]
+    public void A_league_stream_is_the_same_every_time_and_differs_by_league_and_season()
+    {
+        var s = GameSession.NewGame(31, humanTeamId: 1, savePath: null);
+        Assert.Equal(s.LeagueStream(UsaPyramid.Tier5, 2026).NextULong(), s.LeagueStream(UsaPyramid.Tier5, 2026).NextULong());
+        Assert.NotEqual(s.LeagueStream(UsaPyramid.Tier5, 2026).NextULong(), s.LeagueStream(UsaPyramid.Tier4, 2026).NextULong());
+        Assert.NotEqual(s.LeagueStream(UsaPyramid.Tier5, 2026).NextULong(), s.LeagueStream(UsaPyramid.Tier5, 2027).NextULong());
+    }
 }

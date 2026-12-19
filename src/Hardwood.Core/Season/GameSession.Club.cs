@@ -561,14 +561,54 @@ public sealed partial class GameSession
         Budgets.ScaleStaff(t, MySalaryScale);
     }
 
-    /// <summary>Overseas clubs change coaches too; while you're out of work, their openings are yours to apply for.</summary>
+    /// <summary>
+    /// Overseas and lower-tier clubs change coaches too; while you're out of work, their openings are yours to apply for.
+    /// U2 part 2 (run 479, H661): each league's clubs change coach the day that league's season is complete
+    /// (<see cref="LeagueSeasonEndDay"/>); the summer turns only a league whose season hasn't finished by then.
+    /// </summary>
     private void WorldCoachingChanges()
     {
         foreach (var comp in World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic))
-        {
-            var table = TableOf(comp);
-            foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, _rng, ControlledTeamId, League.Season))
-                CoachLeaves(t, "parted ways with");
-        }
+            LeagueCoachingChanges(comp);
+    }
+
+    /// <summary>U2 part 2 (run 479): the day a domestic league's season is complete (its final played), its computer-run clubs
+    /// change coaches, as a tier-5 club out on Apr 6 is reviewed that day (run 478). The NBA's clubs keep the shared summer.</summary>
+    private void LeagueSeasonEndDay()
+    {
+        if (Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason)) return;
+        foreach (var comp in World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Season.IsComplete && c.Season.Year == League.Season))
+            LeagueCoachingChanges(comp);
+    }
+
+    /// <summary>
+    /// One league's season-end coaching changes, once a season. They draw on the league's own stream (the session's seed, the
+    /// league and the season), not the session's main one, so the day they come doesn't move the rest of the world's numbers,
+    /// and a league turned in April isn't turned again in June or after a reload (<see cref="LeagueChangesDone"/>, saved).
+    /// </summary>
+    private void LeagueCoachingChanges(WorldCompetition comp)
+    {
+        string done = $"{comp.Key}:{League.Season}";
+        if (LeagueChangesDone.Contains(done)) return;
+        LeagueChangesDone.Add(done);
+        LeagueChangesDone.RemoveAll(k => KeySeason(k) is int y && y < League.Season - 1);   // keep last season's and this one's
+        var rng = LeagueStream(comp.Key, League.Season);
+        var table = TableOf(comp);
+        foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, rng, ControlledTeamId, League.Season))
+            CoachLeaves(t, "parted ways with", rng);
+    }
+
+    /// <summary>U2 part 2 (run 479): the leagues whose season-end coaching changes are made, as "key:season" (saved, optional;
+    /// older saves have none, so a league finished before the save turns the next day, once).</summary>
+    internal List<string> LeagueChangesDone { get; } = new();
+
+    private static int? KeySeason(string k) => k.LastIndexOf(':') is int i && i > 0 && int.TryParse(k[(i + 1)..], out int y) ? y : null;
+
+    /// <summary>A league's own random stream for one season (FNV-1a of the key, so it's the same in every process).</summary>
+    internal Rng LeagueStream(string key, int season)
+    {
+        ulong h = 0xCBF29CE484222325UL;
+        foreach (char ch in key) { h ^= ch; h *= 0x100000001B3UL; }
+        return new Rng(Seed ^ h ^ ((ulong)season << 32) ^ 0x0C0AC4E5UL);
     }
 }
