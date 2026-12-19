@@ -120,7 +120,9 @@ public class SeasonOverTests
             Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
             Assert.False(vm.ShowSimButtons);
             var home = (HomeViewModel)vm.CurrentPage!;
-            Assert.EndsWith("over", home.NextGame);   // "Season over", or "Your season is over" after a playoff exit
+            // "Season over", "Your season is over" after a playoff exit, or (run 485: seed 2026's tier-4 club now plays the
+            // third-place tournament) "Out in the third-place quarter-finals".
+            Assert.True(home.NextGame.EndsWith("over") || home.NextGame.StartsWith("Out in the "), home.NextGame);
             Assert.Contains("mid-June: Skip to the summer takes you there", home.NextDetail);
             Check("home");
             vm.Navigate("Schedule & Results");

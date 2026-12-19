@@ -732,7 +732,9 @@ public sealed partial class MainViewModel : ViewModelBase
             : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
             ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageTextFor(s.HumanTeam.Id)))}"
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
-            ? $"{hl.Profile.Name} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? LeagueOpensLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
+            // Run 485: with the longer "out in the third-place quarter-finals" the league goes by its short name (the top bar cut
+            // "Premier Basketball League · out in the third-place quarte..." at 1280).
+            ? $"{(outText != null && !hl.Season.IsComplete ? hl.Profile.Short : hl.Profile.Name)} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? LeagueOpensLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
             : s.Phase switch
         {
                         // H96 (run 109): on opening night itself the season isn't still to open.

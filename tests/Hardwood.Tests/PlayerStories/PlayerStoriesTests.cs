@@ -106,9 +106,12 @@ public class PlayerStoriesTests
             Assert.Equal(cw.Stories.Told.Count, cw.Stories.Told.Select(x => (x.PlayerId, x.Key)).Distinct().Count());
             // K74 (run 437): milestones have no message of their own; they ride a results message.
             Assert.All(cw.Stories.Told.Where(st => !GameSession.MilestoneKeys.Contains(st.Key)), st => Assert.Equal(1, s.Inbox.Count(m => m.Title == st.Title)));
+            // Run 485: a milestone waits for the next results message (Monday's), so one from the run's last week may still be
+            // pending at the end (seed 9 now: a career high on Tue Nov 16, the next results Monday Nov 22).
+            var lastMonday = s.Today.AddDays(-(((int)s.Today.DayOfWeek + 6) % 7));
             Assert.All(cw.Stories.Told.Where(st => GameSession.MilestoneKeys.Contains(st.Key)), st =>
             {
-                Assert.False(st.Pending);
+                Assert.True(!st.Pending || st.Date >= lastMonday, $"{st.Key} {st.Date} pending");
                 Assert.DoesNotContain(s.Inbox, m => m.Title == st.Title);
             });
             Assert.All(cw.Stories.Told, st => Assert.True(st.Posted));
