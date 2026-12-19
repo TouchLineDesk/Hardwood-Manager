@@ -120,7 +120,9 @@ public static class Franchise
 
     /// <summary>The cash the owner keeps in the bank, as a share of revenue: ambitious owners keep less.</summary>
     public static double ReserveShare(Jobs.Owner o) => Math.Clamp(0.55 - (o.Ambition - 10) * 0.025, 0.3, 0.8);
-    public static long Reserve(Team t) => Round(t.Money.Revenue * ReserveShare(t.Owner));
+    /// <summary>L5 part 2 (run 487): a tight club's owner keeps a smaller reserve (he takes out most of the rest), so what's above it
+    /// can still go into facilities; a careful one keeps more.</summary>
+    public static long Reserve(Team t) => Round(t.Money.Revenue * (t.Money.Tight ? Math.Min(ReserveShare(t.Owner) * 0.4, KeepShareFor(t) * 0.8) : ReserveShare(t.Owner)));
     /// <summary>What the owner will put into facilities right now.</summary>
     public static long Spendable(Team t) => Math.Max(0, t.Money.Balance - Reserve(t));
 
@@ -178,7 +180,7 @@ public static class Franchise
     {
         var m = t.Money; var f = m.Facilities;
         Seed(t, typicalArena);
-        f.LastNews.Clear(); f.LastInvested = 0; f.LastDistribution = 0;
+        f.LastNews.Clear(); f.LastInvested = 0; f.LastDistribution = 0; f.LastOwnerIn = 0;
         f.LastUpkeep = Upkeep(f, leagueRevenue, Yours(t));
         m.Balance -= f.LastUpkeep;
 
@@ -221,7 +223,8 @@ public static class Franchise
         f.ArenaYears++;
 
         // Deep in debt: the owner cuts running costs, and the dearest facility to run slips a level.
-        if (m.Balance < -m.Revenue * 0.25)
+        // L5 part 2 (run 487): a lower-division benefactor clears the debt himself (Backstop) instead of cutting running costs.
+        if (m.Balance < -m.Revenue * 0.25 && !(m.Tight && StyleOf(t.Owner) == MoneyStyle.Benefactor))
         {
             var dear = Kept(Yours(t)).Select(f.Get).Where(x => x.Level > 1).OrderByDescending(x => x.Level).FirstOrDefault();
             if (dear != null)
@@ -239,8 +242,11 @@ public static class Franchise
             // of the usual reserve and takes the rest as a distribution, as every other owner does (D24 A; review #11 found a
             // managed club holding $606M in tier 2, 15 seasons of its revenue, because only computer clubs paid out).
             long need = Reserve(t) + f.Proposals.Sum(p => p.Instalment);   // enough to fund every proposal on the table
-            long paid = Distribute(t, Math.Max(0, need - (long)(m.Revenue * KeepShare)));
-            if (paid > 0) f.LastNews.Add($"The owner took {Money(paid)} out of the club as a distribution: the club keeps about a season's revenue, or enough to fund every project on the table if that's more.");
+            long paid = Distribute(t, Math.Max(0, need - (long)(m.Revenue * KeepShareFor(t))));
+            if (paid > 0) f.LastNews.Add(m.Tight
+                ? $"The owner took {Money(paid)} out of the club, keeping only a small cushion in the bank, or enough to fund every project on the table if that's more."
+                : $"The owner took {Money(paid)} out of the club as a distribution: the club keeps about a season's revenue, or enough to fund every project on the table if that's more.");
+            Backstop(t);
             return;
         }
         // The owner invests: the best project he'll fund, then the next while money lasts (at most three a summer).
@@ -252,6 +258,46 @@ public static class Franchise
             Start(t, best);
         }
         Distribute(t);
+        Backstop(t);
+    }
+
+    /// <summary>
+    /// L5 part 2 (run 487, Danny's "tight, a real struggle"): how a lower-division owner runs the money. Derived from his ambition
+    /// (not saved), and only for a tight club (<see cref="ClubFinance.Tight"/>); everywhere else owners keep the old rules.
+    /// A benefactor (ambition 15+) covers a summer's loss from his own pocket, up to a quarter of a season's revenue, and takes
+    /// nothing out; a careful owner (6 or less) keeps more in the bank but cuts the wage budget as soon as the club owes money;
+    /// the rest run it as a business and take out whatever is above a small cushion.
+    /// </summary>
+    public enum MoneyStyle { Business, Benefactor, Careful }
+    public static MoneyStyle StyleOf(Jobs.Owner o) => o.Ambition >= Jobs.Owner.WinNowLine ? MoneyStyle.Benefactor
+        : o.Ambition <= Jobs.Owner.CarefulLine ? MoneyStyle.Careful : MoneyStyle.Business;
+    /// <summary>The owner's way with money in words ("a benefactor who covers the losses"), for the summer's books and the Board.</summary>
+    public static string StyleWords(Team t) => StyleOf(t.Owner) switch
+    {
+        MoneyStyle.Benefactor => "a benefactor who covers the club's losses personally",
+        MoneyStyle.Careful => "careful with money",
+        _ => "running the club as a business",
+    };
+    /// <summary>The bank a tight club's owner leaves in the club before he takes the rest out, as a share of revenue.</summary>
+    public const double TightKeep = 0.35, CarefulTightKeep = 0.6;
+    /// <summary>The most a benefactor puts in a summer, as a share of revenue.</summary>
+    public const double BenefactorCover = 0.25;
+    /// <summary>A benefactor takes nothing out: the cushion is far above anything a club could hold.</summary>
+    private const double BenefactorKeep = 100;
+    public static double KeepShareFor(Team t) => !t.Money.Tight ? KeepShare
+        : StyleOf(t.Owner) switch { MoneyStyle.Benefactor => BenefactorKeep, MoneyStyle.Careful => CarefulTightKeep, _ => TightKeep };
+
+    /// <summary>A benefactor at a tight club clears the summer's debt, up to <see cref="BenefactorCover"/> of revenue.</summary>
+    private static void Backstop(Team t)
+    {
+        var m = t.Money;
+        if (!m.Tight || StyleOf(t.Owner) != MoneyStyle.Benefactor || m.Balance >= 0 || m.Revenue <= 0) return;
+        long put = Math.Min(-m.Balance, Round(m.Revenue * BenefactorCover));
+        if (put <= 0) return;
+        m.Balance += put;
+        m.Facilities.LastOwnerIn = put;
+        m.Facilities.LastNews.Add(m.Balance >= 0 ? $"The owner put in {Money(put)} personally to clear the club's debt."
+            : $"The owner put in {Money(put)} personally, the most the owner covers in a summer; the club still owes {Money(-m.Balance)}.");
     }
 
     /// <summary>
@@ -262,7 +308,7 @@ public static class Franchise
     public static long Distribute(Team t, long alsoKeep = 0)
     {
         var m = t.Money;
-        long excess = m.Balance - (long)(m.Revenue * KeepShare) - Math.Max(0, alsoKeep);
+        long excess = m.Balance - (long)(m.Revenue * KeepShareFor(t)) - Math.Max(0, alsoKeep);
         if (excess <= 0) return 0;
         long paid = Round(excess);
         m.Balance -= paid;

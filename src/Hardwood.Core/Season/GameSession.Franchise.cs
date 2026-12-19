@@ -59,8 +59,8 @@ public sealed partial class GameSession
         if (f.IsBuilding(p.Kind)) return $"{Franchise.Info(p.Kind).Name} is already being built.";
         if (p.Instalment > FacilityBudget)
             return FacilityBudget > 0
-                ? $"The owner won't fund it now: it needs {Franchise.Money(p.Instalment)}, and he only spends what's above his {Franchise.Money(Franchise.Reserve(HumanTeam))} reserve ({Franchise.Money(FacilityBudget)} this summer)."
-                : $"The owner won't fund it now: it needs {Franchise.Money(p.Instalment)}, and he funds nothing until the bank ({Franchise.Money(HumanTeam.Money.Balance)}) is above his {Franchise.Money(Franchise.Reserve(HumanTeam))} reserve.";
+                ? $"The owner won't fund it now: it needs {Franchise.Money(p.Instalment)}, and the owner only spends what's above a {Franchise.Money(Franchise.Reserve(HumanTeam))} reserve ({Franchise.Money(FacilityBudget)} this summer)."
+                : $"The owner won't fund it now: it needs {Franchise.Money(p.Instalment)}, and the owner funds nothing until the bank ({Franchise.Money(HumanTeam.Money.Balance)}) is above a {Franchise.Money(Franchise.Reserve(HumanTeam))} reserve.";
         f.Proposals.RemoveAt(index);
         Franchise.Start(HumanTeam, p);
         f.LastNews.RemoveAt(f.LastNews.Count - 1); // the summer's news is the summer's; this one is yours
@@ -85,15 +85,47 @@ public sealed partial class GameSession
         if (!HasFacilities) return;
         var f = MyFacilities;
         var lines = new List<string>();
+        string books = BooksStory();
+        if (books != "") lines.Add(books);
         if (f.LastNews.Count > 0) lines.Add(string.Join("\n", f.LastNews.Select(n => n.StartsWith("Approved: ") ? "Your general manager approved " + n["Approved: ".Length..] : n)));
-        lines.Add($"Running costs this season: {Franchise.Money(f.LastUpkeep)}. Bank: {Franchise.Money(HumanTeam.Money.Balance)}; the owner keeps {Franchise.Money(Franchise.Reserve(HumanTeam))} in reserve.");
+        lines.Add(books != "" ? $"The owner keeps {Franchise.Money(Franchise.Reserve(HumanTeam))} in reserve before funding a project."
+            : $"Running costs this season: {Franchise.Money(f.LastUpkeep)}. Bank: {Franchise.Money(HumanTeam.Money.Balance)}; the owner keeps {Franchise.Money(Franchise.Reserve(HumanTeam))} in reserve.");
         if (f.YouDecide)
         {
             if (f.Proposals.Count > 0)
                 lines.Add("The front office proposes (the owner will fund any of these):\n" + string.Join("\n", f.Proposals.Select(p => "• " + Franchise.Describe(p) + ": " + Franchise.Info(p.Kind).Effect.ToLower())) +
                           "\n\nApprove or decline them on the Board page, or tick \"Let the GM decide\" there.");
-            else lines.Add("No proposals this summer: the owner has nothing above his reserve to put into facilities.");
+            else lines.Add("No proposals this summer: the owner has nothing above the reserve to put into facilities.");
         }
-        Post("Facilities: the summer meeting", string.Join("\n\n", lines), "Board");
+        Post(books != "" ? "The summer's books and the facilities" : "Facilities: the summer meeting", string.Join("\n\n", lines), "Board");
+    }
+
+    /// <summary>
+    /// L5 part 2 (run 487): in a lower division, where money is tight, the summer meeting opens with the season's books as a
+    /// story: what came in, what the wages and staff cost, the running costs, the profit or loss, and how the owner (a benefactor,
+    /// careful, or a businessman) answered it. Empty elsewhere, and in an older save whose books closed before this was kept.
+    /// </summary>
+    public string BooksStory()
+    {
+        if (!HasFacilities) return "";
+        var t = HumanTeam; var m = t.Money; var f = m.Facilities;
+        if (!m.Tight || f.LastIncome <= 0) return "";
+        long result = f.LastIncome - f.LastWages - f.LastUpkeep;
+        string M(long v) => Franchise.Money(v);
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"The books for the season: {M(f.LastIncome)} came in; player wages and staff cost {M(f.LastWages)} and the facilities {M(f.LastUpkeep)} to run, ");
+        sb.Append(result >= 0 ? $"a profit of {M(result)}." : $"a loss of {M(-result)}.");
+        if (f.LastInvested > 0) sb.Append($" Building work took another {M(f.LastInvested)}.");
+        sb.Append($" {t.Owner.Name} is {Franchise.StyleWords(t)}");
+        sb.Append(Franchise.StyleOf(t.Owner) switch
+        {
+            Franchise.MoneyStyle.Benefactor => f.LastOwnerIn > 0 ? $", and put in {M(f.LastOwnerIn)} this summer." : ", though this summer the club didn't need the help.",
+            Franchise.MoneyStyle.Careful => m.Balance < 0 ? ", and with the club owing money, the wage budget has been cut." : $", and keeps up to {Franchise.CarefulTightKeep:P0} of a season's revenue in the bank.",
+            _ => f.LastDistribution > 0 ? $", and took {M(f.LastDistribution)} out of the club." : ", and found nothing above the cushion to take out.",
+        });
+        sb.Append(m.Balance >= 0 ? $" The bank holds {M(m.Balance)}." : $" The club owes {M(-m.Balance)}.");
+        sb.Append(m.Balance < 0 ? " Next season the gate, the results and any player you sell decide whether that debt grows."
+            : " Next season's budget is set from this season's income: a sale or a promotion is how the club gets more.");
+        return sb.ToString();
     }
 }

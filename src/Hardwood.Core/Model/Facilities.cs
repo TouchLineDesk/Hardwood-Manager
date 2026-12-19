@@ -78,6 +78,11 @@ public sealed class ClubFacilities
     public int ArenasBuilt { get; set; }
     /// <summary>Paid out to the owner when the club held more than a season's revenue with nothing to build.</summary>
     public long LastDistribution { get; set; }
+    /// <summary>L5 part 2 (run 487): last summer's books before the facilities: the season's income, and its player wages and
+    /// staff, and what the owner put in of his own (a lower-division benefactor). 0 in older saves.</summary>
+    public long LastIncome { get; set; }
+    public long LastWages { get; set; }
+    public long LastOwnerIn { get; set; }
     public long TotalDistributed { get; set; }
     /// <summary>Seasons since the arena opened (a new one is due after about 30).</summary>
     public int ArenaYears { get; set; }

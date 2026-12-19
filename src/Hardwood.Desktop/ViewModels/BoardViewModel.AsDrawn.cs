@@ -206,7 +206,7 @@ public sealed partial class BoardViewModel
         HasDemands = Demands.Count > 0;
         PatienceShort = $"{o.Patience}/20"; AmbitionShort = $"{o.Ambition}/20";
         PatienceTip = $"How fast confidence moves, and how low it can go before a sacking (this owner's line is {sack:0})";
-        AmbitionTip = t.Money.Tight ? "Sets the share of revenue the owner gives you for wages (78–88% in a lower division, where money is tight)" : "Sets the share of revenue the owner gives you for wages (55–74%)";
+        AmbitionTip = t.Money.Tight ? $"Sets the share of revenue the owner gives you for wages (78–88% in a lower division, where money is tight). With money, the owner is {Franchise.StyleWords(t)}." : "Sets the share of revenue the owner gives you for wages (55–74%)";
 
         // The season's money, as the summer's books will close it at today's wages. Once they have closed, it's next season's,
         // without the deals that are up.
