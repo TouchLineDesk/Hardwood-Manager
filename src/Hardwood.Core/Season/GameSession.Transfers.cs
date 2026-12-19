@@ -275,9 +275,11 @@ public sealed partial class GameSession
         if (overBudget) MyBids[0].Reaction = "More than you can fund";   // review: not "Close" for a counter you can't meet
         if (reply.Answer == BidAnswer.Accepted)
         {
+            bool held = HeldPush != null;
             AgreedFees[p.Id] = fee;
+            ClaimPushForFee(p);   // H665 (run 483)
             _talks.Remove(p.Id);
-            reply = reply with { Text = reply.Text + (fee > HumanTeam.Money.TransferBudget ? $" The owner funds the fee from the club's reserve: your one upgrade for the run-in." : "")
+            reply = reply with { Text = reply.Text + (!held && HeldPush?.PlayerId == p.Id ? $" The owner funds the fee from the club's reserve: your one upgrade for the run-in." : "")
                 + $" Now agree personal terms with {p.Name}." };
             Post($"Fee agreed: {p.Name}", reply.Text + " His row is on the Transactions page, under My bids.", "Transactions");
         }

@@ -17,6 +17,9 @@ public sealed partial class GameSession
     /// <summary>The most players a club going down sells to the top league in one summer (the best first).</summary>
     public const int RelegationSalesMax = 6;
 
+    /// <summary>A club going down stops selling at this many players.</summary>
+    public const int RelegationSellerFloor = 8;
+
     /// <summary>The share of his usual asking fee a club going down takes: he wants to stay up, his wage is too big for the league
     /// below, and the buyers know it.</summary>
     public const double RelegationSaleShare = 0.5;
@@ -56,6 +59,8 @@ public sealed partial class GameSession
                 .OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(RelegationSalesMax).ToList();
             foreach (var p in forSale)
             {
+                // Review of #564: the seller keeps a core (the summer's end refills it to the league's size from the pool).
+                if (seller.Roster.Count <= RelegationSellerFloor) break;
                 long fee = Math.Max(0, (long)(TransferMarket.Ask(p, seller, date, ScaleOf(seller), fin, PaidFor(p)) * RelegationSaleShare) / 10_000 * 10_000);
                 long wage = p.Contract!.Salary;
                 var buyer = League.Teams

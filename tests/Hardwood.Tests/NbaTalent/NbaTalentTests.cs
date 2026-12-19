@@ -125,6 +125,7 @@ public class NbaTalentTests
         // One upgrade: the push is spent for the season, the owner covered the wage, and it's saved.
         Assert.Equal(s.League.Season, s.ContenderPushSeason);
         Assert.Equal(0, s.ContenderFund);
+        Assert.Equal(Math.Max(0, s.HumanTeam.Money.TransferBudget), s.TransferBudgetLeft());   // the pot isn't there for a second fee
         Assert.True(ContractMarket.Payroll(s.HumanTeam) <= s.HumanTeam.Money.WageBudget);
         Assert.Contains(s.Inbox, m => m.Title.StartsWith("The owner backs the push"));
         s.SaveNow();

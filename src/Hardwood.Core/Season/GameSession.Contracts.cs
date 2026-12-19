@@ -468,7 +468,7 @@ public sealed partial class GameSession
         if (!OwnerAllows(p, wage))
             return new TalkReply(false, false, demand,
                 $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + reserved + fill + wage) / 1e6:F1}M against a ${budget / 1e6:F1}M budget"
-                + (stretch > 0 ? (ContenderStretchFor(p) > 0 ? $" (stretched by {Budgets.Money(stretch)}: the owner's push for the run-in)"
+                + (stretch > 0 ? (MyStretchFor(p) == 0 ? $" (stretched by {Budgets.Money(stretch)}: the owner's push for the run-in)"
                     : InNabl ? $" (the most the club's finances can carry to keep {p.Name})" : $" (stretched by {Budgets.Money(stretch)} to keep {p.Name})") : "")
                 + (reserved > 0 ? $", counting ${reserved / 1e6:F1}M for your committed college seniors" : "")
                 + (fill > 0 ? $", counting {Budgets.Money(fill)} for the minimum deals the roster still needs" : "") + "."
@@ -507,11 +507,14 @@ public sealed partial class GameSession
         bool renewal = MyExpiring.Contains(p);
         var team = HumanTeam;
         double tie = renewal || quiet ? 0 : TieShare(p).Share;   // D88 A: read before he joins (a player of yours has none; a graduating recruit signs on his recruiting terms)
-        bool push = !renewal && NeedsPush(p, AgreedFees.GetValueOrDefault(p.Id), wage);   // H665 (run 483): read before the deal moves money
+        // H665 (run 483): read before the deal moves money (a minimum filling the roster never uses it).
+        bool fills = wage <= MyMinimumOffer && MyRosterShort > 0;
+        bool push = !renewal && UsesPush(p, wage, fills);
+        long pot = HeldPush?.Pot ?? ContenderFund;
         if (AgreedFees.TryGetValue(p.Id, out var fee) && FindTeam(p.TeamId ?? 0) is { } seller && seller != team)
         {
             CompleteTransfer(p, seller, team, fee, wage, years);
-            if (push && p.TeamId == team.Id) SpendPush(p);
+            if (push && p.TeamId == team.Id) SpendPush(p, pot);
             if (tie > 0 && p.TeamId == team.Id) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));
             return;
         }
@@ -543,7 +546,7 @@ public sealed partial class GameSession
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
         if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home
-        if (push) SpendPush(p);   // H665 (run 483)
+        if (push) SpendPush(p, pot);   // H665 (run 483)
     }
 
     /// <summary>
