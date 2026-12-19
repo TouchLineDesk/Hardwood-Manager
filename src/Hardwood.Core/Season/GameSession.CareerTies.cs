@@ -76,6 +76,9 @@ public sealed partial class GameSession
             {
                 var p = line.Player;
                 if (c.Stories.Has(p.Id, "homecoming")) continue;
+                // Run 484 (K78): a pro season tells at most two homecomings, each a real night (10+ points); Milwaukee United
+                // had seven, one for a two-point night. A player passed over keeps his for a later visit.
+                if (!InCollege && (line.Points < HomecomingMinPoints || HomecomingsThisSeason(c) >= HomecomingsPerSeason)) continue;
                 var r = RootsOf(p);
                 if (!IsHome(r, venue) || IsHome(r, own)) continue;
                 TellTie(c, p, "homecoming", $"Homecoming: {p.Name}",
@@ -84,6 +87,11 @@ public sealed partial class GameSession
             }
         }
     }
+
+    /// <summary>Run 484 (K78): a pro coach's homecomings a season, and the points a night needs to be one.</summary>
+    internal const int HomecomingsPerSeason = 2, HomecomingMinPoints = 10;
+
+    private int HomecomingsThisSeason(CollegeWorld c) => c.Stories.Told.Count(t => t.Key == "homecoming" && t.TeamId == HumanTeam.Id && t.Date >= new DateOnly(League.Season, 8, 1));
 
     /// <summary>A signing's stories: a reunion with a former college player of yours, and "coming home" when your club plays
     /// where he grew up (and his last club on record didn't). Called when a player joins your club by signing or transfer.</summary>
