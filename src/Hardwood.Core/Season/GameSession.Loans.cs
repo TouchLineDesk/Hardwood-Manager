@@ -1,0 +1,242 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// Run 488 (USA depth plan L6, part 1): loans between US clubs, the human's side (<see cref="Loans"/> has the rules).
+/// <list type="bullet">
+/// <item>On Oct 18 and Jan 3 and 12, a bigger US club offers a lower club's coach one of its young players for the rest of the
+/// season, and a lower US club asks a bigger club's coach for one of his young players. Each is a card on Transactions (under
+/// Bids for your players) and a message; it stays open a week.</item>
+/// <item>On loan, he plays for the borrower on a contract showing the borrower's part of his wage; the parent club's payroll keeps
+/// the rest (<see cref="Team.LoanedOutWages"/>). The borrower pays its part for the games left on the day he joins.</item>
+/// <item>He goes back the day either club's season is over (or when the summer starts), with a line on how it went.</item>
+/// <item>A player on loan can't be sold, bid for or released, by anyone.</item>
+/// </list>
+/// Saved as <c>loans</c> in the career (optional: older saves have none).
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>Loans in force that involve your club (as parent or borrower).</summary>
+    public List<LoanDeal> ActiveLoans { get; } = new();
+    /// <summary>Open loan offers to you and requests for your players.</summary>
+    public List<LoanOffer> LoanOffers { get; } = new();
+
+    /// <summary>A club's tier in the US leagues: 1 for the NBA, 2–5 for the pyramid; null abroad, in college or elsewhere.</summary>
+    public int? UsTier(Team t)
+    {
+        if (League.Teams.Contains(t)) return 1;
+        if (World.LeagueOf(t) is { } c && Array.IndexOf(UsaPyramid.LowerTiers, c.Profile.Key) is int i and >= 0) return i + 2;
+        return null;
+    }
+
+    /// <summary>The loan he is on, if any.</summary>
+    public LoanDeal? LoanOf(Player p) => ActiveLoans.FirstOrDefault(l => l.PlayerId == p.Id);
+
+    /// <summary>Whether he is on loan (he can't be sold, bid for or released until he goes back).</summary>
+    public bool OnLoan(Player p) => ActiveLoans.Any(l => l.PlayerId == p.Id);
+
+    /// <summary>A coach in work at a US club on the open market (the NBA or the pyramid).</summary>
+    private bool LoansOn => Employed && !InCollege && League.Finance.OpenMarket && UsTier(HumanTeam) is not null;
+
+    private int RosterMinOf(Team t) => t == HumanTeam ? MyRosterMin : League.Teams.Contains(t) ? League.Finance.RosterMin : GameWorld.RosterMinimum;
+    private int RosterMaxOf(Team t) => League.Teams.Contains(t) ? League.Finance.RosterMax : GameWorld.RosterMaximum;
+
+    /// <summary>Whether a club's season is over (the NBA's when the summer starts; a world league's when its champion is crowned).</summary>
+    private bool LoanSeasonOver(Team t) => League.Teams.Contains(t) ? Phase == SessionPhase.Offseason
+        : World.LeagueOf(t) is not { } c || c.Season.IsComplete;
+
+    /// <summary>The borrower's league games played so far this season.</summary>
+    private int LeagueGamesPlayed(Team t) => World.LeagueOf(t) is { } c
+        ? c.Season.Fixtures.Count(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id)) : 0;
+
+    /// <summary>The share of a world club's league games still to play (1 before the first).</summary>
+    private double LeagueShareLeft(Team t)
+    {
+        if (World.LeagueOf(t) is not { } c) return 1;
+        var games = c.Season.Fixtures.Where(f => f.Stage == CompetitionSeason.RegularSeason && (f.HomeId == t.Id || f.AwayId == t.Id)).ToList();
+        return games.Count == 0 ? 1 : games.Count(f => !f.Played) / (double)games.Count;
+    }
+
+    /// <summary>Whether today is a loan day: Oct 18 before opening night, Jan 3 and Jan 12 in the window.</summary>
+    private bool LoanDay => Phase == SessionPhase.Preseason && Today == new DateOnly(League.Season, Loans.PreseasonMonth, Loans.PreseasonDay)
+        || JanuaryWindowStories && Today.Day is Loans.JanuarySecond or Loans.JanuaryFirst;
+
+    /// <summary>Each day: loans whose season is over go back, old offers lapse, and on a loan day new ones come.</summary>
+    private void LoansDay()
+    {
+        foreach (var l in ActiveLoans.ToList())
+            if (Phase == SessionPhase.Offseason || FindTeam(l.BorrowerId) is not { } b || FindTeam(l.ParentId) is not { } par
+                || LoanSeasonOver(b) || LoanSeasonOver(par))
+                EndLoan(l);
+        LoanOffers.RemoveAll(o => o.Expires < Today);
+        if (!LoansOn || !LoanDay) return;
+        int salt = Today.Month == 10 ? 41 : Today.Day == Loans.JanuaryFirst ? 42 : 43;
+        OfferYouALoan(salt);
+        AskForYourPlayer(salt + 10);
+    }
+
+    /// <summary>Whether he has had an offer or request this season already (one a season a man: an answer stands).</summary>
+    private bool LoanOfferedLately(Player p) => LoanOffers.Any(o => o.PlayerId == p.Id)
+        || Inbox.Any(m => (m.Title == $"Loan offer: {p.Name}" || m.Title == $"Loan request: {p.Name}") && m.Date >= new DateOnly(League.Season, 8, 1));
+
+    /// <summary>The young players a club would lend: 24 or under, under contract, outside its best nine, not already away.</summary>
+    private List<Player> Lendable(Team t)
+    {
+        var best = t.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(Loans.ParentKeeps).ToHashSet();
+        return t.Roster.Where(p => !best.Contains(p) && p.Age(Today) <= Loans.MaxAge && p.Contract is { Years: >= 1, Salary: > 0 }
+                                   && !OnLoan(p) && p.IsAvailable(Today))
+            .OrderBy(p => p.Id).ToList();
+    }
+
+    /// <summary>The ability a player needs to be in a club's rotation (its seventh best now).</summary>
+    private static int StarterLine(Team t) => t.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).Skip(Loans.BorrowerStarts - 1).DefaultIfEmpty(0).First();
+
+    /// <summary>A bigger US club offers you (a lower club) one of its young players who would be in your rotation.</summary>
+    private void OfferYouALoan(int salt)
+    {
+        if (UsTier(HumanTeam) is not int mine || mine < 2 || HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return;
+        int line = StarterLine(HumanTeam);
+        var pool = League.Teams.Concat(World.Clubs).Where(t => t != HumanTeam && UsTier(t) is int tier && tier < mine
+                                                             && t.Roster.Count - 1 >= RosterMinOf(t))
+            .SelectMany(t => Lendable(t).Select(p => (p, t)))
+            .Where(x => x.p.CurrentAbility >= line && !LoanOfferedLately(x.p))
+            .Select(x => (x.p, x.t, pays: HumanTeam.Money.Ready ? Loans.PaysWithin(x.p.Contract!.Salary, mine - UsTier(x.t)!.Value, Budgets.Room(HumanTeam))
+                                                                : Loans.BorrowerPays(x.p.Contract!.Salary, mine - UsTier(x.t)!.Value)))
+            .Where(x => x.pays != null).Select(x => (x.p, x.t, pays: x.pays!.Value))
+            .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).Take(6).ToList();
+        if (pool.Count == 0) return;
+        var (p, parent, pays) = pool[(int)(VeteranBids.Unit(Seed, League.Season, HumanTeam.Id, salt) * pool.Count) % pool.Count];
+        var offer = new LoanOffer { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = HumanTeam.Id, BorrowerPays = pays, Expires = Today.AddDays(Loans.OpenDays) };
+        LoanOffers.Add(offer);
+        int down = mine - UsTier(parent)!.Value;
+        int rank = HumanTeam.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
+        Post($"Loan offer: {p.Name}",
+            $"{parent.FullName} ({ContextOf(parent).Name}, {Loans.TiersWords(down)}) will loan you {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) "
+            + $"for the rest of the season. He'd be your {CareerWatch.Ordinal(rank)}-best player. "
+            + $"You'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%), for the games left; they pay the rest. "
+            + $"He goes back when the season ends, and he can't be sold or released while he's here.{(HumanTeam.Money.Tight ? " Money is tight here: a loan is a rotation player without a fee." : "")}\n\n"
+            + $"Accept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
+    }
+
+    /// <summary>A lower US club asks to borrow one of your young players who isn't in your rotation and would be in theirs.</summary>
+    private void AskForYourPlayer(int salt)
+    {
+        if (UsTier(HumanTeam) is not int mine || mine >= 5 || HumanTeam.Roster.Count - 1 < MyRosterMin) return;
+        var spare = Lendable(HumanTeam).Where(p => !LoanOfferedLately(p) && !IncomingBids.Any(b => b.PlayerId == p.Id)).ToList();
+        if (spare.Count == 0) return;
+        var p = spare[(int)(VeteranBids.Unit(Seed, League.Season, HumanTeam.Id, salt) * spare.Count) % spare.Count];
+        var clubs = World.Clubs.Where(t => UsTier(t) is int tier && tier > mine && t.Money.Ready && t.Roster.Count < RosterMaxOf(t)
+                                           && StarterLine(t) <= p.CurrentAbility)
+            .Select(t => (t, pays: Loans.PaysWithin(p.Contract!.Salary, UsTier(t)!.Value - mine, Budgets.Room(t))))
+            .Where(x => x.pays != null).Select(x => (x.t, pays: x.pays!.Value))
+            // the nearest tier first: a loan to the level just below is where he learns the most
+            .OrderBy(x => UsTier(x.t)).ThenBy(x => x.t.Id).ToList();
+        if (clubs.Count == 0) return;
+        int nearest = UsTier(clubs[0].t)!.Value;
+        clubs = clubs.Where(x => UsTier(x.t) == nearest).ToList();
+        var (borrower, pays) = clubs[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 1) * clubs.Count) % clubs.Count];
+        var offer = new LoanOffer { PlayerId = p.Id, ParentId = HumanTeam.Id, BorrowerId = borrower.Id, BorrowerPays = pays, Expires = Today.AddDays(Loans.OpenDays), ForYourPlayer = true };
+        LoanOffers.Add(offer);
+        int down = UsTier(borrower)!.Value - mine;
+        int rank = borrower.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
+        int ours = HumanTeam.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
+        Post($"Loan request: {p.Name}",
+            $"{borrower.FullName} ({ContextOf(borrower).Name}, {Loans.TiersWords(down)}) ask to borrow {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) for the rest of the season. "
+            + $"He's your {CareerWatch.Ordinal(ours)}-best player; there he'd be their {CareerWatch.Ordinal(rank)}-best, and he'd play. "
+            + $"They'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%) for the games left; your club pays the rest and keeps his contract. "
+            + $"He comes back when the season ends.\n\nAccept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
+    }
+
+    /// <summary>Why an open offer can't be accepted now, or null.</summary>
+    public string? LoanBlocked(LoanOffer o)
+    {
+        if (RosterMovesClosed is { } closed) return closed;
+        if (FindTeam(o.ParentId) is not { } parent || FindTeam(o.BorrowerId) is not { } borrower
+            || parent.Roster.FirstOrDefault(x => x.Id == o.PlayerId) is not { } p || OnLoan(p))
+            return "That loan is no longer on the table.";
+        if (o.ForYourPlayer)
+            return HumanTeam.Roster.Count - 1 < MyRosterMin ? $"You can't lend him now: you'd have {HumanTeam.Roster.Count - 1} of the {MyRosterMin} players your league needs." : null;
+        if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
+        if (HumanTeam.Money.Ready && o.BorrowerPays > Budgets.Room(HumanTeam)) return $"His {Budgets.Money(o.BorrowerPays)} doesn't fit your wage room ({Budgets.Money(Math.Max(0, Budgets.Room(HumanTeam)))}).";
+        if (parent.Roster.Count - 1 < RosterMinOf(parent)) return $"{parent.FullName} can't spare him now.";
+        return null;
+    }
+
+    /// <summary>Accept a loan offer or request: he moves at once.</summary>
+    public string AcceptLoan(LoanOffer o)
+    {
+        if (LoanBlocked(o) is { } why) { if (why.StartsWith("That loan")) LoanOffers.Remove(o); return why; }
+        LoanOffers.Remove(o);
+        var parent = FindTeam(o.ParentId)!; var borrower = FindTeam(o.BorrowerId)!;
+        var p = parent.Roster.First(x => x.Id == o.PlayerId);
+        StartLoan(p, parent, borrower, o.BorrowerPays);
+        SaveNow();
+        return o.ForYourPlayer ? $"{p.Name} goes to {borrower.FullName} on loan for the rest of the season." : $"{p.Name} joins you on loan from {parent.FullName}.";
+    }
+
+    /// <summary>Decline a loan offer or request.</summary>
+    public void DeclineLoan(LoanOffer o)
+    {
+        LoanOffers.Remove(o);
+        if (FindTeam(o.ForYourPlayer ? o.BorrowerId : o.ParentId) is { } t && FindPlayer(o.PlayerId) is { } p)
+            Post($"Loan turned down: {p.Name}", o.ForYourPlayer ? $"You told {t.TheFullName} that {p.Name} stays with you." : $"You told {t.TheFullName} you don't need {p.Name} this season.", "Transactions");
+        SaveNow();
+    }
+
+    /// <summary>A player by id, at any club.</summary>
+    private Player? FindPlayer(int id) => League.Teams.Concat(World.Clubs).SelectMany(t => t.Roster).FirstOrDefault(x => x.Id == id);
+
+    /// <summary>He moves to the borrower for the rest of the season; the borrower pays its part for the games left.</summary>
+    internal void StartLoan(Player p, Team parent, Team borrower, long pays)
+    {
+        parent.Roster.Remove(p);
+        borrower.Roster.Add(p);
+        p.TeamId = borrower.Id;
+        Engine.Lineups.Departed(parent, p, Today); Engine.Lineups.Joined(borrower, p, Today);
+        long full = p.Contract!.Salary;
+        pays = Math.Min(pays, full);
+        p.Contract.Salary = pays;
+        parent.LoanedOutWages += full - pays;
+        long now = Loans.PaidNow(pays, LeagueShareLeft(borrower));
+        borrower.Money.Balance -= now; parent.Money.Balance += now;
+        ActiveLoans.Add(new LoanDeal { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = borrower.Id, FullSalary = full, BorrowerPays = pays, Since = Today, GamesBefore = LeagueGamesPlayed(borrower) });
+        IncomingBids.RemoveAll(b => b.PlayerId == p.Id); AgreedFees.Remove(p.Id); TransferTargets.Remove(p.Id);
+        LoanOffers.RemoveAll(o => o.PlayerId == p.Id);
+        string money = now > 0 ? $" {borrower.FullName} pay {Budgets.Money(now)} toward his wages for the games left." : "";
+        if (parent == HumanTeam)
+            Post($"On loan: {p.Name} to {borrower.FullName}", $"{p.Name} joins {borrower.FullName} ({ContextOf(borrower).Name}) on loan for the rest of the season.{money} He comes back when the season ends.", "Roster");
+        else if (borrower == HumanTeam)
+            Post($"On loan: {p.Name} joins you", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) joins you on loan from {parent.FullName} for the rest of the season, on {Budgets.Money(pays)} a year (your part of his wage).{(now > 0 ? $" The club pays {Budgets.Money(now)} for the games left." : "")} He goes back when the season ends.", "Roster");
+    }
+
+    /// <summary>He goes back to his club, on his full wage.</summary>
+    private void EndLoan(LoanDeal l)
+    {
+        ActiveLoans.Remove(l);
+        var parent = FindTeam(l.ParentId); var borrower = FindTeam(l.BorrowerId);
+        if (parent != null) parent.LoanedOutWages = Math.Max(0, parent.LoanedOutWages - (l.FullSalary - l.BorrowerPays));
+        var p = borrower?.Roster.FirstOrDefault(x => x.Id == l.PlayerId);
+        if (p == null || parent == null || borrower == null) return;
+        int games = Math.Max(0, LeagueGamesPlayed(borrower) - l.GamesBefore);
+        borrower.Roster.Remove(p);
+        parent.Roster.Add(p);
+        p.TeamId = parent.Id;
+        if (p.Contract != null) p.Contract.Salary = l.FullSalary;
+        Engine.Lineups.Departed(borrower, p, Today); Engine.Lineups.Joined(parent, p, Today);
+        string spell = games > 0 ? $" {borrower.FullName} played {games} {(games == 1 ? "game" : "games")} while he was there." : "";
+        if (parent == HumanTeam)
+            Post($"Back from loan: {p.Name}", $"{p.Name} is back from his loan at {borrower.FullName}, their season over.{spell} He's on your roster again, on his {Budgets.Money(l.FullSalary)} wage."
+                + (parent.Roster.Count > RosterMaxOf(parent) ? $" That makes {parent.Roster.Count} players, over your league's {RosterMaxOf(parent)}: release one before your next game." : ""), "Roster");
+        else if (borrower == HumanTeam)
+            Post($"Loan over: {p.Name}", $"{p.Name} goes back to {parent.FullName}: the season is over.{spell}", "Roster");
+    }
+
+    /// <summary>After a load: the parent clubs' payroll carries their part of the wages of players away on loan.</summary>
+    internal void RebuildLoanWages()
+    {
+        foreach (var t in League.Teams.Concat(World.Clubs)) t.LoanedOutWages = 0;
+        foreach (var l in ActiveLoans) if (FindTeam(l.ParentId) is { } t) t.LoanedOutWages += l.FullSalary - l.BorrowerPays;
+    }
+}

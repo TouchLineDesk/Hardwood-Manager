@@ -370,7 +370,7 @@ public sealed partial class TeamViewModel
             // H528: in your summer the deals that have ended aren't payroll until you re-sign them: count what the summer page
             // counts (`MyCommittedWages` against `MySummerBudget`) and name the deals up for renewal beside it.
             var up = IsYours ? s.MyExpiring : Array.Empty<Player>();
-            long payroll = up.Count > 0 ? s.MyCommittedWages : t.Roster.Sum(p => p.Contract?.Salary ?? 0);
+            long payroll = up.Count > 0 ? s.MyCommittedWages : ContractMarket.Payroll(t);
             long budget = IsYours && s.Employed ? s.MySummerBudget : t.Money.WageBudget;   // review: the summer budget stays once every deal is decided
             long room = budget - payroll;
             long upWages = up.Sum(p => p.Contract?.Salary ?? 0);

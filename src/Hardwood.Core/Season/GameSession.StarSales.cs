@@ -17,7 +17,7 @@ public sealed partial class GameSession
     /// <summary>Your best players a bigger club would pay for (best first): under contract past today, 31 or under.</summary>
     public List<Player> StarsOnShow() => !StarBidsOn ? new()
         : HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(StarBids.Considered)
-            .Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= StarBids.MaxAge).ToList();
+            .Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= StarBids.MaxAge && !OnLoan(p)).ToList();
 
     /// <summary>January's star bids, on their days.</summary>
     private void StarBidsJanuaryDay()

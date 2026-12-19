@@ -179,7 +179,7 @@ public sealed partial class TeamViewModel : PageViewModel
         bool program = s.IsCollegeProgram(t);
         string boss = program ? "Athletic director" : "Owner";
         Club = $"Coach: {coach} · {boss}: {(t.Owner.Name.Length > 0 ? t.Owner.Name + ", " : "")}{t.Owner.Style.ToLowerInvariant()} · Arena: {(Hardwood.Core.World.RealClubs.ArenaOf(t) is { } arena ? $"{arena}, " : "")}{t.ArenaCapacity:N0}";
-        Money = t.Money.Ready ? $"Revenue ${t.Money.Revenue / 1e6:F1}M · Wage budget ${t.Money.WageBudget / 1e6:F1}M · Payroll ${t.Roster.Sum(p => p.Contract?.Salary ?? 0) / 1e6:F1}M" : "";
+        Money = t.Money.Ready ? $"Revenue ${t.Money.Revenue / 1e6:F1}M · Wage budget ${t.Money.WageBudget / 1e6:F1}M · Payroll ${ContractMarket.Payroll(t) / 1e6:F1}M" : "";
         var chips = new List<Hardwood.Desktop.Controls.Chip>();
         if (home != null)
         {
@@ -208,7 +208,7 @@ public sealed partial class TeamViewModel : PageViewModel
         var drawn = BuildOverview(s, t);
         if (t.Money.Ready)
         {
-            long payroll = t.Roster.Sum(p => p.Contract?.Salary ?? 0);
+            long payroll = ContractMarket.Payroll(t);
             chips.Add(new("Revenue", PlayerViewModel.Money(t.Money.Revenue), "a season"));
             chips.Add(new("Payroll", PlayerViewModel.Money(payroll), $"budget {PlayerViewModel.Money(t.Money.WageBudget)}",
                 payroll > t.Money.WageBudget ? "bad" : payroll > t.Money.WageBudget * 0.95 ? "warn" : "good"));
