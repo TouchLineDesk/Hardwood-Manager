@@ -290,7 +290,8 @@ public class Run284TacticMovementTests
         Assert.True(run.Variants >= 3 && grind.Variants >= 3, "trips vary");
         // Run 389 (H394): the two rates below are read over three games (Rates_follow_the_plan): one game's ~40 stops a
         // side left seed 3 at 21% v 18% once more turnovers and offensive rebounds made other games of it.
-        Assert.True(run.PassesPerTrip >= grind.PassesPerTrip, $"passes {run.PassesPerTrip:0.00} v {grind.PassesPerTrip:0.00}");
+        // Run 482 (H666): the passes too. With stretch bigs a single game's pass rates swing about ±0.15 a side (seed 3: 2.33 v
+        // 2.40), so the comparison is read over twenty games in Rates_follow_the_plan.
         Assert.True(run.Spacing > grind.Spacing + 2, $"spacing {run.Spacing:0.0} v {grind.Spacing:0.0}");
 
         // Presentation only: the same game unwatched scores the same.
@@ -300,11 +301,13 @@ public class Run284TacticMovementTests
     }
 
     /// <summary>Run 389: the pass and run rates of <see cref="Two_teams_with_different_tactics_look_different"/>, averaged
-    /// over seeds 3, 7 and 11 (one game is about 40 stops a side).</summary>
+    /// over seeds 3, 7 and 11 (one game is about 40 stops a side). Run 482 (H666): over seeds 1-20. Once stretch bigs kept
+    /// their threes, three games read 2.43 v 2.38 passes a trip while twenty read 2.57 v 2.40 (single games from 2.33 v 2.40
+    /// to 2.77 v 2.20).</summary>
     [Fact]
     public void Rates_follow_the_plan()
     {
-        var games = new[] { 3, 7, 11 }.Select(sd => Watch(Runners, Grinders, sd)).ToList();
+        var games = Enumerable.Range(1, 20).Select(sd => Watch(Runners, Grinders, sd)).ToList();
         double runPass = games.Average(g => g.Home.PassesPerTrip), grindPass = games.Average(g => g.Away.PassesPerTrip);
         double runPush = games.Average(g => g.Home.PushedAfterStop), grindPush = games.Average(g => g.Away.PushedAfterStop);
         _out.WriteLine($"passes {runPass:0.00} v {grindPass:0.00}; ran after a stop {runPush:P0} v {grindPush:P0}");

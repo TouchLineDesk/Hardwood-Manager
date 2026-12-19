@@ -28,6 +28,9 @@ public class ThreesLeaderTests
     private static (double tpa, double pct, int bigNights) Shooter(EngineConfig cfg)
     {
         cfg.FamiliarityLogit = 0;   // run 463 (K52): measure the cap alone (familiarity moves this 60-game seed's big nights)
+        // Run 482 (H666): and without the stretch rule or the shooter's own long-rebound share: the gunner is his club's best
+        // player, here in a big role, so those move both sides of the comparison and only blur the cap's effect.
+        cfg.StretchRateFrom = 100; cfg.ThreeShooterCrashShare = 1.0;
         var league = new WorldGenerator(new Rng(19)).Generate("Test League", 2026, new DateOnly(2026, 10, 1));
         var home = league.Teams[0];
         var gunner = home.Roster.OrderByDescending(p => p.CurrentAbility).First();

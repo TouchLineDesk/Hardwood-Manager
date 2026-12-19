@@ -1,4 +1,5 @@
 using Hardwood.Core;
+using Hardwood.Core.Engine;
 using Hardwood.Core.Generation;
 using Hardwood.Core.Model;
 using Hardwood.Core.Season;
@@ -9,8 +10,9 @@ namespace Hardwood.Tests.LeagueSeason;
 
 /// <summary>
 /// Run 481 (USA depth plan U3; H664, H666): real awards and big men. A quick result's rebounds and assists follow each man's
-/// position and his own rebounding and passing; a league's MVP vote weighs a man against the starters at his position. (H666,
-/// stretch bigs' threes in the full engine, is its own run.)
+/// position and his own rebounding and passing; a league's MVP vote weighs a man against the starters at his position; a real
+/// stretch big keeps shooting threes in a big man's role. Run 482 (U3 part 2): the stretch rule in the full engine, and a
+/// three-point shooter is out of the pack for his own miss.
 /// </summary>
 public class BigMenTests
 {
@@ -37,7 +39,7 @@ public class BigMenTests
     }
 
     [Fact]
-    public void A_48_minute_quick_game_has_NBA_like_rebounds_and_assists()
+    public void A_48_minute_quick_game_has_NBA_like_rebounds_and_assists_and_the_same_score()
     {
         var league = new WorldGenerator(new Rng(77)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         var home = league.Teams[0]; var away = league.Teams[1];
@@ -82,4 +84,91 @@ public class BigMenTests
         Assert.Equal(star, ranked.Value.Lines[1].PlayerId);
     }
 
+    [Fact]
+    public void A_stretch_big_in_a_post_role_keeps_taking_his_threes()
+    {
+        var league = new WorldGenerator(new Rng(61)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
+        var home = league.Teams[0]; var away = league.Teams[1];
+        var big = home.Roster.Where(p => p.PrimaryPosition is Position.C or Position.PF).OrderByDescending(p => p.CurrentAbility).First();
+        big.Tendencies.ThreePointRate = 30;
+        home.Tactic.Roles[big.Id] = Role.PostScorer;
+        double Threes(EngineConfig cfg)
+        {
+            var sim = new GameSimulator(cfg);
+            int tpa = 0, games = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                var r = sim.Simulate(home, away, Rules.Nba, 700 + (ulong)i);
+                if (r.Home.Lines.FirstOrDefault(l => l.Player.Id == big.Id) is { } line && line.Minutes > 0) { tpa += line.ThreePA; games++; }
+            }
+            return tpa / (double)Math.Max(1, games);
+        }
+        var before = EngineConfig.Default;
+        before.StretchRateFrom = 1000;   // the role's 0.4 on threes, as before run 481
+        double was = Threes(before), now = Threes(EngineConfig.Default);
+        Assert.True(now > 1.8 * was, $"3PA a game: {was:F2} before, {now:F2} now");
+    }
+
+    [Fact]
+    public void A_big_with_no_three_habit_is_unchanged_by_the_stretch_rule()
+    {
+        GameResult Play(EngineConfig cfg)
+        {
+            var league = new WorldGenerator(new Rng(61)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
+            var home = league.Teams[0]; var away = league.Teams[1];
+            foreach (var p in home.Roster.Concat(away.Roster)) p.Tendencies.ThreePointRate = Math.Min(p.Tendencies.ThreePointRate, 15);
+            return new GameSimulator(cfg).Simulate(home, away, Rules.Nba, 4242);
+        }
+        var off = EngineConfig.Default;
+        off.StretchRateFrom = 1000;
+        var a = Play(EngineConfig.Default);
+        var b = Play(off);
+        Assert.Equal(a.Home.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)), b.Home.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)));
+        Assert.Equal(a.Away.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)), b.Away.Lines.Select(l => (l.Player.Id, l.Points, l.ThreePA)));
+    }
+
+    [Fact]
+    public void A_three_point_shooter_is_not_in_the_pack_for_his_own_miss()
+    {
+        // Run 482 (H666): once stretch bigs kept their threes, offensive rebounds read 12.5 a team (real 2024-25 about 11.3)
+        // because a big's long miss still counted his full pull on the glass, as if he stood under the rim.
+        var league = new WorldGenerator(new Rng(61)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
+        var home = league.Teams[0]; var away = league.Teams[1];
+        var big = home.Roster.Where(p => p.PrimaryPosition is Position.C or Position.PF).OrderByDescending(p => p.CurrentAbility).First();
+        big.Tendencies.ThreePointRate = 40; big.Attributes[Attr.OffensiveRebounding] = 18;
+        home.Tactic.Roles[big.Id] = Role.PostScorer;
+        (int bigOreb, int teamOreb) Boards(EngineConfig cfg)
+        {
+            var sim = new GameSimulator(cfg);
+            int mine = 0, team = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                var r = sim.Simulate(home, away, Rules.Nba, 900 + (ulong)i);
+                mine += r.Home.Lines.Where(l => l.Player.Id == big.Id).Sum(l => l.OReb);
+                team += r.Home.Lines.Sum(l => l.OReb);
+            }
+            return (mine, team);
+        }
+        var old = EngineConfig.Default;
+        old.ThreeShooterCrashShare = 1.0;
+        var was = Boards(old); var now = Boards(EngineConfig.Default);
+        Assert.InRange(EngineConfig.Default.ThreeShooterCrashShare, 0.0, 0.5);
+        Assert.True(now.teamOreb < was.teamOreb, $"team offensive rebounds {was.teamOreb} → {now.teamOreb} in 30 games");
+        // (The big's own total isn't compared: the games diverge after the first changed board, and he still takes his
+        // teammates' misses in the paint.)
+    }
+
+    [Fact]
+    public void Only_the_big_roles_are_lifted_and_only_for_a_shooter()
+    {
+        // Review (PR #562): the stretch rule is for the big roles only; a Slasher with a high three rate keeps his 0.7.
+        var cfg = EngineConfig.Default;
+        int corner = (int)ShotZone.CornerThree, rim = (int)ShotZone.Rim;
+        foreach (var r in new[] { Role.Slasher, Role.ScoringGuard, Role.PointForward, Role.ThreeAndD })
+            Assert.Equal(Roles.Info(r).ZoneMix[corner], GameSimulator.StretchZone(cfg, r, Roles.Info(r).ZoneMix[corner], corner, 40));
+        Assert.Equal(0.4, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 15));      // no three habit: as before
+        Assert.Equal(0.5, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 20), 3);   // halfway
+        Assert.Equal(1.0, GameSimulator.StretchZone(cfg, Role.RimProtector, 0.2, corner, 32));    // a Wembanyama
+        Assert.Equal(1.4, GameSimulator.StretchZone(cfg, Role.PostScorer, 1.4, rim, 32));         // the rim is untouched
+    }
 }
