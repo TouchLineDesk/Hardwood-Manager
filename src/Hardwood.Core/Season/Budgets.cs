@@ -172,10 +172,12 @@ public static class Budgets
             var m = t.Money;
             double wp = winPct(t);
             long staff = t.Staff.Sum(s => s.Salary);
-            m.Balance += m.Income - ContractMarket.Payroll(t) - staff;
+            long income = m.Income, wages = ContractMarket.Payroll(t) + staff;
+            m.Balance += income - wages;
             // Item M (#281): running costs, projects, ageing, and the owner's investments (or your proposals).
             // L5 (run 485): a lower division's facilities cost what its tight economy can pay (running costs and projects at its share).
             Franchise.Summer(t, m.Tight ? (long)(lr * TightRevenue) : lr, typical, endedSeason + 1);
+            m.Facilities.LastIncome = income; m.Facilities.LastWages = wages;
             // D81 (run 169): the season's match-day plan moves the fan base (0 at standard), then next season's prices come in.
             m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (FanBases.DriftTarget(t) - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
                 + Business.FanDelta(m.Business.Now)
@@ -198,6 +200,8 @@ public static class Budgets
             m.SeasonsAtLevel++;
             double share = WageShare(t);
             if (m.Balance < -m.Revenue * 0.25) share -= 0.06;       // in debt: the owner cuts back
+            // L5 part 2 (run 487): a careful lower-division owner cuts back as soon as the club owes anything.
+            else if (m.Tight && m.Balance < 0 && Franchise.StyleOf(t.Owner) == Franchise.MoneyStyle.Careful) share -= 0.04;
             else if (m.Balance > m.Revenue * 0.5) share += 0.02;    // flush: a little more to spend
             m.WageBudget = Round(m.Income * share);
             if (endedSeason >= 0 && m.Balance >= 0)
