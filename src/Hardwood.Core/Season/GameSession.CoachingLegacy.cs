@@ -52,13 +52,10 @@ public sealed partial class GameSession
             if (book.Has(key)) continue;
             book.Milestones.Add(new CoachMilestone { Key = key, Date = Today, Text = title });
             Post(title, body, "Board");
-            cw.News.Add(($"{Coach.Name}: {NewsWords(title)}", body));
+            // H657 (run 486): the world's line said the same thing again on the same day ("Alex Morgan: his first NCAA
+            // tournament"); your own milestone is told once, in your message. Hall of Fame and tree news stay world news.
         }
     }
-
-    /// <summary>"Your first Final Four" → "his first Final Four" for the news.</summary>
-    private static string NewsWords(string title) =>
-        title.StartsWith("Your ") ? "his " + title[5..] : title;
 
     /// <summary>Your assistant who takes a computer program's head job this spring, if one is ready (see
     /// <see cref="CoachingLegacy.AssistantReady"/>): never a bigger job than yours, and never a name already on a bench.</summary>

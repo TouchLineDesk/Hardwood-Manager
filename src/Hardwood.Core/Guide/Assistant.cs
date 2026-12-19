@@ -323,6 +323,11 @@ public static class Assistant
         }
 
         // ---- the board
+        // H654 (run 486): a club certain to go down isn't "all clear" while it waits for the review: the review judges the
+        // relegation, and a coach who has gone down can lose the job (a second relegation, a final warning).
+        if (s.Job.Confidence >= BoardPatienceLine && s.Job.Current is { Achieved: null } && !s.HiredAfterSeason() && s.RelegatedTo() is { } down)
+            yield return new($"relegated-{s.League.Season}", 14, $"Relegated: the owner's review will judge it",
+                $"The club goes down to {down} at the end of the summer. The owner reviews the season when it ends, and a coach who goes down can lose the job. {Goal(s)}", "Board");
         if (s.Job.Confidence < BoardPatienceLine)
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
                 $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");

@@ -13,7 +13,7 @@
       <Button Command="{Binding Go}" Height="28" Padding="11,0" Margin="0,0,6,4" CornerRadius="14" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Edge}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="11" VerticalAlignment="Center"/></Button>
     </DataTemplate>
     <DataTemplate DataType="vm:DrawnFact">
-      <Border Background="#4D000000" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6" ToolTip.Tip="{Binding Tip}"><StackPanel><TextBlock Text="{Binding Key}" Foreground="#C8CDD6" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="15" FontWeight="Black"/></StackPanel></Border>
+      <Border Background="#4D000000" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6" ToolTip.Tip="{Binding Tip}"><StackPanel><TextBlock Text="{Binding Key}" Foreground="#C8CDD6" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Value}" Foreground="{Binding Fg}" FontSize="15" FontWeight="Black" TextWrapping="Wrap"/></StackPanel></Border>
     </DataTemplate>
     <DataTemplate DataType="vm:DrawnStep">
       <Grid ColumnDefinitions="24,112,*,64" Margin="0,3">

@@ -78,6 +78,7 @@
                   <TextBlock Text="{Binding GoalTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
                   <TextBlock Grid.Column="1" Text="{Binding GoalTarget}" Classes="muted" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
+                <TextBlock Text="{Binding GoalDetail}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding GoalDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <c:SplitBar Height="34" Parts="{Binding GoalParts}" Lines="{Binding GoalLines}" Maximum="{Binding GoalMax}"/>
                 <ItemsControl ItemsSource="{Binding GoalKeys}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

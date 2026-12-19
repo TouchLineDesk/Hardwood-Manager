@@ -280,7 +280,11 @@ public sealed partial class HomeViewModel
                 new RelayCommand(() => { if (page != null) Shell.Navigate(page); }), blocks: false, tip: t.Detail));
         }
         // 3. Handled since this morning: a green Done until the day changes.
-        foreach (var (key, (title, _)) in _shownToday.Where(kv => !seen.Contains(kv.Key)).ToList())
+        // H658 (run 486): unread mail's key carries the newest message's id, so each new message left a "DONE · N unread messages"
+        // row behind. Mail is done only when no mail row is open, and then once (the latest).
+        bool mailOpen = seen.Any(k => k.StartsWith("inbox-", StringComparison.Ordinal));
+        string? lastMail = _shownToday.Keys.LastOrDefault(k => k.StartsWith("inbox-", StringComparison.Ordinal) && !seen.Contains(k));
+        foreach (var (key, (title, _)) in _shownToday.Where(kv => !seen.Contains(kv.Key) && (!kv.Key.StartsWith("inbox-", StringComparison.Ordinal) || !mailOpen && kv.Key == lastMail)).ToList())
             now.Add(new NeedItem
             {
                 Tag = "DONE", TagBg = DoneTagBg, TagFg = SoftGreen, Title = title, Button = "Done ✓", ButtonBg = B("#1D222C"), ButtonFg = SoftGreen,

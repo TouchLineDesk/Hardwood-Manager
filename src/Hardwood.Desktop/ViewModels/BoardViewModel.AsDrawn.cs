@@ -46,6 +46,8 @@ public sealed partial class BoardViewModel
     [ObservableProperty] private IReadOnlyList<SumChip> _sum = Array.Empty<SumChip>();
     [ObservableProperty] private string _goalTitle = "";
     [ObservableProperty] private string _goalTarget = "";
+    /// <summary>H653 (run 486): the whole goal under its short headline (empty when the headline says it all).</summary>
+    [ObservableProperty] private string _goalDetail = "";
     [ObservableProperty] private double _goalMax = 82;
     [ObservableProperty] private IReadOnlyList<BarPart> _goalParts = Array.Empty<BarPart>();
     [ObservableProperty] private IReadOnlyList<BarLine> _goalLines = Array.Empty<BarLine>();
@@ -117,6 +119,10 @@ public sealed partial class BoardViewModel
             : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : judged.Own ? $"{judged.Wins}-{judged.Losses} under you · target pace {Board.TargetPace(target, games, ctx)}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
         var paceTone = hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
+        // H653 (run 486): once the club is certain to go down, the result says so wherever the goal's result is told.
+        // Review: not for a coach hired after the season (that relegation isn't his); the tile's edge is red, whatever the pace said.
+        string? relegatedTo = hiredAfter ? null : s.RelegatedTo();
+        if (relegatedTo is { } down) { paceText = $"Relegated to {down} · " + LowerFirst(paceText); paceTone = bad; }
 
         // The wages, as the older chips count them (H45: in the summer the deals that are up aren't spent).
         long wages = s.MyExpiring.Count > 0 ? s.MyCommittedWages : ContractMarket.Payroll(t);
@@ -146,6 +152,12 @@ public sealed partial class BoardViewModel
         var lineTone = notJudging ? plain : paceTone;
         bool lowConfidence = job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine;
         BoardLineBrush = met == false || lineTone == bad ? bad : HasProposals || unmet || lineTone == warn || lowConfidence ? warn : SquadHeaderModel.Muted;
+        // H654 (run 486): a club certain to go down hears it before the review, which can cost the job (Home's assistant agrees).
+        if (!reviewed && relegatedTo is { } goingDown)
+        {
+            BoardLine = $"Relegated to {goingDown}: the owner's review will judge it, and a coach who goes down can lose the job. " + BoardLine.Replace(" The board needs nothing from you.", "");
+            if (BoardLineBrush != bad) BoardLineBrush = warn;
+        }
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";
@@ -174,7 +186,11 @@ public sealed partial class BoardViewModel
         Sum = sum;
         SumChip Chip(string label, double pts, string tip) => new(pts < -0.5 ? "−" : "+", label, $"{Math.Abs(pts):0}", pts >= 0.5 ? ChipGood : pts <= -0.5 ? ChipBad : ChipBg, pts >= 0.5 ? good : pts <= -0.5 ? bad : plain, tip);
 
-        GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(goal)}"; GoalTarget = e == null ? "" : $"about {target} wins needed";   // H248 (run 385): the yardstick, not a second goal
+        // H653 (run 486): a short headline with the whole goal as body text (five lines of headline type at 130% before).
+        string headline = e == null ? "" : Board.GoalHeadline(e, ctx);
+        GoalTitle = e == null ? "Season goal" : $"Season goal: {LowerFirst(headline)}";
+        GoalDetail = e == null || string.Equals(headline, goal, StringComparison.OrdinalIgnoreCase) ? "" : goal + ".";
+        GoalTarget = e == null ? "" : $"about {target} wins needed";   // H248 (run 385): the yardstick, not a second goal
         GoalMax = Math.Max(1, full);
         bool mine = !hiredAfter;
         // H265: where the club would finish: what it has, and your own win rate from here.
