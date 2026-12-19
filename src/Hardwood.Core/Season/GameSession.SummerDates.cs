@@ -65,6 +65,7 @@ public sealed partial class GameSession
         if (!JanuaryWindowStories) return;
         if (Today.Day == VeteranBids.FirstDay) BidForVeterans(VeteranBids.FirstDayBids, salt: 1);
         else if (Today.Day == VeteranBids.SecondDay) BidForVeterans(VeteranBids.SecondDayBids, salt: 2);
+        StarBidsJanuaryDay();   // run 484 (L4): bigger clubs bid for a lower club's best players on the 5th and 19th
         if (Today.Day == 31) WindowEve();
     }
 
@@ -83,7 +84,7 @@ public sealed partial class GameSession
             if (made >= count) break;
             if (IncomingBids.Any(b => b.PlayerId == p.Id)) continue;
             // Review (PR #539): one veteran bid a man a window: a bid rejected on the 8th doesn't come back on the 22nd.
-            if (Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Date.Year == Today.Year && m.Date.Month == 1 && m.Body.Contains("ends this summer"))) continue;
+            if (Inbox.Any(m => m.Title == $"Bid for {p.Name}" && m.Date.Year == Today.Year && m.Date.Month == 1 && (m.Body.Contains("ends this summer") || m.Body.Contains(StarBidMark)))) continue;
             long value = ValueOf(p, myScale);
             if (value <= 0) continue;
             long fee = VeteranBids.Fee(value, VeteranBids.Unit(Seed, League.Season, p.Id, salt));
