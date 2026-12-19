@@ -16,8 +16,10 @@ public sealed class StoppagePictureTests
     private readonly ITestOutputHelper _out;
     public StoppagePictureTests(ITestOutputHelper output) => _out = output;
 
+    // Run 482 (H666): seed 3 → 5. Seed 3's game now has no timeout at all (stretch bigs make it another game), and this
+    // test needs one to draw; seeds 5, 7 and 11 each have some.
     [Theory]
-    [InlineData(3)]
+    [InlineData(5)]
     [InlineData(7)]
     public void Dead_balls_and_timeouts_play_out_on_the_court(int seed)
     {

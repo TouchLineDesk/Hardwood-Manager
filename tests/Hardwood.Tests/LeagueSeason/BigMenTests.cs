@@ -153,6 +153,11 @@ public class BigMenTests
         old.ThreeShooterCrashShare = 1.0;
         var was = Boards(old); var now = Boards(EngineConfig.Default);
         Assert.InRange(EngineConfig.Default.ThreeShooterCrashShare, 0.0, 0.5);
+        // CI (run 482): college keeps the game it was tuned on; FIBA and the NBA take both rules.
+        var col = EngineConfig.Default.For(Rules.College);
+        Assert.True(col.StretchRateFrom >= 100 && col.ThreeShooterCrashShare == 1.0);
+        Assert.Equal(EngineConfig.Default.ThreeShooterCrashShare, EngineConfig.Default.For(Rules.Fiba).ThreeShooterCrashShare);
+        Assert.Equal(EngineConfig.Default.StretchRateFrom, EngineConfig.Default.For(Rules.Fiba).StretchRateFrom);
         Assert.True(now.teamOreb < was.teamOreb, $"team offensive rebounds {was.teamOreb} → {now.teamOreb} in 30 games");
         // (The big's own total isn't compared: the games diverge after the first changed board, and he still takes his
         // teammates' misses in the paint.)
