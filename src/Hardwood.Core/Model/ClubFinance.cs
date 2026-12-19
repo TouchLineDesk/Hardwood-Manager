@@ -36,6 +36,12 @@ public sealed class ClubFinance
     /// so the stretch doesn't compound.</summary>
     public long StretchBase { get; set; }
     public int StretchSeason { get; set; }
+    /// <summary>L5 (run 485, Danny's "tight, a real struggle"): the club plays in a US lower division (tiers 3-5), where money is
+    /// tight (<see cref="Season.Budgets.TightRevenue"/>). Not saved: the world sets it from the club's league when it indexes its
+    /// clubs (on load and after the summer's moves).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Tight { get; set; }
+
     /// <summary>Deep in debt (balance below half a season's revenue): no transfer fees until it recovers.</summary>
     public bool Embargo { get; set; }
 

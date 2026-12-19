@@ -85,10 +85,24 @@ public sealed partial class GameSession
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid {Budgets.Money(fee)} for {p.Name}, {who} (CA {p.CurrentAbility}, {p.Age(Today)}). "
                 + $"It's {StarBidMark}: they'd pay him about {Budgets.Money(demand.Wage)} a year (he's on {Budgets.Money(wage)} with you). "
                 + (wants ? "He wants to go." : "He'd listen, but he's settled here.")
-                + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.\n\n"
+                + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.{SaleBillsLine(fee)}\n\n"
                 + StarBids.Framing(fee, saved, raceLine, inRace, summer, race?.UpAlive == true) + $" Accept or reject on the Transactions page by {expires:MMM d}.", "Transactions");
             made++;
         }
     }
 
+
+    /// <summary>
+    /// L5 (run 485): in a lower division, where money is tight, what a fee means to the books: its share of a season's revenue,
+    /// and what it does to a debt. Empty elsewhere.
+    /// </summary>
+    internal string SaleBillsLine(long fee)
+    {
+        var m = HumanTeam.Money;
+        if (!m.Tight || !m.Ready || m.Revenue <= 0 || fee <= 0) return "";
+        string share = $" Money is tight here: the fee is {Math.Round(100.0 * fee / m.Revenue):0}% of a season's revenue";
+        if (m.Balance >= 0) return share + ".";
+        long debt = -m.Balance;
+        return share + (fee >= debt ? $" and would clear the club's {Budgets.Money(debt)} debt." : $" and would pay off {Budgets.Money(fee)} of the club's {Budgets.Money(debt)} debt.");
+    }
 }

@@ -112,6 +112,7 @@ public static class BalanceAudit
         var overCap = new List<double>(); var payroll = new List<double>(); var faPool = new List<double>(); var taxTeams = new List<double>();
         var devByAge = new Dictionary<int, List<int>>();
         var medBalance = new List<double>(); var richClubs = new List<double>(); var facLevel = new List<double>(); var facSpread = new List<double>(); var facTop = new List<double>(); var arenas = new List<double>(); var invested = new List<double>(); var paidOut = new List<double>();
+        var pyrBank = new List<double>(); var pyrDebt = new List<double>(); var pyrWages = new List<double>(); var pyrRich = new List<double>(); var pyrDebtLow = new List<double>(); var pyrUse = new List<double>(); var pyrStaff = new List<double>(); var pyrRev = new List<double>(); // L5 (run 485)
         var lowerOver = new List<double>(); var lowerWorst = new List<double>(); var smallestLocal = new List<double>();
         var overBudget = new List<double>(); var budgetUse = new List<double>(); var gradsSigned = new List<double>(); var bestGrad = new List<double>();
         var buyouts = new List<double>(); var stashes = new List<double>(); var signedAbroad = new List<double>(); var intlPicks = new List<double>(); var cameOver = new List<double>(); var faHome = new List<double>(); var faRegion = new List<double>();
@@ -177,6 +178,22 @@ public static class BalanceAudit
             {
                 lowerOver.Add(lower.Count(t => ContractMarket.Payroll(t) > t.Money.WageBudget * 1.05));
                 lowerWorst.Add(lower.Max(t => ContractMarket.Payroll(t) / (double)t.Money.WageBudget));
+            }
+            // L5 (run 485): tight lower-division money. Tiers 3-5: the median bank in seasons of revenue, the share of clubs in
+            // debt, and wages plus staff as a share of the season's income (a real lower-league club spends nearly all it earns).
+            var pyr = world.Competitions.Where(c => UsaPyramid.Level(c.Key) is >= 3 and <= 5).SelectMany(c => c.Clubs).Where(t => t.Money.Ready && t.Money.Revenue > 0).ToList();
+            if (pyr.Count > 0)
+            {
+                var banks = pyr.Select(t => t.Money.Balance / (double)t.Money.Revenue).OrderBy(x => x).ToList();
+                pyrBank.Add(banks[banks.Count / 2]);
+                pyrDebt.Add(pyr.Count(t => t.Money.Balance < 0) / (double)pyr.Count);
+                pyrRich.Add(pyr.Count(t => t.Money.Balance > t.Money.Revenue) / (double)pyr.Count);
+                pyrWages.Add(pyr.Average(t => (ContractMarket.Payroll(t) + t.Staff.Sum(x => x.Salary)) / (double)Math.Max(1, t.Money.Income)));
+                pyrUse.Add(pyr.Average(t => ContractMarket.Payroll(t) / (double)Math.Max(1, t.Money.WageBudget)));
+                pyrStaff.Add(pyr.Average(t => t.Staff.Sum(x => x.Salary) / (double)Math.Max(1, t.Money.Income)));
+                pyrRev.Add(world.Competitions.Where(c => UsaPyramid.Level(c.Key) == 4).SelectMany(c => c.Clubs).Where(t => t.Money.Ready).Select(t => t.Money.Revenue / 1e6).DefaultIfEmpty(0).Average());
+                var t5 = world.Competitions.Where(c => UsaPyramid.Level(c.Key) == 5).SelectMany(c => c.Clubs).Where(t => t.Money.Ready).ToList();
+                if (t5.Count > 0) pyrDebtLow.Add(t5.Count(t => t.Money.Balance < 0) / (double)t5.Count);
             }
             // Review #11 (run 32): a local league drained to one club by season 45 and the world crashed. Since D39 A (#385) every
             // lower tier is a league of 32: gated on the smallest in any season.
@@ -425,6 +442,14 @@ public static class BalanceAudit
             m.Add(new("NABL money", "Share of clubs averaging 4.5+ across their facilities", "0.00", facTop, null, null, "review #11: nearly all of them"));
             m.Add(new("NABL money", "USA tiers 2-3: clubs over their wage budget at season start", "0.0", lowerOver, null, null, "#363: relegated clubs' old contracts"));
             m.Add(new("NABL money", "USA tiers 2-3: worst payroll as share of budget", "0.00", lowerWorst, null, null, "#363: nabl-weak was 2.9 after two drops"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: median bank (seasons of revenue)", "0.00", pyrBank, null, null, "L5: lower-league clubs live season to season"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: share of clubs in debt", "0.00", pyrDebt, null, null, "L5: a real struggle, some clubs owe money"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: share holding more than a season's revenue", "0.00", pyrRich, null, null, "L5: few should"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: wages and staff as share of income", "0.00", pyrWages, null, null, "L5: lower-league clubs spend nearly all they earn"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: payroll as share of wage budget", "0.00", pyrUse, null, null, "L5"));
+            m.Add(new("Pyramid money", "USA tiers 3-5: staff as share of income", "0.00", pyrStaff, null, null, "L5"));
+            m.Add(new("Pyramid money", "USA tier 4: average revenue ($M)", "0.00", pyrRev, null, null, "L5"));
+            m.Add(new("Pyramid money", "USA tier 5: share of clubs in debt", "0.00", pyrDebtLow, null, null, "L5"));
             m.Add(new("Player movement", "USA tiers 2-5: the smallest league in any season (clubs)", "0", new() { smallestLocal.DefaultIfEmpty(32).Min() }, 30, 34, "D39 A: five tiers of 32 (review #11: a local league once drained to one club)"));
             m.Add(new("NABL money", "Spent on facilities a club a season ($M)", "0.0", invested, null, null, "running costs plus projects"));
             m.Add(new("NABL money", "Owners' distributions a club a season ($M)", "0.0", paidOut, null, null, "the last resort when there's nothing to build"));

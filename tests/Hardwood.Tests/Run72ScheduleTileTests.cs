@@ -151,6 +151,11 @@ public class Run72ScheduleTileTests
             Assert.True(vm.SeasonOver);
             Assert.False(vm.ShowNextGameButton);
             Assert.False(vm.ShowSimButtons);   // run 474 (H661): Continue becomes "Skip to the summer"; Sim week goes
+            // Run 485: a locker-room moment raised in the last days (seed 31 now: "Harmon and Haynes clash", Apr 5) is a real
+            // question and still holds Continue once the season is over; questions about games lapse (run 474). Answer it first.
+            Assert.All(s.OpenDecisions, q => Assert.Equal("locker", q.Kind));
+            foreach (var q in s.OpenDecisions.ToList()) s.Answer(q.Id, q.SafeOption);
+            vm.AfterTick();
             Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
             page.Refresh(); Settle();
             Assert.StartsWith(char.ToUpper(over![0]) + over[1..] + ": the rest of the playoffs go on without you", page.SeasonOver);

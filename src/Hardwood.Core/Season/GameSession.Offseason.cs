@@ -282,6 +282,8 @@ public sealed partial class GameSession
                 break;
             case OffseasonPhase.FreeAgency:
                 int levelBefore = MyLevel; string leagueBefore = HumanLeagueName;
+                // L5 (run 485, review): the money before the moves, which Complete() makes (EndSummer → Promote → Rescale).
+                (long Revenue, long Budget)? moneyBefore = Employed && !InCollege && HumanTeam.Money.Ready ? (HumanTeam.Money.Revenue, HumanTeam.Money.WageBudget) : null;
                 Offseason.DelegateSignings = Delegated.Signings;
                 Offseason.DelegateStaff = Delegated.StaffHiring;
                 if (Employed && InNabl) Offseason.HumanBudgetCap = MySummerBudget;
@@ -294,7 +296,12 @@ public sealed partial class GameSession
                 PostSummerSignings();
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);
-                if (NationalJobState.Code != null) { NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore; }
+                _summerMoneyBefore = moneyBefore;
+                if (NationalJobState.Code != null)
+                {
+                    NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore;
+                    NationalJobState.SummerRevenueBefore = moneyBefore?.Revenue; NationalJobState.SummerBudgetBefore = moneyBefore?.Budget;
+                }
                 if (BeforeJumpCallUpStep()) break; // run 420: the Olympic qualifiers' or U23 Nations Cup's twelve first
                 if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
                 FinishSummer();
@@ -311,6 +318,8 @@ public sealed partial class GameSession
     /// <summary>N3a (run 326): the club's level and league before the summer's end (for the promotion message). After a held
     /// summer they come from the save (<see cref="NationalCoaching.SummerLevelBefore"/>): the clubs have already moved.</summary>
     private (int Level, string League)? _summerLeagueBefore;
+    /// <summary>L5 (run 485): your club's revenue and wage budget before the summer's moves (for the move message's money line).</summary>
+    private (long Revenue, long Budget)? _summerMoneyBefore;
 
     /// <summary>The summer's end: the new season starts (after any summer tournament your nation played day by day).</summary>
     private void FinishSummer()
@@ -318,8 +327,12 @@ public sealed partial class GameSession
         var job = NationalJobState;
         var (levelBefore, leagueBefore) = job is { SummerLevelBefore: { } lv, SummerLeagueBefore: { } lg } ? (lv, lg)
             : _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
-        _summerLeagueBefore = null;
+        var moneyBefore = job is { SummerRevenueBefore: { } rv, SummerBudgetBefore: { } bg } ? (rv, bg) : _summerMoneyBefore;
+        _summerLeagueBefore = null; _summerMoneyBefore = null;
         job.SummerLevelBefore = null; job.SummerLeagueBefore = null; job.SummerTitle = null; job.SummerNextDay = null;
+        job.SummerRevenueBefore = null; job.SummerBudgetBefore = null;
+        long revenueBefore = moneyBefore?.Item1 ?? 0, budgetBefore = moneyBefore?.Item2 ?? 0;
+        int clubBefore = Employed ? HumanTeam.Id : -1;
         StartNewSeason();
         if (!Employed) CarrySummerSearch();
         // Promotion and relegation happen at the end of the summer (decision #79).
@@ -330,8 +343,26 @@ public sealed partial class GameSession
             // K7 (run 115): once per job; a second relegation is no free season.
             if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
             Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
-                up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
-                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.", "Board");
+                (up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
+                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.")
+                + (HumanTeam.Id == clubBefore ? MoveMoneyLine(up, revenueBefore, budgetBefore, leagueBefore) : ""), "Board");
         }
+    }
+
+    /// <summary>
+    /// L5 (run 485): what a move between leagues does to the money, for the promotion or relegation message: revenue and the
+    /// wage budget against last season's, the parachute going down, and a line on tight lower-division money. Empty when the
+    /// money hasn't been set (an older save's first summer).
+    /// </summary>
+    internal string MoveMoneyLine(bool up, long revenueBefore, long budgetBefore, string leagueBefore)
+    {
+        var m = HumanTeam.Money;
+        if (!m.Ready || revenueBefore <= 0) return "";
+        static string M(long v) => Budgets.Money(v);
+        string line = $" The money: revenue {M(m.Revenue)} this season and a wage budget of {M(m.WageBudget)} (in {leagueBefore} they'd have been {M(revenueBefore)} and {M(budgetBefore)}).";
+        if (up && m.Revenue > revenueBefore * 3 / 2) line += $" Promotion is the big money jump at this level: about {m.Revenue / (double)revenueBefore:0.0} times the revenue.";
+        if (!up && m.Parachute > 0) line += $" A parachute of {M(m.Parachute)} comes on top this season, less each year after.";
+        if (m.Tight) line += " Money is tight down here: the owner lets most of the revenue go on wages, so the gate, results and any player you sell decide whether the books balance.";
+        return line;
     }
 }

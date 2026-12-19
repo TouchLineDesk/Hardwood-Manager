@@ -21,6 +21,21 @@ public static class Budgets
     public static double WageShare(Jobs.Owner o) => Math.Clamp(0.65 + (o.Ambition - 11) * 0.012, 0.55, 0.74);
 
     /// <summary>
+    /// L5 (run 485, USA depth plan; Danny: "lower-division money: tight, a real struggle"). A US lower-division club (tiers 3-5,
+    /// <see cref="ClubFinance.Tight"/>) earns this share of what its league's market would give it: before, these clubs spent
+    /// 42% of their income on wages and staff and banked the rest (seeds 31/77, 10 seasons: median bank 0.86 seasons of revenue,
+    /// 1% in debt). Its owner lets nearly all of it go on wages (<see cref="TightWageShare"/>), so a season's books turn on
+    /// results, the gate and sales, and promotion (the G League isn't tight) is a big money jump.
+    /// </summary>
+    public const double TightRevenue = 0.62;
+    /// <summary>L5 (run 485): a lower-division owner's share of revenue for wages: 78% (careful) to 88% (win-now). It leaves about
+    /// what staff (about a tenth of a tight club's revenue) and running costs need, so a club that spends its whole budget about
+    /// breaks even, and the gate, results and sales decide the rest (review: 86-95% left a full spend losing money every season).</summary>
+    public static double TightWageShare(Jobs.Owner o) => Math.Clamp(0.83 + (o.Ambition - 11) * 0.01, 0.78, 0.88);
+    /// <summary>The owner's wage share for this club: <see cref="TightWageShare"/> in a US lower division, else <see cref="WageShare(Jobs.Owner)"/>.</summary>
+    public static double WageShare(Team t) => t.Money.Tight ? TightWageShare(t.Owner) : WageShare(t.Owner);
+
+    /// <summary>
     /// What staff are paid in a league, relative to NABL staff (critic review #3: a tier-5 club paid NABL-style staff
     /// wages out of a $0.8M revenue and lost money every season, even going 32-2).
     /// </summary>
@@ -94,19 +109,19 @@ public static class Budgets
             m.WageBudget = Math.Max(Round(m.WageBudget * k), floor);
             // The revenue still pays that budget at the owner's share (review): a club held at its payroll keeps the income
             // to pay it, rather than a cut that would put it in debt at the next books.
-            m.Revenue = Math.Min(m.Revenue, Math.Max(Round(m.Revenue * k), Round(m.WageBudget / WageShare(t.Owner))));
+            m.Revenue = Math.Min(m.Revenue, Math.Max(Round(m.Revenue * k), Round(m.WageBudget / WageShare(t))));
         }
     }
 
     /// <summary>A season's revenue: league market × (fan base, arena size against the league's typical arena, last season's record).</summary>
-    public static long Revenue(Team t, long leagueRevenue, double typicalArena, double lastWinPct)
+    public static long Revenue(Team t, long leagueRevenue, double typicalArena, double lastWinPct, bool? tight = null)
     {
         double fan = Math.Clamp(FanBases.MoneyFans(t), 0, 100) / 100.0;   // H476 (run 425): a real club's at half its distance from 50
         double arena = Math.Clamp(t.ArenaCapacity / Math.Max(1, typicalArena), 0.5, 1.5);
         // Item M (#281): premium seating and a renovated arena earn more than the league's average arena.
         double premium = 0.02 * t.Money.Facilities.Arena.Edge;
         double f = 0.85 + 0.3 * fan + 0.08 * (arena - 1) + 0.12 * (lastWinPct - 0.5) + premium;
-        return Round(leagueRevenue * Math.Clamp(f, 0.8, 1.2));
+        return Round(leagueRevenue * Math.Clamp(f, 0.8, 1.2) * ((tight ?? t.Money.Tight) ? TightRevenue : 1));
     }
 
     /// <summary>
@@ -126,7 +141,7 @@ public static class Budgets
             m.FanBase = FanBases.FirstDay(t, typical, rng.NextGaussian(0, 10));
             m.Revenue = Revenue(t, lr, typical, 0.5);
             long payroll = ContractMarket.Payroll(t);
-            m.WageBudget = Math.Max(Round(m.Revenue * WageShare(t.Owner)), Round(payroll * 1.04));
+            m.WageBudget = Math.Max(Round(m.Revenue * WageShare(t)), Round(payroll * 1.04));
             m.TransferBudget = Round(m.Revenue * 0.04 * (0.5 + t.Owner.Ambition / 20.0));
             m.Balance = Round(m.Revenue * rng.NextDouble() * 0.2);
             m.Ready = true;
@@ -159,7 +174,8 @@ public static class Budgets
             long staff = t.Staff.Sum(s => s.Salary);
             m.Balance += m.Income - ContractMarket.Payroll(t) - staff;
             // Item M (#281): running costs, projects, ageing, and the owner's investments (or your proposals).
-            Franchise.Summer(t, lr, typical, endedSeason + 1);
+            // L5 (run 485): a lower division's facilities cost what its tight economy can pay (running costs and projects at its share).
+            Franchise.Summer(t, m.Tight ? (long)(lr * TightRevenue) : lr, typical, endedSeason + 1);
             // D81 (run 169): the season's match-day plan moves the fan base (0 at standard), then next season's prices come in.
             m.FanBase = Math.Clamp(m.FanBase + (wp - 0.5) * 10 + (champion(t) ? 3 : 0) + (FanBases.DriftTarget(t) - m.FanBase) * 0.06 + 0.6 * m.Facilities.Arena.Edge
                 + Business.FanDelta(m.Business.Now)
@@ -180,7 +196,7 @@ public static class Budgets
             if (m.ParachuteYears <= 0) { m.Parachute = 0; m.ParachuteBase = 0; m.ParachuteYear = 0; }
             m.ParachuteCarried = 0;
             m.SeasonsAtLevel++;
-            double share = WageShare(t.Owner);
+            double share = WageShare(t);
             if (m.Balance < -m.Revenue * 0.25) share -= 0.06;       // in debt: the owner cuts back
             else if (m.Balance > m.Revenue * 0.5) share += 0.02;    // flush: a little more to spend
             m.WageBudget = Round(m.Income * share);
@@ -262,7 +278,7 @@ public static class Budgets
         if (oldScale > 0 && Math.Abs(oldScale - salaryScale) > 1e-9) m.SeasonsAtLevel = 0;
         if (oldScale > 0 && Math.Abs(oldScale - salaryScale) > 1e-9 && t.Staff.Count > 0) ScaleStaff(t, salaryScale);
         m.Business.ClearStart();
-        m.WageBudget = Round(m.Income * WageShare(t.Owner));
+        m.WageBudget = Round(m.Income * WageShare(t));
         // Going down (#363, run 31): the contracts the club carries were signed within its old budget and already cut by
         // the relegation clauses, so an owner who isn't in debt funds them, as the summer budget does (critic review #3).
         // Without it a relegated club was "over budget" (and failing the board's wage goal) for deals it couldn't shed.
@@ -283,14 +299,15 @@ public static class Budgets
     /// out without touching the club: the new league's revenue, the parachute (a new one, or the one already being paid), the
     /// owner's wage share, and (a solvent owner) at least the cut contracts. The business plan's change is left out.
     /// </summary>
-    public static long ProjectedWageBudget(Team t, double salaryScale, double typicalArena, double oldScale, long payrollAfter)
+    public static long ProjectedWageBudget(Team t, double salaryScale, double typicalArena, double oldScale, long payrollAfter, bool tight = false)
     {
         var m = t.Money;
-        long revenue = Revenue(t, LeagueRevenue(salaryScale), typicalArena, 0.5);
+        // L5 (run 485): the new league's money (tight in tiers 3-5) and its owner's share there.
+        long revenue = Revenue(t, LeagueRevenue(salaryScale), typicalArena, 0.5, tight);
         // H414 (run 446): going up, the parachute stops (Rescale), and a solvent owner keeps the old budget and funds the deals carried up.
         bool up = oldScale > 0 && oldScale < salaryScale;
         long parachute = oldScale > salaryScale ? (m.ParachuteYears > 0 ? m.Parachute : Round(MediaMoney(oldScale) * ParachuteShares[0])) : up ? 0 : m.Parachute;
-        long budget = Round((revenue + parachute) * WageShare(t.Owner));
+        long budget = Round((revenue + parachute) * (tight ? TightWageShare(t.Owner) : WageShare(t.Owner)));
         if (oldScale > salaryScale && m.Balance >= 0)
             budget = Math.Max(budget, (long)Math.Ceiling(payrollAfter / 100_000.0) * 100_000);
         if (up && m.Balance >= 0)

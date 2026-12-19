@@ -67,6 +67,7 @@ public static class CareerStore
             foreach (var t in clubs) if (names.TryGetValue(t.Id, out var n)) t.CoachName = n;
         if (Get("money") is { } mj && SaveFile.FromJson<Dictionary<int, ClubFinance>>(mj) is { } money)
             foreach (var t in clubs) if (money.TryGetValue(t.Id, out var m) && m != null) t.Money = m;
+        s.World.MarkTightMoney();   // L5 (run 485): the flag isn't saved
         if (Get("transfers") is { } tj && SaveFile.FromJson<TransferState>(tj) is { } ts)
         {
             s.TransferLog.Clear(); s.TransferLog.AddRange(ts.Log ?? new());

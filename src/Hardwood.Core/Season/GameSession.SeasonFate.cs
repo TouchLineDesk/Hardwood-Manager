@@ -238,11 +238,13 @@ public sealed partial class GameSession
     /// </summary>
     public long? MyPromotedBudget()
     {
-        // Review: an owner in debt funds nothing past the new league's revenue share, which the projection can't promise.
-        if (MyPromotion() is not { } up || HumanTeam.Money.Balance < 0) return null;
+        // L5 (run 485): an owner in debt (common now in the tight lower divisions) still gets the new league's revenue share,
+        // which Rescale sets the same way; only the floors (the old budget, the deals carried up) need a solvent owner, and
+        // ProjectedWageBudget leaves those out for him. Before, a promoted club in debt saw only its tight budget all summer.
+        if (MyPromotion() is not { } up) return null;
         var clubs = up.Key == null ? League.Teams : World.Competitions.FirstOrDefault(c => c.Key == up.Key)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
-        return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, MyCommittedWages);
+        return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, MyCommittedWages, up.Key != null && UsaPyramid.TightMoney(up.Key));
     }
 
     /// <summary>
@@ -312,7 +314,7 @@ public sealed partial class GameSession
             .Sum(p => p.Contract is { } c ? (long)Math.Round(c.Salary * keep / 1000) * 1000 : 0);
         var clubs = World.Competitions.FirstOrDefault(c => c.Key == below)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
-        long budgetAfter = Budgets.ProjectedWageBudget(HumanTeam, newScale, arena, oldScale, after);
+        long budgetAfter = Budgets.ProjectedWageBudget(HumanTeam, newScale, arena, oldScale, after, UsaPyramid.TightMoney(below));
         return (Competitions.Get(below).Name, after, HumanTeam.Money.Balance >= 0, budgetAfter, keep);
     }
 

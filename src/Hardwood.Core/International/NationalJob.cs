@@ -46,6 +46,10 @@ public sealed class NationalCoaching
     /// done when the tournament holds the summer), so the summer's last step after a reload still says it and protects a rebuild.</summary>
     public int? SummerLevelBefore { get; set; }
     public string? SummerLeagueBefore { get; set; }
+    /// <summary>L5 (run 485): your club's revenue and wage budget before the summer's moves, for the promotion or relegation
+    /// message after a held summer (optional; older saves have none and the message leaves the money out).</summary>
+    public long? SummerRevenueBefore { get; set; }
+    public long? SummerBudgetBefore { get; set; }
     /// <summary>N3a review: the tournament holding the summer and your next game day, for the top bar (no replay to read them).</summary>
     public string? SummerTitle { get; set; }
     public DateOnly? SummerNextDay { get; set; }

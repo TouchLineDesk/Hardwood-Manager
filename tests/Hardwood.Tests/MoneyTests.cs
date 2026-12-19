@@ -11,7 +11,7 @@ namespace Hardwood.Tests;
 public class MoneyTests
 {
     [Fact]
-    public void A_local_club_pays_local_staff_wages_and_a_winning_season_breaks_even()
+    public void A_local_club_pays_local_staff_wages_and_a_winning_season_nearly_breaks_even()
     {
         var league = new WorldGenerator(new Rng(2026)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         var world = GameWorld.Generate(league, 2026, Array.Empty<string>(), new DateOnly(2026, 10, 1));
@@ -20,11 +20,15 @@ public class MoneyTests
         var t = s.HumanTeam;
         long staff = t.Staff.Sum(x => x.Salary);
         Assert.Equal(5, t.Staff.Count);
-        Assert.True(staff < t.Money.Revenue * 0.1, $"staff ${staff:N0} against revenue ${t.Money.Revenue:N0}");
+        // L5 (run 485): a lower division's revenue is tight (62% of its market's), so local staff are about a tenth of it (was a twentieth).
+        Assert.True(staff < t.Money.Revenue * 0.15, $"staff ${staff:N0} against revenue ${t.Money.Revenue:N0}");
         // A winning season: revenue in, wages and staff out, and the books don't go into the red.
         t.Money.Balance = 0;
+        long income = t.Money.Income, payroll = ContractMarket.Payroll(t);
         Budgets.Summer(new[] { t }, s.MySalaryScale, _ => 0.75, _ => false, 2026);
-        Assert.True(t.Money.Balance >= 0, $"balance {t.Money.Balance:N0}");
+        // L5 (run 485, Danny: "tight, a real struggle"): down here a squad can cost nearly all the income, so a winning season
+        // no longer guarantees a profit; it keeps the loss small (under a tenth of the income) and the club out of an embargo.
+        Assert.True(t.Money.Balance >= -income / 10, $"balance {t.Money.Balance:N0}: income {income:N0}, payroll {payroll:N0} (budget {t.Money.WageBudget:N0}), staff {staff:N0}, upkeep {t.Money.Facilities.LastUpkeep:N0}, invested {t.Money.Facilities.LastInvested:N0}");
         Assert.False(t.Money.Embargo);
     }
 
