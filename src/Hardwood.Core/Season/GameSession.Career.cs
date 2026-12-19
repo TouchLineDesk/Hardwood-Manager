@@ -432,11 +432,29 @@ public sealed partial class GameSession
         if (!IsStepUp(t) || LiveVacancies.Any(v => v.TeamId == t.Id)) return false;
         if (InWorkStepFactor(t) == 0) return false; // H281: a club that wouldn't consider you after a losing season just hires
         var mine = LiveVacancies.Where(v => v.WhileEmployed).ToList();
-        if (mine.Count >= MaxOpenings) return false;
+        if (mine.Count >= MaxOpenings && !MakeRoomFor(t, mine)) return false;
         if (IsCollegeProgram(t) && (Board.HireChance(Coach, ContextOf(t), t) < CollegeInterestFloor
             || mine.Count(v => FindTeam(v.TeamId) is { } x && IsCollegeProgram(x)) >= MaxCollegeOpenings)) return false;
         Job.Vacancies.Add(new Vacancy { TeamId = t.Id, Opened = Today, WhileEmployed = true, NextCoach = successor });
         t.CoachName = "Interim coach";
+        return true;
+    }
+
+    /// <summary>
+    /// Review of PR #560 (run 479): leagues now change coaches as their own seasons end, so the smaller leagues' step-ups come
+    /// in April and May, before the NBA's in the summer. At the cap a bigger pro job takes the place of the smallest open one
+    /// you haven't applied for (that club hires its held successor), so the summer's big openings still reach you.
+    /// </summary>
+    private bool MakeRoomFor(Team t, List<Vacancy> mine)
+    {
+        if (IsCollegeProgram(t)) return false;
+        double bar = StandingBar(t);
+        var smallest = mine.Where(v => v.Status == "open" && FindTeam(v.TeamId) is { } x && !IsCollegeProgram(x))
+            .Select(v => (v, team: FindTeam(v.TeamId)!)).OrderBy(x => StandingBar(x.team)).FirstOrDefault();
+        if (smallest.v == null || StandingBar(smallest.team) >= bar) return false;
+        smallest.v.Status = "filled";
+        smallest.team.CoachName = Successor(smallest.v, CareerRng(11));
+        NoteNewCoach(smallest.team);
         return true;
     }
 

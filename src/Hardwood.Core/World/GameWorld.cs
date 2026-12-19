@@ -701,7 +701,7 @@ public sealed class GameWorld
         }
     }
 
-    private static bool PromotionPending(CompetitionSeason s) => s.Series.Any(x => UsaPyramid.IsPromotion(x.Round) && !x.Complete);
+    internal static bool PromotionPending(CompetitionSeason s) => s.Series.Any(x => UsaPyramid.IsPromotion(x.Round) && !x.Complete);
 
     private void AfterResult(WorldCompetition comp, Fixture f)
     {

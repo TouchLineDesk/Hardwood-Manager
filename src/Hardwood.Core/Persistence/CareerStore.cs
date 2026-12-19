@@ -39,6 +39,7 @@ public static class CareerStore
         Put("head_to_head", SaveFile.ToJson(s.HeadToHeadBook));
         Put("carousel", SaveFile.ToJson(s.Carousel)); // CS9 (run 191); missing before v0.179.0
         if (s.CarouselSpring != 0) Put("carousel_spring", s.CarouselSpring.ToString(System.Globalization.CultureInfo.InvariantCulture)); // U2 (run 478)
+        if (s.LeagueChangesDone.Count > 0) Put("league_changes", SaveFile.ToJson(s.LeagueChangesDone)); // U2 part 2 (run 479)
         if (s.NamePackApplied is { } pack) Put("name_pack", pack);
         // Bugs #18 and #19 (run 55): the box scores of your college games and your games below the NBA lived only in the
         // session, so after a reload their schedule rows had a score and no box. They are kept here now (at most 200 each).
@@ -93,6 +94,8 @@ public static class CareerStore
         s.Carousel.Clear();
         if (Get("carousel") is { } carj && SaveFile.FromJson<List<CarouselMove>>(carj) is { } car) s.Carousel.AddRange(car); // CS9 (run 191)
         s.CarouselSpring = Get("carousel_spring") is { } cs && int.TryParse(cs, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int spring) ? spring : 0; // U2 (run 478); older saves: 0
+        s.LeagueChangesDone.Clear();   // U2 part 2 (run 479); older saves have none
+        if (Get("league_changes") is { } lcj && SaveFile.FromJson<List<string>>(lcj) is { } lcd) s.LeagueChangesDone.AddRange(lcd);
         s.InboxSettings = Get("inbox") is { } ij && SaveFile.FromJson<InboxSettings>(ij) is { } inbox ? inbox : new InboxSettings();
         if (Get("side_boxes") is { } sb && SaveFile.FromJson<List<SideBox>>(sb) is { } sides)
         {
