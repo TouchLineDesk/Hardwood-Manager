@@ -28,8 +28,10 @@ public static class Budgets
     /// results, the gate and sales, and promotion (the G League isn't tight) is a big money jump.
     /// </summary>
     public const double TightRevenue = 0.62;
-    /// <summary>L5 (run 485): a lower-division owner's share of revenue for wages: 86% (careful) to 95% (win-now).</summary>
-    public static double TightWageShare(Jobs.Owner o) => Math.Clamp(0.90 + (o.Ambition - 11) * 0.01, 0.86, 0.95);
+    /// <summary>L5 (run 485): a lower-division owner's share of revenue for wages: 78% (careful) to 88% (win-now). It leaves about
+    /// what staff (about a tenth of a tight club's revenue) and running costs need, so a club that spends its whole budget about
+    /// breaks even, and the gate, results and sales decide the rest (review: 86-95% left a full spend losing money every season).</summary>
+    public static double TightWageShare(Jobs.Owner o) => Math.Clamp(0.83 + (o.Ambition - 11) * 0.01, 0.78, 0.88);
     /// <summary>The owner's wage share for this club: <see cref="TightWageShare"/> in a US lower division, else <see cref="WageShare(Jobs.Owner)"/>.</summary>
     public static double WageShare(Team t) => t.Money.Tight ? TightWageShare(t.Owner) : WageShare(t.Owner);
 

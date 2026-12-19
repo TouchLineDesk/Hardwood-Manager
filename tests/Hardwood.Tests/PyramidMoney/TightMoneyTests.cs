@@ -26,8 +26,8 @@ public class TightMoneyTests
         Assert.False(UsaPyramid.TightMoney("nbl"));
         var careful = new Hardwood.Core.Jobs.Owner { Ambition = 1 };
         var keen = new Hardwood.Core.Jobs.Owner { Ambition = 20 };
-        Assert.Equal(0.86, Budgets.TightWageShare(careful), 6);
-        Assert.Equal(0.95, Budgets.TightWageShare(keen), 6);
+        Assert.Equal(0.78, Budgets.TightWageShare(careful), 6);
+        Assert.Equal(0.88, Budgets.TightWageShare(keen), 6);
         Assert.True(Budgets.TightWageShare(careful) > Budgets.WageShare(keen));
     }
 
@@ -55,7 +55,7 @@ public class TightMoneyTests
             var m = s.HumanTeam.Money;
             _out.WriteLine($"{s.HumanTeam.FullName}: revenue {Budgets.Money(m.Revenue)}, budget {Budgets.Money(m.WageBudget)}, payroll {Budgets.Money(Hardwood.Core.Season.ContractMarket.Payroll(s.HumanTeam))}");
             // The owner's share is the tight one (or the payroll floor, if the deals already signed are more).
-            Assert.True(m.WageBudget >= m.Revenue * 0.85, $"{m.WageBudget} v {m.Revenue}");
+            Assert.True(m.WageBudget >= m.Revenue * 0.77, $"{m.WageBudget} v {m.Revenue}");
             // The same club's revenue, untight, is about 1 / TightRevenue as much.
             long untight = Budgets.Revenue(s.HumanTeam, 10_000_000, s.HumanTeam.ArenaCapacity, 0.5, tight: false);
             long tight = Budgets.Revenue(s.HumanTeam, 10_000_000, s.HumanTeam.ArenaCapacity, 0.5);
@@ -78,15 +78,15 @@ public class TightMoneyTests
     {
         var s = GameSession.NewGame(31, ClubIn(31, UsaPyramid.Tier3, 0), null);
         var m = s.HumanTeam.Money;
-        string up = s.MoveMoneyLine(true, m.Revenue / 3, m.WageBudget / 3);
+        string up = s.MoveMoneyLine(true, m.Revenue / 3, m.WageBudget / 3, "the NBC");
         _out.WriteLine(up);
-        Assert.Contains($"The money: revenue {Budgets.Money(m.Revenue)} this season (was {Budgets.Money(m.Revenue / 3)})", up);
+        Assert.Contains($"The money: revenue {Budgets.Money(m.Revenue)} this season and a wage budget of {Budgets.Money(m.WageBudget)} (in the NBC they'd have been {Budgets.Money(m.Revenue / 3)}", up);
         Assert.Contains("the big money jump", up);
         Assert.Contains("Money is tight down here", up);
-        string down = s.MoveMoneyLine(false, m.Revenue * 2, m.WageBudget * 2);
+        string down = s.MoveMoneyLine(false, m.Revenue * 2, m.WageBudget * 2, "the NBA G League");
         Assert.DoesNotContain("big money jump", down);
         var g = GameSession.NewGame(31, ClubIn(31, UsaPyramid.Tier2, 0), null);
-        Assert.DoesNotContain("tight", g.MoveMoneyLine(true, g.HumanTeam.Money.Revenue / 2, g.HumanTeam.Money.WageBudget / 2));
+        Assert.DoesNotContain("tight", g.MoveMoneyLine(true, g.HumanTeam.Money.Revenue / 2, g.HumanTeam.Money.WageBudget / 2, "the ABA"));
     }
 
     /// <summary>Tier 5 on seed 2026 (run 484's January star bids): a bid says what the fee means to tight books.</summary>
@@ -110,5 +110,33 @@ public class TightMoneyTests
         Assert.Contains("would clear the club's $1.0M debt", s.SaleBillsLine(2_000_000));
         Assert.Contains("would pay off $0.5M of the club's $1.0M debt", s.SaleBillsLine(500_000));
         mm.Balance = was;
+    }
+
+    /// <summary>Review (PR #566): a real promotion out of tier 3 (seed 31's top two, as H414's test finds one): the moves happen
+    /// at the end of free agency, so the message's "before" money is captured there, and the jump to the G League shows.</summary>
+    [Fact]
+    public void A_real_promotion_names_the_money_jump()
+    {
+        var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
+        GameSession? up = null;
+        foreach (var club in world[UsaPyramid.Tier3].Clubs.OrderByDescending(t => QuickSim.Strength(t)).Take(2))
+        {
+            var s = GameSession.NewGame(31, club.Id, null);
+            int guard = 0;
+            while (s.Phase != SessionPhase.Offseason && guard++ < 700) s.AdvanceDay();
+            if (s.Phase == SessionPhase.Offseason && s.GoingUp()) { up = s; break; }
+        }
+        Assert.NotNull(up);
+        var g = up!;
+        int steps = 0;
+        while (!g.Inbox.Any(m => m.Title.StartsWith("Promoted to")) && steps++ < 400)
+        {
+            if (g.Phase == SessionPhase.Offseason) g.AdvanceOffseason(); else g.AdvanceDay();
+        }
+        var msg = g.Inbox.First(m => m.Title.StartsWith("Promoted to"));
+        _out.WriteLine(msg.Body);
+        Assert.Contains("The money: revenue", msg.Body);
+        Assert.Contains("the big money jump", msg.Body);
+        Assert.DoesNotContain("tight down here", msg.Body);   // the G League isn't tight
     }
 }
