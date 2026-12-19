@@ -699,7 +699,11 @@ public sealed class Offseason
         // career (letting every made-up free agent settle too lifted the audit's NBA top-13 from 114.4 to 118.3 over ten
         // seasons; the world's leagues are where the rest go). Every unsigned one of NBA calibre, not only this summer's:
         // the report isn't saved, so a reload mid-summer would otherwise change who stays.
-        var leaving = _league.FreeAgents.Where(p => p.CurrentAbility >= SettleCalibre && p.Age(Date) <= 34 && p.DraftRightsTeamId == null
+        // U4 (run 483, K1 + H320): a veteran still good enough to start (VeteranFloorLine) settles up to SettleOldestAge, as
+        // real NBA clubs keep their old starters on one-year deals; before, every real player over 34 left the league at
+        // the end of his deal, and the best of them were the tier-4 and tier-5 bargains H320 found (Lillard, Holiday, LeVert).
+        var leaving = _league.FreeAgents.Where(p => p.CurrentAbility >= SettleCalibre && p.DraftRightsTeamId == null
+                                                   && (p.Age(Date) <= 34 || p.CurrentAbility >= VeteranFloorLine && p.Age(Date) <= SettleOldestAge)
                                                    && RealWorld.RealNames.IsRealPlayer(p.Name))
             .OrderByDescending(p => ContractMarket.Value(p, Date)).ThenBy(p => p.Id).ToList();
         foreach (var p in leaving)
@@ -815,6 +819,9 @@ public sealed class Offseason
         Report.FreeAgentSignings.Add((p, team, salary, 1));
         return true;
     }
+
+    /// <summary>U4 (run 483): the oldest veteran who settles in the top league, if he is still at <see cref="VeteranFloorLine"/>.</summary>
+    public const int SettleOldestAge = 38;
 
     /// <summary>Who settles: NBA rotation players and up (the audit's NBA top-13 average is about 110).</summary>
     public const int SettleCalibre = 115;

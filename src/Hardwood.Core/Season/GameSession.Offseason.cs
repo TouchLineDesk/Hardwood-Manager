@@ -265,12 +265,14 @@ public sealed partial class GameSession
                 // so a relegated club's stars used their release clauses only at the summer's end, after every club had signed,
                 // and opened the season unsigned (Zion Williamson, Brandon Ingram, Trae Young and Darius Garland on seed 2026).
                 UseReleaseClauses();
+                RelegationSales();   // U4 (run 483, K1): a club going down sells its rotation players up
                 OpenFreeAgencyOnTheOpenMarket();
                 break;
             case OffseasonPhase.Draft:
                 SummerClockTo(SummerCalendar.FreeAgencyOpens(SummerYear));
                 Offseason.AdvanceToFreeAgency();
                 UseReleaseClauses();   // K1 (run 111): before anyone signs, so released stars are in the top league's pool
+                RelegationSales();     // U4 (run 483, K1): a club going down sells its rotation players up
                 Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason, ControlledTeamId);
                 Offseason.AiFreeAgency(ControlledTeamId);
                 foreach (var (title, body) in World.News) PostWorld(title, body); MaybePostDigest(); // run 42: the summer's headlines wait (one digest a summer, at the new season)

@@ -395,7 +395,13 @@ public sealed partial class GameSession
     /// </summary>
     public string? AimsHigher(Player p)
     {
-        if (InNabl || HumanLeague is not { } lg || p.Age(Today) >= 31) return null;
+        if (InNabl || HumanLeague is not { } lg) return null;
+        // U4 (run 483, H320): a player of the top league's calibre won't drop below the G League, whatever his age (unless he
+        // already plays at this level or below).
+        if (UsaPyramid.BelowSecondTier(lg.Key) && ContractMarket.TopCalibre(p)
+            && !(LeagueLevelOfPlayer(p) is { } at && World.Levels.TryGetValue(lg.Key, out var here) && at <= here))
+            return $"{p.Name} is aiming higher than the {lg.Profile.Name}. A player of his level plays in the {Hardwood.Core.Names.Brand.Top}, the G League or a top league abroad, whatever his age.";
+        if (p.Age(Today) >= 31) return null;
         if (!World.Levels.TryGetValue(lg.Key, out var level)) return null;
         // H587 (run 438): a player already in your league (or a weaker one) isn't "aiming higher" than it: Žalgiris's own
         // starters read as too good for the LKL. And a club in the Euro Elite League plays on a bigger stage than its league.
@@ -438,7 +444,7 @@ public sealed partial class GameSession
     /// </summary>
     public bool OwnerAllows(Player p, long wage) =>
         (wage <= MyMinimumOffer && MyRosterShort > 0)
-        || MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p);
+        || MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p) + ContenderStretchFor(p);   // H665 (run 483)
 
     /// <summary>
     /// Make an offer. The player accepts (and signs at once), counters, or ends the talks.
@@ -452,7 +458,7 @@ public sealed partial class GameSession
         years = Math.Clamp(years, 1, 5);
         // H122 / D81: the owner goes past the budget to keep your own young star (CA 150+, under 26), or in the NBA any of
         // your own players, up to the club's means.
-        long stretch = MyStretchFor(p);
+        long stretch = MyStretchFor(p) + ContenderStretchFor(p);   // H665 (run 483): the contender's push
         long budget = MySummerBudget + stretch;
         // Over the budget only for a minimum deal that fills the roster to the league's minimum (critic review #3:
         // renewals and minimum deals let the strong club creep over its budget every summer).
@@ -462,7 +468,8 @@ public sealed partial class GameSession
         if (!OwnerAllows(p, wage))
             return new TalkReply(false, false, demand,
                 $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + reserved + fill + wage) / 1e6:F1}M against a ${budget / 1e6:F1}M budget"
-                + (stretch > 0 ? (InNabl ? $" (the most the club's finances can carry to keep {p.Name})" : $" (stretched by {Budgets.Money(stretch)} to keep {p.Name})") : "")
+                + (stretch > 0 ? (ContenderStretchFor(p) > 0 ? $" (stretched by {Budgets.Money(stretch)}: the owner's push for the run-in)"
+                    : InNabl ? $" (the most the club's finances can carry to keep {p.Name})" : $" (stretched by {Budgets.Money(stretch)} to keep {p.Name})") : "")
                 + (reserved > 0 ? $", counting ${reserved / 1e6:F1}M for your committed college seniors" : "")
                 + (fill > 0 ? $", counting {Budgets.Money(fill)} for the minimum deals the roster still needs" : "") + "."
                 + (MyExpiring.Contains(p) ? " Free up wages first (sell or release someone), or let him go." : ""));
@@ -500,9 +507,11 @@ public sealed partial class GameSession
         bool renewal = MyExpiring.Contains(p);
         var team = HumanTeam;
         double tie = renewal || quiet ? 0 : TieShare(p).Share;   // D88 A: read before he joins (a player of yours has none; a graduating recruit signs on his recruiting terms)
+        bool push = !renewal && NeedsPush(p, AgreedFees.GetValueOrDefault(p.Id), wage);   // H665 (run 483): read before the deal moves money
         if (AgreedFees.TryGetValue(p.Id, out var fee) && FindTeam(p.TeamId ?? 0) is { } seller && seller != team)
         {
             CompleteTransfer(p, seller, team, fee, wage, years);
+            if (push && p.TeamId == team.Id) SpendPush(p);
             if (tie > 0 && p.TeamId == team.Id) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));
             return;
         }
@@ -534,6 +543,7 @@ public sealed partial class GameSession
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
         if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home
+        if (push) SpendPush(p);   // H665 (run 483)
     }
 
     /// <summary>
