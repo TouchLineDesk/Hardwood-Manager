@@ -120,7 +120,9 @@ public sealed partial class BoardViewModel
         var paceTone = hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
         // H653 (run 486): once the club is certain to go down, the result says so wherever the goal's result is told.
-        if (s.RelegatedTo() is { } down) paceText = $"Relegated to {down} · " + LowerFirst(paceText);
+        // Review: not for a coach hired after the season (that relegation isn't his); the tile's edge is red, whatever the pace said.
+        string? relegatedTo = hiredAfter ? null : s.RelegatedTo();
+        if (relegatedTo is { } down) { paceText = $"Relegated to {down} · " + LowerFirst(paceText); paceTone = bad; }
 
         // The wages, as the older chips count them (H45: in the summer the deals that are up aren't spent).
         long wages = s.MyExpiring.Count > 0 ? s.MyCommittedWages : ContractMarket.Payroll(t);
@@ -151,7 +153,7 @@ public sealed partial class BoardViewModel
         bool lowConfidence = job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine;
         BoardLineBrush = met == false || lineTone == bad ? bad : HasProposals || unmet || lineTone == warn || lowConfidence ? warn : SquadHeaderModel.Muted;
         // H654 (run 486): a club certain to go down hears it before the review, which can cost the job (Home's assistant agrees).
-        if (!reviewed && s.RelegatedTo() is { } goingDown)
+        if (!reviewed && relegatedTo is { } goingDown)
         {
             BoardLine = $"Relegated to {goingDown}: the owner's review will judge it, and a coach who goes down can lose the job. " + BoardLine.Replace(" The board needs nothing from you.", "");
             if (BoardLineBrush != bad) BoardLineBrush = warn;

@@ -69,6 +69,8 @@ public class RelegatedBoardTests
             for (int i = 0; i < 300 && UsaPyramid.DivisionFate(c, me, s.Today) != UsaPyramid.Fate.Down; i++)
             {
                 foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
+                // Review: last in the division with games still to play isn't relegated yet.
+                Assert.Null(s.RelegatedTo());
                 s.AdvanceDay();
             }
             foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
