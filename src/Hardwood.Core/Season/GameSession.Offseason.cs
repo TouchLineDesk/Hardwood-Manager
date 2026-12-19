@@ -320,6 +320,10 @@ public sealed partial class GameSession
             : _summerLeagueBefore ?? (MyLevel, HumanLeagueName);
         _summerLeagueBefore = null;
         job.SummerLevelBefore = null; job.SummerLeagueBefore = null; job.SummerTitle = null; job.SummerNextDay = null;
+        // L5 (run 485): the money before the move, for the promotion or relegation message.
+        var moneyBefore = Employed && !InCollege ? HumanTeam.Money : null;
+        long revenueBefore = moneyBefore?.Revenue ?? 0, budgetBefore = moneyBefore?.WageBudget ?? 0;
+        int clubBefore = Employed ? HumanTeam.Id : -1;
         StartNewSeason();
         if (!Employed) CarrySummerSearch();
         // Promotion and relegation happen at the end of the summer (decision #79).
@@ -330,8 +334,26 @@ public sealed partial class GameSession
             // K7 (run 115): once per job; a second relegation is no free season.
             if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
             Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
-                up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
-                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.", "Board");
+                (up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
+                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.")
+                + (HumanTeam.Id == clubBefore ? MoveMoneyLine(up, revenueBefore, budgetBefore) : ""), "Board");
         }
+    }
+
+    /// <summary>
+    /// L5 (run 485): what a move between leagues does to the money, for the promotion or relegation message: revenue and the
+    /// wage budget against last season's, the parachute going down, and a line on tight lower-division money. Empty when the
+    /// money hasn't been set (an older save's first summer).
+    /// </summary>
+    internal string MoveMoneyLine(bool up, long revenueBefore, long budgetBefore)
+    {
+        var m = HumanTeam.Money;
+        if (!m.Ready || revenueBefore <= 0) return "";
+        static string M(long v) => Budgets.Money(v);
+        string line = $" The money: revenue {M(m.Revenue)} this season (was {M(revenueBefore)}), a wage budget of {M(m.WageBudget)} (was {M(budgetBefore)}).";
+        if (up && m.Revenue > revenueBefore * 3 / 2) line += $" Promotion is the big money jump at this level: about {m.Revenue / (double)revenueBefore:0.0} times last season's.";
+        if (!up && m.Parachute > 0) line += $" A parachute of {M(m.Parachute)} comes on top this season, less each year after.";
+        if (m.Tight) line += " Money is tight down here: the owner lets nearly all the revenue go on wages, so the gate, results and any player you sell decide whether the books balance.";
+        return line;
     }
 }

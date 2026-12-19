@@ -115,6 +115,14 @@ public sealed class GameWorld
         _teams.Clear();
         foreach (var t in Clubs) _teams[t.Id] = t;
         if (College != null) foreach (var t in College.Programs) _teams[t.Id] = t;
+        MarkTightMoney();
+    }
+
+    /// <summary>L5 (run 485): money is tight in the US lower divisions. Not saved, so it's set from each club's league when the
+    /// world indexes its clubs (after every move), and again once a save's money is read (<see cref="Persistence.CareerStore"/>).</summary>
+    public void MarkTightMoney()
+    {
+        foreach (var c in Competitions) foreach (var t in c.Clubs) t.Money.Tight = UsaPyramid.TightMoney(c.Key);
     }
 
     // ------------------------------------------------------------------------------------------

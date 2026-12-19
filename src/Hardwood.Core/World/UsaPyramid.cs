@@ -85,6 +85,9 @@ public static class UsaPyramid
 
     /// <summary>U4 (run 483, H320): a pyramid league below the G League (tiers 3–5 and the regional and local leagues).</summary>
     public static bool BelowSecondTier(string key) => IsPyramid(key) && key != Tier2;
+    /// <summary>L5 (run 485): the lower divisions where money is tight: tiers 3-5 (and an older career's regional and local
+    /// leagues until they convert). The G League (tier 2) keeps its money.</summary>
+    public static bool TightMoney(string key) => BelowSecondTier(key);
 
     /// <summary>A club's home area: from its city, else (an NABL club from a city we don't list) its division.</summary>
     public static string AreaOf(Team t) =>
@@ -1079,6 +1082,7 @@ public static class UsaPyramid
         double ScaleOf(string key) => Competitions.Get(key).SalaryScale;
         foreach (var t in nabl.Teams.Where(t => before.ContainsKey(t)))
         {
+            t.Money.Tight = false;
             Season.Budgets.Rescale(t, 1, nablArena, ScaleOf(before[t]));
             // Run 358 (review): a drafted graduate (the only deals with a club option) had his clause priced on the tier-2 half of
             // his wage. An NBA club's pick has none, so it goes when his club goes up.
@@ -1101,6 +1105,7 @@ public static class UsaPyramid
             {
                 if (!IsNational(c.Key)) t.Division = c.Profile.Short;
                 if (nabl.Teams.Any(x => x.Id == t.Id)) continue;
+                t.Money.Tight = TightMoney(c.Key);   // L5 (run 485): before Rescale, which sets the new league's revenue
                 bool fell = false;
                 if (!before.TryGetValue(t, out var was)) { Season.Budgets.Rescale(t, c.Profile.SalaryScale, arena, 1); fell = true; } // down from the NABL
                 else if (was != c.Key) { Season.Budgets.Rescale(t, c.Profile.SalaryScale, arena, ScaleOf(was)); fell = Level(c.Key) > Level(was); }
