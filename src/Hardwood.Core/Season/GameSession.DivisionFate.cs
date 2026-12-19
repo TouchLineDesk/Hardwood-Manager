@@ -66,6 +66,24 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>
+    /// H653/H654 (run 486): the league your club is certain to go down to ("the Premier Basketball League"), from the day it is
+    /// settled to the summer's moves; null while it can still stay up (or in college, out of work, or after the moves). The pyramid
+    /// uses the division's settled fate (the same day as the "Relegated" message); the top league its lost promotion playoff, or
+    /// last place once its regular season is over when there is no playoff.
+    /// </summary>
+    public string? RelegatedTo()
+    {
+        if (!Employed || InCollege || ShowsLastSeason) return null;
+        if (!InNabl)
+            return HumanLeague is { } c && UsaPyramid.IsNational(c.Key) && c.Key != UsaPyramid.Tier5
+                && UsaPyramid.DivisionFate(c, HumanTeam, Today) == UsaPyramid.Fate.Down ? TierNameBelow(c) : null;
+        if (!GoingDown()) return null;
+        bool settled = UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true }
+            || !TopLeagueDropsToTier2() && Phase is SessionPhase.Postseason or SessionPhase.Offseason;
+        return settled ? The(World.Competitions.FirstOrDefault(x => x.Key == UsaPyramid.Tier2)?.Profile.Name) ?? "the tier below" : null;
+    }
+
     /// <summary>Run 339: the top league sends its last clubs to tier 2 through the promotion playoff (the world has a tier 2).</summary>
     private bool TopLeagueDropsToTier2() => UsaPyramid.PlaysPromotion(World, League);
 }

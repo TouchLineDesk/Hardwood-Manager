@@ -449,6 +449,15 @@ public static class Board
     /// Run 339: the season goal in a sentence, lower case ("stay up: finish above last in …", "win the Atlantic division and go
     /// straight back up", "make the playoffs"). One function, so the review, the welcome, the Board page and the assistant agree (H392).
     /// </summary>
+    /// <summary>
+    /// H653 (run 486): the goal in a few words, for a card's headline ("Stay up", "Go straight back up", "Push for promotion",
+    /// "Make the playoffs"); the whole <see cref="GoalText"/> goes under it as body text.
+    /// </summary>
+    public static string GoalHeadline(Expectations e, LeagueContext ctx) =>
+        e.Survive ? "Stay up"
+        : e.PromoteNote is { } p ? p.Contains("straight back up", StringComparison.Ordinal) ? "Go straight back up" : p.Contains("promotion", StringComparison.Ordinal) ? "Push for promotion" : Upper(p)
+        : Upper(Describe(e.Goal, ctx)) is var d && d.IndexOf(':') is > 0 and var i ? d[..i] : Upper(Describe(e.Goal, ctx));
+
     public static string GoalText(Expectations e, LeagueContext ctx) =>
         e.Survive ? StayUpText(SurviveText(e)) : e.PromoteNote ?? LowerFirst(Describe(e.Goal, ctx));
 
