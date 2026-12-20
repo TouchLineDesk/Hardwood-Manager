@@ -56,7 +56,8 @@ public class ClubIdentityTests
         Assert.Equal(founded, back.Clubs[me.Id].Founded);
         Assert.Empty(SaveFile.FromJson<HonourBook>("{\"Nights\":[]}")!.Clubs);
         // The legend line.
-        Assert.True(ClubLegacy.IsLegend(new ClubMan { Seasons = 6, Games = 250, Points = 3500 }));
+        Assert.True(ClubLegacy.IsLegend(new ClubMan { Seasons = 7, Games = 300, Points = 5000 }));
+        Assert.False(ClubLegacy.IsLegend(new ClubMan { Seasons = 7, Games = 397, Points = 5912 }));   // 14.9 a game
         Assert.False(ClubLegacy.IsLegend(new ClubMan { Seasons = 5, Games = 300, Points = 5000 }));   // too few seasons
         Assert.False(ClubLegacy.IsLegend(new ClubMan { Seasons = 7, Games = 358, Points = 3478 }));   // a role player (9.7 a game)
     }
@@ -76,7 +77,7 @@ public class ClubIdentityTests
             var far = s.World.Competitions.First(x => x.Key == UsaPyramid.Tier5).Clubs.OrderBy(t => t.Id).Last();
             var legend = far.Roster.OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).First();
             far.Roster.Remove(legend); legend.TeamId = null; legend.Contract = null; s.League.Retired.Add(legend);
-            book.Men[legend.Id] = new ClubMan { Name = legend.Name, Seasons = 7, Games = 352, Points = 5210, LastSeason = 2025 };
+            book.Men[legend.Id] = new ClubMan { Name = legend.Name, Seasons = 7, Games = 352, Points = 5600, LastSeason = 2025 };
             book.Founded = 2003;   // 2027-28 is its 25th season
 
             Until(s, () => book.Years.Count > 0, new DateOnly(2027, 8, 1));
@@ -117,7 +118,7 @@ public class ClubIdentityTests
             s.AdvanceDay();
             var jersey = s.Inbox.Single(m => m.Title == $"{me.FullName} raise {legend.Name}'s jersey to the rafters");
             _out.WriteLine($"{jersey.Title}\n{jersey.Body}");
-            Assert.Contains("352 games for them over 7 seasons, with 5,210 points", jersey.Body);
+            Assert.Contains("352 games for them over 7 seasons, with 5,600 points", jersey.Body);
             var party = s.Inbox.Single(m => m.Title == $"{me.FullName}: the 25th season");
             _out.WriteLine($"{party.Title}\n{party.Body}");
             Assert.Contains("founded in 2003", party.Body);

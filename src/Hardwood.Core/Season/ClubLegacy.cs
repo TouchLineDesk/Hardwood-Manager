@@ -55,13 +55,14 @@ public sealed class ClubLegacy
     public const int KeepMen = 40;
 
     /// <summary>A club legend's line: this many seasons and games for the club, this many points, and a scorer's average
-    /// (<see cref="LegendPpg"/>). Run 490's probe: a line of 4 seasons, 150 games and 1,500 points retired 229 numbers in seven
-    /// seasons of the pyramid (seed 31), most of them role players.</summary>
-    public const int LegendSeasons = 6, LegendGames = 250, LegendPoints = 3500;
-    public const double LegendPpg = 12;
+    /// (<see cref="LegendPpg"/>). Run 490's probes: 4 seasons / 150 games / 1,500 points retired 229 numbers in seven seasons of
+    /// the pyramid (seed 31), mostly role players; 6 / 250 / 3,500 at 12 a game with an 8-season gap still about 24 a summer
+    /// (95 and 98 in four summers, seeds 31 and 77). Seven seasons at 15 a game keeps about one in five of those.</summary>
+    public const int LegendSeasons = 7, LegendGames = 300, LegendPoints = 5000;
+    public const double LegendPpg = 15;
 
     /// <summary>At most one number a club retires in a summer (its greatest retiree), and then none for <see cref="RetireGap"/> seasons.</summary>
-    public const int RetiresPerSummer = 1, RetireGap = 8;
+    public const int RetiresPerSummer = 1, RetireGap = 12;
 
     /// <summary>A made-up club's founding year, from its name (stable however often the page is opened; no random draw).
     /// 1946–2016: the oldest lower clubs date from the NBA's first season, the youngest are ten years old.</summary>
