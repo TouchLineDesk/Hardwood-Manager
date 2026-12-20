@@ -65,6 +65,7 @@ public sealed partial class GameSession
                 long wage = p.Contract!.Salary;
                 var buyer = League.Teams
                     .Where(t => t.Id != ControlledTeamId && !Offseason.IsGoingDown(t) && t.Money.Ready && t.Roster.Count < fin.RosterMax
+                                && !SoldLately(p, t)   // H319 (run 498, review)
                                 && p.CurrentAbility >= Eighth(t) + RelegationSaleNeed
                                 && fee <= t.Money.TransferBudget
                                 && ContractMarket.Payroll(t) + wage <= Math.Max(Offseason.AiPayrollLimit(t, star: false), ContractRules.NbaMeans(t)))

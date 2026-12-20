@@ -324,7 +324,7 @@ public sealed partial class GameSession
     {
         IncomingBids.Remove(bid);
         if (FindTeam(bid.FromTeamId) is { } t && HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is { } p)
-            Post($"Bid rejected: {p.Name}", $"You turned down a ${bid.Fee / 1e6:F2}M bid from {t.FullName} for {p.Name}.", "Transactions");
+            Post($"Bid rejected: {p.Name}", $"You turned down a ${(bid.Fee / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M bid from {t.FullName} for {p.Name}.", "Transactions");
         SaveNow();
     }
 
@@ -487,8 +487,11 @@ public sealed partial class GameSession
         {
             long raised = RaisedBid(before);
             if (fee < raised) fee = raised;
-            if (fee > buyer.Money.TransferBudget) return;
-            back = $" They're back after you turned down ${before / 1e6:F2}M.";
+            // Review (PR #579): the raise never passes a quarter over his value or the H627 band, so rejecting again and
+            // again can't walk a bid up (a buy-and-flip); past that the club walks away.
+            if (fee > buyer.Money.TransferBudget || fee > (long)(value * 1.25)
+                || PaidFor(p) is { } paidBefore && fee > (long)TransferMarket.Anchored(fee, paidBefore, Today)) return;
+            back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
         }
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         IncomingBids.Add(bid);
