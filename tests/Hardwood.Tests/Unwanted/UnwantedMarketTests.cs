@@ -72,6 +72,7 @@ public class UnwantedMarketTests
             var local = s.League.FreeAgents.Where(s.IsLocal).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
             Assert.NotNull(local);
             Assert.Contains("hometown", s.UnwantedLabel(local!), StringComparison.OrdinalIgnoreCase);
+            var nightsBefore = s.FanNights().Select(n => (n.Date, n.Crowd, n.Streak)).ToList();
             int before = s.MyLocals().Count;
             double moodBefore = s.MyFanMood()!.Value;
             s.League.FreeAgents.Remove(local!);
@@ -81,13 +82,31 @@ public class UnwantedMarketTests
             Assert.Equal(before + 1, s.MyLocals().Count);
             double expected = Math.Round(Math.Clamp(moodBefore + FanCulture.LocalDraw(before + 1) - FanCulture.LocalDraw(before), 0, 100), 1);
             Assert.Equal(expected, s.MyFanMood()!.Value, 1);
+            // Past nights keep the crowds they had (review of PR #572).
+            Assert.Equal(nightsBefore, s.FanNights().Select(n => (n.Date, n.Crowd, n.Streak)).ToList());
 
             // Told once a season, a reload included.
             s.SaveNow();
             var r = GameSession.Load(path);
             for (int i = 0; i < 4; i++) r.AdvanceDay();
             Assert.Single(Market(r));
-            Assert.InRange(r.Inbox.Count(m => m.Title.StartsWith("Let go: ")), 0, GameSession.ReleasedPerSeason);
+            Assert.Single(Market(r));
+            Assert.False(r.Inbox.Any(m => m.Title.StartsWith("The unwanted market") && m.Date > msg.Date));
+            // Veterans let go during the season: each one who would play is told the next day, three a season at most.
+            int letGo = r.Inbox.Count(m => m.Title.StartsWith("Let go: "));
+            var vets = r.UnwantedMarket().Where(p => r.UnwantedKindOf(p) == UnwantedKind.ReleasedVeteran).Take(GameSession.ReleasedPerSeason + 1 - letGo).ToList();
+            Assert.True(vets.Count == GameSession.ReleasedPerSeason + 1 - letGo, "enough veterans on the market to test the cap");
+            foreach (var v in vets) r.League.FreeAgents.Remove(v);
+            r.AdvanceDay();
+            foreach (var v in vets)
+            {
+                r.League.FreeAgents.Add(v);
+                r.AdvanceDay();
+            }
+            var told = r.Inbox.Where(m => m.Title.StartsWith("Let go: ")).ToList();
+            _out.WriteLine(string.Join("\n", told.Select(m => $"{m.Date} {m.Title}: {m.Body}")));
+            Assert.Equal(GameSession.ReleasedPerSeason, told.Count);
+            Assert.Contains(told, m => vets.Any(v => m.Title == $"Let go: {v.Name}"));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

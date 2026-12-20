@@ -12,12 +12,13 @@ public enum UnwantedKind { None, UndraftedSenior, ReleasedVeteran }
 /// <list type="bullet">
 /// <item><b>The unwanted market:</b> free agents are labelled as undrafted seniors (a college graduate nobody drafted, from the
 /// last two classes) or released veterans (28+, with the club that let him go when the game knows it), on Transactions and
-/// in a once-a-season message for a coach in the US lower divisions: the ones who would come, fit the owner's wages and
+/// in a once-a-season message in the league season's first week for a coach in the US lower divisions: the ones who would come, fit the owner's wages and
 /// would play for you. A veteran released during the season who would play for you gets a short message (three a season at
 /// most). Nothing here is saved or draws a random number.</item>
 /// <item><b>Local players:</b> a player who grew up where your club plays already asks 3% less of you (D88 A,
 /// <see cref="TieShare"/>); now he draws fans too: each local on your roster lifts your league home crowd's mood
-/// (<see cref="FanCulture.LocalDraw"/>), and the pre-game crowd line names him. The draw changes the house, not the money.</item>
+/// (<see cref="FanCulture.LocalDraw"/>) from now on (tonight's house; past nights keep the crowds they had), and the pre-game
+/// crowd line names him. The draw changes the house, not the money.</item>
 /// </list>
 /// </summary>
 public sealed partial class GameSession
@@ -52,12 +53,17 @@ public sealed partial class GameSession
         string what = UnwantedKindOf(p) switch
         {
             UnwantedKind.UndraftedSenior => $"Undrafted senior (class of {p.RookieSeason})",
-            UnwantedKind.ReleasedVeteran => LastClubOf(p) is { } last && last != HumanTeam ? $"Veteran let go by {last.TheFullName}" : "Unsigned veteran",
+            UnwantedKind.ReleasedVeteran => LetGoByYou(p) ? "Veteran you let go"
+                : LastClubOf(p) is { } last ? $"Veteran let go by {last.TheFullName}" : "Unsigned veteran",
             _ => "",
         };
         if (!IsLocal(p)) return what;
         return what.Length == 0 ? "Hometown" : $"{what} · hometown";
     }
+
+    /// <summary>Review (PR #572): a player your club released or let go (he is never offered back to you as "unwanted").</summary>
+    private bool LetGoByYou(Player p) =>
+        Employed && (WaivedPlayers.Any(w => w.PlayerId == p.Id && w.ClubId == HumanTeam.Id) || LastClubOf(p) == HumanTeam);
 
     /// <summary>Whether a player grew up where your pro club plays (never for a college program, a national side or out of work).</summary>
     public bool IsLocal(Player p) => Employed && !InCollege && HumanTeam.Division != "FIBA" && IsHome(RootsOf(p), PlaceOf(HumanTeam));
@@ -78,7 +84,7 @@ public sealed partial class GameSession
         if (!InUsaLowerLeague) return new List<Player>();
         var fit = new TransferFit(HumanTeam, MyRosterMax, Today);
         return League.FreeAgents.Distinct()
-            .Where(p => UnwantedKindOf(p) != UnwantedKind.None && WouldPlayAndCome(p, fit))
+            .Where(p => UnwantedKindOf(p) != UnwantedKind.None && !LetGoByYou(p) && WouldPlayAndCome(p, fit))
             .OrderByDescending(p => p.CurrentAbility + (IsLocal(p) ? 3 : 0)).ThenByDescending(p => p.PotentialAbility).ThenBy(p => p.Id)
             .ToList();
     }
@@ -93,13 +99,15 @@ public sealed partial class GameSession
         var seen = _poolSeen;
         _poolSeen = pool;
         if (!InUsaLowerLeague || Phase != SessionPhase.RegularSeason) return;
-        if (!Inbox.Any(m => m.Title.StartsWith("The unwanted market") && m.Date >= new DateOnly(League.Season, 8, 1)))
+        // Review (PR #572): the season's message is an opening-week story (the market is only worked out in that week); later
+        // arrivals are told one at a time as "Let go".
+        if (OpeningWeek() && !Inbox.Any(m => m.Title.StartsWith("The unwanted market") && m.Date >= new DateOnly(League.Season, 8, 1)))
         {
             var (title, body) = UnwantedStory();
             if (title.Length > 0) { Post(title, body, "Roster"); return; }
         }
         if (seen == null) return;   // the first day after a load: no "new" arrivals to tell
-        var fresh = League.FreeAgents.Where(p => !seen.Contains(p.Id) && UnwantedKindOf(p) == UnwantedKind.ReleasedVeteran).ToList();
+        var fresh = League.FreeAgents.Where(p => !seen.Contains(p.Id) && UnwantedKindOf(p) == UnwantedKind.ReleasedVeteran && !LetGoByYou(p)).ToList();
         if (fresh.Count == 0) return;
         if (Inbox.Count(m => m.Title.StartsWith("Let go: ") && m.Date >= new DateOnly(League.Season, 8, 1)) >= ReleasedPerSeason) return;
         var fit = new TransferFit(HumanTeam, MyRosterMax, Today);
@@ -107,6 +115,16 @@ public sealed partial class GameSession
         if (best == null) return;
         Post($"Let go: {best.Name}", ReleasedBody(best, fit), "Roster");
     }
+
+    /// <summary>Your league season's first week (its first regular-season game and the six days after).</summary>
+    private bool OpeningWeek()
+    {
+        var first = MyGames().Where(g => g.Group == ScheduleFilter.Regular).Select(g => (DateOnly?)g.Date).Min();
+        return first is { } d && Today >= d && Today <= d.AddDays(OpeningWeekDays - 1);
+    }
+
+    /// <summary>The days after opening night the season's market message may still come (a short first week of no games).</summary>
+    public const int OpeningWeekDays = 7;
 
     /// <summary>The season's message for a lower US club: who is out there, and why each is. ("", "") when nobody would play for you.</summary>
     internal (string Title, string Body) UnwantedStory()
@@ -129,7 +147,8 @@ public sealed partial class GameSession
         string localNote = locals > 0
             ? $"\n\n{UPlural(locals, "of them grew", "of them grew")} up near {HumanTeam.TheFullName}: a local asks {CareerTies.HomeShare * 100:0}% less of you, and the crowd turns out to see one of its own."
             : "";
-        string body = $"Nobody else signed them, but they would play for {HumanTeam.TheFullName}: {string.Join(" and ", parts)} "
+        string body = (market.Count == 1 ? $"Nobody else signed him, but he would play for {HumanTeam.TheFullName}: " : $"Nobody else signed them, but they would play for {HumanTeam.TheFullName}: ")
+            + $"{string.Join(" and ", parts)} "
             + $"{(market.Count == 1 ? "is" : "are")} still looking for a club, would talk to you, and fit the owner's wages.\n\n"
             + string.Join("\n", lines)
             + (market.Count > UnwantedListed ? $"\n…and {market.Count - UnwantedListed} more." : "")
