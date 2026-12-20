@@ -384,7 +384,7 @@ public sealed partial class GameSession
             if (deals >= maxDeals) break;
             bool nabl = League.Teams.Contains(buyer);
             int max = nabl ? League.Finance.RosterMax : GameWorld.RosterMaximum;
-            if (buyer.Roster.Count >= max || buyer.Money.TransferBudget < 100_000 || buyer.Roster.Count < 5) continue;
+            if (buyer.Roster.Count + AwayOnLoan(buyer) >= max || buyer.Money.TransferBudget < 100_000 || buyer.Roster.Count < 5) continue;   // run 489 (review): players away on loan come back
             double scale = ScaleOf(buyer);
             var sorted = buyer.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).ToList();
             int fifth = sorted[Math.Min(4, sorted.Count - 1)], best = sorted[0];

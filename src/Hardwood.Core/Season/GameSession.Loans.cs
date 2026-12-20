@@ -286,6 +286,7 @@ public sealed partial class GameSession
             if (Loans.Kept(minutes, games, l.PromisedMinutes))
             {
                 People.PeopleEngine.Boost(p, 4, Today.AddDays(28), "Playing on loan, as promised", Today);
+                l.Warned = false;   // review: a kept block clears the warning, so a later short block warns again first
                 continue;
             }
             p.Morale = Math.Max(0, p.Morale - Loans.BrokenMorale);
@@ -308,8 +309,12 @@ public sealed partial class GameSession
         int days = Today.DayNumber - l.Since.DayNumber;
         if (days < Loans.RecallAfterDays) return $"You can recall him from {l.Since.AddDays(Loans.RecallAfterDays):MMM d} ({Loans.RecallAfterDays} days after he went).";
         if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
+        if (FindTeam(l.BorrowerId) is { } b && b.Roster.Count - 1 < RosterMinOf(b)) return $"{b.FullName} are down to {b.Roster.Count} players: they can't spare him now.";
         return null;
     }
+
+    /// <summary>A club's players away on loan (they come back to its roster).</summary>
+    internal int AwayOnLoan(Team t) => ActiveLoans.Count(l => l.ParentId == t.Id);
 
     /// <summary>Recall a player you lent: he's back today; you give back the borrower's part for the games left.</summary>
     public string RecallLoan(LoanDeal l)
@@ -348,10 +353,10 @@ public sealed partial class GameSession
             if (started >= Loans.ComputerPerDay) break;
             int line = StarterLine(b);
             var pick = tiers.Where(x => x.Value < tier && tier - x.Value <= Loans.ComputerReach && !lentToday.Contains(x.Key.Id)
-                                        && x.Key.Roster.Count - 1 >= RosterMinOf(x.Key))
+                                        && x.Key.Roster.Count - 1 >= RosterMinOf(x.Key) && x.Key.Roster.Count + AwayOnLoan(x.Key) <= RosterMaxOf(x.Key))   // room for him when he's back
                 .SelectMany(x => Lendable(x.Key).Select(p => (p, parent: x.Key, down: tier - x.Value)))
                 .Where(x => x.p.CurrentAbility >= line && !LoanOffers.Any(o => o.PlayerId == x.p.Id) && !IncomingBids.Any(bid => bid.PlayerId == x.p.Id)
-                            && !AgreedFees.ContainsKey(x.p.Id) && !TransferTargets.Contains(x.p.Id))   // never one you're after
+                            && !AgreedFees.ContainsKey(x.p.Id) && !TransferTargets.Contains(x.p.Id) && !MyBids.Any(bid => bid.Open && bid.PlayerId == x.p.Id))   // never one you're after
                 .Select(x => (x.p, x.parent, pays: Loans.PaysWithin(x.p.Contract!.Salary, x.down, Budgets.Room(b))))
                 .Where(x => x.pays != null)
                 .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).FirstOrDefault();
