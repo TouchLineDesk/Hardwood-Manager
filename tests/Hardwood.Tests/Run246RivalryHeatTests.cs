@@ -101,7 +101,7 @@ public class Run246RivalryHeatTests
         Assert.False(RivalryRules.IsBigStage(new MyGame(Opening, a, true, "x", "Regular season", 1, 0, null) { Group = "Maui Invitational" }, true));
         Assert.False(RivalryRules.IsBigStage(new MyGame(Opening, a, true, "EuroLeague", "Round 12", 1, 0, null) { Group = "EuroLeague" }, false));
         Assert.True(RivalryRules.IsBigStage(new MyGame(Opening, a, true, "EuroLeague", "Final Four semi-finals", 1, 0, null) { Group = "EuroLeague" }, false));
-        Assert.Equal("the quarter-finals", RivalryRules.StageText("EuroLeague", "Quarter-finals", false));
+        Assert.Equal("the EuroLeague quarter-finals", RivalryRules.StageText("EuroLeague", "Quarter-finals", false));   // H660 (run 498): a cup round names its cup
         // Review: a play-in isn't a final or an elimination; games you didn't coach don't count.
         Assert.False(RivalryRules.IsFinal("Play-In Final"));
         var pro = new RivalryBook();

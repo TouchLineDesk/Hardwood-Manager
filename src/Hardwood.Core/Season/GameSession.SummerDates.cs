@@ -91,7 +91,7 @@ public sealed partial class GameSession
             if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);
             if (fee <= 0) continue;
             var bidders = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
-                .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= fee)
+                .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= fee && !SoldLately(p, t))   // H319 (run 498)
                 // a rotation piece for them: no better than their fifth-best player now, and at least their eighth
                 .Where(t => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(4).FirstOrDefault() <= p.CurrentAbility + 4
                          && t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(7).FirstOrDefault() <= p.CurrentAbility)

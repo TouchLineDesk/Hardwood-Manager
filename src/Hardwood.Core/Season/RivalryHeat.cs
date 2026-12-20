@@ -194,6 +194,11 @@ public static class RivalryRules
         if (stage.Length == 0) return $"the {group}";
         string s = stage.StartsWith("The ", StringComparison.Ordinal) ? stage[4..] : stage;
         if (s.StartsWith("Quarter-final") || s.StartsWith("Semi-final") || s.StartsWith("Eighth-final") || s.StartsWith("Promotion")) s = char.ToLower(s[0]) + s[1..];
+        // H660 (run 498): a cup's "quarter-final" names its competition ("the NBA Cup quarter-final"); the playoffs' own rounds
+        // ("East First Round", "Finals") already say what they are.
+        if (group.Length > 0 && group != ScheduleFilter.Playoffs && !s.Contains(group, StringComparison.OrdinalIgnoreCase)
+            && (s.StartsWith("quarter-final") || s.StartsWith("semi-final") || s.StartsWith("eighth-final") || s is "Final" or "final" or "Round of 64" or "Round of 32" or "Round of 16"))
+            return $"the {group} {(s is "Final" ? "final" : s)}";
         return $"the {s}";
     }
 }

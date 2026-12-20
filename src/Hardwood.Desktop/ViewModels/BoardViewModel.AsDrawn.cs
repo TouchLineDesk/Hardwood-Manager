@@ -174,7 +174,7 @@ public sealed partial class BoardViewModel
         var sum = new List<SumChip>();
         if (outlook != null)
         {
-            sum.Add(new("", "Start", $"{Board.BaseLevel:0}", ChipBg, plain, "Where confidence settles on target with every demand met"));
+            sum.Add(new("", "On target", $"{Board.BaseLevel:0}", ChipBg, plain, "Where confidence settles on target with every demand met (not where it started the season)")); // H636 (run 498): was "Start", read as the season's opening confidence
             var demands = outlook.Drivers.Where(d => d.Label == "Owner's demand").ToList();
             foreach (var d in outlook.Drivers.Except(demands).Where(d => d.Label == "Pace")) sum.Add(Chip(d.Label, d.Points, d.Text));
             if (demands.Count > 0) sum.Add(Chip("Demands", demands.Sum(d => d.Points), string.Join("\n", demands.Select(d => d.Text))));

@@ -212,7 +212,7 @@ public sealed partial class CollegeWorld
             var lines = new List<string>();
             if (ours.Count > 0) lines.Add($"Committed to us: {string.Join(", ", ours.Select(id => $"{g.NameOf(id)} ({g.SchoolOf.GetValueOrDefault(id, "")})"))}.");
             if (courted.Count > 0) lines.Add($"On our board: {string.Join(", ", courted.Select(id => Who(g, id)))}.");
-            CoachNews.Add((ours.Count > 0 ? $"{(ours.Count == 1 ? "One of our signees is" : $"{ours.Count} of our signees are")} Hardwood All-Americans" : "Recruits on our board are Hardwood All-Americans",
+            CoachNews.Add((ours.Count > 0 ? (ours.Count == 1 ? $"Our signee {g.NameOf(ours[0])} is a Hardwood All-American" : $"{ours.Count} of our signees are Hardwood All-Americans") : "Recruits on our board are Hardwood All-Americans",
                 $"The {g.Title} rosters are out ({g.Date:MMMM d}, {ClassicCity}).\n" + string.Join("\n", lines)));
         }
     }
@@ -232,7 +232,7 @@ public sealed partial class CollegeWorld
         string title = ours.Any(b => b.PlayerId == mvp)
             ? (g.Kind == SeniorGame ? $"{g.NameOf(mvp)} is the College All-American Game MVP" : $"Our signee {g.NameOf(mvp)} is the Classic's MVP")
             : $"{g.Title}: {winner} {wp}, {loser} {lp}";
-        CoachNews.Add((title, body + (g.Kind == HighSchoolGame ? $"\nThey join {us.FullName} this summer." : "")));
+        CoachNews.Add((title, body + (g.Kind == HighSchoolGame ? $"\n{(ours.Count == 1 ? "He joins" : "They join")} the {us.FullName} this summer." : "")));
     }
 
     /// <summary>A player's All-American game honours, newest first ("College All-American Game MVP 2026-27").</summary>

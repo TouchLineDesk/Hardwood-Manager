@@ -324,7 +324,7 @@ public sealed partial class GameSession
     {
         IncomingBids.Remove(bid);
         if (FindTeam(bid.FromTeamId) is { } t && HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is { } p)
-            Post($"Bid rejected: {p.Name}", $"You turned down a ${bid.Fee / 1e6:F2}M bid from {t.FullName} for {p.Name}.", "Transactions");
+            Post($"Bid rejected: {p.Name}", $"You turned down a ${(bid.Fee / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M bid from {t.FullName} for {p.Name}.", "Transactions");
         SaveNow();
     }
 
@@ -393,7 +393,9 @@ public sealed partial class GameSession
                                        && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum)
                                        // U4 (run 483): a club going down doesn't buy from a club staying up (the Aces bought back the
                                        // rookie they had just sold to Atlanta, for $35.7M, on their way to the G League).
-                                       && !(SummerGoingDown(buyer) && League.Teams.Contains(x.t) && !SummerGoingDown(x.t)))
+                                       && !(SummerGoingDown(buyer) && League.Teams.Contains(x.t) && !SummerGoingDown(x.t))
+                                       // H319 (run 498): a club doesn't buy back, within a year, the player it sold.
+                                       && !SoldLately(x.p, buyer))
                 .OrderByDescending(x => x.p.CurrentAbility + _rng.NextDouble() * 8).Take(6)
                 .Select(x => (x.p, x.t, fee: TransferMarket.Ask(x.p, x.t, Today, ScaleOf(x.t), League.Finance, PaidFor(x.p)),
                               wage: ContractTalks.Demand(x.p, buyer, Today, scale, League.Finance, false, floor: FloorAt(x.p, buyer))))
@@ -435,6 +437,32 @@ public sealed partial class GameSession
         if (Employed && !InCollege && _rng.Chance(0.06)) MaybeBidForYourPlayer();
     }
 
+    /// <summary>H319 (run 498): whether <paramref name="club"/> sold <paramref name="p"/> in the last year (Rook saw a club buy
+    /// back the man it had just sold him, at seven times the fee).</summary>
+    public bool SoldLately(Player p, Team club) =>
+        TransferLog.Any(r => r.PlayerId == p.Id && r.FromTeamId == club.Id && r.Date > Today.AddDays(-365) && r.Date <= Today);
+
+    /// <summary>H643: how far a club raises a bid you turned down (15%, to the next $10K).</summary>
+    public const double RaiseAfterNo = 1.15;
+
+    /// <summary>H643: the next bid after a refusal of <paramref name="before"/>.</summary>
+    public static long RaisedBid(long before) => (long)Math.Ceiling(before * RaiseAfterNo / 10_000.0) * 10_000;
+
+    /// <summary>
+    /// H643 (run 498): the fee of the last bid from <paramref name="buyer"/> for <paramref name="p"/> that you turned down in the
+    /// last 45 days (this window), read from the "Bid rejected" message; null if none.
+    /// </summary>
+    public long? TurnedDownFee(Player p, Team buyer)
+    {
+        string title = $"Bid rejected: {p.Name}", from = $"bid from {buyer.FullName} for";
+        var m = Inbox.Where(x => x.Title == title && x.Body.Contains(from) && x.Date <= Today && x.Date >= Today.AddDays(-45))
+            .OrderByDescending(x => x.Date).FirstOrDefault();
+        if (m == null) return null;
+        var hit = System.Text.RegularExpressions.Regex.Match(m.Body, @"\$(\d+(?:\.\d+)?)M bid from");
+        return hit.Success && double.TryParse(hit.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var mm)
+            ? (long)Math.Round(mm * 1e6) : null;
+    }
+
     /// <summary>A computer club from the same or a bigger league bids for one of your better players.</summary>
     private void MaybeBidForYourPlayer()
     {
@@ -445,16 +473,29 @@ public sealed partial class GameSession
         double myScale = MySalaryScale;
         long value = ValueOf(p, myScale);
         var bidders = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
-            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= value * 0.8)
+            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= value * 0.8 && !SoldLately(p, t))
             .Where(t => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(4).FirstOrDefault() <= p.CurrentAbility)
             .ToList();
         if (bidders.Count == 0) return;
         var buyer = bidders[_rng.Next(bidders.Count)];
         long fee = Math.Min(buyer.Money.TransferBudget, (long)(value * (0.85 + _rng.NextDouble() * 0.4)) / 10_000 * 10_000);
         if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);   // H627: a bid can't pass the band either
+        // H643 (run 498): a club you turned down this window comes back higher, or not at all (Río Breogán bid the same $1.00M
+        // twice in a week; Memphis $29.20M twice). Read from the inbox, so a reload agrees.
+        string back = "";
+        if (TurnedDownFee(p, buyer) is { } before)
+        {
+            long raised = RaisedBid(before);
+            if (fee < raised) fee = raised;
+            // Review (PR #579): the raise never passes a quarter over his value or the H627 band, so rejecting again and
+            // again can't walk a bid up (a buy-and-flip); past that the club walks away.
+            if (fee > buyer.Money.TransferBudget || fee > (long)(value * 1.25)
+                || PaidFor(p) is { } paidBefore && fee > (long)TransferMarket.Anchored(fee, paidBefore, Today)) return;
+            back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
+        }
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         IncomingBids.Add(bid);
-        Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}. "
+        Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}.{back} "
             + $"Your front office values him at about ${value / 1e6:F2}M. Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
     }
 }
