@@ -15,6 +15,8 @@ public sealed partial class GameSession
     /// <summary>The summer: one night per honour the summer decided, and the Hall's class announced in the digest.</summary>
     private void PlanHonourNights()
     {
+        KeepClubBooks(); // run 490 (L7): the pyramid's season into its clubs' books; their retired legends' numbers
+        PlanAnniversary(); // run 490: your club's 25th, 50th or 75th season
         var rep = Offseason!.Report;
         var book = League.Honours;
         int year = Offseason.Season + 1;
@@ -50,9 +52,13 @@ public sealed partial class GameSession
             if (n.Kind == "hall") { if (TellHallNight(n, jump ? n.From : Today)) n.On = jump ? n.From : Today; continue; }
             if (jump) continue;   // a club's night waits for its home game
             var g = Schedule.FirstOrDefault(x => x.Date == Today && x.Home.Id == n.ClubId && Results.ContainsKey(x.Index));
-            if (g == null) continue;
-            if (!TellClubNight(n, g.Home, g.Away)) continue;
-            n.On = Today; n.OpponentId = g.Away.Id;
+            Team? home = g?.Home, away = g?.Away;
+            // Run 490 (L7): a lower club's night waits for its home game in its own league (or a cup), played today.
+            if (g == null && WorldHomeGameToday(n.ClubId, played: true) is { } f && World.TeamById(f.HomeId) is { } h && World.TeamById(f.AwayId) is { } a)
+            { home = h; away = a; }
+            if (home == null || away == null) continue;
+            if (!TellClubNight(n, home, away)) continue;
+            n.On = Today; n.OpponentId = away.Id;
         }
         // Told nights leave the book after a while (statues stay in Statues); a club night that never found a home game
         // (the club went down the pyramid) is dropped after a year.
@@ -63,10 +69,17 @@ public sealed partial class GameSession
     public List<string> HonourNightTip(Team home, Team away)
     {
         var lines = new List<string>();
-        if (!Schedule.Any(x => x.Date == Today && x.Home == home && x.Away == away)) return lines;
+        bool tonight = Schedule.Any(x => x.Date == Today && x.Home == home && x.Away == away)
+            || WorldHomeGameToday(home.Id, played: false)?.AwayId == away.Id;   // run 490: a lower club's floor too
+        if (!tonight) return lines;
         foreach (var n in League.Honours.Nights.Where(n => n.On == null && n.ClubId == home.Id && Today >= n.From && n.Kind != "hall"))
         {
-            if (AnyPlayer(n.PlayerIds[0]) is not { } p) continue;
+            if (n.Kind == "anniversary")
+            {
+                if (FoundedOf(home) is { } founded) lines.Add(AnniversaryTip(home, n, founded));
+                continue;
+            }
+            if (n.PlayerIds.Count == 0 || AnyPlayer(n.PlayerIds[0]) is not { } p) continue;
             lines.Add(n.Kind == "statue"
                 ? $"Before the tip, {home.City} unveiled a statue of {p.Name} outside the arena. He's courtside tonight, to a standing ovation."
                 : $"Before the tip, {home.Name} raise {p.Name}'s jersey to the rafters. {SeasonsAt(p.Id, home)} The crowd won't sit down.");
@@ -78,6 +91,7 @@ public sealed partial class GameSession
     /// not "played for you" at an earlier pro club (the career book counts games by club, not by coach).</summary>
     private bool HonouredIsYours(int id) =>
         Employed && (League.Careers.TryGetValue(id, out var c) && c.GamesByTeam.ContainsKey(HumanTeam.Id)
+            || League.Honours.Clubs.TryGetValue(HumanTeam.Id, out var b) && b.Men.ContainsKey(id)   // run 490: a lower club's man
             || AnyPlayer(id) is { } p && PlayedForYou(p) != null);
 
     private bool TellHallNight(HonourNight n, DateOnly night)
@@ -105,7 +119,8 @@ public sealed partial class GameSession
 
     private bool TellClubNight(HonourNight n, Team home, Team away)
     {
-        if (AnyPlayer(n.PlayerIds[0]) is not { } p) return false;
+        if (n.Kind == "anniversary") return TellAnniversary(n, home, away);
+        if (n.PlayerIds.Count == 0 || AnyPlayer(n.PlayerIds[0]) is not { } p) return false;
         string title, body;
         if (n.Kind == "statue")
         {
@@ -124,13 +139,16 @@ public sealed partial class GameSession
         }
         bool yours = Employed && !InCollege && (home == HumanTeam || away == HumanTeam || HonouredIsYours(p.Id));
         if (yours) Post(title, body, "Awards");
-        else PostWorld(title, body);
+        // Run 490 (measured): about 20 lower clubs a summer retire a legend's number once their books are old; a night that
+        // isn't yours stays on that club's Team page and out of the digest (news budget).
+        else if (League.Teams.Contains(home)) PostWorld(title, body);
         return true;
     }
 
     /// <summary>"He played 9 seasons here." from his games with the club (about 75 games a season).</summary>
     private string SeasonsAt(int id, Team club)
     {
+        if (BookSeasonsAt(id, club) is { } kept) return kept;   // run 490 (L7): a lower club's legend, from its book
         if (!League.Careers.TryGetValue(id, out var c) || !c.GamesByTeam.TryGetValue(club.Id, out int games) || games <= 0) return "";
         int seasons = Math.Max(1, (int)Math.Round(games / 75.0));
         return $"He played {games:N0} games for them, about {seasons} season{(seasons == 1 ? "" : "s")}.";

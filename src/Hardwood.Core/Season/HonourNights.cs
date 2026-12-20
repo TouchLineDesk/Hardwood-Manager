@@ -29,6 +29,9 @@ public sealed class HonourBook
     public List<HonourNight> Nights { get; set; } = new();
     /// <summary>Statues by club id (player ids), kept for the Team page.</summary>
     public Dictionary<int, List<int>> Statues { get; set; } = new();
+    /// <summary>Run 490 (L7): each lower US club's book (founding year, seasons, its men, its retired numbers), by club id.
+    /// Optional: an older save has none until its next summer.</summary>
+    public Dictionary<int, ClubLegacy> Clubs { get; set; } = new();
 }
 
 public static class HonourNights
