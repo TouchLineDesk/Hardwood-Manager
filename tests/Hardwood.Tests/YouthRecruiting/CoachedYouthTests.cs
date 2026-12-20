@@ -116,12 +116,16 @@ public class CoachedYouthTests
         Assert.Empty(s.CoachedYouthTies());
         Assert.Null(s.NationCoachedOn(new DateOnly(2027, 7, 1)));
         job.Code = null; job.Since = null;
+        // Stepped down in August, before the summer's jump played the event: the federation's twelve, not yours (review).
         job.Past.Add(new NationalSpell("USA", "USA", new DateOnly(2026, 10, 20), new DateOnly(2027, 8, 1)));
         Assert.Equal("USA", s.NationCoachedOn(new DateOnly(2027, 7, 1)));
+        Assert.Empty(s.CoachedYouthTies());
+        job.Past.Clear();
+        job.Past.Add(new NationalSpell("USA", "USA", new DateOnly(2026, 10, 20), new DateOnly(2027, 10, 1)));
         Assert.NotEmpty(s.CoachedYouthTies());
         // Another nation's spell: Canada's twelve, not the USA's.
         job.Past.Clear();
-        job.Past.Add(new NationalSpell("CAN", "Canada", new DateOnly(2026, 10, 20), new DateOnly(2027, 8, 1)));
+        job.Past.Add(new NationalSpell("CAN", "Canada", new DateOnly(2026, 10, 20), new DateOnly(2027, 10, 1)));
         var rec = s.World.International.YouthCups.Single();
         var can = rec.Teams.FirstOrDefault(t => t.Code == "CAN");
         var ties = s.CoachedYouthTies();

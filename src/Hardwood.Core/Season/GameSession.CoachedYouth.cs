@@ -20,6 +20,18 @@ public sealed partial class GameSession
     }
 
     /// <summary>
+    /// The nation whose youth twelve you coached at an event, or null. A youth event is played at the summer's jump with the twelve
+    /// of whoever holds the job then (review, run 495), and every league's new season (the jump) starts after September 1, so the
+    /// spell must cover both the final and September 1 of that year: a coach who stepped down in August didn't pick that twelve.
+    /// </summary>
+    public string? CoachOfYouthEvent(WorldCupRecord rec)
+    {
+        var final = FinalDay(rec);
+        var jump = new DateOnly(rec.Year, 9, 1);
+        return NationCoachedOn(final) is { } code && NationCoachedOn(final > jump ? final : jump) == code ? code : null;
+    }
+
+    /// <summary>
     /// Every player you coached on a youth twelve, by id: the youth events whose final came while you held that nation's job, and
     /// the players in that nation's twelve. Oldest event first, so the tie's line is the latest one.
     /// </summary>
@@ -30,7 +42,7 @@ public sealed partial class GameSession
         if (h.Coaching is not { } job || (job.Code == null && job.Past.Count == 0)) return map;
         foreach (var rec in h.YouthCups.Where(r => r.Final != null).OrderBy(r => r.Year).ThenBy(r => FinalDay(r)).ThenBy(r => r.Name, StringComparer.Ordinal))
         {
-            if (NationCoachedOn(FinalDay(rec)) is not { } code || rec.Teams.FirstOrDefault(t => t.Code == code) is not { } team) continue;
+            if (CoachOfYouthEvent(rec) is not { } code || rec.Teams.FirstOrDefault(t => t.Code == code) is not { } team) continue;
             string placing = Placing(rec, code);
             bool medal = placing is "gold" or "silver" or "bronze";
             string line = $"{YouthPossessive(team.Name)} {rec.Short} twelve ({placing})";
@@ -41,7 +53,9 @@ public sealed partial class GameSession
     }
 
     /// <summary>"the USA's" / "Canada's" (a team name for a youth line).</summary>
-    private static string YouthPossessive(string name) => Possessive(name is "USA" or "United States" ? "the USA" : name);
+    private static string YouthPossessive(string name) => Possessive(name is "USA" or "United States" ? "the USA"
+        : name is "Netherlands" or "Philippines" or "Bahamas" or "Dominican Republic" or "Czech Republic" or "Central African Republic"
+            or "United Kingdom" or "United Arab Emirates" or "Virgin Islands" or "Ivory Coast" ? "the " + name : name);
 
     /// <summary>N4: set the college world's youth ties (not saved). Run with the pro pitch: on load, a new job, the summer.</summary>
     public void RefreshCoachedYouth()
@@ -56,7 +70,7 @@ public sealed partial class GameSession
     private string CoachedProspectsLine(WorldCupRecord rec)
     {
         if (!Employed || !InCollege || World.College is not { } c || !c.Programs.Contains(HumanTeam)) return "";
-        if (NationCoachedOn(FinalDay(rec)) is not { } code || rec.Teams.FirstOrDefault(t => t.Code == code) is not { } team) return "";
+        if (CoachOfYouthEvent(rec) is not { } code || rec.Teams.FirstOrDefault(t => t.Code == code) is not { } team) return "";
         var hs = c.Prospects.Select(p => p.Id).ToHashSet();
         var kids = team.Squad.Where(hs.Contains).Select(id => (P: AnyPlayer(id), R: c.Recruits[id])).Where(x => x.P != null)
             .OrderBy(x => x.R.ClassOf).ThenBy(x => x.R.Rank).ToList();
