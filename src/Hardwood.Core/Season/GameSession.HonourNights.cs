@@ -16,6 +16,7 @@ public sealed partial class GameSession
     private void PlanHonourNights()
     {
         KeepClubBooks(); // run 490 (L7): the pyramid's season into its clubs' books; their retired legends' numbers
+        KeepLowerCareers(); // run 493 (L9): the pyramid's season into its men's lower-league careers
         PlanAnniversary(); // run 490: your club's 25th, 50th or 75th season
         var rep = Offseason!.Report;
         var book = League.Honours;

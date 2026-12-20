@@ -217,6 +217,50 @@
       <!-- Career ties step 4: Legacy mode, read-only. Your former college players now, the halls, and your own case. -->
       <StackPanel x:Name="LegacyTab" Spacing="12" IsVisible="{Binding IsLegacy}">
         <ItemsControl x:Name="LegacyFactsRow" ItemsSource="{Binding LegacyFacts}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+        <!-- Run 493 (L9): the climb. Your US club's seasons under you, tier by tier, and the men who came up with you. -->
+        <Border x:Name="ClimbPanel" Classes="recruitCard" Padding="12" IsVisible="{Binding HasClimb}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="THE CLIMB" Classes="drawnHead" ToolTip.Tip="Your seasons at this club, in the tier it played each one. Read-only: built from your season reviews."/>
+            <TextBlock x:Name="ClimbHeadlineText" Text="{Binding ClimbHeadline}" FontWeight="ExtraBold" FontSize="15" TextWrapping="Wrap"/>
+            <c:SplitPanel Ratio="1.4" StackBelow="900" Gap="16">
+              <StackPanel Spacing="6">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ItemsControl ItemsSource="{Binding ClimbTiers}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ClimbTier">
+                        <TextBlock Text="{Binding Name}" Classes="muted" FontSize="11" Height="22" Margin="0,0,0,4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="96"/>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl x:Name="ClimbColumnsList" ItemsSource="{Binding ClimbColumns}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ClimbColumn">
+                        <StackPanel Width="52" ToolTip.Tip="{Binding Tip}">
+                          <ItemsControl ItemsSource="{Binding Cells}">
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ClimbCell">
+                              <Border Height="22" Margin="0,0,0,4" CornerRadius="4" Background="{Binding Fill}" BorderBrush="{Binding Line}" BorderThickness="1"/>
+                            </DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Text="{Binding Season}" Foreground="{Binding SeasonFg}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Record}" Classes="muted" FontSize="10" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </StackPanel>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </ScrollViewer>
+                <TextBlock Text="{Binding ClimbNote}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="CAME UP WITH YOU" Classes="drawnHead" ToolTip.Tip="Players on today's roster who were with you at this club in a lower tier (from your season reviews on this version)."/>
+                <TextBlock Text="{Binding CameUpEmpty}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding CameUpEmpty, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl x:Name="CameUpList" ItemsSource="{Binding CameUpRows}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CameUpRow">
+                    <StackPanel Margin="0,0,0,6"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" Text="{Binding Name}" FontWeight="ExtraBold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Line}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </c:SplitPanel>
+          </StackPanel>
+        </Border>
         <c:SplitPanel Ratio="1.7" StackBelow="900" Gap="12">
           <Border x:Name="FormerPlayersPanel" Classes="recruitCard" Padding="12">
             <StackPanel Spacing="4">

@@ -32,6 +32,9 @@ public sealed class HonourBook
     /// <summary>Run 490 (L7): each lower US club's book (founding year, seasons, its men, its retired numbers), by club id.
     /// Optional: an older save has none until its next summer.</summary>
     public Dictionary<int, ClubLegacy> Clubs { get; set; } = new();
+    /// <summary>Run 493 (L9): careers in the US lower leagues and the round numbers passed in them. Optional: an older save
+    /// starts the book the first day it's played on this build.</summary>
+    public LowerCareerBook LowerCareers { get; set; } = new();
 }
 
 public static class HonourNights

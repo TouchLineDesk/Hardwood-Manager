@@ -6,8 +6,12 @@ namespace Hardwood.Core.Season;
 /// within reach of a big one before a game (the live tip and Home's milestone watch), the call when he passes it in a
 /// watched game, and the night told in the inbox. Pure: it reads totals and never draws.
 /// </summary>
-public sealed record CareerMark(int PlayerId, string Name, string Stat, int Threshold, int Before)
+/// <param name="Lower">Run 493 (L9): a step of his career in the US lower leagues (<see cref="LowerCareers"/>), not the top league's.</param>
+public sealed record CareerMark(int PlayerId, string Name, string Stat, int Threshold, int Before, bool Lower = false)
 {
+    /// <summary>"in his career", or "below the NBA" for a lower-league career.</summary>
+    public string Where => Lower ? LowerCareers.Where : "in his career";
+
     /// <summary>How many more he needs tonight (games: 1 = tonight is the game).</summary>
     public int Need => Threshold - Before;
 }
@@ -48,16 +52,17 @@ public static class CareerWatch
 
     /// <summary>The tip's line: "Milestone watch: LeBron James needs 12 points for 40,000 in his career."</summary>
     public static string TipLine(CareerMark m) => m.Stat == "games"
-        ? $"Milestone watch: tonight is {m.Name}'s {Ordinal(m.Threshold)} career game."
-        : $"Milestone watch: {m.Name} needs {m.Need} {Unit(m.Stat, m.Need)} for {m.Threshold:N0} in his career.";
+        ? $"Milestone watch: tonight is {m.Name}'s {Ordinal(m.Threshold)} career game{(m.Lower ? " " + m.Where : "")}."
+        : $"Milestone watch: {m.Name} needs {m.Need} {Unit(m.Stat, m.Need)} for {m.Threshold:N0} {m.Where}.";
 
     /// <summary>The live call when he passes it: "That's 40,000 career points for LeBron James! The crowd is on its feet."</summary>
     public static string Call(CareerMark m, bool home) =>
-        $"That's {m.Threshold:N0} career {m.Stat} for {m.Name}! " + (home ? "The building is on its feet." : "Even the home crowd stands to applaud.");
+        (m.Lower ? $"That's {m.Threshold:N0} {m.Stat} {m.Where} for {m.Name}! " : $"That's {m.Threshold:N0} career {m.Stat} for {m.Name}! ") + (home ? "The building is on its feet." : "Even the home crowd stands to applaud.");
 
     /// <summary>Home's milestone watch: "LeBron James: 12 points from 40,000 · next: v BOS, Dec 3".</summary>
     public static string WatchLine(CareerMark m) => m.Stat == "games"
-        ? $"{m.Name}: his {Ordinal(m.Threshold)} career game is next"
+        ? $"{m.Name}: his {Ordinal(m.Threshold)} career game{(m.Lower ? " " + m.Where : "")} is next"
+        : m.Lower ? $"{m.Name}: {m.Need} {Unit(m.Stat, m.Need)} from {m.Threshold:N0} {m.Stat} {m.Where}"
         : $"{m.Name}: {m.Need} {Unit(m.Stat, m.Need)} from {m.Threshold:N0} career {m.Stat}";
 
     public static string Ordinal(int n)

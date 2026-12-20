@@ -17,6 +17,8 @@ public sealed partial class GameSession
     public List<CareerMark> CareerMarksTonight(Team home, Team away)
     {
         var list = new List<CareerMark>();
+        // Run 493 (L9): a lower-league game watches its men's lower-league careers.
+        if (CountsForLowerCareers(home, away, Today)) { list.AddRange(LowerMarksFor(home)); list.AddRange(LowerMarksFor(away)); return list; }
         // Review (PR #535): only a regular-season game counts toward careers (the playoffs and the cup's knockouts don't).
         if (!CountsForCareers(home, away, Today)) return list;
         foreach (var t in new[] { home, away })
@@ -68,8 +70,9 @@ public sealed partial class GameSession
     {
         if (!Employed || InCollege || NextMyGame is not { } g) return null;
         var home = g.Home ? HumanTeam : g.Opponent; var away = g.Home ? g.Opponent : HumanTeam;
-        if (!CountsForCareers(home, away, g.Date)) return null;
-        var marks = CareerMarksFor(HumanTeam);
+        bool lower = CountsForLowerCareers(home, away, g.Date);   // run 493 (L9)
+        if (!lower && !CountsForCareers(home, away, g.Date)) return null;
+        var marks = lower ? LowerMarksFor(HumanTeam) : CareerMarksFor(HumanTeam);
         return marks.Count == 0 ? null : (g, marks);
     }
 
