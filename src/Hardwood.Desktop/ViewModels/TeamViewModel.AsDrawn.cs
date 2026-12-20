@@ -499,7 +499,8 @@ public sealed partial class TeamViewModel
             : s.League.Teams.Contains(t)
                 ? "The book starts with this career: records from the seasons before it aren't in the game."
                 : s.ClubBookOf(t) is { } clubKept
-                    ? (clubKept.Founded > 0 ? $"Founded in {clubKept.Founded}. " : "") + "The club's book keeps its seasons from the summer after this career began; the seasons before it aren't in the game."
+                    ? (clubKept.Founded > 0 ? $"Founded in {clubKept.Founded}. " : "") + "The club's book keeps its seasons from the summer after this career began; the seasons before it aren't in the game"
+                        + (s.Coach.SeasonLog.Any(g => !g.College && g.TeamId == t.Id) ? ", except the ones you coached here." : ".")
                 : s.Coach.SeasonLog.Any(g => !g.College && g.TeamId == t.Id)
                     ? "Outside the top league the game keeps no past seasons' tables: the record above is this season's, and the seasons below are the ones you coached here."
                     : "Outside the top league the game keeps no past seasons' tables, so the record above is this season's.";

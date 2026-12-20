@@ -139,7 +139,9 @@ public sealed partial class GameSession
         }
         bool yours = Employed && !InCollege && (home == HumanTeam || away == HumanTeam || HonouredIsYours(p.Id));
         if (yours) Post(title, body, "Awards");
-        else PostWorld(title, body);
+        // Run 490 (measured): about 20 lower clubs a summer retire a legend's number once their books are old; a night that
+        // isn't yours stays on that club's Team page and out of the digest (news budget).
+        else if (League.Teams.Contains(home)) PostWorld(title, body);
         return true;
     }
 
