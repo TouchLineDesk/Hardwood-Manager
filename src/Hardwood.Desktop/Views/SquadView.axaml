@@ -210,6 +210,25 @@
           <c:LineChart Series="{Binding Trend}" XLabels="{Binding TrendLabels}" Height="150"/>
         </StackPanel>
       </Border>
+      <!-- Run 489 (L6 part 2): your loans: players away (Recall after three weeks) and players borrowed (the minutes you promised). -->
+      <Border x:Name="LoansPanel" Classes="panel" IsVisible="{Binding HasLoans}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Loans" Classes="h2" Margin="0"/>
+          <ItemsControl ItemsSource="{Binding Loans}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LoanRow">
+                <StackPanel Spacing="3" Margin="0,0,0,8">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Line}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <Button Content="Recall" Command="{Binding Recall}" IsVisible="{Binding CanRecallShown}" HorizontalAlignment="Left" Padding="10,3"
+                          ToolTip.Tip="{Binding RecallTip}" ToolTip.ShowOnDisabled="True"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding LoanReply}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding LoanReply, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Border>
       <Border Classes="panel">
         <StackPanel Spacing="4">
           <TextBlock Text="Your promises" Classes="h2" Margin="0"/>

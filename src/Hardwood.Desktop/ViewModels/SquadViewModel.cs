@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
 using Hardwood.Core.People;
+using Hardwood.Core.Season;
 
 namespace Hardwood.Desktop.ViewModels;
 
@@ -44,6 +45,16 @@ public sealed class MoodLane
     public required string Color { get; init; }
     public Avalonia.Media.IBrush Brush => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Color));
     public List<MoodRow> Rows { get; init; } = new();
+}
+
+/// <summary>Run 489 (L6 part 2): one loan of yours on the Squad page: a player you lent (with Recall) or one you borrowed.</summary>
+public sealed class LoanRow
+{
+    public required string Name { get; init; }
+    public required string Line { get; init; }
+    public string RecallTip { get; init; } = "";
+    public bool CanRecallShown { get; init; }
+    public RelayCommand? Recall { get; init; }
 }
 
 public sealed class TalkButton
@@ -155,6 +166,10 @@ public sealed partial class SquadViewModel : PageViewModel
     /// <summary>Run 344: the Squad page's top (headline, tiles, tabs); this page is its Morale tab.</summary>
     [ObservableProperty] private SquadHeaderModel _header = new();
     [ObservableProperty] private string _talkTitle = "Talk to him";
+    /// <summary>Run 489: your loans (players away and players borrowed).</summary>
+    public ObservableCollection<LoanRow> Loans { get; } = new();
+    [ObservableProperty] private bool _hasLoans;
+    [ObservableProperty] private string _loanReply = "";
     public const double FactorBarMax = 90;
     /// <summary>Run 74 (review #13 rank 11): the page opens on the dressing room as cards; the table is one switch away.</summary>
     public string[] Views { get; } = { "Cards", "Full table" };
@@ -238,13 +253,16 @@ public sealed partial class SquadViewModel : PageViewModel
             var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
             var worst = PeopleEngine.Factors(p, team, WinPct, st, Session.League.Finance, Session.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect).FirstOrDefault();
             var promise = Session.Promises.FirstOrDefault(x => x.PlayerId == p.Id);
+            var loan = Session.LoanOf(p);
             Players.Add(new MoodRow
             {
                 Player = p,
                 Team = team,
                 Today = Session.Today,
                 MainReason = worst.reason != null && worst.effect < 0 ? worst.reason : "",
-                Status = p.TradeRequested && !Session.InCollege ? "Wants to leave" : promise != null ? (promise.Kind == "trade" ? "Promised a move" : $"Promised {promise.TargetMpg:0} min")
+                Status = p.TradeRequested && !Session.InCollege ? "Wants to leave"
+                    : loan != null ? (loan.PromisedMinutes > 0 ? $"On loan · {loan.PromisedMinutes:0} min" : "On loan")   // run 489
+                    : promise != null ? (promise.Kind == "trade" ? "Promised a move" : $"Promised {promise.TargetMpg:0} min")
                     : Session.IsCaptain(p) ? "Captain" : "", // run 196
             });
         }
@@ -268,6 +286,11 @@ public sealed partial class SquadViewModel : PageViewModel
             var p = team.Roster.FirstOrDefault(x => x.Id == pr.PlayerId);
             return p == null ? "" : pr.Kind == "trade" ? $"{p.Name}: sell him by {pr.Made.AddDays(30):MMM d}" : $"{p.Name}: about {pr.TargetMpg:0} minutes a game over his next {pr.Games} games";
         }).Where(x => x.Length > 0));
+        var loanPromises = Session.MyLoans.Where(l => l.BorrowerId == team.Id && l.PromisedMinutes > 0)   // run 489
+            .Select(l => team.Roster.FirstOrDefault(x => x.Id == l.PlayerId) is { } lp ? $"{lp.Name}: about {l.PromisedMinutes:0} minutes a game while he's here on loan" : "")
+            .Where(x => x.Length > 0).ToList();
+        if (loanPromises.Count > 0) PromisesText = string.Join("\n", (Session.Promises.Count == 0 ? new List<string>() : new List<string> { PromisesText }).Concat(loanPromises));
+        FillLoans();
         Chips = BuildChips(team, label);
         var h = Session.MoodHistory;
         HasTrend = h.Count >= 2;
@@ -278,6 +301,43 @@ public sealed partial class SquadViewModel : PageViewModel
         } : null;
         TrendLabels = HasTrend ? h.Select((x, i) => i % 4 == 0 ? x.Date.ToString("MMM d") : "").ToArray() : null;
         ShowPlayer();
+    }
+
+    /// <summary>Run 489: your loans, with Recall for a player you lent.</summary>
+    private void FillLoans()
+    {
+        Loans.Clear();
+        foreach (var l in Session.MyLoans.ToList())
+        {
+            var p = Session.FindTeam(l.BorrowerId)?.Roster.FirstOrDefault(x => x.Id == l.PlayerId);
+            if (p == null) continue;
+            var deal = l;
+            if (l.ParentId == Session.HumanTeam.Id)
+            {
+                var club = Session.FindTeam(l.BorrowerId)!;
+                string? why = Session.RecallBlocked(l);
+                Loans.Add(new LoanRow
+                {
+                    Name = p.Name,
+                    Line = $"Away at {club.FullName} since {l.Since:MMM d} · they pay {Budgets.Money(l.BorrowerPays)} of {Budgets.Money(l.FullSalary)}",
+                    CanRecallShown = true, RecallTip = why ?? $"Bring {p.LastName} back now: you give back their part of his wages for the games left",
+                    Recall = new RelayCommand(() => { LoanReply = Session.RecallLoan(deal); Refresh(); }, () => why == null),
+                });
+            }
+            else
+            {
+                var parent = Session.FindTeam(l.ParentId);
+                var (minutes, games) = Session.LoanMinutesSinceCheck(l, p);
+                string since = games > 0 ? $" · {minutes / games:0} a game over your last {games}" : "";
+                Loans.Add(new LoanRow
+                {
+                    Name = p.Name,
+                    Line = $"On loan from {parent?.FullName ?? "his club"}" + (l.PromisedMinutes > 0 ? $" · promised {l.PromisedMinutes:0} min{since}" : "") + (l.Warned ? " · warned" : ""),
+                });
+            }
+        }
+        HasLoans = Loans.Count > 0;
+        if (!HasLoans) LoanReply = "";
     }
 
     private void ShowPlayer()

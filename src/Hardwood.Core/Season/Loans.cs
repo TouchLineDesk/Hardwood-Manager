@@ -6,8 +6,8 @@ namespace Hardwood.Core.Season;
 /// borrower pays a share of his wages (the fewer tiers between the clubs, the bigger the share); his parent club pays the rest
 /// and keeps his contract. There are still no affiliate or farm links: a loan is one deal, one season.
 /// <para>Part 1 is the human's side: offers of a bigger club's young player to a lower club's coach, and requests from lower clubs
-/// for a coach's young players, on fixed days (Oct 18, Jan 3 and Jan 12). Computer clubs' own loans, minutes promised and
-/// recalls are part 2. The draws are hashed (<see cref="SummerCalendar"/>'s <c>VeteranBids.Unit</c>), so the world's random
+/// for a coach's young players, on fixed days (Oct 18, Jan 3 and Jan 12). Part 2 (run 489): computer clubs' own loans, minutes
+/// promised and recalls. The draws are hashed (<see cref="SummerCalendar"/>'s <c>VeteranBids.Unit</c>), so the world's random
 /// stream doesn't move and a reload makes the same offers.</para>
 /// </summary>
 public static class Loans
@@ -40,6 +40,31 @@ public static class Loans
     /// <summary>The share of a season a loan covers that was paid on its first day: the share of the borrower's games left.</summary>
     public static long PaidNow(long borrowerPays, double shareLeft) => (long)(borrowerPays * Math.Clamp(shareLeft, 0, 1)) / 10_000 * 10_000;
 
+    // ---- Part 2 (run 489): minutes promised, recalls and computer clubs' own loans ----
+
+    /// <summary>The minutes a game a borrower promises a player it takes on loan (he came to play).</summary>
+    public const double PromisedMinutes = 20;
+    /// <summary>The borrower's games between checks on the promise.</summary>
+    public const int JudgeGames = 8;
+    /// <summary>A block within this many minutes a game of the promise counts as kept.</summary>
+    public const double Slack = 3;
+    /// <summary>What a broken block costs his morale.</summary>
+    public const double BrokenMorale = 8;
+    /// <summary>The days a parent waits before it may recall a player it lent.</summary>
+    public const int RecallAfterDays = 21;
+    /// <summary>The chance a lower US club borrows on one of the computer clubs' loan days (Oct 18, Jan 3).</summary>
+    public const double ComputerChance = 0.12;
+    /// <summary>At most this many computer clubs' loans start on one day, across the whole pyramid.</summary>
+    public const int ComputerPerDay = 10;
+    /// <summary>A computer club borrows from at most this many tiers above it.</summary>
+    public const int ComputerReach = 2;
+
+    /// <summary>Whether a block of games kept the promise.</summary>
+    public static bool Kept(double minutes, int games, double promised) => games <= 0 || minutes / games >= promised - Slack;
+
+    /// <summary>What the parent gives back when it recalls him early: the borrower's part for the games it won't have him.</summary>
+    public static long Refund(long borrowerPays, double shareLeft) => PaidNow(borrowerPays, shareLeft);
+
     /// <summary>"one tier down", "two tiers down".</summary>
     public static string TiersWords(int tiersDown) => tiersDown switch { 1 => "one tier down", 2 => "two tiers down", 3 => "three tiers down", _ => $"{tiersDown} tiers down" };
 }
@@ -58,6 +83,14 @@ public sealed class LoanDeal
     public DateOnly Since { get; set; }
     /// <summary>The borrower's games before he came, to count his games there.</summary>
     public int GamesBefore { get; set; }
+    /// <summary>Run 489: the minutes a game the borrower promised (only when you borrow; 0 for none). Optional in the save.</summary>
+    public double PromisedMinutes { get; set; }
+    /// <summary>Run 489: the borrower's games played at the last check of the promise (starts at <see cref="GamesBefore"/>).</summary>
+    public int JudgedAt { get; set; }
+    /// <summary>Run 489: his minutes at the last check.</summary>
+    public double MinutesAtJudge { get; set; }
+    /// <summary>Run 489: the parent has warned that he isn't playing (a second short block brings him home).</summary>
+    public bool Warned { get; set; }
 }
 
 /// <summary>An open loan offer (a club offers you its player) or request (a club asks to borrow yours).</summary>
