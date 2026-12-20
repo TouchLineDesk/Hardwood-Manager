@@ -154,10 +154,10 @@ public sealed partial class CollegeWorld
         var lost = today.Where(x => x.To.Id != me.Id).OrderBy(x => x.R.Rank).ToList();
         var lines = new List<string> { $"National Signing Day, {day:MMMM d, yyyy}: the Class of {cls} signs, and the seniors still uncommitted pick their schools." };
         if (mine.Count > 0)
-            lines.Add("Signed with us today:\n" + string.Join("\n", mine.Select(x => $"• {StarText(x.R.Stars)} {x.P.PrimaryPosition} {x.P.Name} (No. {x.R.Rank}, {x.R.HighSchool}, {StateName(x.R.State)})")));
+            lines.Add("Signed with us today:\n" + string.Join("\n", mine.Select(x => $"• {StarText(x.R.Stars)} {x.P.PrimaryPosition} {x.P.Name} (No. {x.R.Rank}, {x.R.HighSchool}, {StateName(x.R.State)})" + (CoachedYouth.TryGetValue(x.P.Id, out var t) ? $", who played for you on {t.Line}" : ""))));
         else lines.Add("Nobody new signed with us today.");
         if (lost.Count > 0)
-            lines.Add("Chose elsewhere today:\n" + string.Join("\n", lost.Select(x => $"• {x.P.Name} ({StarText(x.R.Stars)}, No. {x.R.Rank}) signed with {x.To.FullName} (interest in you {x.R.Interest:0})")));
+            lines.Add("Chose elsewhere today:\n" + string.Join("\n", lost.Select(x => $"• {x.P.Name} ({StarText(x.R.Stars)}, No. {x.R.Rank}) signed with {x.To.FullName} (interest in you {x.R.Interest:0}" + (CoachedYouth.ContainsKey(x.P.Id) ? ", though he played for you" : "") + ")")));
         if (lost.Count > 0 && mine.Count == 0 && OpenScholarships(me, cls) <= 0) lines.Add("Our class was already full, so they couldn't choose us.");
         var signed = Recruits.Values.Where(r => r.ClassOf == cls && r.CommittedTo == me.Id).ToList();
         int now = RankIn(tonight, me.Id), was = RankIn(morning, me.Id);
