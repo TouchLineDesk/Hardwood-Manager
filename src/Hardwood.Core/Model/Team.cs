@@ -279,6 +279,8 @@ public sealed class League
     public People.MediaDesk Media { get; set; } = new();
     /// <summary>The in-season cup (run 223): this season's groups and knockouts, and past winners. Saved as JSON in meta.</summary>
     public Season.CupBook Cup { get; set; } = new();
+    /// <summary>L11 (run 496): the National Cup, every US club's knockout cup. Saved as optional JSON in meta (`national_cup`).</summary>
+    public Season.NationalCupBook NationalCup { get; set; } = new();
     /// <summary>W3 (run 231): sons of retired players found in new classes. Saved as JSON in meta; older saves have none.</summary>
     public People.LineageBook Lineage { get; set; } = new();
     /// <summary>W4 (run 243): retired players and the jobs they took after playing. Saved as optional meta <c>second_careers</c>.</summary>

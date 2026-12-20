@@ -169,6 +169,7 @@ public sealed class SaveFile
         Exec(conn, "INSERT INTO meta(key, value) VALUES('delegation', $v)", ("$v", ToJson(league.Delegation)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('media', $v)", ("$v", ToJson(league.Media)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('nba_cup', $v)", ("$v", ToJson(league.Cup)));
+        Exec(conn, "INSERT INTO meta(key, value) VALUES('national_cup', $v)", ("$v", ToJson(league.NationalCup)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('lineage', $v)", ("$v", ToJson(league.Lineage)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('second_careers', $v)", ("$v", ToJson(league.SecondCareers)));
         Exec(conn, "INSERT INTO meta(key, value) VALUES('ability_log', $v)", ("$v", ToJson(league.AbilityLog)));
@@ -334,6 +335,11 @@ public sealed class SaveFile
         {
             cmd.CommandText = "SELECT value FROM meta WHERE key = 'nba_cup'"; // run 223; older saves have none
             if (cmd.ExecuteScalar() is string json && FromJson<Season.CupBook>(json) is { } cup) league.Cup = cup;
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT value FROM meta WHERE key = 'national_cup'"; // L11 (run 496); older saves have none
+            if (cmd.ExecuteScalar() is string json && FromJson<Season.NationalCupBook>(json) is { } ncup) league.NationalCup = ncup;
         }
         using (var cmd = conn.CreateCommand())
         {
