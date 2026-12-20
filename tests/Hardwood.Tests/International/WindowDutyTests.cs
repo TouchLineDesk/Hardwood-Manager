@@ -71,19 +71,21 @@ public class WindowDutyTests
         }
 
         // Play the window out: nobody away plays a club game in his days, and the record goes once the window is played.
+        // Run 489: a window can add a man in its days (WindowDuty's late call-ups), so check the lines named on its first day.
+        var named = duty.Lines.ToList();
         var games = new Dictionary<int, int>();
         int Games(int id) => s.World.Competitions.Sum(c => c.Season.Stats.TryGetValue(id, out var st) ? st.G : 0);
-        foreach (var l in duty.Lines) games[l.PlayerId] = Games(l.PlayerId);
+        foreach (var l in named) games[l.PlayerId] = Games(l.PlayerId);
         int guard = 0;
         while (s.Today <= w.End && guard++ < 20) s.AdvanceDay();
-        int lastAway = duty.Lines.Max(l => l.Until.DayNumber);
+        int lastAway = named.Max(l => l.Until.DayNumber);
         Assert.True(s.Today.DayNumber > lastAway);
-        int playedInWindow = duty.Lines.Count(l => Games(l.PlayerId) > games[l.PlayerId]
+        int playedInWindow = named.Count(l => Games(l.PlayerId) > games[l.PlayerId]
             && s.World.Competitions.Any(c => c.Season.Fixtures.Any(f => f.Date >= l.From && f.Date <= l.Until && f.Played && (f.HomeId == l.ClubId || f.AwayId == l.ClubId))));
-        int clubGames = duty.Lines.Count(l => s.World.Competitions.Any(c => c.Season.Fixtures.Any(f => f.Date >= l.From && f.Date <= l.Until && (f.HomeId == l.ClubId || f.AwayId == l.ClubId))));
-        _out.WriteLine($"  {clubGames} of {duty.Lines.Count} away players' clubs played in their days");
+        int clubGames = named.Count(l => s.World.Competitions.Any(c => c.Season.Fixtures.Any(f => f.Date >= l.From && f.Date <= l.Until && (f.HomeId == l.ClubId || f.AwayId == l.ClubId))));
+        _out.WriteLine($"  {clubGames} of {named.Count} away players' clubs played in their days");
         // A club game outside the days can still add to G (the window's last days are free again), so check the days directly:
-        foreach (var l in duty.Lines)
+        foreach (var l in named)
         {
             var (p, club) = people[l.PlayerId];
             for (var d = l.From; d <= l.Until; d = d.AddDays(1)) Assert.DoesNotContain(p, club.Available(d));
@@ -117,6 +119,8 @@ public class WindowDutyTests
             Assert.Contains(away.Name, msg.Body);
             Assert.Contains($"({mine[0].Nation}): away {mine[0].From:MMM d}–{mine[0].Until:MMM d}", msg.Body);
             Assert.Contains(away, s.MyPlayersOnDuty);
+            // Run 489: his days can start a few days into the window (by his club's games); the card shows from three days before.
+            while (s.Today < away.AwayFrom!.Value.AddDays(-3)) s.AdvanceDay();
             var tasks = Hardwood.Core.Guide.Assistant.Advise(s, "Home", Hardwood.Core.Guide.GuideLevel.Experienced, new Hardwood.Core.Guide.GuideProgress()).Tasks;
             var card = tasks.FirstOrDefault(t => t.Key.StartsWith("duty-", StringComparison.Ordinal));
             Assert.NotNull(card);

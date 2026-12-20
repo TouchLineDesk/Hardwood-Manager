@@ -102,10 +102,11 @@ public class LoanTests
             int g = 0;
             while (l.OnLoan(lp) && g++ < 260) l.AdvanceDay();
             Assert.False(l.OnLoan(lp));
+            foreach (var m in l.Inbox.Where(m => m.Title.EndsWith(p.Name))) _out.WriteLine($"  {m.Date} {m.Title}: {m.Body}");
             var back = l.FindTeam(parent.Id)!;
             Assert.Contains(lp, back.Roster);
             Assert.Equal(full, lp.Contract!.Salary);
-            Assert.Equal(0, back.LoanedOutWages);
+            Assert.Equal(l.ActiveLoans.Where(x => x.ParentId == back.Id).Sum(x => x.FullSalary - x.BorrowerPays), back.LoanedOutWages);   // run 489: its other loans
             var over = l.Inbox.Last(m => m.Title == $"Loan over: {p.Name}");
             _out.WriteLine($"{over.Date}: {over.Body}");
             Assert.Contains("the season is over", over.Body);

@@ -13,12 +13,15 @@ namespace Hardwood.Core.Season;
 /// the rest (<see cref="Team.LoanedOutWages"/>). The borrower pays its part for the games left on the day he joins.</item>
 /// <item>He goes back the day either club's season is over (or when the summer starts), with a line on how it went.</item>
 /// <item>A player on loan can't be sold, bid for or released, by anyone.</item>
+/// <item>Run 489 (part 2): you promise a player you borrow about 20 minutes a game, checked every 8 of your games (a warning, then
+/// he's recalled); you can recall a player you lent after three weeks; and computer clubs make loans of their own on Oct 18 and
+/// Jan 3 (about one lower club in eight, at most ten a day, one or two tiers down).</item>
 /// </list>
 /// Saved as <c>loans</c> in the career (optional: older saves have none).
 /// </summary>
 public sealed partial class GameSession
 {
-    /// <summary>Loans in force that involve your club (as parent or borrower).</summary>
+    /// <summary>Loans in force: yours (as parent or borrower) and, from run 489, computer clubs' own (<see cref="MyLoans"/> is yours).</summary>
     public List<LoanDeal> ActiveLoans { get; } = new();
     /// <summary>Open loan offers to you and requests for your players.</summary>
     public List<LoanOffer> LoanOffers { get; } = new();
@@ -71,10 +74,14 @@ public sealed partial class GameSession
                 || LoanSeasonOver(b) || LoanSeasonOver(par))
                 EndLoan(l);
         LoanOffers.RemoveAll(o => o.Expires < Today);
-        if (!LoansOn || !LoanDay) return;
-        int salt = Today.Month == 10 ? 41 : Today.Day == Loans.JanuaryFirst ? 42 : 43;
-        OfferYouALoan(salt);
-        AskForYourPlayer(salt + 10);
+        JudgeLoanMinutes();
+        if (LoansOn && LoanDay)
+        {
+            int salt = Today.Month == 10 ? 41 : Today.Day == Loans.JanuaryFirst ? 42 : 43;
+            OfferYouALoan(salt);
+            AskForYourPlayer(salt + 10);
+        }
+        ComputerLoans();   // run 489: after your offers, so a player offered to you isn't taken first
     }
 
     /// <summary>Whether he has had an offer or request this season already (one a season a man: an answer stands).</summary>
@@ -116,6 +123,7 @@ public sealed partial class GameSession
             $"{parent.FullName} ({ContextOf(parent).Name}, {Loans.TiersWords(down)}) will loan you {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) "
             + $"for the rest of the season. He'd be your {CareerWatch.Ordinal(rank)}-best player. "
             + $"You'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%), for the games left; they pay the rest. "
+            + $"They lend him to play: about {Loans.PromisedMinutes:0} minutes a game. If he doesn't get them, they'll warn you, then take him back. "
             + $"He goes back when the season ends, and he can't be sold or released while he's here.{(HumanTeam.Money.Tight ? " Money is tight here: a loan is a rotation player without a fee." : "")}\n\n"
             + $"Accept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
     }
@@ -146,7 +154,7 @@ public sealed partial class GameSession
             $"{borrower.FullName} ({ContextOf(borrower).Name}, {Loans.TiersWords(down)}) ask to borrow {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) for the rest of the season. "
             + $"He's your {CareerWatch.Ordinal(ours)}-best player; there he'd be their {CareerWatch.Ordinal(rank)}-best, and he'd play. "
             + $"They'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%) for the games left; your club pays the rest and keeps his contract. "
-            + $"He comes back when the season ends.\n\nAccept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
+            + $"He comes back when the season ends, or sooner if you recall him (after {Loans.RecallAfterDays} days).\n\nAccept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
     }
 
     /// <summary>Why an open offer can't be accepted now, or null.</summary>
@@ -201,21 +209,32 @@ public sealed partial class GameSession
         parent.LoanedOutWages += full - pays;
         long now = Loans.PaidNow(pays, LeagueShareLeft(borrower));
         borrower.Money.Balance -= now; parent.Money.Balance += now;
-        ActiveLoans.Add(new LoanDeal { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = borrower.Id, FullSalary = full, BorrowerPays = pays, Since = Today, GamesBefore = LeagueGamesPlayed(borrower) });
+        int before = LeagueGamesPlayed(borrower);
+        ActiveLoans.Add(new LoanDeal { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = borrower.Id, FullSalary = full, BorrowerPays = pays, Since = Today, GamesBefore = before,
+            // run 489: you promise him minutes when you borrow him; checked every few games (JudgeLoanMinutes)
+            PromisedMinutes = borrower == HumanTeam ? Loans.PromisedMinutes : 0, JudgedAt = before,
+            MinutesAtJudge = borrower == HumanTeam ? MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0 : 0 });
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id); AgreedFees.Remove(p.Id); TransferTargets.Remove(p.Id);
         LoanOffers.RemoveAll(o => o.PlayerId == p.Id);
         string money = now > 0 ? $" {borrower.FullName} pay {Budgets.Money(now)} toward his wages for the games left." : "";
         if (parent == HumanTeam)
             Post($"On loan: {p.Name} to {borrower.FullName}", $"{p.Name} joins {borrower.FullName} ({ContextOf(borrower).Name}) on loan for the rest of the season.{money} He comes back when the season ends.", "Roster");
         else if (borrower == HumanTeam)
-            Post($"On loan: {p.Name} joins you", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) joins you on loan from {parent.FullName} for the rest of the season, on {Budgets.Money(pays)} a year (your part of his wage).{(now > 0 ? $" The club pays {Budgets.Money(now)} for the games left." : "")} He goes back when the season ends.", "Roster");
+            Post($"On loan: {p.Name} joins you", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) joins you on loan from {parent.FullName} for the rest of the season, on {Budgets.Money(pays)} a year (your part of his wage).{(now > 0 ? $" The club pays {Budgets.Money(now)} for the games left." : "")} "
+                + $"You've promised him about {Loans.PromisedMinutes:0} minutes a game: {parent.FullName} check every {Loans.JudgeGames} games. He goes back when the season ends.", "Roster");
     }
 
-    /// <summary>He goes back to his club, on his full wage.</summary>
-    private void EndLoan(LoanDeal l)
+    /// <summary>He goes back to his club, on his full wage. A recall (<paramref name="recalled"/>) says why instead of the
+    /// season-over lines, and the parent gives back the borrower's part for the games it won't have him.</summary>
+    private void EndLoan(LoanDeal l, string? recalled = null)
     {
         ActiveLoans.Remove(l);
         var parent = FindTeam(l.ParentId); var borrower = FindTeam(l.BorrowerId);
+        if (recalled != null && parent != null && borrower != null && borrower.Roster.Any(x => x.Id == l.PlayerId))
+        {
+            long refund = Loans.Refund(l.BorrowerPays, LeagueShareLeft(borrower));
+            parent.Money.Balance -= refund; borrower.Money.Balance += refund;
+        }
         if (parent != null) parent.LoanedOutWages = Math.Max(0, parent.LoanedOutWages - (l.FullSalary - l.BorrowerPays));
         var p = borrower?.Roster.FirstOrDefault(x => x.Id == l.PlayerId);
         if (p == null || parent == null || borrower == null) return;
@@ -226,11 +245,126 @@ public sealed partial class GameSession
         if (p.Contract != null) p.Contract.Salary = l.FullSalary;
         Engine.Lineups.Departed(borrower, p, Today); Engine.Lineups.Joined(parent, p, Today);
         string spell = games > 0 ? $" {borrower.FullName} played {games} {(games == 1 ? "game" : "games")} while he was there." : "";
+        if (recalled != null)
+        {
+            if (parent == HumanTeam || borrower == HumanTeam)
+                Post($"Recalled: {p.Name}", recalled + spell + (parent == HumanTeam && parent.Roster.Count > RosterMaxOf(parent)
+                    ? $" That makes {parent.Roster.Count} players, over your league's {RosterMaxOf(parent)}: release one before your next game." : ""), "Roster");
+            return;
+        }
         if (parent == HumanTeam)
             Post($"Back from loan: {p.Name}", $"{p.Name} is back from his loan at {borrower.FullName}, their season over.{spell} He's on your roster again, on his {Budgets.Money(l.FullSalary)} wage."
                 + (parent.Roster.Count > RosterMaxOf(parent) ? $" That makes {parent.Roster.Count} players, over your league's {RosterMaxOf(parent)}: release one before your next game." : ""), "Roster");
         else if (borrower == HumanTeam)
             Post($"Loan over: {p.Name}", $"{p.Name} goes back to {parent.FullName}: the season is over.{spell}", "Roster");
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Part 2 (run 489): minutes promised, recalls, and computer clubs' own loans
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>Loans you've made: your players away (you can recall them) and the players you've borrowed.</summary>
+    public IEnumerable<LoanDeal> MyLoans => ActiveLoans.Where(l => l.ParentId == HumanTeam.Id || l.BorrowerId == HumanTeam.Id);
+
+    /// <summary>His minutes at your club over the games since the last check: (minutes, your games).</summary>
+    public (double minutes, int games) LoanMinutesSinceCheck(LoanDeal l, Player p) =>
+        ((MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0) - l.MinutesAtJudge, LeagueGamesPlayed(HumanTeam) - l.JudgedAt);
+
+    /// <summary>Every few of your games, the parent checks the minutes you promised a player you borrowed: a short block brings
+    /// a warning and costs his morale; a second brings him home.</summary>
+    private void JudgeLoanMinutes()
+    {
+        foreach (var l in ActiveLoans.Where(l => l.BorrowerId == HumanTeam.Id && l.PromisedMinutes > 0).ToList())
+        {
+            if (HumanTeam.Roster.FirstOrDefault(x => x.Id == l.PlayerId) is not { } p || FindTeam(l.ParentId) is not { } parent) continue;
+            var (minutes, games) = LoanMinutesSinceCheck(l, p);
+            // Hurt, he can't play: the block starts again when he's fit (nobody is warned for an injury).
+            if (!p.IsAvailable(Today)) { l.JudgedAt += games; l.MinutesAtJudge += minutes; continue; }
+            if (games < Loans.JudgeGames) continue;
+            l.JudgedAt += games; l.MinutesAtJudge += minutes;
+            double mpg = minutes / games;
+            if (Loans.Kept(minutes, games, l.PromisedMinutes))
+            {
+                People.PeopleEngine.Boost(p, 4, Today.AddDays(28), "Playing on loan, as promised", Today);
+                l.Warned = false;   // review: a kept block clears the warning, so a later short block warns again first
+                continue;
+            }
+            p.Morale = Math.Max(0, p.Morale - Loans.BrokenMorale);
+            if (!l.Warned)
+            {
+                l.Warned = true;
+                Post($"Loan warning: {p.Name}", $"{parent.FullName} lent you {p.Name} to play. You promised about {l.PromisedMinutes:0} minutes a game; "
+                    + $"he's had {mpg:0} over your last {games}. He's unhappy, and if the next {Loans.JudgeGames} games are the same, they'll take him back.", "Squad");
+            }
+            else
+                EndLoan(l, $"{parent.FullName} have recalled {p.Name}: he got {mpg:0} minutes a game over your last {games}, after their warning, against the {l.PromisedMinutes:0} you promised. "
+                    + "They gave back your part of his wages for the games left.");
+        }
+    }
+
+    /// <summary>Why you can't recall a player you lent, or null.</summary>
+    public string? RecallBlocked(LoanDeal l)
+    {
+        if (l.ParentId != HumanTeam.Id || !ActiveLoans.Contains(l)) return "Only his own club can recall him.";
+        int days = Today.DayNumber - l.Since.DayNumber;
+        if (days < Loans.RecallAfterDays) return $"You can recall him from {l.Since.AddDays(Loans.RecallAfterDays):MMM d} ({Loans.RecallAfterDays} days after he went).";
+        if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
+        if (FindTeam(l.BorrowerId) is { } b && b.Roster.Count - 1 < RosterMinOf(b)) return $"{b.FullName} are down to {b.Roster.Count} players: they can't spare him now.";
+        return null;
+    }
+
+    /// <summary>A club's players away on loan (they come back to its roster).</summary>
+    internal int AwayOnLoan(Team t) => ActiveLoans.Count(l => l.ParentId == t.Id);
+
+    /// <summary>Recall a player you lent: he's back today; you give back the borrower's part for the games left.</summary>
+    public string RecallLoan(LoanDeal l)
+    {
+        if (RecallBlocked(l) is { } why) return why;
+        var p = FindPlayer(l.PlayerId); var borrower = FindTeam(l.BorrowerId);
+        string name = p?.Name ?? "He", club = borrower?.FullName ?? "his loan club";
+        EndLoan(l, $"You recalled {name} from {club}. You gave back their part of his wages for the games left.");
+        if (p != null) p.Morale = Math.Max(0, p.Morale - 4);   // he was playing there
+        SaveNow();
+        return $"{name} is back from {club}.";
+    }
+
+    /// <summary>Whether today is one of the computer clubs' loan days: Oct 18 (before the lower leagues open) and Jan 3.</summary>
+    private bool ComputerLoanDay => Today == new DateOnly(League.Season, Loans.PreseasonMonth, Loans.PreseasonDay) && Phase == SessionPhase.Preseason
+        || Today == new DateOnly(League.Season + 1, 1, Loans.JanuaryFirst) && Phase == SessionPhase.RegularSeason;
+
+    /// <summary>Computer clubs' own loans (Danny's answer 2: "any player"): on Oct 18 and Jan 3, some lower US clubs (hashed, about
+    /// one in eight, at most ten a day) borrow a young player who'd be in their rotation from a club one or two tiers up. Never your
+    /// club, either way (you get offers and requests instead). Hashed, so the world's random stream doesn't move.</summary>
+    private void ComputerLoans()
+    {
+        if (!ComputerLoanDay || !League.Finance.OpenMarket) return;
+        int salt = Today.Month == 10 ? 61 : 62;
+        var tiers = League.Teams.Concat(World.Clubs).Where(t => t != HumanTeam && UsTier(t) is not null)
+            .ToDictionary(t => t, t => UsTier(t)!.Value);
+        var borrowers = tiers.Where(x => x.Value >= 2)
+            .Select(x => (t: x.Key, tier: x.Value, u: VeteranBids.Unit(Seed, League.Season, x.Key.Id, salt)))
+            .Where(x => x.u < Loans.ComputerChance && x.t.Money.Ready && x.t.Roster.Count < RosterMaxOf(x.t)
+                        && !ActiveLoans.Any(l => l.BorrowerId == x.t.Id))
+            .OrderBy(x => x.u).ThenBy(x => x.t.Id).ToList();
+        var lentToday = new HashSet<int>();
+        int started = 0;
+        foreach (var (b, tier, _) in borrowers)
+        {
+            if (started >= Loans.ComputerPerDay) break;
+            int line = StarterLine(b);
+            var pick = tiers.Where(x => x.Value < tier && tier - x.Value <= Loans.ComputerReach && !lentToday.Contains(x.Key.Id)
+                                        && x.Key.Roster.Count - 1 >= RosterMinOf(x.Key) && x.Key.Roster.Count + AwayOnLoan(x.Key) <= RosterMaxOf(x.Key))   // room for him when he's back
+                .SelectMany(x => Lendable(x.Key).Select(p => (p, parent: x.Key, down: tier - x.Value)))
+                .Where(x => x.p.CurrentAbility >= line && !LoanOffers.Any(o => o.PlayerId == x.p.Id) && !IncomingBids.Any(bid => bid.PlayerId == x.p.Id)
+                            && !AgreedFees.ContainsKey(x.p.Id) && !TransferTargets.Contains(x.p.Id) && !MyBids.Any(bid => bid.Open && bid.PlayerId == x.p.Id))   // never one you're after
+                .Select(x => (x.p, x.parent, pays: Loans.PaysWithin(x.p.Contract!.Salary, x.down, Budgets.Room(b))))
+                .Where(x => x.pays != null)
+                .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).FirstOrDefault();
+            if (pick.p == null) continue;
+            StartLoan(pick.p, pick.parent, b, pick.pays!.Value);
+            lentToday.Add(pick.parent.Id);
+            started++;
+        }
     }
 
     /// <summary>After a load: the parent clubs' payroll carries their part of the wages of players away on loan.</summary>

@@ -66,7 +66,31 @@ public class LoanCardTests
             _out.WriteLine(tx.IncomingReply);
             Assert.Contains("on loan", tx.IncomingReply);
             Assert.Empty(s.LoanOffers);
-            Assert.Single(s.ActiveLoans);
+            var mine = Assert.Single(s.MyLoans);   // run 489: computer clubs have loans of their own now
+
+            // Run 489 (L6 part 2): the Squad page lists him under Loans, with Recall greyed for three weeks; clean at both sizes.
+            vm.Navigate("Squad"); Settle();
+            var sq = Assert.IsType<SquadViewModel>(vm.CurrentPage);
+            Assert.True(sq.HasLoans);
+            var row = Assert.Single(sq.Loans);
+            _out.WriteLine($"{row.Name}: {row.Line} | {row.RecallTip}");
+            Assert.StartsWith("Away at ", row.Line);
+            Assert.False(row.Recall!.CanExecute(null));
+            Assert.StartsWith("You can recall him from ", row.RecallTip);
+            foreach (var (w, scale) in new[] { (1480, 1.0), (1280, 1.3) })
+            {
+                window.Width = w; window.Height = w == 1480 ? 900 : 800;
+                UiScale.Set(scale); Settle();
+                foreach (var p in LayoutCheck.Scan(window)) problems.Add($"squad {w} | {p}");
+                if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)
+                {
+                    using var frame = window.CaptureRenderedFrame();
+                    frame?.Save(Path.Combine(shots, $"run489-squad-loans-{w}.png"));
+                }
+            }
+            UiScale.Set(1.0); window.Width = 1480; window.Height = 900; Settle();
+            foreach (var p in problems) _out.WriteLine(p);
+            Assert.Empty(problems);
         }
         finally
         {
