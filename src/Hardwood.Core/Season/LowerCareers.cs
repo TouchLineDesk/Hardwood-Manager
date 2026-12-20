@@ -37,6 +37,9 @@ public sealed class LowerCareerBook
         return _seen.Contains((playerId, stat, at));
     }
 
+    /// <summary>After the book drops entries: the lookup is rebuilt on its next use.</summary>
+    public void Reindex() => _seen = null;
+
     public void Add(Milestone m)
     {
         Milestones.Add(m);

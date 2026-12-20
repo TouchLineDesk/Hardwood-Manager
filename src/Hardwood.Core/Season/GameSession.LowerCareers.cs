@@ -65,6 +65,9 @@ public sealed partial class GameSession
         var now = LowerSeasonLines();
         if (!book.Seeded)
         {
+            // Review (PR #574): an older save made in the summer after its season was written: fold that season in now.
+            if (Phase == SessionPhase.Offseason && Offseason != null && book.Through < Offseason.Season
+                && PyramidLeagues.Any(c => c.Season.Year == Offseason.Season)) { KeepLowerCareers(); now = LowerSeasonLines(); }
             // The first day the book is kept (a new world, or an older save): what's already behind a man is noted, not told.
             foreach (var pid in now.Keys.Union(book.Past.Keys).OrderBy(x => x).ToList())
                 foreach (var m in Passed(pid, Sum(book.Past.GetValueOrDefault(pid), now.GetValueOrDefault(pid)), null)) book.Add(m);
@@ -151,12 +154,17 @@ public sealed partial class GameSession
                 t.Games += st.G; t.Points += st.Pts; t.Rebounds += st.Reb; t.Assists += st.Ast;
             }
         book.Through = season;
+        // Review (PR #574): the book keeps the men still playing; a retired man's career is finished and his steps told.
+        var retired = League.Retired.Select(p => p.Id).ToHashSet();
+        foreach (var id in book.Past.Keys.Where(retired.Contains).ToList()) book.Past.Remove(id);
+        if (book.Milestones.RemoveAll(m => retired.Contains(m.PlayerId)) > 0) book.Reindex();
     }
 
     /// <summary>A lower-league game on <paramref name="date"/> between the two that counts toward their lower-league careers:
     /// a pyramid league's game (the promotion playoff's don't count), in a season the book hasn't closed.</summary>
     private bool CountsForLowerCareers(Team home, Team away, DateOnly date) =>
-        World.GameOn(home.Id, date) is { } g && g.fixture.HomeId == home.Id && g.fixture.AwayId == away.Id
+        !League.Teams.Contains(home) && World.LeagueOf(home) is { } hc && UsaPyramid.IsPyramid(hc.Key)   // review: no fixture scan for a top-league game
+        && World.GameOn(home.Id, date) is { } g && g.fixture.HomeId == home.Id && g.fixture.AwayId == away.Id
         && UsaPyramid.IsPyramid(g.comp.Key) && g.comp.Profile.Kind == CompetitionKind.Domestic && !UsaPyramid.IsPromotion(g.fixture.Stage)
         && g.comp.Season.Year > LowerCareers.Through;
 
