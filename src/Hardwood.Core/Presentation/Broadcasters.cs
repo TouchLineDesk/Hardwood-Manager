@@ -36,7 +36,8 @@ public sealed class Broadcasters
     public Dictionary<string, BroadcastOutlet> Regional { get; init; } = new();
     public BroadcastOutlet RegionalDefault { get; init; } = new();
     /// <summary>L10 (run 494): a lower US league club's own stream (tiers 3–5). Optional in the file: an older copy gets this one.</summary>
-    public BroadcastOutlet LocalDefault { get; init; } = new() { Name = "{city} Hoops Stream", Code = "{abbr} TV" };
+    // Review (run 494): not checked by Parse: a missing or unusable one falls back in LocalOf, the rest of the file still reads.
+    public BroadcastOutlet? LocalDefault { get; init; } = new() { Name = "{city} Hoops Stream", Code = "{abbr} TV" };
     public Dictionary<string, BroadcastOutlet> Conferences { get; init; } = new();
     public BroadcastOutlet ConferenceDefault { get; init; } = new();
 
@@ -62,7 +63,7 @@ public sealed class Broadcasters
             foreach (var key in new[] { "top", "usa", "college", "continental", "international", "default" })
                 if (b.Leagues.GetValueOrDefault(key) is not { Count: > 0 }) return null;
             bool national = b.Leagues.Values.All(l => l is { Count: > 0 } && l.All(o => Named(o) && Hex(o.Back) && Hex(o.Ink)));
-            bool local = b.Regional.Values.Concat(b.Conferences.Values).Append(b.RegionalDefault).Append(b.ConferenceDefault).Append(b.LocalDefault ?? b.RegionalDefault)
+            bool local = b.Regional.Values.Concat(b.Conferences.Values).Append(b.RegionalDefault).Append(b.ConferenceDefault)
                 .All(o => Named(o) && (o.Back is "" || Hex(o.Back)) && (o.Ink is "" || Hex(o.Ink)));
             return national && local ? b : null;
         }

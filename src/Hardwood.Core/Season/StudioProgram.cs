@@ -88,7 +88,9 @@ public sealed partial class GameSession
         var night = mine != null ? BroadcastFor(mine) : BroadcastTonight(home, away);
         if (night.OnNationalTv)
             return (night, mine != null ? PackageOf(mine) : PackageFor(night, College.ArenaDress.ForPro(home, away, Names.Brand.TopShort, cup: night.Kind == BroadcastKind.Event ? night.Title : null), home), false);
-        var ours = InCollege ? CollegeNight(HumanTeam, date, null, "", false) with { Kind = BroadcastKind.Regional, Holiday = null } : Regional(HumanTeam);
+        // Review (run 494): a lower league's night on the club's own stream has the stream's studio too, as the court does.
+        var ours = InCollege ? CollegeNight(HumanTeam, date, null, "", false) with { Kind = BroadcastKind.Regional, Holiday = null }
+            : HumanLeague is { } lg && UsaPyramid.BelowSecondTier(lg.Key) && night.Small ? Stream(HumanTeam, lg.Profile) : Regional(HumanTeam);
         return (ours with { Holiday = night.Holiday }, PackageFor(ours, College.ArenaDress.ForPro(HumanTeam, them, Names.Brand.TopShort), HumanTeam), true);
     }
 

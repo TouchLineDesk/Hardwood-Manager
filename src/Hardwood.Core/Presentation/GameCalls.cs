@@ -178,7 +178,8 @@ public sealed class GameCalls
             context.Add(o.WinnerRank == null ? $"An upset: unranked {w} take down No. {lr} {l}" : $"No. {o.WinnerRank} {w} take down No. {lr} {l}");
         if (o.Rivalry != null) context.Add($"{o.Rivalry}: this one goes to {w}");
         // L10 (run 494): a lower league's night says what it did to the table.
-        if (o.Table != null) context.Add(o.Table);
+        // Review (run 494): it goes second at most, so a comeback and a rivalry line can't push it out.
+        if (o.Table != null) context.Insert(Math.Min(1, context.Count), o.Table);
         // K48 (run 250): a cup group night says what the result meant for the group.
         if (o.Cup != null) context.Insert(Math.Min(1, context.Count), o.Cup);
         lines.AddRange(context.Take(2));
