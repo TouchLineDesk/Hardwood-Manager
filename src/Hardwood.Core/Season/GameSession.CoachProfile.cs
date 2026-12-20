@@ -118,6 +118,7 @@ public sealed partial class GameSession
         string result = Jobs.Board.DescribeResult(achieved, ctx, GoingDown(), wonDivision, InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1, GoingUp());
         return new(League.Season, HumanTeam.Id, HumanTeam.FullName, InCollege, InCollege ? "" : HumanLeagueName,
             Math.Max(0, rec.Wins - (mid ? Job.HiredWins ?? 0 : 0)), Math.Max(0, rec.Losses - (mid ? Job.HiredLosses ?? 0 : 0)),
-            MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1);
+            MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1,
+            InCollege ? null : HumanTeam.Roster.Select(p => p.Id).OrderBy(x => x).ToList());   // run 493 (L9): the climb's "came up with you"
     }
 }

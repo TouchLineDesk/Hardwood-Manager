@@ -244,6 +244,7 @@ public sealed partial class GameSession
         LeagueSeasonEndDay(); // U2 part 2 (run 479): each league's clubs change coach the day its season is complete
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
         CollegeMilestonesDay(played); // K74 (run 437): first starts, career highs and 1,000 points
+        LowerMilestonesDay(played); // run 493 (L9): lower-league careers' round numbers, every US league below the top one
         VisitsDay(); // K75 B (run 439): official visits booked for today's home game
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final

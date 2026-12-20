@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Hardwood.Core.College;
+using Hardwood.Core.Jobs;
 using Hardwood.Core.Model;
 using Hardwood.Core.Season;
 
@@ -16,6 +17,15 @@ public sealed record HallCaseRow(Team Program, string Name, string Status, IBrus
 /// <summary>A former player of yours who coaches now.</summary>
 public sealed record CoachingRow(Player Player, string Name, string Line);
 
+/// <summary>Run 493 (L9): one cell of a climb column: a tier's square, filled where the club played that season.</summary>
+public sealed record ClimbCell(IBrush Fill, IBrush Line);
+/// <summary>Run 493: a tier's name beside the climb's columns.</summary>
+public sealed record ClimbTier(string Name);
+/// <summary>Run 493: one season of the climb, drawn as a column of five tiers (the top league at the top).</summary>
+public sealed record ClimbColumn(string Season, string Record, string Tip, List<ClimbCell> Cells, IBrush SeasonFg);
+/// <summary>Run 493: a man on today's roster who was with you lower down.</summary>
+public sealed record CameUpRow(Player Player, string Name, string Line);
+
 /// <summary>Career ties step 4: the Legacy tab of your profile, read-only.</summary>
 public sealed partial class ProfileViewModel
 {
@@ -28,6 +38,14 @@ public sealed partial class ProfileViewModel
     [ObservableProperty] private bool _hasHallCases;
     [ObservableProperty] private List<CoachingRow> _coachingRows = new();
     [ObservableProperty] private bool _hasCoachingRows;
+    // Run 493 (L9): the climb.
+    [ObservableProperty] private bool _hasClimb;
+    [ObservableProperty] private string _climbHeadline = "";
+    [ObservableProperty] private string _climbNote = "";
+    [ObservableProperty] private List<ClimbTier> _climbTiers = new();
+    [ObservableProperty] private List<ClimbColumn> _climbColumns = new();
+    [ObservableProperty] private List<CameUpRow> _cameUpRows = new();
+    [ObservableProperty] private string _cameUpEmpty = "";
 
     /// <summary>The list shows this many; the rest are counted below it.</summary>
     public const int FormerShown = 60;
@@ -36,6 +54,7 @@ public sealed partial class ProfileViewModel
     {
         if (View != 3) return; // built when the tab is open (it reads every former player's roots)
         var s = Session; var cw = s.World.College;
+        BuildClimb(s);
         var former = s.FormerPlayers();
         int top = former.Count(x => x.Level == 0), pros = former.Count(x => x.Level is 0 or 1), drafted = former.Count(x => x.Player.Draft != null);
         int halls = former.Count(x => x.Hall.Length > 0);
@@ -91,5 +110,32 @@ public sealed partial class ProfileViewModel
         }
         CoachingRows = rows.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
         HasCoachingRows = rows.Count > 0;
+    }
+
+    /// <summary>Run 493 (L9): your US club's climb through the tiers under you, and the men who came up with you.</summary>
+    private void BuildClimb(GameSession s)
+    {
+        var climb = s.TheClimb();
+        HasClimb = climb != null;
+        if (climb == null) return;
+        ClimbHeadline = $"{climb.Club.FullName}: {char.ToLowerInvariant(climb.Headline[0])}{climb.Headline[1..]}";
+        ClimbTiers = Enumerable.Range(1, 5).Select(t => new ClimbTier(s.UsTierShort(t) is { Length: > 0 } n ? n : $"Tier {t}")).ToList();
+        ClimbColumns = climb.Steps.Select((st, i) =>
+        {
+            // Up or down: the next season's tier (a summer moves the club after the season it went up in).
+            int next = i + 1 < climb.Steps.Count ? climb.Steps[i + 1].Tier : st.Tier;
+            var fill = st.Now ? Drawn.Blue : next < st.Tier ? Drawn.Green : next > st.Tier ? Drawn.Red : Drawn.Gold;
+            var cells = Enumerable.Range(1, 5).Select(t => t == st.Tier ? new ClimbCell(fill, fill) : new ClimbCell(Drawn.Track, Drawn.Line)).ToList();
+            string season = JobRecords.Season(st.Season);
+            string record = st.Now ? $"{st.Wins}-{st.Losses} now" : $"{st.Wins}-{st.Losses}";
+            string tip = $"{JobRecords.Season(st.Season)}: {st.League} (tier {st.Tier}), {st.Wins}-{st.Losses}" + (st.Now ? ", this season so far." : st.Result.Length > 0 ? $": {st.Result}." : ".");
+            return new ClimbColumn(season, record, tip, cells, st.Now ? Drawn.Blue : Drawn.Grey);
+        }).ToList();
+        ClimbNote = "Each column is a season of yours at the club, in the tier it played: green went up, red went down, blue is this season.";
+        CameUpRows = climb.CameUp.Select(m => new CameUpRow(m.Player, m.Player.Name,
+            $"With you since {JobRecords.Season(m.Since)}, in the {(s.UsTierShort(m.Tier) is { Length: > 0 } sh ? sh : m.League)} (tier {m.Tier})")).ToList();
+        CameUpEmpty = CameUpRows.Count > 0 ? "" : climb.Steps.Count(x => !x.Now) == 0
+            ? "Your first season here: the men who go up with you are listed here."
+            : "Nobody on today's roster was with you in a lower tier here.";
     }
 }
