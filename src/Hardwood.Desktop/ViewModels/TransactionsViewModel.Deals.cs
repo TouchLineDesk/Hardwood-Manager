@@ -62,16 +62,20 @@ public sealed class MyBidCard
 /// <summary>A bid for one of your players as a card.</summary>
 public sealed class IncomingCard
 {
-    public required IncomingBid Bid { get; init; }
+    /// <summary>The bid, or null for a loan card (run 488).</summary>
+    public IncomingBid? Bid { get; init; }
+    /// <summary>Run 488 (L6): a loan offer or request shown on the same tab.</summary>
+    public LoanOffer? Loan { get; init; }
     public required Player Player { get; init; }
     public required Team From { get; init; }
-    public string Head => $"{From.FullName} bid {Budgets.Money(Bid.Fee)} for {Player.Name}";
-    public string FromText => $"{From.FullName} bid {Budgets.Money(Bid.Fee)} for";
-    public string Lapses => $"LAPSES {Bid.Expires.ToString("MMM d").ToUpperInvariant()}";
+    public string Head => FromText + " " + Player.Name;
+    public string FromText => Loan == null ? $"{From.FullName} bid {Budgets.Money(Bid!.Fee)} for"
+        : Loan.ForYourPlayer ? $"Loan request: {From.FullName} ask to borrow" : $"Loan offer: {From.FullName} will lend you";
+    public string Lapses => $"LAPSES {(Bid?.Expires ?? Loan!.Expires).ToString("MMM d").ToUpperInvariant()}";
     public IReadOnlyList<DrawnFact> Facts { get; init; } = Array.Empty<DrawnFact>();
     public string Advice { get; init; } = "";
     public string Foot { get; init; } = "";
-    public string AcceptText => $"Accept {Budgets.Money(Bid.Fee)}";
+    public string AcceptText => Loan == null ? $"Accept {Budgets.Money(Bid!.Fee)}" : Loan.ForYourPlayer ? "Lend him" : "Take him on loan";
     public required IRelayCommand Accept { get; init; }
     public required IRelayCommand Reject { get; init; }
 }
@@ -329,8 +333,40 @@ public sealed partial class TransactionsViewModel
                 Reject = new RelayCommand(() => { Session.RejectBid(bid); IncomingReply = $"You turned down {from.TheFullName}'s bid for {p.Name}."; Update(); }),
             });
         }
+        FillLoans(squad);
         OnPropertyChanged(nameof(NoIncoming));
         IncomingEmpty = s.WindowOpen ? "No bids for your players right now. They come to your Inbox too." : s.WindowText;
+    }
+
+    /// <summary>Run 488 (L6): loan offers to you and requests for your players, as cards beside the bids.</summary>
+    private void FillLoans(TransferFit squad)
+    {
+        var s = Session;
+        foreach (var o in s.LoanOffers.ToList())
+        {
+            var parent = s.FindTeam(o.ParentId); var borrower = s.FindTeam(o.BorrowerId);
+            var p = parent?.Roster.FirstOrDefault(x => x.Id == o.PlayerId);
+            if (p == null || parent == null || borrower == null) continue;
+            var offer = o;
+            long wage = p.Contract?.Salary ?? 0;
+            bool starts = o.ForYourPlayer && Enum.GetValues<Position>().Any(x => squad.StarterAt(x) == p);
+            Incoming.Add(new IncomingCard
+            {
+                Loan = o, Player = p, From = o.ForYourPlayer ? borrower : parent,
+                Facts = o.ForYourPlayer
+                    ? new[] { new DrawnFact("THEY PAY", $"{Budgets.Money(o.BorrowerPays)} a year", Drawn.Green), new DrawnFact("HIS WAGE", Budgets.Money(wage), Drawn.Ink),
+                              new DrawnFact("HE COMES BACK", "When the season ends", Drawn.Ink) }
+                    : new[] { new DrawnFact("YOU PAY", $"{Budgets.Money(o.BorrowerPays)} a year", Drawn.Amber), new DrawnFact("HIS WAGE", Budgets.Money(wage), Drawn.Ink),
+                              new DrawnFact("ABILITY", $"CA {p.CurrentAbility} · {p.Age(s.Today)}", Drawn.Ink) },
+                Advice = s.LoanBlocked(o) is { } blocked ? blocked
+                    : o.ForYourPlayer ? starts ? "Think about it. He starts for you, and you'd be a man short for the run-in." : "Lend him. He doesn't start for you, and he'll play there."
+                    : "Take him if he starts for you. He costs no fee, and he goes back when the season ends.",
+                Foot = o.ForYourPlayer ? $"If you lend him, he plays for {borrower.TheFullName} until their season or yours is over; he can't be sold while he's away."
+                    : $"If you take him, he plays for you until the season ends; you can't sell or release him. Leave it and it lapses on {o.Expires:MMM d}.",
+                Accept = new RelayCommand(() => { IncomingReply = Session.AcceptLoan(offer); Update(); }, () => Session.LoanBlocked(offer) == null),
+                Reject = new RelayCommand(() => { Session.DeclineLoan(offer); IncomingReply = offer.ForYourPlayer ? $"{p.Name} stays with you." : $"You turned down the loan of {p.Name}."; Update(); }),
+            });
+        }
     }
 
     /// <summary>The staff's advice on a bid, from what it's worth and what he is to you.</summary>

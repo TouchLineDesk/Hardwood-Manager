@@ -238,6 +238,7 @@ public sealed partial class GameSession
         HomecomingDay(); // career ties step 2 (run 397): a player of yours plays where he grew up
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         PromotionRaceDay(); // run 476 (L3): the promotion race at 10, 5 and 1 games left
+        LoansDay(); // run 488 (L6): loans go back when a season is over (before the summer's business), offers on their days
         OwnSeasonEndDay(); // U2 (run 478): your review the day your season ends; the college carousel after the national final
         LeagueSeasonEndDay(); // U2 part 2 (run 479): each league's clubs change coach the day its season is complete
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night

@@ -104,7 +104,7 @@ public sealed class TeamOverview
             ranks.Add(Rank("RPG", reb, t, true, v => v.ToString("0.0")));
             if (!program && t.Money.Ready)
             {
-                long Payroll(Team x) => x.Roster.Sum(p => p.Contract?.Salary ?? 0);
+                long Payroll(Team x) => ContractMarket.Payroll(x);   // run 488: with its part of the wages of players away on loan
                 var pay = teams.Where(x => x.Money.Ready).ToDictionary(x => x, x => (double)Payroll(x));
                 var room = teams.Where(x => x.Money.Ready).ToDictionary(x => x, x => (double)(x.Money.WageBudget - Payroll(x)));
                 ranks.Add(Rank("Payroll", pay, t, true, v => Budgets.Money((long)v), always: true));

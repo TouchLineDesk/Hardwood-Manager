@@ -234,7 +234,7 @@ public sealed partial class GameSession
         team.DepthChart = null;
         Promises.Clear();
         MoodHistory.Clear();
-        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear();   // run 364 (review): the old club's bids stay with the old club
+        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear(); LoanOffers.Clear();   // run 364 (review): the old club's bids stay with the old club
         // H56 (run 87): the contracts you inherit were signed before you came, so an owner who isn't in debt funds them.
         long funded = Budgets.OwnerFunds(team, MyCommittedWages);
         // H195 (run 182): the inbox lists the newest first, so the hand-back's news and the goal go in first and the Welcome

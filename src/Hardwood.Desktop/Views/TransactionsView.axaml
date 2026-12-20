@@ -251,7 +251,7 @@
 
         <!-- BIDS FOR YOUR PLAYERS -->
         <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding IsIncoming}">
-          <TextBlock Text="BIDS FOR YOUR PLAYERS · A BID LAPSES AFTER FIVE DAYS" Classes="drawnHead"/>
+          <TextBlock Text="BIDS AND LOANS · A BID LAPSES AFTER FIVE DAYS, A LOAN AFTER SEVEN" Classes="drawnHead"/>
           <TextBlock x:Name="IncomingReply" Text="{Binding IncomingReply}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#F0C56A" IsVisible="{Binding IncomingReply, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <Border Classes="recruitCard" Padding="14" IsVisible="{Binding NoIncoming}"><TextBlock Text="{Binding IncomingEmpty}" TextWrapping="Wrap"/></Border>
           <ItemsControl x:Name="IncomingCards" ItemsSource="{Binding Incoming}">

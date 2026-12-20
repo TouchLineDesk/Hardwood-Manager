@@ -294,7 +294,9 @@ public sealed partial class GameSession
         if (RosterMovesClosed is { } closed) return closed;
         var team = HumanTeam;
         if (!team.Roster.Contains(p)) return $"{p.Name} isn't on your roster.";
+        if (LoanOf(p) is { } loan) return $"{p.Name} is here on loan from {FindTeam(loan.ParentId)?.FullName ?? "his club"}: he goes back when the season ends.";   // L6 (run 488)
         if (!ignoreMinimum && team.Roster.Count <= MyRosterMin) return $"You need at least {MyRosterMin} players.";
+        LoanOffers.RemoveAll(o => o.PlayerId == p.Id);   // run 488 (review)
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
         // Run 364 (review): a player whose deal is up leaves the summer's list too. Released the plain way he stayed on it, so he
         // could "re-sign" without coming back to the roster.

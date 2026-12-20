@@ -71,7 +71,7 @@ public sealed partial class GameSession
 
     /// <summary>Your veterans (30+) whose deals end this summer, best first.</summary>
     public List<Player> ExpiringVeterans() => !Employed || InCollege ? new()
-        : HumanTeam.Roster.Where(p => p.Age(Today) >= VeteranBids.MinAge && EndsThisSummer(p, HumanTeam))
+        : HumanTeam.Roster.Where(p => p.Age(Today) >= VeteranBids.MinAge && EndsThisSummer(p, HumanTeam) && !OnLoan(p))
             .OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
 
     /// <summary>Computer clubs of your league's level or above that would use the veteran in their rotation bid for him.</summary>

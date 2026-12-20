@@ -30,6 +30,10 @@ public sealed class Team
 
     public List<Player> Roster { get; } = new();
 
+    /// <summary>Run 488 (L6 loans): the club's part of the wages of its players away on loan (the borrower's part is on their
+    /// contracts at the borrower). Counted in <see cref="Season.ContractMarket.Payroll"/>; not saved (rebuilt from the loans).</summary>
+    public long LoanedOutWages { get; set; }
+
     /// <summary>Team tactics used by the engine.</summary>
     public Tactic Tactic { get; set; } = new();
     /// <summary>Run 350: set on the team the human coaches, so its plans are his assistant's (Coaching rating decides how

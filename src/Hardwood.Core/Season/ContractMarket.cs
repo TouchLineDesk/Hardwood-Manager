@@ -216,7 +216,8 @@ public static class ContractMarket
         return (p.CurrentAbility + upside * (age <= 22 ? 0.35 : age <= 25 ? 0.2 : 0.05)) * ageFactor;
     }
 
-    public static long Payroll(Team t) => t.Roster.Sum(p => p.Contract?.Salary ?? 0);
+    /// <summary>A club's payroll: its roster's wages, plus its part of the wages of players it has out on loan (run 488).</summary>
+    public static long Payroll(Team t) => t.Roster.Sum(p => p.Contract?.Salary ?? 0) + t.LoanedOutWages;
 
     /// <summary>
     /// H288 (run 272): a free agent who'd take a minimum deal: his market asks at most twice the minimum, the same line

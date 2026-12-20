@@ -181,7 +181,7 @@ public sealed partial class GameSession
     /// <summary>Every player under contract at another club (the transfer list).</summary>
     public IEnumerable<(Player player, Team club)> Market() =>
         League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
-            .Where(t => t != HumanTeam).SelectMany(t => t.Roster.Select(p => (p, t)));
+            .Where(t => t != HumanTeam).SelectMany(t => t.Roster.Where(p => !OnLoan(p)).Select(p => (p, t)));   // run 488: a player on loan isn't for sale
 
     /// <summary>The fee a club would want for its player (what your front office expects).</summary>
     public long AskingPrice(Player p) =>
@@ -346,6 +346,7 @@ public sealed partial class GameSession
         from.Money.TransferBudget += fee / 2;
         AgreedFees.Remove(p.Id);
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
+        LoanOffers.RemoveAll(o => o.PlayerId == p.Id);   // run 488 (review): an open loan offer for him goes with him
         foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed or MyBidStatus.Withdrawn)))
         {
             if (to == HumanTeam) { b.Status = MyBidStatus.Signed; b.Wage = wage; b.Years = years; b.Fee = fee; b.Note = ""; }
@@ -376,7 +377,7 @@ public sealed partial class GameSession
     {
         var clubs = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
             .Where(t => t.Id != ControlledTeamId && t.Money.Ready).ToList();
-        var pool = clubs.SelectMany(t => t.Roster.Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= 31).Select(p => (p, t))).ToList();
+        var pool = clubs.SelectMany(t => t.Roster.Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= 31 && !OnLoan(p) && !LoanOffers.Any(o => o.PlayerId == p.Id)).Select(p => (p, t))).ToList();
         int deals = 0;
         foreach (var buyer in clubs.OrderBy(_ => _rng.NextDouble()))
         {
@@ -437,7 +438,7 @@ public sealed partial class GameSession
     /// <summary>A computer club from the same or a bigger league bids for one of your better players.</summary>
     private void MaybeBidForYourPlayer()
     {
-        var mine = HumanTeam.Roster.Where(p => p.Contract is { Years: >= 1 } && !IncomingBids.Any(b => b.PlayerId == p.Id))
+        var mine = HumanTeam.Roster.Where(p => p.Contract is { Years: >= 1 } && !IncomingBids.Any(b => b.PlayerId == p.Id) && !OnLoan(p))
             .OrderByDescending(p => ContractMarket.Value(p, Today)).Take(8).ToList();
         if (mine.Count == 0) return;
         var p = mine[_rng.Next(mine.Count)];

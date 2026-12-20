@@ -40,6 +40,7 @@ public static class CareerStore
         Put("carousel", SaveFile.ToJson(s.Carousel)); // CS9 (run 191); missing before v0.179.0
         if (s.CarouselSpring != 0) Put("carousel_spring", s.CarouselSpring.ToString(System.Globalization.CultureInfo.InvariantCulture)); // U2 (run 478)
         if (s.LeagueChangesDone.Count > 0) Put("league_changes", SaveFile.ToJson(s.LeagueChangesDone)); // U2 part 2 (run 479)
+        if (s.ActiveLoans.Count > 0 || s.LoanOffers.Count > 0) Put("loans", SaveFile.ToJson(new LoanState(s.ActiveLoans, s.LoanOffers))); // L6 (run 488)
         if (s.ContenderPush is { } push) Put("contender_push", SaveFile.ToJson(push)); // H665 (run 483)
         if (s.NamePackApplied is { } pack) Put("name_pack", pack);
         // Bugs #18 and #19 (run 55): the box scores of your college games and your games below the NBA lived only in the
@@ -98,6 +99,9 @@ public static class CareerStore
         s.CarouselSpring = Get("carousel_spring") is { } cs && int.TryParse(cs, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int spring) ? spring : 0; // U2 (run 478); older saves: 0
         s.LeagueChangesDone.Clear();   // U2 part 2 (run 479); older saves have none
         if (Get("league_changes") is { } lcj && SaveFile.FromJson<List<string>>(lcj) is { } lcd) s.LeagueChangesDone.AddRange(lcd);
+        s.ActiveLoans.Clear(); s.LoanOffers.Clear();   // L6 (run 488); older saves have none
+        if (Get("loans") is { } loj && SaveFile.FromJson<LoanState>(loj) is { } loans) { s.ActiveLoans.AddRange(loans.Active ?? new()); s.LoanOffers.AddRange(loans.Offers ?? new()); }
+        s.RebuildLoanWages();
         s.ContenderPush = Get("contender_push") is { } cpj ? SaveFile.FromJson<GameSession.PushClaim>(cpj) : null;   // H665 (run 483); older saves: none
         s.InboxSettings = Get("inbox") is { } ij && SaveFile.FromJson<InboxSettings>(ij) is { } inbox ? inbox : new InboxSettings();
         if (Get("side_boxes") is { } sb && SaveFile.FromJson<List<SideBox>>(sb) is { } sides)
@@ -203,6 +207,8 @@ public static class CareerStore
         }
     }
 
+    /// <summary>L6 (run 488): loans in force that involve your club, and open offers.</summary>
+    private sealed record LoanState(List<LoanDeal>? Active, List<LoanOffer>? Offers);
     private sealed record TransferState(List<TransferRecord>? Log, List<IncomingBid>? Incoming, Dictionary<int, long>? Agreed, List<MyBid>? Mine = null, List<int>? Targets = null, List<int>? Board = null, List<WaivedPlayer>? Waived = null, List<int>? SummerRoster = null, DateOnly? SummerBegan = null);
 
     internal static void CreateSchema(SqliteConnection conn) =>
