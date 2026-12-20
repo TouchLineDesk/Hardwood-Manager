@@ -270,6 +270,9 @@ public sealed partial class TacticsViewModel
             r.Pos + (StarterRows.Contains(r) ? " · starter" : "") + (r.Minutes > 0 ? $" · {r.MinutesText} min" : ""))).ToList();
     }
 
+    /// <summary>H648 (run 492): "Keep my system?" with No picked read only "Off.", and nothing said what Yes does.</summary>
+    public const string KeepSystemOff = "Off. Yes keeps your system all game, so your players learn it.";
+
     private IReadOnlyList<ChoiceRow> GameDayRows()
     {
         Choice Mine(string label, bool on, Action pick, string tip) => new(label, on, pick, tip, Enabled: Yours, Locked: LockedReason);
@@ -285,7 +288,7 @@ public sealed partial class TacticsViewModel
             {
                 Mine("Yes", KeepSystem, () => KeepSystem = true, "Your system and scheme stay all game (a late-game plan you pick below still takes over), so your players keep learning them. Before every game your assistant sets the star matchup and the double for that opponent."),
                 Mine("No", !KeepSystem, () => KeepSystem = false, "The halftime choice above decides."),
-            }, Tac.Auto || Tac.AssistantPlans ? "Your staff play their own plan." : KeepSystem ? "Your plan all game; the assistant adjusts the matchups per opponent." : "Off."),
+            }, Tac.Auto || Tac.AssistantPlans ? "Your staff play their own plan." : KeepSystem ? "Your plan all game; the assistant adjusts the matchups per opponent." : KeepSystemOff),
             new("Close game, late?", LateGameOptions.Select(o => Mine(o == NoPreset ? "Same plan" : o, o == LateGame, () => LateGame = o, "The last 5 minutes and overtime, within 6 points.")).ToList(),
                 Presets.Count == 0 ? "Save a plan below to use it here." : "Last 5 minutes, within 6 points."),
         };

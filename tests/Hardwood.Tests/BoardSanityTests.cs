@@ -86,6 +86,7 @@ public class BoardSanityTests
         var (_, body, sacked) = Board.SeasonReview(job, new Coach(), LeagueContext.Nabl(league), team, SeasonGoal.Develop, 41, 41, none, new DateOnly(2028, 5, 3), 2027);
         Assert.False(sacked);
         Assert.Contains("bought you time", body);
+        Assert.True(job.Confidence >= Board.CreditFloor(SeasonGoal.Develop), $"confidence {job.Confidence}");   // H567 (run 492): .500 after the credit is "Under pressure" at worst
         Assert.NotEqual(2028, job.ProtectedSeason); // no credit carried forward from a bad year
 
         // The year after that there's no shield: the same season is a sacking.
