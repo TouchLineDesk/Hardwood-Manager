@@ -248,6 +248,7 @@ public sealed partial class GameSession
         VisitsDay(); // K75 B (run 439): official visits booked for today's home game
         MediaCastDay(); // W1 (run 221): the columnists' preseason picks, judged at the end of the regular season
         NbaCupDay(); // run 223: the in-season cup's groups, knockouts and final
+        NationalCupDay(); // L11 (run 496): the National Cup's draws and ties
         // S2 (run 470): the promotion playoffs wait for tier 2's regular season if it ends after the top league's (it shouldn't).
         if (Phase == SessionPhase.Postseason) World.StartPromotionPlayoffs(Standings, Today);
         HonourNightsDay(); // run 453: the Hall's induction night, jerseys raised, statues unveiled

@@ -41,6 +41,12 @@ public static class CalendarCheck
                 nights.Add(new(t.HomeId, t.Date, false, "cup " + t.Round));
                 nights.Add(new(t.AwayId, t.Date, false, "cup " + t.Round));
             }
+        if (s.NationalCupNow is { } nc)   // L11 (run 496)
+            foreach (var t in nc.Ties.Where(t => !playedOnly || t.Played))
+            {
+                nights.Add(new(t.HomeId, t.Date, false, "National Cup " + NationalCup.Rounds[t.Round]));
+                nights.Add(new(t.AwayId, t.Date, false, "National Cup " + NationalCup.Rounds[t.Round]));
+            }
         if (s.Postseason is { } ps)
             foreach (var x in ps.Series)
             foreach (var g in x.Games)
