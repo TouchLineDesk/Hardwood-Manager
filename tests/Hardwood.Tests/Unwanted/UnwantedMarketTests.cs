@@ -93,7 +93,11 @@ public class UnwantedMarketTests
             Assert.Single(Market(r));
             Assert.False(r.Inbox.Any(m => m.Title.StartsWith("The unwanted market") && m.Date > msg.Date));
             // Veterans let go during the season: each one who would play is told the next day, three a season at most.
-            int letGo = r.Inbox.Count(m => m.Title.StartsWith("Let go: "));
+            // Run 497: the test's added local can fill the roster to its limit (it does on this seed once the NBA's schedule
+            // moved), and a full roster has nobody who'd play; he goes again so the market is open.
+            r.HumanTeam.Roster.RemoveAll(p => p.Id == local.Id);
+            // This season's (the cap is a season's; season one's count too on some seeds).
+            int letGo = r.Inbox.Count(m => m.Title.StartsWith("Let go: ") && m.Date >= msg.Date);
             var vets = r.UnwantedMarket().Where(p => r.UnwantedKindOf(p) == UnwantedKind.ReleasedVeteran).Take(GameSession.ReleasedPerSeason + 1 - letGo).ToList();
             Assert.True(vets.Count == GameSession.ReleasedPerSeason + 1 - letGo, "enough veterans on the market to test the cap");
             foreach (var v in vets) r.League.FreeAgents.Remove(v);
@@ -103,7 +107,7 @@ public class UnwantedMarketTests
                 r.League.FreeAgents.Add(v);
                 r.AdvanceDay();
             }
-            var told = r.Inbox.Where(m => m.Title.StartsWith("Let go: ")).ToList();
+            var told = r.Inbox.Where(m => m.Title.StartsWith("Let go: ") && m.Date >= msg.Date).ToList();
             _out.WriteLine(string.Join("\n", told.Select(m => $"{m.Date} {m.Title}: {m.Body}")));
             Assert.Equal(GameSession.ReleasedPerSeason, told.Count);
             Assert.Contains(told, m => vets.Any(v => m.Title == $"Let go: {v.Name}"));
