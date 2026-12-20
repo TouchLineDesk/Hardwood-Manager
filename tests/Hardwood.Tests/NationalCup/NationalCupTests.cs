@@ -183,4 +183,31 @@ public class NationalCupTests
             foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileNameWithoutExtension(path) + "*")) File.Delete(f);
         }
     }
+
+    /// <summary>Review (run 497): a run-496 save stopped after the third round (no Round of 64 drawn) draws it on the next day.</summary>
+    [Fact]
+    public void A_cup_saved_after_the_third_round_draws_the_round_of_64()
+    {
+        var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
+        var path = Path.Combine(Path.GetTempPath(), $"hw-run497b-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = GameSession.NewGame(31, league.Teams.OrderBy(t => t.Id).First().Id, path);
+            int guard = 0;
+            while (s.Today < new DateOnly(2027, 1, 20) && guard++ < 120) s.AdvanceDay();
+            var cup = s.NationalCupNow!;
+            Assert.True(cup.RoundsDrawn > NationalCup.NbaRound);
+            // As a run-496 build left it: three rounds, all played, nothing after.
+            cup.Ties.RemoveAll(t => t.Round >= NationalCup.NbaRound);
+            cup.RoundsDrawn = NationalCup.NbaRound;
+            s.AdvanceDay();
+            Assert.Equal(NationalCup.NbaRound + 1, cup.RoundsDrawn);
+            Assert.Equal(32, cup.RoundTies(NationalCup.NbaRound).Count);
+            Assert.All(cup.RoundTies(NationalCup.NbaRound), t => Assert.True(t.Date > s.Today && t.Date < new DateOnly(2027, 4, 12)));
+        }
+        finally
+        {
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileNameWithoutExtension(path) + "*")) File.Delete(f);
+        }
+    }
 }

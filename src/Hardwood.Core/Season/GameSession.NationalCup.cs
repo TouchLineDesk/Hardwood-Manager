@@ -35,6 +35,12 @@ public sealed partial class GameSession
             DrawNationalRound(cup, 0);
             return;
         }
+        // Review (run 497): a run-496 save whose third round is already played has nothing due; draw the next round now.
+        if (cup.RoundDone && cup.RoundsDrawn < NationalCup.RoundsBuilt && cup.WinnerId == null)
+        {
+            DrawNationalRound(cup, cup.RoundsDrawn);
+            return;
+        }
         var due = cup.Ties.Where(t => !t.Played && t.Date <= Today).ToList();
         if (due.Count == 0) return;
         foreach (var tie in due) PlayNationalTie(cup, tie);
@@ -70,7 +76,8 @@ public sealed partial class GameSession
         if (round == NationalCup.NbaRound) pool.AddRange(League.Teams.Select(t => (t.Id, 1)));
         if (pool.Count < 2 || pool.Count % 2 != 0)
         {
-            // Run 497: a world whose NBA isn't 32 clubs can't make the Round of 64's pairs; the cup stops there, said once.
+            // Run 497: a pool that can't pair (a world whose NBA isn't 32 clubs: found at the Round of 64 or the round after);
+            // the cup stops there, said once (WinnerId 0 means no winner).
             cup.WinnerId = 0;
             PostWorld($"The {NationalCup.Name} is called off", $"The {NationalCup.Rounds[round]} couldn't be drawn ({pool.Count} clubs), so there's no winner this season.");
             return;
@@ -146,6 +153,10 @@ public sealed partial class GameSession
             Schedule.Clear(); Schedule.AddRange(start);
             if (stuck == 0) break;
         }
+        // Review (run 497): a late draw can leave no night inside the round's window; then any clear night before the NBA's
+        // last regular-season night, nearest first, so no tie lands in the playoffs.
+        for (var d = Today.AddDays(NationalCup.Notice); best == null && d < last; d = d.AddDays(1))
+            if (NationalCup.Clear(h, d) && NationalCup.Clear(a, d)) best = d;
         t.Date = best ?? NationalCup.Night(from, h, a, reach: 70) ?? from;
         cup.Ties.Add(t);
         if (bestSchedule != null) { Schedule.Clear(); Schedule.AddRange(bestSchedule); moved.AddRange(bestMoves!); }
