@@ -343,7 +343,7 @@ public sealed partial class CollegeWorld
             RecruitPriority.PlayingTime => minutes,
             _ => winning,
         };
-        if (t.Id == ManagedProgramId) a += CourtingEdge(r, t.Id, InterestIn(r, t)) + ReachCredit(t, r, ranks, scale) + PitchFor(r) + PitchAppeal(p, r, t, board) + PromiseAppealOf(r, t) + WordPenalty + ProgramBuilding.Appeal(t); // CS7: what you've built
+        if (t.Id == ManagedProgramId) a += CourtingEdge(r, t.Id, InterestIn(r, t)) + ReachCredit(t, r, ranks, scale) + PitchFor(r) + PitchAppeal(p, r, t, board) + PromiseAppealOf(r, t) + WordPenalty + ProgramBuilding.Appeal(t) + CoachedEdge(p.Id); // CS7: what you've built; N4: a youth twelve you coached
         return a + (rng?.NextGaussian(0, 14) ?? 0);
     }
 

@@ -174,6 +174,7 @@ public sealed partial class CollegeWorld
             parts.Add(("pitch", PitchAppeal(p, r, t, board)));
             parts.Add(("promise", PromiseAppealOf(r, t)));
             parts.Add(("your word", WordPenalty));
+            parts.Add(("coached him", CoachedEdge(p.Id))); // N4 (run 495): a youth twelve you coached
         }
         return parts;
     }

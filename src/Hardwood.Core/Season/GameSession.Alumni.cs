@@ -99,6 +99,7 @@ public sealed partial class GameSession
     public void RefreshProPitch()
     {
         if (World.College is not { } c) return;
+        RefreshCoachedYouth(); // N4 (run 495): the prospects you coached on a youth twelve
         if (!Employed || !InCollege || !IsCollegeProgram(HumanTeam)) { c.ProPitch = 0; c.ProPitchText = ""; return; }
         var rec = ProRecordOf(HumanTeam);
         c.ProPitch = CollegeWorld.PitchPoints(rec.TopLeague, rec.Lines.Count(l => l.TopLeague && l.EverAllStar));

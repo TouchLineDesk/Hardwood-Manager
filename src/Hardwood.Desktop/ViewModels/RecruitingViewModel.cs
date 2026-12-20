@@ -362,9 +362,15 @@ public sealed partial class RecruitingViewModel : PageViewModel
         CurRanks = $"No. {r.Rank} nationally · No. {stateRank} in {CollegeWorld.StateName(r.State)} · No. {posRank} at {p.PrimaryPosition}";
         CurBio = $"{PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · Class of {r.ClassOf}";
         var youth = Hardwood.Core.International.YouthHonours.Of(Session.World.International, p.Id);
-        CurYouth = youth.Count == 0 ? "" : Hardwood.Core.International.YouthHonours.CardText(youth) + (r.Buzz > 0 ? $" · the services' rating +{r.Buzz}" : "");
+        double coached = c.CoachedEdge(p.Id); // N4 (run 495): he played for you on a youth twelve
+        CurYouth = youth.Count == 0 ? "" : Hardwood.Core.International.YouthHonours.CardText(youth) + (r.Buzz > 0 ? $" · the services' rating +{r.Buzz}" : "")
+            + (coached > 0 ? $" · played for you (+{coached:0} appeal)" : "");
         CurYouthTip = youth.Count == 0 ? "" : string.Join("\n", youth.Select(x => x.Line))
-            + $"\n\nYouth events add a little to how the recruiting services rate him (up to +{Hardwood.Core.International.YouthHonours.MaxBuzz} on their projection).";
+            + $"\n\nYouth events add a little to how the recruiting services rate him (up to +{Hardwood.Core.International.YouthHonours.MaxBuzz} on their projection)."
+            + (c.CoachedYouth.TryGetValue(p.Id, out var tie)
+                ? $"\n\nHe played for you on {tie.Line}" + (tie.Events > 1 ? $" and {tie.Events - 1} other youth event{(tie.Events == 2 ? "" : "s")}" : "")
+                  + $". He knows you: your program's appeal with him is {coached:0} higher (up to +{CollegeWorld.MaxCoachedEdge:0}: {CollegeWorld.CoachedFirst:0} for a youth event, 1 for each more, 1 for a medal together)."
+                : "");
         var k = CollegeWorld.PriorityOf(p);
         CurProjection = $"Potential {c.Ceiling(p)} by 22 (the services say {r.Projection}) · cares most about {CollegeWorld.PriorityShort(k)} (★)";
         CurProjectionBrush = SquadHeaderModel.Muted;

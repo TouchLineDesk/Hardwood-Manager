@@ -139,6 +139,7 @@ public sealed partial class GameSession
             played.Add((rec, ev));
         }
         if (played.Count == 0) return;
+        RefreshCoachedYouth(); // N4 (run 495): the prospects you coached there know you now
         string services = YouthBuzz(); // run 431: the recruiting services take note
         // One message a summer (the news budget, `danny-safeguards-dec14`): the U19 World Cup, or the U18 championships together.
         var last = played[^1];
@@ -189,6 +190,7 @@ public sealed partial class GameSession
         }
         if (NationalJobState.Code is { } code && rec.Teams.FirstOrDefault(t => t.Code == code) is { } team)
             lines.Add($"{team.Name} finished {Placing(rec, code)}.");
+        if (CoachedProspectsLine(rec) is { Length: > 0 } coached) lines.Add(coached); // N4 (run 495)
         return string.Join("\n\n", lines);
     }
 
