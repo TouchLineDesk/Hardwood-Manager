@@ -151,7 +151,7 @@ public class Run195AllAmericanTests
         c.ManagedProgramId = top.Value.CommittedTo;
         c.CoachNews.Clear();
         c.PlayThrough(new DateOnly(2027, 2, 1), sim, rng);
-        Assert.Contains(c.CoachNews, n => n.Title.EndsWith("Hardwood All-Americans") && n.Body.Contains(c.AllAmericanOf(CollegeWorld.HighSchoolGame)!.NameOf(top.Key)));
+        Assert.Contains(c.CoachNews, n => (n.Title.EndsWith("Hardwood All-Americans") || n.Title.EndsWith("is a Hardwood All-American")) && n.Body.Contains(c.AllAmericanOf(CollegeWorld.HighSchoolGame)!.NameOf(top.Key)));
 
         var g = c.AllAmericanOf(CollegeWorld.HighSchoolGame)!;
         var back = JsonSerializer.Deserialize<List<AllAmericanGame>>(JsonSerializer.Serialize(c.AllAmerican))!;

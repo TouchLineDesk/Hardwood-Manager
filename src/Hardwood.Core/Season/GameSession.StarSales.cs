@@ -59,6 +59,7 @@ public sealed partial class GameSession
             if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);
             if (fee <= 0) continue;
             var bidders = clubs
+                .Where(t => !SoldLately(p, t)) // H319 (run 498)
                 .Where(t => t.Money.TransferBudget >= fee && t.Roster.Count < (League.Teams.Contains(t) ? League.Finance.RosterMax : GameWorld.RosterMaximum))
                 // he'd play for them: at least their eighth man, and no further than six past their best
                 .Where(t => t.Roster.Count >= 8

@@ -405,7 +405,9 @@ public sealed partial class InternationalViewModel : PageViewModel
         JobNote = Offers.Count > 0
             ? "A national team is coached alongside your club job: you pick its twelve for the windows and the summer tournaments."
             : $"No federation is waiting on you. Federations call once a year, from Oct 15, by reputation: at {s.Coach.Reputation:0}/100, "
-              + $"nations ranked about {Ordinal(best)} and below would call. Win, and bigger nations will. Or apply for a job open now." + sacked;
+              + $"nations ranked about {Ordinal(best)} and below would call. Win, and bigger nations will. "
+              // H637 (run 498): the rows' reach is an application's, not a call's, so name both numbers here.
+              + $"An application reaches higher: about No. {Math.Max(1, best - NationalJob.ApplyReach)} and below is a good chance, up to about No. {Math.Max(1, best - 2 * NationalJob.ApplyReach)} a long shot." + sacked;
     }
 
     /// <summary>N4 (run 335): the next window's games for your nation, each with your club's game that day; on a clash day the

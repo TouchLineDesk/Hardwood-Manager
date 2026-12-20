@@ -277,6 +277,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <!-- H410 (run 498): say what the ELIGIBLE column counts, not only in a tooltip -->
+                <TextBlock x:Name="EligibleNote" Text="Eligible counts every player in the world aged 17 or over who could play for the nation: pros, college players and free agents, not high-school prospects." Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="4,6,4,0"/>
               </StackPanel>
             </Border>
           </StackPanel>
