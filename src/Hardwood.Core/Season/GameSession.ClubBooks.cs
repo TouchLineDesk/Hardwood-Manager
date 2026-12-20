@@ -18,10 +18,15 @@ public sealed partial class GameSession
     {
         if (League.Honours.Clubs.TryGetValue(t.Id, out var book)) return book;
         if (World.LeagueOf(t) is not { } c || !UsaPyramid.IsPyramid(c.Key)) return null;
-        book = new ClubLegacy { Founded = GLeagueClubs.Of(t) == null ? ClubLegacy.FoundedFor(t) : 0 };
+        book = new ClubLegacy { Founded = GLeagueClubs.Of(t) == null && !RealFranchise(t) ? ClubLegacy.FoundedFor(t) : 0 };
         League.Honours.Clubs[t.Id] = book;
         return book;
     }
+
+    /// <summary>Review (run 490): a real NBA franchise relegated into the pyramid keeps its real (unknown here) history: no made-up
+    /// year. A franchise keeps the slot it was made in (as the Team page's real titles read it).</summary>
+    private bool RealFranchise(Team t) =>
+        Hardwood.Core.RealWorld.RealWorldData.IsReal(League) && t.Id >= 1 && t.Id - 1 < Hardwood.Core.RealWorld.RealWorldData.Teams.Count;
 
     /// <summary>The club's founding year, or null when the game doesn't know it (a real club: the G League's, the NBA's, abroad).</summary>
     public int? FoundedOf(Team t) => ClubBookOf(t) is { Founded: > 0 } b ? b.Founded : null;
@@ -37,6 +42,9 @@ public sealed partial class GameSession
     {
         int season = Offseason!.Season;
         var retired = League.Retired.Select(p => p.Id).ToHashSet();
+        // Review: one lookup of every player's name for the whole summer (AnyPlayer scans every list).
+        var names = League.Teams.SelectMany(t => t.Roster).Concat(League.FreeAgents).Concat(League.Retired).Concat(World.Players)
+            .GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
         foreach (var c in World.Competitions.Where(c => UsaPyramid.IsPyramid(c.Key) && c.Profile.Kind == CompetitionKind.Domestic))
         {
             if (c.Season.Year != season || c.Season.Fixtures.All(f => !f.Played)) continue;
@@ -55,7 +63,7 @@ public sealed partial class GameSession
                 foreach (var (pid, line) in c.Season.Stats.Where(kv => kv.Value.TeamId == t.Id && kv.Value.G > 0))
                 {
                     if (!book.Men.TryGetValue(pid, out var m)) book.Men[pid] = m = new ClubMan();
-                    if (AnyPlayer(pid) is { } p) m.Name = p.Name;
+                    if (names.TryGetValue(pid, out var name)) m.Name = name;
                     if (m.LastSeason != season) m.Seasons++;
                     m.LastSeason = season; m.Games += line.G; m.Points += line.Pts; m.Rebounds += line.Reb; m.Assists += line.Ast;
                 }
@@ -117,7 +125,7 @@ public sealed partial class GameSession
         if (book.Years.Count > 0)
             lines.Add($"In the seasons this career has seen, they're {book.Wins}-{book.Losses}"
                 + (titles.Count > 0 ? $", with {(titles.Count == 1 ? "a title" : $"{titles.Count} titles")} ({string.Join(", ", titles.Select(y => $"{y.League} {y.Season}-{(y.Season + 1) % 100:00}"))})." : "."));
-        if (best is { Games: > 0 }) lines.Add($"The most games for the club in that time: {best.Name}, {best.Games:N0}.");
+        if (best is { Games: > 0, Name.Length: > 0 }) lines.Add($"The most games for the club in that time: {best.Name}, {best.Games:N0}.");
         if (book.Retired.Count > 0 && book.Retired.Select(id => AnyPlayer(id)?.Name).Where(x => x != null).ToList() is { Count: > 0 } names)
             lines.Add($"Their retired numbers hang above the floor: {NameList(names!)}.");
         string title = $"{home.FullName}: the {Ordinal(nth)} season";
@@ -128,5 +136,5 @@ public sealed partial class GameSession
 
     /// <summary>A man's games for a lower club, from its book ("He played 212 games for them over 5 seasons, with 2,940 points.").</summary>
     private string? BookSeasonsAt(int id, Team club) =>
-        League.Honours.Clubs.TryGetValue(club.Id, out var b) && b.Men.TryGetValue(id, out var m) ? ClubLegacy.SeasonsLine(m) : null;
+        !League.Teams.Contains(club) && League.Honours.Clubs.TryGetValue(club.Id, out var b) && b.Men.TryGetValue(id, out var m) ? ClubLegacy.SeasonsLine(m) : null;
 }

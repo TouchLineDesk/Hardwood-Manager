@@ -204,11 +204,15 @@ public sealed class TeamOverview
             bool currentCounted = nba && lg.History.Any(h => h.Season == lg.Season);
             if (club != null)
             {
-                w = club.Wins; l = club.Losses; seasons = club.Years.Count;
+                // Review: a relegated franchise keeps its top-league seasons in the record too.
+                foreach (var h in lg.History)
+                    foreach (var (tid, hw, hl) in h.Records)
+                        if (tid == t.Id) { w += hw; l += hl; seasons++; }
+                w += club.Wins; l += club.Losses; seasons += club.Years.Count;
                 currentCounted = home != null && club.Years.Any(y => $"{y.Season}-{(y.Season + 1) % 100:00}" == home.Season);
             }
             if (mine != null && mine.G > 0 && !currentCounted) { w += mine.W; l += mine.L; seasons++; }
-            bool allTime = nba || club is { Years.Count: > 0 };
+            bool allTime = nba || club is { Years.Count: > 0 } || lg.History.Any(h => h.Records.Any(r => r.teamId == t.Id));
             numbers.Add((allTime ? "Record" : "Record (this season)", seasons == 0 ? "-" : $"{w}-{l}"));
             numbers.Add(("Win %", Pct(w, l)));
             if (allTime) numbers.Add(("Seasons", seasons.ToString()));
@@ -219,7 +223,7 @@ public sealed class TeamOverview
                 foreach (var c in s.World.Competitions.Where(c => World.UsaPyramid.IsPyramid(c.Key)))
                     foreach (var h in c.History.Where(h => h.Book != null))
                     {
-                        if (h.Book!.Up.Any(x => x.Id == t.Id)) { ups++; titles.Add((h.Season, $"{Season(h.Season)} · Promoted from the {c.Profile.Name}")); }
+                        if (h.Book!.Up.Any(x => x.Id == t.Id)) { ups++; titles.Add((h.Season, $"{Season(h.Season)} · Promoted from {(c.Profile.Name.StartsWith("The ") ? c.Profile.Name : "the " + c.Profile.Name)}")); }
                         if (h.Book.Down.Any(x => x.Id == t.Id)) downs++;
                     }
                 numbers.Add(("Promotions", ups.ToString()));
