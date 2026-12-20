@@ -245,7 +245,9 @@ public sealed partial class GameSession
     {
         // Run 223: the in-season cup's groups (from last season's table, before it is cleared) and their nights.
         var groups = NbaCup.Fits(League) ? NbaCup.Draw(League, CupRank()) : null;
-        Schedule = ScheduleBuilder.Build(League, OpeningNight, _rng, groups == null ? null : NbaCup.Plan(League, League.Season, groups));
+        // Run 497: the National Cup's NBA weeks keep their Wednesday to Friday free of league games.
+        var rest = NationalCup.Fits(World) && League.Teams.Count == NationalCup.ClubsPerTier ? NationalCup.NbaRestDays(League.Season) : null;
+        Schedule = ScheduleBuilder.Build(League, OpeningNight, _rng, groups == null ? null : NbaCup.Plan(League, League.Season, groups), rest);
         League.Cup.Current = groups == null ? null
             : new CupSeason { Season = League.Season, Groups = groups, GroupGames = NbaCup.GroupGameIndices(Schedule, League.Season, groups) };
         Results.Clear();

@@ -249,27 +249,47 @@ public sealed partial class GameSession
     /// </summary>
     private List<(ScheduledGame Game, DateOnly To)> RestAroundCupTies(CupSeason cup)
     {
-        var moves = new List<(ScheduledGame, DateOnly)>();
-        if (Schedule.Count == 0) return moves;
-        var lastDay = Schedule.Max(g => g.Date);
+        if (Schedule.Count == 0) return new();
         var (q1, q2, sf, fi) = NbaCup.KnockoutNights(cup.Season);
         var koNights = new HashSet<DateOnly> { q1, q2, sf, fi };
         var tieNights = new HashSet<(int, DateOnly)>();
         foreach (var t in cup.Ties) { tieNights.Add((t.HomeId, t.Date)); tieNights.Add((t.AwayId, t.Date)); }
+        var played = new HashSet<(int, DateOnly)>(tieNights);
         // Clubs still alive (in the newest round) keep the later knockout nights clear too.
         var newest = cup.Ties.Where(t => t.Round == cup.Ties[^1].Round).ToList();
         foreach (var t in newest)
             foreach (var night in koNights.Where(n => n > t.Date))
             { tieNights.Add((t.HomeId, night)); tieNights.Add((t.AwayId, night)); }
+        // Run 497: no move lands on the National Cup's rest days (none in a world without the cup).
+        koNights.UnionWith(NationalRestDays());
+        return RestAroundTies(tieNights, played, koNights);
+    }
+
+    /// <summary>The moves behind <see cref="RestAroundCupTies"/>, shared with the National Cup's NBA rounds (run 497):
+    /// <paramref name="tieNights"/> are the (club, night) pairs no regular-season game may sit on or beside;
+    /// <paramref name="games"/> the cup games themselves, counted as nights for the three-in-five rule; no game moves onto a
+    /// night in <paramref name="blocked"/>; a swap looks up to <paramref name="swapReach"/> days away (the NBA Cup's three weeks).
+    /// <paramref name="avoid"/> (run 497) are nights no game may move onto or beside, though games already there aren't moved.
+    /// With <paramref name="kick"/> (the National Cup, run 497), a game that can neither move nor swap tries one more step: a day
+    /// where one of its clubs is clear and the other would be once one of that club's nearby games moves to a third day (or, with
+    /// both blocked, once one nearby game of each moves).</summary>
+    private List<(ScheduledGame Game, DateOnly To)> RestAroundTies(HashSet<(int, DateOnly)> tieNights, HashSet<(int, DateOnly)> games, HashSet<DateOnly> blocked,
+        int swapReach = 21, bool kick = false, HashSet<(int, DateOnly)>? avoid = null)
+    {
+        var moves = new List<(ScheduledGame, DateOnly)>();
+        if (Schedule.Count == 0) return moves;
+        var lastDay = Schedule.Max(g => g.Date);
+        var koNights = blocked;
         bool NearTie(int id, DateOnly d) => tieNights.Contains((id, d.AddDays(-1))) || tieNights.Contains((id, d)) || tieNights.Contains((id, d.AddDays(1)));
         var nights = new Dictionary<int, SortedSet<DateOnly>>();
         SortedSet<DateOnly> Of(int id) => nights.TryGetValue(id, out var n) ? n : nights[id] = new SortedSet<DateOnly>();
         foreach (var g in Schedule) { Of(g.Home.Id).Add(g.Date); Of(g.Away.Id).Add(g.Date); }
-        foreach (var (id, d) in tieNights.Where(x => cup.Ties.Any(t => t.Date == x.Item2 && (t.HomeId == x.Item1 || t.AwayId == x.Item1)))) Of(id).Add(d);
+        foreach (var (id, d) in games) Of(id).Add(d);
         bool Fits(int id, DateOnly d)
         {
             var n = Of(id);
             if (n.Contains(d) || NearTie(id, d)) return false;
+            if (avoid != null && (avoid.Contains((id, d.AddDays(-1))) || avoid.Contains((id, d)) || avoid.Contains((id, d.AddDays(1))))) return false;
             var near = n.GetViewBetween(d.AddDays(-4), d.AddDays(4)).Append(d).OrderBy(x => x).ToList();
             for (int i = 2; i < near.Count; i++) if (near[i].DayNumber - near[i - 2].DayNumber == 2) return false;
             for (int i = 3; i < near.Count; i++) if (near[i].DayNumber - near[i - 3].DayNumber < 5) return false;
@@ -296,7 +316,7 @@ public sealed partial class GameSession
             foreach (int j in Enumerable.Range(0, Schedule.Count).OrderBy(j => Math.Abs(Schedule[j].Date.DayNumber - g.Date.DayNumber)))
             {
                 var o = Schedule[j];
-                if (Math.Abs(o.Date.DayNumber - g.Date.DayNumber) > 21) break;
+                if (Math.Abs(o.Date.DayNumber - g.Date.DayNumber) > swapReach) break;
                 if (j == i) continue;
                 if (Results.ContainsKey(o.Index) || !Open(o.Date) || o.Home == g.Home || o.Home == g.Away || o.Away == g.Home || o.Away == g.Away) continue;
                 Take(o);
@@ -304,6 +324,7 @@ public sealed partial class GameSession
                 Put(o, o.Date);
                 if (ok) { swap = j; break; }
             }
+            if (swap < 0 && kick && Kick(i)) continue;
             if (swap < 0) { Put(g, g.Date); continue; }
             var other = Schedule[swap];
             Take(other);
@@ -313,6 +334,92 @@ public sealed partial class GameSession
             moves.Add((g, other.Date)); moves.Add((other, g.Date));
         }
         return moves;
+
+        // Run 497: g (taken off its night) goes to day y once one game h of the club that blocks y moves to a day z where
+        // both its clubs fit. Nearest y first, then nearest z; deterministic.
+        bool Kick(int i)
+        {
+            var g = Schedule[i];
+            int reach = lastDay.DayNumber - Today.DayNumber;
+            for (int k = 1; k <= 2 * reach; k++)
+            {
+                var y = g.Date.AddDays(k % 2 == 1 ? (k + 1) / 2 : -k / 2);
+                if (!Open(y) || Of(g.Home.Id).Contains(y) || Of(g.Away.Id).Contains(y) || NearTie(g.Home.Id, y) || NearTie(g.Away.Id, y)) continue;
+                bool hf = Fits(g.Home.Id, y), af = Fits(g.Away.Id, y);
+                if (hf && af) continue; // both fit was tried
+                if (!hf && !af) { if (DoubleKick(i, y)) return true; continue; }
+                int x = hf ? g.Away.Id : g.Home.Id;
+                for (int j = 0; j < Schedule.Count; j++)
+                {
+                    var h = Schedule[j];
+                    if (j == i || Results.ContainsKey(h.Index) || h.Date <= Today || Math.Abs(h.Date.DayNumber - y.DayNumber) > 4) continue;
+                    if (h.Home.Id != x && h.Away.Id != x) continue;
+                    if (h.Home.Id == (hf ? g.Home.Id : g.Away.Id) || h.Away.Id == (hf ? g.Home.Id : g.Away.Id)) continue;
+                    Take(h);
+                    if (Fits(g.Home.Id, y) && Fits(g.Away.Id, y))
+                    {
+                        Put(g, y);
+                        for (int m = 1; m <= 2 * reach; m++)
+                        {
+                            var z = h.Date.AddDays(m % 2 == 1 ? (m + 1) / 2 : -m / 2);
+                            if (!Open(z) || !Fits(h.Home.Id, z) || !Fits(h.Away.Id, z)) continue;
+                            Put(h, z);
+                            Schedule[i] = g with { Date = y }; Schedule[j] = h with { Date = z };
+                            moves.Add((g, y)); moves.Add((h, z));
+                            return true;
+                        }
+                        Of(g.Home.Id).Remove(y); Of(g.Away.Id).Remove(y);
+                    }
+                    Put(h, h.Date);
+                }
+            }
+            return false;
+        }
+
+        // Run 497: both of g's clubs are blocked on y; one nearby game of each moves to a day where its clubs fit.
+        bool DoubleKick(int i, DateOnly y)
+        {
+            var g = Schedule[i];
+            int reach = lastDay.DayNumber - Today.DayNumber;
+            List<int> Near(int id) => Enumerable.Range(0, Schedule.Count).Where(j => j != i && !Results.ContainsKey(Schedule[j].Index)
+                && Schedule[j].Date > Today && Math.Abs(Schedule[j].Date.DayNumber - y.DayNumber) <= 4
+                && (Schedule[j].Home.Id == id || Schedule[j].Away.Id == id)).ToList();
+            DateOnly? Spot(ScheduledGame h)
+            {
+                for (int m = 1; m <= 2 * reach; m++)
+                {
+                    var z = h.Date.AddDays(m % 2 == 1 ? (m + 1) / 2 : -m / 2);
+                    if (Open(z) && Fits(h.Home.Id, z) && Fits(h.Away.Id, z)) return z;
+                }
+                return null;
+            }
+            foreach (int j1 in Near(g.Home.Id))
+            foreach (int j2 in Near(g.Away.Id))
+            {
+                if (j1 == j2) continue;
+                var h1 = Schedule[j1]; var h2 = Schedule[j2];
+                Take(h1); Take(h2);
+                if (Fits(g.Home.Id, y) && Fits(g.Away.Id, y))
+                {
+                    Put(g, y);
+                    if (Spot(h1) is { } z1)
+                    {
+                        Put(h1, z1);
+                        if (Spot(h2) is { } z2)
+                        {
+                            Put(h2, z2);
+                            Schedule[i] = g with { Date = y }; Schedule[j1] = h1 with { Date = z1 }; Schedule[j2] = h2 with { Date = z2 };
+                            moves.Add((g, y)); moves.Add((h1, z1)); moves.Add((h2, z2));
+                            return true;
+                        }
+                        Of(h1.Home.Id).Remove(z1); Of(h1.Away.Id).Remove(z1);
+                    }
+                    Of(g.Home.Id).Remove(y); Of(g.Away.Id).Remove(y);
+                }
+                Put(h1, h1.Date); Put(h2, h2.Date);
+            }
+            return false;
+        }
     }
 
     /// <summary>S4 (run 470): the cup message's line for your own games that moved for the knockout nights ("" when none).</summary>
