@@ -53,7 +53,9 @@ public sealed partial class TargetRow : ObservableObject
     public string Pos => Player.PrimaryPosition.ToString();
     public string CA => Player.CurrentAbility.ToString();
     public string PA => Player.PotentialAbility.ToString();
-    public string Sub => Club == null ? $"Free agent · asks {Budgets.Money(Session.PeekDemand(Player).Wage)}" : $"{Club.FullName} · {Budgets.Money(Player.Contract?.Salary ?? 0)}";
+    public string Sub => Club == null ? $"{FreeWhy} · asks {Budgets.Money(Session.PeekDemand(Player).Wage)}" : $"{Club.FullName} · {Budgets.Money(Player.Contract?.Salary ?? 0)}";
+    /// <summary>Run 491 (L8): why a free agent is on the market ("Undrafted senior (class of 2027)", "Veteran let go by …", "· hometown").</summary>
+    private string FreeWhy => Session.UnwantedLabel(Player) is { Length: > 0 } why ? why : "Free agent";
     public string StanceText => Club == null ? "Free agent" : AtClause ? "Release clause" : Stance!.Label;
     public string StanceTip => Club == null ? "No fee: straight to a contract" : AtClause ? $"Bid {TransactionsViewModel.Money2(Clause)} and they can't refuse. {Stance!.Why}" : Stance!.Why;
     private TransferStance? Colour => Club == null || AtClause ? null : Stance!.Stance;

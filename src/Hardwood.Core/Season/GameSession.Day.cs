@@ -236,6 +236,7 @@ public sealed partial class GameSession
         GradeStudioPicks(played);
         PlayWorld(Today);
         HomecomingDay(); // career ties step 2 (run 397): a player of yours plays where he grew up
+        UnwantedDay(); // run 491 (L8): the unwanted market for a lower US club, and a veteran just released
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         PromotionRaceDay(); // run 476 (L3): the promotion race at 10, 5 and 1 games left
         LoansDay(); // run 488 (L6): loans go back when a season is over (before the summer's business), offers on their days

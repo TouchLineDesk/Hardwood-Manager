@@ -56,7 +56,7 @@ public sealed partial class GameSession
     public double? MyFanMood()
     {
         if (!FansFollowed) return null;
-        return FanCulture.Mood(HumanTeam.Money.FanBase, FanGames().Select(g => g.Won).ToList(), FirstSeasonUp(HumanTeam));
+        return FanCulture.WithLocals(FanCulture.Mood(HumanTeam.Money.FanBase, FanGames().Select(g => g.Won).ToList(), FirstSeasonUp(HumanTeam)), MyLocals().Count);
     }
 
     /// <summary>Your home sell-outs in a row (the last home night's run; 0 before a home game).</summary>
@@ -97,8 +97,12 @@ public sealed partial class GameSession
             lines.Add($"Empty seats at {where}: {crowd:N0} of {home.ArenaCapacity:N0}, and the fans are turning on {Coach.Name}.");
         else if (FirstSeasonUp(home) && FanNights().Count < 3)
             lines.Add($"{crowd:N0} at {where}: the city has fallen for {home.TheFullName} in their first season up.");
-        if (FanFavourite(home) is { } fav)
-            lines.Add($"The crowd's favourite: {fav.Name}.");
+        var fav = FanFavourite(home);
+        if (fav != null)
+            lines.Add(IsLocal(fav) ? $"The crowd's favourite: {fav.Name}, who grew up in {RootsOf(fav).Home}." : $"The crowd's favourite: {fav.Name}.");
+        // Run 491 (L8): a local in the side draws his own following (the favourite's line already names him when he is it).
+        if (MyLocals().FirstOrDefault(p => p != fav) is { } local)
+            lines.Add($"{local.Name} grew up in {RootsOf(local).Home}: plenty here tonight came to see one of their own.");
         return lines;
     }
 
