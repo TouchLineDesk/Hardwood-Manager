@@ -465,6 +465,8 @@ public sealed partial class TeamViewModel
                     var brand = c.Profile.Kind == CompetitionKind.Continental ? CompetitionBrand.Continental(c.Profile.Name, c.Profile.Short) : CompetitionBrand.League(c.Profile.Name, c.Profile.Short);
                     if (h.ChampionId == t.Id) banners.Add(new(Season(h.Season), (c.Profile.Kind == CompetitionKind.Continental ? c.Profile.Name.ToUpperInvariant() : CompetitionBrand.MarkOf(c.Profile.Name)) + " WINNERS", brand, true));
                     else if (h.RunnerUpId == t.Id) banners.Add(new(Season(h.Season), CompetitionBrand.MarkOf(c.Profile.Name) + " FINAL", brand, false));
+                    // Run 490 (L7): a promotion hangs too (not gold), from the pyramid league's own book.
+                    if (h.Book?.Up.Any(x => x.Id == t.Id) == true) banners.Add(new(Season(h.Season), "PROMOTED FROM " + CompetitionBrand.MarkOf(c.Profile.Name), brand, false));
                 }
             // H391 (run 371): a real franchise's real titles hang here too, the older ones together.
             var real = RealTitles(s, t);
@@ -472,7 +474,9 @@ public sealed partial class TeamViewModel
             if (real.Count > RealBanners)
                 banners.Add(new($"+{real.Count - RealBanners}", $"NBA TITLES {real[^1] + 1} TO {real[RealBanners] + 1}", CompetitionBrand.League(s.League.Name, Hardwood.Core.Names.Brand.TopShort, top: true), true));
             RaftersNote = (real.Count > 0 ? "The franchise's real titles, and banners" : "Banners") + " this career has won or reached · competition logos come from your logo pack";
-            EmptySlot = "A retired number hangs here when a Hall of Famer has played 360 games or more for this club.";
+            EmptySlot = s.League.Teams.Contains(t) || s.ClubBookOf(t) == null
+                ? "A retired number hangs here when a Hall of Famer has played 360 games or more for this club."
+                : $"A retired number hangs here when a club legend retires: {ClubLegacy.LegendSeasons}+ seasons, {ClubLegacy.LegendGames}+ games and {ClubLegacy.LegendPoints:N0}+ points ({ClubLegacy.LegendPpg:0}+ a game) for this club.";
         }
         Banners2 = banners.OrderBy(b => b.Year[0] == '+').ThenByDescending(b => b.Year).ToList();
         int realTitles = o.College ? 0 : RealTitles(s, t).Count;
@@ -494,6 +498,8 @@ public sealed partial class TeamViewModel
             ? "The book covers the seasons the game's records hold for this program."
             : s.League.Teams.Contains(t)
                 ? "The book starts with this career: records from the seasons before it aren't in the game."
+                : s.ClubBookOf(t) is { } clubKept
+                    ? (clubKept.Founded > 0 ? $"Founded in {clubKept.Founded}. " : "") + "The club's book keeps its seasons from the summer after this career began; the seasons before it aren't in the game."
                 : s.Coach.SeasonLog.Any(g => !g.College && g.TeamId == t.Id)
                     ? "Outside the top league the game keeps no past seasons' tables: the record above is this season's, and the seasons below are the ones you coached here."
                     : "Outside the top league the game keeps no past seasons' tables, so the record above is this season's.";
@@ -518,6 +524,16 @@ public sealed partial class TeamViewModel
                     bool title = h.ChampionTeamId == t.Id;
                     string result = title ? $"{Hardwood.Core.Names.Brand.TopShort} CHAMPIONS" : h.RunnerUpTeamId == t.Id ? "Lost the final" : "";
                     lines.Add(new TeamSeasonLine($"{h.Season}-{(h.Season + 1) % 100:00}", $"{w}-{l}", w / (double)Math.Max(1, w + l) * 100, result, title, false));
+                }
+            // Run 490 (L7): a lower US club's own seasons, from its book.
+            if (s.League.Honours.Clubs.TryGetValue(t.Id, out var clubBook))
+                foreach (var y in clubBook.Years.OrderByDescending(y => y.Season))
+                {
+                    string year = $"{y.Season}-{(y.Season + 1) % 100:00}";
+                    if (lines.Any(l => l.Year == year)) continue;
+                    bool won = y.Result == "Champions";
+                    string what = won ? $"{y.League} CHAMPIONS" : y.Result.Length > 0 ? $"{y.Result} · {y.League}" : y.Place > 0 ? $"{TeamOverview.Ordinal(y.Place)} in the {y.League}" : y.League;
+                    lines.Add(new TeamSeasonLine(year, $"{y.Wins}-{y.Losses}", y.Wins / (double)Math.Max(1, y.Wins + y.Losses) * 100, what, won, false));
                 }
             // H513 (run 384): below the top league and abroad the game keeps no club tables, but your own seasons here are in your log.
             foreach (var g in s.Coach.SeasonLog.Where(g => !g.College && g.TeamId == t.Id).OrderByDescending(g => g.Season))

@@ -120,6 +120,7 @@ public sealed class TeamOverview
             ("Abbreviation", t.Abbreviation),
             ("Fan support", $"{FanWord(t.Money.FanBase)} ({t.Money.FanBase:0})"),
         };
+        if (!program && s.FoundedOf(t) is { } founded) info.Add(("Founded", founded.ToString()));   // run 490 (L7): a made-up lower club's
         if (World.RealClubs.ArenaOf(t) is { } arena) info.Add(("Arena", arena));
         info.Add(("Capacity", t.ArenaCapacity.ToString("N0")));
         if (program && cw != null && cw.ConferenceOf.TryGetValue(t.Id, out var ck)
@@ -193,16 +194,37 @@ public sealed class TeamOverview
         {
             bool nba = s.League.Teams.Contains(t);
             var lg = s.League;
+            // Run 490 (L7): a lower US club's book keeps its seasons in the pyramid (from the summer after this career began).
+            var club = nba ? null : s.ClubBookOf(t);
             int w = 0, l = 0, seasons = 0;
             if (nba)
                 foreach (var h in lg.History)
                     foreach (var (tid, hw, hl) in h.Records)
                         if (tid == t.Id) { w += hw; l += hl; seasons++; }
             bool currentCounted = nba && lg.History.Any(h => h.Season == lg.Season);
+            if (club != null)
+            {
+                w = club.Wins; l = club.Losses; seasons = club.Years.Count;
+                currentCounted = home != null && club.Years.Any(y => $"{y.Season}-{(y.Season + 1) % 100:00}" == home.Season);
+            }
             if (mine != null && mine.G > 0 && !currentCounted) { w += mine.W; l += mine.L; seasons++; }
-            numbers.Add((nba ? "Record" : "Record (this season)", seasons == 0 ? "-" : $"{w}-{l}"));
+            bool allTime = nba || club is { Years.Count: > 0 };
+            numbers.Add((allTime ? "Record" : "Record (this season)", seasons == 0 ? "-" : $"{w}-{l}"));
             numbers.Add(("Win %", Pct(w, l)));
-            if (nba) numbers.Add(("Seasons", seasons.ToString()));
+            if (allTime) numbers.Add(("Seasons", seasons.ToString()));
+            if (club != null)
+            {
+                // Promotions and relegations from the pyramid leagues' own books (run 473), named in the honours list.
+                int ups = 0, downs = 0;
+                foreach (var c in s.World.Competitions.Where(c => World.UsaPyramid.IsPyramid(c.Key)))
+                    foreach (var h in c.History.Where(h => h.Book != null))
+                    {
+                        if (h.Book!.Up.Any(x => x.Id == t.Id)) { ups++; titles.Add((h.Season, $"{Season(h.Season)} · Promoted from the {c.Profile.Name}")); }
+                        if (h.Book.Down.Any(x => x.Id == t.Id)) downs++;
+                    }
+                numbers.Add(("Promotions", ups.ToString()));
+                numbers.Add(("Relegations", downs.ToString()));
+            }
             int finals = 0;
             foreach (var h in lg.History)
             {
@@ -216,7 +238,7 @@ public sealed class TeamOverview
                     else if (h.RunnerUpId == t.Id) finals++;
                 }
             numbers.Add(("Finals", finals.ToString()));
-            numbers.Add(("Championships", titles.Count.ToString()));
+            numbers.Add(("Championships", titles.Count(x => !x.Line.Contains(" · Promoted from ")).ToString()));
 
             if (nba)
             {
@@ -241,7 +263,16 @@ public sealed class TeamOverview
                 awards.Add(new("Finals MVP", fmvp));
                 awards.Add(new("Coach of the Year", coy));
             }
-            foreach (var pid in t.RetiredNumbers)
+            if (club != null)
+            {
+                // Run 490: each league's MVP from its book (run 473), for a lower club's own men.
+                var mvps = new List<(string, string)>();
+                foreach (var c in s.World.Competitions.Where(c => World.UsaPyramid.IsPyramid(c.Key)))
+                    foreach (var h in c.History.Where(h => h.Book?.Mvp is { } m && m.TeamId == t.Id))
+                        mvps.Add((Season(h.Season), $"{h.Book!.Mvp!.Name} ({c.Profile.Short})"));
+                awards.Add(new("League MVP", mvps.OrderByDescending(x => x.Item1).ToList()));
+            }
+            foreach (var pid in s.RetiredNumbersOf(t))
                 if (s.AnyPlayer(pid) is { } rp)
                     retired.Add(("", rp.Name + (s.League.Honours.Statues.TryGetValue(t.Id, out var st) && st.Contains(pid) ? " · statue" : "")));   // run 453
         }
