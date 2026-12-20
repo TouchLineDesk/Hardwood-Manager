@@ -159,8 +159,16 @@ public sealed partial class GameSession
         }
         var h = HolidayLook.On(d, CountryOf(home, usa ? "USA" : p.Country));
         if (h is { Marquee: true }) return Festive(key, h);
-        var night = Weekend(d) && Spotlit(Slate(comp, d), home, away) ? National(key, d, p.Name) : Regional(home);
+        var night = Weekend(d) && Spotlit(Slate(comp, d), home, away) ? National(key, d, p.Name) : UsaPyramid.BelowSecondTier(p.Key) ? Stream(home, p) : Regional(home);
         return h != null ? night.For(h) : night;
+    }
+
+    /// <summary>L10 (run 494, USA depth plan): a lower league's game (tiers 3–5) that no national channel takes is on the home
+    /// club's own stream: "MILWAUKEE HOOPS STREAM · ABA", in a smaller, plainer look (<see cref="BroadcastNight.Small"/>).</summary>
+    private static BroadcastNight Stream(Team home, CompetitionProfile p)
+    {
+        var o = Broadcasters.Current.LocalOf(home);
+        return new(BroadcastKind.Regional, o, $"{o.Name} · {p.Short}".ToUpperInvariant(), o.Code.ToUpperInvariant(), Small: true);
     }
 
     private static BroadcastNight CollegeNight(Team home, DateOnly d, string? ev, string stage, bool big, string? conf)

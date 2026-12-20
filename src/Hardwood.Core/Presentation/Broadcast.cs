@@ -10,7 +10,8 @@ public enum BroadcastKind { Regional, National, Holiday, Playoffs, Cup, Event }
 /// <param name="Slot">The line over the score: "HSN SATURDAY NIGHT BASKETBALL".</param>
 /// <param name="Tag">The strip's label: the channel's code, or the night's ("GAME 7").</param>
 /// <param name="Line">The special night's second apron line ("EAST SEMIFINALS · GAME 7"), or "".</param>
-public sealed record BroadcastNight(BroadcastKind Kind, BroadcastOutlet Outlet, string Slot, string Tag, string Line = "", HolidayLook? Holiday = null, string Title = "", bool Local = false)
+/// <param name="Small">L10 (run 494): a lower US league's own stream (tiers 3–5): a smaller, plainer look.</param>
+public sealed record BroadcastNight(BroadcastKind Kind, BroadcastOutlet Outlet, string Slot, string Tag, string Line = "", HolidayLook? Holiday = null, string Title = "", bool Local = false, bool Small = false)
 {
     public string Code => Outlet.Code.ToUpperInvariant();
     /// <summary>Run 358: a holiday game on the home club's own channel is still regional (<see cref="Local"/>).</summary>
@@ -42,6 +43,11 @@ public sealed record BroadcastPackage(BroadcastKind Kind, string Name, string Co
     public string Centre { get; init; } = "";
     public string Motif { get; init; } = "";
     public bool DressesFloor => Apron.Length > 0;
+    /// <summary>L10 (run 494): a lower league's own stream (<see cref="BroadcastNight.Small"/>).</summary>
+    public bool Small { get; init; }
+
+    /// <summary>L10 (run 494): the stream's bug greys.</summary>
+    public const string SmallBug = "#262626", SmallNet = "#3A3A3A";
 
     public const string CupPaint = "#0E2A5C", CupWood = "#1F4F9E", CupInk = "#CFE0FF";
 
@@ -92,6 +98,16 @@ public sealed record BroadcastPackage(BroadcastKind Kind, string Name, string Co
 
         switch (n.Kind)
         {
+            case BroadcastKind.Regional when n.Small:
+            {
+                // L10 (run 494): a lower league's stream: flat greys, square corners, the club's colour only as a thin edge and
+                // the clock's figures. No banners on the boards; the apron reads the stream's name and the gym.
+                string edge = Contrast(club, "#12151C") < 1.6 ? Readable(second, "#12151C") : club;
+                var p = Pk(edge, SmallBug, "#E4E4E4", "#000000", Mix(club, "#FFFFFF", 0.45), "#101010") with { NetBack = SmallNet, NetInk = "#F0F0F0", Rounded = false, Small = true };
+                string gym = Mix(Deep(club, 10), "#2A2A2A", 0.6);
+                return ownFloor ? p : Floor(p, gym, Mix(club, "#2A2A2A", 0.5), "#D8D8D8", $"LIVE ON {n.Outlet.Name.ToUpperInvariant()}",
+                    venue == city ? city : $"{venue} · {city}", dress.LeftBaseline, dress.RightBaseline);
+            }
             case BroadcastKind.Regional:
             {
                 string deep = Deep(club, 10), tint = Mix(club, "#FFFFFF", 0.55);

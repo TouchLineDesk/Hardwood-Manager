@@ -95,8 +95,9 @@ public sealed partial class LiveGameViewModel
     public string SlotLine => _bigNight != null && !IsNationalGame && Session.World.College?.RivalryOf(HomeTeam.Id, AwayTeam.Id) is { } rv
         ? $"{Night.Slot} · {rv.Title.ToUpperInvariant()}"
         : !IsNationalGame && !CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby ? $"{Night.Slot} · {derby.ToUpperInvariant()}"   // L2 (run 475)
+        : !IsNationalGame && !CollegeGameNow && Session.TableChip(HomeTeam, AwayTeam) is { Length: > 0 } chip ? $"{Night.Slot} · {chip}"   // L10 (run 494): your place in the division
         : Night.Slot;
-    public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : "regional TV")}";
+    public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : Night.Small ? "the club's own stream" : "regional TV")}";
     public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
     /// <summary>H462 (run 373): white, like the away score: a club's blue or grey didn't read on the dark box.</summary>
     public IBrush AwayInk => Brushes.White;

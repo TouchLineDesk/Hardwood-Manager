@@ -35,6 +35,9 @@ public sealed class Broadcasters
     public Dictionary<string, List<BroadcastOutlet>> Leagues { get; init; } = new();
     public Dictionary<string, BroadcastOutlet> Regional { get; init; } = new();
     public BroadcastOutlet RegionalDefault { get; init; } = new();
+    /// <summary>L10 (run 494): a lower US league club's own stream (tiers 3–5). Optional in the file: an older copy gets this one.</summary>
+    // Review (run 494): not checked by Parse: a missing or unusable one falls back in LocalOf, the rest of the file still reads.
+    public BroadcastOutlet? LocalDefault { get; init; } = new() { Name = "{city} Hoops Stream", Code = "{abbr} TV" };
     public Dictionary<string, BroadcastOutlet> Conferences { get; init; } = new();
     public BroadcastOutlet ConferenceDefault { get; init; } = new();
 
@@ -105,6 +108,9 @@ public sealed class Broadcasters
     /// <summary>The channel that owns the night, or the league's lead.</summary>
     public BroadcastOutlet NationalOn(string key, DateOnly d) => National(key) is var l && l.FirstOrDefault(o => o.Show(d).Length > 0) is { } own ? own : l[0];
     public BroadcastOutlet RegionalOf(Team t) => (Regional.GetValueOrDefault(t.FullName) ?? Regional.GetValueOrDefault(t.City) ?? RegionalDefault)
+        .Fill(("city", t.City), ("team", t.Name.Length > 0 ? t.Name : t.City), ("abbr", t.Abbreviation));
+    /// <summary>L10 (run 494): a lower league club's stream.</summary>
+    public BroadcastOutlet LocalOf(Team t) => (LocalDefault is { Name.Length: > 0, Code.Length: > 0 } l ? l : new BroadcastOutlet { Name = "{city} Hoops Stream", Code = "{abbr} TV" })
         .Fill(("city", t.City), ("team", t.Name.Length > 0 ? t.Name : t.City), ("abbr", t.Abbreviation));
     public BroadcastOutlet ConferenceOf(string conf) => (Conferences.GetValueOrDefault(conf) ?? ConferenceDefault).Fill(("conf", conf));
     /// <summary>Every channel, for the logo pack's name list.</summary>
