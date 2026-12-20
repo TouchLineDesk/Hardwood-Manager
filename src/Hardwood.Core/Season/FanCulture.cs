@@ -95,6 +95,15 @@ public static class FanCulture
     /// better (the city fell for it); 0 otherwise.</summary>
     public static double SummerLift(bool firstSeasonUp, double winPct) => firstSeasonUp && winPct >= PromotedHeld ? PromotedLift : 0;
 
+    /// <summary>Run 491 (L8): each local on the roster lifts the home crowd's mood this much, to <see cref="LocalDrawCap"/>.</summary>
+    public const double LocalDrawStep = 3, LocalDrawCap = 6;
+
+    /// <summary>Run 491 (L8): the mood a club's locals add (people come to see one of their own): 3 each, at most 6.</summary>
+    public static double LocalDraw(int locals) => Math.Min(LocalDrawCap, LocalDrawStep * Math.Max(0, locals));
+
+    /// <summary>The mood with the locals' draw, kept within 0–100.</summary>
+    public static double WithLocals(double mood, int locals) => Math.Round(Math.Clamp(mood + LocalDraw(locals), 0, 100), 1);
+
     /// <summary>
     /// How much the crowd loves a player: his ability, his seasons on his current deal (to four), and +12 for a local.
     /// The roster's highest is the club's fan favourite.

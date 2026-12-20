@@ -35,13 +35,14 @@ public sealed partial class GameSession
         if (!FansFollowed) return nights;
         var me = HumanTeam;
         bool up = FirstSeasonUp(me);
+        int locals = MyLocals().Count;   // run 491 (L8): locals draw a crowd
         var results = new List<bool>();
         int streak = 0;
         foreach (var g in FanGames())
         {
             if (IsFanNight(g))
             {
-                double mood = FanCulture.Mood(me.Money.FanBase, results, up);
+                double mood = FanCulture.WithLocals(FanCulture.Mood(me.Money.FanBase, results, up), locals);
                 double fill = FanCulture.Fill(me.Money.FanBase, mood);
                 bool sold = FanCulture.SoldOut(fill);
                 streak = sold ? streak + 1 : 0;
@@ -56,7 +57,7 @@ public sealed partial class GameSession
     public double? MyFanMood()
     {
         if (!FansFollowed) return null;
-        return FanCulture.Mood(HumanTeam.Money.FanBase, FanGames().Select(g => g.Won).ToList(), FirstSeasonUp(HumanTeam));
+        return FanCulture.WithLocals(FanCulture.Mood(HumanTeam.Money.FanBase, FanGames().Select(g => g.Won).ToList(), FirstSeasonUp(HumanTeam)), MyLocals().Count);
     }
 
     /// <summary>Your home sell-outs in a row (the last home night's run; 0 before a home game).</summary>
@@ -98,7 +99,10 @@ public sealed partial class GameSession
         else if (FirstSeasonUp(home) && FanNights().Count < 3)
             lines.Add($"{crowd:N0} at {where}: the city has fallen for {home.TheFullName} in their first season up.");
         if (FanFavourite(home) is { } fav)
-            lines.Add($"The crowd's favourite: {fav.Name}.");
+            lines.Add(IsLocal(fav) ? $"The crowd's favourite: {fav.Name}, who grew up in {RootsOf(fav).Home}." : $"The crowd's favourite: {fav.Name}.");
+        // Run 491 (L8): a local in the side draws his own following (the favourite's line already names him when he is it).
+        if (MyLocals().FirstOrDefault(p => p != FanFavourite(home)) is { } local)
+            lines.Add($"{local.Name} grew up in {RootsOf(local).Home}: plenty here tonight came to see one of their own.");
         return lines;
     }
 
