@@ -67,14 +67,16 @@ public sealed class NationalCupBook
 /// <item>First round (mid-November): tiers 4 and 5's 64 clubs.</item>
 /// <item>Second round (mid-December): the 32 left and tier 3's 32.</item>
 /// <item>Third round (mid-January): the 32 left and the G League's 32.</item>
-/// <item>Round of 64 (February): the 32 left and the NBA's 32; then the Round of 32, Round of 16, quarter-finals, semi-finals
-/// and the final.</item>
+/// <item>Round of 64 (late January): the 32 left and the NBA's 32; then the Round of 32, Round of 16, quarter-finals,
+/// semi-finals and the final (late March): the Round of 32 in the All-Star break, then a round a week from early March.</item>
 /// </list>
 /// One game a tie at the smaller club's arena (the club drawn first hosts when both are in one tier). Each tie is played on the
 /// first night from its round's date where neither club plays the day before or after (Danny's limit: no back-to-back outside
 /// the NBA's regular season, at most three games in five days); in the lower divisions' Tuesday and Saturday weeks that is the
 /// Thursday. The draw and computer clubs' games come from their own hashed stream, so no other random number moves.
-/// Run 496 is the first slice: the three lower rounds. The NBA's rounds, the final and its stories follow in the next slices.
+/// Run 496 built the three lower rounds; run 497 the NBA's rounds, from the Round of 64 to the final (late March, before the
+/// NBA's regular season ends), with the NBA's schedule built around the cup's nights (<see cref="NbaRestDays"/>) and any game
+/// still beside a club's tie moved when the round is drawn.
 /// </summary>
 public static class NationalCup
 {
@@ -84,8 +86,23 @@ public static class NationalCup
     public static readonly string[] Rounds =
         { "First round", "Second round", "Third round", "Round of 64", "Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Final" };
 
-    /// <summary>The rounds built so far (run 496: the lower divisions' three).</summary>
-    public const int RoundsBuilt = 3;
+    /// <summary>The rounds built so far (run 496: the lower divisions' three; run 497: all nine).</summary>
+    public const int RoundsBuilt = 9;
+
+    /// <summary>The final's index in <see cref="Rounds"/>.</summary>
+    public const int Final = 8;
+
+    /// <summary>The round the NBA's clubs enter (the Round of 64).</summary>
+    public const int NbaRound = 3;
+
+    /// <summary>The fewest days between a round's draw and its first night.</summary>
+    public const int Notice = 5;
+
+    /// <summary>The most days an NBA club's tie may slip past its round's night (run 497).</summary>
+    public const int Slip = 6;
+
+    /// <summary>The most days an NBA club's tie may come before its round's night (run 497).</summary>
+    public const int Early = 6;
 
     /// <summary>The round a tier enters in: tiers 4 and 5 the first, tier 3 the second, the G League the third, the NBA the Round of 64.</summary>
     public static int EntryRound(int tier) => tier switch { >= 4 => 0, 3 => 1, 2 => 2, _ => 3 };
@@ -99,17 +116,39 @@ public static class NationalCup
             .All(k => world.Competitions.FirstOrDefault(c => c.Key == k) is { } c && c.Clubs.Count == ClubsPerTier);
 
     /// <summary>A round's first possible night: the first Thursday on or after Nov 12, Dec 10 and Jan 14 (the next year), then
-    /// Feb 11, Mar 4, Mar 18, Apr 1, Apr 15 and Apr 29 for the later rounds.</summary>
+    /// Jan 28, Feb 15 (in the All-Star break) and the Thursdays from Mar 4 to Mar 25 for the NBA's rounds (run 497: Thursday is
+    /// the NBA's light night; an NBA club's tie may move up to <see cref="Early"/> days before or <see cref="Slip"/> after it, but
+    /// never inside the next round's notice; the final comes well before the NBA's regular season ends on Apr 12).</summary>
     public static DateOnly Nominal(int season, int round)
     {
+        // Run 497: the Round of 32 is played in the All-Star break (Feb 13-17, no NBA games), on its middle day; a tie with a club
+        // from below the NBA, whose league plays on the break's Tuesday and Saturday, goes to that club's Thursday nearby.
+        if (round == NbaRound + 1) return new DateOnly(season + 1, 2, 15);
         var (y, m, d) = round switch
         {
-            0 => (season, 11, 12), 1 => (season, 12, 10), 2 => (season + 1, 1, 14), 3 => (season + 1, 2, 11),
-            4 => (season + 1, 3, 4), 5 => (season + 1, 3, 18), 6 => (season + 1, 4, 1), 7 => (season + 1, 4, 15), _ => (season + 1, 4, 29),
+            0 => (season, 11, 12), 1 => (season, 12, 10), 2 => (season + 1, 1, 14), 3 => (season + 1, 1, 28),
+            4 => (season + 1, 2, 15), 5 => (season + 1, 3, 4), 6 => (season + 1, 3, 11), 7 => (season + 1, 3, 18), _ => (season + 1, 3, 25),
         };
         var date = new DateOnly(y, m, d);
         while (date.DayOfWeek != DayOfWeek.Thursday) date = date.AddDays(1);
         return date;
+    }
+
+    /// <summary>Run 497: the NBA's days with no league games for the cup. The Round of 64 (all 32 NBA clubs) keeps the night
+    /// before, the night itself and the night after free; the Round of 32 is in the All-Star break; the later rounds (at most 16
+    /// NBA clubs) keep their Thursday free, and those clubs' games either side move when the round is drawn. Freeing all three
+    /// nights of every round ran the schedule six days past its end (the builder allows four games in seven days at most), and
+    /// any more than these seven days still ran a game or two past it.</summary>
+    public static HashSet<DateOnly> NbaRestDays(int season)
+    {
+        var set = new HashSet<DateOnly>();
+        for (int r = NbaRound; r <= Final; r++)
+        {
+            var d = Nominal(season, r);
+            set.Add(d);
+            if (r == NbaRound) { set.Add(d.AddDays(-1)); set.Add(d.AddDays(1)); }
+        }
+        return set;
     }
 
     /// <summary>The last day a new season's cup may still be drawn (an older career's first season mid-way starts the next one).</summary>
@@ -155,6 +194,9 @@ public static class NationalCup
         }
         return true;
     }
+
+    /// <summary>A round's name inside a sentence: "first round", "quarter-final", but "Round of 64" keeps its capital (run 497).</summary>
+    public static string Word(int round) => Rounds[round].StartsWith("Round of") ? Rounds[round] : Rounds[round].ToLowerInvariant();
 
     /// <summary>"tier 4", or "the NBA" for tier 1.</summary>
     public static string TierWord(int tier) => tier <= 1 ? "the NBA" : $"tier {tier}";

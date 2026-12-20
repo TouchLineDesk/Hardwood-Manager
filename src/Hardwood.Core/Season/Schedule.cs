@@ -21,7 +21,12 @@ public static class ScheduleBuilder
     /// still plays 82 and hosts 41. The cup's knockout nights (<paramref name="cup"/>'s <c>Blocked</c>) carry no league games.
     /// With no cup it draws exactly what it drew before.
     /// </summary>
-    public static List<ScheduledGame> Build(League league, DateOnly opening, Rng rng, CupPlan? cup)
+    public static List<ScheduledGame> Build(League league, DateOnly opening, Rng rng, CupPlan? cup) => Build(league, opening, rng, cup, null);
+
+    /// <summary>As above, with <paramref name="rest"/>: days with no league games at all (run 497: the Wednesday, Thursday and
+    /// Friday of each of the National Cup's NBA rounds, so a club in the cup never plays the night before or after its tie).
+    /// No random number is drawn for them; only the dates differ.</summary>
+    public static List<ScheduledGame> Build(League league, DateOnly opening, Rng rng, CupPlan? cup, IReadOnlyCollection<DateOnly>? rest)
     {
         var teams = league.Teams;
         var pairs = new List<(Team home, Team away)>();
@@ -92,7 +97,7 @@ public static class ScheduleBuilder
         {
             BalanceHomeGames(pairs, teams);
             rng.Shuffle(pairs);
-            return AssignDates(pairs, teams, opening);
+            return AssignDates(pairs, teams, opening, rest: rest);
         }
         var fixedGames = new Dictionary<DateOnly, List<(Team home, Team away)>>();
         var locked = new List<(Team home, Team away)>();
@@ -107,7 +112,7 @@ public static class ScheduleBuilder
         }
         BalanceHomeGames(pairs, teams, locked);
         rng.Shuffle(pairs);
-        return AssignDates(pairs, teams, opening, fixedGames, cup.Blocked);
+        return AssignDates(pairs, teams, opening, fixedGames, cup.Blocked, rest);
     }
 
     /// <summary>The regular season's length: opening night to the last day (Oct 21 → Apr 12, as in the real NBA).</summary>
@@ -133,7 +138,8 @@ public static class ScheduleBuilder
     /// back-to-backs lifts (the hard rules stay) until every game is placed.
     /// </summary>
     internal static List<ScheduledGame> AssignDates(List<(Team home, Team away)> pairs, List<Team> teams, DateOnly opening,
-        Dictionary<DateOnly, List<(Team home, Team away)>>? fixedGames = null, IReadOnlyCollection<DateOnly>? blocked = null)
+        Dictionary<DateOnly, List<(Team home, Team away)>>? fixedGames = null, IReadOnlyCollection<DateOnly>? blocked = null,
+        IReadOnlyCollection<DateOnly>? rest = null)
     {
         fixedGames ??= new();
         // Run 223: a team's cup nights, so the day before one is never the second of a back-to-back (no third straight day).
@@ -166,14 +172,14 @@ public static class ScheduleBuilder
         while (remaining.Count > 0 || fixedLeft > 0)
         {
             bool isFixed = fixedGames.TryGetValue(day, out var fixedToday);
-            if (!isFixed && (AllStarBreak(day) || blocked?.Contains(day) == true)) { day = day.AddDays(1); continue; }
+            if (!isFixed && (AllStarBreak(day) || blocked?.Contains(day) == true || rest?.Contains(day) == true)) { day = day.AddDays(1); continue; }
             bool overtime = day > last;
             int target;
             if (overtime) target = teams.Count / 2;
             else
             {
                 double weightLeft = 0;
-                for (var d = day; d <= last; d = d.AddDays(1)) if (!AllStarBreak(d) && blocked?.Contains(d) != true) weightLeft += Weight(d);
+                for (var d = day; d <= last; d = d.AddDays(1)) if (!AllStarBreak(d) && blocked?.Contains(d) != true && rest?.Contains(d) != true) weightLeft += Weight(d);
                 target = (int)Math.Ceiling((remaining.Count + fixedLeft) * Weight(day) / weightLeft);
             }
 
