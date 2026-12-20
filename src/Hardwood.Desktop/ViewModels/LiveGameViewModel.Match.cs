@@ -149,6 +149,7 @@ public sealed partial class LiveGameViewModel
         else if (!IsNationalGame)
         {
             _tipNotes.AddRange(Session.DerbyTip(HomeTeam, AwayTeam));   // L2 (run 475, K81): a derby is named, with your record in it
+            _tipNotes.AddRange(Session.TableTip(HomeTeam, AwayTeam));   // L10 (run 494): what tonight does to the table
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
             if (Session.LiveSeries == null && Session.LiveCup == null) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455: tonight's league home night only (FanTip asks)
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
@@ -255,7 +256,12 @@ public sealed partial class LiveGameViewModel
             return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
         }
         // L2 (run 475): a derby's result is named ("The Milwaukee derby: this one goes to …").
-        if (!CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby) return new GameCalls.Occasion(Rivalry: derby);
+        // L10 (run 494): a lower league's night also says what it did to the table ("That takes the United top of the Great Lakes").
+        if (!CollegeGameNow)
+        {
+            string? derby = Session.DerbyTitle(HomeTeam, AwayTeam), table = Session.TableResult(HomeTeam, AwayTeam, homeWon);
+            if (derby != null || table != null) return new GameCalls.Occasion(Rivalry: derby, Table: table);
+        }
         if (!CollegeGameNow || Session.World.College is not { } cw) return null;
         var g = cw.GameOn(Us.Id, Session.Today);
         if (g == null) return null;
