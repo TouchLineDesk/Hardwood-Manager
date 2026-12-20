@@ -1459,9 +1459,11 @@ public static class Board
         // conference final at 52-30 and read 25 ("It won't happen twice"); Phoenix went 55-27, then 41-41, and read 22. A pro
         // season the last one earned credit for, on a .500 record or better, ends "Under pressure" at worst, and "Stable"
         // after a conference final or better.
-        bool creditFloored = !sacked && !ctx.IsCollege && !relegated && protectedNow && job.ProtectedReason == "credit" && wins >= losses
-            && job.Confidence < CreditFloor(achieved);
-        if (creditFloored) job.Confidence = CreditFloor(achieved);
+        // Review: eligibility and the verdict are two things. The floor holds whenever the season qualifies (the rise cap below
+        // could pull a higher number under it); the verdict names the credit only when the floor is what kept him there.
+        bool creditSeason = !sacked && !ctx.IsCollege && !relegated && protectedNow && job.ProtectedReason == "credit" && wins >= losses;
+        bool creditFloored = creditSeason && job.Confidence < CreditFloor(achieved);
+        if (creditSeason) job.Confidence = Math.Max(job.Confidence, CreditFloor(achieved));
         // Meet the goal, or beat the win target clearly, and next season is protected (critic review #5: a coach who won
         // the title at 59-23 was sacked the next May at 41-41).
         // K7 (run 115): a relegated season earns no protection, whatever the record.
@@ -1512,7 +1514,7 @@ public static class Board
             job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(RiseCeiling(seasonStart, wins >= losses && diff >= 0 ? winsVsTarget : 0, false), diff >= 0 && wins >= losses ? ContentLine + 5 : 0), 30));
             if (wins < losses) job.Confidence = Math.Min(job.Confidence, Math.Max(LosingCap, seasonStart));
             // H567 (run 492): the rise cap never takes back the credit floor (a season that began low still ends there).
-            if (creditFloored) job.Confidence = Math.Max(job.Confidence, CreditFloor(achieved));
+            if (creditSeason) job.Confidence = Math.Max(job.Confidence, CreditFloor(achieved));
         }
         if (ctx.IsCollege && !sacked)
         {
@@ -1541,7 +1543,7 @@ public static class Board
         // H650 (run 492): only a "delighted" season lifts confidence into the top of the band. Juventus Utena went 69 → 92 on
         // "satisfied", Koshigaya 67 → 99 and Memphis BC to 100 on "pleased", Portland's AD 85 → 98 at 16-15. Any other word
         // ends at most at SatisfiedCeiling, or where the season began if that was higher (a goal met never comes with a fall).
-        if (!sacked && !champions && !continental && !(up && !relegated) && !Verdict().Contains(" is delighted", StringComparison.Ordinal))
+        if (!sacked && !champions && !continental && !deepRun && !(up && !relegated) && !Verdict().Contains(" is delighted", StringComparison.Ordinal))
             job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart));
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).
@@ -1590,7 +1592,7 @@ public static class Board
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."
             : trustedWarning ? $"{owner} expected far more.{(trustedForm ? " What you did before this season has earned you one more." : "")} Consider this a final warning. {(ctx.IsCollege ? "AD" : "Board")} confidence: {job.Confidence:0}/100."
-            : creditFloored && diff < 0 ? $"{owner} hasn't forgotten last season, and that bought you time: {wins}-{losses} is short of what was asked, but not a crisis. Board confidence: {job.Confidence:0}/100."
+            : creditFloored && diff < 0 && !continental && !deepRun ? $"{owner} hasn't forgotten last season, and that bought you time: {wins}-{losses} is short of what was asked, but not a crisis. Board confidence: {job.Confidence:0}/100."
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"
                 ? $"{owner} accepts that this was a rebuilding year after relegation, but expects a promotion push next season."
                 : $"{owner} hasn't forgotten last season, and that bought you time. It won't happen twice.")

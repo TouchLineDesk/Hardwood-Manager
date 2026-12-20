@@ -53,6 +53,13 @@ public class PolishBatch492Tests
         Assert.False(sacked);
         Assert.True(job.Confidence >= 50, $"conference final: {job.Confidence}");
         Assert.DoesNotContain("It won't happen twice", body);
+        Assert.Contains("bought you time: 52-30 is short of what was asked, but not a crisis", body);
+
+        // Review: a season already above the floor at the review is still held there after the rise cap (began 28).
+        var low = Job(team, SeasonGoal.Title, 62, 52, 28);
+        low.ProtectedSeason = 2027; low.ProtectedReason = "credit";
+        Board.SeasonReview(low, new Coach(), ctx, team, SeasonGoal.ConferenceFinals, 52, 30, None, June, 2027);
+        Assert.True(low.Confidence >= 50, $"began 28: {low.Confidence}");
 
         // Phoenix: 55 wins, then 41-41 and out in the first round: "Under pressure" at worst, not 22.
         var flat = Job(team, SeasonGoal.SecondRound, 55, 18, 75);
@@ -91,7 +98,7 @@ public class PolishBatch492Tests
         // A season that began higher keeps where it began (a goal met never comes with a fall).
         var high = Job(team, SeasonGoal.Playoffs, 44, 96, 92);
         Board.SeasonReview(high, new Coach(), ctx, team, SeasonGoal.Playoffs, 46, 36, None, June, 2027);
-        Assert.True(high.Confidence >= 92 - 0.01, $"began 92: {high.Confidence}");
+        Assert.InRange(high.Confidence, 92 - 0.01, 92 + 0.01);
 
         // Delighted still reaches the top.
         var delighted = Job(team, SeasonGoal.Playoffs, 44, 96, 69);
