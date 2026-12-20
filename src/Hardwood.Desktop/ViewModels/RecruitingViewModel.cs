@@ -240,6 +240,12 @@ public sealed partial class RecruitingViewModel : PageViewModel
             chip, bg, fg, crests, p == Picked, new RelayCommand(() => Pick(p)), tip);
     }
 
+    /// <summary>H667 (run 492): the OFFERS OUT tile's value once the class is full ("1 held").</summary>
+    public static string OffersHeld(int offersOut) => $"{offersOut} held";
+
+    /// <summary>H667 (run 492): a held offer's place on the card once the class is full ("1st on his list · no place left").</summary>
+    public static string HeldPlace(int place) => $"{RecruitingText.Ordinal(place)} on his list · no place left";
+
     /// <summary>The board row's chip: committed, no offer yet, leaning to you, or your place.</summary>
     private static (string Text, IBrush Bg, IBrush Fg) ChipFor(CollegeWorld c, Team me, Player p, Recruit r, BoardStanding st, CollegeWorld.ClassBoard board, DateOnly today)
     {
@@ -289,7 +295,12 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 $"Hours for calls, visits and offers this week; they refill to {CollegeWorld.WeeklyHours} each Monday (study hall holds some back)."),
             new("SCHOLARSHIPS", $"{open} open", open == 0 ? SquadHeaderModel.SoftAmber : Grey, $"{roster} on the roster · {seniors} senior{(seniors == 1 ? "" : "s")} leave",
                 open == 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line, $"Places left in the Class of {Year} after returning players and commitments."),
-            new("OFFERS OUT", $"{outNow} of {limit}", outNow >= limit && limit > 0 ? SquadHeaderModel.SoftAmber : Grey,
+            // H667 (run 492): with no place left the offers out are held, not live ("1 of 0 · 1 leaning elsewhere" sat beside a
+            // card reading "leaning to you"): the tile says so, as the trail's chip does (H83).
+            open <= 0 && outNow > 0
+                ? new RecruitTile("OFFERS OUT", OffersHeld(outNow), SquadHeaderModel.SoftAmber, "No place left in the class", SquadHeaderModel.Amber,
+                    "Your class is full, so the offers still out are held: those prospects can't commit to you unless a place opens.")
+                : new RecruitTile("OFFERS OUT", $"{outNow} of {limit}", outNow >= limit && limit > 0 ? SquadHeaderModel.SoftAmber : Grey,
                 leaning > 0 ? $"{leaning} leaning elsewhere" : "Up to open scholarships + 3", leaning > 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line,
                 "You can have up to your open scholarships plus 3 offers out: not everyone says yes."),
             new("COMMITTED", commits.Count.ToString(), commits.Count > 0 ? SquadHeaderModel.SoftGreen : Grey,
@@ -377,8 +388,10 @@ public sealed partial class RecruitingViewModel : PageViewModel
             CurPlace = o.MyPlace == 1 ? "1st · leaning to you" : o.MyPlace <= CollegeWorld.TopSchools ? $"{RecruitingText.Ordinal(o.MyPlace)} · in his top {CollegeWorld.TopSchools}"
                 : $"{RecruitingText.Ordinal(o.MyPlace)} · outside his top {CollegeWorld.TopSchools}";
             if (!offered) CurPlace = $"Could be {RecruitingText.Ordinal(o.MyPlace)}";
-            CurPlaceBrush = o.MyPlace == 1 ? SquadHeaderModel.SoftGreen : o.MyPlace <= CollegeWorld.TopSchools ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
-            CurStandBorder = o.MyPlace == 1 ? StandGreen : o.MyPlace <= CollegeWorld.TopSchools ? StandAmber : StandRed;
+            // H667 (run 492): a held offer with no place left can't become a commitment, so the card doesn't say "leaning to you".
+            else if (open <= 0) CurPlace = HeldPlace(o.MyPlace);
+            CurPlaceBrush = offered && open <= 0 ? SquadHeaderModel.SoftAmber : o.MyPlace == 1 ? SquadHeaderModel.SoftGreen : o.MyPlace <= CollegeWorld.TopSchools ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
+            CurStandBorder = offered && open <= 0 ? StandAmber : o.MyPlace == 1 ? StandGreen : o.MyPlace <= CollegeWorld.TopSchools ? StandAmber : StandRed;
             double interest = CollegeWorld.InterestIn(r, me);
             CurChance = open <= 0 ? $"No scholarship left in his class: {(offered ? "he holds your offer but can't commit to you" : "no offer can put you on his list")}. At today's appeal you'd be {RecruitingText.Pct(o.Mine.Chance)}."
                 : !offered ? $"No offer, no commitment: offer him to be on his list. With one you'd be {RecruitingText.Pct(o.Mine.Chance)} today."

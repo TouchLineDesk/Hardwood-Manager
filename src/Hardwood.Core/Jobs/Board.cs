@@ -1455,6 +1455,15 @@ public static class Board
         bool graceWarning = !champions && graced && !firstSeason && job.Confidence < sackLine;
         if (graceWarning) job.Confidence = Math.Max(job.Confidence, 20);
         if (shielded && job.Confidence < 25 - (team.Owner.Patience - 10)) job.Confidence = Math.Max(job.Confidence, 20);
+        // H567 (run 492): one weaker season after a great one isn't a crisis. The Spurs won the title (79), then reached a
+        // conference final at 52-30 and read 25 ("It won't happen twice"); Phoenix went 55-27, then 41-41, and read 22. A pro
+        // season the last one earned credit for, on a .500 record or better, ends "Under pressure" at worst, and "Stable"
+        // after a conference final or better.
+        // Review: eligibility and the verdict are two things. The floor holds whenever the season qualifies (the rise cap below
+        // could pull a higher number under it); the verdict names the credit only when the floor is what kept him there.
+        bool creditSeason = !sacked && !ctx.IsCollege && !relegated && protectedNow && job.ProtectedReason == "credit" && wins >= losses;
+        bool creditFloored = creditSeason && job.Confidence < CreditFloor(achieved);
+        if (creditSeason) job.Confidence = Math.Max(job.Confidence, CreditFloor(achieved));
         // Meet the goal, or beat the win target clearly, and next season is protected (critic review #5: a coach who won
         // the title at 59-23 was sacked the next May at 41-41).
         // K7 (run 115): a relegated season earns no protection, whatever the record.
@@ -1504,6 +1513,8 @@ public static class Board
             // H633 (run 456): a missed goal earns no per-win lift (Altiri Chiba 47 → 85 at 30-30, playoffs missed).
             job.Confidence = Math.Min(job.Confidence, Math.Max(Math.Max(RiseCeiling(seasonStart, wins >= losses && diff >= 0 ? winsVsTarget : 0, false), diff >= 0 && wins >= losses ? ContentLine + 5 : 0), 30));
             if (wins < losses) job.Confidence = Math.Min(job.Confidence, Math.Max(LosingCap, seasonStart));
+            // H567 (run 492): the rise cap never takes back the credit floor (a season that began low still ends there).
+            if (creditSeason) job.Confidence = Math.Max(job.Confidence, CreditFloor(achieved));
         }
         if (ctx.IsCollege && !sacked)
         {
@@ -1529,6 +1540,11 @@ public static class Board
             else if (first.Contains(" is disappointed", StringComparison.Ordinal) || first.Contains(" expected more", StringComparison.Ordinal))
                 job.Confidence = Math.Min(job.Confidence, DisappointedCap);
         }
+        // H650 (run 492): only a "delighted" season lifts confidence into the top of the band. Juventus Utena went 69 → 92 on
+        // "satisfied", Koshigaya 67 → 99 and Memphis BC to 100 on "pleased", Portland's AD 85 → 98 at 16-15. Any other word
+        // ends at most at SatisfiedCeiling, or where the season began if that was higher (a goal met never comes with a fall).
+        if (!sacked && !champions && !continental && !deepRun && !(up && !relegated) && !Verdict().Contains(" is delighted", StringComparison.Ordinal))
+            job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart));
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).
         // Review: never above where this season began either, and never below the floor a kept coach was just held at.
@@ -1576,6 +1592,7 @@ public static class Board
             // H182 (run 176): a college coach's second season is never his last; the AD says so.
             : graceWarning ? $"{owner} is giving you a third season to turn the program around, but expects much better. Consider this a final warning. AD confidence: {job.Confidence:0}/100."
             : trustedWarning ? $"{owner} expected far more.{(trustedForm ? " What you did before this season has earned you one more." : "")} Consider this a final warning. {(ctx.IsCollege ? "AD" : "Board")} confidence: {job.Confidence:0}/100."
+            : creditFloored && diff < 0 && !continental && !deepRun ? $"{owner} hasn't forgotten last season, and that bought you time: {wins}-{losses} is short of what was asked, but not a crisis. Board confidence: {job.Confidence:0}/100."
             : shielded && diff < 0 && job.Confidence <= 25 ? (job.ProtectedReason == "rebuild"
                 ? $"{owner} accepts that this was a rebuilding year after relegation, but expects a promotion push next season."
                 : $"{owner} hasn't forgotten last season, and that bought you time. It won't happen twice.")
@@ -1633,6 +1650,8 @@ public static class Board
             // H137 (run 138): Miami missed its 20-win target and March at 18-11 and read "satisfied" with nothing else.
             // H188 (run 182): the goal met with a regular season clearly past the target is better than "satisfied" (a 2-seed's
             // Elite Eight read "satisfied" while a round less read "pleased with the regular season").
+            // H618 (run 492): the reason first. Wofford read "pleased: missed March Madness, and the regular season was 4 wins past the target".
+            : diff == 0 && ctx.IsCollege && j.BeatTarget && !reachedPost ? $"{owner} is pleased: the regular season was {ahead} {(ahead == 1 ? "win" : "wins")} past the target, though the team missed March Madness. AD confidence: {job.Confidence:0}/100."
             : diff == 0 && ctx.IsCollege && j.BeatTarget ? $"{owner} is pleased: {result}, and the regular season was {ahead} {(ahead == 1 ? "win" : "wins")} past the target. AD confidence: {job.Confidence:0}/100."
             // K40 (run 203): "satisfied" short of the target needs a winning record or a miss of a win at most; otherwise the
             // AD wanted to see progress (Arizona State, 15-15 against 17, 5-14 in the Big 12, read "satisfied" at 72).
@@ -1671,6 +1690,13 @@ public static class Board
     /// <summary>H302 (run 319): at or below this confidence a coach kept after a failed season gets a final warning (the
     /// first-season rule's 25).</summary>
     public const double FinalWarningLine = 25;
+
+    /// <summary>H650 (run 492): the most a season whose verdict isn't "delighted" ends on, unless it began higher ("Secure", short of the top).</summary>
+    public const double SatisfiedCeiling = 80;
+
+    /// <summary>H567 (run 492): the least confidence a winning season after a season of credit leaves: "Stable" after a
+    /// conference final or better, "Under pressure" otherwise.</summary>
+    public static double CreditFloor(SeasonGoal achieved) => achieved >= SeasonGoal.ConferenceFinals ? 50 : 35;
 
     /// <summary>H305 (run 319): whether last season's review at this job gave a final warning.</summary>
     public static bool WarnedLastSeason(JobState job, int season) => job.WarnedSeason != 0 && job.WarnedSeason == season - 1;
