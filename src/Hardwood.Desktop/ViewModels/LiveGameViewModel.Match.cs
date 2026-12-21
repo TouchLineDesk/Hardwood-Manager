@@ -150,6 +150,9 @@ public sealed partial class LiveGameViewModel
         // Run 453 (honours at the arena): a jersey raised or a statue unveiled by the home club tonight.
         else if (!IsNationalGame)
         {
+            // K82 (run 502): a playoff series game names the game, the series and what tonight does.
+            _seriesTip = Session.LiveSeriesAtTip(HomeTeam, AwayTeam); _seriesLateSaid = false;
+            if (_seriesTip != null) _tipNotes.Add(Hardwood.Core.Season.GameSession.SeriesTipLine(_seriesTip, Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Session.DerbyTip(HomeTeam, AwayTeam));   // L2 (run 475, K81): a derby is named, with your record in it
             _tipNotes.AddRange(Session.TableTip(HomeTeam, AwayTeam));   // L10 (run 494): what tonight does to the table
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
@@ -236,6 +239,10 @@ public sealed partial class LiveGameViewModel
     /// <summary>K61 C: today's college game (null for the pros), for the seeds on the bug and March's second-half line.</summary>
     private Hardwood.Core.College.CollegeGame? _bigNight;
     private bool _secondHalfSaid;
+    /// <summary>K82 (run 502): tonight's series as it stood at the tip (null: not a series game), and whether the five-minute
+    /// line has been said.</summary>
+    private Hardwood.Core.Season.GameSession.SeriesAtTip? _seriesTip;
+    private bool _seriesLateSaid;
     /// <summary>K61 C (run 440): the game is on a neutral floor (March, an invitational): no home crowd or student section.</summary>
     public bool NeutralFloor { get; private set; }
     /// <summary>K61 C: a side's March seed on the score bug (in place of its Top 25 rank), or null.</summary>
@@ -260,6 +267,12 @@ public sealed partial class LiveGameViewModel
         {
             var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam), _live?.HomeScore, _live?.AwayScore);
             return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
+        }
+        // K82 (run 502): a series game's result says where the series stands (or who took it).
+        if (_seriesTip is { } st)
+        {
+            var (sLine, crown) = Hardwood.Core.Season.GameSession.SeriesResultLine(st, Short(HomeTeam), Short(AwayTeam), homeWon);
+            return new GameCalls.Occasion(Cup: sLine, Crown: crown);
         }
         // L2 (run 475): a derby's result is named ("The Milwaukee derby: this one goes to …").
         // L10 (run 494): a lower league's night also says what it did to the table ("That takes the United top of the Great Lakes").
@@ -295,6 +308,7 @@ public sealed partial class LiveGameViewModel
             RoleOf = p => (HomeTeam.Roster.Contains(p) ? HomeTeam : AwayTeam).Tactic.RoleOf(p),
             EnergyOf = _live.EnergyOf,
             Dressed = HomeTeam.Roster.Concat(AwayTeam.Roster).ToList(),   // H215 (run 224)
+            HomeDressed = HomeTeam.Roster.ToHashSet(),   // K85 (run 502): a national side's players carry their clubs' ids
             HomePace = HomeTeam.Tactic.Pace, AwayPace = AwayTeam.Tactic.Pace,
             HomeAggression = HomeTeam.Tactic.DefensiveAggression, AwayAggression = AwayTeam.Tactic.DefensiveAggression,
             HomePress = HomeTeam.Tactic.FullCourtPress, AwayPress = AwayTeam.Tactic.FullCourtPress,
@@ -350,6 +364,16 @@ public sealed partial class LiveGameViewModel
         if (!_secondHalfSaid && !CollegeGameNow && !IsNationalGame && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4
             && Session.DerbySecondHalf(HomeTeam, AwayTeam, homeBefore, awayBefore) is { } derbyHalf)
         { notes.Insert(0, derbyHalf); _secondHalfSaid = true; }
+        // K82 (run 502): a series game's second half opens with the series and the score; five minutes from the end, what the
+        // side ahead is about to take.
+        if (!_secondHalfSaid && _seriesTip is { } st && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4)
+        { notes.Insert(0, Hardwood.Core.Season.GameSession.SeriesSecondHalfLine(st, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore)); _secondHalfSaid = true; }
+        // Review (run 502): tried once, on the first trip at or under 5:00, so it can't be said with 40 seconds left.
+        if (!_seriesLateSaid && _seriesTip is { } sl && events.FirstOrDefault() is { } fe && fe.Period == r.Periods && start <= 300)
+        {
+            _seriesLateSaid = true;
+            if (Hardwood.Core.Season.GameSession.SeriesLateLine(sl, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } late) notes.Add(late);
+        }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
         notes.AddRange(TakeChangeNotes());
         notes.AddRange(clutchNotes);

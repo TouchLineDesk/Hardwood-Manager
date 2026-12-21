@@ -339,6 +339,9 @@ public sealed partial class GameSession
         var (table, line) = PostgameTable(r);
         var ctx = DeskContextFor(r, final: true) with { Length = DeskShowLength.Full };
         var beats = PostgameDesk.Build(r, table, line, local ? null : Around(r, played), ctx).Select(AroundWords).ToList();
+        // K86 (run 502): on a National Cup night "what it means" is the cup, not the standings.
+        if (NationalTieToday(home, away) != null)
+            beats = beats.Select(b => b.Kicker == "WHAT IT MEANS" ? b with { Title = $"The {NationalCup.Name} now" } : b).ToList();
         // In the playoffs the final says where the series stands, tonight counted.
         var series = StudioSeriesOf(home, away, Today);
         if (series is { Need: > 1 })

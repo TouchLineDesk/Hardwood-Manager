@@ -524,7 +524,9 @@ public sealed partial class GameSession
             var next = MyGames().FirstOrDefault(g => !g.Played && g.Date > Today);
             string rec = us == a ? ra : rh;
             // Review (run 145): a game that doesn't count in the record (a playoff or cup game) doesn't "move" it.
-            string result = counts ? (r.Winner.Team == us ? $"{us.FullName} win and move to {rec}." : $"{us.FullName} fall to {rec}.")
+            // K86 (run 502): a National Cup tie says through or out, not the league record it doesn't touch.
+            string result = NationalTieToday(a, h) is { } nt ? NationalTieResult(nt, us, r.Winner.Team == us)
+                : counts ? (r.Winner.Team == us ? $"{us.FullName} win and move to {rec}." : $"{us.FullName} fall to {rec}.")
                 : r.Winner.Team == us ? $"A win for {us.FullName}." : $"A loss for {us.FullName}.";
             // A neutral-site game is "vs" even when you're the listed home side.
             string Where(MyGame g) => g.Neutral ? "vs" : g.Home ? "home to" : "at";

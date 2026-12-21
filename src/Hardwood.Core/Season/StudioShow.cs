@@ -195,6 +195,15 @@ public sealed partial class GameSession
             name = $"HSN {NbaCup.Name}";
             line = $"{NbaCup.Name} · {cupNight.Group.Name} · {CupNightWords(cupNight)}";
         }
+        // K86 (run 502): a National Cup tie is a cup night: named on the show, and the league's standings aren't on the desk
+        // (the tie doesn't count in them).
+        var natTie = !InCollege && cupTie == null && series == null && NationalCupNow is { } ncup
+            ? ncup.Ties.FirstOrDefault(t => t.Date == date && t.Has(home.Id) && t.Has(away.Id)) : null;
+        if (natTie != null)
+        {
+            name = $"HSN {NationalCup.Name}";
+            line = $"{NationalCup.Name} · {NationalCup.Rounds[natTie.Round]} · {NationalCup.TierWord(natTie.AwayTier)} at {NationalCup.TierWord(natTie.HomeTier)}";
+        }
         var rng = new Rng((ulong)(date.DayNumber * 7919L + home.Id * 131L + away.Id * 17L + 1));
         var euro = ContinentalOn(them, date);   // H454 (run 372): a EuroLeague night reads the EuroLeague's table
         var table = euro?.Table ?? MyStandings;
@@ -223,7 +232,7 @@ public sealed partial class GameSession
             Set = set, ShowName = name, SetLine = line, Accent = accent, Second = second, Home = home, Away = away, Date = date,
             Venue = venue, AwayRecord = Rec(away), HomeRecord = Rec(home), Host = StudioShow.HostDesk, Panel = panel, HomeChance = homeChance,
             TipTime = set == StudioSet.Christmas ? "12:00 PM ET" : date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "6:00 PM" + zone : "7:30 PM" + zone,
-            Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : "",
+            Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : natTie != null ? NationalTieStakes(natTie, us) : "",
             Neutral = neutralFloor, MarchRound = marchRound,
         };
         var host = show.Host;
@@ -255,6 +264,8 @@ public sealed partial class GameSession
             ? $"Welcome to the NBA Cup on HSN: the {cupTie.Round.ToLowerInvariant()}{(cupTie.Neutral ? $", live from {NbaCup.Venue}" : "")}."
             : cupNight != null
             ? $"Welcome to {NbaCup.Name} night on HSN: {cupNight.Group.Name}, {CupNightWords(cupNight)}. It counts in the standings and in the cup."
+            : natTie != null
+            ? $"Welcome to the {NationalCup.Name} on HSN: the {NationalCup.Word(natTie.Round)}. One game, no replay, and it doesn't count in the standings."
             : set switch
         {
             StudioSet.Christmas => "Merry Christmas, everybody, and welcome to the HSN studio on the biggest regular-season day of the year.",
@@ -286,7 +297,7 @@ public sealed partial class GameSession
         var coldTeam = form[home].streak <= form[away].streak ? home : away;
         if (form[coldTeam].streak <= -3)
             open.Add(new(big, $"{coldTeam.Name} have dropped {-form[coldTeam].streak} in a row. {Pick("Somebody in that locker room has to stand up tonight.", "That's when you find out who your leaders are.", "Losing becomes a habit if you let it.")}"));
-        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null ? "Tonight on HSN" : show.ShowName, open));
+        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null && natTie == null ? "Tonight on HSN" : show.ShowName, open));
 
         // --- Tale of the tape ---
         static string Per(int total, int games) => games == 0 ? "–" : $"{(double)total / games:F1}";
@@ -358,6 +369,7 @@ public sealed partial class GameSession
         {
             if (table.Has(us) && table[us].Games > 0) show.ImpactLines.Add(new(StudioShow.Numbers, $"{us.Name} sit {AwardsEngine.Ordinal(euro.PlaceOf(us))} in the {euro.TableName} table."));
         }
+        else if (natTie != null) NationalTieImpact(show, natTie, us);   // K86 (run 502): the cup's stakes, not the league's
         else StandingsImpact(show, table, us, them, series, rng);
         if (cupNight != null) CupImpact(show, cupNight, us, them);
 
@@ -664,6 +676,30 @@ public sealed partial class GameSession
     private static string Cap1(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     private static string Pick(Rng rng, params string[] options) => options[rng.Next(options.Length)];
+
+    /// <summary>K86 (run 502): a National Cup tie's stakes from your side: the round, and the tier gap.</summary>
+    internal static string NationalTieStakes(NationalCupTie tie, Team us)
+    {
+        bool home = tie.HomeId == us.Id;
+        int mine = home ? tie.HomeTier : tie.AwayTier, theirs = home ? tie.AwayTier : tie.HomeTier;
+        string through = tie.Round == NationalCup.Final ? "the winner lifts the cup" : $"the winner goes into the {NationalCup.Word(tie.Round + 1)}";
+        return theirs < mine ? $"They're {NationalCup.Gap(mine, theirs)} above {us.FullName}, so a win is a giant-killing; {through}"
+            : theirs > mine ? $"{us.FullName} are {NationalCup.Gap(theirs, mine)} above them, so a loss is a giant-killing; {through}"
+            : $"Both clubs are in {NationalCup.TierWord(mine)}; {through}";
+    }
+
+    /// <summary>K86 (run 502): the desk's numbers on a National Cup night: what the tie means, never the league table.</summary>
+    private void NationalTieImpact(StudioShow show, NationalCupTie tie, Team us)
+    {
+        var num = StudioShow.Numbers; var big = StudioShow.BigMan;
+        bool home = tie.HomeId == us.Id;
+        int mine = home ? tie.HomeTier : tie.AwayTier, theirs = home ? tie.AwayTier : tie.HomeTier;
+        show.ImpactLines.Add(new(num, $"The {NationalCup.Name}'s {NationalCup.Word(tie.Round)}: one game, and the loser is out. Nothing changes in the league table tonight."));
+        if (theirs > mine)
+            show.ImpactLines.Add(new(big, $"{us.Name} are the bigger club, and that's the danger: a small gym, a full house, and a side with nothing to lose."));
+        else if (theirs < mine)
+            show.ImpactLines.Add(new(big, $"Nobody expects {us.Name} to win this. That's the best kind of night to play."));
+    }
 
     /// <summary>K48 (run 250): the cup group's table and both sides' stakes, ahead of the league's.</summary>
     private void CupImpact(StudioShow show, CupNight n, Team us, Team them)
