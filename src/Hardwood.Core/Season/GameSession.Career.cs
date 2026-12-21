@@ -308,7 +308,13 @@ public sealed partial class GameSession
     /// <summary>A job worth leaving yours for: eligible, and clearly more prestigious than your club.</summary>
     public bool IsStepUp(Team t) =>
         Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t)
-        && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin || BiggerProgram(t));
+        && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin && !SmallerProgram(t) || BiggerProgram(t));
+
+    /// <summary>H647 (run 501): between two college programs, a smaller one (by program prestige) is never a step up, whatever this
+    /// year's rosters say. Portland's coach was sold Texas Southern (the SWAC) and Grand Canyon (his own WCC) as bigger jobs.</summary>
+    private bool SmallerProgram(Team t) =>
+        InCollege && World.College is { } cw && cw.Program(t.Id) != null && cw.Program(HumanTeam.Id) != null
+        && cw.Prestige.GetValueOrDefault(t.Id, 50) < cw.Prestige.GetValueOrDefault(HumanTeam.Id, 50);
 
     /// <summary>Run 416 (Danny's dynasty note): how much bigger a college program must be (its prestige, 0-100) than yours to
     /// be a step up whatever this year's rosters say.</summary>
@@ -487,6 +493,8 @@ public sealed partial class GameSession
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
+            // Review (run 501, H647): an older save's opening at a smaller program isn't sold as a bigger job.
+            .Where(x => !SmallerProgram(x.team!))
             // H349 (run 314): your own side's bigger jobs first, then the moves across (each side ranked in its own terms).
             .OrderBy(x => MoveKind(x.team!) == JobMove.StepUp ? 0 : 1)
             // Run 416 (review): a clearly bigger program (a blue blood with a thin roster this year) comes before the roster-ranked jobs.

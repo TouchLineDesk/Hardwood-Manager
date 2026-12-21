@@ -134,6 +134,7 @@
                     <TextBlock Text=" · your development coach plans it" Classes="muted" FontSize="12" IsVisible="{Binding !TrainingManual}"/>
                   </WrapPanel>
                 </Grid>
+                <TextBlock x:Name="WeekGrowthNote" Text="{Binding WeekGrowthNote}" IsVisible="{Binding HasWeekGrowthNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
                 <ItemsControl x:Name="WeekTileRow" ItemsSource="{Binding WeekTiles}" Margin="0,0,-8,-8">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="96" MaxColumns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WeekTile">

@@ -157,8 +157,11 @@
                 <c:HolidayMark Look="{Binding NextHoliday}" Size="20" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding NextHolidayName}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="0.8" VerticalAlignment="Center"/>
               </StackPanel>
-              <TextBlock x:Name="GameTag" Text="{Binding GameTag}" Foreground="{DynamicResource HwAccentBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
-                         IsVisible="{Binding GameTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+              <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding GameTag, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock x:Name="GameTag" Text="{Binding GameTag}" Foreground="{DynamicResource HwAccentBrush}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button x:Name="SeriesBracket" Grid.Column="1" Classes="link" Content="Open the bracket" Command="{Binding OpenPlayoffsCommand}" IsVisible="{Binding HasSeries}"
+                        VerticalAlignment="Center" Margin="10,0,0,0" ToolTip.Tip="Leagues → Playoffs &amp; history"/>
+              </Grid>
               <ItemsControl ItemsSource="{Binding Compare}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>

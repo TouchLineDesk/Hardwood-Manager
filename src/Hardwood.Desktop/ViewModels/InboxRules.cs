@@ -22,6 +22,18 @@ public static class InboxRules
     /// <summary>How many questions hold the game (the Continue button reads "Answer N first").</summary>
     public static int Waiting(GameSession s) => Questions(s).Count;
 
+    /// <summary>K77 (run 501): the messages the Inbox's badge counts, the same ones Home and the assistant count: the questions that
+    /// hold the game and the unread mail worth reading (<see cref="Hardwood.Core.Guide.Assistant.WorthReading"/>). Results and
+    /// world news don't light the badge.</summary>
+    public static int BadgeCount(GameSession s)
+    {
+        // Review (run 501): out of work, a job offer is the mail that matters most: the board's unread mail lights the badge.
+        if (!s.Employed) return s.Inbox.Count(m => !m.Read && m.Category == "Board");
+        var ids = Hardwood.Core.Guide.Assistant.WorthReading(s).Select(m => m.Id).ToHashSet();
+        foreach (var m in s.Inbox) if (IsQuestion(s, m)) ids.Add(m.Id);
+        return ids.Count;
+    }
+
     /// <summary>A question with a natural deadline: it lapses by tomorrow, or your next game is today or tomorrow.</summary>
     public static bool DueToday(GameSession s, PendingDecision d) =>
         d.Expires <= s.Today.AddDays(1) || s.NextMyGame is { } g && g.Date <= s.Today.AddDays(1);

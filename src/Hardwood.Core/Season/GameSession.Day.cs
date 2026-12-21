@@ -339,6 +339,7 @@ public sealed partial class GameSession
                         (seed <= 6 ? "You are in the playoffs." : seed <= 10 ? "You are in the play-in." : (League.Finance.OpenMarket ? "Your season is over." : "Your season is over; the lottery awaits.")), "League");
                 }
                 PostPromotionPlayoffs(promotion);
+                if (InNabl) PostPlayoffEve();
             }
         }
         else if (Phase == SessionPhase.Postseason && Postseason != null)
@@ -347,6 +348,9 @@ public sealed partial class GameSession
             {
                 bool third = Postseason.IsThirdPlace(mineNow.Round);
                 var round = Postseason.Active.Where(x => Postseason.IsThirdPlace(x.Round) == third).ToList();
+                // Review (run 501, K54): in the play-in format your first-round series is drawn only now; it gets its eve story too.
+                if (!third && !Postseason.DivisionFormat && InNabl && mineNow.Games.Count == 0 && !IsPlayIn(mineNow.Round) && Postseason.Stage.Contains("First Round"))
+                    PostPlayoffEve();
                 Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} begins", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}"))
                     + (mineNow.NextOn is { } g1 ? $"\n\nYour {(mineNow.WinsNeeded > 1 ? "Game 1" : "game")}: {g1:ddd, MMM d}." : ""), "League");   // S1 (run 469)
             }

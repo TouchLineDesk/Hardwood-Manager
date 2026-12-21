@@ -250,6 +250,7 @@ public sealed partial class MainViewModel : ViewModelBase
         RequestPortraits();
         var page = Page(name);
         if (page is RotationViewModel rv && !ReferenceEquals(CurrentPage, page)) rv.NewVisit();   // run 344: a new Reset point
+        if (page is InboxViewModel ib && !ReferenceEquals(CurrentPage, page)) ib.NewVisit();   // K77 (run 501): opens on the newest worth reading
         page.Refresh();
         _back.Clear();
         CurrentPage = page;
@@ -794,7 +795,8 @@ public sealed partial class MainViewModel : ViewModelBase
             : next != null ? $"Next: {next.Versus(next.Opponent.Abbreviation)}, {next.Date:MMM d}"
             : "";
         var inbox = Nav.FirstOrDefault(n => n.Name == "Inbox");
-        if (inbox != null) { int unread = s.Inbox.Count(m => !m.Read); inbox.Badge = unread > 0 ? unread.ToString() : ""; }
+        // K77 (run 501): the badge counts what Home's assistant counts (questions + mail worth reading), not world news.
+        if (inbox != null) { int count = InboxRules.BadgeCount(s); inbox.Badge = count > 0 ? count.ToString() : ""; }
         // Run 364: what waits on the Transactions page (fees agreed, counters, bids for your players).
         if (Nav.FirstOrDefault(n => n.Name == "Transactions") is { } tx) { int open = TransactionsViewModel.Waiting(s); tx.Badge = open > 0 ? open.ToString() : ""; }
         bool college = s.Employed && s.InCollege;

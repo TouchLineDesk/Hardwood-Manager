@@ -181,6 +181,10 @@ public sealed partial class InboxViewModel : PageViewModel
     [ObservableProperty] private bool _settingsOpen;
     [RelayCommand] private void ToggleSettings() => SettingsOpen = !SettingsOpen;
 
+    private bool _newVisit;
+    /// <summary>K77 (run 501): the shell opened the Inbox from another page; the next refresh picks its first message afresh.</summary>
+    public void NewVisit() => _newVisit = true;
+
     /// <summary>Run 343: open the Inbox on one message (Home's "Answer", the held Continue).</summary>
     public void ShowMessage(int messageId)
     {
@@ -315,7 +319,13 @@ public sealed partial class InboxViewModel : PageViewModel
         Team = Session.Employed ? Session.HumanTeam : null;
         Items.Clear();
         foreach (var m in Session.Inbox.Where(Shows)) { var it = MakeItem(m); it.DeleteCommand = DeleteSelectedCommand; Items.Add(it); }
-        Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault(i => i.IsQuestion) ?? Items.FirstOrDefault();   // run 343: a question first
+        // K77 (run 501): a new visit opens on a question, else the newest message worth reading, else the newest message;
+        // within a visit the message you're reading stays picked.
+        if (_newVisit) { selectedId = null; _newVisit = false; }
+        var worth = Hardwood.Core.Guide.Assistant.WorthReading(Session).Select(m => m.Id).ToList();
+        Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault(i => i.IsQuestion)   // run 343: a question first
+            ?? worth.Select(id => Items.FirstOrDefault(i => i.Message.Id == id)).FirstOrDefault(i => i != null)
+            ?? Items.OrderByDescending(i => i.Message.Date).ThenByDescending(i => i.Message.Id).FirstOrDefault();
         CanDeleteSelected = Selected != null && Session.CanDelete(Selected.Message);
         int read = Session.Inbox.Count(m => m.Read && Session.CanDelete(m));
         DeleteReadLabel = read > 0 ? $"Delete read ({read})" : "Delete read";
@@ -333,7 +343,11 @@ public sealed partial class InboxViewModel : PageViewModel
         // Run 343: the chips and the one-line headline (as drawn).
         int waiting = InboxRules.Waiting(Session);
         bool urgent = InboxRules.Questions(Session).Any(d => InboxRules.DueToday(Session, d));
-        Headline = waiting > 0 ? $"{Plural(waiting, "message")} need{(waiting == 1 ? "s" : "")} your answer before the game moves on." : "Nothing waiting on you. Read the rest whenever you like.";
+        // K77 (run 501): with nothing to answer, the header still names the mail Home and the assistant call worth reading.
+        int unreadWorth = Hardwood.Core.Guide.Assistant.WorthReading(Session).Count(m => !m.Read);
+        Headline = waiting > 0 ? $"{Plural(waiting, "message")} need{(waiting == 1 ? "s" : "")} your answer before the game moves on."
+            : unreadWorth > 0 ? $"Nothing to answer. {Plural(unreadWorth, "unread message")} worth reading; results and world news can wait."
+            : "Nothing waiting on you. Read the rest whenever you like.";
         HeadlineBrush = waiting == 0 ? InboxBrushes.Good : urgent ? InboxBrushes.Bad : InboxBrushes.Mixed;
         Chips.Clear();
         foreach (var c in InboxRules.Chips)
