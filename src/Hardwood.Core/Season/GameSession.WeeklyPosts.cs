@@ -86,11 +86,12 @@ public sealed partial class GameSession
         var lines = DigestInOrder().Select(d => $"• {d.Title}" + (d.Line.Length > 0 ? $": {d.Line}" : ""));
         string stories = $"{WorldDigest.Count} {(WorldDigest.Count == 1 ? "story" : "stories")}";
         // CS4 (run 129): recruits you courted who chose another school lead the digest when no results message is coming.
-        string recruiting = RecruitingLines();
-        Post(WeekRecruiting.Count == 0 ? $"Around the world: {stories}"
-                : $"Recruiting: {Targets(WeekRecruiting.Count)} chose other schools" + (WorldDigest.Count > 0 ? $"; around the world: {stories}" : ""),
-            recruiting + (recruiting.Length > 0 && WorldDigest.Count > 0 ? "\n\nAround the world:\n" : "")
-            + (WorldDigest.Count > 0 ? string.Join("\n", lines) + "\n\nTables, results and leaders are on the Leagues page." : ""), WeekRecruiting.Count > 0 ? "Roster" : "World");
+        // H674 (run 503): the recruiting news and the world's stories are two messages, each under its own tab ("Recruiting: a
+        // target chose other schools; around the world: 14 stories" was one Squad message).
+        if (WeekRecruiting.Count > 0)
+            Post($"Recruiting: {Targets(WeekRecruiting.Count)} chose other schools", RecruitingLines(), "Roster");
+        if (WorldDigest.Count > 0)
+            Post($"Around the world: {stories}", string.Join("\n", lines) + "\n\nTables, results and leaders are on the Leagues page.", "World");
         WorldDigest.Clear();
         WeekRecruiting.Clear();
         LastDigest = Today;

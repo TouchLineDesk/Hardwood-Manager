@@ -147,21 +147,17 @@ public sealed partial class GameSession
         if (p.Kind == CompetitionKind.Continental)
         {
             var o = Broadcasters.Current.National("continental")[0];
-            return new(BroadcastKind.Event, o, $"{p.Name} · {stage}".ToUpperInvariant(), o.Code.ToUpperInvariant(), stage.ToUpperInvariant(), Title: p.Name.ToUpperInvariant());
+            // K82 (run 503): a continental series carries its game and score on the bug, as the domestic playoffs do
+            // ("EUROLEAGUE · QUARTER-FINALS · GAME 4 · RMA LEAD 2-1"; it read only the round).
+            string round = stage;
+            if (stage != CompetitionSeason.RegularSeason && WorldSeriesBefore(comp, home, away, d) is { Need: > 1 } cs)
+                round = string.Join(" · ", new[] { stage, $"Game {cs.Home + cs.Away + 1}" }.Concat(SeriesWords(cs, home, away)));
+            return new(BroadcastKind.Event, o, $"{p.Name} · {round}".ToUpperInvariant(), o.Code.ToUpperInvariant(), round.ToUpperInvariant(), Title: p.Name.ToUpperInvariant());
         }
         bool usa = UsaPyramid.IsPyramid(p.Key);
         string key = usa ? "usa" : p.Country.Length > 0 ? p.Country : p.Short;   // a league across borders (the ABA League) goes by its own name
         if (stage != CompetitionSeason.RegularSeason)
-        {
-            (int, int, int)? score = null;
-            if (comp.Season.Fixtures.FirstOrDefault(f => f.Date == d && f.SeriesId != null && f.HomeId == home.Id && f.AwayId == away.Id) is { } fx
-                && comp.Season.Series.FirstOrDefault(x => x.Id == fx.SeriesId) is { } se)
-            {
-                var before = comp.Season.Fixtures.Where(f => f.SeriesId == se.Id && f.Played && f.Date < d).ToList();
-                score = (before.Count(f => f.WinnerId == home.Id), before.Count(f => f.WinnerId == away.Id), se.WinsNeeded);
-            }
-            return Knockout(key, p.Short.ToUpperInvariant(), home, away, d, stage, score);
-        }
+            return Knockout(key, p.Short.ToUpperInvariant(), home, away, d, stage, WorldSeriesBefore(comp, home, away, d));
         var h = HolidayLook.On(d, CountryOf(home, usa ? "USA" : p.Country));
         if (h is { Marquee: true }) return Festive(key, h);
         var night = Weekend(d) && Spotlit(Slate(comp, d), home, away) ? National(key, d, p.Name) : UsaPyramid.BelowSecondTier(p.Key) ? Stream(home, p) : Regional(home);
@@ -213,11 +209,27 @@ public sealed partial class GameSession
         if (score is { Need: > 1 } s)
         {
             game = $"Game {s.Home + s.Away + 1}"; parts.Add(game);
-            if (s.Home + s.Away > 0) parts.Add(s.Home == s.Away ? $"Series {s.Home}-{s.Away}" : $"{(s.Home > s.Away ? home : away).Abbreviation} lead {Math.Max(s.Home, s.Away)}-{Math.Min(s.Home, s.Away)}");
+            parts.AddRange(SeriesWords(s, home, away));
         }
         string line = string.Join(" · ", parts).ToUpperInvariant();
         string title = third || up ? league : $"{league} {(finals ? "FINALS" : "PLAYOFFS")}";
         return new(third || up ? BroadcastKind.National : BroadcastKind.Playoffs, o, line.Length > 0 ? $"{title} · {line}" : title, (game.Length > 0 ? game : o.Code).ToUpperInvariant(), line, Title: title);
+    }
+
+    /// <summary>"Series 2-2" or "RMA lead 2-1" (nothing before Game 1).</summary>
+    private static IEnumerable<string> SeriesWords((int Home, int Away, int Need) s, Team home, Team away)
+    {
+        if (s.Home + s.Away > 0)
+            yield return s.Home == s.Away ? $"Series {s.Home}-{s.Away}" : $"{(s.Home > s.Away ? home : away).Abbreviation} lead {Math.Max(s.Home, s.Away)}-{Math.Min(s.Home, s.Away)}";
+    }
+
+    /// <summary>A world competition's series score before a day's game (a league's playoffs or a continental cup's), or null.</summary>
+    private static (int Home, int Away, int Need)? WorldSeriesBefore(WorldCompetition comp, Team home, Team away, DateOnly d)
+    {
+        if (comp.Season.Fixtures.FirstOrDefault(f => f.Date == d && f.SeriesId != null && f.HomeId == home.Id && f.AwayId == away.Id) is not { } fx
+            || comp.Season.Series.FirstOrDefault(x => x.Id == fx.SeriesId) is not { } se) return null;
+        var before = comp.Season.Fixtures.Where(f => f.SeriesId == se.Id && f.Played && f.Date < d).ToList();
+        return (before.Count(f => f.WinnerId == home.Id), before.Count(f => f.WinnerId == away.Id), se.WinsNeeded);
     }
 
     /// <summary>The series' score before a day's game, from the top league's bracket.</summary>
