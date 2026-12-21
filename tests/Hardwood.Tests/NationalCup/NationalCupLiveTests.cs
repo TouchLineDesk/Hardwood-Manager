@@ -46,7 +46,8 @@ public class NationalCupLiveTests
             Assert.Equal(NationalCup.Rounds[tie.Round], next.Stage);
             Assert.Equal(NationalCup.Name, next.Group);
             Assert.Equal("NAT CUP", live.BrandFor(next).Small);
-            Assert.Equal(NationalCup.Name.ToUpperInvariant(), live.BroadcastFor(next).Title);
+            // The lower rounds are the home club's local broadcast (review); the cup's slot from the NBA's rounds.
+            Assert.NotEqual(Hardwood.Core.Presentation.BroadcastKind.Cup, live.BroadcastFor(next).Kind);
 
             // The same morning on a twin that never watches.
             var sim = ToTieMorning(Path.Combine(dir, "sim.hwsave"));

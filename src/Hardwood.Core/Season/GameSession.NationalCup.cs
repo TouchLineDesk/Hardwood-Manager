@@ -16,7 +16,7 @@ public sealed partial class GameSession
         ? c.Ties.Where(t => t.Has(HumanTeam.Id)).OrderByDescending(t => t.Round).FirstOrDefault() : null;
 
     /// <summary>Run 499: your club's National Cup tie tonight, not yet played; or null.</summary>
-    public NationalCupTie? MyNationalCupTieToday => Employed && NationalCupNow is { } c
+    public NationalCupTie? MyNationalCupTieToday => Employed && !InCollege && NationalCupNow is { } c
         ? c.Ties.FirstOrDefault(t => t.Date == Today && !t.Played && t.Has(HumanTeam.Id)) : null;
 
     private NationalCupTie? _liveNationalCup;
@@ -104,15 +104,16 @@ public sealed partial class GameSession
             DrawNationalRound(cup, 0);
             return;
         }
+        // Run 499: your tie played live today may have been the round's last game (review: read before the catch-up below,
+        // which would otherwise draw the next round without the round's story).
+        bool liveDone = _nationalTieLiveDone; _nationalTieLiveDone = false;
         // Review (run 497): a run-496 save whose third round is already played has nothing due; draw the next round now.
-        if (cup.RoundDone && cup.RoundsDrawn < NationalCup.RoundsBuilt && cup.WinnerId == null)
+        if (!liveDone && cup.RoundDone && cup.RoundsDrawn < NationalCup.RoundsBuilt && cup.WinnerId == null)
         {
             DrawNationalRound(cup, cup.RoundsDrawn);
             return;
         }
         var due = cup.Ties.Where(t => !t.Played && t.Date <= Today).ToList();
-        // Run 499: your tie played live today may have been the round's last game.
-        bool liveDone = _nationalTieLiveDone; _nationalTieLiveDone = false;
         if (due.Count == 0 && !liveDone) return;
         foreach (var tie in due) PlayNationalTie(cup, tie);
         if (!cup.RoundDone) return;

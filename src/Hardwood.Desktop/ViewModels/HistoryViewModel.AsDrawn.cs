@@ -249,6 +249,7 @@ public sealed partial class HistoryViewModel
             return s.Today < new DateOnly(season, 10, 20) || s.Today > Hardwood.Core.Season.NationalCup.LastStart(season)
                 ? "" : $"This season's first round is drawn soon (it's played from {Hardwood.Core.Season.NationalCup.Nominal(season, 0):MMM d}).";
         if (cup.WinnerId is > 0) return "";
+        if (cup.WinnerId == 0) return "This season's cup was called off.";   // review (run 499)
         string round = Hardwood.Core.Season.NationalCup.Word(cup.Newest);
         string state = cup.RoundDone ? $"This season: the {round} is played." : $"This season: the {round} is under way.";
         if (!s.Employed || s.InCollege) return state;
