@@ -69,4 +69,47 @@ public sealed class StealSpreadTests
         }
         finally { Brand.Real = false; }
     }
+
+    /// <summary>H656 (run 507): over eight seasons on seed 77 the men at 2.0+ steals rose 2 → 14, all made-up: a made-up
+    /// player's steal rating was dealt by his ability, and every summer's growth added to it, so the made-up stars who
+    /// replaced the real ones became the thieves. Above CA 130 a made-up body's hands stay at CA 130's level.</summary>
+    [Fact]
+    public void A_made_up_star_is_dealt_the_hands_of_a_CA_130_man()
+    {
+        double Avg(int ca, bool real)
+        {
+            var gen = new Hardwood.Core.Generation.PlayerGenerator(new Rng(656), 1) { StealFollowsAbility = real };
+            return Enumerable.Range(0, 400).Average(_ => (double)gen.Generate(Position.SG, ca, 24, new DateOnly(2026, 10, 1)).Attributes[Attr.Steal]);
+        }
+        double at130 = Avg(130, false), at180 = Avg(180, false);
+        Assert.InRange(at180 - at130, -0.6, 0.6);
+        Assert.True(Avg(180, true) > at130 + 2, "a real body keeps the ability-led rating that ShapeDefence then reshapes");
+        Assert.True(Avg(100, false) < at130 - 1, "below CA 130 the hands still follow ability");
+    }
+
+    [Fact]
+    public void A_summer_s_growth_above_CA_130_adds_nothing_to_the_hands()
+    {
+        int gained = 0, below = 0, others = 0;
+        var dev = new Hardwood.Core.Season.DevelopmentEngine(new Rng(507));
+        var gen = new Hardwood.Core.Generation.PlayerGenerator(new Rng(9), 1);
+        for (int i = 0; i < 200; i++)
+        {
+            var high = gen.Generate(Position.PG, 140, 23, new DateOnly(2026, 10, 1));
+            high.PotentialAbility = 200;
+            int st = high.Attributes[Attr.Steal], pd = high.Attributes[Attr.PerimeterDefense];
+            dev.Nudge(high, 20, 23);
+            gained += high.Attributes[Attr.Steal] - st;
+            others += high.Attributes[Attr.PerimeterDefense] - pd;
+
+            var low = gen.Generate(Position.PG, 90, 20, new DateOnly(2026, 10, 1));
+            low.PotentialAbility = 200;
+            int st2 = low.Attributes[Attr.Steal];
+            dev.Nudge(low, 20, 20);
+            below += low.Attributes[Attr.Steal] - st2;
+        }
+        Assert.InRange(gained, -60, 0);   // the anchor may trim a little when mental growth runs ahead
+        Assert.True(others > 200, $"perimeter defence still grows ({others})");
+        Assert.True(below > 200, $"below the cap the hands grow ({below})");
+    }
 }
