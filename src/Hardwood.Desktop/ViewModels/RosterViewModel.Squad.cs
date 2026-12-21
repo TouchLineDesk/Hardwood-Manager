@@ -72,6 +72,8 @@ public sealed class SquadCells
     public int StatusSort { get; init; }
     public IBrush StatusBg { get; init; } = None;
     public IBrush StatusFg { get; init; } = SquadHeaderModel.SoftGreen;
+    /// <summary>The status cell's tip: the injury or away line, or (run 505) what his tiredness means.</summary>
+    public string StatusTip { get; init; } = "";
     public string Deal { get; init; } = "-";
     public string DealSort { get; init; } = "";
     public IBrush DealBg { get; init; } = None;
@@ -127,6 +129,19 @@ public sealed class SquadCells
             status = soon ? $"Back {p.Injury.ReturnDate:ddd}" : $"INJ · {days} days";
             ssort = soon ? 1 : 0; sbg2 = soon ? AmberBg : RedBg; sfg2 = soon ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
         }
+        string? statusTip = null;
+        var tiredDay = team == s.HumanTeam && status == "Fit" ? s.TirednessDay : s.Today;   // review: worked out once a row
+        if (status == "Fit" && team == s.HumanTeam && s.TirednessOf(p, tiredDay) is var tired and >= 0.03)
+        {   // S3 part 2 (run 505): fit, but carrying tiredness into the next game (Tiredness.Word). The cell says "Tired" or
+            // "Worn out" in amber; "A little tired" stays "Fit" in the cell (it costs little) and is named in the tip.
+            string word = Hardwood.Core.Engine.Tiredness.Word(tired);
+            if (tired >= GameSession.TiredShownFrom) { status = word; ssort = 1; sbg2 = AmberBg; sfg2 = SquadHeaderModel.SoftAmber; }
+            int days = s.DaysToFresh(p, tiredDay);
+            statusTip = $"{p.Name}: {word.ToLowerInvariant()} {(tiredDay == s.Today ? "today" : "for " + tiredDay.ToString("ddd, MMM d"))}. "
+                + "A night's minutes add tiredness and days off take it away"
+                + (days > 0 ? $" (about {days} day{(days == 1 ? "" : "s")} off to be fresh). " : ". ")
+                + "Tired legs shoot and defend a little worse and get hurt a little more.";
+        }
 
         // Deal ends: "This summer" in amber (college: the final season), else the year it runs to.
         string deal; string dsort; IBrush dbg = None, dfg = SquadHeaderModel.Ink;
@@ -153,7 +168,7 @@ public sealed class SquadCells
             CaTip = $"Ability {row.CA} of 200 · {caTier.Name}", PaTip = $"Potential {row.PA} of 200 · {paTier.Name}",
             CaBar = Math.Clamp(caHigh / 200.0 * 56, 2, 56),
             Mood = moodWord, MoodSort = mood, MoodDot = moodDot,
-            Status = status, StatusSort = ssort, StatusBg = sbg2, StatusFg = sfg2,
+            Status = status, StatusSort = ssort, StatusBg = sbg2, StatusFg = sfg2, StatusTip = statusTip ?? row.Status,
             Deal = deal, DealSort = dsort, DealBg = dbg, DealFg = dfg,
             Grow = gtext, GrowSort = grow, GrowBg = gbg, GrowFg = gfg,
             Gp = st?.Games ?? 0,

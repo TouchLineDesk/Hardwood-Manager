@@ -178,7 +178,7 @@
           <DataGridTemplateColumn Header="STATUS" Width="130" SortMemberPath="Squad.StatusSort">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PlayerRow">
-                <Border Background="{Binding Squad.StatusBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Status}">
+                <Border Background="{Binding Squad.StatusBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Squad.StatusTip}">
                   <TextBlock Text="{Binding Squad.Status}" Foreground="{Binding Squad.StatusFg}" FontWeight="Bold" FontSize="12"/>
                 </Border>
               </DataTemplate>

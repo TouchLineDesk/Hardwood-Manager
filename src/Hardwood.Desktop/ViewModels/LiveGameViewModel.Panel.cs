@@ -267,6 +267,7 @@ public sealed partial class LiveGameViewModel
             var l = ours.LineFor(p);
             bool waiting = next.Contains(p);
             string line = l.Seconds <= 0 ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * _live.EnergyOf(p):0}%";
+            if (Session.ShowsTired(p, Session.Today)) line += " · tired legs";   // S3 part 2 (run 505): he came in tired (his energy tops out lower)
             string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
             bool on = !Complete && !l.FouledOut && !waiting && tired != null;
             string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"

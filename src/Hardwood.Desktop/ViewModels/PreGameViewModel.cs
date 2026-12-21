@@ -321,7 +321,11 @@ public sealed partial class PreGameViewModel : PageViewModel
         static string Words(int? d) => d switch { null => "first game", 0 => "2nd night running", 1 => "1 day off", > 13 => "2 weeks or more off", _ => $"{d} days off" };
         int? u = Off(s.HumanTeam), t = Off(game.Opponent);
         string value = u == null ? "Season opener" : u == 0 ? "Back-to-back" : Words(u);
-        return new("REST", value, Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", EdgeGrey, "Days since each side's last game. Rest doesn't change the odds in this version of the game.");
+        // S3 part 2 (run 505): rest counts now (run 504's tiredness), so the tile says who is tired and goes amber when it bites.
+        var tired = CoachAi.Rotation(s.HumanTeam, game.Date).Where(p => s.ShowsTired(p, game.Date)).ToList();
+        string tip = "Days since each side's last game. A night's minutes leave players tired and days off take it away; tired legs shoot and defend a little worse, come off sooner and get hurt a little more."
+            + (tired.Count > 0 ? $" Tired in your rotation: {string.Join(", ", tired.Select(p => p.Name))}." : " Nobody in your rotation is tired.");
+        return new("REST", value, tired.Count > 0 ? Amber : Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", tired.Count > 0 ? EdgeAmber : EdgeGrey, tip);
     }
 
     /// <summary>Who won't play: with fewer than eight fit the engine dresses the hurt too, so nobody is listed as out.
@@ -475,7 +479,9 @@ public sealed partial class PreGameViewModel : PageViewModel
             MismatchFg = bad.Count == 0 ? Green : Red;
         }
         var start = ours.Select(p => p.Id).ToHashSet();
-        var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
+        var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => s.ShowsTired(p, game.Date)
+            ? new BenchChip($"{Lineups.Label(p, us.Roster)} · tired", Chip, Amber, $"{p.Name} is {Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()}: open his profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))   // S3 part 2 (run 505)
+            : new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
         bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
             .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
         Bench = bench;
@@ -515,6 +521,16 @@ public sealed partial class PreGameViewModel : PageViewModel
         else if (read.Attack(_system) <= -MatchupRead.Notable) keys.Add(new("−", $"Their defence ({Systems.Name(sch).ToLowerInvariant()}) is set up for {Systems.Name(_system).ToLowerInvariant()}.", "", Red));
         else if (read.Defence(_scheme) <= -MatchupRead.Notable) keys.Add(new("−", $"Their offence ({Systems.Name(sys).ToLowerInvariant()}) suits playing against {Systems.Name(_scheme).ToLowerInvariant()}.", "", Red));
         if (_star != null && _onStar != null) keys.Add(new("!", $"{Nm(_star)} is their go-to scorer. {Nm(_onStar)} has him{(_double ? ", with a double-team" : "")}.", "", Amber));
+        // S3 part 2 (run 505): tired legs in your rotation (the engine plays them below full energy and sits them sooner);
+        // a rested opponent's tired men are an edge.
+        var tiredUs = rot.Where(p => s.ShowsTired(p, game.Date)).OrderByDescending(p => s.TirednessOn(p, game.Date)).ToList();
+        var tiredThem = CoachAi.RotationTonight(them, game.Date, college).Take(8)   // review: who their coach plays tonight
+           .Where(p => s.ShowsTired(p, game.Date)).ToList();
+        if (tiredUs.Count > 0)
+            keys.Add(new("−", $"Tired legs: {string.Join(", ", tiredUs.Take(3).Select(p => $"{Nm(p)} ({Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()})"))}"
+                + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + ". Fewer minutes or a night off is your call (Rotation).", "", Amber));
+        else if (tiredThem.Count >= 2)
+            keys.Add(new("+", $"Their legs are tired: {string.Join(", ", tiredThem.Take(3).Select(Nm))}.", "", Green));
         if (keys.Count == 0) keys.Add(new("·", "Nothing stands out: an even matchup.", "", Grey));
         Keys = keys;
     }
