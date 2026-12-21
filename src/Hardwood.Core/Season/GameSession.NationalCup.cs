@@ -79,10 +79,21 @@ public sealed partial class GameSession
         string round = NationalCup.Word(tie.Round);
         string stakes = theirs < mine ? $"They're {NationalCup.Gap(mine, theirs)} above you: win and it's a giant-killing."
             : theirs > mine ? $"They're {NationalCup.Gap(theirs, mine)} below you, and they'd love a giant-killing."
-            : "Same tier: one game, and the loser is out.";
+            : "Same tier: no favourite on paper.";
         string next = tie.Round == NationalCup.Final ? "The winner lifts the cup." : "One game: the winner goes through, the loser is out.";
         return $"{NationalCup.Name}, the {round}. {stakes} {next}";
     }
+
+    /// <summary>K86 (run 502): the National Cup tie between these two clubs today (the live one, or one played today), or null.</summary>
+    public NationalCupTie? NationalTieToday(Team a, Team b) =>
+        _liveNationalCup is { } live && live.Has(a.Id) && live.Has(b.Id) ? live
+        : !InCollege && NationalCupNow is { } c ? c.Ties.FirstOrDefault(t => t.Date == Today && t.Has(a.Id) && t.Has(b.Id)) : null;
+
+    /// <summary>K86 (run 502): what a tie's result means for your club, said on the postgame desk ("through to the quarter-final").</summary>
+    public static string NationalTieResult(NationalCupTie tie, Team us, bool won) =>
+        !won ? $"{us.FullName} are out of the {NationalCup.Name}."
+        : tie.Round >= NationalCup.Final ? $"{us.FullName} win the {NationalCup.Name}!"
+        : $"{us.FullName} are through to the {NationalCup.Word(tie.Round + 1)} of the {NationalCup.Name}.";
 
     /// <summary>A club's tier: 1 in the NBA, 2–5 in the US pyramid, 0 anywhere else.</summary>
     public int UsTier(int id)

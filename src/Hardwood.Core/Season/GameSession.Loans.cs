@@ -120,8 +120,8 @@ public sealed partial class GameSession
         int down = mine - UsTier(parent)!.Value;
         int rank = HumanTeam.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
         Post($"Loan offer: {p.Name}",
-            $"{parent.FullName} ({ContextOf(parent).Name}, {Loans.TiersWords(down)}) will loan you {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) "
-            + $"for the rest of the season. He'd be your {CareerWatch.Ordinal(rank)}-best player. "
+            $"{parent.FullName} ({ContextOf(parent).Name}, {Loans.TiersFromYou(down, above: true)}) will loan you {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) "
+            + $"for the rest of the season. He'd be your {Loans.Best(rank)} player. "
             + $"You'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%), for the games left; they pay the rest. "
             + $"They lend him to play: about {Loans.PromisedMinutes:0} minutes a game. If he doesn't get them, they'll warn you, then take him back. "
             + $"He goes back when the season ends, and he can't be sold or released while he's here.{(HumanTeam.Money.Tight ? " Money is tight here: a loan is a rotation player without a fee." : "")}\n\n"
@@ -151,8 +151,8 @@ public sealed partial class GameSession
         int rank = borrower.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
         int ours = HumanTeam.Roster.Count(x => x.CurrentAbility > p.CurrentAbility) + 1;
         Post($"Loan request: {p.Name}",
-            $"{borrower.FullName} ({ContextOf(borrower).Name}, {Loans.TiersWords(down)}) ask to borrow {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) for the rest of the season. "
-            + $"He's your {CareerWatch.Ordinal(ours)}-best player; there he'd be their {CareerWatch.Ordinal(rank)}-best, and he'd play. "
+            $"{borrower.FullName} ({ContextOf(borrower).Name}, {Loans.TiersFromYou(down, above: false)}) ask to borrow {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) for the rest of the season. "
+            + $"He's your {Loans.Best(ours)} player; there he'd be their {Loans.Best(rank)}, and he'd play. "
             + $"They'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%) for the games left; your club pays the rest and keeps his contract. "
             + $"He comes back when the season ends, or sooner if you recall him (after {Loans.RecallAfterDays} days).\n\nAccept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
     }

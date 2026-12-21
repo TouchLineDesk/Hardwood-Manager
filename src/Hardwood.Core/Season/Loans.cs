@@ -66,6 +66,16 @@ public static class Loans
     public static long Refund(long borrowerPays, double shareLeft) => PaidNow(borrowerPays, shareLeft);
 
     /// <summary>"one tier down", "two tiers down".</summary>
+    /// <summary>H675 (run 502): the gap from your club's side: "one tier above you", "four tiers below you".</summary>
+    public static string TiersFromYou(int tiers, bool above)
+    {
+        string n = tiers switch { 1 => "one tier", 2 => "two tiers", 3 => "three tiers", 4 => "four tiers", _ => $"{tiers} tiers" };
+        return $"{n} {(above ? "above" : "below")} you";
+    }
+
+    /// <summary>H675 (run 502): "best", "2nd-best".</summary>
+    public static string Best(int rank) => rank <= 1 ? "best" : $"{CareerWatch.Ordinal(rank)}-best";
+
     public static string TiersWords(int tiersDown) => tiersDown switch { 1 => "one tier down", 2 => "two tiers down", 3 => "three tiers down", _ => $"{tiersDown} tiers down" };
 }
 

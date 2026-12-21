@@ -128,14 +128,31 @@ public static class Assistant
         var us = r.Home.Team == s.HumanTeam ? r.Home : r.Away;
         var them = us == r.Home ? r.Away : r.Home;
         bool won = us.Points > them.Points;
-        var why = Factors(us, them, won, live: false);
+        // K86/K82 (run 502): a loss that knocked us out of something isn't "nothing to panic about".
+        string? ended = won ? null : Ended(s, g, us.Points, them.Points);
+        var why = Factors(us, them, won, live: false, ended);
         string title = $"Last game: {(won ? "W" : "L")} {us.Points}-{them.Points} {g.At} {g.Opponent.Abbreviation}";
         return (title, why);
     }
 
+    /// <summary>K86/K82 (run 502): the line for a loss that ended something: a National Cup exit, or the season's last game
+    /// in the playoffs (a decider). Null for any other loss.</summary>
+    internal static string? Ended(GameSession s, MyGame g, int us, int them)
+    {
+        int by = them - us;
+        string margin = by <= 3 ? $"by {by}, one basket short" : $"by {by}";
+        if (g.Competition == NationalCup.Name)
+            return g.Opponent is { } o && s.UsTier(o.Id) is var t and > 0 && t > s.UsTier(s.HumanTeam.Id)
+                ? $"Out of the {NationalCup.Name} {margin}, to a club from a lower tier: a giant-killing, and we were the giant."
+                : $"Out of the {NationalCup.Name} {margin}. One game, no second chance.";
+        if (g.Stage != "Regular season" && s.MySeasonDone)
+            return $"That's the season over, {margin}. It hurts tonight; the summer starts now.";
+        return null;
+    }
+
     /// <summary>The three things that decided a game (or, live, are deciding it), from our side: <paramref name="ahead"/> is
     /// whether we won (or lead), so each edge is weighed by whether it helped the result.</summary>
-    public static List<string> Factors(Engine.TeamBox us, Engine.TeamBox them, bool ahead, bool live)
+    public static List<string> Factors(Engine.TeamBox us, Engine.TeamBox them, bool ahead, bool live, string? ended = null)
     {
         bool won = ahead;
         var factors = new List<(double weight, string text)>();
@@ -155,7 +172,8 @@ public static class Assistant
         int bench = us.Lines.Where(l => l.Minutes > 0).OrderByDescending(l => l.Minutes).Skip(5).Sum(l => l.Points);
         int theirBench = them.Lines.Where(l => l.Minutes > 0).OrderByDescending(l => l.Minutes).Skip(5).Sum(l => l.Points);
         Add((bench - theirBench) * 0.25, $"The bench outscored theirs {bench}-{theirBench}.", $"Their bench outscored ours {theirBench}-{bench}.");
-        if (!live && Math.Abs(us.Points - them.Points) <= 4) factors.Add((3, won ? "A coin flip at the end that went our way." : "Lost a coin flip at the end: nothing to panic about."));
+        if (ended != null) factors.Add((10, ended));   // K86 (run 502): the exit leads the read
+        else if (!live && Math.Abs(us.Points - them.Points) <= 4) factors.Add((3, won ? "A coin flip at the end that went our way." : "Lost a coin flip at the end: nothing to panic about."));
         return factors.OrderByDescending(f => f.weight).Take(3).Select(f => f.text).ToList();
     }
 

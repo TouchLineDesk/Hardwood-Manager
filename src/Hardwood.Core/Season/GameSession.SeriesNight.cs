@@ -1,0 +1,102 @@
+using Hardwood.Core.Model;
+using Hardwood.Core.World;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// K82 (run 502, critic #38–#39): a playoff series game's voice knows the series. Playoff Game 4 and Game 5 had 0 lines about
+/// the series in about 1,400 each (the bug and the studio knew). The tip names the game, the series score and what tonight
+/// does; the second half opens with it; five minutes from the end it says what the leader is about to win; the final horn
+/// says where the series stands. Words only: read from the series as it stood at the tip, and nothing is drawn.
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>K82: a series as it stood before tonight's game, from the home side's view. <see cref="Need"/> is the wins
+    /// that take it; <see cref="Title"/> is the competition's last round.</summary>
+    public sealed record SeriesAtTip(string Round, int HomeWins, int AwayWins, int Need, bool Title)
+    {
+        public int Game => HomeWins + AwayWins + 1;
+    }
+
+    /// <summary>K82: tonight's live series game (the top league's playoffs, or a league or continental series abroad), as it
+    /// stood at the tip; null for anything else, a single-game round included.</summary>
+    public SeriesAtTip? LiveSeriesAtTip(Team home, Team away)
+    {
+        if (_liveSeries is { } se && !se.Complete && se.WinsNeeded > 1 && (se.Higher == home || se.Lower == home))
+        {
+            bool higherHome = se.Higher == home;
+            return new SeriesAtTip(se.Round, higherHome ? se.HigherWins : se.LowerWins, higherHome ? se.LowerWins : se.HigherWins, se.WinsNeeded,
+                se.Round == "Finals");
+        }
+        if (_liveWorld is { } w && w.fixture.SeriesId is { } id && w.comp.Season.Series.FirstOrDefault(s => s.Id == id) is { } ss
+            && !ss.Complete && ss.WinsNeeded > 1 && (ss.HighId == home.Id || ss.LowId == home.Id))
+        {
+            bool highHome = ss.HighId == home.Id;
+            int last = w.comp.Season.Series.Count == 0 ? 0 : w.comp.Season.Series.Max(s => s.RoundIndex);
+            return new SeriesAtTip(ss.Round, highHome ? ss.HighWins : ss.LowWins, highHome ? ss.LowWins : ss.HighWins, ss.WinsNeeded,
+                ss.RoundIndex >= last && ss.Round.Contains("Final", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Semi", StringComparison.OrdinalIgnoreCase)
+                    && !ss.Round.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Conference", StringComparison.OrdinalIgnoreCase));
+        }
+        return null;
+    }
+
+    private static string SeriesStatus(SeriesAtTip s, string home, string away, int hw, int aw) =>
+        hw + aw == 0 ? "the series starts tonight"
+        : hw == aw ? $"the series tied {hw}-{aw}"
+        : hw > aw ? $"{home} lead the series {hw}-{aw}" : $"{away} lead the series {aw}-{hw}";
+
+    /// <summary>"the title", or "the series".</summary>
+    private static string Prize(SeriesAtTip s) => s.Title ? "the title" : "the series";
+
+    /// <summary>K82: the tip's line: the round, the game, the series score and what tonight does.</summary>
+    public static string SeriesTipLine(SeriesAtTip s, string home, string away)
+    {
+        int hw = s.HomeWins, aw = s.AwayWins, close = s.Need - 1;
+        string head = $"{s.Round}, Game {s.Game}: {SeriesStatus(s, home, away, hw, aw)}.";
+        string stakes = hw == close && aw == close ? $"Game {s.Game} decides it: win or go home, and the winner takes {Prize(s)}."
+            : hw == close ? $"Win tonight and {home} take {Prize(s)}; {away} have to win to stay alive."
+            : aw == close ? $"Win tonight and {away} take {Prize(s)}; {home} have to win to stay alive."
+            : hw == aw ? (hw == 0 ? $"First to {s.Need} takes {Prize(s)}." : $"Tonight's winner goes {hw + 1}-{aw} up, {s.Need - hw - 1} {(s.Need - hw - 1 == 1 ? "win" : "wins")} from {Prize(s)}.")
+            : hw > aw ? $"{home} can go {hw + 1}-{aw} up; {away} can make it {hw}-{aw + 1}."
+            : $"{away} can go {aw + 1}-{hw} up; {home} can make it {aw}-{hw + 1}.";
+        return $"{head} {stakes}";
+    }
+
+    /// <summary>K82: the second half's first line: the game, the series and the score.</summary>
+    public static string SeriesSecondHalfLine(SeriesAtTip s, string home, string away, int homePts, int awayPts)
+    {
+        string now = homePts == awayPts ? $"it's level at {homePts}" : homePts > awayPts ? $"{home} lead {homePts}-{awayPts}" : $"{away} lead {awayPts}-{homePts}";
+        return $"Second half of Game {s.Game}, {SeriesStatus(s, home, away, s.HomeWins, s.AwayWins)}, and {now}.";
+    }
+
+    /// <summary>K82: five minutes from the end of a close game: what the side ahead is about to take. Null in a blowout
+    /// (more than 15) or a tie.</summary>
+    public static string? SeriesLateLine(SeriesAtTip s, string home, string away, int homePts, int awayPts)
+    {
+        if (homePts == awayPts || Math.Abs(homePts - awayPts) > 15) return null;
+        bool homeAhead = homePts > awayPts;
+        string lead = homeAhead ? home : away, trail = homeAhead ? away : home;
+        int lw = (homeAhead ? s.HomeWins : s.AwayWins) + 1, tw = homeAhead ? s.AwayWins : s.HomeWins;
+        string what = lw >= s.Need ? (s.Title ? "the title" : $"winning the series {lw}-{tw}")
+            : lw == tw ? $"levelling the series {lw}-{tw}"
+            : lw > tw ? $"a {lw}-{tw} series lead" : $"cutting it to {tw}-{lw}";
+        string tail = tw == s.Need - 1 && lw < s.Need ? $" {trail} are five minutes from {(s.Title ? "the title" : "the next round")} the other way." : "";
+        return $"Five minutes to play in Game {s.Game}, and {lead} are five minutes from {what}." + (lw >= s.Need ? $" {trail} need a run." : tail);
+    }
+
+    /// <summary>K82: the final horn's line: where the series stands now. The crown is the winner's verb for a title won.</summary>
+    public static (string Line, string? Crown) SeriesResultLine(SeriesAtTip s, string home, string away, bool homeWon)
+    {
+        int hw = s.HomeWins + (homeWon ? 1 : 0), aw = s.AwayWins + (homeWon ? 0 : 1);
+        string w = homeWon ? home : away, l = homeWon ? away : home;
+        int ww = Math.Max(hw, aw), lw = Math.Min(hw, aw);
+        if (ww >= s.Need)
+            return s.Title ? ($"{w} win the {s.Round} {ww}-{lw}; {Possessive(l)} season is over", "are champions")
+                : ($"{w} win the series {ww}-{lw}; {Possessive(l)} season is over", null);
+        if (hw == aw) return ($"The series is tied {hw}-{aw}, first to {s.Need}", null);
+        string leader = hw > aw ? home : away;
+        return ww == s.Need - 1
+            ? ($"{leader} lead the series {ww}-{lw}, one win from {Prize(s)}", null)
+            : ($"{leader} lead the series {ww}-{lw}", null);
+    }
+}

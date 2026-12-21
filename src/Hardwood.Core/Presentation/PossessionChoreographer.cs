@@ -69,6 +69,9 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     public Func<Player, double>? EnergyOf { get; init; }
     /// <summary>H215 (run 224): both dressed rosters, so a surname shared with a man on the bench is said with an initial too.</summary>
     public IReadOnlyList<Player>? Dressed { get; init; }
+    /// <summary>K85 (run 502): the home side's dressed players, so a man leaving the floor is put on the right bench in the
+    /// substitution line. Null (tests, old callers): by club id.</summary>
+    public IReadOnlyCollection<Player>? HomeDressed { get; init; }
     /// <summary>Target pace (possessions per 48): a faster side runs harder in transition.</summary>
     public double HomePace { get; init; } = 99;
     public double AwayPace { get; init; } = 99;
@@ -818,8 +821,11 @@ public static class PossessionChoreographer
             foreach (var kv in input.Start.OrderBy(kv => kv.Key.Id))
             {
                 if (onFloor.Contains(kv.Key)) continue;
-                // His side: by team, or (a test's players with no team) by the side the newcomer joins.
-                bool wasHome = kv.Key.TeamId != null && home.Count > 0 && home[0].TeamId != null ? kv.Key.TeamId == home[0].TeamId
+                // His side: K85 (run 502) by the home side's dressed roster when the caller gives it (a national team's
+                // players carry their clubs' TeamIds, so the club id put the whole home side on the away bench); else by
+                // team, or (a test's players with no team) by the side the newcomer joins.
+                bool wasHome = input.HomeDressed is { } hd ? hd.Contains(kv.Key)
+                    : kv.Key.TeamId != null && home.Count > 0 && home[0].TeamId != null ? kv.Key.TeamId == home[0].TeamId
                     : entering.Any(i => i < 5) && !entering.Any(i => i >= 5);
                 c.Leaving.Add((kv.Key, wasHome, kv.Value));
             }
@@ -838,7 +844,7 @@ public static class PossessionChoreographer
                 var outs = c.Leaving.Where(l => l.Home == side).Select(l => N(l.Who)).ToList();
                 if (ins.Count == 0) continue;
                 string team = side ? input.HomeName : input.AwayName;
-                parts.Add(outs.Count > 0 ? $"{team}: {string.Join(" and ", ins)} in for {string.Join(" and ", outs)}" : $"{team}: {string.Join(" and ", ins)} checks in");
+                parts.Add(outs.Count > 0 ? $"{team}: {string.Join(" and ", ins)} in for {string.Join(" and ", outs)}" : $"{team}: {string.Join(" and ", ins)} {(ins.Count > 1 ? "check" : "checks")} in");
             }
             // K25 (run 174): in the last two minutes, a sub made while play is live isn't read over the play (the walk-on shows it).
             bool lateLive = !deadBall && firstBall != null && firstBall.Period >= input.Periods && input.StartClock <= LateLiveClock;
