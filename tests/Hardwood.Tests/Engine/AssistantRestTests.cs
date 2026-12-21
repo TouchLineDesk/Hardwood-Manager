@@ -29,19 +29,19 @@ public class AssistantRestTests
         {
             s.AdvanceDay();
             if (s.NextClubGame is not { } g || g.Date != s.Today || s.Today.Month is >= 4 and <= 9) continue;
-            // The assistant's rotation: his five as starters, no minutes; every starter carrying a heavy night.
+            // The assistant's rotation (no chart: Home's "Keep automatic"); every starter of his five carrying a heavy night.
             team.DepthChart = null;
             var five = Lineups.StartingFive(team, s.Today);
-            team.DepthChart = new DepthChart { Starters = five.Select(p => p.Id).ToList() };
             foreach (var p in team.Roster) { p.Tired = 0; p.TiredTip = 0; p.TiredOn = null; }
             foreach (var p in five) { p.Tired = 0.25; p.TiredTip = 0; p.TiredOn = s.Today.AddDays(-1); }
             Assert.True(Lineups.AssistantRests(team));
             var dressed = Lineups.Dressed(team, s.Today, EngineConfig.Default).ToHashSet();
             var resting = five.Where(p => !dressed.Contains(p)).ToList();
-            var task = Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()).FirstOrDefault(x => x.Key.StartsWith("tired-", StringComparison.Ordinal));
+            var task = Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()).FirstOrDefault(x => x.Key.StartsWith("tired-", StringComparison.Ordinal) || x.Key.StartsWith("rest-", StringComparison.Ordinal));
             if (task == null) continue;
             nights++;
-            if (resting.Count == 0) { Assert.DoesNotContain("I'm resting", task.Title + task.Detail); continue; }
+            if (resting.Count == 0) { Assert.DoesNotContain("I'm resting", task.Title + task.Detail); Assert.StartsWith("tired-", task.Key); continue; }
+            Assert.StartsWith("rest-", task.Key);   // its own key: a dismissed "tired" line doesn't hide it
             rested++;
             _out.WriteLine($"{s.Today}: {task.Title} · {task.Detail}");
             Assert.All(resting, p => Assert.Contains(p.Name, task.Title + task.Detail));
