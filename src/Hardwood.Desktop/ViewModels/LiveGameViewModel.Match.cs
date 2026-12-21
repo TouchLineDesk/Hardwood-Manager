@@ -368,9 +368,12 @@ public sealed partial class LiveGameViewModel
         // side ahead is about to take.
         if (!_secondHalfSaid && _seriesTip is { } st && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4)
         { notes.Insert(0, Hardwood.Core.Season.GameSession.SeriesSecondHalfLine(st, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore)); _secondHalfSaid = true; }
-        if (!_seriesLateSaid && _seriesTip is { } sl && events.FirstOrDefault() is { } fe && fe.Period == r.Periods && start <= 300
-            && Hardwood.Core.Season.GameSession.SeriesLateLine(sl, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } late)
-        { notes.Add(late); _seriesLateSaid = true; }
+        // Review (run 502): tried once, on the first trip at or under 5:00, so it can't be said with 40 seconds left.
+        if (!_seriesLateSaid && _seriesTip is { } sl && events.FirstOrDefault() is { } fe && fe.Period == r.Periods && start <= 300)
+        {
+            _seriesLateSaid = true;
+            if (Hardwood.Core.Season.GameSession.SeriesLateLine(sl, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } late) notes.Add(late);
+        }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
         notes.AddRange(TakeChangeNotes());
         notes.AddRange(clutchNotes);

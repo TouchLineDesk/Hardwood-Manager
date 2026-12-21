@@ -65,7 +65,6 @@ public static class Loans
     /// <summary>What the parent gives back when it recalls him early: the borrower's part for the games it won't have him.</summary>
     public static long Refund(long borrowerPays, double shareLeft) => PaidNow(borrowerPays, shareLeft);
 
-    /// <summary>"one tier down", "two tiers down".</summary>
     /// <summary>H675 (run 502): the gap from your club's side: "one tier above you", "four tiers below you".</summary>
     public static string TiersFromYou(int tiers, bool above)
     {
@@ -76,6 +75,7 @@ public static class Loans
     /// <summary>H675 (run 502): "best", "2nd-best".</summary>
     public static string Best(int rank) => rank <= 1 ? "best" : $"{CareerWatch.Ordinal(rank)}-best";
 
+    /// <summary>"one tier down", "two tiers down".</summary>
     public static string TiersWords(int tiersDown) => tiersDown switch { 1 => "one tier down", 2 => "two tiers down", 3 => "three tiers down", _ => $"{tiersDown} tiers down" };
 }
 
