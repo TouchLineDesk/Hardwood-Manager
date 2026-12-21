@@ -156,6 +156,11 @@ public sealed class DevelopmentEngine
         var a = p.Attributes;
         // One CA point ≈ 0.07 attribute points on average (200 CA ↔ 14 attribute points).
         double perAttr = caDelta * 14.0 / 200.0;
+        // H656 (run 507): hands don't grow with ability past StealAbilityCap. The share of this summer's rise that lands above
+        // it adds nothing to the steal rating (a decline still takes it down), so a prospect who grows into a star keeps the
+        // hands he had; over eight seasons on seed 77 grown stars at steal 18-20 made 2.0+ steals a game common (2 → 14 men).
+        int cap = Generation.PlayerGenerator.StealAbilityCap, oldCa = p.CurrentAbility - caDelta;
+        double stealShare = caDelta <= 0 ? 1 : Math.Clamp((cap - oldCa) / (double)caDelta, 0, 1);
 
         foreach (var attr in AttrInfo.All)
         {
@@ -182,6 +187,7 @@ public sealed class DevelopmentEngine
                     // Training focus tilts skill growth toward one group (the anchor step below keeps the total honest).
                     if (_focus is { } f && f is AttrGroup.Shooting or AttrGroup.Playmaking or AttrGroup.Defense && d > 0)
                         d *= group == f ? 1.6 : 0.8;
+                    if (attr == Attr.Steal && d > 0) d *= stealShare;   // H656
                     break;
             }
 
@@ -197,7 +203,9 @@ public sealed class DevelopmentEngine
         {
             var skill = AttrInfo.All.Where(x => AttrInfo.GroupOf(x) is AttrGroup.Shooting or AttrGroup.Playmaking or AttrGroup.Defense).ToList();
             double perSkill = drift * AttrInfo.Count / skill.Count;
-            foreach (var attr in skill) a[attr] = a[attr] + StochasticRound(perSkill);
+            // H656: above the cap the anchor's top-up skips the steal rating (the same draw, so the stream doesn't move).
+            foreach (var attr in skill)
+                a[attr] = a[attr] + StochasticRound(attr == Attr.Steal && perSkill > 0 && p.CurrentAbility > cap ? 0 : perSkill);
         }
     }
 

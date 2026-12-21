@@ -174,8 +174,9 @@ public class AwardsTests
         var career = new Career(new Rng(9));
         // Run 252: 14 seasons (H254's schedule moved the first class from 12 to 13). Run 412 (D91 C): 15. At real NBA
         // possessions careers total a little less, so seed 77's first retiree over the line retires in season 11, not 10,
-        // and his class (four seasons on) comes in season 15; 3 are in by season 17.
-        for (int i = 0; i < 15; i++) career.PlaySeason(league);
+        // and his class (four seasons on) comes in season 15; 3 are in by season 17. Run 507 (H656): 17. Made-up stars' steal
+        // ratings no longer grow with ability, the careers in this made-up world run differently, and its first class comes later.
+        for (int i = 0; i < 17; i++) career.PlaySeason(league);
         Assert.True(league.HallOfFame.Count >= 1, $"HOF count {league.HallOfFame.Count}");
         Assert.True(league.HallOfFame.Count <= 40, $"HOF count {league.HallOfFame.Count}");
         Assert.All(league.History, h => Assert.NotNull(h.Awards));

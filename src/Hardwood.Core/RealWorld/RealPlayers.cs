@@ -281,7 +281,8 @@ public static class RealPlayers
     public static Player Build(RealRating r, int ca, int id, Rng rng, DateOnly ageDay, League? league = null)
     {
         var pos = PosOf(r.Line.Pos);
-        var gen = new PlayerGenerator(rng, id);
+        // H656 (run 507): the real body keeps the ability-led steal rating; ShapeDefence takes the ability out from his real rate.
+        var gen = new PlayerGenerator(rng, id) { StealFollowsAbility = true };
         var t = gen.Generate(pos, ca, r.Line.Age, ageDay);
         var (first, last) = Split(r.Line.Name);
         Bios.TryGetValue(r.Line.Name, out var bio);

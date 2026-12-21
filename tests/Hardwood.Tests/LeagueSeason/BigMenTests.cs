@@ -92,11 +92,14 @@ public class BigMenTests
         var big = home.Roster.Where(p => p.PrimaryPosition is Position.C or Position.PF).OrderByDescending(p => p.CurrentAbility).First();
         big.Tendencies.ThreePointRate = 30;
         home.Tactic.Roles[big.Id] = Role.PostScorer;
+        // Run 507 (H656): 24 → 60 games. The made-up world's big changed with the steal ratings, and over 24 games his ratio
+        // read 1.70 (1.83 → 3.12 3PA) on sampling noise; over 60 it clears 1.8 again.
+        const int Games = 60;
         double Threes(EngineConfig cfg)
         {
             var sim = new GameSimulator(cfg);
             int tpa = 0, games = 0;
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < Games; i++)
             {
                 var r = sim.Simulate(home, away, Rules.Nba, 700 + (ulong)i);
                 if (r.Home.Lines.FirstOrDefault(l => l.Player.Id == big.Id) is { } line && line.Minutes > 0) { tpa += line.ThreePA; games++; }

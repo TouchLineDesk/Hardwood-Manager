@@ -12,6 +12,13 @@ public sealed class PlayerGenerator
     private readonly Rng _rng;
     private int _nextId = 1;
 
+    /// <summary>H656 (run 507): true for a real player's body (<see cref="RealWorld.RealPlayers.Build"/>), whose steal rating
+    /// <see cref="RealWorld.RealPlayers.ShapeDefence"/> takes the ability out of itself, from his real steal rate.</summary>
+    public bool StealFollowsAbility { get; init; }
+
+    /// <summary>H656 (run 507): the spread of a made-up player's steal gamble around what his hands imply.</summary>
+    public const double GambleSpread = 5.0;
+
     public PlayerGenerator(Rng rng, int firstId = 1)
     {
         _rng = rng;
@@ -25,6 +32,19 @@ public sealed class PlayerGenerator
 
     /// <summary>Mean visible attribute implied by a CA value. CA 100 → ~11, CA 180 → ~16.6.</summary>
     public static double MeanAttributeFor(int ca) => 4.0 + ca / 200.0 * 14.0;
+
+    /// <summary>H656 (run 507): from this ability a player's steal rating no longer follows his overall ability, for made-up
+    /// players as for real ones (<see cref="RealWorld.RealPlayers.DefenceReferenceCa"/>). Over eight seasons on seed 77 the
+    /// made-up stars who replaced the real ones were dealt steal 17-20 by their ability and averaged 2.0+ a game (2 → 14 men).</summary>
+    public const int StealAbilityCap = RealWorld.RealPlayers.DefenceReferenceCa;
+
+    /// <summary>H656: the attribute mean a steal rating is dealt from: the ability's, up to <see cref="StealAbilityCap"/>,
+    /// then minus <see cref="RealWorld.RealPlayers.StealAbilityPull"/> of the gap above it.</summary>
+    public static double StealMean(int ca)
+    {
+        double mean = MeanAttributeFor(ca), cap = MeanAttributeFor(StealAbilityCap);
+        return mean <= cap ? mean : mean - RealWorld.RealPlayers.StealAbilityPull * (mean - cap);
+    }
 
     /// <summary>H407 (run 375): how many other surnames a player from outside the USA tries when his is already in use at home.</summary>
     public const int SurnameTries = 8;
@@ -198,7 +218,9 @@ public sealed class PlayerGenerator
 
         foreach (var a in AttrInfo.All)
         {
-            double target = mean * Profile(p.PrimaryPosition, a);
+            // H656 (run 507): hands aren't ability. Above CA 130 a made-up player's steal rating stays at CA 130's level, as a
+            // real player's does (RealPlayers.StealAbilityPull), so made-up stars don't become the league's thieves.
+            double target = (a == Attr.Steal && !StealFollowsAbility ? StealMean(ca) : mean) * Profile(p.PrimaryPosition, a);
             double noise = _rng.NextGaussian(0, 1.6);
             double v = target + noise;
 
@@ -242,6 +264,9 @@ public sealed class PlayerGenerator
         // H609 (run 465): a real player's gamble comes from his real steal rate (15 + 15 a steal per 36: 31 for a typical
         // 1.1, 52 for a 2.5 specialist). The generator gave a steal-18 guard 54 on average, so made-up players gambled like
         // specialists and, with the thief's pick leaning on gamble, 7-16 men a season averaged 2.0+. Same draw, a lower slope.
-        t.GambleSteals = Math.Clamp((int)Math.Round((a[Attr.Steal] - 10) * 2 + _rng.NextGaussian(28, 8)), 5, 80);
+        // H656 (run 507): the draw's spread 8 → 5. Real gambles run 15 + 15 a steal per 36 (about 25-52 in the NBA), but with
+        // hundreds of made-up men in the league the old tail dealt several 55-60s a season to ordinary hands (steal 13-15),
+        // and at gamble power 5 they out-stole the real specialists. Same draw, so the stream doesn't move.
+        t.GambleSteals = Math.Clamp((int)Math.Round((a[Attr.Steal] - 10) * 2 + _rng.NextGaussian(28, GambleSpread)), 5, 80);
     }
 }
