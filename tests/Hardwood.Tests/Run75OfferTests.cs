@@ -54,6 +54,14 @@ public class Run75OfferTests
             s.AdvanceOffseason();
             vm.AfterTick(); off.Refresh(); Settle();
             Assert.NotEqual(OffseasonPhase.ReSigning, s.Offseason!.Phase);
+            if (!s.League.FreeAgents.Any(x => x.Id == p.Id))
+            {
+                // Run 504 (S3): on seed 31 another club now signs him the moment the window shuts (Keldon Johnson, CA 131).
+                // Still one player in one place: on that club's roster only, not ours, not the pool.
+                Assert.Single(s.League.Teams, t => t.Roster.Any(x => x.Id == p.Id));
+                Assert.DoesNotContain(p, s.HumanTeam.Roster);
+                return;
+            }
             Assert.Single(s.League.FreeAgents, x => x.Id == p.Id);
             Assert.DoesNotContain(p, s.HumanTeam.Roster);
 

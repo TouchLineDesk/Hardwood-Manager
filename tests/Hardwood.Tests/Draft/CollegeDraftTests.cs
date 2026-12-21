@@ -102,11 +102,16 @@ public class CollegeDraftSessionTests
         {
             var path = Path.Combine(dir, "career.hwsave");
             // The strongest real club: almost always top three in its division, so it has a pick.
+            // Run 504 (S3): tiredness moved seed 31's results; the strongest club that ends the season with a pick (of the top three).
             var probe = GameSession.NewGame(31, 1, null);
-            int id = probe.League.Teams.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).First().Id;
-            var s = GameSession.NewGame(31, id, path);
-            int guard = 0;
-            while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+            GameSession s = null!;
+            foreach (var id in probe.League.Teams.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).Take(3).Select(t => t.Id))
+            {
+                s = GameSession.NewGame(31, id, path);
+                int guard = 0;
+                while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+                if (s.Offseason?.PickOwners.Contains(s.HumanTeam) == true) break;
+            }
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             var o = s.Offseason!;
             Assert.True(o.CollegeDraftOn);

@@ -35,7 +35,10 @@ public class TirednessTests
     {
         var p = Man();
         Tiredness.AfterGame(p, 36, 48, Day, Cfg);
-        Assert.Equal(Cfg.TiredPerGame, Tiredness.At(p, Day, Cfg), 3);
+        Assert.Equal(Cfg.TiredPerGame, p.Tired, 3);
+        Assert.Equal(0, Tiredness.At(p, Day, Cfg));   // the same day again reads what he carried in (a replay plays the same)
+        Tiredness.AfterGame(p, 36, 48, Day, Cfg);    // a replay of that night doesn't pile up
+        Assert.Equal(Cfg.TiredPerGame, p.Tired, 3);
         double nextDay = Tiredness.At(p, Day.AddDays(1), Cfg), twoDays = Tiredness.At(p, Day.AddDays(2), Cfg);
         _out.WriteLine($"after 36 min: {Cfg.TiredPerGame:0.000}; next day {nextDay:0.000}; two days {twoDays:0.000}; three {Tiredness.At(p, Day.AddDays(3), Cfg):0.000}");
         Assert.True(nextDay > 0.05, "tired at a back-to-back's tip");
@@ -51,7 +54,11 @@ public class TirednessTests
         var p = Man();
         Tiredness.AfterGame(p, 36, 48, Day, Cfg);
         Tiredness.AfterGame(p, 36, 48, Day.AddDays(1), Cfg);
-        double b2b = Tiredness.At(p, Day.AddDays(1), Cfg);
+        double b2b = p.Tired;
+        // Out of date order: an earlier night played later never piles up or moves the date back.
+        Tiredness.AfterGame(p, 36, 48, Day, Cfg);
+        Assert.Equal(b2b, p.Tired);
+        Assert.Equal(Day.AddDays(1), p.TiredOn);
         Assert.True(b2b > Cfg.TiredPerGame * 1.4, $"two nights running pile up ({b2b:0.000})");
 
         var iron = Man(stamina: 20); var soft = Man(stamina: 2);
@@ -99,7 +106,7 @@ public class TirednessTests
             {
                 var day = new DateOnly(2026, 11, 1).AddDays(i * 3);
                 foreach (var p in home.Roster.Concat(away.Roster)) { p.Tired = 0; p.TiredOn = null; p.Injury = null; }
-                if (tired) foreach (var p in home.Roster) { p.Tired = 0.30; p.TiredOn = day; }
+                if (tired) foreach (var p in home.Roster) { p.Tired = 0.45; p.TiredOn = day.AddDays(-1); }
                 var g = new GameSimulator().Simulate(home, away, lg.Rules, 9000 + (ulong)i, date: day);
                 sum += g.Home.Points - g.Away.Points;
             }
@@ -135,7 +142,7 @@ public class TirednessTests
             for (int i = 0; i < 150; i++)
             {
                 var on = new DateOnly(2026, 11, 1).AddDays(i);
-                foreach (var p in healthy) { p.Tired = tired ? 0.12 : 0; p.TiredOn = tired ? on : null; }
+                foreach (var p in healthy) { p.Tired = tired ? 0.20 : 0; p.TiredOn = tired ? on.AddDays(-1) : null; }
                 n += Lineups.Sits(team, healthy, on, Cfg).Count(p => healthy.IndexOf(p) < 8);
             }
             return n;

@@ -18,9 +18,12 @@ public static class Tiredness
     /// <summary>His tiredness on <paramref name="on"/> (0 fresh; a heavy back-to-back about 0.1–0.15; packed weeks more).</summary>
     public static double At(Player p, DateOnly on, EngineConfig cfg)
     {
-        if (!cfg.TirednessCarries || p.Tired <= 0 || p.TiredOn is not { } last) return 0;
+        if (!cfg.TirednessCarries || p.TiredOn is not { } last) return 0;
         int days = on.DayNumber - last.DayNumber;
-        if (days <= 0) return p.Tired;
+        // Run 504's CI: the day of his last game again (a replay, or a page asking about tonight) reads what he carried
+        // into that game, so a replayed game plays the same; a game before it (out of date order) starts fresh.
+        if (days == 0) return p.TiredTip;
+        if (days < 0 || p.Tired <= 0) return 0;
         return Math.Max(0, p.Tired - days * RecoveryPerDay(p, on, cfg));
     }
 
@@ -47,10 +50,12 @@ public static class Tiredness
     public static void AfterGame(Player p, double minutes, int gameMinutes, DateOnly on, EngineConfig cfg)
     {
         if (!cfg.TirednessCarries) return;
-        double before = At(p, on, cfg);
+        if (p.TiredOn is { } last && on < last) return;   // out of date order: never moves the date back or piles up
+        double before = At(p, on, cfg);                    // the same day again: what he carried into that game
         double load = Load(p, minutes, gameMinutes, cfg);
-        if (load <= 0 && before <= 0) return;
-        p.Tired = Math.Round(Math.Min(1.0, before + load), 4);   // rounded so a save keeps it exactly
+        if (load <= 0 && before <= 0 && p.TiredOn == null) return;
+        p.TiredTip = Math.Round(before, 4);
+        p.Tired = Math.Round(Math.Min(1.0, before + load), 4);   // rounded so a save keeps them exactly
         p.TiredOn = on;
     }
 

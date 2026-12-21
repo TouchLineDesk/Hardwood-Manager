@@ -52,10 +52,15 @@ public class SummerDatesTests
         {
             var path = Path.Combine(dir, "career.hwsave");
             var probe = GameSession.NewGame(31, 1, null);
-            int id = probe.League.Teams.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).First().Id;
-            var s = GameSession.NewGame(31, id, path);
-            int guard = 0;
-            while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+            // Run 504 (S3): tiredness moved seed 31's results; the strongest club that ends the season with a pick (of the top three).
+            GameSession s = null!;
+            foreach (var id in probe.League.Teams.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).Take(3).Select(t => t.Id))
+            {
+                s = GameSession.NewGame(31, id, path);
+                int guard = 0;
+                while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+                if (s.Offseason?.PickOwners.Contains(s.HumanTeam) == true) break;
+            }
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             int year = s.League.Season + 1;
 
@@ -89,8 +94,8 @@ public class SummerDatesTests
             Assert.Contains(back.Inbox, m => m.Title == "Free agency is open" && m.Date == SummerCalendar.FreeAgencyOpens(year));
             _out.WriteLine(story.Title + "\n" + story.Body);
 
-            guard = 0;
-            while (back.Phase == SessionPhase.Offseason && guard++ < 40)
+            int guard2 = 0;
+            while (back.Phase == SessionPhase.Offseason && guard2++ < 40)
             {
                 back.Delegated.Signings = true;   // the director makes up the numbers, as a coach who hands the summer over
                 back.AdvanceOffseason();

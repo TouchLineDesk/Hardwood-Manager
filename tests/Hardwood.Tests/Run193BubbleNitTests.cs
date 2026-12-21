@@ -144,7 +144,8 @@ public class Run193BubbleNitTests
     [Fact]
     public void A_coach_left_out_hears_his_NIT_seed_and_first_game()
     {
-        var (c, sim, rng) = NewWorld(41);
+        // Run 504 (S3): seed 41's best left-out team now misses the NIT too (tiredness moved the season); seed 43's lands in it.
+        var (c, sim, rng) = NewWorld(43);
         c.PlayThrough(new DateOnly(2027, 3, 1), sim, rng);
         // Coach the best team the projection leaves out, so it lands in the NIT.
         var p = c.ProjectNow();

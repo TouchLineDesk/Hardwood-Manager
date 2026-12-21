@@ -103,6 +103,8 @@ public sealed class Player
     /// Recovery is worked out from the date; saved in the people store (older saves: everyone fresh).</summary>
     public double Tired { get; set; }
     public DateOnly? TiredOn { get; set; }
+    /// <summary>S3 (run 504): what he carried into that last game (so the same day asked again reads the same).</summary>
+    public double TiredTip { get; set; }
 
     public Injury? Injury { get; set; }
     public List<Injury> InjuryHistory { get; } = new();

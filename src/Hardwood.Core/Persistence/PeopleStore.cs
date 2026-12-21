@@ -46,12 +46,12 @@ public static class PeopleStore
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('promises', $v)", ("$v", SaveFile.ToJson(s.Promises)));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('history', $v)", ("$v", SaveFile.ToJson(s.MoodHistory)));
         // S3 (run 504): each tired man's tiredness after his last game and its date (fresh men aren't written).
-        var tired = Everyone(s).Where(p => p.Tired > 0 && p.TiredOn != null).DistinctBy(p => p.Id)
-            .ToDictionary(p => p.Id, p => new PlayerTired(p.Tired, p.TiredOn!.Value));
+        var tired = Everyone(s).Where(p => (p.Tired > 0 || p.TiredTip > 0) && p.TiredOn != null).DistinctBy(p => p.Id)
+            .ToDictionary(p => p.Id, p => new PlayerTired(p.Tired, p.TiredOn!.Value, p.TiredTip));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('tired', $v)", ("$v", SaveFile.ToJson(tired)));
     }
 
-    private sealed record PlayerTired(double Tired, DateOnly On);
+    private sealed record PlayerTired(double Tired, DateOnly On, double Tip = 0);
 
     /// <summary>S3 (run 504): every player the session can reach (the top league, its free agents, the club abroad, and everyone elsewhere).</summary>
     private static IEnumerable<Player> Everyone(GameSession s) =>
@@ -95,7 +95,7 @@ public static class PeopleStore
         // S3 (run 504): older saves have no key, and everyone starts fresh.
         if (Get("tired") is { } tdj && SaveFile.FromJson<Dictionary<int, PlayerTired>>(tdj) is { } tired)
             foreach (var p in Everyone(s))
-                if (tired.TryGetValue(p.Id, out var t)) { p.Tired = t.Tired; p.TiredOn = t.On; }
+                if (tired.TryGetValue(p.Id, out var t)) { p.Tired = t.Tired; p.TiredOn = t.On; p.TiredTip = t.Tip; }
         if (Get("promises") is { } prj && SaveFile.FromJson<List<Promise>>(prj) is { } promises)
         {
             s.Promises.Clear();
