@@ -73,6 +73,10 @@ public sealed record CompetitionBrand(string Names, string Text, string Line, st
 
     public static CompetitionBrand Cup() => new(Join(NbaCup.Name), MarkOf(NbaCup.Name.Replace(" Cup", "")), "CUP", "CUP", BroadcastPackage.CupPaint, BroadcastPackage.CupInk, NbaCup.Name);
 
+    /// <summary>Run 499: the National Cup (every US club's knockout cup): its own mark, in every round.</summary>
+    public static CompetitionBrand NationalCup() => new(Join(Hardwood.Core.Season.NationalCup.Name, "US National Cup"), "NATIONAL", "CUP", "NAT CUP", NationalCupBack, White, Hardwood.Core.Season.NationalCup.Name);
+    private const string NationalCupBack = "#7A1F2B";
+
     /// <summary>A continental cup: its own mark, in every round.</summary>
     public static CompetitionBrand Continental(string name, string shortName) => new(Join(name, Alias(name, shortName)), MarkOf(name), "", MarkOf(name), ColourOf(name), White, name);
 
@@ -125,7 +129,7 @@ public sealed record CompetitionBrand(string Names, string Text, string Line, st
     {
         string top = Core.Names.Brand.TopShort;
         static IEnumerable<string> Book(string name, string sh, bool t) => new[] { League(name, sh, t).Names, Playoffs(name, sh, "", t).Names, Playoffs(name, sh, "Finals", t).Names };
-        yield return (top, Book(Core.Names.Brand.TopShort, top, true).Append(Cup().Names).Append(Postseason.ThirdPlaceName).Append(UsaPyramid.PromotionRound).ToList());
+        yield return (top, Book(Core.Names.Brand.TopShort, top, true).Append(Cup().Names).Append(NationalCup().Names).Append(Postseason.ThirdPlaceName).Append(UsaPyramid.PromotionRound).ToList());
         yield return ($"{top} rounds and divisions", new[] { "East First Round", "West First Round", "East Semifinals", "West Semifinals", "East Finals", "West Finals" }.Select(r => RoundNames(top, r))
             .Concat(new[] { NbaCup.QuarterFinal, NbaCup.SemiFinal, NbaCup.Final }.Select(r => RoundNames(NbaCup.Name, r)))
             .Concat(UsaPyramid.EastDivisions.Concat(UsaPyramid.WestDivisions).Select(d => DivisionNames(top, d))).ToList());

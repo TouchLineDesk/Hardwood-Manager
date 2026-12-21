@@ -241,6 +241,7 @@ public sealed partial class GameSession
                     f.Played ? (home ? f.HomePts : f.AwayPts) : null, f.Played ? (home ? f.AwayPts : f.HomePts) : null, r)
                     { Group = ScheduleFilter.ProGroup(comp.Profile.Name, f.Stage, HumanLeagueName) });
             }
+            list.AddRange(MyNationalCupGames());   // run 499
             return list.OrderBy(g => g.Date).ToList();
         }
         if (InCollege)
@@ -282,6 +283,8 @@ public sealed partial class GameSession
                 f.Played ? (home ? f.HomePts : f.AwayPts) : null, f.Played ? (home ? f.AwayPts : f.HomePts) : null, r)
                 { Group = ScheduleFilter.ProGroup(comp.Profile.Name, f.Stage, HumanLeagueName), NotCoached = f.Played && r == null && (f.Date <= Job.HiredOn || !Job.Employed) });
         }
+        // Run 499: a US pyramid club's National Cup ties, in date order with its league games.
+        if (MyClubInPyramid) { list.AddRange(MyNationalCupGames()); return list.OrderBy(g => g.Date).ToList(); }
         return list;
     }
 

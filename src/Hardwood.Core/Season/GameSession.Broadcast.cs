@@ -26,6 +26,7 @@ public sealed partial class GameSession
                 (ranked && theirs) || (g.Rivalry != null && (ranked || theirs)));
         }
         if (g.Competition == NbaCup.Name) return CupBroadcast(g.Date, g.Stage);
+        if (g.Competition == NationalCup.Name) return CupBroadcast(g.Date, g.Stage, NationalCup.Name);   // run 499
         if (g.Competition == League.Name) return TopNight(home, away, g.Date, g.Stage);
         var comp = World.Competitions.FirstOrDefault(c => c.Profile.Name == g.Competition);
         return comp == null ? Regional(home) : WorldNight(comp, home, away, g.Date, g.Stage);
@@ -41,6 +42,7 @@ public sealed partial class GameSession
             return new(BroadcastKind.Event, o, $"{title} · {nat.Group.ToUpperInvariant()}", o.Code, nat.Group.ToUpperInvariant(), Title: title);
         }
         if (_liveCup is { } tie) return CupBroadcast(Today, tie.Round);
+        if (_liveNationalCup is { } ntie) return CupBroadcast(Today, NationalCup.Rounds[ntie.Round], NationalCup.Name);   // run 499
         if (_liveSeries is { } se) return TopNight(home, away, Today, se.Round);
         if (_liveWorld is { } w) return WorldNight(w.comp, home, away, Today, w.fixture.Stage);
         var opp = home == HumanTeam ? away : home;
@@ -117,10 +119,10 @@ public sealed partial class GameSession
         return new(BroadcastKind.Holiday, o, $"{o.Code.ToUpperInvariant()} {h.Name}", h.Name, Holiday: h);
     }
 
-    private static BroadcastNight CupBroadcast(DateOnly d, string round)
+    private static BroadcastNight CupBroadcast(DateOnly d, string round, string? name = null)
     {
         var o = Broadcasters.Current.National("top")[0];
-        string cup = NbaCup.Name.ToUpperInvariant();
+        string cup = (name ?? NbaCup.Name).ToUpperInvariant();
         return new(BroadcastKind.Cup, o, $"{cup} · {round.ToUpperInvariant()}", cup, round.ToUpperInvariant(), Title: cup);
     }
 
