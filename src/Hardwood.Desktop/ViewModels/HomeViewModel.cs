@@ -285,7 +285,7 @@ public sealed partial class HomeViewModel : PageViewModel
                 + (orec.Games > 0 ? $" · they're {orec.Wins}-{orec.Losses}" : "");
             GameTag = CollegeGameTag(s, team, next);
             // K54 (run 501): a playoff game says which series, which game, the score and who has home court.
-            if (SeriesTag(s, team) is { } st) GameTag = st + (GameTag.Length > 0 ? " · " + GameTag : "");
+            if (s.HumanSeries is { } cur && next.Opponent == (cur.Higher == team ? cur.Lower : cur.Higher) && SeriesTag(s, team) is { } st) GameTag = st + (GameTag.Length > 0 ? " · " + GameTag : "");
             // L2 (run 475, K81): a derby says so, with your record in it.
             if (!s.InCollege && s.DerbyOf(team, opp) is { } derby)
                 GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + derby.Title + (s.DerbyRecordLine(opp, derby) is { } dl ? $": {dl}" : "");
@@ -311,7 +311,7 @@ public sealed partial class HomeViewModel : PageViewModel
             Opponent = opp;
             bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(hs.Round);
             NextGame = $"{hs.Round}: vs {opp.FullName}";
-            GameTag = SeriesTag(s, team) ?? "";
+            GameTag = SeriesTag(s, team, withScore: false) ?? "";   // review: NextDetail already starts "Series 1-0"
             NextDetail = $"Series {hs.ScoreFor(team)}"
                 + (third ? $" · the {Hardwood.Core.Season.Postseason.ThirdPlaceName.ToLowerInvariant()}: each division's third-placed club plays for a trophy, prize money and an extra draft pick" : "")
                 + (s.NextClubGame is { } pg && pg.Date > s.Today ? $". Next game {pg.Date:ddd, MMM d}." : ". Continue plays the next game.");   // S1 (run 469): a day off between games
@@ -572,12 +572,12 @@ public sealed partial class HomeViewModel : PageViewModel
     public bool HasOpponent => Opponent != null;
 
     /// <summary>K54 (run 501): "West First Round · Game 1 · series 0-0 · home court: yours" while your NBA series is on; null otherwise.</summary>
-    public static string? SeriesTag(GameSession s, Team team)
+    public static string? SeriesTag(GameSession s, Team team, bool withScore = true)
     {
         if (!s.InNabl || s.Phase != SessionPhase.Postseason || s.HumanSeries is not { Complete: false } hs) return null;
         var opp = hs.Higher == team ? hs.Lower : hs.Higher;
         string court = hs.WinsNeeded == 1 ? "" : $" · home court: {(hs.Higher == team ? "yours" : opp.Abbreviation)}";
-        string game = hs.WinsNeeded == 1 ? "win or go home" : $"Game {hs.GameNumber} of {hs.WinsNeeded * 2 - 1} · series {hs.ScoreFor(team)}";
+        string game = hs.WinsNeeded == 1 ? GameSession.OneGameWords(hs.Round) : $"Game {hs.GameNumber} of {hs.WinsNeeded * 2 - 1}" + (withScore ? $" · series {hs.ScoreFor(team)}" : "");
         return $"{hs.Round} · {game}{court}";
     }
 

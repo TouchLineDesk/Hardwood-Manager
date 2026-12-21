@@ -16,13 +16,20 @@ public sealed partial class GameSession
     }
 
     internal static string PlayoffEveTitle(Series hs, Team opp) =>
-        Postseason.IsThirdPlace(hs.Round) ? $"{hs.Round}: you play the {opp.FullName}" : $"The playoffs begin: the {opp.FullName} in the {hs.Round}";
+        Postseason.IsThirdPlace(hs.Round) || IsPlayIn(hs.Round) ? $"{hs.Round}: you play the {opp.FullName}" : $"The playoffs begin: the {opp.FullName} in the {hs.Round}";
+
+    /// <summary>Review (run 501): a play-in game, where "win or go home" isn't true for the 7/8 game.</summary>
+    internal static bool IsPlayIn(string round) => round.Contains("Play-In", StringComparison.Ordinal);
+
+    /// <summary>A one-game round's words: the 7/8 play-in's loser gets one more chance.</summary>
+    public static string OneGameWords(string round) =>
+        round.EndsWith("7/8", StringComparison.Ordinal) ? "win and you're the 7th seed; lose and you get one more chance" : "win or go home";
 
     internal string PlayoffEveBody(Series hs, Team opp)
     {
         bool ours = hs.Higher == HumanTeam;
         int games = hs.WinsNeeded * 2 - 1;
-        string format = hs.WinsNeeded == 1 ? "One game, win or go home." : $"Best of {games}: first to {hs.WinsNeeded} wins.";
+        string format = hs.WinsNeeded == 1 ? $"One game: {OneGameWords(hs.Round)}." : $"Best of {games}: first to {hs.WinsNeeded} wins.";
         string venues = hs.WinsNeeded switch { 1 => "", 2 => "Games 1 and 3", _ => "Games 1, 2, 5 and 7" };
         string court = hs.WinsNeeded == 1
             ? (ours ? "It's at your place." : $"It's at the {opp.FullName}'s.")

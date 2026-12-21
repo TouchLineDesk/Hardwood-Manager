@@ -493,6 +493,8 @@ public sealed partial class GameSession
         var rng = CareerRng(3);
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
+            // Review (run 501, H647): an older save's opening at a smaller program isn't sold as a bigger job.
+            .Where(x => !SmallerProgram(x.team!))
             // H349 (run 314): your own side's bigger jobs first, then the moves across (each side ranked in its own terms).
             .OrderBy(x => MoveKind(x.team!) == JobMove.StepUp ? 0 : 1)
             // Run 416 (review): a clearly bigger program (a blue blood with a thin roster this year) comes before the roster-ranked jobs.

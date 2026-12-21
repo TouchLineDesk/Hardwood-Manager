@@ -53,6 +53,19 @@ public class PolishBatch501Tests
     }
 
     [Fact]
+    public void Out_of_work_the_board_mail_lights_the_badge_and_the_play_in_reads_right()
+    {
+        var w = RealWorldData.NewWorld(31, 2026).League;
+        var s = GameSession.NewGame(31, w.Teams.First(t => t.Abbreviation == "CHA").Id, null, outOfWork: true);
+        s.MarkAllRead();
+        s.Post("Job offer: Somewhere", "Accept or decline on the Board page.", "Board");
+        Assert.Equal(1, InboxRules.BadgeCount(s));
+        // Review: the 7/8 play-in's loser plays again.
+        Assert.Equal("win or go home", GameSession.OneGameWords("East Play-In 9/10"));
+        Assert.StartsWith("win and you're the 7th seed", GameSession.OneGameWords("East Play-In 7/8"));
+    }
+
+    [Fact]
     public void A_missed_goal_costs_something_at_the_top_of_the_band()
     {
         (double Conf, string Body) Review(double start)

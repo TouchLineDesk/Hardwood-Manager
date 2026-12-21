@@ -1602,7 +1602,7 @@ public static class Board
         // H638 (run 501): a missed goal costs something even at the top of the band. BC Jonava (an impatient owner) went 23-13, first
         // in the LKL, lost in the first round with "win a playoff round" set, and stayed at 100. Below the band H70's rule stands
         // (a pro "satisfied" never comes with a fall); above it the season ends a few points under where it began.
-        if (!ctx.IsCollege && !sacked && diff < 0 && !champions && !continental && !deepRun && !(up && !relegated) && seasonStart > SatisfiedCeiling)
+        if (!ctx.IsCollege && !sacked && diff < 0 && !lateHire && !shielded && !firstSeason && !champions && !continental && !deepRun && !(up && !relegated) && seasonStart > SatisfiedCeiling)
             job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart - MissedGoalTopCost));
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).

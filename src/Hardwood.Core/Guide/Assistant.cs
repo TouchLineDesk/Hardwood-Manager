@@ -409,8 +409,6 @@ public static class Assistant
         ("Schedule & Results", "The fixture list and every result, with box scores."),
     };
 
-    /// <summary>H369 (run 320): trades exist only in a top league that isn't an open market (as <c>TransactionsViewModel.TradesOpen</c>);
-    /// everywhere else the assistant doesn't send the coach looking for them.</summary>
     /// <summary>The unread mail worth reading: the last fortnight's board, medical, transfer, squad and staff news, newest first.
     /// K77 (run 501): the Inbox's badge and header count the same messages the assistant does.</summary>
     public static List<InboxMessage> WorthReading(GameSession s)
@@ -423,6 +421,8 @@ public static class Assistant
     /// <summary>How far back unread mail still counts as worth reading.</summary>
     public const int WorthReadingDays = 14;
 
+    /// <summary>H369 (run 320): trades exist only in a top league that isn't an open market (as <c>TransactionsViewModel.TradesOpen</c>);
+    /// everywhere else the assistant doesn't send the coach looking for them.</summary>
     public static bool TradesOpen(GameSession s) => !s.League.Finance.OpenMarket && s.InNabl;
     private const string NoTradesFirstStep = "Signing free agents and transfer bids (no trades: players move for a fee while the window is open).";
     private const string NoTradesPageTip = "Sign free agents, bid for players at other clubs and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.";

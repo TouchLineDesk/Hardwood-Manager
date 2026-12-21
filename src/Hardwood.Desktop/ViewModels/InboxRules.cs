@@ -27,7 +27,8 @@ public static class InboxRules
     /// world news don't light the badge.</summary>
     public static int BadgeCount(GameSession s)
     {
-        if (!s.Employed) return 0;
+        // Review (run 501): out of work, a job offer is the mail that matters most: the board's unread mail lights the badge.
+        if (!s.Employed) return s.Inbox.Count(m => !m.Read && m.Category == "Board");
         var ids = Hardwood.Core.Guide.Assistant.WorthReading(s).Select(m => m.Id).ToHashSet();
         foreach (var m in s.Inbox) if (IsQuestion(s, m)) ids.Add(m.Id);
         return ids.Count;
