@@ -332,8 +332,9 @@ public sealed partial class PreGameViewModel : PageViewModel
     /// H357 (run 391): in a pro game a computer coach's rest night too (<see cref="Lineups.Sits"/>).</summary>
     private IEnumerable<Player> OutOf(Team t, DateOnly on) => t.Roster.Except(Lineups.Dressed(t, on, _rest));
     private Hardwood.Core.Engine.EngineConfig? _rest;
-    /// <summary>Why a man is out: his injury or ineligibility, else a rest night.</summary>
-    private static string Why(Player p, DateOnly on) => p.OutShort(on) is { Length: > 0 } s ? s : "Resting";
+    /// <summary>Why a man is out: his injury or ineligibility, else a rest night (H571, run 508: on your side, your assistant's
+    /// call while the rotation is his).</summary>
+    private static string Why(Player p, DateOnly on, bool ours) => p.OutShort(on) is { Length: > 0 } s ? s : ours ? "Resting: your assistant's call (set his minutes on Rotation to play him)" : "Resting";
 
     private BoxTile NewsTile(Team us, Team them)
     {
@@ -341,7 +342,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         var u = Out(us); var t = Out(them);
         string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => Lineups.Label(p, (u.Contains(p) ? us : them).Roster))) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
         string sub = string.Join(" · ", new[] { u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : $"{them.Abbreviation}: all fit" });
-        string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {Why(p, _date)}"));
+        string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {Why(p, _date, u.Contains(p))}"));
         return new("TEAM NEWS", u.Count + t.Count == 0 ? "All fit" : $"{u.Count} out · {t.Count} theirs", u.Count > 0 ? Amber : t.Count > 0 ? Green : Grey, sub,
             u.Count > 0 ? EdgeAmber : t.Count > 0 ? EdgeGreen : EdgeGrey, tip.Length > 0 ? tip : "Nobody is out on either side");
     }
@@ -479,11 +480,13 @@ public sealed partial class PreGameViewModel : PageViewModel
             MismatchFg = bad.Count == 0 ? Green : Red;
         }
         var start = ours.Select(p => p.Id).ToHashSet();
-        var bench = CoachAi.Rotation(us, game.Date).Where(p => !start.Contains(p.Id)).Take(6).Select(p => s.ShowsTired(p, game.Date)
+        var bench = CoachAi.RotationTonight(us, game.Date, s.InCollege).Where(p => !start.Contains(p.Id)).Take(6).Select(p => s.ShowsTired(p, game.Date)
             ? new BenchChip($"{Lineups.Label(p, us.Roster)} · tired", Chip, Amber, $"{p.Name} is {Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()}: open his profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))   // S3 part 2 (run 505)
             : new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
         bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
-            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));
+            .Select(p => p.OutShort(game.Date) is { Length: > 0 }
+                ? new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date, true)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))
+                : new BenchChip($"{Lineups.Label(p, us.Roster)} · rests", Chip, Amber, $"{p.Name}: {Why(p, game.Date, true)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));   // H571 (run 508): your assistant's rest night
         Bench = bench;
     }
 

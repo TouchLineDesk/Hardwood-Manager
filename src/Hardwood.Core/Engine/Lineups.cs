@@ -36,9 +36,11 @@ public static class Lineups
 
     /// <summary>
     /// H357 (run 391): the nights a computer coach sits a fit man, as NBA coaches do: the end of the rotation (the ninth and
-    /// tenth best) on a coach's decision, and his veterans (32+) and his two best on a rest night. Only a computer-run pro club (never
-    /// yours, even when your assistant decides; not a national side)
-    /// (<c>Tactic.Auto</c>) with no rotation of its own, only October to March (never the spring's playoffs; H616, run 464: a club
+    /// tenth best) on a coach's decision, and his veterans (32+) and his two best on a rest night. A computer-run pro club
+    /// (<c>Tactic.Auto</c>) with no rotation of its own, and (H571 and H681, run 508) your club while your assistant runs the
+    /// rotation (no minutes of your own on the Rotation page, whoever picks the tactics): he rests your men by the same rule,
+    /// tiredness and a sewn-up top seed included, so a coached club neither wears its stars down nor plays them every night
+    /// of a coast. Not a national side. Only October to March (never the spring's playoffs; H616, run 464: a club
     /// coasting to the top seed also rests its three best on its marked April nights), and never below
     /// nine dressed. Each night is a hash of the man and the date, not a draw, so no other result's dice move and the same
     /// night always gives the same answer. A coach's own rotation (a depth chart with minutes) is never touched.
@@ -46,7 +48,8 @@ public static class Lineups
     public static HashSet<Player> Sits(Team team, IReadOnlyList<Player> healthy, DateOnly on, EngineConfig cfg)
     {
         var sits = new HashSet<Player>();
-        if (team.Coach != null || !team.Tactic.Auto || team.DepthChart is { MinutesTargets.Count: > 0 }) return sits;   // your club: never
+        if (team.DepthChart is { MinutesTargets.Count: > 0 }) return sits;   // a coach's own rotation (yours on the Rotation page): never
+        if (team.Coach == null && !team.Tactic.Auto) return sits;            // a computer club only when its coach picks (H571: yours whenever the rotation is your assistant's)
         if (team.Division == "FIBA") return sits;   // a national side (NationalTeams' division): a window has no nights to spare
         // H616 (run 464): a club coasting to the top seed rests its best men, April's last regular-season nights included.
         bool coast = team.CoastOn == on && cfg.CoastRestChance > 0;
@@ -71,6 +74,10 @@ public static class Lineups
         }
         return sits;
     }
+
+    /// <summary>H571 (run 508): whether your assistant picks who rests tonight (your club has no minutes of its own), so the
+    /// pages say a rest night is his call, not the engine's.</summary>
+    public static bool AssistantRests(Team team) => team.DepthChart is not { MinutesTargets.Count: > 0 };
 
     /// <summary>H616 (run 464): whether a club with this record coasts tonight: <see cref="EngineConfig.CoastFromGames"/>+ games
     /// played at a <see cref="EngineConfig.CoastPace"/>+ win share.</summary>

@@ -302,7 +302,8 @@ public static class Assistant
                             : "Until they're back the rotation starts the best healthy fits in their places. Pick others on the Rotation page if you prefer.", "Rotation");
                 }
                 // S3 part 2 (run 505; Danny: "resting a star is a real decision"): a starter who reads Tired or Worn out for a
-                // game today or tomorrow. The engine doesn't rest your men for you, so it's said once per game day.
+                // game today or tomorrow, said once per game day. H571 (run 508): while the rotation is the assistant's (no minutes
+                // of your own) he rests men by the computer coaches' rule, so a tired starter he sits is told as his call.
                 if (s.NextClubGame is { } nextGame && nextGame.Date <= today.AddDays(1))
                 {
                     var tired = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
@@ -312,12 +313,24 @@ public static class Assistant
                     {
                         bool b2b = s.NextIsBackToBack;
                         string when = nextGame.Date == today ? "tonight" : "tomorrow";
-                        string words = tired.Count == 1 ? Engine.Tiredness.Word(s.TirednessOn(tired[0], nextGame.Date)).ToLowerInvariant() : "tired";
-                        yield return new($"tired-{nextGame.Date:yyyyMMdd}-{string.Join('.', tired.Select(p => p.Id))}", TiredPriority,
-                            $"{Names(tired)} {(tired.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
-                            "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
-                            + $"Resting {(tired.Count == 1 ? "him" : "them")} or cutting {(tired.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
-                            + "two days off clears most of it.", "Rotation");
+                        var dressed = s.InCollege ? null : Engine.Lineups.Dressed(team, nextGame.Date, Engine.EngineConfig.Default).ToHashSet();
+                        var resting = dressed == null ? new List<Player>() : tired.Where(p => !dressed.Contains(p)).ToList();
+                        var playing = tired.Except(resting).ToList();
+                        if (playing.Count == 0)
+                            yield return new($"tired-{nextGame.Date:yyyyMMdd}-{string.Join('.', tired.Select(p => p.Id))}", TiredPriority,
+                                $"I'm resting {Names(resting)} {when}" + (b2b ? ", the second night running" : ""),
+                                $"{(resting.Count == 1 ? "He's" : "They're")} tired, and while the rotation is mine I rest tired men as the other coaches do. "
+                                + $"Set {(resting.Count == 1 ? "his" : "their")} minutes on the Rotation page if you want {(resting.Count == 1 ? "him" : "them")} to play.", "Rotation");
+                        else
+                        {
+                            string words = playing.Count == 1 ? Engine.Tiredness.Word(s.TirednessOn(playing[0], nextGame.Date)).ToLowerInvariant() : "tired";
+                            yield return new($"tired-{nextGame.Date:yyyyMMdd}-{string.Join('.', tired.Select(p => p.Id))}", TiredPriority,
+                                $"{Names(playing)} {(playing.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
+                                "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
+                                + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
+                                + $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
+                                + "two days off clears most of it.", "Rotation");
+                        }
                     }
                 }
                 // Run 176 (academics' polish): an ineligible starter gets his own line; he can't play until his date.

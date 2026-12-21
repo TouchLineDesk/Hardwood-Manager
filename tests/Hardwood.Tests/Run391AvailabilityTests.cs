@@ -89,17 +89,26 @@ public sealed class Run391AvailabilityTests
         Assert.Equal(healthy.Count, Lineups.Dressed(team, day).Count);   // the old call: nobody rested
         Assert.All(sits, p => Assert.True(healthy.IndexOf(p) < 10));      // the top ten only
 
-        // Never: your club (even when your assistant decides), a coach's own rotation, the spring, a national side,
-        // or a side left with nine.
+        // H571 (run 508): your club rests by the same rule while the rotation is your assistant's, whoever picks the tactics.
         team.Coach = new Coach();
-        Assert.Empty(Lineups.Sits(team, healthy, day, cfg));
+        Assert.Equal(sits, Lineups.Sits(team, healthy, day, cfg));
+        team.Tactic.Auto = false;
+        Assert.Equal(sits, Lineups.Sits(team, healthy, day, cfg));
+        team.Tactic.Auto = true;
         team.Coach = null;
+        // Never: a coach's own rotation (yours included), a computer coach who picks by hand, the spring, a national side,
+        // or a side left with nine.
         team.Tactic.Auto = false;
         Assert.Empty(Lineups.Sits(team, healthy, day, cfg));
         team.Tactic.Auto = true;
         team.DepthChart = new DepthChart { Starters = healthy.Take(5).Select(p => p.Id).ToList(), MinutesTargets = healthy.Take(9).ToDictionary(p => p.Id, _ => 26.0) };
         Assert.Empty(Lineups.Sits(team, healthy, day, cfg));
+        Assert.False(Lineups.AssistantRests(team));
+        team.Coach = new Coach();
+        Assert.Empty(Lineups.Sits(team, healthy, day, cfg));   // your own minutes: resting is your call
+        team.Coach = null;
         team.DepthChart = null;
+        Assert.True(Lineups.AssistantRests(team));
         foreach (var month in new[] { 4, 5, 9 })
             Assert.Empty(Lineups.Sits(team, healthy, new DateOnly(day.Year + (month < 10 ? 1 : 0), month, Math.Min(day.Day, 28)), cfg));
         string division = team.Division;

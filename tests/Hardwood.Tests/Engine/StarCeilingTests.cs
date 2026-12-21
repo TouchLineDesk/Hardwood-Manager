@@ -71,14 +71,19 @@ public sealed class StarCeilingTests
         _out.WriteLine($"{team.Abbreviation}: top three rested {rested} of {3 * nights} man-nights ({share:P0})");
         Assert.InRange(share, 0.35, 0.65);
 
-        // A record off the pace clears the night; your club never coasts.
+        // A record off the pace clears the night. H571 (run 508): your club coasts too while the rotation is your assistant's,
+        // never with minutes of your own.
         var april = new DateOnly(2027, 4, 2);
         Lineups.MarkCoasting(team, 52, 12, april, cfg);
         Lineups.MarkCoasting(team, 45, 19, april, cfg);   // .703
         Assert.Null(team.CoastOn);
         Lineups.MarkCoasting(team, 52, 12, april, cfg);
+        var coasting = Lineups.Sits(team, healthy, april, cfg);
         team.Coach = new Coach();
+        Assert.Equal(coasting, Lineups.Sits(team, healthy, april, cfg));
+        team.DepthChart = new DepthChart { Starters = healthy.Take(5).Select(p => p.Id).ToList(), MinutesTargets = healthy.Take(9).ToDictionary(p => p.Id, _ => 26.0) };
         Assert.Empty(Lineups.Sits(team, healthy, april, cfg));
+        team.DepthChart = null;
         team.Coach = null;
         Assert.Empty(Lineups.Sits(team, healthy, april, new EngineConfig { CoastRestChance = 0 }));
     }
