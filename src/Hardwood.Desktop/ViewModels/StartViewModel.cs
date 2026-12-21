@@ -193,9 +193,7 @@ public sealed partial class StartViewModel : ViewModelBase
         // The world is built from the same seed as the career's, so club ids match.
         (_preview, _previewWorld) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, 2026, GameSession.DefaultFullSim);
         // Run 369: the owners and athletic directors, as a new career draws them (the goal on the team step).
-        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(_preview, seed);
-        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(_previewWorld.Clubs, seed);
-        if (_previewWorld.College != null) Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(_previewWorld.College.Programs, seed);
+        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(_preview, _previewWorld, seed);
         // The picker shows the clubs as the career will: with the name pack's names if there is one.
         Hardwood.Desktop.Graphics.NamePackService.Current(out _)?.ApplyToClubs(_preview, _previewWorld);
         FillTeams();

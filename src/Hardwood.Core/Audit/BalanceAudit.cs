@@ -92,8 +92,7 @@ public static class BalanceAudit
         report.Notes.Add("Real world: the NBA's real teams and players (R2).");
         // Owners as a career has them (run 34): each club's owner has his own ambition, which decides how far he builds
         // facilities and his transfer budget. Before, every audit club had the default owner (ambition 10).
-        Jobs.Board.EnsureOwnersAndCoaches(league, seed);
-        Jobs.Board.EnsureOwnersAndCoaches(world.Clubs, seed);
+        Jobs.Board.EnsureOwnersAndCoaches(league, world, seed);
         var career = new Career(new Rng(seed ^ 0xA0D17));
         var sim = new GameSimulator();
         var fin = league.Finance;

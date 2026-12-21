@@ -167,15 +167,15 @@ public sealed partial class GameSession
         World.SyncFitLevels();   // H517 review: the opening setup of a club abroad reads its own league's fits
         if (HumanTeam.Tactic.Auto && rngState == null) CoachAi.AssistantSetup(HumanTeam, InCollege);
         SyncAssistantEye();   // run 350: your assistant plans your games (his Coaching rating decides how often he misreads)
-        Jobs.Board.EnsureOwnersAndCoaches(League, seed);
-        Jobs.Board.EnsureOwnersAndCoaches(World.Clubs, seed);
+        // H312/H291 (run 500): every owner and athletic director in one pass (names by country, none shared).
+        Jobs.Board.EnsureOwnersAndCoaches(League, World, seed);
         // Club money (decision #88): new careers, and saves from before the money model, get budgets now.
         var moneyRng = new Rng(seed ^ 0x4D4F4E4559UL);
         Budgets.Initialize(League.Teams, 1, moneyRng);
         foreach (var c in World.Competitions.Where(c => c.Clubs.Count > 0)) Budgets.Initialize(c.Clubs, c.Profile.SalaryScale, moneyRng);
         HumanTeam.Coach = Coach;
         // College programs get athletic directors (the board's role) and coaches' names (C2, #168).
-        if (World.College != null) Jobs.Board.EnsureOwnersAndCoaches(World.College.Programs, seed);
+        // (College programs' athletic directors are drawn above with the rest, C2 #168.)
         // H203 and slice 9 (run 200): a new career's benches each have their own coach, and his past.
         if (rngState == null) UniqueBenches(seed);
         // Slice 11 (run 202): every rostered college player's origin (a new career; an older save's first load). No random draw.
@@ -197,6 +197,11 @@ public sealed partial class GameSession
         Names.NamePack? names = null, bool outOfWork = false, IEnumerable<string>? leftOut = null)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, season, fullSim ?? DefaultFullSim);
+        // Run 460's out-of-work start gives the club its own (real) coach back: read it before the draw below fills empty benches.
+        string realCoach = (league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId))?.CoachName ?? "";
+        // H312/H291 (run 500, review): owners are drawn on the whole world before any league is left out or a club renamed, as
+        // the start screen draws them, so the names the team step showed are the career's (no name clashes differently).
+        Jobs.Board.EnsureOwnersAndCoaches(league, world, seed);
         // Run 461: the leagues abroad the coach left out go now, after the whole world is drawn (the rest is unchanged).
         // The club picked keeps its league, even when it is only where an out-of-work start looked from.
         if (leftOut != null) world.LeaveOut(leftOut, humanTeamId);
@@ -204,7 +209,6 @@ public sealed partial class GameSession
         names?.ApplyToClubs(league, world);
         var team = league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId)
                    ?? throw new ArgumentException($"No club with id {humanTeamId}.", nameof(humanTeamId));
-        string realCoach = team.CoachName;   // run 460 (review): an out-of-work start gives the club its own coach back
         var session = new GameSession(league, team, seed, savePath != null ? new SaveFile(savePath) : null, world: world);
         if (coach != null) { session.Coach = coach; session.HumanTeam.Coach = coach; }
         session.HumanTeam.CoachName = session.Coach.Name;
