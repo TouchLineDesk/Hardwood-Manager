@@ -130,6 +130,8 @@ public sealed partial class WorldViewModel : PageViewModel
     public List<string> Categories { get; } = new() { "Points", "Rebounds", "Assists", "Steals", "Blocks", "FG%", "3P%", "Minutes" };
     [ObservableProperty] private string _category = "Points";
     [ObservableProperty] private int _tab;
+    /// <summary>K54 (run 501): the "Playoffs &amp; history" tab's index, for Home's bracket link.</summary>
+    public const int PlayoffsTab = 4;
     // Run 64 (review #13 rank 3): the Stats tab opens on leader cards; the table is one click away.
     public string[] StatsViews { get; } = { "Cards", "Full table" };
     [ObservableProperty] private string _statsView = "Cards";

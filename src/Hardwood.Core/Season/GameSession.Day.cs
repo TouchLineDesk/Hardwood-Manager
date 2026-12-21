@@ -339,6 +339,7 @@ public sealed partial class GameSession
                         (seed <= 6 ? "You are in the playoffs." : seed <= 10 ? "You are in the play-in." : (League.Finance.OpenMarket ? "Your season is over." : "Your season is over; the lottery awaits.")), "League");
                 }
                 PostPromotionPlayoffs(promotion);
+                if (InNabl) PostPlayoffEve();
             }
         }
         else if (Phase == SessionPhase.Postseason && Postseason != null)

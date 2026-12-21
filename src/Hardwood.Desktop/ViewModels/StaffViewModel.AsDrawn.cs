@@ -130,7 +130,9 @@ public sealed partial class StaffViewModel
             bool ending = s.StaffDealEnding(st);
             lines.Add(new(st.Name, Initials(st), StaffCards.RoleBrush(role), title, key, st.KeyAttribute, rank is { } r2 ? r2.Average * 5 : -1, rank is { } r3 ? Drawn.Ord(r3.Rank) : "",
                 rank is { } r4 ? $"{key} {st.KeyAttribute}: {Drawn.Ord(r4.Rank)} of {r4.Of} in the league · average {r4.Average:0.0}" : $"{key} {st.KeyAttribute} of 20. Other {(college ? "programs" : "clubs in this league")} aren't rated coach by coach.",
-                text, fg, row.JobTip + (rank != null && role is StaffRole.StrengthCoach or StaffRole.Physio ? $"\n\nAgainst the league's average man in the post, his style ({st.Style.ToLowerInvariant()}) included." : ""),
+                text, fg, row.JobTip + (rank != null && role is StaffRole.StrengthCoach or StaffRole.Physio ? $"\n\nAgainst the league's average man in the post, his style ({st.Style.ToLowerInvariant()}) included." : "")
+                    + (role is StaffRole.StrengthCoach ? "\n\nThe INJURIES tile above is the whole effect: him, the week's intensity and the medical centre."
+                       : role is StaffRole.Physio ? "\n\nThe RECOVERY tile above is the whole effect: him and the medical centre." : ""),
                 s.StaffDealEnds(st) is not { } ends ? "No end date" : ending ? "Ends this summer" : $"to {ends}", ending ? Drawn.Amber : Drawn.Grey,
                 (s.StaffDealEnds(st) == null ? "Staff contracts don't run out in this league" : ending ? "Press Profile to extend his deal, or he leaves this summer" : $"His deal ends in the summer of {s.StaffDealEnds(st)}") + $" · {row.Salary} a season",
                 better ? "Find better" : "Profile", better, better ? "Better candidates on the market would come" : isWeak ? "Nobody better on the market would come right now" : "His ratings, and extend or release him",
@@ -139,13 +141,29 @@ public sealed partial class StaffViewModel
         Lines = MarkPicked(lines);
         string Names(IEnumerable<StaffRole> rs) => string.Join(", ", rs.Select(r => Staff.RoleWords(r, college)));
         HeadLine = empty.Count > 0 ? $"{Drawn.Plural(empty.Count, "post")} empty: {Names(empty)}."
-            : WeakSpot() is { } w ? $"Every post filled. Your {Staff.RoleWords(w, college)} is the weak spot." : "Every post filled. No weak spot.";
+            : WeakSpot() is { } w ? $"Every post filled. Your {Staff.RoleWords(w, college)} is the weak spot." : NoWeakSpotLine(college);
         OnPropertyChanged(nameof(TabLine));
         WagesLine = $"Staff wages {PlayerViewModel.Money(t.Staff.Sum(x => x.Salary))} a season · {(s.InCollege ? "paid by the athletic department" : "outside the wage budget")}";
         OnPropertyChanged(nameof(BarHead));
         FillPick();
         FillWeekTiles(week, games);
     }
+
+    /// <summary>K72 (run 501): with every post filled and none weak, the line still names the weakest one when it is only average, so
+    /// it never reads "No weak spot" above a row in the table that says otherwise.</summary>
+    private string NoWeakSpotLine(bool college)
+    {
+        var t = Session.HumanTeam;
+        var lowest = Enum.GetValues<StaffRole>().Where(r => !(r == StaffRole.DevelopmentCoach && !StaffTrainsHere) && StaffRanks.KeyOf(t, r) > 0)
+            .OrderBy(r => StaffRanks.KeyOf(t, r)).Cast<StaffRole?>().FirstOrDefault();
+        if (lowest is not { } w || StaffRanks.KeyOf(t, w) >= 14) return "Every post filled. No weak spot.";
+        int v = StaffRanks.KeyOf(t, w);
+        return $"Every post filled, none weak. The weakest: your {Staff.RoleWords(w, college)} ({StaffCards.KeyName(w)} {v}, {RatingTiers.Word(v).ToLowerInvariant()}).";
+    }
+
+    /// <summary>K72: the note under "This week" outside the NBA and college, where a day's work doesn't change growth.</summary>
+    public string WeekGrowthNote => StaffTrainsHere ? "" : "In this league a practice day sets the load (the injury risk), not growth: what a day works on doesn't change how players grow.";
+    public bool HasWeekGrowthNote => !StaffTrainsHere;
 
     /// <summary>"What it does for you": his own part, in plain words, against the league's average man in the post (the NBA) or the
     /// game's normal (10 of 20).</summary>
@@ -166,11 +184,13 @@ public sealed partial class StaffViewModel
             case StaffRole.DevelopmentCoach:
                 return (side > 0 ? "Young players grow faster" : side < 0 ? "Young players grow slower" : "Young players grow at the normal rate", fg);
             case StaffRole.StrengthCoach:
+                // K72 (run 501): the row says his part in words; the INJURIES tile above carries the one number (him, the intensity
+                // and the medical centre together), so the page never shows two different percentages for one thing.
                 double i = StaffEffects.StrengthShare(st) / Average(StaffEffects.StrengthShare) - 1;
-                return (Math.Round(i * 100) == 0 ? "Injuries: about average" : $"{Signed(i)} {(i < 0 ? "fewer" : "more")} injuries", Math.Round(i * 100) == 0 ? Drawn.Grey : Fewer(i));
+                return (Math.Round(i * 100) == 0 ? "His part of injuries: about average" : $"His part: {(i < 0 ? "fewer" : "more")} injuries", Math.Round(i * 100) == 0 ? Drawn.Grey : Fewer(i));
             case StaffRole.Physio:
                 double r = StaffEffects.PhysioShare(st) / Average(StaffEffects.PhysioShare) - 1;
-                return (Math.Round(r * 100) == 0 ? "Layoffs: about average" : $"{Signed(r)} {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
+                return (Math.Round(r * 100) == 0 ? "His part of layoffs: about average" : $"His part: {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
             default:
                 return (side > 0 ? "Recruiting work: above average" : side < 0 ? "Recruiting work: below average" : "Recruiting work: average", fg);
         }
@@ -248,7 +268,8 @@ public sealed partial class StaffViewModel
                 var (word, fg) = own <= 0 ? ("Off", Drawn.Green) : own >= 5 ? ("Hard", Drawn.Red) : own >= 3.5 ? ("Medium", Drawn.Amber) : ("Light", Drawn.Green);
                 string label = ReadyIndex(day) is >= 0 and var i ? ReadyDays[i].Name : kinds.Count == 0 ? "Rest" : kinds[0] + (kinds.Count > 1 ? $" +{kinds.Count - 1}" : "");
                 tiles.Add(new(d, head, label, word, fg, true, Drawn.Row, Drawn.Ink, load / 9 * 100, bar,
-                    string.Join(" · ", day.Select((x, p) => $"{PracticeWeek.PartNames[p]}: {PracticeWeek.Of(x).Name}")) + $"\nClick to change every {date:dddd} (your week repeats).", CycleDayCommand) { CanChange = TrainingManual });
+                    string.Join(" · ", day.Select((x, p) => $"{PracticeWeek.PartNames[p]}: {PracticeWeek.Of(x).Name}")) + (StaffTrainsHere ? "" : "\nIn this league a day's work sets its load (the injury risk), not growth.")
+                    + $"\nClick to change every {date:dddd} (your week repeats).", CycleDayCommand) { CanChange = TrainingManual });
             }
         }
         WeekTiles = tiles;

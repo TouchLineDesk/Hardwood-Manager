@@ -308,7 +308,13 @@ public sealed partial class GameSession
     /// <summary>A job worth leaving yours for: eligible, and clearly more prestigious than your club.</summary>
     public bool IsStepUp(Team t) =>
         Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t)
-        && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin || BiggerProgram(t));
+        && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin && !SmallerProgram(t) || BiggerProgram(t));
+
+    /// <summary>H647 (run 501): between two college programs, a smaller one (by program prestige) is never a step up, whatever this
+    /// year's rosters say. Portland's coach was sold Texas Southern (the SWAC) and Grand Canyon (his own WCC) as bigger jobs.</summary>
+    private bool SmallerProgram(Team t) =>
+        InCollege && World.College is { } cw && cw.Program(t.Id) != null && cw.Program(HumanTeam.Id) != null
+        && cw.Prestige.GetValueOrDefault(t.Id, 50) < cw.Prestige.GetValueOrDefault(HumanTeam.Id, 50);
 
     /// <summary>Run 416 (Danny's dynasty note): how much bigger a college program must be (its prestige, 0-100) than yours to
     /// be a step up whatever this year's rosters say.</summary>

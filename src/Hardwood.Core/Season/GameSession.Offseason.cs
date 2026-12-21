@@ -12,6 +12,26 @@ public sealed partial class GameSession
     // ------------------------------------------------------------------------------------------
     // Offseason
     // ------------------------------------------------------------------------------------------
+    /// <summary>A club legend's games for it before the farewell (H659): six seasons' worth, the Hall's number-retiring rule.</summary>
+    public const int FarewellGames = 6 * 60;
+
+    /// <summary>H659 (run 501): a club legend's retirement says goodbye. Devin Booker retired from Phoenix after 19 seasons and
+    /// 28,607 points in one line: "Retirements: Devin Booker, Miles Bridges have retired." Empty when none of them was one.</summary>
+    internal string LegendFarewells(IEnumerable<Player> ours)
+    {
+        var lines = new List<string>();
+        foreach (var p in ours)
+        {
+            if (!League.Careers.TryGetValue(p.Id, out var c) || c.GamesByTeam.GetValueOrDefault(HumanTeam.Id) is var here && here < FarewellGames) continue;
+            bool most = c.GamesByTeam.Values.Max() == here;
+            lines.Add($"{p.Name} leaves the game after {c.Seasons} season{(c.Seasons == 1 ? "" : "s")}, {here:N0} of his {c.Games:N0} games {(most ? "in your colours, more than for anyone else" : "in your colours")}. "
+                + $"Career: {c.Points:N0} points, {c.Rebounds:N0} rebounds, {c.Assists:N0} assists."
+                + (c.Titles > 0 ? $" {c.Titles} title{(c.Titles == 1 ? "" : "s")}." : "")
+                + (most && !InCollege && PyramidLevelOf(HumanTeam) == 1 ? " If he makes the Hall of Fame, his number goes up in your rafters." : ""));
+        }
+        return lines.Count == 0 ? "" : "\n\n" + string.Join("\n\n", lines);
+    }
+
     private void BeginOffseason()
     {
         foreach (var l in ActiveLoans.ToList()) EndLoan(l);   // run 488 (review): every loan is home before the summer's business
@@ -95,7 +115,7 @@ public sealed partial class GameSession
 
         var retired = Offseason.Report.Retired.Where(p => p.InjuryHistory != null).ToList();
         var ours = Offseason.Report.Retired.Where(p => HumanTeamHad(p)).ToList();
-        if (ours.Count > 0) Post("Retirements", string.Join(", ", ours.Select(p => p.Name)) + (ours.Count == 1 ? " has" : " have") + " retired.", "Roster");
+        if (ours.Count > 0) Post("Retirements", string.Join(", ", ours.Select(p => p.Name)) + (ours.Count == 1 ? " has" : " have") + " retired." + LegendFarewells(ours), "Roster");
         // H229 (run 232, the review of PR #301): a rookie extension's raise lands on your payroll this summer, so say so.
         var raises = Offseason.Report.RookieExtensions.Where(x => x.team == HumanTeam).ToList();
         if (raises.Count > 0) Post(raises.Count == 1 ? $"{raises[0].player.Name}'s extension starts" : "Rookie extensions start",

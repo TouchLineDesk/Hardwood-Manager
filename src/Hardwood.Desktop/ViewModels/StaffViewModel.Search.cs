@@ -145,9 +145,15 @@ public sealed partial class StaffViewModel
         int v = StaffRanks.KeyOf(t, role);
         if (v == 0 || role == StaffRole.DevelopmentCoach && !StaffTrainsHere) return null;
         var rank = Session.InNabl ? StaffRanks.Post(t, Session.League.Teams, role) : null;
-        if (v >= 10 && !(rank is { } r && r.Rank > r.Of * 0.75)) return null;
+        // K72 (run 501): where the assistant's job is the game plan (outside the NBA and college), his row reads his Coaching as the
+        // plan's words (CoachAi.CoachingWord), and under 12 that's "patchy, often misreads": a weak spot, not "No weak spot".
+        int line = role == StaffRole.AssistantCoach && !StaffTrainsHere ? AssistantPlanLine : 10;
+        if (v >= line && !(rank is { } r && r.Rank > r.Of * 0.75)) return null;
         return rank is { } k ? -k.Rank : v;
     }
+
+    /// <summary>K72: the Coaching at which an assistant's game plans stop being "patchy" (<see cref="Hardwood.Core.Engine.CoachAi.CoachingWord"/>).</summary>
+    public const int AssistantPlanLine = 12;
 
     private StaffRole? WeakSpot() => Enum.GetValues<StaffRole>().Where(r => WeakScore(r) != null).OrderBy(r => WeakScore(r)).Cast<StaffRole?>().FirstOrDefault();
 

@@ -352,7 +352,7 @@ public static class Assistant
         // Only mail that needs you (critic review #2: "26 unread messages" sat at the top of the panel all season).
         // Only the last fortnight's: an unread note from two months ago no longer needs you (dial-in item 4: the task sat on the
         // panel 87 weeks out of 87 because old unread mail kept it alive).
-        var important = s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= today.DayNumber - 14 && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff").ToList();
+        var important = WorthReading(s);
         if (important.Count > 0)
             yield return new($"inbox-{important.Max(m => m.Id)}", 22, $"{important.Count} unread message{(important.Count == 1 ? "" : "s")} worth reading",   // H388 (run 382): they don't hold the game, so they don't "need you"
                 $"Latest: {important[0].Title}. {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
@@ -411,6 +411,18 @@ public static class Assistant
 
     /// <summary>H369 (run 320): trades exist only in a top league that isn't an open market (as <c>TransactionsViewModel.TradesOpen</c>);
     /// everywhere else the assistant doesn't send the coach looking for them.</summary>
+    /// <summary>The unread mail worth reading: the last fortnight's board, medical, transfer, squad and staff news, newest first.
+    /// K77 (run 501): the Inbox's badge and header count the same messages the assistant does.</summary>
+    public static List<InboxMessage> WorthReading(GameSession s)
+    {
+        int from = s.Today.DayNumber - WorthReadingDays;
+        return s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= from && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff")
+            .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).ToList();
+    }
+
+    /// <summary>How far back unread mail still counts as worth reading.</summary>
+    public const int WorthReadingDays = 14;
+
     public static bool TradesOpen(GameSession s) => !s.League.Finance.OpenMarket && s.InNabl;
     private const string NoTradesFirstStep = "Signing free agents and transfer bids (no trades: players move for a fee while the window is open).";
     private const string NoTradesPageTip = "Sign free agents, bid for players at other clubs and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.";

@@ -1599,6 +1599,11 @@ public static class Board
         // ends at most at SatisfiedCeiling, or where the season began if that was higher (a goal met never comes with a fall).
         if (!sacked && !champions && !continental && !deepRun && !(up && !relegated) && !Verdict().Contains(" is delighted", StringComparison.Ordinal))
             job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart));
+        // H638 (run 501): a missed goal costs something even at the top of the band. BC Jonava (an impatient owner) went 23-13, first
+        // in the LKL, lost in the first round with "win a playoff round" set, and stayed at 100. Below the band H70's rule stands
+        // (a pro "satisfied" never comes with a fall); above it the season ends a few points under where it began.
+        if (!ctx.IsCollege && !sacked && diff < 0 && !champions && !continental && !deepRun && !(up && !relegated) && seasonStart > SatisfiedCeiling)
+            job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart - MissedGoalTopCost));
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).
         // Review: never above where this season began either, and never below the floor a kept coach was just held at.
@@ -1751,6 +1756,8 @@ public static class Board
 
     /// <summary>H650 (run 492): the most a season whose verdict isn't "delighted" ends on, unless it began higher ("Secure", short of the top).</summary>
     public const double SatisfiedCeiling = 80;
+    /// <summary>H638 (run 501): what a missed goal costs a coach whose season began above <see cref="SatisfiedCeiling"/>.</summary>
+    public const double MissedGoalTopCost = 8;
 
     /// <summary>H567 (run 492): the least confidence a winning season after a season of credit leaves: "Stable" after a
     /// conference final or better, "Under pressure" otherwise.</summary>
