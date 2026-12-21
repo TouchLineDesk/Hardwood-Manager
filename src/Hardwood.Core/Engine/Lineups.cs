@@ -63,6 +63,9 @@ public static class Lineups
                 if (age >= 32) chance = Math.Min(cfg.VeteranRestMax, cfg.VeteranRestBase + (age - 32) * cfg.VeteranRestPerYear);
                 if (i < 2) chance = Math.Max(chance, cfg.StarRestChance);
             }
+            // S3 (run 504): the rest nights follow tiredness (the second of a back-to-back), not just the night's hash.
+            if (chance > 0 && cfg.TirednessCarries && i < 8)
+                chance = Math.Min(1, chance * (Tiredness.At(p, on, cfg) >= cfg.TiredRestFrom ? cfg.TiredRestBoost : cfg.FreshRestCut));
             if (coast && i < 3) chance = Math.Max(chance, cfg.CoastRestChance);
             if (chance > 0 && Night(p.Id, on) < chance) sits.Add(p);
         }

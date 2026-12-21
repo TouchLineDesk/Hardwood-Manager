@@ -99,6 +99,11 @@ public sealed class Player
     /// tournaments by the session; never saved itself.</summary>
     public global::Hardwood.Core.International.InternationalMood? International { get; set; }
 
+    /// <summary>S3 (run 504): his tiredness right after his last game (<see cref="Engine.Tiredness"/>), and that game's date.
+    /// Recovery is worked out from the date; saved in the people store (older saves: everyone fresh).</summary>
+    public double Tired { get; set; }
+    public DateOnly? TiredOn { get; set; }
+
     public Injury? Injury { get; set; }
     public List<Injury> InjuryHistory { get; } = new();
     public bool IsAvailable(DateOnly on) => !IsHurt(on) && !IsIneligible(on);
