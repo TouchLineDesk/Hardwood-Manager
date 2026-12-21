@@ -135,8 +135,20 @@ public class LowerCareerTests
             Assert.True(tierNow is >= 3 and <= 5);
             Assert.Equal(1, r.UsTierOf(r.League.Name));
             Assert.Equal(0, r.UsTierOf("Atlantic Coast Conference"));
-            Assert.Empty(climb.CameUp);   // nobody yet: the club hasn't been lower under you
-            if (tierNow < 5)
+            bool wentUp = climb.Steps[0].Tier > tierNow;
+            if (wentUp)
+            {
+                // Run 504 (S3): on this seed the club now wins its tier-4 division and goes up, so today's men who played
+                // last season's lower tier came up with you, since that season.
+                var lastRoster = r.Coach.SeasonLog.Last(x => x.TeamId == r.HumanTeam.Id && x.Season == 2026).Roster!;
+                var expected = r.HumanTeam.Roster.Where(p => lastRoster.Contains(p.Id)).Select(p => p.Id).OrderBy(x => x);
+                Assert.Equal(expected, climb.CameUp.Select(m => m.Player.Id).OrderBy(x => x));
+                Assert.All(climb.CameUp, m => Assert.Equal(2026, m.Since));
+                Assert.StartsWith($"Up from tier {climb.Steps[0].Tier}", climb.Headline);
+            }
+            else Assert.Empty(climb.CameUp);   // nobody yet: the club hasn't been lower under you
+            if (wentUp) { }
+            else if (tierNow < 5)
             {
                 var lowerKey = UsaPyramid.LowerTiers[tierNow - 1];   // tier (tierNow + 1)
                 var lowerName = r.World.Competitions.First(c => c.Key == lowerKey).Profile.Name;

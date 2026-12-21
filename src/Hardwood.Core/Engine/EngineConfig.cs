@@ -367,6 +367,30 @@ public sealed class EngineConfig
     public int CoastFromGames { get; set; } = 50;
     public double CoastRestChance { get; set; } = 0.50;
 
+    // --- S3 (run 504, Danny Dec 21: "Fatigue needs to be a mechanic throughout the game"): tiredness carries between games
+    /// <summary>S3 (run 504): tiredness carries from one game to the next (<see cref="Tiredness"/>). Off plays every game fresh,
+    /// as before (the A/B's "before").</summary>
+    public bool TirednessCarries { get; set; } = true;
+    /// <summary>S3: the tiredness a night adds at three-quarters of the game's minutes (36 in the NBA, 30 in FIBA), before his
+    /// stamina (a 20 carries 0.7 of it, a 10 the whole, a 1 about 1.27).</summary>
+    public double TiredPerGame { get; set; } = 0.16;
+    /// <summary>S3: the tiredness a full day off takes away, before his natural fitness (a 20 1.2×, a 10 1.0×, a 1 0.82×) and age
+    /// (0.85× from 32, 0.7× from 35). A night's load is gone after about two days off.</summary>
+    public double TiredRecoverPerDay { get; set; } = 0.075;
+    /// <summary>S3: a tired man starts the game this far below full energy (his tiredness, at most this), and can't get back
+    /// above it on the bench: he shoots and defends a little worse, and the bench sits him sooner.</summary>
+    public double TiredEnergyCap { get; set; } = 0.15;
+    /// <summary>S3: a tired man's injury chance tonight is (1 + this × his tiredness) times the usual.</summary>
+    public double TiredInjuryWeight { get; set; } = 2.5;
+    /// <summary>S3: a computer coach's rest nights follow tiredness: a man at or above <see cref="TiredRestFrom"/> rests
+    /// <see cref="TiredRestBoost"/> times as often as the old rate, a fresh one <see cref="FreshRestCut"/> times (about the same
+    /// nights a season, moved onto the second of back-to-backs).</summary>
+    public double TiredRestFrom { get; set; } = 0.04;
+    public double TiredRestBoost { get; set; } = 3.5;
+    public double FreshRestCut { get; set; } = 0.65;
+    /// <summary>S3: a quick result's strength loses this share of a tired man's ability per point of tiredness (a 0.1 costs 2%).</summary>
+    public double QuickTiredScale { get; set; } = 0.20;
+
     // --- Overtime
     public int OvertimeMinutes { get; set; } = 5;
 

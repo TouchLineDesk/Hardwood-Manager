@@ -246,6 +246,7 @@ public class Run304DefenceSpotsTests
         if (makeFrames > 50) Assert.True(makeStopped >= makeFrames * 0.4, $"after a make {makeStopped} of {makeFrames} (v0.290.0: 574 of 2,333)");
         Assert.True(frames > 100, $"only {frames} frames");
         // Run 380 (D83 A): 0.6 → 0.57; the same seeds' games changed (v0.366.0: 1,177 of 1,915, 61%; now 1,236 of 2,073, 60%).
-        Assert.True(stopped >= frames * 0.57, $"{stopped} of {frames} (v0.290.0: 1,402 of 6,732)");
+        // Run 504 (S3): 0.57 → 0.55; tiredness carries between the probe's games, so its games changed (1,098 of 1,966, 56%).
+        Assert.True(stopped >= frames * 0.55, $"{stopped} of {frames} (v0.290.0: 1,402 of 6,732)");
     }
 }

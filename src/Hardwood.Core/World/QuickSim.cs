@@ -10,6 +10,8 @@ public static class QuickSim
 {
     private static readonly double[] TopEight = { .18, .16, .14, .13, .12, .10, .09, .08 };
     private static readonly double[] Minutes = { 34, 32, 30, 28, 26, 20, 14, 10, 6 };
+    /// <summary>S3 (run 504): the tiredness rules a quick result plays by (the engine's defaults, made once).</summary>
+    private static readonly Engine.EngineConfig TiredCfg = Engine.EngineConfig.Default;
 
     /// <summary>Weighted ability of a team's best eight available players.</summary>
     public static double Strength(Team t, DateOnly? on = null)
@@ -18,6 +20,15 @@ public static class QuickSim
         double s = 0;
         for (int i = 0; i < TopEight.Length; i++) s += TopEight[i] * (i < best.Count ? best[i] : 60);
         return s;
+    }
+
+    /// <summary>S3 (run 504): the strength points tonight's tiredness costs a team (its best eight, as <see cref="Strength"/> weighs them).</summary>
+    public static double TiredDrag(Team t, DateOnly on, Engine.EngineConfig? cfg = null)
+    {
+        var cfgT = cfg ?? TiredCfg;
+        if (!cfgT.TirednessCarries) return 0;
+        var best = t.Available(on).OrderByDescending(p => p.CurrentAbility).Take(8).ToList();
+        return Engine.Tiredness.QuickDrag(best, TopEight, on, cfgT);
     }
 
     /// <summary>Play one game. Returns the score and adds each player's line to <paramref name="stats"/>.</summary>
@@ -34,7 +45,9 @@ public static class QuickSim
         // engine's game-to-game spread from 9.0 to about 9.5 points (`hardwood calib`, seeds 2026 and 31); the margin per
         // strength point stayed at 0.55.
         double perPoint = college ? 0.52 : 0.55 * spread, sd = college ? 9.5 : 11 * spread;
-        double margin = rng.NextGaussian((Strength(home, date) - Strength(away, date)) * perPoint + (neutral ? 0 : homePoints), sd);
+        // S3 (run 504): a tired side plays below its strength (no draw: the same numbers as before when everyone is fresh).
+        double tired = TiredDrag(away, date) - TiredDrag(home, date);
+        double margin = rng.NextGaussian((Strength(home, date) - Strength(away, date) + tired) * perPoint + (neutral ? 0 : homePoints), sd);
         double total = rng.NextGaussian(level * 2 * totalScale, 12 * spread); // C5 (run 96): a college conference's style
         int hp = (int)Math.Round((total + margin) / 2), ap = (int)Math.Round((total - margin) / 2);
         if (hp == ap) { if (rng.Chance(0.5)) hp += rng.Next(1, 6); else ap += rng.Next(1, 6); }
@@ -73,6 +86,7 @@ public static class QuickSim
         {
             var p = rotation[i];
             var st = stats.TryGetValue(p.Id, out var x) ? x : stats[p.Id] = new StatLine();
+            Engine.Tiredness.AfterGame(p, mins[i] * scale, gameMinutes, date, TiredCfg);   // S3 (run 504)
             st.TeamId = t.Id; st.G++; st.Min += mins[i] * scale; st.Pts += pts[i]; st.Reb += reb[i]; st.Ast += ast[i];
             int fga = (int)Math.Round(pts[i] / 1.25); // NBA 2024-25: about 1.27 points a shot (was 1.1, with a flat 46%)
             var (fgm, threesA, threesM) = Shooting(p, pts[i], fga, tpa[i], side);

@@ -28,7 +28,8 @@ public sealed class InjuryEngine
         double proneness = 0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8;      // 0.64 .. 1.4
         double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
         double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5; // 1.2 .. 0.75
-        double prob = BaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk;
+        double prob = BaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk
+                      * Tiredness.InjuryFactor(p, gameDate, _cfg);   // S3 (run 504): a tired man gets hurt a little more
         if (!rng.Chance(prob)) return null;
 
         var kinds = InjuryCatalogue.Kinds;

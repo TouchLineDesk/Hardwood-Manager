@@ -105,6 +105,15 @@ public sealed class GameSimulator
 
     private readonly EngineConfig _cfg;
 
+    /// <summary>S3 (run 504): every man who played carries tonight's minutes into his next game (<see cref="Tiredness"/>).
+    /// After the injuries, which read his tiredness at tip-off.</summary>
+    internal static void Carry(GameResult result, Rules rules, DateOnly on, EngineConfig cfg)
+    {
+        foreach (var box in new[] { result.Home, result.Away })
+        foreach (var line in box.Lines)
+            if (line.Seconds > 0) Tiredness.AfterGame(line.Player, line.Seconds / 60.0, rules.GameMinutes, on, cfg);
+    }
+
     public GameSimulator(EngineConfig? cfg = null) => _cfg = cfg ?? EngineConfig.Default;
     /// <summary>The config this simulator plays with (H616, run 464: the coasting rule reads it).</summary>
     public EngineConfig Config => _cfg;
@@ -137,6 +146,7 @@ public sealed class GameSimulator
                 var inj = injuries.Roll(line.Player, line, d, rng, box.Team);
                 if (inj != null) result.Injuries.Add((line.Player, inj));
             }
+            Carry(result, rules, d, cfg);
         }
         return result;
     }
@@ -256,6 +266,7 @@ public sealed class GameSimulator
                     var inj = injuries.Roll(line.Player, line, d, _rng, box.Team);
                     if (inj != null) Result.Injuries.Add((line.Player, inj));
                 }
+                Carry(Result, _game.Rules, d, _cfg);
             }
         }
     }
@@ -274,6 +285,8 @@ public sealed class GameSimulator
         /// <summary>Target playing time in seconds for a regulation game, by rotation slot.</summary>
         public Dictionary<Player, double> TargetSeconds { get; } = new();
         public Dictionary<Player, double> Energy { get; } = new();
+        /// <summary>S3 (run 504): the most energy each man has tonight (below 1 when he's carrying tiredness from earlier games).</summary>
+        public Dictionary<Player, double> Ceiling { get; } = new();
         public Dictionary<Player, double> Form { get; } = new();
         /// <summary>K21 (run 163): this side's team-wide shooting night (0 outside March Madness).</summary>
         public double TeamForm { get; }
@@ -336,7 +349,7 @@ public sealed class GameSimulator
             foreach (var p in available)
             {
                 Box.Lines.Add(new PlayerLine { Player = p });
-                Energy[p] = 1.0;
+                Energy[p] = Ceiling[p] = Tiredness.EnergyCeiling(p, date, cfg);   // S3 (run 504): 1.0 when fresh
                 double sd = cfg.FormSd * (21 - p.Hidden.Consistency) / 10.0;
                 Form[p] = rng.NextGaussian(0, sd) + (p.Morale - People.PeopleEngine.Neutral) / 40.0 * cfg.MoraleLogit + night;
             }
@@ -345,7 +358,7 @@ public sealed class GameSimulator
             // Run 194: how well the dressed top nine suit the full-court press (read only when this side presses).
             PressFit = Systems.PressFit(available.OrderByDescending(p => p.CurrentAbility).Take(9).ToList());
             // Players not dressed still get a (zero-minute) line so stats lookups never miss.
-            foreach (var p in team.Roster.Except(available)) { Box.Lines.Add(new PlayerLine { Player = p }); Energy[p] = 1.0; Form[p] = 0; }
+            foreach (var p in team.Roster.Except(available)) { Box.Lines.Add(new PlayerLine { Player = p }); Energy[p] = Ceiling[p] = 1.0; Form[p] = 0; }
 
             var chart = team.DepthChart;
             // Fill gaps (no chart, or chart names an injured player): greedy one-per-position by quality, then best remaining.
@@ -751,7 +764,7 @@ public sealed class GameSimulator
             foreach (var p in s.OnCourt)
             {
                 double rec = _cfg.EnergyRecoverPerPossession * possFraction * (0.7 + p.Attributes[Attr.NaturalFitness] / 20.0);
-                s.Energy[p] = Math.Min(1.0, s.Energy[p] + rec);
+                s.Energy[p] = Math.Min(s.Ceiling[p], s.Energy[p] + rec);
             }
         }
 
@@ -1559,7 +1572,7 @@ public sealed class GameSimulator
             {
                 if (Array.IndexOf(side.OnCourt, p) >= 0) continue;
                 double rec = _cfg.EnergyRecoverPerPossession * possFraction * (0.7 + p.Attributes[Attr.NaturalFitness] / 20.0);
-                side.Energy[p] = Math.Min(1.0, side.Energy[p] + rec);
+                side.Energy[p] = Math.Min(side.Ceiling[p], side.Energy[p] + rec);
             }
         }
 

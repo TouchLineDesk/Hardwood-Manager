@@ -97,7 +97,8 @@ public class Run91QuickSimStatsTests
     {
         var teams = Teams();
         var a = Season(teams, Rules.Nba, 2026);
-        var b = Season(teams, Rules.Nba, 2026);
+        // Run 504 (S3): a season leaves its players tired, so the repeat plays a fresh copy of the same world.
+        var b = Season(Teams(), Rules.Nba, 2026);
         Assert.Equal(a.Scores, b.Scores);
         Assert.Equal(a.Stats.Values.Sum(x => x.Stl * 7 + x.Blk * 5 + x.Tpm * 3 + x.Tpa), b.Stats.Values.Sum(x => x.Stl * 7 + x.Blk * 5 + x.Tpm * 3 + x.Tpa));
 

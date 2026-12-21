@@ -502,6 +502,7 @@ public static class Program
             if (ArgValue(args, "--severe") is { } sv) cfg.SevereInjuryWeightScale = double.Parse(sv, inv);
             if (ArgValue(args, "--days") is { } dy) cfg.InjuryDaysScale = double.Parse(dy, inv);
             if (ArgValue(args, "--sdays") is { } sd) cfg.SevereInjuryDaysScale = double.Parse(sd, inv);
+            if (args.Contains("--fresh")) cfg.TirednessCarries = false;   // S3 (run 504): the A/B's "before"
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
             var outcome = new SeasonSimulator(rng, cfg).Run(league, schedule);
@@ -535,6 +536,35 @@ public static class Program
             Console.WriteLine($"30+ mpg: {heavy.Count} players, mean games {(heavy.Count == 0 ? 0 : heavy.Average()):0.0}, at 82 {heavy.Count(x => x >= 82)}");
             Console.WriteLine($"injuries a club {injuries / (double)league.Teams.Count:0.0}   games missed hurt a club {missed / (double)league.Teams.Count:0}   " +
                 $"severe+ {longOnes} ({lasting} with lasting loss) in the league");
+            // S3 (run 504): back-to-backs. A club on the second night of a back-to-back against a rested one (two days or more
+            // off): its win share and margin; the stars' (top-two minutes) points and minutes on those nights against the rest.
+            var played = new Dictionary<Team, HashSet<DateOnly>>();
+            foreach (var g in games) if (g.Date is { } gd) foreach (var t in new[] { g.Home.Team, g.Away.Team }) { if (!played.TryGetValue(t, out var hs)) played[t] = hs = new(); hs.Add(gd); }
+            bool B2b(Team t, DateOnly d) => played[t].Contains(d.AddDays(-1));
+            bool Rested(Team t, DateOnly d) => !played[t].Contains(d.AddDays(-1)) && !played[t].Contains(d.AddDays(-2));
+            int bw = 0, bn = 0; double bm = 0; int fsits = 0, fsitsB2b = 0;
+            var starTired = new List<(double pts, double min)>(); var starRest = new List<(double pts, double min)>();
+            var top2 = gp.GroupBy(kv => kv.Key.TeamId).ToDictionary(x => x.Key ?? -1, x => x.OrderByDescending(kv => kv.Value.min).Take(2).Select(kv => kv.Key).ToHashSet());
+            foreach (var g in games)
+            {
+                if (g.Date is not { } d) continue;
+                foreach (var (us, them) in new[] { (g.Home, g.Away), (g.Away, g.Home) })
+                {
+                    bool b2b = B2b(us.Team, d);
+                    if (b2b && Rested(them.Team, d)) { bn++; int m = us.Points - them.Points; bm += m; if (m > 0) bw++; }
+                    foreach (var l in us.Lines)
+                    {
+                        if (!top2.TryGetValue(us.Team.Id, out var stars) || !stars.Contains(l.Player)) continue;
+                        bool hurt = l.Player.InjuryHistory.Any(i => i.Occurred <= d && i.ReturnDate > d);
+                        if (l.Seconds <= 0 && !hurt) { fsits++; if (b2b) fsitsB2b++; continue; }
+                        if (l.Seconds <= 0) continue;
+                        (b2b ? starTired : starRest).Add((l.Points, l.Minutes));
+                    }
+                }
+            }
+            Console.WriteLine($"back-to-back v rested: {bn} games, win share {(bn == 0 ? 0 : bw / (double)bn):0.000}, margin {(bn == 0 ? 0 : bm / bn):+0.00;-0.00}");
+            Console.WriteLine($"stars (top-two minutes) on back-to-backs: {(starTired.Count == 0 ? 0 : starTired.Average(x => x.pts)):0.0} pts in {(starTired.Count == 0 ? 0 : starTired.Average(x => x.min)):0.0} min; " +
+                $"other nights {(starRest.Count == 0 ? 0 : starRest.Average(x => x.pts)):0.0} in {(starRest.Count == 0 ? 0 : starRest.Average(x => x.min)):0.0}; fit nights sat {fsits} ({fsitsB2b} on back-to-backs)");
             return 0;
         }
 
