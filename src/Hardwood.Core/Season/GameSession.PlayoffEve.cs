@@ -32,7 +32,7 @@ public sealed partial class GameSession
         string format = hs.WinsNeeded == 1 ? $"One game: {OneGameWords(hs.Round)}." : $"Best of {games}: first to {hs.WinsNeeded} wins.";
         string venues = hs.WinsNeeded switch { 1 => "", 2 => "Games 1 and 3", _ => "Games 1, 2, 5 and 7" };
         string court = hs.WinsNeeded == 1
-            ? (ours ? "It's at your place." : $"It's in {opp.City}.")   // run 503: was "at the Denver Nuggets's"
+            ? (ours ? "It's at your place." : "It's at their place.")   // run 503: was "at the Denver Nuggets's" (review: not the City, "Golden State")
             : ours ? $"You have home court: {venues} at your place." : $"They have home court: {venues} at theirs.";
         var mine = Standings[HumanTeam]; var theirs = Standings[opp];
         var met = HumanResults.Where(x => x.result.Home.Team == opp || x.result.Away.Team == opp).ToList();
