@@ -15,6 +15,7 @@ public sealed partial class GameSession
             return g.Group == ScheduleFilter.Conference && MyConference is { } c ? CompetitionBrand.Conference(c)
                 : g.Group == ScheduleFilter.NonConference ? CompetitionBrand.Ncaa() : CompetitionBrand.CollegeEvent(g.Competition, g.Date.Year);
         if (g.Competition == NbaCup.Name || g.Stage == NbaCup.Name) return CompetitionBrand.Cup();
+        if (g.Competition == NationalCup.Name) return CompetitionBrand.NationalCup();   // run 499
         if (g.Competition == League.Name) return LeagueBrand(Names.Brand.TopShort, Names.Brand.TopShort, g.Stage, true);
         var p = World.Competitions.FirstOrDefault(x => x.Profile.Name == g.Competition)?.Profile;
         return p == null ? CompetitionBrand.League(g.Competition, "") : ProfileBrand(p, g.Stage);
@@ -25,6 +26,7 @@ public sealed partial class GameSession
     {
         if (LiveNational != null) return CompetitionBrand.National(LiveTournamentTitle ?? "FIBA Qualifiers");
         if (_liveCup != null) return CompetitionBrand.Cup();
+        if (_liveNationalCup != null) return CompetitionBrand.NationalCup();   // run 499
         if (_liveSeries is { } se) return LeagueBrand(Names.Brand.TopShort, Names.Brand.TopShort, se.Round, true);
         if (_liveWorld is { } w) return ProfileBrand(w.comp.Profile, w.fixture.Stage);
         var opp = home == HumanTeam ? away : home;
@@ -51,6 +53,7 @@ public sealed partial class GameSession
             return g.Group == ScheduleFilter.Conference ? "" : g.Group == ScheduleFilter.NonConference ? MyConference is { } c ? CompetitionBrand.Conference(c).Names : ""
                 : g.Stage == ScheduleFilter.Regular ? "" : CompetitionBrand.RoundNames(g.Competition, g.Stage);
         if (g.Competition == NbaCup.Name) return CompetitionBrand.RoundNames(NbaCup.Name, g.Stage);
+        if (g.Competition == NationalCup.Name) return CompetitionBrand.RoundNames(NationalCup.Name, g.Stage);
         string said = g.Competition == League.Name ? Names.Brand.TopShort : g.Competition;
         return g.Stage is ScheduleFilter.Regular || g.Stage == NbaCup.Name ? (InNabl ? CompetitionBrand.DivisionNames(said, HumanTeam.Division) : "") : CompetitionBrand.RoundNames(said, g.Stage);
     }

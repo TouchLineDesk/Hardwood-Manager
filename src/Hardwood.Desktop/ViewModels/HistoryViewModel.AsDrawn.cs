@@ -203,6 +203,72 @@ public sealed partial class HistoryViewModel
         BeforeLabel = $"before {firstSeason}-{(firstSeason + 1) % 100:00}";
     }
 
+    /// <summary>Run 499 (L11 part 3): the National Cup's key among the league pills.</summary>
+    private const string CupKey = "national-cup";
+    /// <summary>The cup's pill shows in a world with the cup's shape (the US pyramid under the NBA).</summary>
+    private bool CupShown => Session.World != null && Hardwood.Core.Season.NationalCup.Fits(Session.World);
+
+    /// <summary>Run 499 (USA depth plan L11, part 3): the National Cup's card: every final (winner, runner-up, the score and the
+    /// winner's tier), the latest on the banner, and this season's cup so far in the note.</summary>
+    private void NationalCupDrawn(HashSet<(int TeamId, int Season)> coached)
+    {
+        var s = Session;
+        string name = Hardwood.Core.Season.NationalCup.Name;
+        Brand = CompetitionBrand.NationalCup();
+        ChampionsTitle = $"{name.ToUpperInvariant()} WINNERS"; ThirdHeader = "FINAL"; TitlesTitle = "CUPS BY CLUB";
+        var finals = s.League.NationalCup.Winners.Where(w => w.WinnerId > 0).OrderByDescending(w => w.Season).ToList();
+        foreach (var w in finals)
+        {
+            Team? champ = s.FindTeam(w.WinnerId), runner = s.FindTeam(w.RunnerUpId);
+            bool won = coached.Contains((w.WinnerId, w.Season)), lost = coached.Contains((w.RunnerUpId, w.Season));
+            string you = won ? "WINNERS" : lost ? "RUNNER-UP" : "";
+            string final = w.Score + (w.WinnerTier > 1 ? $" · {Hardwood.Core.Season.NationalCup.TierWord(w.WinnerTier)}" : "");
+            _allChampions.Add((new ChampionLine(SeasonText(w.Season), champ, champ?.FullName ?? "-", runner, runner?.FullName ?? "-", final, null, you, true, won || lost), false));
+            if (HasLatest) continue;
+            int n = finals.Count(x => x.WinnerId == w.WinnerId);
+            var facts = new List<DrawnFact> { new("WINNER", champ?.Name ?? "-", Drawn.Ink), new("RUNNER-UP", runner?.Name ?? "-", Drawn.Grey), new("FINAL", w.Score, Drawn.Grey) };
+            if (w.WinnerTier > 1) facts.Add(new("FROM", Hardwood.Core.Season.NationalCup.TierWord(w.WinnerTier), Drawn.Green));
+            if (you.Length > 0) facts.Add(new("YOU", you, Drawn.Gold));
+            Latest(champ, $"{SeasonText(w.Season)} {name.ToUpperInvariant()} WINNERS", $"{champ?.FullName ?? "-"} beat {runner?.TheFullName ?? "-"} {w.Score} in the final",
+                "", null, "", n > 1 ? $"their {Drawn.Ord(n)} {name}" : "", facts);
+        }
+        Bars(finals.GroupBy(w => w.WinnerId).Select(g => (s.FindTeam(g.Key), s.FindTeam(g.Key)?.FullName ?? "-", 0, g.Count()))
+            .OrderByDescending(x => x.Item4).ThenBy(x => x.Item2, StringComparer.Ordinal).ToList());
+        string kept = finals.Count == 0
+            ? "No final played yet: the winners join this list after each season's final."
+            : $"Every US club enters, from tier 5 up; the NBA's clubs join in the Round of 64. Finals since {SeasonText(finals.Min(w => w.Season))}.";
+        ChampionsNote = string.Join(" ", new[] { kept, CupNow(s) }.Where(x => x.Length > 0));
+    }
+
+    /// <summary>Run 499: this season's cup in a sentence: the round reached, and where your club stands in it.</summary>
+    private static string CupNow(GameSession s)
+    {
+        var cup = s.NationalCupNow;
+        int season = s.League.Season;
+        if (cup == null || cup.RoundsDrawn == 0)
+            return s.Today < new DateOnly(season, 10, 20) || s.Today > Hardwood.Core.Season.NationalCup.LastStart(season)
+                ? "" : $"This season's first round is drawn soon (it's played from {Hardwood.Core.Season.NationalCup.Nominal(season, 0):MMM d}).";
+        if (cup.WinnerId is > 0) return "";
+        if (cup.WinnerId == 0) return "This season's cup was called off.";   // review (run 499)
+        string round = Hardwood.Core.Season.NationalCup.Word(cup.Newest);
+        string state = cup.RoundDone ? $"This season: the {round} is played." : $"This season: the {round} is under way.";
+        if (!s.Employed || s.InCollege) return state;
+        var tie = s.MyNationalCupTie;
+        if (tie == null)
+        {
+            int tier = s.UsTier(s.HumanTeam.Id);
+            if (tier < 1) return state;
+            int enter = Hardwood.Core.Season.NationalCup.EntryRound(tier);
+            return enter > cup.Newest ? $"{state} Your club enters in the {Hardwood.Core.Season.NationalCup.Word(enter)}." : state;
+        }
+        string theirs = s.FindTeam(tie.Other(s.HumanTeam.Id))?.FullName ?? "?";
+        string tr = Hardwood.Core.Season.NationalCup.Word(tie.Round);
+        if (!tie.Played) return $"{state} You play {theirs} in the {tr} on {tie.Date:MMM d}.";
+        return tie.WinnerId == s.HumanTeam.Id
+            ? $"{state} You beat {theirs} in the {tr}{(tie.Round == Hardwood.Core.Season.NationalCup.Final ? " and won the cup" : " and are through")}."
+            : $"{state} You went out to {theirs} in the {tr}.";
+    }
+
     /// <summary>Run 473 (USA depth plan L1, part 2): the leagues History can show for a pro career: your league abroad, the
     /// NBA, and every US tier below it.</summary>
     private List<WorldCompetition> HistoryLeagues()
@@ -220,7 +286,8 @@ public sealed partial class HistoryViewModel
         string ownKey = s.Employed && !s.InNabl && s.HumanLeague is { } mine ? mine.Key : "";
         if (_defaultFor != ownKey) { _leagueKey = null; _defaultFor = ownKey; }
         _leagueKey ??= s.Employed && !s.InNabl && s.HumanLeague is { } own && leagues.Contains(own) ? own.Key : "";
-        if (_leagueKey.Length > 0 && leagues.All(c => c.Key != _leagueKey)) _leagueKey = "";
+        if (_leagueKey == CupKey && !CupShown) _leagueKey = "";
+        if (_leagueKey.Length > 0 && _leagueKey != CupKey && leagues.All(c => c.Key != _leagueKey)) _leagueKey = "";
         return leagues.FirstOrDefault(c => c.Key == _leagueKey);
     }
 
@@ -237,11 +304,13 @@ public sealed partial class HistoryViewModel
             : leagues.Take(own != null && leagues[0] == own && !UsaPyramid.IsPyramid(own.Key) ? 1 : 0).Select(c => (c.Key, c.Profile.Name))
                 .Append(("", nbaName))
                 .Concat(leagues.Where(c => UsaPyramid.IsNational(c.Key)).Select(c => (c.Key, c.Profile.Name + (c == own ? " (yours)" : ""))))
+                .Concat(CupShown ? new[] { (CupKey, Hardwood.Core.Season.NationalCup.Name) } : Array.Empty<(string, string)>())   // run 499
                 .Select(x => new DrawnPill(x.Item2, (_leagueKey ?? "") == x.Item1, new RelayCommand(() => PickLeague(x.Item1)), true)).ToList();
         _allChampions = new(); HasLatest = false; _nearLabel = "";
         var coached = s.CoachedSeasons(toTheEnd: true);
         TitlesTitle = "CHAMPIONSHIPS BY CLUB"; ChampionsNote = "";
         MovesTitle = ""; MoveLines = new(); HasMoves = false;
+        if (_leagueKey == CupKey) { NationalCupDrawn(coached); return; }
         if (shown != null)
         {
             Brand = CompetitionBrand.League(shown.Profile.Name, "");
@@ -364,6 +433,13 @@ public sealed partial class HistoryViewModel
         RecordScopes = new[] { "Single game", "Single season", "Career" }.Select((n, i) => new DrawnPill(n, _scope == i, new RelayCommand(() => { _scope = i; BuildRecordTiles(); }), true)).ToList();
         if (IsCollege) { CollegeTiles(); return; }
         if (!IsCollege && ShownLeague(HistoryLeagues()) is { } league) { LeagueTiles(league); return; }
+        if (!IsCollege && _leagueKey == CupKey)
+        {
+            // Run 499: the cup keeps its finals, not a records book.
+            RecordTiles = new(); RecordsToSet = "";
+            RecordsNote = $"The {Hardwood.Core.Season.NationalCup.Name} keeps no records book: its finals are on the Champions tab.";
+            return;
+        }
         var tables = _scope switch { 0 => GameRecords, 1 => SeasonRecords, _ => CareerRecords };
         string nba = Hardwood.Core.Names.Brand.TopShort;
         RecordsNote = _scope == 2 ? $"{nba} players' whole careers{(IsReal ? ", their real seasons included" : "")}. Gold: plays for you." : $"{nba} marks since your career began. Gold: held by your club.";

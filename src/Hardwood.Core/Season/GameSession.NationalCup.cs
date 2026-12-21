@@ -15,6 +15,75 @@ public sealed partial class GameSession
     public NationalCupTie? MyNationalCupTie => Employed && NationalCupNow is { } c
         ? c.Ties.Where(t => t.Has(HumanTeam.Id)).OrderByDescending(t => t.Round).FirstOrDefault() : null;
 
+    /// <summary>Run 499: your club's National Cup tie tonight, not yet played; or null.</summary>
+    public NationalCupTie? MyNationalCupTieToday => Employed && !InCollege && NationalCupNow is { } c
+        ? c.Ties.FirstOrDefault(t => t.Date == Today && !t.Played && t.Has(HumanTeam.Id)) : null;
+
+    private NationalCupTie? _liveNationalCup;
+    /// <summary>Run 499: the National Cup tie being played live now, or null.</summary>
+    public NationalCupTie? LiveNationalCup => _liveNationalCup;
+    /// <summary>Run 499: your tie was played live today, so the day's end settles the round even with nothing left due.</summary>
+    private bool _nationalTieLiveDone;
+
+    /// <summary>Run 499: your tie tonight, held back as the live game when the day is played live (the tie's own hashed stream,
+    /// so watching it moves no other random number). Played at the day's end otherwise, as before.</summary>
+    private GameSimulator.LiveGame? BeginNationalCupTie(bool clubLive)
+    {
+        if (!clubLive || MyNationalCupTieToday is not { } tie || NationalCupNow is not { } cup) return null;
+        var home = FindTeam(tie.HomeId); var away = FindTeam(tie.AwayId);
+        if (home == null || away == null) return null;
+        _liveNationalCup = tie;
+        return _sim.StartLive(home, away, NationalTieRules(home), NationalTieSeed(cup, tie), Today);
+    }
+
+    private Rules NationalTieRules(Team home) => World.LeagueOf(home)?.Profile.Rules ?? League.Rules;
+    private ulong NationalTieSeed(NationalCupSeason cup, NationalCupTie tie) =>
+        People.MediaCast.Hash($"{Seed}:national-cup:{cup.Season}:{tie.Round}:{tie.HomeId}:{tie.AwayId}");
+
+    /// <summary>Run 499: your tie's result, from the full engine (live or at the day's end): the score, the top scorer, the box
+    /// score for this session, and the message.</summary>
+    private void RecordNationalCupTie(NationalCupTie tie, GameResult r)
+    {
+        if (NationalCupNow is not { } cup) return;
+        tie.HomePoints = r.Home.Points; tie.AwayPoints = r.Away.Points; tie.Overtimes = r.Overtimes; tie.Result = r;
+        var winBox = r.Home.Points > r.Away.Points ? r.Home : r.Away;
+        if (winBox.Lines.Count > 0)
+        {
+            var top = winBox.Lines.OrderByDescending(l => l.Points).ThenBy(l => l.Player.Id).First();
+            tie.TopScorer = $"{top.Player.Name} ({top.Points} points)";
+        }
+        TellMyNationalTie(cup, tie, r);
+    }
+
+    /// <summary>Run 499: your club's National Cup games this season, for the Schedule page and the next-game card.</summary>
+    private IEnumerable<MyGame> MyNationalCupGames()
+    {
+        if (!Employed || InCollege || NationalCupNow is not { } cup) yield break;
+        var us = HumanTeam;
+        foreach (var t in cup.Ties.Where(t => t.Has(us.Id) && t.Date != default))
+        {
+            bool home = t.HomeId == us.Id;
+            if (FindTeam(t.Other(us.Id)) is not { } opp) continue;
+            yield return new MyGame(t.Date, opp, home, NationalCup.Name, NationalCup.Rounds[t.Round],
+                t.Played ? (home ? t.HomePoints : t.AwayPoints) : null, t.Played ? (home ? t.AwayPoints : t.HomePoints) : null, t.Result)
+                { Group = NationalCup.Name };
+        }
+    }
+
+    /// <summary>Run 499: the tip's line for your tie: the round, the tiers, and what's at stake.</summary>
+    public string? NationalCupTip(Team us)
+    {
+        if (_liveNationalCup is not { } tie) return null;
+        bool home = tie.HomeId == us.Id;
+        int mine = home ? tie.HomeTier : tie.AwayTier, theirs = home ? tie.AwayTier : tie.HomeTier;
+        string round = NationalCup.Word(tie.Round);
+        string stakes = theirs < mine ? $"They're {NationalCup.Gap(mine, theirs)} above you: win and it's a giant-killing."
+            : theirs > mine ? $"They're {NationalCup.Gap(theirs, mine)} below you, and they'd love a giant-killing."
+            : "Same tier: one game, and the loser is out.";
+        string next = tie.Round == NationalCup.Final ? "The winner lifts the cup." : "One game: the winner goes through, the loser is out.";
+        return $"{NationalCup.Name}, the {round}. {stakes} {next}";
+    }
+
     /// <summary>A club's tier: 1 in the NBA, 2–5 in the US pyramid, 0 anywhere else.</summary>
     public int UsTier(int id)
     {
@@ -35,14 +104,17 @@ public sealed partial class GameSession
             DrawNationalRound(cup, 0);
             return;
         }
+        // Run 499: your tie played live today may have been the round's last game (review: read before the catch-up below,
+        // which would otherwise draw the next round without the round's story).
+        bool liveDone = _nationalTieLiveDone; _nationalTieLiveDone = false;
         // Review (run 497): a run-496 save whose third round is already played has nothing due; draw the next round now.
-        if (cup.RoundDone && cup.RoundsDrawn < NationalCup.RoundsBuilt && cup.WinnerId == null)
+        if (!liveDone && cup.RoundDone && cup.RoundsDrawn < NationalCup.RoundsBuilt && cup.WinnerId == null)
         {
             DrawNationalRound(cup, cup.RoundsDrawn);
             return;
         }
         var due = cup.Ties.Where(t => !t.Played && t.Date <= Today).ToList();
-        if (due.Count == 0) return;
+        if (due.Count == 0 && !liveDone) return;
         foreach (var tie in due) PlayNationalTie(cup, tie);
         if (!cup.RoundDone) return;
         int round = cup.Newest;
@@ -250,19 +322,11 @@ public sealed partial class GameSession
             return;
         }
         var comp = World.LeagueOf(home);
-        var rules = comp?.Profile.Rules ?? League.Rules;
+        var rules = NationalTieRules(home);
         bool mine = Employed && (home == HumanTeam || away == HumanTeam);
         if (mine)
         {
-            var r = _sim.Simulate(home, away, rules, seed, keepLog: true, date: Today);
-            tie.HomePoints = r.Home.Points; tie.AwayPoints = r.Away.Points; tie.Overtimes = r.Overtimes;
-            var winBox = r.Home.Points > r.Away.Points ? r.Home : r.Away;
-            if (winBox.Lines.Count > 0)
-            {
-                var top = winBox.Lines.OrderByDescending(l => l.Points).ThenBy(l => l.Player.Id).First();
-                tie.TopScorer = $"{top.Player.Name} ({top.Points} points)";
-            }
-            TellMyNationalTie(cup, tie, r);
+            RecordNationalCupTie(tie, _sim.Simulate(home, away, rules, seed, keepLog: true, date: Today));
             return;
         }
         var (hp, ap) = QuickSim.Play(home, away, Today, new Rng(seed), new Dictionary<int, StatLine>(), rules, comp?.Profile.PointsPerTeam ?? 0);

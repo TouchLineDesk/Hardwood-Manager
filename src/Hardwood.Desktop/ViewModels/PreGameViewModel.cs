@@ -257,6 +257,12 @@ public sealed partial class PreGameViewModel : PageViewModel
             (Big, BigTitle, BigTag, BigRound) = (true, game.Stage.ToUpperInvariant(), "ONE GAME", NbaCup.Name);
             RoundMark = game.Stage.ToUpperInvariant();
         }
+        else if (!s.InCollege && game.Competition == Hardwood.Core.Season.NationalCup.Name)
+        {
+            // Run 499: a National Cup tie is a one-game knockout.
+            (Big, BigTitle, BigTag, BigRound) = (true, game.Stage.ToUpperInvariant(), game.Stage == "Final" ? "FOR THE CUP" : "WIN OR GO HOME", Hardwood.Core.Season.NationalCup.Name);
+            RoundMark = game.Stage.ToUpperInvariant();
+        }
         var tv = s.BroadcastFor(game);
         Holiday = Big ? null : tv.Holiday;
         HolidayTag = tv.OnNationalTv ? "HOLIDAY GAME · NATIONAL TV" : "HOLIDAY GAME";

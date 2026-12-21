@@ -21,8 +21,11 @@ public sealed partial class GameSession
     /// is idle, your nation's qualifier).</summary>
     public bool HumanPlaysToday => ClubGameToday || MyNationalGameToday != null;
 
-    /// <summary>True when the human club plays today (any competition).</summary>
-    private bool ClubGameToday =>
+    /// <summary>True when the human club plays today (any competition). Run 499: your National Cup tie too (outside the ternary
+    /// below, so it counts for a club below the NBA or abroad as well).</summary>
+    private bool ClubGameToday => ClubLeagueGameToday || (Employed && Phase != SessionPhase.Offseason && MyNationalCupTieToday != null);
+
+    private bool ClubLeagueGameToday =>
         Abroad ? Employed && Phase != SessionPhase.Offseason && (InCollege ? World.College!.GameOn(HumanTeam.Id, Today) != null : World.GameOn(HumanTeam.Id, Today) != null) :
         Employed && (Phase == SessionPhase.RegularSeason || (Phase == SessionPhase.Preseason && Today >= OpeningNight)) && GamesOn(Today).Any(g => g.Home == HumanTeam || g.Away == HumanTeam)
         || (Employed && Phase == SessionPhase.RegularSeason && MyCupTieToday != null) // run 223
@@ -54,7 +57,7 @@ public sealed partial class GameSession
     {
         var played = new List<GameResult>();
         GameSimulator.LiveGame? live = null;
-        _liveSeries = null; _liveScheduled = null; _liveWorld = null; _liveCup = null;
+        _liveSeries = null; _liveScheduled = null; _liveWorld = null; _liveCup = null; _liveNationalCup = null; _nationalTieLiveDone = false;
         LeaveLiveGame();
         SyncTreeLeans();   // career ties step 6: a bench changed hands since yesterday (the carousel, a hire) leans as its coach does
         World.SyncFitLevels();   // H517 (run 410): a club that changed leagues measures its fits against its new league's
@@ -100,6 +103,8 @@ public sealed partial class GameSession
                 live = _sim.StartLive(home, away, League.Rules, _rng.NextULong(), Today);
             }
         }
+        // Run 499: your National Cup tie (never on a night of your league's), live when the day is played live.
+        if (live == null && Phase != SessionPhase.Offseason) live = BeginNationalCupTie(clubLive);
         _inPlay = live ?? national;
         return (_inPlay, played);
     }
@@ -132,6 +137,7 @@ public sealed partial class GameSession
             else if (_liveCollege is { } cg) RecordCollege(cg, live.Result);
             else if (_liveWorld is { } w) RecordAbroad(w.comp, w.fixture, live.Result);
             else if (_liveCup is { } tie) RecordCupTie(tie, live.Result);
+            else if (_liveNationalCup is { } ntie) { RecordNationalCupTie(ntie, live.Result); _nationalTieLiveDone = true; }
             else if (_liveScheduled != null) RecordRegularSeasonGame(_liveScheduled, live.Result);
             else if (_liveSeries != null)
             {
@@ -141,7 +147,7 @@ public sealed partial class GameSession
             if (!nationalGame) played.Add(live.Result); // I6b: a national game isn't one of the club's
             // PR #176 review: the game is recorded, so it no longer "counts" as pending (LiveGameCountsInRecord); the
             // FINAL screen reached again with Back showed 1-2 for a 1-0 team that lost.
-            _liveScheduled = null; _liveSeries = null; _liveWorld = null; _liveCollege = null; _liveCup = null;
+            _liveScheduled = null; _liveSeries = null; _liveWorld = null; _liveCollege = null; _liveCup = null; _liveNationalCup = null;
         }
         if (Phase == SessionPhase.Postseason && Postseason != null) Postseason.AfterDay();
         return EndDay(played);

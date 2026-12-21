@@ -137,8 +137,9 @@ public class LeagueHistoryTests
                 Assert.True(problems.Count == 0, name + ":\n" + string.Join("\n", problems));
             }
             Check("champions");
-            // NBA + four US tiers; his own league picked.
-            Assert.Equal(5, h.LeaguePills.Count);
+            // NBA + four US tiers + the National Cup (run 499); his own league picked.
+            Assert.Equal(6, h.LeaguePills.Count);
+            Assert.Equal(NationalCup.Name, h.LeaguePills[^1].Label);
             Assert.Equal(Hardwood.Core.Names.Brand.TopShort, h.LeaguePills[0].Label);
             Assert.True(h.LeaguePills.Single(p => p.On).Label.StartsWith(c.Profile.Name));
             Assert.Equal($"{c.Profile.Name.ToUpperInvariant()} CHAMPIONS", h.ChampionsTitle);
@@ -171,6 +172,23 @@ public class LeagueHistoryTests
             h.Tab = 0;
             Assert.StartsWith("EVERY ", h.ChampionsTitle);
             Assert.False(h.HasMoves);
+
+            // Run 499 (L11 part 3): the National Cup's card: the season's final, its winner on the banner.
+            h.LeaguePills[^1].Go.Execute(null);
+            var final = Assert.Single(s.League.NationalCup.Winners);
+            Assert.Equal("NATIONAL CUP WINNERS", h.ChampionsTitle);
+            Assert.Equal("FINAL", h.ThirdHeader);
+            var line = Assert.Single(h.ChampionLines);
+            Assert.StartsWith(final.Score, line.Third);
+            Assert.Equal(s.FindTeam(final.WinnerId)!.FullName, line.Champion);
+            Assert.Contains(h.LatestFacts, f => f.Key == "FINAL" && f.Value == final.Score);
+            Assert.Contains("Finals since", h.ChampionsNote);
+            _out.WriteLine($"{h.LatestKicker} / {h.LatestLine} / {line.Third} / {h.ChampionsNote}");
+            Check("cup");
+            h.Tab = 1;
+            Assert.Empty(h.RecordTiles);
+            Assert.Contains("keeps no records book", h.RecordsNote);
+            h.Tab = 0;
         }
         finally
         {

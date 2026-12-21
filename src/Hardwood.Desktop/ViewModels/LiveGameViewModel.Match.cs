@@ -131,6 +131,8 @@ public sealed partial class LiveGameViewModel
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
         _cupNote = cupNight == null ? null
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
+        // Run 499: your National Cup tie's tip names the round, the tiers and the stakes.
+        if (Session.NationalCupTip(Us) is { } natCup) _cupNote = natCup;
         // N5a (run 337): a national game's tip names the tournament's round and its stakes, or the qualifying group's record.
         if (IsNationalGame && Session.LiveNationalNight(Short(Us)) is { } night) _cupNote = night.Tip;
         // K61 C (run 440): college's big nights: a neutral floor (March, an event) has no home crowd; March names the seeds
@@ -151,7 +153,7 @@ public sealed partial class LiveGameViewModel
             _tipNotes.AddRange(Session.DerbyTip(HomeTeam, AwayTeam));   // L2 (run 475, K81): a derby is named, with your record in it
             _tipNotes.AddRange(Session.TableTip(HomeTeam, AwayTeam));   // L10 (run 494): what tonight does to the table
             _tipNotes.AddRange(Session.HonourNightTip(HomeTeam, AwayTeam));
-            if (Session.LiveSeries == null && Session.LiveCup == null) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455: tonight's league home night only (FanTip asks)
+            if (Session.LiveSeries == null && Session.LiveCup == null && Session.LiveNationalCup == null) _tipNotes.AddRange(Session.FanTip(HomeTeam, AwayTeam));   // run 455: tonight's league home night only (FanTip asks)
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
             var watch = Session.CareerMarksTonight(HomeTeam, AwayTeam);
             _calls.Watch = watch;
@@ -185,6 +187,10 @@ public sealed partial class LiveGameViewModel
         if (s.LiveCup is { } tie)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NbaCup.Name)
                 with { Sideline = $"{(tie.Neutral ? Hardwood.Core.Season.NbaCup.Venue.ToUpperInvariant() : home.City.ToUpperInvariant())} · {tie.Round.ToUpperInvariant()}" };
+        // Run 499: a National Cup tie: the cup's floor at the smaller club's arena, both clubs' fans.
+        if (s.LiveNationalCup is { } ntie)
+            return Hardwood.Core.College.ArenaDress.ForPro(home, away, s.World.LeagueOf(home)?.Profile.Short ?? Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NationalCup.Name)
+                with { Sideline = $"{home.City.ToUpperInvariant()} · {Hardwood.Core.Season.NationalCup.Rounds[ntie.Round].ToUpperInvariant()}" };
         // K48 (run 250): a cup group night: the home floor with the cup's trim, sideline and boards.
         // Fan culture (run 455): your club's league home night (a cup group night, abroad too) fills to its fans' mood; the
         // playoffs, cup knockouts and continental nights keep their own houses (FanFillTonight is null for them).
