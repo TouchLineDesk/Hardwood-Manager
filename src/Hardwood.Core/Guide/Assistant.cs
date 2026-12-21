@@ -303,10 +303,10 @@ public static class Assistant
                 }
                 // S3 part 2 (run 505; Danny: "resting a star is a real decision"): a starter who reads Tired or Worn out for a
                 // game today or tomorrow. The engine doesn't rest your men for you, so it's said once per game day.
-                if (s.NextMyGame is { } nextGame && nextGame.Date <= today.AddDays(1))
+                if (s.NextClubGame is { } nextGame && nextGame.Date <= today.AddDays(1))
                 {
                     var tired = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
-                        .Where(p => !p.IsHurt(nextGame.Date) && s.ShowsTired(p, nextGame.Date))
+                        .Where(p => p.PlaysFor(team, nextGame.Date) && s.ShowsTired(p, nextGame.Date))   // review: not a man hurt or away (his own card says so)
                         .OrderByDescending(p => s.TirednessOn(p, nextGame.Date)).Take(3).ToList();
                     if (tired.Count > 0)
                     {

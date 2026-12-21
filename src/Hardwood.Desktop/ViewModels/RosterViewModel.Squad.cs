@@ -130,13 +130,14 @@ public sealed class SquadCells
             ssort = soon ? 1 : 0; sbg2 = soon ? AmberBg : RedBg; sfg2 = soon ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
         }
         string? statusTip = null;
-        if (status == "Fit" && team == s.HumanTeam && s.TirednessOf(p) is var tired and >= 0.03)
+        var tiredDay = team == s.HumanTeam && status == "Fit" ? s.TirednessDay : s.Today;   // review: worked out once a row
+        if (status == "Fit" && team == s.HumanTeam && s.TirednessOf(p, tiredDay) is var tired and >= 0.03)
         {   // S3 part 2 (run 505): fit, but carrying tiredness into the next game (Tiredness.Word). The cell says "Tired" or
             // "Worn out" in amber; "A little tired" stays "Fit" in the cell (it costs little) and is named in the tip.
             string word = Hardwood.Core.Engine.Tiredness.Word(tired);
             if (tired >= GameSession.TiredShownFrom) { status = word; ssort = 1; sbg2 = AmberBg; sfg2 = SquadHeaderModel.SoftAmber; }
-            int days = s.DaysToFresh(p, s.TirednessDay);
-            statusTip = $"{p.Name}: {word.ToLowerInvariant()} for {(s.TirednessDay == s.Today ? "today" : s.TirednessDay.ToString("ddd, MMM d"))}. "
+            int days = s.DaysToFresh(p, tiredDay);
+            statusTip = $"{p.Name}: {word.ToLowerInvariant()} {(tiredDay == s.Today ? "today" : "for " + tiredDay.ToString("ddd, MMM d"))}. "
                 + "A night's minutes add tiredness and days off take it away"
                 + (days > 0 ? $" (about {days} day{(days == 1 ? "" : "s")} off to be fresh). " : ". ")
                 + "Tired legs shoot and defend a little worse and get hurt a little more.";

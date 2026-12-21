@@ -524,7 +524,8 @@ public sealed partial class PreGameViewModel : PageViewModel
         // S3 part 2 (run 505): tired legs in your rotation (the engine plays them below full energy and sits them sooner);
         // a rested opponent's tired men are an edge.
         var tiredUs = rot.Where(p => s.ShowsTired(p, game.Date)).OrderByDescending(p => s.TirednessOn(p, game.Date)).ToList();
-        var tiredThem = CoachAi.Rotation(them, game.Date).Take(8).Where(p => s.ShowsTired(p, game.Date)).ToList();
+        var tiredThem = CoachAi.RotationTonight(them, game.Date, college).Take(8)   // review: who their coach plays tonight
+           .Where(p => s.ShowsTired(p, game.Date)).ToList();
         if (tiredUs.Count > 0)
             keys.Add(new("−", $"Tired legs: {string.Join(", ", tiredUs.Take(3).Select(p => $"{Nm(p)} ({Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()})"))}"
                 + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + ". Fewer minutes or a night off is your call (Rotation).", "", Amber));

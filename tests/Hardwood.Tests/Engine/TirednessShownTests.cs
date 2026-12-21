@@ -98,5 +98,10 @@ public class TirednessShownTests
         Assert.DoesNotContain(pre.Keys, k => k.Text.StartsWith("Tired legs", StringComparison.Ordinal));
         Assert.Contains("Nobody in your rotation is tired", pre.Tiles.First(x => x.Label == "REST").Tip);
         Assert.Equal(0, s.DaysToFresh(tired, s.Today));
+        // Review: read on today after he played today, the pages show what tonight left him with (not what he carried in).
+        tired.Tired = 0.2; tired.TiredTip = 0; tired.TiredOn = s.Today;
+        Assert.Equal(0.2, s.TirednessOf(tired, s.Today), 3);
+        Assert.Equal(0, s.TirednessOn(tired, s.Today));   // the live panel and a replay keep the carried-in value
+        Assert.True(s.DaysToFresh(tired, s.Today) >= 2);
     }
 }
