@@ -319,7 +319,7 @@ public static class Assistant
             int open = tw.OpenScholarships(team, cls), offers = tw.OffersOut(team, cls);
             if (open > 0 && today < College.CollegeWorld.SigningDay(cls) && today >= College.CollegeWorld.CommitmentsOpen(cls) && offers < open && !s.Delegated.Recruiting)
                 yield return new($"trail-{cls}-{open}-{offers}", 18, $"{open} scholarship{(open == 1 ? "" : "s")} open, {offers} offer{(offers == 1 ? "" : "s")} out",
-                    $"Signing day is {College.CollegeWorld.SigningDay(cls):MMM d}. Seniors only commit to schools that offered. Best fits on the College page's Recruiting tab, or tick \"My assistant uses the hours I leave\".", "College");
+                    $"Signing day is {College.CollegeWorld.SigningDay(cls):MMM d}. Seniors only commit to schools that offered. Best fits on the College page's Recruiting tab. Or turn on \"Assistant uses my leftover hours\" there: each Monday he offers the seniors he can land and spends the week's spare hours on visits and calls.", "College");
         }
 
         // ---- the board

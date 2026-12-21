@@ -173,8 +173,7 @@ public static class Program
         {
             // H476 (run 425): day-one fan bases, revenue and wage budgets as a new career sets them (the session's money stream),
             // the top league in order, then the real clubs abroad by standing.
-            Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, seed);
-            Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(gameWorld.Clubs, seed);
+            Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, gameWorld, seed);
             var moneyRng = new Rng(seed ^ 0x4D4F4E4559UL);
             Budgets.Initialize(league.Teams, 1, moneyRng);
             foreach (var c in gameWorld.Competitions.Where(c => c.Clubs.Count > 0)) Budgets.Initialize(c.Clubs, c.Profile.SalaryScale, moneyRng);

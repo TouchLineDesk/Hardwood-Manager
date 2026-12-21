@@ -182,8 +182,26 @@ public sealed record BoardOutlook(double Level, double Rate, IReadOnlyList<Board
 
 public static class Board
 {
-    private static readonly string[] OwnerFirst = { "Richard", "Victoria", "Gerald", "Margaret", "Howard", "Diane", "Leonard", "Catherine", "Stanley", "Patricia", "Walter", "Eleanor", "Franklin", "Judith", "Raymond", "Sandra" };
-    private static readonly string[] OwnerLast = { "Whitmore", "Kessler", "Abernathy", "Lindqvist", "Holloway", "Pemberton", "Castellano", "Ashford", "Delgado", "Thornbury", "Okafor-Hale", "Vance", "Merriweather", "Calloway", "Rutherford", "Benedetti" };
+    // H312/H291 (run 500): an American owner or athletic director comes from 48 first names x 96 surnames (was 16 x 16, so
+    // "Leonard Merriweather" owned the Spurs, Tucson and Joventut in three worlds). No surname of a real NBA owner.
+    private static readonly string[] OwnerFirst =
+    {
+        "Richard", "Victoria", "Gerald", "Margaret", "Howard", "Diane", "Leonard", "Catherine", "Stanley", "Patricia", "Raymond", "Eleanor",
+        "Franklin", "Judith", "Russell", "Sandra", "Douglas", "Barbara", "Lawrence", "Helen", "Arthur", "Joan", "Theodore", "Carolyn",
+        "Gordon", "Lorraine", "Harold", "Beverly", "Warren", "Gloria", "Clifford", "Denise", "Malcolm", "Renee", "Vernon", "Yvonne",
+        "Preston", "Colleen", "Byron", "Marilyn", "Desmond", "Rosalind", "Clayton", "Felicia", "Everett", "Imogen", "Hiram", "Lucinda",
+    };
+    private static readonly string[] OwnerLast =
+    {
+        "Whitmore", "Kessler", "Abernathy", "Lindqvist", "Holloway", "Pemberton", "Castellano", "Ashford", "Delgado", "Thornbury", "Okafor-Hale", "Vance",
+        "Merriweather", "Calloway", "Rutherford", "Benedetti", "Ainsworth", "Bancroft", "Carrington", "Dorsey", "Ellsworth", "Fairchild", "Galloway", "Hargrove",
+        "Ives-Blake", "Jameson", "Kingsford", "Langford", "Montague", "Northcutt", "Oyelaran", "Prescott", "Quinlan", "Radcliffe", "Sterling", "Treadwell",
+        "Underwood", "Van Allen", "Wexler", "Yarborough", "Zeller", "Alvarado", "Beaumont", "Chandler", "Driscoll", "Esposito", "Fleming", "Greenberg",
+        "Hightower", "Ingram", "Jacobsen", "Kowalczyk", "Lombardi", "McAllister", "Nakamura", "O'Rourke", "Pacheco", "Rosenthal", "Sandoval", "Templeton",
+        "Ueda", "Valdez", "Whitaker", "Ashcroft", "Brennaman", "Coventry", "Delacroix", "Eastwood", "Forsythe", "Gutierrez", "Halvorsen", "Isaacson",
+        "Kaplan", "Lancaster", "Marchetti", "Nordstrom", "Osei", "Pennington", "Rockwell", "Saltzman", "Thibodeaux", "Vandermeer", "Winthrop", "Albrecht",
+        "Brightwater", "Chamberlain", "Desai", "Engstrom", "Fitzwilliam", "Goldfarb", "Hollister", "Kimura", "Mortimer", "Oduya", "Pryce", "Stroud",
+    };
     // H203 (run 200): 64 first names x 80 last names (5,120), so about 600 benches rarely meet the same name, and
     // NewCoachName's check makes sure they never do. The first 16 of each are the old lists.
     private static readonly string[] CoachFirst =
@@ -205,20 +223,54 @@ public static class Board
     /// <summary>Give every team an owner and a computer coach if it doesn't have one (new careers and older saves).</summary>
     public static void EnsureOwnersAndCoaches(League league, ulong seed) => EnsureOwnersAndCoaches(league.Teams, seed);
 
-    public static void EnsureOwnersAndCoaches(IEnumerable<Team> teams, ulong seed)
+    public static void EnsureOwnersAndCoaches(IEnumerable<Team> teams, ulong seed) => EnsureOwnersAndCoaches(teams, seed, null, null);
+
+    /// <summary>
+    /// H312/H291 (run 500): every club's owner (a college program's athletic director) for a whole world, in one order, so the
+    /// start screen's preview and the career draw the same names. A club abroad gets an owner from its own country's names
+    /// (Žalgiris's owner is Lithuanian, not "Richard Delgado"); no two owners in a world share a name, and owners in one
+    /// country share a surname only when its list runs out.
+    /// </summary>
+    public static void EnsureOwnersAndCoaches(League league, World.GameWorld world, ulong seed)
     {
+        var names = new OwnerNames();
+        foreach (var t in league.Teams.Concat(world.Clubs).Concat(world.College?.Programs ?? Enumerable.Empty<Team>()))
+            names.Hold(t.Owner.Name, OwnerCountry(world, t));
+        EnsureOwnersAndCoaches(league.Teams, seed, _ => "USA", names);
+        EnsureOwnersAndCoaches(world.Clubs, seed, t => OwnerCountry(world, t), names);
+        if (world.College != null) EnsureOwnersAndCoaches(world.College.Programs, seed, _ => "USA", names);
+    }
+
+    /// <summary>The country whose names a club's owner has: the USA for the NBA, the US pyramid and college; abroad, the club's
+    /// own (a club in a league across borders, such as the ABA League's, has its own country's).</summary>
+    public static string OwnerCountry(World.GameWorld world, Team t) =>
+        world.LeagueOf(t) is { } c && !World.UsaPyramid.IsPyramid(c.Key) ? Season.GameSession.CountryOf(t, c.Profile.Country is { Length: > 0 } k ? k : "") : "USA";
+
+    private static void EnsureOwnersAndCoaches(IEnumerable<Team> teams, ulong seed, Func<Team, string>? countryOf, OwnerNames? names)
+    {
+        names ??= new OwnerNames();
         foreach (var t in teams)
         {
             var rng = new Rng(seed ^ (ulong)(t.Id * 7919 + 17));
             if (string.IsNullOrEmpty(t.Owner.Name))
                 t.Owner = new Owner
                 {
-                    Name = $"{rng.Pick(OwnerFirst)} {rng.Pick(OwnerLast)}",
+                    Name = names.Draw(rng, countryOf?.Invoke(t) ?? "USA", seed, t.Id),
                     Patience = Math.Clamp((int)Math.Round(rng.NextGaussian(10.5, 4)), 1, 20),
                     Ambition = Math.Clamp((int)Math.Round(rng.NextGaussian(11, 4)), 1, 20),
                 };
             if (string.IsNullOrEmpty(t.CoachName)) t.CoachName = NewCoachName(rng);
         }
+    }
+
+    /// <summary>H291 (run 500): an owner's names by country: the country's own list (the players' <see cref="Generation.CountryNames"/>,
+    /// else its region's), and the American list for the USA or a country with none.</summary>
+    internal static (IReadOnlyList<string> First, IReadOnlyList<string> Last) OwnerPool(string country)
+    {
+        if (country is "USA" or "") return (OwnerFirst, OwnerLast);
+        if (Generation.CountryNames.For(country) is { } own) return (own.First, own.Last);
+        if (Generation.Heritages.All.FirstOrDefault(h => h.Nationalities.Contains(country)) is { } h) return (h.FirstNames, h.LastNames);
+        return (OwnerFirst, OwnerLast);
     }
 
     public static string NewCoachName(Rng rng) => $"{rng.Pick(CoachFirst)} {rng.Pick(CoachLast)}";
@@ -1581,6 +1633,10 @@ public static class Board
 
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
             : sacked && warningKept ? $"{owner} gave you a final warning last season, and {(relegated ? "the club has gone down" : TargetPhrase(wins, losses, e.TargetWins))}. {owner} has decided to make a change. You have been sacked."
+            // H625 (run 500): a relegation on a losing record is the one sacking the board doesn't warn first (H483), so the
+            // verdict says so. The Aces went up "delighted", came straight back down at 28-54, and read only "has decided to make
+            // a change", a final warning two seasons old the only one they'd had.
+            : sacked && relegated && wins < losses ? $"{owner} won't keep a coach who takes the club down on a losing record ({wins}-{losses}); a relegation isn't warned first. {owner} has decided to make a change. You have been sacked."
             : sacked ? $"{owner} has decided to make a change. You have been sacked."
             // H212 (run 212): a college coach can't be sacked after his first or second season (#1129), so the AD doesn't
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
@@ -1832,3 +1888,46 @@ public static class Board
         return fired;
     }
 }
+
+/// <summary>
+/// H312/H291 (run 500): owners' names for one world. The first and last name are the two draws the owner always took from his
+/// club's stream (so his patience, ambition and the coach drawn after them are unchanged); a clash re-draws from a stream of
+/// its own.
+/// </summary>
+internal sealed class OwnerNames
+{
+    private readonly HashSet<string> _full = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _lastByCountry = new(StringComparer.Ordinal);
+    private const int Tries = 24;
+
+    public void Hold(string? name, string country)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        _full.Add(name);
+        int sp = name.IndexOf(' ');
+        if (sp > 0) Lasts(country).Add(name[(sp + 1)..]);
+    }
+
+    private HashSet<string> Lasts(string country) =>
+        _lastByCountry.TryGetValue(country, out var l) ? l : _lastByCountry[country] = new HashSet<string>(StringComparer.Ordinal);
+
+    public string Draw(Rng rng, string country, ulong seed, int teamId)
+    {
+        var (firsts, lasts) = Board.OwnerPool(country);
+        string first = rng.Pick(firsts), last = rng.Pick(lasts);
+        var taken = Lasts(country);
+        var side = new Rng(seed ^ 0x4F574E45524EUL ^ (ulong)(uint)teamId * 0x9E3779B97F4A7C15UL);
+        for (int k = 0; k < Tries && (taken.Contains(last) || _full.Contains($"{first} {last}") || Generation.NamePool.SameName(first, last)); k++)
+        {
+            last = side.Pick(lasts);
+            if (k % 3 == 2) first = side.Pick(firsts);
+        }
+        for (int k = 0; k < Tries && (_full.Contains($"{first} {last}") || Generation.NamePool.SameName(first, last)); k++)
+            (first, last) = (side.Pick(firsts), side.Pick(lasts));
+        string name = $"{first} {last}";
+        _full.Add(name);
+        taken.Add(last);
+        return name;
+    }
+}
+

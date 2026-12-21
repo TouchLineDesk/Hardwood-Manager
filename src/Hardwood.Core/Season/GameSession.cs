@@ -167,15 +167,15 @@ public sealed partial class GameSession
         World.SyncFitLevels();   // H517 review: the opening setup of a club abroad reads its own league's fits
         if (HumanTeam.Tactic.Auto && rngState == null) CoachAi.AssistantSetup(HumanTeam, InCollege);
         SyncAssistantEye();   // run 350: your assistant plans your games (his Coaching rating decides how often he misreads)
-        Jobs.Board.EnsureOwnersAndCoaches(League, seed);
-        Jobs.Board.EnsureOwnersAndCoaches(World.Clubs, seed);
+        // H312/H291 (run 500): every owner and athletic director in one pass (names by country, none shared).
+        Jobs.Board.EnsureOwnersAndCoaches(League, World, seed);
         // Club money (decision #88): new careers, and saves from before the money model, get budgets now.
         var moneyRng = new Rng(seed ^ 0x4D4F4E4559UL);
         Budgets.Initialize(League.Teams, 1, moneyRng);
         foreach (var c in World.Competitions.Where(c => c.Clubs.Count > 0)) Budgets.Initialize(c.Clubs, c.Profile.SalaryScale, moneyRng);
         HumanTeam.Coach = Coach;
         // College programs get athletic directors (the board's role) and coaches' names (C2, #168).
-        if (World.College != null) Jobs.Board.EnsureOwnersAndCoaches(World.College.Programs, seed);
+        // (College programs' athletic directors are drawn above with the rest, C2 #168.)
         // H203 and slice 9 (run 200): a new career's benches each have their own coach, and his past.
         if (rngState == null) UniqueBenches(seed);
         // Slice 11 (run 202): every rostered college player's origin (a new career; an older save's first load). No random draw.

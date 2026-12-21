@@ -230,11 +230,9 @@ public class Run369StartSettingsTests
     public void The_previewed_goal_is_the_careers_goal()
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
-        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, 31);
-        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(world.Clubs, 31);
-        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(world.College!.Programs, 31);
+        Hardwood.Core.Jobs.Board.EnsureOwnersAndCoaches(league, world, 31);   // run 500: the start screen's one pass
         var teams = new[] { league.Teams[0], league.Teams.MinBy(t => t.Roster.Average(p => p.CurrentAbility))!, world.Competitions.First(c => c.Key == Hardwood.Core.World.Competitions.Spain).Clubs[1],
-            world.Competitions.First(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2).Clubs[3], world.College.Programs.First(p => p.City == "Duke"), world.College.Programs.First(p => p.City == "Rider") };
+            world.Competitions.First(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2).Clubs[3], world.College!.Programs.First(p => p.City == "Duke"), world.College.Programs.First(p => p.City == "Rider") };
         foreach (var t in teams)
         {
             var (e, text) = GameSession.FirstGoal(league, world, t);
