@@ -387,7 +387,8 @@ public static class Board
             // H527 (run 383): in a division league the goal below the playoffs is "your division's top three", so the result says
             // where in the division the playoffs put you.
             SeasonGoal.Playoffs => ctx.DivisionFormat && !wonDivision ? "made the playoffs, top two in your division" : "made the playoffs",
-            SeasonGoal.PlayIn => ctx.DivisionFormat ? "third in your division (the third-place tournament)" : "reached the play-in",
+            // H676 (run 503): the third-place tournament is the top league's; a lower tier's third place is only a place.
+            SeasonGoal.PlayIn => ctx.DivisionFormat ? (ctx.IsNabl ? "third in your division (the third-place tournament)" : "third in your division") : "reached the play-in",
             _ => "missed the playoffs",
         };
         return won + achieved switch
@@ -1744,9 +1745,10 @@ public static class Board
             : !relegated && winsVsTarget >= 0 ? (reachedPost
                 ? $"{owner} is disappointed with the {(ctx.IsCollege ? "tournament" : "playoff")} exit; the regular season was on target. Board confidence: {job.Confidence:0}/100."
                 : $"{owner} is disappointed to fall short of the goal, though the record was on target. Board confidence: {job.Confidence:0}/100.")
-            // H70 (run 123): a playoff team close to its target keeps the board's backing, and the verdict says so.
+            // H70 (run 123): a playoff team close to its target keeps the board's backing, and the verdict says so. H612 (run 503):
+            // the words follow the run ("made the playoffs" undersold a conference final).
             : !relegated && madePost && winsVsTarget >= -CloseWins && job.Confidence >= 50
-                ? $"{owner} hoped for more, but the team {(ctx.IsCollege ? "made the tournament" : reachedPost ? "made the playoffs" : "finished in the top half")} {(e.TargetWins - wins >= 1 ? $"{e.TargetWins - wins} {(e.TargetWins - wins == 1 ? "win" : "wins")} short of" : "close to")} the {e.TargetWins}-win target and still has the {(ctx.IsCollege ? "AD's" : "board's")} backing. Board confidence: {job.Confidence:0}/100."
+                ? $"{owner} hoped for more, but the team {(ctx.IsCollege ? "made the tournament" : !reachedPost ? "finished in the top half" : achieved >= SeasonGoal.ConferenceFinals ? "went deep in the playoffs" : achieved >= SeasonGoal.SecondRound ? "won a playoff round" : "made the playoffs")}, {(e.TargetWins - wins >= 1 ? $"{e.TargetWins - wins} {(e.TargetWins - wins == 1 ? "win" : "wins")} short of" : "close to")} the {e.TargetWins}-win target and still has the {(ctx.IsCollege ? "AD's" : "board's")} backing. Board confidence: {job.Confidence:0}/100."
             : $"{owner} expected more. Board confidence: {job.Confidence:0}/100.";
     }
 

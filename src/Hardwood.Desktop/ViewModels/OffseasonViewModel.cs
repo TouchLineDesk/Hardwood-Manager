@@ -326,8 +326,14 @@ public sealed partial class OffseasonViewModel : PageViewModel
         OnPropertyChanged(nameof(CanReleaseFromRoster));
         if (!InOffseason || !s.Employed)
         {
-            Headline = InOffseason ? "Summer" : "The offseason has not started.";
-            Instructions = !InOffseason
+            // H672 (run 503): a club whose own season is over (the top bar's "your season is over") isn't told the playoffs are
+            // under way, as if it were still waiting on them.
+            bool mineDone = !InOffseason && s.Employed && s.MySeasonDone;
+            Headline = InOffseason ? "Summer" : mineDone ? "Your season is over." : "The offseason has not started.";
+            Instructions = mineDone
+                ? $"The summer's business starts here once the summer opens: renew or release players whose deals are up and sign free agents. {MainViewModel.SkipToSummerText} takes you straight there."
+                  + (s.SummerPreview() is { Length: > 0 } donePreview ? "\n" + donePreview : "")
+                : !InOffseason
                 ? (s.Phase == SessionPhase.Postseason ? "The playoffs are under way. Once the season ends, contract talks and free agency happen here."
                                                       : "Play the season out. In the summer you will renew or release players whose deals are up and sign free agents here.")
                   + (s.SummerPreview() is { Length: > 0 } preview ? "\n" + preview : "")

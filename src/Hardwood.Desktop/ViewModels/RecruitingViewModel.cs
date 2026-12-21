@@ -341,7 +341,10 @@ public sealed partial class RecruitingViewModel : PageViewModel
         }
         else
         {
-            Headline = mine.r.Offered ? $"{mine.p.Name} {when}: you are {RecruitingText.Ordinal(st.Place)}." : $"{mine.p.Name} {when}: no offer from you yet.";
+            // H673 (run 503): no nudge to offer when no scholarship is left in his class; say what an offer would take.
+            Headline = mine.r.Offered ? $"{mine.p.Name} {when}: you are {RecruitingText.Ordinal(st.Place)}."
+                : c.OpenScholarships(me, mine.r.ClassOf) <= 0 ? $"{mine.p.Name} {when}: no scholarship left in his class (one of yours would have to go)."
+                : $"{mine.p.Name} {when}: no offer from you yet.";
             HeadlineBrush = SquadHeaderModel.SoftAmber;
         }
     }
@@ -393,11 +396,12 @@ public sealed partial class RecruitingViewModel : PageViewModel
         {
             CurPlace = o.MyPlace == 1 ? "1st · leaning to you" : o.MyPlace <= CollegeWorld.TopSchools ? $"{RecruitingText.Ordinal(o.MyPlace)} · in his top {CollegeWorld.TopSchools}"
                 : $"{RecruitingText.Ordinal(o.MyPlace)} · outside his top {CollegeWorld.TopSchools}";
-            if (!offered) CurPlace = $"Could be {RecruitingText.Ordinal(o.MyPlace)}";
+            // H673 (run 503): with no place left in his class an offer can't put you on his list, so no green "Could be 1st".
+            if (!offered) CurPlace = open <= 0 ? "No place left to offer" : $"Could be {RecruitingText.Ordinal(o.MyPlace)}";
             // H667 (run 492): a held offer with no place left can't become a commitment, so the card doesn't say "leaning to you".
             else if (open <= 0) CurPlace = HeldPlace(o.MyPlace);
-            CurPlaceBrush = offered && open <= 0 ? SquadHeaderModel.SoftAmber : o.MyPlace == 1 ? SquadHeaderModel.SoftGreen : o.MyPlace <= CollegeWorld.TopSchools ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
-            CurStandBorder = offered && open <= 0 ? StandAmber : o.MyPlace == 1 ? StandGreen : o.MyPlace <= CollegeWorld.TopSchools ? StandAmber : StandRed;
+            CurPlaceBrush = open <= 0 ? SquadHeaderModel.SoftAmber : o.MyPlace == 1 ? SquadHeaderModel.SoftGreen : o.MyPlace <= CollegeWorld.TopSchools ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftRed;
+            CurStandBorder = open <= 0 ? StandAmber : o.MyPlace == 1 ? StandGreen : o.MyPlace <= CollegeWorld.TopSchools ? StandAmber : StandRed;
             double interest = CollegeWorld.InterestIn(r, me);
             CurChance = open <= 0 ? $"No scholarship left in his class: {(offered ? "he holds your offer but can't commit to you" : "no offer can put you on his list")}. At today's appeal you'd be {RecruitingText.Pct(o.Mine.Chance)}."
                 : !offered ? $"No offer, no commitment: offer him to be on his list. With one you'd be {RecruitingText.Pct(o.Mine.Chance)} today."

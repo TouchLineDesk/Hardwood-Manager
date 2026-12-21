@@ -80,13 +80,21 @@ public static class LeagueHonours
         double Bar(IEnumerable<double> raws, int slots) => raws.OrderByDescending(x => x).Take(slots * clubsN).DefaultIfEmpty(0).Average();
         double league = Bar(field.Select(x => x.Raw), 5);
         var bars = field.GroupBy(x => x.Group).ToDictionary(g => g.Key, g => Bar(g.Select(x => x.Raw), g.Key == 1 ? 1 : 2));
-        var lines = field.Select(x => new Line(x.Id, people[x.Id].Name, clubs[x.St.TeamId], x.St, x.Raw - PositionWeight * (bars[x.Group] - league)))
+        // H671 (run 503): the position weight alone overshot: in low-scoring leagues abroad a centre's rebounds beat a guard's points,
+        // and 17 of 28 leagues (seed 31) crowned a big, 13 of them under 14 points. A scorer's points count once more on top
+        // (ScoringWeight), so the MVP is usually a top scorer or playmaker and a big wins with real production.
+        var lines = field.Select(x => new Line(x.Id, people[x.Id].Name, clubs[x.St.TeamId], x.St,
+                x.Raw - PositionWeight * (bars[x.Group] - league) + ScoringWeight * x.St.Ppg))
             .OrderByDescending(l => l.Score).ThenBy(l => l.PlayerId).ToList();
         return (lines, need);
     }
 
     /// <summary>U3 (run 481): the share of the gap between a position group's bar and the league's that the vote takes off.</summary>
     public const double PositionWeight = 0.5;
+
+    /// <summary>H671 (run 503): what each point a game adds to the vote on top of the production score (the MVP vote leans on
+    /// scoring). Measured on seeds 31 and 2026 over 28 leagues: big MVPs 17 and 14 → about 5 each, MVPs at 18–19 points.</summary>
+    public const double ScoringWeight = 0.4;
 
     /// <summary>U3 (run 481): the vote's position groups: guards, wings and bigs.</summary>
     public static int GroupOf(Position p) => p switch { Position.PG or Position.SG => 0, Position.SF => 1, _ => 2 };
