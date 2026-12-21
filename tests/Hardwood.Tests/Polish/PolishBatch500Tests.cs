@@ -120,6 +120,19 @@ public class PolishBatch500Tests
         Assert.Contains("Content=\"Assistant uses my leftover hours\"", page);
     }
 
+    [Fact]
+    public void The_start_screens_owners_are_the_careers_with_leagues_left_out()
+    {
+        // Review: the clash re-draws share one taken-set, so the career draws before any league is left out, as the preview does.
+        var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
+        Board.EnsureOwnersAndCoaches(league, world, 31);
+        var shown = league.Teams.Concat(world.Clubs).Concat(world.College!.Programs).ToDictionary(t => t.Id, t => t.Owner.Name);
+        var s = GameSession.NewGame(31, league.Teams[0].Id, null, leftOut: new[] { WorldLeagues.Japan, WorldLeagues.Korea, WorldLeagues.Philippines, WorldLeagues.Mexico, WorldLeagues.Poland });
+        var career = s.League.Teams.Concat(s.World.Clubs).Concat(s.World.College!.Programs).ToList();
+        Assert.True(career.Count < shown.Count);
+        Assert.All(career, t => Assert.Equal(shown[t.Id], t.Owner.Name));
+    }
+
     private static string RepoRoot()
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);

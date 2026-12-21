@@ -197,6 +197,11 @@ public sealed partial class GameSession
         Names.NamePack? names = null, bool outOfWork = false, IEnumerable<string>? leftOut = null)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, season, fullSim ?? DefaultFullSim);
+        // Run 460's out-of-work start gives the club its own (real) coach back: read it before the draw below fills empty benches.
+        string realCoach = (league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId))?.CoachName ?? "";
+        // H312/H291 (run 500, review): owners are drawn on the whole world before any league is left out or a club renamed, as
+        // the start screen draws them, so the names the team step showed are the career's (no name clashes differently).
+        Jobs.Board.EnsureOwnersAndCoaches(league, world, seed);
         // Run 461: the leagues abroad the coach left out go now, after the whole world is drawn (the rest is unchanged).
         // The club picked keeps its league, even when it is only where an out-of-work start looked from.
         if (leftOut != null) world.LeaveOut(leftOut, humanTeamId);
@@ -204,7 +209,6 @@ public sealed partial class GameSession
         names?.ApplyToClubs(league, world);
         var team = league.Teams.FirstOrDefault(t => t.Id == humanTeamId) ?? world.TeamById(humanTeamId)
                    ?? throw new ArgumentException($"No club with id {humanTeamId}.", nameof(humanTeamId));
-        string realCoach = team.CoachName;   // run 460 (review): an out-of-work start gives the club its own coach back
         var session = new GameSession(league, team, seed, savePath != null ? new SaveFile(savePath) : null, world: world);
         if (coach != null) { session.Coach = coach; session.HumanTeam.Coach = coach; }
         session.HumanTeam.CoachName = session.Coach.Name;

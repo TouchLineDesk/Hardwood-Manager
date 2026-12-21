@@ -242,9 +242,11 @@ public static class Board
     }
 
     /// <summary>The country whose names a club's owner has: the USA for the NBA, the US pyramid and college; abroad, the club's
-    /// own (a club in a league across borders, such as the ABA League's, has its own country's).</summary>
+    /// own (a club in a league across borders, such as the ABA League's, has its own country's, else the league's first).</summary>
     public static string OwnerCountry(World.GameWorld world, Team t) =>
-        world.LeagueOf(t) is { } c && !World.UsaPyramid.IsPyramid(c.Key) ? Season.GameSession.CountryOf(t, c.Profile.Country is { Length: > 0 } k ? k : "") : "USA";
+        world.LeagueOf(t) is { } c && !World.UsaPyramid.IsPyramid(c.Key)
+            ? Season.GameSession.CountryOf(t, c.Profile.Country) is { Length: > 0 } own ? own : c.Profile.LocalNationalities.FirstOrDefault() ?? "USA"
+            : "USA";
 
     private static void EnsureOwnersAndCoaches(IEnumerable<Team> teams, ulong seed, Func<Team, string>? countryOf, OwnerNames? names)
     {
@@ -1636,7 +1638,7 @@ public static class Board
             // H625 (run 500): a relegation on a losing record is the one sacking the board doesn't warn first (H483), so the
             // verdict says so. The Aces went up "delighted", came straight back down at 28-54, and read only "has decided to make
             // a change", a final warning two seasons old the only one they'd had.
-            : sacked && relegated && wins < losses ? $"{owner} won't keep a coach who takes the club down on a losing record ({wins}-{losses}); a relegation isn't warned first. {owner} has decided to make a change. You have been sacked."
+            : sacked && relegated && wins < losses ? $"{owner} won't keep a coach who takes the club down on a losing record ({wins}-{losses}){(unwarned ? "; a relegation isn't warned first" : "")}. {owner} has decided to make a change. You have been sacked."
             : sacked ? $"{owner} has decided to make a change. You have been sacked."
             // H212 (run 212): a college coach can't be sacked after his first or second season (#1129), so the AD doesn't
             // threaten it: Providence's first-year coach read "final warning" at 11-19 and was kept two more seasons.
