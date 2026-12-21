@@ -118,7 +118,10 @@ public sealed class GameSimulator
     /// <summary>The config this simulator plays with (H616, run 464: the coasting rule reads it).</summary>
     public EngineConfig Config => _cfg;
 
-    public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null)
+    /// <param name="tiredOn">S3 part 3 (run 506): for an undated game (a national window or tournament game), the day it is
+    /// played for tiredness only: the men start with the tiredness they carry and leave tonight's minutes, but no injury is
+    /// rolled and no rest night or injury list reads it. Ignored when <paramref name="date"/> is given (a dated game does both).</param>
+    public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null, DateOnly? tiredOn = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
         var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
@@ -132,8 +135,8 @@ public sealed class GameSimulator
             Neutral = rules.NeutralSite,
         };
         var cfg = _cfg.For(rules);
-        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2);
-        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2);
+        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
+        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
         var game = new GameState(h, a, rules, rng, cfg, result, keepLog);
         game.Run();
 
@@ -148,21 +151,23 @@ public sealed class GameSimulator
             }
             Carry(result, rules, d, cfg);
         }
+        else if (tiredOn is { } t) Carry(result, rules, t, cfg);   // S3 part 3 (run 506): a national game's minutes carry
         return result;
     }
 
     /// <summary>Begin a game that the caller steps through; call <see cref="LiveGame.Finish"/> or step to the end, then read Result.</summary>
-    public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null)
+    /// <param name="tiredOn">S3 part 3 (run 506): as <see cref="Simulate"/>'s, for an undated live game (a national game).</param>
+    public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null, DateOnly? tiredOn = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
         var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);
-        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2);
-        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2);
+        var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
+        var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
         var game = new GameState(h, a, rules, rng, cfg, result, log: true) { Interactive = true };
-        return new LiveGame(game, result, rng, cfg, date);
+        return new LiveGame(game, result, rng, cfg, date, date == null ? tiredOn : null);
     }
 
     /// <summary>A game in progress. Step one possession at a time; tactics and depth-chart changes on the Team objects take effect immediately.</summary>
@@ -171,12 +176,12 @@ public sealed class GameSimulator
         private readonly GameState _game;
         private readonly Rng _rng;
         private readonly EngineConfig _cfg;
-        private readonly DateOnly? _date;
+        private readonly DateOnly? _date, _tiredOn;
         private bool _finalised;
 
-        internal LiveGame(GameState game, GameResult result, Rng rng, EngineConfig cfg, DateOnly? date)
+        internal LiveGame(GameState game, GameResult result, Rng rng, EngineConfig cfg, DateOnly? date, DateOnly? tiredOn = null)
         {
-            _game = game; Result = result; _rng = rng; _cfg = cfg; _date = date;
+            _game = game; Result = result; _rng = rng; _cfg = cfg; _date = date; _tiredOn = tiredOn;
         }
 
         public GameResult Result { get; }
@@ -268,6 +273,7 @@ public sealed class GameSimulator
                 }
                 Carry(Result, _game.Rules, d, _cfg);
             }
+            else if (_tiredOn is { } t) Carry(Result, _game.Rules, t, _cfg);   // S3 part 3 (run 506): a national game
         }
     }
 
@@ -332,7 +338,7 @@ public sealed class GameSimulator
             return _clutch;
         }
 
-        public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date, bool pro = false)
+        public Side(Team team, TeamBox box, Rng rng, EngineConfig cfg, bool isHome, DateOnly? date, bool pro = false, DateOnly? tiredOn = null)
         {
             Tac = team.Tactic;
             TipPlan = (Tac.System, Tac.Scheme);   // after CoachAi.Prepare: the plan he brought
@@ -349,7 +355,7 @@ public sealed class GameSimulator
             foreach (var p in available)
             {
                 Box.Lines.Add(new PlayerLine { Player = p });
-                Energy[p] = Ceiling[p] = Tiredness.EnergyCeiling(p, date, cfg);   // S3 (run 504): 1.0 when fresh
+                Energy[p] = Ceiling[p] = Tiredness.EnergyCeiling(p, tiredOn ?? date, cfg);   // S3 (run 504): 1.0 when fresh; run 506: national games too
                 double sd = cfg.FormSd * (21 - p.Hidden.Consistency) / 10.0;
                 Form[p] = rng.NextGaussian(0, sd) + (p.Morale - People.PeopleEngine.Neutral) / 40.0 * cfg.MoraleLogit + night;
             }

@@ -180,9 +180,9 @@ public sealed partial class GameSession
             _clubByAssistant = ClubGameToday;
             if (PlanNote(f.Home == NationalJobState.Code ? ht : at) is { Length: > 0 } note) // H383: say so before tip-off
                 Post($"{NationalJobState.Name}: today's twelve", note.TrimEnd(), "World");
-            return _sim.StartLive(ht, at, WindowRules, seed);
+            return _sim.StartLive(ht, at, WindowRules, seed, tiredOn: Today);   // S3 part 3 (run 506): club legs carry in and out
         }
-        var r = _sim.Simulate(ht, at, WindowRules, seed, keepLog: true);
+        var r = _sim.Simulate(ht, at, WindowRules, seed, keepLog: true, tiredOn: Today);   // S3 part 3 (run 506)
         RecordNational(f, r, live: false, PlanNote(f.Home == NationalJobState.Code ? ht : at));
         return null;
     }

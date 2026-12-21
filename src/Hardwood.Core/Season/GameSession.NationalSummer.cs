@@ -40,7 +40,8 @@ public sealed partial class GameSession
     /// <summary>
     /// N3a: your nation's next game in this summer's tournament (the fixture and both sides as they'll play), or null: no national
     /// job, the summer's business isn't done yet, your nation isn't in a tournament this summer, or it has no game left (out, or
-    /// the final played). Reads only: the replay's ranking moves are put back.
+    /// the final played). Reads only: the replay's ranking moves are put back. (S3 part 3, run 506: the replay does leave the
+    /// tournament's players with the tiredness they carry into that game; it starts them fresh, so every replay leaves the same.)
     /// </summary>
     public CoachedPlay? MyTournamentNext
     {
@@ -105,7 +106,7 @@ public sealed partial class GameSession
         }
         if (f.Day > Today) Today = f.Day;
         if (FixSummerCallUp() && MyTournamentNext is { Next: { } f2 } p2) { p = p2; f = f2; } // N2: the twelve, then the game
-        var r = _sim.Simulate(p.NextHome!, p.NextAway!, Rules.FibaNational, NationalGames.GameSeed(Seed, f), keepLog: true);
+        var r = _sim.Simulate(p.NextHome!, p.NextAway!, Rules.FibaNational, NationalGames.GameSeed(Seed, f), keepLog: true, tiredOn: f.Day);   // S3 part 3 (run 506)
         RecordTournamentGame(p, f, r, live: false);
         return true;
     }
@@ -168,7 +169,7 @@ public sealed partial class GameSession
             p = p2; f = f2; home = h2; away = a2;
         }
         _liveTournament = p; _liveNational = f;
-        return _inPlay = _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f));
+        return _inPlay = _sim.StartLive(home, away, Rules.FibaNational, NationalGames.GameSeed(Seed, f), tiredOn: f.Day);   // S3 part 3 (run 506)
     }
 
     /// <summary>N3b: the live tournament game is over: keep it as one of your coached games and save.</summary>
