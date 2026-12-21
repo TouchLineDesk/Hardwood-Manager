@@ -74,6 +74,8 @@ public static class Tournament
         }
         var rules = Rules.FibaNational; // H219 (run 212): national-team scoring
         var engine = format.Quick ? null : sim ?? new GameSimulator();
+        // S3 part 3 (run 506): the players start the tournament fresh, and each game's minutes carry to their next one.
+        if (engine != null) Tiredness.StartFresh(field.SelectMany(n => n.Squad.Select(x => x.Player)));
         var lines = new Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)>();
         var apps = new List<Callups.Appearance>();
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -90,14 +92,14 @@ public static class Tournament
                 {
                     if (mine.Played(round, home, away) is { } c)
                     {
-                        CoachedPlay.Count(c, day, teams, lines, apps);
+                        CoachedPlay.Count(c, day, teams, lines, apps, engine.Config);
                         var cg = new CupGame(round, home, away, c.HomePts, c.AwayPts, day.ToString("MMM d", inv));
                         rec.Games.Add(cg);
                         return cg;
                     }
                     mine.Reached(round, home, away, day, teams[home], teams[away], rec);
                 }
-                var r = engine.Simulate(teams[home], teams[away], rules, seed);
+                var r = engine.Simulate(teams[home], teams[away], rules, seed, tiredOn: day);   // S3 part 3 (run 506)
                 hp = r.Home.Points; ap = r.Away.Points;
                 foreach (var (box, code) in new[] { (r.Home, home), (r.Away, away) })
                     foreach (var l in box.Lines.Where(l => l.Seconds > 0))

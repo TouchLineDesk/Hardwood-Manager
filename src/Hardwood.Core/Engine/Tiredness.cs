@@ -77,6 +77,15 @@ public static class Tiredness
         return drag;
     }
 
+    /// <summary>S3 part 3 (run 506): a summer tournament (the World Cup, the Olympics, a continental championship, a U23 or youth
+    /// event) starts its players fresh. It comes weeks after the club seasons end, so this is what they would carry anyway; and
+    /// because the tournament is played again from its start whenever the national coach's next game is looked up, starting
+    /// from fresh makes every replay play the same (a replay never meets its own later games' tiredness).</summary>
+    public static void StartFresh(IEnumerable<Player> players)
+    {
+        foreach (var p in players) { p.Tired = 0; p.TiredTip = 0; p.TiredOn = null; }
+    }
+
     /// <summary>The plain word for a tiredness (for the pages): fresh, a little tired, tired, worn out.</summary>
     public static string Word(double t) => t < 0.03 ? "Fresh" : t < 0.08 ? "A little tired" : t < 0.14 ? "Tired" : "Worn out";
 }

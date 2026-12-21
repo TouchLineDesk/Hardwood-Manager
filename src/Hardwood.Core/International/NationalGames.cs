@@ -59,14 +59,21 @@ public sealed class CoachedPlay
     public sealed class Stop : Exception { }
 
     /// <summary>Your coached game's result in place of the engine's, with its lines added to the tournament's tallies.</summary>
+    /// <param name="cfg">S3 part 3 (run 506): the tournament's engine config; the coached game's minutes carry into the men's
+    /// next games as an engine game's would (null: they don't, as for a quick tournament).</param>
     internal static void Count(CoachedGame c, DateOnly day, IReadOnlyDictionary<string, Team> sides,
-        Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)> lines, List<Callups.Appearance> apps)
+        Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)> lines, List<Callups.Appearance> apps,
+        Engine.EngineConfig? cfg = null)
     {
         if (c.Lines == null) return;
         var people = sides.Values.SelectMany(t => t.Roster).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var l in c.Lines)
         {
-            if (people.TryGetValue(l.PlayerId, out var p)) apps.Add(new Callups.Appearance(p, l.Code, day, l.Minutes));
+            if (people.TryGetValue(l.PlayerId, out var p))
+            {
+                apps.Add(new Callups.Appearance(p, l.Code, day, l.Minutes));
+                if (cfg != null) Engine.Tiredness.AfterGame(p, l.Minutes, Rules.FibaNational.GameMinutes, day, cfg);
+            }
             var was = lines.TryGetValue(l.PlayerId, out var w) ? w : (Code: l.Code, Name: l.Name, G: 0, Pts: 0, Reb: 0, Ast: 0);
             lines[l.PlayerId] = (l.Code, l.Name, was.G + 1, was.Pts + l.Pts, was.Reb + l.Reb, was.Ast + l.Ast);
         }

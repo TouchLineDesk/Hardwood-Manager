@@ -34,7 +34,9 @@ public class Run75OfferTests
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             Assert.Equal(OffseasonPhase.ReSigning, s.Offseason!.Phase);
             Assert.NotEmpty(s.MyExpiring);
-            var p = s.MyExpiring[0];
+            // Run 506 (S3 part 3): the least able expiring man good enough to stay in the pool (CA 80+, #41), whom no club snaps up the moment the window shuts, so the test
+            // takes its pool path again (run 504's tiredness had another club sign MyExpiring[0], Keldon Johnson, at once).
+            var p = s.MyExpiring.Where(x => x.CurrentAbility >= 80).OrderBy(x => x.CurrentAbility).ThenBy(x => x.Id).FirstOrDefault() ?? s.MyExpiring[0];
             // The summer's own list names him twice (however that happens, a double release once put him in the pool twice).
             s.Offseason.Expiring[s.HumanTeam.Id].Add(p);
 

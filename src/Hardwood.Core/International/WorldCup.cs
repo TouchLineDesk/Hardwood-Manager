@@ -258,6 +258,7 @@ public static class WorldCup
             teams[n.Nation.Code] = n.Side(id--); // N1 (run 323): your nation plays with your setup
         }
         var rules = Rules.FibaNational; // H219 (run 212): national-team scoring
+        Tiredness.StartFresh(field.SelectMany(n => n.Squad.Select(x => x.Player)));   // S3 part 3 (run 506): fresh at the start
         var lines = new Dictionary<int, (string Code, string Name, int G, int Pts, int Reb, int Ast)>();
         var apps = new List<Callups.Appearance>();
 
@@ -268,14 +269,14 @@ public static class WorldCup
             {
                 if (mine.Played(round, home, away) is { } c)
                 {
-                    CoachedPlay.Count(c, day, teams, lines, apps);
+                    CoachedPlay.Count(c, day, teams, lines, apps, sim.Config);
                     var cg = new CupGame(round, home, away, c.HomePts, c.AwayPts, day.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture));
                     rec.Games.Add(cg);
                     return cg;
                 }
                 mine.Reached(round, home, away, day, teams[home], teams[away], rec);
             }
-            var r = sim.Simulate(teams[home], teams[away], rules, seed);
+            var r = sim.Simulate(teams[home], teams[away], rules, seed, tiredOn: day);   // S3 part 3 (run 506): minutes carry
             foreach (var (box, code) in new[] { (r.Home, home), (r.Away, away) })
                 foreach (var l in box.Lines.Where(l => l.Seconds > 0))
                 {

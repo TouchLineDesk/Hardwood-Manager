@@ -83,7 +83,9 @@ public sealed partial class OffseasonViewModel
     private void TalkOnTab(bool changed)
     {
         if (!ShowDealLists || (Talk.Signed && !changed)) return;
-        if (IsFreeAgents && Talk.IsRenewal && FreeAgentCards.Count > 0) Talk.Show((FreeAgentCards.FirstOrDefault(r => r.Player == _lastFree) ?? FreeAgentCards[0]).Player);
+        // Run 506 (H28's promise): a renewal left open into free agency follows its man into the pool, whoever heads the cards.
+        if (IsFreeAgents && Talk.IsRenewal && FreeAgentCards.Count > 0)
+            Talk.Show((FreeAgentCards.FirstOrDefault(r => r.Player == Talk.Player) ?? FreeAgentCards.FirstOrDefault(r => r.Player == _lastFree) ?? FreeAgentCards[0]).Player);
         else if (IsContracts && !Talk.IsRenewal && Expiring.Count > 0) Talk.Show((Expiring.FirstOrDefault(r => r.Player == _lastRenewal) ?? Expiring[0]).Player);
         else return;
         MarkTalk();
