@@ -87,11 +87,14 @@ public class NationalCupLiveTests
             Assert.Equal(sim.Inbox.Count(m => m.Title.StartsWith($"The {NationalCup.Name}: the {NationalCup.Word(tie.Round)}")),
                 live.Inbox.Count(m => m.Title.StartsWith($"The {NationalCup.Name}: the {NationalCup.Word(tie.Round)}")));
 
-            // A save keeps the score (the box score is this session's only).
+            // A save keeps the score and the box score.
             live.SaveNow();
             var back = GameSession.Load(Path.Combine(dir, "live.hwsave"));
             var again = back.MyGames().Single(g => g.Competition == NationalCup.Name && g.Date == tie.Date);
             Assert.Equal((mine.Us, mine.Them), (again.Us, again.Them));
+            // ... and the box score (the bug finder's reload found it gone before the fix).
+            Assert.NotNull(again.Result);
+            Assert.Equal(mine.Result!.Home.Lines.Sum(l => l.Points), again.Result!.Home.Lines.Sum(l => l.Points));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

@@ -20,7 +20,7 @@ public sealed class NationalCupTie
     public int Overtimes { get; set; }
     /// <summary>The winners' top scorer ("Name (31 points)"), when the game went through the full engine (yours).</summary>
     public string? TopScorer { get; set; }
-    /// <summary>Run 499: your tie's box score, this session only (a reloaded career keeps the score and the top scorer).</summary>
+    /// <summary>Run 499: your tie's box score (kept in the save's box lines, not this JSON).</summary>
     [JsonIgnore] public Hardwood.Core.Engine.GameResult? Result { get; set; }
 
     [JsonIgnore] public bool Played => HomePoints != null;

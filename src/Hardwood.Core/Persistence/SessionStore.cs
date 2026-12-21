@@ -97,6 +97,10 @@ public static class SessionStore
         if (s.Cup is { } cup)
             for (int i = 0; i < cup.Ties.Count; i++)
                 if (cup.Ties[i].Result is { } cr) Box(CupBoxIndex(i), cr, cup.Ties[i].HomeId == s.HumanTeam.Id || cup.Ties[i].AwayId == s.HumanTeam.Id);
+        // Run 499: your National Cup ties keep their box scores too (the bug finder's reload found them gone).
+        if (s.NationalCupNow is { } ncup)
+            for (int i = 0; i < ncup.Ties.Count; i++)
+                if (ncup.Ties[i].Result is { } nr) Box(NationalCupBoxIndex(i), nr, true);
 
         if (s.Offseason is { } o && s.Phase == SessionPhase.Offseason)
         {
@@ -124,6 +128,9 @@ public static class SessionStore
 
     /// <summary>Run 223: a cup knockout game's key in <c>box_line</c>, far below any playoff key.</summary>
     internal static int CupBoxIndex(int tie) => -(100_000 + tie);
+
+    /// <summary>Run 499: a National Cup tie's key in <c>box_line</c> (yours only), below the NBA Cup's.</summary>
+    internal static int NationalCupBoxIndex(int tie) => -(200_000 + tie);
 
     private static readonly string[] BoxParams = { "$g", "$t", "$p", "$st", "$sec", "$pts", "$fgm", "$fga", "$tpm", "$tpa", "$ftm", "$fta", "$oreb", "$dreb", "$ast", "$stl", "$blk", "$tov", "$pf", "$pm" };
 
@@ -207,6 +214,18 @@ public static class SessionStore
                 if (home.Lines.Count == 0) home.FixedPoints = t.HomePoints;
                 if (away.Lines.Count == 0) away.FixedPoints = t.AwayPoints;
                 t.Result = new GameResult { Home = home, Away = away, Overtimes = t.Overtimes, Date = t.Date, Neutral = t.Neutral };
+            }
+        // Run 499: your National Cup ties, rebuilt the same way.
+        if (session.NationalCupNow is { } ncNow)
+            for (int i = 0; i < ncNow.Ties.Count; i++)
+            {
+                var t = ncNow.Ties[i];
+                if (!t.Played || !boxes.TryGetValue(NationalCupBoxIndex(i), out var byTeam) || session.FindTeam(t.HomeId) is not { } nh || session.FindTeam(t.AwayId) is not { } na) continue;
+                var home = new TeamBox { Team = nh }; var away = new TeamBox { Team = na };
+                if (byTeam.TryGetValue(nh.Id, out var hl)) home.Lines.AddRange(hl);
+                if (byTeam.TryGetValue(na.Id, out var al)) away.Lines.AddRange(al);
+                if (home.Lines.Count == 0 || away.Lines.Count == 0) continue;
+                t.Result = new GameResult { Home = home, Away = away, Overtimes = t.Overtimes, Date = t.Date };
             }
 
         var schedule = new List<ScheduledGame>();
