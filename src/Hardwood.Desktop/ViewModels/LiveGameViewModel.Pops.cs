@@ -20,10 +20,16 @@ public sealed partial class LiveGameViewModel
     private BugPop? _pendingPop;
     private DateTime _popShownAt, _popUntil;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PopOpacity))] private bool _popUp;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PopOpacity), nameof(PopVisible))] private bool _popUp;
+    /// <summary>Shown unless a sheet (box score, shots, flow) is open over the court.</summary>
+    public bool PopVisible => PopUp && !SheetOpen && !ShowBreak;
     /// <summary>The pop-up fades in and out (0.3 s) rather than blinking.</summary>
     public double PopOpacity => PopUp ? 1 : 0;
-    [ObservableProperty] private BugPop? _pop;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PopKicker), nameof(PopHead), nameof(PopSub))] private BugPop? _pop;
+    // Read through here so the card's bindings never meet a null pop.
+    public string PopKicker => Pop?.Kicker ?? "";
+    public string PopHead => Pop?.Head ?? "";
+    public string PopSub => Pop?.Sub ?? "";
     [ObservableProperty] private IBrush _popFill = Brushes.Black;
     [ObservableProperty] private IBrush _popInk = Brushes.White;
     /// <summary>Counts the replay wipes asked for; the view plays one each time it moves.</summary>
@@ -44,6 +50,10 @@ public sealed partial class LiveGameViewModel
         PopFill = fill; PopInk = ink;
         Pop = p; PopUp = true; _popShownAt = t; _popUntil = t + PopHold;
         PopsForTest.Add(p);
+        // Review: the pop goes when its time is up whether or not the frames run (paused, Step, a break).
+        if (now == null)
+            try { Avalonia.Threading.DispatcherTimer.RunOnce(() => TickPop(), PopHold + TimeSpan.FromMilliseconds(50)); }
+            catch (Exception) { /* no dispatcher (a core test): the frames or the next possession clear it */ }
         if (p.Kind is BugPopKind.Run or BugPopKind.Milestone)
         {
             var (otherFill, _, _, _) = GameNightViewModel.Colours(p.Home ? AwayTeam : HomeTeam);
@@ -65,7 +75,9 @@ public sealed partial class LiveGameViewModel
 
     [ObservableProperty] private string _courtTickerLabel = "";
     [ObservableProperty] private string _courtTickerText = "";
-    [ObservableProperty] private bool _hasCourtTicker;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CourtTickerVisible))] private bool _hasCourtTicker;
+    /// <summary>Shown on the court only: not under a sheet, the break card or the desk.</summary>
+    public bool CourtTickerVisible => HasCourtTicker && !SheetOpen && !ShowBreak;
     private List<string> _courtItems = new();
     private int _courtAt = -1;
 
@@ -89,8 +101,8 @@ public sealed partial class LiveGameViewModel
         }
         HasCourtTicker = _courtItems.Count > 0;
         if (!HasCourtTicker) { CourtTickerText = ""; return; }
-        // Three games at a time, moving on with the ticker's cadence.
-        int per = Math.Min(3, _courtItems.Count);
+        // Two games at a time (they fit the narrowest court at big text), moving on with the ticker's cadence.
+        int per = Math.Min(2, _courtItems.Count);
         int start = (_tickerIndex * per) % _courtItems.Count;
         CourtTickerText = string.Join("     ", Enumerable.Range(0, per).Select(i => _courtItems[(start + i) % _courtItems.Count]));
     }

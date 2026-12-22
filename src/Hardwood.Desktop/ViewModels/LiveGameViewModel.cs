@@ -148,7 +148,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
-        OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible));
+        OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible)); OnPropertyChanged(nameof(CourtTickerVisible)); OnPropertyChanged(nameof(PopVisible));   // run 514
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
         UpdateDuck();
@@ -509,6 +509,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         // K65 (run 354): the assistant's read goes on as it does on Continue (after the desk, which talks about the first
         // half's plans); Undo takes it off. With a plan you changed yourself, or the read off in Tactics, it's only offered.
         if (halftime) _live.TakeHalftimeRead(Us);
+        ClearPop();   // review: no pop-up beside a break card
         if (halftime) OpenHalf();   // run 514: the halftime comparison over the desk, which waits quietly behind it
         SyncRead();
         UpdateRead();

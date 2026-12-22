@@ -52,7 +52,7 @@ public sealed partial class LiveGameViewModel
     public const int BoxSheet = 0, ShotsSheet = 1, FlowSheet = 2;
     private static readonly string[] SheetNames = { "Box score", "Shot charts", "Game flow" };
     /// <summary>The sheet over the court (the box score, the shot charts, the game flow), or −1.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall), nameof(SheetOpen), nameof(ShowBox), nameof(ShowShots), nameof(ShowFlowSheet), nameof(SheetTitle))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCall), nameof(SheetOpen), nameof(PopVisible), nameof(CourtTickerVisible), nameof(ShowBox), nameof(ShowShots), nameof(ShowFlowSheet), nameof(SheetTitle))]
     private int _sheet = -1;
     public bool SheetOpen => Sheet >= 0;
     public bool ShowBox => Sheet == BoxSheet;

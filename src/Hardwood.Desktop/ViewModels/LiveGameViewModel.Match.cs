@@ -451,6 +451,7 @@ public sealed partial class LiveGameViewModel
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         _logCalls = new();
+        if (!Running) PopUp = false;   // review: stepping, the last trip's pop doesn't stay on over the next
         if (!_live.Complete) ShowPop(_pendingPop);   // run 514: the bug's pop-up, never ahead of the picture (the final has its board)
         _pendingPop = null;
         foreach (var c in _finalCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");

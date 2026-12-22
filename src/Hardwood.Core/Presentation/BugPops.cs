@@ -31,7 +31,9 @@ public sealed class BugPops
     /// <summary>The pop-up for one possession just played, or null.</summary>
     public BugPop? For(IReadOnlyList<PlayEvent> events, TeamBox home, TeamBox away, int startHome, int startAway)
     {
-        var pops = new List<BugPop>();
+        // Each candidate carries what it would mark as said; only the one shown is marked (review), so a 20-point line that
+        // loses to a run on the same trip can still show the next time he scores.
+        var pops = new List<(BugPop Pop, Player? Who, string[] Keys)>();
         var names = CallNames.For(home.Lines.Concat(away.Lines).Select(l => l.Player));
         int hs = startHome, aw = startAway;
         var involved = new HashSet<Player>(ReferenceEqualityComparer.Instance);
@@ -53,7 +55,7 @@ public sealed class BugPops
         {
             _runShown = step;
             var box = _runSide > 0 ? home : away;
-            pops.Add(new BugPop(BugPopKind.Run, _runSide > 0, $"{_runPoints}-0 RUN", box.Team.FullName.ToUpperInvariant(), $"{_runPoints} unanswered · {Score(home, away, hs, aw)}"));
+            pops.Add((new BugPop(BugPopKind.Run, _runSide > 0, $"{_runPoints}-0 RUN", (box.Team.Name.Length > 0 ? box.Team.Name : box.Team.City).ToUpperInvariant(), $"{_runPoints} unanswered · {Score(home, away, hs, aw)}"), null, Array.Empty<string>()));
         }
 
         foreach (var (box, isHome) in new[] { (home, true), (away, false) })
@@ -65,36 +67,40 @@ public sealed class BugPops
                 {
                     if (m.PlayerId != line.Player.Id || m.Stat == "games") continue;
                     int tonight = m.Stat switch { "points" => line.Points, "rebounds" => line.Rebounds, _ => line.Assists };
-                    if (tonight >= m.Need && Say(line.Player, $"career-{m.Stat}"))
-                        pops.Add(new BugPop(BugPopKind.Milestone, isHome, "MILESTONE", $"{m.Threshold:N0} {(m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}")}", $"{line.Player.Name}{(m.Lower ? $" · {m.Where}" : "")}"));
+                    if (tonight >= m.Need && !Said(line.Player, $"career-{m.Stat}"))
+                        pops.Add((new BugPop(BugPopKind.Milestone, isHome, "MILESTONE", $"{m.Threshold:N0} {(m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}")}", $"{line.Player.Name}{(m.Lower ? $" · {m.Where}" : "")}"), line.Player, new[] { $"career-{m.Stat}" }));
                 }
                 int tens = (line.Points >= 10 ? 1 : 0) + (line.Rebounds >= 10 ? 1 : 0) + (line.Assists >= 10 ? 1 : 0) + (line.Blocks >= 10 ? 1 : 0) + (line.Steals >= 10 ? 1 : 0);
-                if (tens >= 3 && Say(line.Player, "triple"))
-                    pops.Add(new BugPop(BugPopKind.Milestone, isHome, "TRIPLE-DOUBLE", who, Line(line)));
+                if (tens >= 3 && !Said(line.Player, "triple"))
+                    pops.Add((new BugPop(BugPopKind.Milestone, isHome, "TRIPLE-DOUBLE", who, Line(line)), line.Player, new[] { "triple", "double" }));
+                bool big = false;
                 foreach (int mark in new[] { 40, 30 })
-                    if (line.Points >= mark && Say(line.Player, $"pts{mark}"))
+                    if (line.Points >= mark && !Said(line.Player, $"pts{mark}"))
                     {
-                        pops.Add(new BugPop(BugPopKind.Milestone, isHome, $"{mark}-POINT NIGHT", who, Line(line)));
-                        Say(line.Player, "pts30"); Say(line.Player, "pts20");
+                        pops.Add((new BugPop(BugPopKind.Milestone, isHome, $"{mark}-POINT NIGHT", who, Line(line)), line.Player, new[] { "pts40", "pts30", "pts20" }.Where(k => int.Parse(k[3..]) <= mark).ToArray()));
+                        big = true;
                         break;
                     }
-                if (line.Points >= 20 && Say(line.Player, "pts20"))
-                    pops.Add(new BugPop(BugPopKind.Stat, isHome, "PLAYER STAT", who, Line(line)));
-                else if (tens == 2 && Say(line.Player, "double"))
-                    pops.Add(new BugPop(BugPopKind.Stat, isHome, "DOUBLE-DOUBLE", who, Line(line)));
+                if (!big && line.Points >= 20 && !Said(line.Player, "pts20"))
+                    pops.Add((new BugPop(BugPopKind.Stat, isHome, "PLAYER STAT", who, Line(line)), line.Player, new[] { "pts20" }));
+                else if (!big && tens == 2 && !Said(line.Player, "double"))
+                    pops.Add((new BugPop(BugPopKind.Stat, isHome, "DOUBLE-DOUBLE", who, Line(line)), line.Player, new[] { "double" }));
             }
 
         if (lastThree is { Actor: { } shooter })
         {
             var box = lastThree.Home ? home : away;
             if (box.Lines.FirstOrDefault(l => l.Player == shooter) is { } l)
-                pops.Add(new BugPop(BugPopKind.Three, lastThree.Home, "THREE", names.Of(shooter).ToUpperInvariant(),
-                    $"{l.ThreePM} of {l.ThreePA} from deep tonight · {l.Points} {(l.Points == 1 ? "point" : "points")}"));
+                pops.Add((new BugPop(BugPopKind.Three, lastThree.Home, "THREE", names.Of(shooter).ToUpperInvariant(),
+                    $"{l.ThreePM} of {l.ThreePA} from deep tonight · {l.Points} {(l.Points == 1 ? "point" : "points")}"), null, Array.Empty<string>()));
         }
-        return pops.OrderByDescending(p => p.Priority).FirstOrDefault();
+        if (pops.Count == 0) return null;
+        var top = pops.OrderByDescending(p => p.Pop.Priority).First();
+        if (top.Who != null) foreach (var k in top.Keys) _said.Add((top.Who, k));
+        return top.Pop;
     }
 
-    private bool Say(Player p, string what) => _said.Add((p, what));
+    private bool Said(Player p, string what) => _said.Contains((p, what));
 
     /// <summary>"24 PTS · 9 REB · 6 AST · 9-15 FG".</summary>
     public static string Line(PlayerLine l)

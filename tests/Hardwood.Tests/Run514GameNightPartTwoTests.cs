@@ -257,6 +257,19 @@ public class Run514GameNightPartTwoTests
         Assert.Equal("10,000 CAREER POINTS", p6.Head);
         Assert.Equal("Jalen Brunson", p6.Sub);
         Assert.Null(pops.For(Array.Empty<PlayEvent>(), home, away, 13, 2));
+
+        // Review: a 20-point line that loses to a run on the same trip isn't used up; it shows the next time he scores.
+        var h2 = new TeamBox { Team = T(3, "MIA") }; var a2 = new TeamBox { Team = T(4, "ORL") };
+        var butler = P(3, "Jimmy", "Butler");
+        var lj = new PlayerLine { Player = butler, Points = 20, FGM = 8, FGA = 12 };
+        h2.Lines.Add(lj); a2.Lines.Add(new PlayerLine { Player = P(4, "P", "Banchero") });
+        var fresh = new BugPops();
+        var run8 = fresh.For(new[] { new PlayEvent(1, 300, PlayKind.Shot, true, butler, null, ShotZone.Rim, true, 8, 0) }, h2, a2, 0, 0)!;
+        Assert.Equal(BugPopKind.Run, run8.Kind);
+        lj.Points = 22;
+        var later = fresh.For(new[] { new PlayEvent(1, 280, PlayKind.Shot, true, butler, null, ShotZone.Rim, true, 10, 0) }, h2, a2, 8, 0)!;
+        Assert.Equal(BugPopKind.Stat, later.Kind);
+        Assert.Equal("BUTLER", later.Head);
     }
 
     [Fact]

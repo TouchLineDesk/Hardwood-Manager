@@ -34,7 +34,9 @@ public sealed record NightSide(Team Team, string Name, string Kicker, string Sub
     public string Coach { get; init; } = "";
     public string Key { get; init; } = "";
     public bool HasKey => Key.Length > 0;
-    public string KeyTitle => $"KEY FOR {Name}";
+    /// <summary>The key card's title: "KEY FOR …" before the tip; the halftime board says who leads so far (run 514 review).</summary>
+    public string? KeyLabel { get; init; }
+    public string KeyTitle => KeyLabel ?? $"KEY FOR {Name}";
     public IReadOnlyList<StarterCard> Five { get; init; } = Array.Empty<StarterCard>();
 }
 
@@ -210,6 +212,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             return new NightSide(b.Team, Upper(b.Team), h ? "HOME" : "AWAY", "", fill, ink, accent, card)
             {
                 Key = lead == null ? "" : $"{lead.Player.Name}: {StatWords(lead)}",
+                KeyLabel = $"LEADING {b.Team.Abbreviation} AT THE HALF",
             };
         }
         int half = Math.Max(1, r.Periods / 2);
