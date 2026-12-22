@@ -108,12 +108,12 @@
           <!-- Gold confetti when the winner is named (placed and dropped by the code behind). -->
           <Canvas x:Name="Confetti" IsHitTestVisible="False"/>
 
-          <!-- The desk plate: every line hangs off a name plate over the empty desk. -->
-          <Border x:Name="LowerThird" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,14" Width="1180" Background="#F20A101C" CornerRadius="6" ClipToBounds="True"
+          <!-- The desk plate: every line hangs off a name plate over the empty desk. H698 (run 516): it spans the stage. -->
+          <Border x:Name="LowerThird" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="24,0,24,14" Background="#F20A101C" CornerRadius="6" ClipToBounds="True"
                   IsVisible="{Binding NightLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <StackPanel>
               <Border Background="#F2B632" Padding="16,4" HorizontalAlignment="Left" CornerRadius="0,0,6,0">
-                <TextBlock x:Name="PlateText" Text="{Binding NightPlate}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#141007" LetterSpacing="1" TextTrimming="CharacterEllipsis" MaxWidth="1140"/>
+                <TextBlock x:Name="PlateText" Text="{Binding NightPlate}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#141007" LetterSpacing="1" TextTrimming="CharacterEllipsis" MaxWidth="1500"/>
               </Border>
               <TextBlock x:Name="LowerThirdText" Text="{Binding NightLine}" FontSize="24" Foreground="White" TextWrapping="Wrap" Margin="18,6,18,10"/>
             </StackPanel>

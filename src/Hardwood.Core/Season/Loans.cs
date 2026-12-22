@@ -29,12 +29,22 @@ public static class Loans
     /// <summary>The borrower's part of an annual wage, in $10K steps (at least $10K).</summary>
     public static long BorrowerPays(long salary, int tiersDown) => Math.Max(10_000, (long)(salary * BorrowerShare(tiersDown)) / 10_000 * 10_000);
 
+    /// <summary>H677 (run 516): the least share of his wage a borrower pays, however tight its wage room (an NBA club lent a
+    /// CA 106 forward to a tier-5 club for $10K of his $4.8M, "0%").</summary>
+    public const double MinShare = 0.10;
+
+    /// <summary>The least a borrower pays: <see cref="MinShare"/> of the wage, in $10K steps (at least $10K).</summary>
+    public static long FloorPays(long salary) => Math.Max(10_000, (long)Math.Ceiling(salary * MinShare / 10_000.0) * 10_000);
+
     /// <summary>What the borrower pays: its share, or less when that is all its wage room holds (the parent wants him to play,
-    /// and pays the rest); null when the room can't hold even $10K.</summary>
+    /// and pays the rest), but never under <see cref="FloorPays"/>; null when the room can't hold that floor (the parent lends
+    /// him elsewhere).</summary>
     public static long? PaysWithin(long salary, int tiersDown, long room)
     {
-        long pays = Math.Min(BorrowerPays(salary, tiersDown), Math.Max(0, room) / 10_000 * 10_000);
-        return pays >= 10_000 ? pays : null;
+        long share = BorrowerPays(salary, tiersDown);
+        long floor = Math.Min(share, FloorPays(salary));
+        long pays = Math.Min(share, Math.Max(0, room) / 10_000 * 10_000);
+        return pays >= floor && pays >= 10_000 ? pays : null;
     }
 
     /// <summary>The share of a season a loan covers that was paid on its first day: the share of the borrower's games left.</summary>

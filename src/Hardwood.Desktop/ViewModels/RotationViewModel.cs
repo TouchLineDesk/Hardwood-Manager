@@ -441,11 +441,15 @@ public sealed partial class RotationViewModel : PageViewModel
         ShareText = total > 0 ? $"Starters {starters:0} min ({starters / total * 100:0}%) · bench {total - starters:0} min · {fit.Count(r => r.Minutes > 0)} players in the rotation" : "";
         TotalText = TotalLine(total, hurt, GameTotal);
         HandOut = TotalOk ? "Balanced" : total < GameTotal ? $"{GameTotal - total:0} to hand out" : $"{total - GameTotal:0} too many";
-        var hurtIn = Rows.FirstOrDefault(r => !r.Healthy && (r.IsStarter || r.Minutes > 0));
+        var hurtAll = Rows.Where(r => !r.Healthy && (r.IsStarter || r.Minutes > 0)).ToList();
+        var hurtIn = hurtAll.FirstOrDefault();
         // H686 (run 512): red only when the hurt man holds the game (a rotation you set); with the assistant's chart, or too few fit
         // players to leave him out, the engine stands someone in on the day, so the line says that in amber.
         bool holds = hurtIn != null && !ForNation && SquadRules.InjuredInRotation(Session) != null;
+        // H697 (run 516): with two or more hurt, the line names them all (it named one beside a red line naming two).
+        string many = SquadRules.AndList(hurtAll.Select(r => r.Player.LastName));
         RotLine = hurtIn == null ? !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready."
+            : hurtAll.Count > 1 ? (holds || ForNation ? $"{many} are out but still in your rotation." : $"{many} are out: the assistant stands others in for them on the day.")
             : holds || ForNation ? $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")} but still in your rotation."
             : $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")}: the assistant stands someone in for him on the day.";
         RotLineBrush = hurtIn != null ? (holds || ForNation ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber) : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;

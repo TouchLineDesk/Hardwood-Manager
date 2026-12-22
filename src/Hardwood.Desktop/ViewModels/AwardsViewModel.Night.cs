@@ -99,11 +99,21 @@ public sealed partial class AwardsViewModel
         if (key == _nightFor) { Fill(NightStep, bump: false); return; }   // a refresh of the same season keeps the beat
         _nightFor = key;
         var seen = Revealed.GetOrCreateValue(Session);
-        int step = Season == Seasons.FirstOrDefault() && !seen.Contains(key) ? NightTitleStep : NightWinnerStep;
+        // H698 (run 516): the reveal is kept per session, so after a reload the season's honours hid again months later.
+        // Once the summer the votes came in is over, the season opens on the winner.
+        int step = Season == Seasons.FirstOrDefault() && !seen.Contains(key) && StillAwardsSummer(Season!) ? NightTitleStep : NightWinnerStep;
         Fill(step, bump: true);
     }
 
     private void GoNight(int step) => Fill(step, bump: true);
+
+    /// <summary>H698 (run 516): whether today is still the summer that season's awards were given in ("2026-27" → before
+    /// Aug 1 2027). An unreadable season label counts as fresh.</summary>
+    public bool StillAwardsSummer(string season) => !(season.Length >= 4 && int.TryParse(season[..4], out int y))
+        || (TodayForTests ?? Session.Today) < new DateOnly(y + 1, 8, 1);
+
+    /// <summary>Tests only: the day the summer check reads (a fresh world's seeded awards are last season's).</summary>
+    public static DateOnly? TodayForTests;
 
     private void Fill(int step, bool bump)
     {

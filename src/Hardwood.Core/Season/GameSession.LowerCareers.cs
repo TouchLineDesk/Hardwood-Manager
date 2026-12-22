@@ -118,7 +118,8 @@ public sealed partial class GameSession
             Post(title, l != null ? LowerMilestoneNight(m, p, l, club, (box == r!.Home ? r.Away : r.Home).Team, r)
                 : $"{p.Name} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.", "League");
         }
-        else if (mine || Season.LowerCareers.Landmark(m.Stat, m.Threshold))
+        // H680 (run 516): your own man's smaller steps are no longer posted to the digest either.
+        else if (!mine && Season.LowerCareers.Landmark(m.Stat, m.Threshold))
             PostWorld(title, $"{p.Name}{(club != null ? $" ({club.FullName})" : "")} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.");
     }
 
@@ -136,7 +137,7 @@ public sealed partial class GameSession
             : $"{p.Name} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} tonight against {opp.TheFullName} {at}, with {game} in the game ({result}).";
         string career = total == null ? "" : $" In all: {total.Games:N0} games, {total.Points:N0} points, {total.Rebounds:N0} rebounds and {total.Assists:N0} assists in the leagues below the {Hardwood.Core.Names.Brand.TopShort}.";
         string crowd = home ? " The building stood for him, and his teammates met him at the bench."
-            : " The home crowd stood to applaud him, and his teammates met him at the bench.";
+            : " His teammates met him at the bench.";   // H680 (run 516): no home ovation for a visitor
         return first + crowd + career;
     }
 

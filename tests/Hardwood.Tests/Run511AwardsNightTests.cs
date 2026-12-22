@@ -64,6 +64,11 @@ public class Run511AwardsNightTests
             Assert.False(aw.HasNight);
 
             var (summary, top) = Seed(s);
+            // H698 (run 516): in October the 2025-26 vote is last summer's (it opens on the winner); this beat-by-beat check
+            // plays it in the summer it was given.
+            Assert.False(aw.StillAwardsSummer("2025-26"));
+            AwardsViewModel.TodayForTests = new DateOnly(2026, 6, 20);
+            Assert.True(aw.StillAwardsSummer("2025-26"));
             aw.Refresh(); Settle();
             Assert.True(aw.HasNight);
             var board = window.GetVisualDescendants().OfType<AwardsNightBoard>().First(b => b.DataContext == aw);
@@ -159,6 +164,7 @@ public class Run511AwardsNightTests
         finally
         {
             AwardsNightBoard.Motion = oldMotion;
+            AwardsViewModel.TodayForTests = null;
             window?.Close();
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
             try { File.Delete(path); } catch { }
