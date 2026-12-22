@@ -86,7 +86,7 @@ public sealed partial class TacticsViewModel
         var next = NextGame;
         if (next == null) return null;
         var theirs = TacticSetups.StartingFive(next.Opponent, next.Date, Rest);
-        var ours = TacticSetups.StartingFive(Me, next.Date);
+        var ours = TacticSetups.StartingFive(Me, next.Date, Rest);   // H571 (run 508)
         if (theirs.Count < 5 || ours.Count < 5) return null;
         var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
         return (theirs, ours, star != null && theirs.Contains(star) ? star : null);

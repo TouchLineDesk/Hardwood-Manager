@@ -301,25 +301,8 @@ public static class Assistant
                         hurt.Count == 1 ? "Until he's back the rotation starts the best healthy fit in his place. Pick someone else on the Rotation page if you prefer."
                             : "Until they're back the rotation starts the best healthy fits in their places. Pick others on the Rotation page if you prefer.", "Rotation");
                 }
-                // S3 part 2 (run 505; Danny: "resting a star is a real decision"): a starter who reads Tired or Worn out for a
-                // game today or tomorrow. The engine doesn't rest your men for you, so it's said once per game day.
-                if (s.NextClubGame is { } nextGame && nextGame.Date <= today.AddDays(1))
-                {
-                    var tired = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
-                        .Where(p => p.PlaysFor(team, nextGame.Date) && s.ShowsTired(p, nextGame.Date))   // review: not a man hurt or away (his own card says so)
-                        .OrderByDescending(p => s.TirednessOn(p, nextGame.Date)).Take(3).ToList();
-                    if (tired.Count > 0)
-                    {
-                        bool b2b = s.NextIsBackToBack;
-                        string when = nextGame.Date == today ? "tonight" : "tomorrow";
-                        string words = tired.Count == 1 ? Engine.Tiredness.Word(s.TirednessOn(tired[0], nextGame.Date)).ToLowerInvariant() : "tired";
-                        yield return new($"tired-{nextGame.Date:yyyyMMdd}-{string.Join('.', tired.Select(p => p.Id))}", TiredPriority,
-                            $"{Names(tired)} {(tired.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
-                            "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
-                            + $"Resting {(tired.Count == 1 ? "him" : "them")} or cutting {(tired.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
-                            + "two days off clears most of it.", "Rotation");
-                    }
-                }
+                // S3 part 2 (run 505; Danny: "resting a star is a real decision"): a tired starter, said once per game day.
+                foreach (var t in TiredStarters(s, team, chart.Starters, today)) yield return t;
                 // Run 176 (academics' polish): an ineligible starter gets his own line; he can't play until his date.
                 var benched = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
                     .Where(p => !p.IsHurt(today) && p.IsIneligible(today)).ToList();
@@ -327,6 +310,10 @@ public static class Assistant
                     yield return new($"inelig-{string.Join('.', benched.Select(p => p.Id))}", 10, $"{Names(benched)} {(benched.Count == 1 ? "is" : "are")} academically ineligible but still starting",
                         $"{(benched.Count == 1 ? "He sits" : "They sit")} out until {benched.Min(p => p.IneligibleUntil!.Value):MMM d} for {(benched.Count == 1 ? "his" : "their")} grades. Pick another starter on the Rotation page, or reset to the automatic rotation.", "Rotation");
             }
+            // H571 (run 508 review): with no chart at all the rotation is the assistant's, and he rests men; the heads-up reads
+            // the five the engine will pick for the next game.
+            else if (chart == null && !s.MySeasonDone && s.NextClubGame is { } ng)
+                foreach (var t in TiredStarters(s, team, Engine.Lineups.StartingFive(team, ng.Date).Select(p => p.Id).ToList(), today)) yield return t;
             // Run 471 (S2): players away with their national teams for a FIBA window, from three days before they leave.
             var duty = s.MyPlayersOnDuty.Where(p => p.AwayFrom is { } f && f <= today.AddDays(3)).ToList();
             if (duty.Count > 0)
@@ -467,6 +454,39 @@ public static class Assistant
     private const string NoTradesPageTip = "Sign free agents, bid for players at other clubs and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.";
 
     private static int RosterMin(GameSession s) => s.InCollege ? 0 : s.MyRosterMin;
+
+    /// <summary>S3 part 2 (run 505): a starter who reads Tired or Worn out for a game today or tomorrow. H571 (run 508): while
+    /// the rotation is the assistant's (no minutes of your own) he rests men by the computer coaches' rule, so a tired starter
+    /// he sits is told as his call (its own key, so a dismissed "tired" line doesn't hide it).</summary>
+    private static IEnumerable<GuideTask> TiredStarters(GameSession s, Team team, IReadOnlyList<int> starters, DateOnly today)
+    {
+        if (s.NextClubGame is not { } nextGame || nextGame.Date > today.AddDays(1)) yield break;
+        var tired = starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
+            .Where(p => p.PlaysFor(team, nextGame.Date) && s.ShowsTired(p, nextGame.Date))   // review: not a man hurt or away (his own card says so)
+            .OrderByDescending(p => s.TirednessOn(p, nextGame.Date)).Take(3).ToList();
+        if (tired.Count == 0) yield break;
+        bool b2b = s.NextIsBackToBack;
+        string when = nextGame.Date == today ? "tonight" : "tomorrow";
+        var dressed = s.InCollege ? null : Engine.Lineups.Dressed(team, nextGame.Date, Engine.EngineConfig.Default).ToHashSet();
+        var resting = dressed == null ? new List<Player>() : tired.Where(p => !dressed.Contains(p)).ToList();
+        var playing = tired.Except(resting).ToList();
+        string ids = string.Join('.', tired.Select(p => p.Id));
+        if (playing.Count == 0)
+        {
+            yield return new($"rest-{nextGame.Date:yyyyMMdd}-{ids}", TiredPriority,
+                $"I'm resting {Names(resting)} {when}" + (b2b ? ", the second night running" : ""),
+                $"{(resting.Count == 1 ? "He's" : "They're")} tired, and while the rotation is mine I rest tired men as the other coaches do. "
+                + $"Set {(resting.Count == 1 ? "his" : "their")} minutes on the Rotation page if you want {(resting.Count == 1 ? "him" : "them")} to play.", "Rotation");
+            yield break;
+        }
+        string words = playing.Count == 1 ? Engine.Tiredness.Word(s.TirednessOn(playing[0], nextGame.Date)).ToLowerInvariant() : "tired";
+        yield return new($"{(resting.Count > 0 ? "rest" : "tired")}-{nextGame.Date:yyyyMMdd}-{ids}", TiredPriority,
+            $"{Names(playing)} {(playing.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
+            "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
+            + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
+            + $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
+            + "two days off clears most of it.", "Rotation");
+    }
 
     private static string Names(IEnumerable<Player> ps)
     {

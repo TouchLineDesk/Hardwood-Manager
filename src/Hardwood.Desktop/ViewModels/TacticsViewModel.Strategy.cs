@@ -263,7 +263,7 @@ public sealed partial class TacticsViewModel
         // Defensive matchups: your five starters as the diagram draws them, and the man across from each.
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
-        var five = TacticSetups.StartingFive(Me, on);
+        var five = TacticSetups.StartingFive(Me, on, Rest);   // H571 (run 508): your assistant's rest nights too
         var board = next != null ? TacticSetups.Board(Me, next.Opponent, on, Rest).ToList() : new List<PositionMatchup>();
         var theirFive = next != null ? TacticSetups.StartingFive(next.Opponent, on, Rest) : (IReadOnlyList<Player>)Array.Empty<Player>();
         var rows = new List<AssignmentRow>();

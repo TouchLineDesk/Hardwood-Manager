@@ -435,7 +435,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         DiagramSystem = ShownSystem; DiagramScheme = ShownScheme;   // run 347 review: the plan he'll play while he decides
         DefenceNote = PlayBook.DefenceNote(ShownScheme);
-        var five = TacticSetups.StartingFive(team, on);
+        var five = TacticSetups.StartingFive(team, on, Rest);   // H571 (run 508)
         PlayLabels = five.Select(p => Lineups.Label(p, team.Roster)).ToList();   // H386
         // Run 308 (T2): the starters' rows, as drawn; the bench is the next seven of the squad table. Rebuilt only when
         // the rows themselves change, so a chip's open role picker isn't torn down by the change it makes.
