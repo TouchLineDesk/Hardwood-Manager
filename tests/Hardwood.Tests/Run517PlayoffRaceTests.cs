@@ -126,6 +126,13 @@ public class Run517PlayoffRaceTests
                         if (r.Tag == "3RD AT BEST") Assert.True(top > 2, $"{r.Team.Abbreviation} out of the top two on {b.Date} finished {top}");
                     }
             }
+            // With every game played the table is final: the zones settle every tag (run 517 review), ties on wins included.
+            foreach (var c in new[] { Conference.East, Conference.West })
+            {
+                var end = PlayoffRace.Of(s, c, s.Schedule.Max(g => g.Date), true)!;
+                Assert.Equal(divisions ? 8 : PlayoffRace.Direct, end.Rows.Count(r => r.ClinchedPlayoffs));
+                Assert.All(end.Rows.Where(r => r.Zone == PlayoffRace.Zone.Out), r => Assert.True(r.Eliminated, $"{r.Team.Abbreviation} out but not ELIMINATED"));
+            }
             int tags = boards.Sum(b => b.Rows.Count(r => r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn));
             _out.WriteLine($"settled tags checked: {tags}");
             Assert.True(tags >= 6, $"only {tags} settled tags across the late-season boards");

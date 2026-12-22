@@ -118,6 +118,7 @@ public static class PlayoffRace
         var seeds = divisions ? order.GroupBy(t => t.Division).SelectMany(g => g.Take(2)).ToHashSet() : new HashSet<Team>();
         var thirds = divisions ? order.GroupBy(t => t.Division).Select(g => g.Skip(2).FirstOrDefault()).OfType<Team>().ToHashSet() : new HashSet<Team>();
         var rows = new List<Row>();
+        bool seasonOver = clubs.All(t => rec[t.Id].Left == 0) && clubs.Any(t => rec[t.Id].W + rec[t.Id].L > 0);
         int rank = 0;
         foreach (var t in order)
         {
@@ -128,6 +129,12 @@ public static class PlayoffRace
             bool clinched = Clinched(x.W, rivals, top), clinchedWide = Clinched(x.W, rivals, wide);
             bool outTop = Out(x.W + x.Left, rivals, top), outWide = Out(x.W + x.Left, rivals, wide);
             int magic = Magic(x.W, rivals, top), tragic = Tragic(x.W + x.Left, rivals, wide);
+            // Run 517 review: with every game played the order (and its tie-break) is final: the zone settles the tag.
+            if (seasonOver)
+            {
+                bool inTop = divisions ? seeds.Contains(t) : rank <= Direct, inWide = divisions ? inTop || thirds.Contains(t) : rank <= PlayInLast;
+                clinched = inTop; clinchedWide = inWide; outTop = !inTop; outWide = !inWide;
+            }
             var zone = divisions ? seeds.Contains(t) ? Zone.Playoffs : thirds.Contains(t) ? Zone.ThirdPlace : Zone.Out
                                  : rank <= Direct ? Zone.Playoffs : rank <= PlayInLast ? Zone.PlayIn : Zone.Out;
             string tag = clinched ? "CLINCHED"

@@ -98,6 +98,8 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
     private Conference _conf = Conference.East;
     private DateOnly _date;
     private bool _results, _chosen;
+    /// <summary>Run 517 review: the day a night was picked by hand; a later day (or a new season) opens on its own night again.</summary>
+    private DateOnly _chosenOn;
     private DateOnly? _prev, _next;
 
     public bool IsWest => !IsEast;
@@ -107,6 +109,7 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
     {
         Tabs = LeagueTabs.For(Shell, LeagueTabs.PlayoffRace);
         var s = Session;
+        if (_chosen && _chosenOn != s.Today) _chosen = false;
         if (!_chosen)
         {
             _conf = s.Employed && s.InNabl ? s.HumanTeam.Conference : Conference.East;
@@ -121,19 +124,19 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
     private void Pick(Conference c)
     {
         if (c == _conf && _chosen) return;
-        _conf = c; _chosen = true;
+        _conf = c; _chosen = true; _chosenOn = Session.Today;
         // The other conference may not play that night: stay on the date (its table is still the table that night).
         Draw();
     }
 
     [RelayCommand]
-    private void Flip() { if (!CanFlip) return; _chosen = true; _results = !_results; Draw(); }
+    private void Flip() { if (!CanFlip) return; _chosen = true; _chosenOn = Session.Today; _results = !_results; Draw(); }
 
     [RelayCommand]
-    private void Prev() { if (_prev is not { } d) return; _chosen = true; _date = d; _results = HasResults(d); Draw(); }
+    private void Prev() { if (_prev is not { } d) return; _chosen = true; _chosenOn = Session.Today; _date = d; _results = HasResults(d); Draw(); }
 
     [RelayCommand]
-    private void Next() { if (_next is not { } d) return; _chosen = true; _date = d; _results = HasResults(d); Draw(); }
+    private void Next() { if (_next is not { } d) return; _chosen = true; _chosenOn = Session.Today; _date = d; _results = HasResults(d); Draw(); }
 
     [RelayCommand]
     private void Tonight()
@@ -142,7 +145,8 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
         Refresh();
     }
 
-    private bool HasResults(DateOnly d) => Session.Schedule.Any(g => g.Date == d && Session.Results.ContainsKey(g.Index));
+    /// <summary>The open conference played that night and its results are in (run 517 review: not the other conference's).</summary>
+    private bool HasResults(DateOnly d) => Session.Schedule.Any(g => g.Date == d && (g.Home.Conference == _conf || g.Away.Conference == _conf) && Session.Results.ContainsKey(g.Index));
 
     private void Draw()
     {
