@@ -78,6 +78,7 @@ public class Run75AwardCardTests
 
             var summary = Seed(s);
             var mvp = s.HumanTeam.Roster[0];
+            AwardsViewModel.TodayForTests = new DateOnly(2026, 6, 20);   // H698 (run 516): the summer the seeded vote came in
             aw.Refresh(); Settle();
             // Run 511: a new season opens on the awards-night board, with the cards held until the MVP is named.
             Assert.True(aw.NightHolds);
@@ -175,6 +176,7 @@ public class Run75AwardCardTests
         }
         finally
         {
+            AwardsViewModel.TodayForTests = null;
             window?.Close();
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
             foreach (var f in new[] { path, path + ".bak" }) if (File.Exists(f)) File.Delete(f);

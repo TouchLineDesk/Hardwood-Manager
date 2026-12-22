@@ -59,9 +59,10 @@ public static class LowerCareers
         ("games", new[] { 100, 200, 300, 400, 500 }),
     };
 
-    /// <summary>A step told to you on its own, watched before the game and called live when it's your player's (everything
-    /// but his 100th game, which goes to the digest).</summary>
-    public static bool Yours(string stat, int at) => stat != "games" || at >= 200;
+    /// <summary>A step told to you on its own, watched before the game and called live when it's your player's. H680 (run 516):
+    /// only the big marks (1,000 points, rebounds or assists and up; his 300th game and up). Tucson's inbox had 36 milestones
+    /// in three tier-5 seasons, 11 of them 100th games; the smaller steps are kept in the book and told nowhere.</summary>
+    public static bool Yours(string stat, int at) => stat == "games" ? at >= 300 : at >= 1_000;
 
     /// <summary>A step big enough for the world digest when it's another club's man: a long career's.</summary>
     public static bool Landmark(string stat, int at) => at >= stat switch { "points" => 5_000, "rebounds" => 2_500, "assists" => 2_000, _ => 400 };

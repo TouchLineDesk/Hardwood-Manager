@@ -70,7 +70,8 @@ public class Run513GameNightTests
             Assert.StartsWith("AWAY · ", night.Away.Kicker);
             Assert.True(night.Rows.Count >= 4, string.Join(", ", night.Rows.Select(r => r.Label)));
             Assert.Contains(night.Rows, r => r.Label == "POINTS SCORED" && r.HasBars);
-            Assert.DoesNotContain(night.Rows, r => r.Label == "POINT DIFFERENTIAL" && r.HasBars);   // no bar below zero
+            // No bar below zero (run 516: only when a side is below zero; the seed's world can put both above).
+            Assert.DoesNotContain(night.Rows, r => r.Label == "POINT DIFFERENTIAL" && r.HasBars && (r.Home.StartsWith("-") || r.Away.StartsWith("-")));
             Assert.Contains("points a night", night.Home.Key);
             // Lower is better on points allowed: the side in gold gets the long bar.
             var allowed = night.Rows.Single(r => r.Label == "POINTS ALLOWED");

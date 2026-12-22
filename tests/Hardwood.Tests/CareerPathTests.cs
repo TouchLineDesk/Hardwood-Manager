@@ -192,7 +192,8 @@ public class CareerPathTests
         Assert.Equal(SessionPhase.Offseason, s.Phase);
         Assert.True(s.Employed, "a coach who beat his target isn't sacked");
 
-        var mine = s.Job.Vacancies.Where(v => v.WhileEmployed).ToList();
+        // Run 516: the cap is on the live openings; a smaller one filled to make room for a bigger one (run 479) stays in the list.
+        var mine = s.LiveVacancies.Where(v => v.WhileEmployed).ToList();
         foreach (var m in s.Inbox.Where(m => m.Category == "Board" && m.Title.StartsWith("Season review"))) _out.WriteLine($"{s.MyRecord.Wins}-{s.MyRecord.Losses}: {m.Title}: {m.Body}");
         _out.WriteLine($"Summer: {mine.Count} step-up openings, {mine.Count(v => v.Status == "offered")} offers; college {mine.Count(v => s.IsCollegeProgram(s.FindTeam(v.TeamId)!))}");
         Assert.NotEmpty(mine);

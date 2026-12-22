@@ -115,6 +115,13 @@ public class Run512PolishTests
             Assert.DoesNotContain(advice.Tasks, t => t.Key.StartsWith("hurt-"));   // review: no "Y starts instead" beside it
             var head = SquadHeaderModel.Build(vm, "Squad");
             Assert.Contains("still in your rotation", head.Headline);
+            // H697 (run 516): a second hurt starter is named too.
+            var hurt2 = team.Roster.First(p => chart.Starters.Contains(p.Id) && p != hurt);
+            hurt2.Injury = new Injury { Name = "Knock", Occurred = s.Today, ReturnDate = next.Date.AddDays(3) };
+            head = SquadHeaderModel.Build(vm, "Squad");
+            Assert.Contains(hurt.LastName, head.Headline);
+            Assert.Contains(hurt2.LastName, head.Headline);
+            Assert.Contains("are hurt and still in your rotation", head.Headline);
 
             // The assistant's own chart with too few fit players to leave the hurt out: nothing holds, but Squad isn't "ready".
             foreach (var p in team.Roster.Skip(4)) p.Injury = new Injury { Name = "Knock", Occurred = s.Today, ReturnDate = next.Date.AddDays(3) };

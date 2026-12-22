@@ -1219,6 +1219,14 @@ public static class Board
     /// <summary>CS2: for a "build the program" goal, the regular season (wins per 82 below the target, about 2 of a 28-game season) that still shows progress.</summary>
     public const double CollegeProgressSlack = 6;
 
+    /// <summary>H695 (run 516): the rise in win share on last season that counts as clear progress for a college "show progress"
+    /// season short of its target (two wins of a 30-game season).</summary>
+    public const double ClearRise = 0.06;
+
+    /// <summary>H695 (run 516): how many wins short of the target a college "show progress" season must be before the clear-rise
+    /// test applies (one short, at a better record, stays a goal met; CI's AdDeclineTests).</summary>
+    public const int CollegeProgressShort = 2;
+
     /// <summary>
     /// H70 (run 268): a pro "develop the squad and show progress" season shows none when it is a losing season more than this
     /// many wins short of the target (K40's college rule, in season wins). Wichita (tier 5) read "satisfied" after 8-54, 14-48,
@@ -1310,6 +1318,12 @@ public static class Board
             // A "build the program" goal is met by progress: a regular season near the target. A program that missed the
             // tournament well short of it hasn't shown any (Clemson, 4-11 in the ACC, read "satisfied" and rose 39 → 45).
             if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && winsVsTargetNow < -CollegeProgressSlack)
+                diff = Math.Min(diff, -0.5);
+            // H695 (run 516): a "show progress" season short of the number the goal names is met only by a clear rise on last
+            // season (Portland went 9-21 → 10-20 against a 12-win target, and the AD "accepts that the goal was met"). With no last
+            // season in the job (a first season) a shortfall is a miss; the CS2 slack above still decides a season with a clear rise.
+            if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && !midSeasonHire && wins <= e.TargetWins - CollegeProgressShort
+                && !(lastSeasonPct is { } lsp && wins / Math.Max(1.0, wins + losses) >= lsp + ClearRise))
                 diff = Math.Min(diff, -0.5);
         }
         // Review #14 bug #16: "stay up" is judged on staying up (met; more than met with a playoff place), and a relegation is
