@@ -31,6 +31,9 @@ public partial class DraftNightView : UserControl
     private readonly TranslateTransform _slide = new();
     private readonly TranslateTransform _sweepAt = new(-140, 0);
     private readonly TranslateTransform _bandAt = new(-1600, 0);
+    // Run 515: the lottery reveal board's card slides home and the light sweep crosses it.
+    private readonly TranslateTransform _bigSlide = new();
+    private readonly TranslateTransform _bigSweepAt = new(-160, 0);
 
     public DraftNightView()
     {
@@ -68,6 +71,8 @@ public partial class DraftNightView : UserControl
             Cards.Children.Add(border);
             _cards.Add((border, medal, logo, kicker, abbr));
         }
+        BigBody.RenderTransform = _bigSlide;
+        BigSweep.RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), _bigSweepAt } };
         DataContextChanged += (_, _) => Hook();
         LowerThird.SizeChanged += (_, _) => PlacePlate();
         EnvelopeGrid.LayoutUpdated += (_, _) => SetColumns();
@@ -82,14 +87,31 @@ public partial class DraftNightView : UserControl
         if (_vm != null) _vm.PropertyChanged -= OnVm;
         _vm = DataContext as OffseasonViewModel;
         if (_vm != null) _vm.PropertyChanged += OnVm;
-        FillCards(); SetColumns(); RestartClock();
+        FillCards(); SetColumns(); RestartClock(); PaintReveal();
+    }
+
+    /// <summary>Run 515: the reveal board's progress bar and the big card's colour, with ink that reads on it.</summary>
+    private void PaintReveal()
+    {
+        if (_vm == null) return;
+        RevealBar.Width = Math.Round(Math.Clamp(_vm.RevealFill, 0, 1) * 604);
+        var fill = Color.TryParse(_vm.BigFill, out var c) ? c : Color.Parse("#1A2030");
+        bool light = Luma(fill) > 0.55;
+        BigCard.Background = new SolidColorBrush(fill);
+        var ink = light ? Color.Parse("#101318") : Colors.White;
+        var gold = _vm.BigCrest == null ? Color.Parse("#F2B632") : light ? Color.Parse("#101318") : Color.Parse("#F2C94C");
+        BigTeamText.Foreground = new SolidColorBrush(ink);
+        BigLineText.Foreground = new SolidColorBrush(light ? Color.Parse("#1E2430") : Color.Parse("#E6EAF0"));
+        BigPickText.Foreground = new SolidColorBrush(gold);
+        BigKickerText.Foreground = new SolidColorBrush(gold);
     }
 
     private void OnVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(OffseasonViewModel.RepCards)) FillCards();
         else if (e.PropertyName is nameof(OffseasonViewModel.EnvelopeColumns) or nameof(OffseasonViewModel.BoardColumns)) SetColumns();
-        else if (e.PropertyName == nameof(OffseasonViewModel.NightStep)) { PlayBeat(); RestartClock(); }
+        else if (e.PropertyName == nameof(OffseasonViewModel.NightStep)) { PaintReveal(); PlayBeat(); RestartClock(); }
+        else if (e.PropertyName is nameof(OffseasonViewModel.BigFill) or nameof(OffseasonViewModel.RevealFill) or nameof(OffseasonViewModel.BigCrest)) PaintReveal();
     }
 
     private void SetColumns()
@@ -137,7 +159,9 @@ public partial class DraftNightView : UserControl
         var start = DateTime.UtcNow;
         bool band = _vm?.NightPickIn == true;
         Sweep.IsVisible = true;
+        BigSweep.IsVisible = _vm?.NightOnLottery == true;
         PickInBand.IsVisible = band;
+        static double s0(double ms) => Math.Clamp((ms - 120) / 700.0, 0, 1);
         double w = ScreenPanel.Width, bw = PickInBand.Width;
         _beatTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
         {
@@ -145,6 +169,9 @@ public partial class DraftNightView : UserControl
             double t = Math.Clamp(ms / 300.0, 0, 1), ease = 1 - Math.Pow(1 - t, 3);
             ScreenBody.Opacity = 0.25 + 0.75 * ease;
             _slide.X = -40 * (1 - ease);
+            BigBody.Opacity = ScreenBody.Opacity;
+            _bigSlide.X = 40 * (1 - ease);
+            _bigSweepAt.X = -160 + s0(ms) * (BigCard.Width + 320);
             double s = Math.Clamp((ms - 120) / 700.0, 0, 1);
             _sweepAt.X = -140 + s * (w + 280);
             if (band)
@@ -163,6 +190,10 @@ public partial class DraftNightView : UserControl
         _beatTimer = null;
         ScreenBody.Opacity = 1;
         _slide.X = 0;
+        BigBody.Opacity = 1;
+        _bigSlide.X = 0;
+        BigSweep.IsVisible = false;
+        _bigSweepAt.X = -160;
         Sweep.IsVisible = false;
         _sweepAt.X = -140;
         PickInBand.IsVisible = false;

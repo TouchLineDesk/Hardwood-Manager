@@ -17,6 +17,28 @@ public sealed record EnvelopeRow(int Pick, Team? Team, bool Open, bool Now, bool
 /// <summary>A row of the side board: a club and its odds (or its pick, once revealed), or a pick made.</summary>
 public sealed record NightBoardRow(string Left, string Right, bool Lit, bool Mine);
 
+/// <summary>A row of the lottery reveal board (run 515) as drawn: the pick, the club's colour chip and name once open.</summary>
+public sealed record RevealRowView(LotteryRevealRow Row, string Name)
+{
+    public string PickText => Row.Pick.ToString();
+    public string TeamText => Row.Open ? Name : "·  ·  ·";
+    public string OddsText => Row.Open ? Row.Odds : "";
+    public string MoveText => Row.MoveText;
+    public bool Open => Row.Open;
+    public bool Now => Row.Now;
+    public bool Mine => Row.Mine;
+    /// <summary>Review (run 515): your own row also carries the YOU badge, so its name gets less room.</summary>
+    public double NameMax => Row.Mine ? 150 : 190;
+    public Avalonia.Media.IBrush Chip => Brush(Row.Team?.PrimaryColor, "#2A3243");
+    public Avalonia.Media.IBrush NameInk => Brush(Row.Open ? "#FFFFFF" : "#4A556E", "#FFFFFF");
+    public Avalonia.Media.IBrush Edge => Brush(Row.Now ? "#F2B632" : Row.Mine && Row.Open ? "#8A6A1C" : "#1A2030", "#1A2030");
+    /// <summary>Up green, down red, level grey: the arrow says it too.</summary>
+    public Avalonia.Media.IBrush MoveInk => Brush(Row.Move is > 0 ? "#34D399" : Row.Move is < 0 ? "#FF7B72" : "#AEB7C6", "#AEB7C6");
+    public Avalonia.Media.FontWeight Weight => Row.Mine ? Avalonia.Media.FontWeight.Black : Avalonia.Media.FontWeight.Bold;
+    private static Avalonia.Media.IBrush Brush(string? hex, string fallback) =>
+        new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.TryParse(hex, out var c) ? c : Avalonia.Media.Color.Parse(fallback));
+}
+
 /// <summary>A lectern's crest card on the empty stage (picks 1–4; run 510): sealed until that pick is revealed, then the
 /// club's flat colour, its crest medallion and its abbreviation.</summary>
 public sealed record RepCard(int Pick, Team? Team)
@@ -69,7 +91,10 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private string _nightSpeaker = "";
     /// <summary>The name plate: "DRAFT OFFICIAL · WALTER BRANDT" at the podium, "HSN DESK · NAME · HOST" at the desk.</summary>
     [ObservableProperty] private string _nightPlate = "";
-    [ObservableProperty] private string _nightLine = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(StagePlate))] private string _nightLine = "";
+    /// <summary>The stage's lower third: the draft only (run 515: the lottery's line sits on the reveal board's own plate).</summary>
+    public bool StagePlate => NightOnDraft && NightLine.Length > 0;
+    partial void OnNightOnDraftChanged(bool value) => OnPropertyChanged(nameof(StagePlate));
     /// <summary>True when the line is the podium's (the official), false for the HSN desk.</summary>
     [ObservableProperty] private bool _nightAtPodium = true;
     // The on-the-clock board (run 510): who picks next, and at which pick. The countdown itself is the view's.
@@ -86,6 +111,19 @@ public sealed partial class OffseasonViewModel
     private (Offseason?, bool, int, int) _shownKey;
     /// <summary>The show's clock per pick (the HSN draft's own rule: four minutes a pick).</summary>
     public const int SecondsPerPick = 240;
+    // The lottery reveal board (run 515, graphics only): the order in two columns and a big card for the pick on screen.
+    [ObservableProperty] private List<RevealRowView> _revealLeft = new();
+    [ObservableProperty] private List<RevealRowView> _revealRight = new();
+    [ObservableProperty] private string _revealKicker = "";
+    [ObservableProperty] private string _revealCount = "";
+    [ObservableProperty] private double _revealFill;
+    [ObservableProperty] private string _bigKicker = "";
+    [ObservableProperty] private string _bigPick = "";
+    [ObservableProperty] private string _bigTeam = "";
+    [ObservableProperty] private string _bigLine = "";
+    [ObservableProperty] private Team? _bigCrest;
+    [ObservableProperty] private string _bigFill = "#1A2030";
+    [ObservableProperty] private bool _bigMine;
     [ObservableProperty] private string _nightProgress = "";
     [ObservableProperty] private bool _canNightNext;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NightAutorunText))] private bool _nightAutorunning;
@@ -199,6 +237,7 @@ public sealed partial class OffseasonViewModel
             NightBoard = clubs.Select(c => new NightBoardRow(BoardColumns == 2 ? Abbr(c.TeamId, c.Name) : c.Name,
                 c.Pick is { } k ? $"#{k}" : BoardColumns == 2 ? c.Odds.Replace("1 in ", "1/").Replace(" + last", "+") : c.Odds, c.Pick != null, c.Mine)).ToList();
             RepCards = Enumerable.Range(1, DraftNight.OnStage).Select(k => new RepCard(k, shown.TryGetValue(k, out var b) ? b.Team : null)).ToList();
+            FillReveal(o, beats, at, beat);
         }
         else
         {
@@ -226,6 +265,48 @@ public sealed partial class OffseasonViewModel
         // Review (run 510): a refresh of the page re-shows the same beat; only a new one replays the motion and the clock.
         var key = (o, NightOnDraft, at, beats.Count);
         if (key != _shownKey) { _shownKey = key; NightStep++; }
+    }
+
+    /// <summary>
+    /// Run 515: the lottery reveal board (Danny's broadcast package, item 5: the picks from the last to the first, every club's
+    /// odds, how far the draw moved it from its record, a big card per pick). It reads the same beats as the stage.
+    /// </summary>
+    private void FillReveal(Offseason o, List<DraftBeat> beats, int at, DraftBeat beat)
+    {
+        int? mine = Session.InCollege ? null : Session.HumanTeam.Id;
+        var rows = DraftNight.RevealRows(o, beats, at, mine).Select(r => new RevealRowView(r, r.Team?.FullName ?? "")).ToList();
+        int half = (rows.Count + 1) / 2;
+        RevealLeft = rows.Take(half).ToList();
+        RevealRight = rows.Skip(half).ToList();
+        int open = rows.Count(r => r.Open);
+        RevealKicker = $"HSN · {o.Season + 1} DRAFT LOTTERY";
+        RevealCount = $"EQUAL ODDS · {DraftNight.Odds(o).ToUpperInvariant()} · {open} OF {rows.Count} REVEALED";
+        RevealFill = rows.Count == 0 ? 0 : (double)open / rows.Count;
+        // The big card: the pick on screen; before the first envelope, what's to come; at the close, the No. 1 pick.
+        var big = beat.Kind == DraftNight.Envelope ? rows.FirstOrDefault(r => r.Row.Pick == beat.Pick)
+            : beat.Kind == DraftNight.LotteryClose ? rows.FirstOrDefault(r => r.Row.Pick == 1 && r.Open) : null;
+        if (big?.Row.Team is { } t)
+        {
+            BigKicker = beat.Kind == DraftNight.LotteryClose ? "THE ORDER IS SET · NO. 1"
+                : big.Row.Pick == 1 ? "THE NO. 1 PICK GOES TO" : big.Row.Extra ? $"PICK {big.Row.Pick} · THE EXTRA PICK" : $"PICK {big.Row.Pick}";
+            if (big.Mine) BigKicker += " · YOU";
+            BigPick = big.Row.Pick.ToString();
+            BigTeam = t.FullName.ToUpperInvariant();
+            BigLine = DraftNight.RevealLine(o, big.Row);
+            BigCrest = t;
+            BigFill = t.PrimaryColor;
+            BigMine = big.Mine;
+        }
+        else
+        {
+            BigKicker = "TONIGHT";
+            BigPick = rows.Count.ToString();
+            BigTeam = "PICKS TO GO";
+            BigLine = $"Every club in the draw has the same chance at the first pick: {DraftNight.Odds(o)}. The envelopes open from the last pick to the first.";
+            BigCrest = null;
+            BigFill = "#1A2030";
+            BigMine = false;
+        }
     }
 
     [RelayCommand]

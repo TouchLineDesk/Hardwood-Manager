@@ -9,6 +9,25 @@
        tools/Render/draft_stage.py, no people) with the big screen filled by the lottery's envelopes or the pick card, the
        side board (the odds, then the picks), the lecterns' crest cards in team colours, the on-the-clock board, the gold
        "THE PICK IS IN" wipe, and every line on a name-plate lower third; plus the controls. -->
+  <UserControl.Resources>
+    <!-- Run 515: a row of the lottery reveal board. -->
+    <DataTemplate x:Key="RevealRowTemplate" x:DataType="vm:RevealRowView">
+      <Border Height="34" Margin="0,0,0,4" CornerRadius="6" Background="#1A2030" BorderThickness="2" BorderBrush="{Binding Edge}" Padding="10,0">
+        <Grid ColumnDefinitions="48,*,72,58">
+          <TextBlock Text="{Binding PickText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#F2B632" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Chip}" BorderBrush="#55FFFFFF" BorderThickness="1" IsVisible="{Binding Open}"/>
+            <TextBlock Text="{Binding TeamText}" FontSize="15" FontWeight="{Binding Weight}" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
+            <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
+              <TextBlock Text="YOU" FontSize="11" FontWeight="Black" Foreground="#141007"/>
+            </Border>
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding OddsText}" FontSize="14" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="3" Text="{Binding MoveText}" FontSize="15" FontWeight="Black" Foreground="{Binding MoveInk}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <DockPanel>
     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
       <ToggleButton x:Name="LotteryShowButton" Content="The lottery" IsChecked="{Binding NightOnLottery, Mode=OneWay}" Command="{Binding NightLotteryShowCommand}" Margin="0,0,6,4"/>
@@ -24,7 +43,7 @@
         <Canvas x:Name="Stage" Width="1600" Height="900" ClipToBounds="True">
           <Image x:Name="Backdrop" Width="1920" Height="1080" Stretch="Fill"/>
           <!-- The big screen. -->
-          <Border x:Name="ScreenPanel" Background="#F20A101C" Padding="14,10" BorderBrush="#F2B632" BorderThickness="0,0,0,4" ClipToBounds="True">
+          <Border x:Name="ScreenPanel" IsVisible="{Binding NightOnDraft}" Background="#F20A101C" Padding="14,10" BorderBrush="#F2B632" BorderThickness="0,0,0,4" ClipToBounds="True">
             <Panel>
               <Panel x:Name="ScreenBody">
               <!-- Opens and closes: the title. -->
@@ -91,7 +110,7 @@
             </Panel>
           </Border>
           <!-- The side board over the stage-right sign: the odds, then the picks. -->
-          <Border x:Name="SideBoard" Width="250" Background="#E60A101C" CornerRadius="6" Padding="12,10" BorderBrush="#F2B632" BorderThickness="0,4,0,0">
+          <Border x:Name="SideBoard" IsVisible="{Binding NightOnDraft}" Width="250" Background="#E60A101C" CornerRadius="6" Padding="12,10" BorderBrush="#F2B632" BorderThickness="0,4,0,0">
             <StackPanel Spacing="3">
               <TextBlock Text="{Binding BoardTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="#F2B632"/>
               <ItemsControl x:Name="BoardList" ItemsSource="{Binding NightBoard}">
@@ -111,7 +130,7 @@
             </StackPanel>
           </Border>
           <!-- The lecterns' crest cards (placed by the code behind from the frame's JSON). -->
-          <Canvas x:Name="Cards"/>
+          <Canvas x:Name="Cards" IsVisible="{Binding NightOnDraft}"/>
           <!-- On the clock: who picks next, with the show's four-minute clock (the code behind runs it). -->
           <Border x:Name="ClockBoard" Canvas.Left="20" Canvas.Top="14" MinWidth="280" Background="#F00C1016" CornerRadius="6" Padding="16,8,18,10"
                   BorderBrush="#F2B632" BorderThickness="5,0,0,0" IsVisible="{Binding NightShowsClock}">
@@ -129,7 +148,7 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <!-- Every line hangs off a name plate (no one stands at the podium or the desk on screen). -->
-          <Border x:Name="LowerThird" Canvas.Left="24" Width="660" Background="#F20A101C" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding NightLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <Border x:Name="LowerThird" Canvas.Left="24" Width="660" Background="#F20A101C" CornerRadius="6" ClipToBounds="True" IsVisible="{Binding StagePlate}">
             <StackPanel>
               <Border Background="#F2B632" Padding="16,5" HorizontalAlignment="Left" CornerRadius="0,0,6,0">
                 <TextBlock x:Name="PlateText" Text="{Binding NightPlate}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#141007" LetterSpacing="1"
@@ -137,6 +156,66 @@
               </Border>
               <TextBlock x:Name="LowerThirdText" Text="{Binding NightLine}" FontSize="25" Foreground="White" TextWrapping="Wrap" Margin="18,8,18,12"/>
             </StackPanel>
+          </Border>
+          <!-- Run 515: the lottery reveal board (Danny's broadcast package, item 5; canvas "Draft lottery reveal"): graphics only,
+               over the stage while the lottery runs. The order from 1 down, every club's equal odds, how far the draw moved
+               it from its record, a big card in the club's colour for each pick, and the line on a name plate. -->
+          <Border x:Name="LotteryBoard" Width="1600" Height="900" Background="#0E121B" IsVisible="{Binding NightOnLottery}">
+            <Canvas>
+              <StackPanel Canvas.Left="48" Canvas.Top="30" Spacing="2">
+                <TextBlock Text="{Binding RevealKicker}" FontSize="16" FontWeight="Black" LetterSpacing="3" Foreground="#F2B632"/>
+                <TextBlock Text="THE ORDER" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="54" Foreground="White"/>
+              </StackPanel>
+              <StackPanel Canvas.Left="948" Canvas.Top="66" Width="604" Spacing="8">
+                <TextBlock x:Name="RevealCountText" Text="{Binding RevealCount}" FontSize="16" FontWeight="Bold" LetterSpacing="1.5" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
+                <Border Height="8" CornerRadius="4" Background="#1A2030" ClipToBounds="True">
+                  <Border x:Name="RevealBar" HorizontalAlignment="Left" CornerRadius="4" Background="#F2B632" Width="0"/>
+                </Border>
+              </StackPanel>
+              <!-- The order, in two columns (picks 1 down, then the rest). -->
+              <Grid Canvas.Left="48" Canvas.Top="142" Width="860" ColumnDefinitions="*,20,*" RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="48,*,72,58" Margin="12,0,12,6">
+                  <TextBlock Text="PICK" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="12" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Grid.Column="2" ColumnDefinitions="48,*,72,58" Margin="12,0,12,6">
+                  <TextBlock Text="PICK" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="12" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl x:Name="RevealLeftList" Grid.Row="1" ItemsSource="{Binding RevealLeft}" ItemTemplate="{StaticResource RevealRowTemplate}"/>
+                <ItemsControl x:Name="RevealRightList" Grid.Row="1" Grid.Column="2" ItemsSource="{Binding RevealRight}" ItemTemplate="{StaticResource RevealRowTemplate}"/>
+              </Grid>
+              <!-- The big card: the pick on screen, in the club's flat colour. -->
+              <Border x:Name="BigCard" Canvas.Left="948" Canvas.Top="142" Width="604" Height="500" CornerRadius="16" ClipToBounds="True" Background="#1A2030">
+                <Panel>
+                  <Grid x:Name="BigBody" RowDefinitions="Auto,Auto,Auto,*" Margin="36,30,36,30">
+                    <TextBlock x:Name="BigKickerText" Text="{Binding BigKicker}" FontSize="17" FontWeight="Black" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis" Margin="0,0,130,0"/>
+                    <TextBlock x:Name="BigPickText" Grid.Row="1" Text="{Binding BigPick}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="150" Foreground="#F2B632" Margin="0,-6,0,-14"/>
+                    <TextBlock x:Name="BigTeamText" Grid.Row="2" Text="{Binding BigTeam}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" Foreground="White" TextWrapping="Wrap" MaxLines="2"/>
+                    <TextBlock x:Name="BigLineText" Grid.Row="3" Text="{Binding BigLine}" FontSize="20" Foreground="#E6EAF0" TextWrapping="Wrap" VerticalAlignment="Bottom" LineHeight="28"/>
+                    <Border x:Name="BigMedal" Grid.RowSpan="3" Width="116" Height="116" CornerRadius="58" Background="#F4F6FA" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            IsVisible="{Binding BigCrest, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <c:TeamLogo Team="{Binding BigCrest}" ShowRank="False" Width="92" Height="92" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                  <Rectangle x:Name="BigSweep" Width="90" Height="560" Fill="#24FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False"/>
+                </Panel>
+              </Border>
+              <!-- The official's (or the desk's) line on a name plate under the card. -->
+              <Border x:Name="RevealPlate" Canvas.Left="948" Canvas.Top="662" Width="604" Background="#1A2030" CornerRadius="8" ClipToBounds="True"
+                      IsVisible="{Binding NightLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel>
+                  <Border Background="#F2B632" Padding="14,4" HorizontalAlignment="Left" CornerRadius="0,0,6,0">
+                    <TextBlock Text="{Binding NightPlate}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="18" Foreground="#141007" LetterSpacing="1" TextTrimming="CharacterEllipsis" MaxWidth="570"/>
+                  </Border>
+                  <TextBlock x:Name="RevealLineText" Text="{Binding NightLine}" FontSize="20" Foreground="White" TextWrapping="Wrap" Margin="16,8,16,12" MaxLines="5"/>
+                </StackPanel>
+              </Border>
+            </Canvas>
           </Border>
         </Canvas>
       </Viewbox>

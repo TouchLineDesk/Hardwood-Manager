@@ -6,6 +6,20 @@ namespace Hardwood.Core.Season;
 public sealed record LotteryClub(int TeamId, string Name, string Odds, int? Pick, bool Mine);
 
 /// <summary>
+/// A row of the lottery reveal board (run 515, Danny's broadcast package item 5): one pick, its club once the envelope is
+/// open, every club's equal chance, and where the club's record would have put it. <see cref="Slot"/> is the club's place
+/// among the NBA clubs in the draw by record, worst first (null for a club coming up from tier 2, which has no NBA record,
+/// and for the extra pick); <see cref="Move"/> is how far the draw moved it from there (positive: up).
+/// </summary>
+public sealed record LotteryRevealRow(int Pick, Team? Team, string Odds, int? Slot, string Record, bool Extra, bool Mine, bool Now)
+{
+    public bool Open => Team != null;
+    public int? Move => Open && Slot is { } s && !Extra ? s - Pick : null;
+    /// <summary>"▲ 5", "▼ 3", "=" or "" (an arrow and a number, so it never rests on colour alone).</summary>
+    public string MoveText => Move is not { } m ? "" : m > 0 ? $"▲ {m}" : m < 0 ? $"▼ {-m}" : "=";
+}
+
+/// <summary>
 /// One beat of draft night (B3, run 142): the lottery's open, an envelope opening into a club's crest, the order set;
 /// then the draft's open, a pick (the club, the graduate, his school and the staff's read), the club on the clock, and
 /// the close. <see cref="Pick"/> is 1-based (0 for the opens and closes). <see cref="Announce"/> is the podium's call,
@@ -208,6 +222,70 @@ public static class DraftNight
     }
 
     public static string OrdinalOf(int n) => Ordinal(n);
+
+    /// <summary>"3.0%": every drawn club's chance at the first pick (Danny's equal odds), as the board prints it.</summary>
+    public static string OddsPercent(Offseason o) => $"{100.0 / Math.Max(1, Draw(o).Drawn.Count):0.0}%";
+
+    /// <summary>
+    /// Run 515: each NBA club in the draw by last season's record, worst first, as a draft without a lottery would order them
+    /// (win percentage, then wins, then the club's id). Clubs coming up from tier 2 aren't in the NBA table and get no place.
+    /// Read from the summer's own standings, which a loaded summer restores (Offseason.Restore).
+    /// </summary>
+    public static Dictionary<int, (int Slot, int W, int L)> RecordSlots(Offseason o)
+    {
+        var table = o.Outcome.Standings;
+        var ranked = Draw(o).Drawn.Distinct().Where(t => table.Has(t) && table[t].Games > 0)
+            .OrderBy(t => table[t].WinPct).ThenBy(t => table[t].Wins).ThenBy(t => t.Id).ToList();
+        return ranked.Select((t, i) => (t, i)).ToDictionary(x => x.t.Id, x => (x.i + 1, table[x.t].Wins, table[x.t].Losses));
+    }
+
+    /// <summary>
+    /// The lottery reveal board after <paramref name="shown"/> lottery beats: one row per pick, 1 first, each club shown once
+    /// its envelope is open, the pick on screen marked <see cref="LotteryRevealRow.Now"/>. Reads the summer only.
+    /// </summary>
+    public static List<LotteryRevealRow> RevealRows(Offseason o, IReadOnlyList<DraftBeat> beats, int shown, int? mine)
+    {
+        var order = o.DraftOrder.Count > 0 ? o.DraftOrder : o.PickOwners;
+        var open = beats.Take(shown).Where(b => b.Kind == Envelope && b.Team != null).ToDictionary(b => b.Pick);
+        var now = shown >= 1 && shown <= beats.Count && beats[shown - 1].Kind == Envelope ? beats[shown - 1].Pick : 0;
+        var (_, extra) = Draw(o);
+        var slots = RecordSlots(o);
+        string odds = OddsPercent(o);
+        var rows = new List<LotteryRevealRow>();
+        for (int k = 1; k <= order.Count; k++)
+        {
+            bool isExtra = extra != null && k == order.Count;
+            var t = open.TryGetValue(k, out var b) ? b.Team : null;
+            (int Slot, int W, int L)? rec = t != null && slots.TryGetValue(t.Id, out var r) ? r : null;
+            rows.Add(new LotteryRevealRow(k, t, isExtra ? "EXTRA" : odds, rec?.Slot, rec is { } x ? $"{x.W}-{x.L}" : "",
+                isExtra, t != null && t.Id == mine, k == now));
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// The big card's line for an opened pick: how far the equal-odds draw moved the club from where its record would have
+    /// put it, or why it has no place (the extra pick; a club coming up from tier 2).
+    /// </summary>
+    public static string RevealLine(Offseason o, LotteryRevealRow row)
+    {
+        if (row.Team is not { } t) return "";
+        string odds = OddsPercent(o);
+        if (row.Extra) return $"Not drawn: the extra pick, the last of the night, for winning the third-place tournament.";
+        int clubs = RecordSlots(o).Count;
+        // Review (run 515): only a club outside the NBA's table is coming up; an NBA club whose record a loaded summer
+        // doesn't hold gets a neutral line, not a made-up origin.
+        if (row.Slot is not { } s)
+            return o.Outcome.Standings.Has(t) ? $"Last season's record isn't kept here, so there's no place to rank. {odds}, like every club in the draw."
+                : $"Up from the G League as a division winner, so no NBA record to rank. {odds}, like every club in the draw.";
+        string where = $"{(s == 1 ? "the worst" : $"the {Ordinal(s)}-worst")} record of the {clubs} NBA clubs in the draw ({row.Record})";
+        return row.Move switch
+        {
+            > 0 and var m => $"Jumps {m} {(m == 1 ? "spot" : "spots")}: came in with {where}. Every club had the same {odds}.",
+            < 0 and var m => $"Slides {-m} {(m == -1 ? "spot" : "spots")} from {where}. Equal odds: {odds} for all.",
+            _ => $"Lands right where {where} would put it. Every club had {odds}.",
+        };
+    }
 
     private static string Pos(Player p, bool cap = false)
     {
