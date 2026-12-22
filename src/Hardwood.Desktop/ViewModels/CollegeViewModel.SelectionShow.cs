@@ -145,7 +145,7 @@ public sealed partial class CollegeViewModel
         CanShowBack = at > 1;
         ShowCount = _beats.Take(at).Where(x => x.IsGame).Sum(x => (x.Top!.TeamId > 0 ? 1 : 0) + (x.Bottom!.TeamId > 0 ? 1 : 0));
         int tabOn = beat.Kind == "First Four" ? -1 : beat.Region >= 0 ? beat.Region : -2;
-        ShowTabs = new[] { new ShowTab("FIRST FOUR", -1, tabOn == -1) }
+        ShowTabs = (_beats.Any(x => x.Kind == "First Four") ? new[] { new ShowTab("FIRST FOUR", -1, tabOn == -1) } : Array.Empty<ShowTab>())
             .Concat(MadnessBracket.Regions.Select((r, i) => new ShowTab(r.ToUpperInvariant(), i, tabOn == i))).ToList();
         FillBoard(c, beat, at);
         ShowStep++;

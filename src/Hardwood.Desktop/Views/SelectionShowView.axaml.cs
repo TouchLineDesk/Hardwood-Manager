@@ -26,7 +26,8 @@ public partial class SelectionShowView : UserControl
         CardBody.RenderTransform = _slide;
         Sweep.RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), SweepAt } };
         DataContextChanged += (_, _) => Hook();
-        DetachedFromVisualTree += (_, _) => Finish();
+        DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
     }
 
     private void Hook()
@@ -45,7 +46,7 @@ public partial class SelectionShowView : UserControl
     /// sweep crosses the card in 700 ms. Every frame is computed from the clock, so a slow machine ends on time.</summary>
     private void Play()
     {
-        if (!Motion || !IsVisible) { Finish(); return; }
+        if (!Motion || !IsEffectivelyVisible) { Finish(); return; }
         _timer?.Stop();
         var start = DateTime.UtcNow;
         Sweep.IsVisible = true;
