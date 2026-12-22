@@ -148,7 +148,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
-        OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak));
+        OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible));
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
         UpdateDuck();
@@ -307,6 +307,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         InitMatch();
         Refresh();
         Status = "Press Play to tip off. Pause at any time to change your five or your tactics.";
+        OpenPregame();   // run 513: the tale of the tape and the fives before the tip
     }
 
     public static string BugRank(Team t) => Hardwood.Desktop.Controls.CollegeRank.For(t) is { } r ? r.ToString() : "";
@@ -407,6 +408,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void StepOne()
     {
         if (Complete || Running) return;
+        ClosePregame();
         EndBreakCard();
         // M1: finish the possession on screen, or play the next one straight to its end.
         // Review (run 148): a possession paused mid-play jumps to its end too.
@@ -428,6 +430,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             RestoreRead();
             Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}. Continue to record the result and move on.";
             ShowBreakCard(final: true);
+            OpenFinal();   // run 513
         }
         else if (periodEnded && PauseAtBreaks)
         {
@@ -750,7 +753,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         if (Complete) return;
         if (Running) { _timer.Stop(); Running = false; Status = "Paused. Change your lineup or tactics, then press Play."; }
-        else { _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); Running = true; Status = ""; EndBreakCard(); }
+        else { ClosePregame(); _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); Running = true; Status = ""; EndBreakCard(); }
     }
 
     /// <summary>Skip the ticker to its next fact.</summary>
@@ -793,6 +796,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         CallTheResult();
         UpdatePanel();
         ShowBreakCard(final: true);
+        OpenFinal();   // run 513
     }
 
     [RelayCommand]

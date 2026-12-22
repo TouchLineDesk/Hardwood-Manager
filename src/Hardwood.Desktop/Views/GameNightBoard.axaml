@@ -1,0 +1,199 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.GameNightBoard"
+             x:DataType="vm:GameNightViewModel">
+  <!-- Run 513 (broadcast package item 3, `danny-broadcast-graphics-dec22`): game night's boards as drawn on the art-direction
+       canvas (Matchup, Lineups, Final). A 1600 × 900 stage scaled to the room: flat team colours, one crest medallion per
+       club, Anton over Inter, gold #F2B632; each beat snaps in (0.3 s) with the HSN light sweep. No people: the starters'
+       cards carry the shirt number as the hero. -->
+  <Viewbox Stretch="Uniform">
+    <Grid x:Name="Stage" Width="1600" Height="900" ClipToBounds="True" Background="#10131A">
+      <Panel x:Name="Body">
+
+        <!-- 1. The tale of the tape: home left, away right, the crests meeting in the middle. -->
+        <Panel x:Name="TapeBeat" IsVisible="{Binding OnTape}">
+          <Grid ColumnDefinitions="*,*">
+            <Border Background="{Binding Home.Fill}">
+              <StackPanel Margin="70,64,0,0" Spacing="8" HorizontalAlignment="Left" MaxWidth="560">
+                <TextBlock Text="{Binding Home.Kicker}" FontSize="18" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Home.Accent}"/>
+                <TextBlock x:Name="HomeTapeName" Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="80" Foreground="{Binding Home.Ink}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Home.Sub}" FontSize="20" Foreground="{Binding Home.Ink}" Opacity="0.85" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Background="{Binding Away.Fill}">
+              <StackPanel Margin="0,64,70,0" Spacing="8" HorizontalAlignment="Right" MaxWidth="560">
+                <TextBlock Text="{Binding Away.Kicker}" FontSize="18" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Away.Accent}" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="AwayTapeName" Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="80" Foreground="{Binding Away.Ink}" TextWrapping="Wrap" TextAlignment="Right"/>
+                <TextBlock Text="{Binding Away.Sub}" FontSize="20" Foreground="{Binding Away.Ink}" Opacity="0.85" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <!-- The crest medallions and VS. -->
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,214,0,0" Spacing="18">
+            <Border Width="150" Height="150" CornerRadius="75" Background="#F4F6FA" BorderBrush="#10131A" BorderThickness="6">
+              <c:TeamLogo Team="{Binding Home.Team}" ShowRank="False" ShowText="False" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="VS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="#F2B632" VerticalAlignment="Center"/>
+            <Border Width="150" Height="150" CornerRadius="75" Background="#F4F6FA" BorderBrush="#10131A" BorderThickness="6">
+              <c:TeamLogo Team="{Binding Away.Team}" ShowRank="False" ShowText="False" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+          </StackPanel>
+          <!-- The numbers. -->
+          <Border x:Name="TapePanel" Width="820" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,386,0,0" Background="#10131A" CornerRadius="12" Padding="30,18">
+            <StackPanel Spacing="12">
+              <TextBlock Text="TALE OF THE TAPE" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" HorizontalAlignment="Center"/>
+              <ItemsControl x:Name="TapeRows" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TapeLine">
+                    <Grid ColumnDefinitions="96,*,200,*,96" Margin="0,3">
+                      <TextBlock Text="{Binding Home}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="{Binding HomeInk}" VerticalAlignment="Center"/>
+                      <Border Grid.Column="1" Height="12" CornerRadius="6" Background="#1AFFFFFF" IsVisible="{Binding HasBars}" VerticalAlignment="Center" Margin="6,0" ClipToBounds="True">
+                        <Border Width="{Binding HomeWidth}" CornerRadius="6" Background="{Binding HomeInk}" HorizontalAlignment="Right"/>
+                      </Border>
+                      <TextBlock Grid.Column="2" Text="{Binding Label}" FontSize="16" FontWeight="Bold" LetterSpacing="1" Foreground="#AEB7C6" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                      <Border Grid.Column="3" Height="12" CornerRadius="6" Background="#1AFFFFFF" IsVisible="{Binding HasBars}" VerticalAlignment="Center" Margin="6,0" ClipToBounds="True">
+                        <Border Width="{Binding AwayWidth}" CornerRadius="6" Background="{Binding AwayInk}" HorizontalAlignment="Left"/>
+                      </Border>
+                      <TextBlock Grid.Column="4" Text="{Binding Away}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="{Binding AwayInk}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <!-- The key for each side (the season's top scorer in tonight's five). -->
+          <Grid Width="820" ColumnDefinitions="*,20,*" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26">
+            <Border Background="{Binding Home.Card}" CornerRadius="10" Padding="18,12" IsVisible="{Binding Home.HasKey}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Home.KeyTitle}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Home.Accent}"/>
+                <TextBlock x:Name="HomeKeyText" Text="{Binding Home.Key}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding Home.Ink}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Background="{Binding Away.Card}" CornerRadius="10" Padding="18,12" IsVisible="{Binding Away.HasKey}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Away.KeyTitle}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Away.Accent}"/>
+                <TextBlock x:Name="AwayKeyText" Text="{Binding Away.Key}" FontSize="19" FontWeight="SemiBold" Foreground="{Binding Away.Ink}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Panel>
+
+        <!-- 2–3. A starting five: the shirt number as the hero, no faces. -->
+        <Border x:Name="FiveBeat" IsVisible="{Binding OnFive}" Background="{Binding Side.Fill}">
+          <Grid RowDefinitions="Auto,*" Margin="70,56,70,60">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="110" Height="110" CornerRadius="55" Background="#F4F6FA" Margin="0,0,22,0" VerticalAlignment="Bottom">
+                <c:TeamLogo Team="{Binding Side.Team}" ShowRank="False" ShowText="False" Width="78" Height="78" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Bottom">
+                <TextBlock Text="TONIGHT'S STARTERS" FontSize="18" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Side.Accent}"/>
+                <TextBlock x:Name="FiveName" Text="{Binding Side.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="74" Foreground="{Binding Side.Ink}" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <TextBlock Grid.Column="2" Text="{Binding Side.Coach}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding Side.Ink}" Opacity="0.85" VerticalAlignment="Bottom" Margin="20,0,0,12"/>
+            </Grid>
+            <ItemsControl x:Name="FiveCards" Grid.Row="1" ItemsSource="{Binding Side.Five}" Margin="-10,34,-10,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:StarterCard">
+                  <Border Margin="10,0" CornerRadius="14" Padding="22,20" ClipToBounds="True"
+                          Background="{Binding Card}">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
+                      <TextBlock Text="{Binding Position}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="2"
+                                 Foreground="{Binding Accent}"/>
+                      <TextBlock Grid.Row="1" Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="170" LineHeight="180"
+                                 Foreground="{Binding Ink}"/>
+                      <TextBlock Grid.Row="3" Text="{Binding First}" FontSize="18" FontWeight="SemiBold" Opacity="0.85" TextTrimming="CharacterEllipsis"
+                                 Foreground="{Binding Ink}"/>
+                      <TextBlock Grid.Row="4" Text="{Binding Last}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="38" TextWrapping="Wrap"
+                                 Foreground="{Binding Ink}"/>
+                      <Border Grid.Row="5" Height="3" Width="56" HorizontalAlignment="Left" Margin="0,10,0,8"
+                              Background="{Binding Accent}"/>
+                      <StackPanel Grid.Row="6" Spacing="3">
+                        <TextBlock Text="{Binding Line}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
+                                   Foreground="{Binding Ink}"/>
+                        <TextBlock Text="{Binding Bio}" FontSize="16" Opacity="0.8"
+                                   Foreground="{Binding Ink}"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Border>
+
+        <!-- 4. The final: the score slams in, then the player of the game and the night's notes. -->
+        <Panel x:Name="FinalBeat" IsVisible="{Binding OnFinal}">
+          <Grid x:Name="FinalSlab" ColumnDefinitions="*,250,*" Height="180" VerticalAlignment="Top" Margin="70,56,70,0" ClipToBounds="True">
+            <Border Background="{Binding Home.Fill}" CornerRadius="14,0,0,14" Padding="40,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                  <TextBlock Text="{Binding Home.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Home.Accent}"/>
+                  <TextBlock Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <TextBlock x:Name="HomeFinalScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="110" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+              </Grid>
+            </Border>
+            <Border Grid.Column="1" Background="#F2B632">
+              <TextBlock x:Name="FinalWordText" Text="{Binding FinalWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" LetterSpacing="3" Foreground="#141007" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <Border Grid.Column="2" Background="{Binding Away.Fill}" CornerRadius="0,14,14,0" Padding="40,0">
+              <Grid ColumnDefinitions="Auto,*">
+                <TextBlock x:Name="AwayFinalScore" Text="{Binding AwayScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="110" Foreground="{Binding Away.Ink}" Opacity="{Binding AwayScoreOpacity}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
+                  <TextBlock Text="{Binding Away.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Away.Accent}" HorizontalAlignment="Right"/>
+                  <TextBlock Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+          <Grid ColumnDefinitions="*,40,470" Margin="70,280,70,60">
+            <Border x:Name="PotgCard" Background="{Binding PotgFill}" CornerRadius="14" Padding="40,34" ClipToBounds="True" IsVisible="{Binding HasPotg}">
+              <Panel>
+                <!-- The shirt number as a ghost behind the card: drawn as a shape (not text), so it reads as art. -->
+                <Path x:Name="GhostNumber" Fill="{Binding PotgInk}" Opacity="0.08" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-10,-60" IsHitTestVisible="False"/>
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+                  <TextBlock Text="HSN PLAYER OF THE GAME" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+                  <TextBlock x:Name="PotgNameText" Grid.Row="1" Text="{Binding PotgName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="80" Foreground="{Binding PotgInk}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  <TextBlock Grid.Row="2" Text="{Binding PotgSub}" FontSize="21" Foreground="{Binding PotgInk}" Opacity="0.85" TextWrapping="Wrap"/>
+                  <ItemsControl x:Name="PotgStatTiles" Grid.Row="4" ItemsSource="{Binding PotgStats}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:NightStat">
+                        <Border Background="#38000000" CornerRadius="10" Padding="18,14" Margin="0,0,14,0">
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Value}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="56" Foreground="White"/>
+                            <TextBlock Text="{Binding Label}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#F2B632"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Panel>
+            </Border>
+            <ItemsControl x:Name="FinalNotes" Grid.Column="2" ItemsSource="{Binding Notes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NightNote">
+                  <Border Background="#1A1F2B" CornerRadius="14" Padding="24,18" Margin="0,0,0,18">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{Binding Kicker}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+                      <TextBlock Text="{Binding Head}" FontSize="24" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Sub}" FontSize="18" Foreground="#AEB7C6" TextWrapping="Wrap" IsVisible="{Binding HasSub}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Panel>
+
+        <!-- The HSN light sweep: crosses once as each beat lands. -->
+        <Rectangle x:Name="Sweep" Width="140" Height="900" Fill="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False"/>
+      </Panel>
+    </Grid>
+  </Viewbox>
+</UserControl>

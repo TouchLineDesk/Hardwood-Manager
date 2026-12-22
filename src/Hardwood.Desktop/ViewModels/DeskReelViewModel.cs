@@ -138,6 +138,8 @@ public sealed partial class DeskReelViewModel : ObservableObject
     /// <summary>The show's page has gone (review, run 241): Autorun stops and the voice stays quiet until a button on
     /// this reel is pressed again.</summary>
     public void Leave() { _left = true; StopAutorun(); Silence(); }
+    /// <summary>Run 513: the reel left behind the final board is shown: its current line is spoken now.</summary>
+    public void Resume() { _left = false; SpeakCurrent(); }
     /// <summary>The reel was left (<see cref="Leave"/>) and hasn't been touched since.</summary>
     public bool Left => _left;
 
