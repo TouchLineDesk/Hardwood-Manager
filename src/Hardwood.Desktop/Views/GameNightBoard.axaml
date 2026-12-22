@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:g="using:Hardwood.Desktop.Graphics"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.GameNightBoard"
              x:DataType="vm:GameNightViewModel">
   <!-- Run 513 (broadcast package item 3, `danny-broadcast-graphics-dec22`): game night's boards as drawn on the art-direction
@@ -191,9 +192,95 @@
           </Grid>
         </Panel>
 
+        <!-- 5. Run 514: the halftime comparison: the score at the half, the numbers side by side (bars, the better in gold),
+             both shot charts by zone and each side's leader. -->
+        <Panel x:Name="HalfBeat" IsVisible="{Binding OnHalf}">
+          <Grid x:Name="HalfSlab" ColumnDefinitions="*,250,*" Height="130" VerticalAlignment="Top" Margin="70,46,70,0" ClipToBounds="True">
+            <Border Background="{Binding Home.Fill}" CornerRadius="14,0,0,14" Padding="34,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Text="{Binding Home.Kicker}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Home.Accent}"/>
+                  <TextBlock x:Name="HalfHomeName" Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <TextBlock x:Name="HalfHomeScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              </Grid>
+            </Border>
+            <Border Grid.Column="1" Background="#F2B632">
+              <TextBlock x:Name="HalfWordText" Text="{Binding HalfWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" LetterSpacing="3" Foreground="#141007" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <Border Grid.Column="2" Background="{Binding Away.Fill}" CornerRadius="0,14,14,0" Padding="34,0">
+              <Grid ColumnDefinitions="Auto,*">
+                <TextBlock x:Name="HalfAwayScore" Text="{Binding AwayScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" Foreground="{Binding Away.Ink}" Opacity="{Binding AwayScoreOpacity}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
+                  <TextBlock Text="{Binding Away.Kicker}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Away.Accent}" HorizontalAlignment="Right"/>
+                  <TextBlock x:Name="HalfAwayName" Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Grid>
+          <Grid ColumnDefinitions="700,40,*" Margin="70,206,70,50">
+            <Border x:Name="HalfCompare" Background="#1A1F2B" CornerRadius="14" Padding="28,20" VerticalAlignment="Top">
+              <StackPanel Spacing="10">
+                <TextBlock Text="FIRST HALF BY THE NUMBERS" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" HorizontalAlignment="Center"/>
+                <Grid ColumnDefinitions="*,*" Margin="0,0,0,2">
+                  <TextBlock Text="{Binding Home.Team.Abbreviation}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Away.Team.Abbreviation}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl x:Name="HalfRows" ItemsSource="{Binding Compare}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TapeLine">
+                      <Grid ColumnDefinitions="92,*,190,*,92" Margin="0,5">
+                        <TextBlock Text="{Binding Home}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="27" Foreground="{Binding HomeInk}" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Height="12" CornerRadius="6" Background="#1AFFFFFF" VerticalAlignment="Center" Margin="6,0" ClipToBounds="True">
+                          <Border Width="{Binding HomeWidth}" CornerRadius="6" Background="{Binding HomeInk}" HorizontalAlignment="Right"/>
+                        </Border>
+                        <TextBlock Grid.Column="2" Text="{Binding Label}" FontSize="15" FontWeight="Bold" LetterSpacing="1" Foreground="#AEB7C6" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                        <Border Grid.Column="3" Height="12" CornerRadius="6" Background="#1AFFFFFF" VerticalAlignment="Center" Margin="6,0" ClipToBounds="True">
+                          <Border Width="{Binding AwayWidth}" CornerRadius="6" Background="{Binding AwayInk}" HorizontalAlignment="Left"/>
+                        </Border>
+                        <TextBlock Grid.Column="4" Text="{Binding Away}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="27" Foreground="{Binding AwayInk}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Grid Grid.Column="2" RowDefinitions="*,Auto" ColumnDefinitions="*,24,*">
+              <Border Background="{Binding Home.Card}" CornerRadius="14" Padding="16,14">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock DockPanel.Dock="Bottom" Text="{Binding HomeShots}" FontSize="15" Foreground="{Binding Home.Ink}" Opacity="0.85" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  <c:ShotChart x:Name="HalfHomeShots" Attempts="{Binding HomeZoneAttempts}" Makes="{Binding HomeZoneMakes}" Margin="0,6,0,0"/>
+                </DockPanel>
+              </Border>
+              <Border Grid.Column="2" Background="{Binding Away.Card}" CornerRadius="14" Padding="16,14">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock DockPanel.Dock="Bottom" Text="{Binding AwayShots}" FontSize="15" Foreground="{Binding Away.Ink}" Opacity="0.85" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  <c:ShotChart x:Name="HalfAwayShots" Attempts="{Binding AwayZoneAttempts}" Makes="{Binding AwayZoneMakes}" Margin="0,6,0,0"/>
+                </DockPanel>
+              </Border>
+              <Border Grid.Row="1" Background="#1A1F2B" CornerRadius="10" Padding="16,10" Margin="0,16,0,0" IsVisible="{Binding Home.HasKey}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Home.KeyTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#F2B632"/>
+                  <TextBlock x:Name="HalfHomeLeader" Text="{Binding Home.Key}" FontSize="17" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+              <Border Grid.Row="1" Grid.Column="2" Background="#1A1F2B" CornerRadius="10" Padding="16,10" Margin="0,16,0,0" IsVisible="{Binding Away.HasKey}">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Away.KeyTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#F2B632"/>
+                  <TextBlock x:Name="HalfAwayLeader" Text="{Binding Away.Key}" FontSize="17" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Grid>
+        </Panel>
+
         <!-- The HSN light sweep: crosses once as each beat lands. -->
         <Rectangle x:Name="Sweep" Width="140" Height="900" Fill="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False"/>
       </Panel>
+      <!-- Run 514: the team-colour replay wipe opens the halftime and final boards. -->
+      <v:ReplayWipe x:Name="BoardWipe"/>
     </Grid>
   </Viewbox>
 </UserControl>

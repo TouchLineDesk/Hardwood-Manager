@@ -59,6 +59,7 @@ public partial class GameNightBoard : UserControl
         _timer?.Stop();
         var start = DateTime.UtcNow;
         Sweep.IsVisible = true;
+        if (_vm.Wipes) BoardWipe.Play(_vm.Home.Fill, _vm.Away.Fill);   // run 514
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
         {
             double ms = (DateTime.UtcNow - start).TotalMilliseconds;

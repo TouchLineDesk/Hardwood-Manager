@@ -58,6 +58,8 @@ public partial class LiveGameView : UserControl
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.BoardUp)) Fit();
+        // Run 514: a run or a milestone opens with the team-colour replay wipe across the court.
+        if (e.PropertyName == nameof(ViewModels.LiveGameViewModel.WipeTick) && _vm != null) CourtWipe.Play(_vm.WipeA, _vm.WipeB);
     }
 
     /// <summary>M5 (run 152): the speeds (1-4, K) and the tabs and sheets (T calls, S subs, A stats, P plays; B box, H shots, G flow) from the keyboard, except while a

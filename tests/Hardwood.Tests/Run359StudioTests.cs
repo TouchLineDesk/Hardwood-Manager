@@ -202,6 +202,7 @@ public class Run359StudioTests
         studio.TipOff();
         var live = (LiveGameViewModel)vm.CurrentPage!;
         while (!(live.ShowBreak && live.BreakTitle == "Halftime") && !game!.Complete) live.StepOne();
+        if (live.HalfUp) live.ToHalftimeShowCommand.Execute(null);   // run 514: the halftime board first
         check(live.HalftimeReel!);
         Air(window, live.HalftimeReel!, $"live-{name}-half", problems);
         live.SimToEnd();
