@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.AwardsView"
              x:DataType="vm:AwardsViewModel">
   <!-- Run 361 (`danny-history-awards-mockup-dec5`): the Awards page as drawn, for a college and a pro career. -->
@@ -23,6 +24,10 @@
         <TextBlock Text="{Binding Summary}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasWinners}"/>
         <Border Classes="recruitCard" Padding="12" IsVisible="{Binding HasEmptyNote}"><TextBlock x:Name="EmptyNote" Text="{Binding EmptyNote}" TextWrapping="Wrap"/></Border>
         <StackPanel x:Name="CardsView" Spacing="12" IsVisible="{Binding ShowCards}">
+          <!-- Run 511: the season's top award as the HSN awards-night board (people-free). -->
+          <v:AwardsNightBoard x:Name="NightBoard" IsVisible="{Binding HasNight}"/>
+          <TextBlock x:Name="NightHoldNote" Text="The season's other honours and the full vote appear here once the winner is named." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NightHolds}"/>
+          <StackPanel x:Name="SeasonHonours" Spacing="12" IsVisible="{Binding !NightHolds}">
           <ItemsControl x:Name="WinnerCards" ItemsSource="{Binding Winners}" IsVisible="{Binding HasWinners}" Margin="0,0,-10,-10">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="215" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:WinnerCard">
@@ -82,6 +87,7 @@
                   <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource HonourChipTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             </StackPanel>
           </Border>
+          </StackPanel>
         </StackPanel>
       <!-- One column (review #13): side by side, real names and stat lines were cut off at 1480 px. -->
       <StackPanel x:Name="TableView" Spacing="10" IsVisible="{Binding ShowTable}">

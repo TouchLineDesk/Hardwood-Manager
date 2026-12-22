@@ -322,6 +322,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         HasAllStarPanel = AllStarLine.Length > 0 || HasAllStars;
         HasSeason = Season != null;
         BuildDrawn();
+        BuildNight();
     }
 
     /// <summary>CS5 (run 135): one college season's honours, from <see cref="Hardwood.Core.College.CollegeWorld.Awards"/>.</summary>
