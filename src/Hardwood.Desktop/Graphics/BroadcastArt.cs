@@ -29,8 +29,8 @@ public static class BroadcastArt
 {
     private static BroadcastSet? _draft;
 
-    /// <summary>The draft-night stage (B3, run 142; <c>tools/Render/draft_stage.py</c>): the big screen, the podium (its
-    /// official is the "host" head) and four representatives behind blank crest cards.</summary>
+    /// <summary>The draft-night stage (B3, run 142; <c>tools/Render/draft_stage.py</c>; empty since run 510): the big screen,
+    /// the podium (its top is the "host" point) and four lecterns with blank crest cards.</summary>
     public static BroadcastSet Draft => _draft ??= Load("draft-stage");
 
     public static BroadcastSet Load(string name)

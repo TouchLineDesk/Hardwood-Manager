@@ -17,11 +17,13 @@ public sealed record EnvelopeRow(int Pick, Team? Team, bool Open, bool Now, bool
 /// <summary>A row of the side board: a club and its odds (or its pick, once revealed), or a pick made.</summary>
 public sealed record NightBoardRow(string Left, string Right, bool Lit, bool Mine);
 
-/// <summary>A representative's crest card on the stage (picks 1–4): empty until that pick is revealed.</summary>
+/// <summary>A lectern's crest card on the empty stage (picks 1–4; run 510): sealed until that pick is revealed, then the
+/// club's flat colour, its crest medallion and its abbreviation.</summary>
 public sealed record RepCard(int Pick, Team? Team)
 {
     public bool HasTeam => Team != null;
     public string Label => Team == null ? "?" : $"#{Pick}";
+    public string Kicker => $"PICK {Pick}";
 }
 
 /// <summary>
@@ -63,11 +65,23 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private string _cardRange = "";
     [ObservableProperty] private bool _cardHasPlayer;
     [ObservableProperty] private bool _cardMine;
-    // The speech bubble.
+    // The line on the name plate (run 510: no one stands on the stage, so every line hangs off a lower third).
     [ObservableProperty] private string _nightSpeaker = "";
+    /// <summary>The name plate: "DRAFT OFFICIAL · WALTER BRANDT" at the podium, "HSN DESK · NAME · HOST" at the desk.</summary>
+    [ObservableProperty] private string _nightPlate = "";
     [ObservableProperty] private string _nightLine = "";
-    /// <summary>True when the line is the podium's (a bubble by the official), false for the HSN desk (a lower third).</summary>
+    /// <summary>True when the line is the podium's (the official), false for the HSN desk.</summary>
     [ObservableProperty] private bool _nightAtPodium = true;
+    // The on-the-clock board (run 510): who picks next, and at which pick. The countdown itself is the view's.
+    [ObservableProperty] private bool _nightShowsClock;
+    [ObservableProperty] private Team? _clockTeam;
+    [ObservableProperty] private string _clockKick = "";
+    /// <summary>True on a pick's reveal: the view runs the gold "THE PICK IS IN" wipe.</summary>
+    [ObservableProperty] private bool _nightPickIn;
+    /// <summary>Bumped on every beat shown, so the view replays its snap-in even when two beats read alike.</summary>
+    [ObservableProperty] private int _nightStep;
+    /// <summary>The show's clock per pick (the HSN draft's own rule: four minutes a pick).</summary>
+    public const int SecondsPerPick = 240;
     [ObservableProperty] private string _nightProgress = "";
     [ObservableProperty] private bool _canNightNext;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NightAutorunText))] private bool _nightAutorunning;
@@ -145,6 +159,22 @@ public sealed partial class OffseasonViewModel
         NightSpeaker = $"{beat.Speaker.Name} · {beat.Speaker.Role.ToLowerInvariant()}" + (beat.Speaker == DraftNight.Official ? "" : " · HSN");
         NightLine = beat.Line;
         NightAtPodium = beat.Speaker == DraftNight.Official;
+        NightPlate = NightAtPodium ? $"{beat.Speaker.Role} · {beat.Speaker.Name}".ToUpperInvariant()
+            : $"HSN desk · {beat.Speaker.Name} · {beat.Speaker.Role}".ToUpperInvariant();
+        NightPickIn = NightOnDraft && beat.Kind == DraftNight.PickIn;
+        // Who is on the clock: the first pick's club as the draft opens, the next club after each pick, your club on
+        // your own clock; nobody once the round is done or during the lottery.
+        Team? clock = null; int clockPick = 0;
+        if (NightOnDraft)
+        {
+            var owners = o.PickOwners;
+            if (beat.Kind == DraftNight.DraftOpen && owners.Count > 0) (clock, clockPick) = (owners[0], 1);
+            else if (beat.Kind == DraftNight.Clock) (clock, clockPick) = (beat.Team, beat.Pick);
+            else if (beat.Kind == DraftNight.PickIn && beat.Pick < owners.Count && at < beats.Count) (clock, clockPick) = (owners[beat.Pick], beat.Pick + 1);
+        }
+        ClockTeam = clock;
+        NightShowsClock = clock != null;
+        ClockKick = clock == null ? "" : $"ON THE CLOCK · PICK {clockPick} · {clock.Abbreviation}";
         if (!NightOnDraft)
         {
             NightShowsTitle = beat.Kind == DraftNight.LotteryOpen;
@@ -188,6 +218,7 @@ public sealed partial class OffseasonViewModel
             var order = o.PickOwners;
             RepCards = Enumerable.Range(1, Math.Min(DraftNight.OnStage, order.Count)).Select(k => new RepCard(k, order[k - 1])).ToList();
         }
+        NightStep++;
     }
 
     [RelayCommand]
