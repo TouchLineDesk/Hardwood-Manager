@@ -78,8 +78,12 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private string _clockKick = "";
     /// <summary>True on a pick's reveal: the view runs the gold "THE PICK IS IN" wipe.</summary>
     [ObservableProperty] private bool _nightPickIn;
-    /// <summary>Bumped on every beat shown, so the view replays its snap-in even when two beats read alike.</summary>
+    /// <summary>Bumped when a new beat is shown (not on a plain refresh of the same beat), so the view replays its
+    /// snap-in even when two beats read alike.</summary>
     [ObservableProperty] private int _nightStep;
+    /// <summary>False on your own clock: the show's clock holds, since nothing picks for you when it runs out.</summary>
+    [ObservableProperty] private bool _clockRuns;
+    private (Offseason?, bool, int, int) _shownKey;
     /// <summary>The show's clock per pick (the HSN draft's own rule: four minutes a pick).</summary>
     public const int SecondsPerPick = 240;
     [ObservableProperty] private string _nightProgress = "";
@@ -173,6 +177,7 @@ public sealed partial class OffseasonViewModel
             else if (beat.Kind == DraftNight.PickIn && beat.Pick < owners.Count && at < beats.Count) (clock, clockPick) = (owners[beat.Pick], beat.Pick + 1);
         }
         ClockTeam = clock;
+        ClockRuns = clock != null && !(beat.Kind == DraftNight.Clock && beat.MyClub);
         NightShowsClock = clock != null;
         ClockKick = clock == null ? "" : $"ON THE CLOCK · PICK {clockPick} · {clock.Abbreviation}";
         if (!NightOnDraft)
@@ -218,7 +223,9 @@ public sealed partial class OffseasonViewModel
             var order = o.PickOwners;
             RepCards = Enumerable.Range(1, Math.Min(DraftNight.OnStage, order.Count)).Select(k => new RepCard(k, order[k - 1])).ToList();
         }
-        NightStep++;
+        // Review (run 510): a refresh of the page re-shows the same beat; only a new one replays the motion and the clock.
+        var key = (o, NightOnDraft, at, beats.Count);
+        if (key != _shownKey) { _shownKey = key; NightStep++; }
     }
 
     [RelayCommand]

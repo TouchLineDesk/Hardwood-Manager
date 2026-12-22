@@ -73,7 +73,7 @@ public partial class DraftNightView : UserControl
         EnvelopeGrid.LayoutUpdated += (_, _) => SetColumns();
         BoardList.LayoutUpdated += (_, _) => SetColumns();
         DetachedFromVisualTree += (_, _) => { FinishBeat(); StopClock(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
-        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } RestartClock(); };
         PlacePlate();
     }
 
@@ -170,12 +170,13 @@ public partial class DraftNightView : UserControl
     }
 
     /// <summary>The show's clock: four minutes from each beat that puts a club on the clock, counting down once a second
-    /// and holding at 0:00. Presentation only: the picks are already made, and Next moves on whatever it reads.</summary>
+    /// and holding at 0:00. Presentation only: the picks are already made, and Next moves on whatever it reads. It holds
+    /// at 4:00 on your own clock (nothing picks for you when it runs out) and runs only while the stage is on screen.</summary>
     private void RestartClock()
     {
         StopClock();
         ClockText.Text = Clock(OffseasonViewModel.SecondsPerPick);
-        if (!Motion || _vm?.NightShowsClock != true) return;
+        if (!Motion || _vm is not { NightShowsClock: true, ClockRuns: true } || !IsEffectivelyVisible) return;
         _clockFrom = DateTime.UtcNow;
         _clockTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
         {

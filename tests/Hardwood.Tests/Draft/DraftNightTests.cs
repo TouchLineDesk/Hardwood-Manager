@@ -28,6 +28,7 @@ public class DraftNightTests
         AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false });
         var problems = new List<string>();
         MainWindow? window = null;
+        bool oldMotion = DraftNightView.Motion;
         DraftNightView.Motion = false;   // run 510: measure the stage where each beat ends up
         try
         {
@@ -137,6 +138,11 @@ public class DraftNightTests
             Assert.Equal(o.PickOwners[0], page.ClockTeam);
             Assert.Equal($"ON THE CLOCK · PICK 1 · {o.PickOwners[0].Abbreviation}", page.ClockKick);
             Assert.False(page.NightPickIn);
+            Assert.True(page.ClockRuns);
+            // Review (run 510): a refresh re-shows the same beat without replaying it.
+            int step = page.NightStep;
+            page.Refresh();
+            Assert.Equal(step, page.NightStep);
             Assert.True(page.NightPlate.Length > 0 && page.NightPlate == page.NightPlate.ToUpperInvariant());
             Assert.Equal("4:00", DraftNightView.Clock(OffseasonViewModel.SecondsPerPick));
             Assert.Equal("0:09", DraftNightView.Clock(9));
@@ -195,6 +201,7 @@ public class DraftNightTests
         }
         finally
         {
+            DraftNightView.Motion = oldMotion;
             window?.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             if (File.Exists(AppSettings.FilePath)) File.Delete(AppSettings.FilePath);
