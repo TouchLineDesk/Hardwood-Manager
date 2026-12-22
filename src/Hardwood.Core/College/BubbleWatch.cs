@@ -78,6 +78,15 @@ public sealed partial class CollegeWorld
         return past;
     }
 
+    /// <summary>The day the field is picked: Selection Sunday, or in a season started before v0.192.0 (fixed day numbers) the
+    /// last day of the conference tournaments (run 518 review).</summary>
+    public DateOnly SelectionDay()
+    {
+        if (Season.Weekdays) return MarchCalendar.SelectionSunday(Season.Year);
+        var last = Season.Games.Where(g => g.Stage == "Conference tournament").Select(g => (DateOnly?)g.Date).Max();
+        return last ?? MarchCalendar.ConferenceTournament(Season.Year, false)[^1];
+    }
+
     /// <summary>A game the bubble reads: anything before March Madness and the NIT.</summary>
     public static bool IsBubbleGame(CollegeGame g) => g.Stage is not (Madness or Nit);
 
@@ -85,7 +94,7 @@ public sealed partial class CollegeWorld
     /// conference tournaments), played or still to come.</summary>
     public List<DateOnly> BubbleNights()
     {
-        var sunday = MarchCalendar.SelectionSunday(Season.Year);
+        var sunday = SelectionDay();
         return Season.Games.Where(g => g.Date <= sunday && IsBubbleGame(g)).Select(g => g.Date).Distinct().OrderBy(d => d).ToList();
     }
 
@@ -109,7 +118,7 @@ public sealed partial class CollegeWorld
     /// </summary>
     public BubbleWatch Bubble(DateOnly date, bool results)
     {
-        var sunday = MarchCalendar.SelectionSunday(Season.Year);
+        var sunday = SelectionDay();
         bool played = Season.Games.Any(g => g.Date == date && g.Played && IsBubbleGame(g));
         results &= played;
         var morning = SeasonOn(date);

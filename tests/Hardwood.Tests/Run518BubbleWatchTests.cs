@@ -81,6 +81,11 @@ public class Run518BubbleWatchTests
         Assert.All(b.Of(BubbleWatch.Band.Bye).Teams, t => Assert.True(c.Season.Seeds.ContainsKey(t.Id)));
         Assert.Equal(c.BubbleNights().Max(), sunday);
         Assert.Equal((sunday, true), c.BubbleNight(sunday.AddDays(1)));
+        // Review: a season on the old fixed days picks its field the day its conference tournaments end.
+        c.Season.Weekdays = false;
+        Assert.Equal(c.Season.Games.Where(g => g.Stage == "Conference tournament").Max(g => g.Date), c.SelectionDay());
+        c.Season.Weekdays = true;
+        Assert.Equal(sunday, c.SelectionDay());
 
         // Every night of championship week: the after-field of one night is the before-field of the next, a mark is always
         // backed by the two fields, and a BUBBLE BURST names a champion crowned that night.

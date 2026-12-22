@@ -98,7 +98,7 @@
         </StackPanel>
         <StackPanel Canvas.Left="48" Canvas.Top="662" Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasBoard}">
           <Button x:Name="BwFlip" Command="{Binding FlipCommand}" IsEnabled="{Binding CanFlip}" Height="48" Padding="24,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                  CornerRadius="8" Background="#F2B632" ToolTip.Tip="The night's results arrive once its games are played" ToolTip.ShowOnDisabled="True">
+                  CornerRadius="8" Background="#F2B632" ToolTip.Tip="{Binding FlipTip}" ToolTip.ShowOnDisabled="True">
             <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
           </Button>
           <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="900">

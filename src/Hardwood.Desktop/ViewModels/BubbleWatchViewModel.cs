@@ -6,7 +6,7 @@ using Hardwood.Core.College;
 namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Run 518: one team's card in a bubble column.</summary>
-public sealed record BubbleCard(BubbleWatch.Team Team, bool Hit)
+public sealed record BubbleCard(BubbleWatch.Team Team, bool Hit, string When = "tonight")
 {
     public string School => Team.School;
     public string Line => $"{Team.Record} · NET {Team.Net} · Q1 {Team.Q1}";
@@ -21,10 +21,10 @@ public sealed record BubbleCard(BubbleWatch.Team Team, bool Hit)
     public double NameMax => 236 - (Team.Mine ? 40 : 0) - (HasMark ? 62 : 0);
     public string Tip => Team.Move switch
     {
-        BubbleWatch.Mark.In => $"{School} moved into the field tonight.",
-        BubbleWatch.Mark.Out => $"{School} dropped out of the field tonight.",
-        BubbleWatch.Mark.Up => $"{School} moved up a band tonight.",
-        BubbleWatch.Mark.Down => $"{School} moved down a band tonight.",
+        BubbleWatch.Mark.In => $"{School} moved into the field {When}.",
+        BubbleWatch.Mark.Out => $"{School} dropped out of the field {When}.",
+        BubbleWatch.Mark.Up => $"{School} moved up a band {When}.",
+        BubbleWatch.Mark.Down => $"{School} moved down a band {When}.",
         _ => $"{School}: {Team.Record}, NET rank {Team.Net}, {Team.Q1} in Quadrant 1 games.",
     };
 }
@@ -65,6 +65,7 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
     [ObservableProperty] private string _note = "";
     [ObservableProperty] private string _mine = "";
     [ObservableProperty] private string _flipText = "";
+    [ObservableProperty] private string _flipTip = "";
     [ObservableProperty] private bool _hasBoard;
     [ObservableProperty] private bool _canFlip;
     [ObservableProperty] private bool _canPrev;
@@ -77,6 +78,8 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
     /// <summary>The day a night was picked by hand; a later day (or a new season) opens on its own night again.</summary>
     private DateOnly _chosenOn;
     private DateOnly? _prev, _next;
+    /// <summary>Run 518 review: the night last drawn; the snap-in plays only when the night (or its side) changes.</summary>
+    private (DateOnly, bool)? _shown;
 
     private CollegeWorld? World => Session is { Employed: true, InCollege: true } s ? s.World.College : null;
 
@@ -119,7 +122,7 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
             CanFlip = CanPrev = CanNext = false;
             Note = cw == null ? "Bubble watch shows for a college coach: March Madness's bubble, night by night." : "Bubble watch starts once the season's schedule is out.";
             Kicker = "HSN · BUBBLE WATCH";
-            Stamp++;
+            if (_shown != null) { _shown = null; Stamp++; }
             return;
         }
         var b = cw.Bubble(_date, _results);
@@ -141,8 +144,10 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
         int days = b.DaysToSelection;
         (DaysLabel, DaysValue) = b.Selected ? ("SELECTION SUNDAY", "FIELD SET") : days == 0 ? ("SELECTION SUNDAY", "TODAY") : ("SELECTION SUNDAY IN", Drawn.Plural(days, "DAY", "DAYS"));
 
+        // Run 518 review: "tonight" only for last night's results (or today's); an older night is "that night".
+        string when = b.Date >= Session.Today.AddDays(-1) ? "tonight" : "that night";
         var rings = new Dictionary<BubbleWatch.Band, string> { [BubbleWatch.Band.Bye] = "#34D399", [BubbleWatch.Band.LastIn] = "#F2B632", [BubbleWatch.Band.FirstOut] = "#FF7B72", [BubbleWatch.Band.NextOut] = "#7D889C" };
-        Columns = b.Columns.Select(c => new BubbleColumn(c.Title, Drawn.B(rings[c.Band]), c.Teams.Select(t => new BubbleCard(t, t.Move != BubbleWatch.Mark.None)).ToList(),
+        Columns = b.Columns.Select(c => new BubbleColumn(c.Title, Drawn.B(rings[c.Band]), c.Teams.Select(t => new BubbleCard(t, t.Move != BubbleWatch.Mark.None, when)).ToList(),
             "Not enough teams yet")).ToList();
 
         HasBanner = b.Banner != null;
@@ -156,9 +161,10 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
         NoGames = Games.Count == 0 ? "No bubble team plays that night." : "";
         bool onBoard = b.Columns.Any(c => c.Teams.Any(t => t.Mine));
         Mine = b.MyStatus.Length == 0 || onBoard ? "" : $"{Session.HumanTeam.City}: {(b.MyStatus == "Out" ? "outside the field and off the bubble" : b.MyStatus)}";
+        FlipTip = CanFlip ? (b.Results ? "Back to the bubble as it stood before the night's games" : "The bubble with the night's results in") : "The night's results arrive once its games are played";
         Note = b.Selected ? "The field is picked: the bubble as the committee left it."
-            : b.Results ? (b.Moved.Any() ? "" : "No change on the bubble tonight.")
+            : b.Results ? (b.Moved.Any() ? "" : $"No change on the bubble {when}.")
             : played ? "" : b.Date > Session.Today ? "Still to play: the bubble as it stands this morning." : "";
-        Stamp++;
+        if (_shown != (b.Date, b.Results)) { _shown = (b.Date, b.Results); Stamp++; }
     }
 }
