@@ -132,7 +132,7 @@ public sealed partial class AwardsViewModel : PageViewModel
     [ObservableProperty] private string _emptyNote = "";
     [ObservableProperty] private bool _hasEmptyNote;
     [ObservableProperty] private bool _hasAllStarPanel;
-    [ObservableProperty] private bool _hasSeason;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTableButton))] private bool _hasSeason;
 
     /// <summary>The widest a ladder bar gets (the winner's share is scaled against 100%).</summary>
     public const double LadderBarMax = 120;

@@ -148,7 +148,7 @@
       </Border>
       </StackPanel>
 
-        <Button x:Name="TableButton" Content="{Binding TableToggle}" Command="{Binding ToggleTableCommand}" IsVisible="{Binding HasSeason}"/>
+        <Button x:Name="TableButton" Content="{Binding TableToggle}" Command="{Binding ToggleTableCommand}" IsVisible="{Binding ShowTableButton}"/>
       </StackPanel>
 
       <c:SplitPanel x:Name="HallTab" Ratio="0.6" StackBelow="900" IsVisible="{Binding HallShown}">

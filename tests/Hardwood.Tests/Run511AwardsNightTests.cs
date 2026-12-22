@@ -76,6 +76,13 @@ public class Run511AwardsNightTests
             Assert.Contains("3 finalists, one trophy", aw.NightLine);
             Assert.False(aw.CanNightBack);
             Assert.Equal("Meet the finalists", aw.NightNextText);
+            Assert.True(aw.CanNightNext);
+            // The trophy cards, the vote and its tables wait under the board, so they don't give the winner away.
+            Assert.True(aw.NightHolds);
+            Assert.False(aw.ShowTableButton);
+            var page = window.GetVisualDescendants().OfType<AwardsView>().First(v => v.DataContext == aw);
+            Assert.False(page.FindControl<ItemsControl>("WinnerCards")!.IsEffectivelyVisible);
+            Assert.False(page.FindControl<Button>("TableButton")!.IsEffectivelyVisible);
             int beat = aw.NightBeat;
             Snap("run511-awards-title.png");
 
@@ -109,6 +116,18 @@ public class Run511AwardsNightTests
             Assert.DoesNotContain("comes with a ring", aw.NightLine);
             Assert.Equal(new[] { top[1].Name, top[2].Name }, aw.RunnersUp.Select(r => r.Name).ToArray());
             Assert.Equal("27% OF THE VOTE", aw.RunnersUp[0].Kicker);
+            // Named: the cards and the tables come back.
+            Assert.False(aw.NightHolds);
+            Assert.True(aw.ShowTableButton);
+            Settle();
+            Assert.True(page.FindControl<ItemsControl>("WinnerCards")!.IsEffectivelyVisible);
+            // The speech is the awards message's even after he leaves the club: it follows the club he won it with.
+            var oldTeam = top[0].TeamId;
+            top[0].TeamId = null;
+            aw.Refresh(); Settle();
+            Assert.Equal(AwardsNight.Speech(top[0].Name, "MVP", 2025, champ.City, noRingLine: true), aw.NightLine);
+            top[0].TeamId = oldTeam;
+            aw.Refresh(); Settle();
             Assert.Equal(AwardsNightBoard.ConfettiPieces, board.FindControl<Canvas>("Confetti")!.Children.Count(c => c.IsVisible));
             Snap("run511-awards-winner.png");
 
