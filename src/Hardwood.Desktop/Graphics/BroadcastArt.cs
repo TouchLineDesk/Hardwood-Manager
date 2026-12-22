@@ -27,14 +27,11 @@ public sealed class BroadcastSet
 
 public static class BroadcastArt
 {
-    private static BroadcastSet? _selection, _draft;
+    private static BroadcastSet? _draft;
 
     /// <summary>The draft-night stage (B3, run 142; <c>tools/Render/draft_stage.py</c>): the big screen, the podium (its
     /// official is the "host" head) and four representatives behind blank crest cards.</summary>
     public static BroadcastSet Draft => _draft ??= Load("draft-stage");
-
-    /// <summary>The Selection Show studio. Without the frame (a stripped build), the layout still works on a plain backdrop.</summary>
-    public static BroadcastSet Selection => _selection ??= Load("selection-studio");
 
     public static BroadcastSet Load(string name)
     {

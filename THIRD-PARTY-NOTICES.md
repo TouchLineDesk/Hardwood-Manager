@@ -58,7 +58,6 @@ no model, texture or add-on file is in the repository or the release.
 
 | Frame | Made with | Licence |
 |---|---|---|
-| `selection-studio.jpg` (the HSN Selection Show studio) | The set is modelled in code (`tools/Render/selection_studio.py`). The two presenters are MakeHuman characters built with **MPFB 2.0.18** (https://extensions.blender.org/add-ons/mpfb/), dressed with the **MakeHuman system assets, CC0 pack** (https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip): skins `middleage_african_male` and `young_caucasian_female`, clothes `male_elegantsuit01` and `female_elegantsuit01`, hair `short02` and `bob02`, `eyebrow001`, `eyelashes01`, high-poly eyes. Headlines use **Anton** (SIL Open Font License 1.1). | MakeHuman/MPFB output and the system assets are CC0 1.0. MPFB itself (GPL-3.0) is a build tool only and is not distributed. |
 | `draft-stage.jpg` (the HSN draft-night stage) | The stage, screen, side boards, podium and lecterns are modelled in code (`tools/Render/draft_stage.py`). The draft official and four team representatives are MakeHuman characters built with **MPFB 2.0.18**, dressed with the **MakeHuman system assets, CC0 pack**: skins `middleage_caucasian_male`, `young_african_male`, `young_asian_female`, `middleage_african_female`, clothes `male_elegantsuit01`, `female_elegantsuit01`, `male_casualsuit01`, hair `short01`, `short03`, `short04`, `ponytail01`, `afro01`, `eyebrow001`, `eyelashes01`, high-poly eyes. Lettering uses **Anton** (SIL Open Font License 1.1). The screen, the side board and the crest cards are drawn by the game. | MakeHuman/MPFB output and the system assets are CC0 1.0. MPFB (GPL-3.0) is a build tool only and is not distributed. |
 
 ## Crowd audio (src/Hardwood.Desktop/Assets/Audio/Crowd)
@@ -108,3 +107,9 @@ The voice pack (`HardwoodManager-VoicePack-v1-win-x64.zip`, its own `voicepack-v
 Microsoft.ML.OnnxRuntime 1.20.1 (MIT), with its own notices file (`tools/Voice/VOICE-PACK-NOTICES.md`). None of them is
 in this repository or in the game zip; the model files are downloaded by the workflow and checked against
 `tools/Voice/pin.json`.
+
+## Anton (src/Hardwood.Desktop/Assets/Fonts/Anton-400.ttf)
+
+The broadcast package's headline face (run 509). Anton Regular, latin subset, from the `@fontsource/anton` 5.1.1 npm
+package (woff converted to ttf with fontTools). Copyright 2020 The Anton Project Authors
+(https://github.com/googlefonts/AntonFont). Licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
