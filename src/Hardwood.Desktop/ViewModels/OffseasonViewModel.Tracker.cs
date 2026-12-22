@@ -34,6 +34,7 @@ public sealed record TrackerRow(FreeAgencyTracker.Row Row, bool Agreed)
         Status.Market => $"{Name} is still a free agent{(Row.LastClub.Length > 0 ? $"; he left {Row.LastClub}" : "")}.",
         Status.Retired => $"{Name} retired this summer.",
         Status.ReSigned => $"{Name} went back to {Row.LastClub}{(Row.HasDeal ? $": {DealText(Row.Salary, Row.Years)}" : "")}.",
+        Status.Yours when Row.LeftYou => $"{Name} re-signed with you{(Row.HasDeal ? $": {DealText(Row.Salary, Row.Years)}" : "")}.",
         Status.Yours => $"{Name} signed for you{(Row.HasDeal ? $": {DealText(Row.Salary, Row.Years)}" : "")}.",
         _ => $"{Name} signed with {Row.Club?.FullName}{(Row.HasDeal ? $": {DealText(Row.Salary, Row.Years)}" : "")}{(Row.LastClub.Length > 0 ? $" (from {Row.LastClub})" : "")}.",
     };
@@ -95,13 +96,13 @@ public sealed partial class OffseasonViewModel
         if (b.Agreed is { } a)
         {
             HasAgreed = true;
-            AgreedKicker = a.Status == FreeAgencyTracker.Status.Yours ? "AGREED · YOU" : a.Status == FreeAgencyTracker.Status.ReSigned ? "AGREED · STAYS" : "AGREED";
+            AgreedKicker = CameBack(a) ? "AGREED · STAYS" : a.Status == FreeAgencyTracker.Status.Yours ? "AGREED · YOU" : "AGREED";
             AgreedName = a.Player.Name.ToUpperInvariant();
             AgreedClub = a.Club?.FullName.ToUpperInvariant() ?? "";
             AgreedLine = FreeAgencyTracker.AgreedLine(a);
             AgreedCrest = a.Club;
             AgreedFill = Color.TryParse(a.Club?.PrimaryColor, out var fill) ? new SolidColorBrush(fill) : Drawn.B("#1A2030");
-            AgreedStamp = a.Status == FreeAgencyTracker.Status.ReSigned ? "RE-SIGNED" : "SIGNED";
+            AgreedStamp = CameBack(a) ? "RE-SIGNED" : "SIGNED";
             AgreedEmpty = "";
         }
         else

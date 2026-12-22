@@ -53,11 +53,11 @@ public class Run519FreeAgencyTrackerTests
         var b = Read(c, new DateOnly(2027, 7, 1), id => men.GetValueOrDefault(id), p => clubs.GetValueOrDefault(p.Id), _ => false, me, closed: false);
         Assert.Equal(new[] { Status.Signed, Status.ReSigned, Status.Yours, Status.Market, Status.Signed }, b.Rows.Select(r => r.Status));
         Assert.Equal("SIGNED · YOU", b.Rows[2].Chip);
-        Assert.Equal("Elsewhere Club · $40M × 4 yrs", b.Rows[0].Line);
+        Assert.Equal("Club · $40M × 4 yrs", b.Rows[0].Line);   // the short name on the row
         Assert.True(b.Rows[3].LeftYou);
         Assert.Equal("Last with Mine Club", b.Rows[3].Line);
         Assert.False(b.Rows[4].HasDeal);
-        Assert.Equal("Elsewhere Club", b.Rows[4].Line);
+        Assert.Equal("Club", b.Rows[4].Line);
         Assert.Equal(4, b.Signed); Assert.Equal(1, b.OnMarket);
         // Your own signing takes the AGREED card over a bigger deal elsewhere.
         Assert.Same(b.Rows[2], b.Agreed);
@@ -67,6 +67,12 @@ public class Run519FreeAgencyTrackerTests
         Assert.Same(nobody.Rows[0], nobody.Agreed);
         Assert.Equal("Leaves Oldtown Club. $40M × 4 yrs, the best free agent of the summer.", AgreedLine(nobody.Agreed!));
         Assert.Equal("Stays with Oldtown Club. $20M × 2 yrs, No. 2 on the board.", AgreedLine(nobody.Rows[1]));
+        // Review (run 519): your own man back from the market stays, he doesn't leave you.
+        var back = Read(c with { Entries = c.Entries.Select(e => e.PlayerId == 3 ? e with { LastClubId = me.Id, LastClub = me.FullName } : e).ToList() },
+            new DateOnly(2027, 7, 1), id => men.GetValueOrDefault(id), p => clubs.GetValueOrDefault(p.Id), _ => false, me, closed: false);
+        Assert.Equal("RE-SIGNED · YOU", back.Rows[2].Chip);
+        Assert.True(CameBack(back.Rows[2]));
+        Assert.Equal("Stays with Mine Club. $9.0M × 3 yrs, No. 3 on the board.", AgreedLine(back.Agreed!));
         // A retired man says so; a man the world no longer has drops off.
         var gone = Read(c, new DateOnly(2027, 7, 1), id => id == 2 ? null : men.GetValueOrDefault(id), p => clubs.GetValueOrDefault(p.Id), p => p.Id == 1, me, closed: false);
         Assert.Equal(4, gone.Rows.Count);

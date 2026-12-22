@@ -102,7 +102,8 @@ public sealed partial class OffseasonViewModel
         if (pro && ShowBuyouts) yield return (BuyoutsTab, "Overseas buyouts");
         yield return (RosterTab, "Your roster");
         if (ShowDraftNight) yield return (DraftNightTab, "Watch draft night");
-        if (pro && ShowTracker) yield return (TrackerTab, "Free agency tracker");   // run 519
+        // Run 519 (review): the tracker stays through the summer's close (a national tournament's hold), unlike the deal tabs.
+        if (InOffseason && !CollegeSummer && Session.Employed && ShowTracker) yield return (TrackerTab, "Free agency tracker");
     }
 
     /// <summary>The clubs' business is done and your nation's tournament holds the summer (N3a).</summary>

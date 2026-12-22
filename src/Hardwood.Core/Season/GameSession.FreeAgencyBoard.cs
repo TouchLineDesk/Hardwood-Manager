@@ -28,10 +28,14 @@ public sealed partial class GameSession
     {
         if (Offseason is not { } o || Phase != SessionPhase.Offseason || o.Phase < OffseasonPhase.FreeAgency) return null;
         if (FreeAgencyClassBook is not { } c || c.Year != o.Season + 1) return null;
-        var free = League.FreeAgents.Select(p => p.Id).ToHashSet();
-        var retired = League.Retired.Select(p => p.Id).ToHashSet();
+        // Review (run 519): one pass over the world for the ten, not a scan per man.
+        var ids = c.Entries.Select(e => e.PlayerId).ToHashSet();
+        var free = new HashSet<int>(); var retired = new HashSet<int>(); var found = new Dictionary<int, Player>();
+        foreach (var p in League.FreeAgents) if (ids.Contains(p.Id)) { free.Add(p.Id); found.TryAdd(p.Id, p); }
+        foreach (var p in League.Retired) if (ids.Contains(p.Id)) { retired.Add(p.Id); found.TryAdd(p.Id, p); }
+        foreach (var p in League.Teams.SelectMany(t => t.Roster).Concat(World.Players)) if (ids.Contains(p.Id)) found.TryAdd(p.Id, p);
         Team? ClubOf(Player p) => free.Contains(p.Id) || p.TeamId is not { } id ? null : FindTeam(id);
-        return FreeAgencyTracker.Read(c, o.Date, AnyPlayer, ClubOf, p => retired.Contains(p.Id),
+        return FreeAgencyTracker.Read(c, o.Date, id => found.TryGetValue(id, out var p) ? p : AnyPlayer(id), ClubOf, p => retired.Contains(p.Id),
             Employed && !InCollege ? HumanTeam : null, closed: o.Phase == OffseasonPhase.Complete);
     }
 
@@ -39,7 +43,9 @@ public sealed partial class GameSession
     public string FreeAgencyRoomLine()
     {
         if (!Employed || InCollege) return "";
-        long budget = MySummerBudget, committed = MyCommittedWages;
-        return $"to spend · wages {Budgets.Money(committed)} of {Budgets.Money(budget)}";
+        long budget = MySummerBudget, committed = MyCommittedWages, held = Math.Max(0, budget - committed - Math.Max(0, MyWageRoom));
+        // Review (run 519): the room is what's left after the wages and what's held back (seniors, the roster's minimum deals).
+        return held > 0 ? $"to spend · wages {Budgets.Money(committed)} + {Budgets.Money(held)} held, of {Budgets.Money(budget)}"
+            : $"to spend · wages {Budgets.Money(committed)} of {Budgets.Money(budget)}";
     }
 }

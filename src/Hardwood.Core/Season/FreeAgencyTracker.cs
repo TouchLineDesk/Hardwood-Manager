@@ -38,7 +38,7 @@ public static class FreeAgencyTracker
             Status.Market => "ON THE MARKET",
             Status.Signed => "SIGNED",
             Status.ReSigned => "RE-SIGNED",
-            Status.Yours => "SIGNED · YOU",
+            Status.Yours => LeftYou ? "RE-SIGNED · YOU" : "SIGNED · YOU",
             _ => "RETIRED",
         };
         /// <summary>The row's second line: where he went and for what, or where he came from.</summary>
@@ -46,7 +46,7 @@ public static class FreeAgencyTracker
         {
             Status.Market => LastClub.Length > 0 ? $"Last with {LastClub}" : "No club",
             Status.Retired => "Retired this summer",
-            _ => (Club?.FullName ?? "") + (HasDeal ? $" · {DealText(Salary, Years)}" : ""),
+            _ => ShortName(Club) + (HasDeal ? $" · {DealText(Salary, Years)}" : ""),
         };
     }
 
@@ -92,8 +92,14 @@ public static class FreeAgencyTracker
     /// <summary>The season a deal signed this summer starts (the season a new contract's <see cref="Contract.StartSeason"/> names).</summary>
     public static int SeasonOf(FreeAgencyClass c) => c.Year;
 
+    /// <summary>A club's short name for a row ("Timberwolves"; a national side or a one-word club keeps its city).</summary>
+    public static string ShortName(Team? t) => t == null ? "" : t.Name.Length > 0 ? t.Name : t.City;
+
+    /// <summary>The man came back to the club he left (a re-signing, by you or by them).</summary>
+    public static bool CameBack(Row r) => r.Status == Status.ReSigned || (r.Status == Status.Yours && r.LeftYou);
+
     /// <summary>The AGREED card's sentence: who, where from, the deal.</summary>
     public static string AgreedLine(Row r) =>
-        (r.LastClub.Length == 0 ? "" : r.Status == Status.ReSigned ? $"Stays with {r.LastClub}. " : $"Leaves {r.LastClub}. ")
+        (r.LastClub.Length == 0 ? "" : CameBack(r) ? $"Stays with {r.LastClub}. " : $"Leaves {r.LastClub}. ")
         + $"{DealText(r.Salary, r.Years)}" + (r.Rank == 1 ? ", the best free agent of the summer." : $", No. {r.Rank} on the board.");
 }
