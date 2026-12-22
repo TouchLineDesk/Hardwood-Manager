@@ -14,10 +14,12 @@ public sealed partial class LiveGameViewModel
     [ObservableProperty] private GameNightViewModel? _gameNight;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp))] private bool _pregameUp;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(BreakVisible))] private bool _finalUp;
+    /// <summary>Run 514: the halftime comparison is up (over the halftime desk or card).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(BreakVisible))] private bool _halfUp;
     /// <summary>A game-night board covers the court.</summary>
-    public bool BoardUp => (PregameUp || FinalUp) && GameNight != null;
-    /// <summary>The break overlay (the desk or the break card) shows unless the final board is up over it.</summary>
-    public bool BreakVisible => ShowBreak && !FinalUp;
+    public bool BoardUp => (PregameUp || FinalUp || HalfUp) && GameNight != null;
+    /// <summary>The break overlay (the desk or the break card) shows unless the final or halftime board is up over it.</summary>
+    public bool BreakVisible => ShowBreak && !FinalUp && !HalfUp;
     partial void OnGameNightChanged(GameNightViewModel? oldValue, GameNightViewModel? newValue)
     {
         if (oldValue != null) oldValue.PropertyChanged -= OnNightBeat;
@@ -28,12 +30,15 @@ public sealed partial class LiveGameViewModel
     private void NotifyNight() { OnPropertyChanged(nameof(NightStep)); OnPropertyChanged(nameof(NightNextText)); OnPropertyChanged(nameof(NightCanBack)); OnPropertyChanged(nameof(NightCanNext)); }
     // The board's own controls, read through here so the bar's bindings never meet a null board.
     public string NightStep => GameNight?.Step ?? "";
+    /// <summary>The halftime board's "Halftime show" (or the card when the shows give no desk).</summary>
+    public string HalfShowText => HalftimeReel != null ? "Halftime show" : "Halftime card";
     public string NightNextText => GameNight?.NextText ?? "";
     public bool NightCanBack => GameNight?.CanBack == true;
     public bool NightCanNext => GameNight?.CanNext == true;
     [RelayCommand] private void NightBack() => GameNight?.BackCommand.Execute(null);
     [RelayCommand] private void NightNext() => GameNight?.NextCommand.Execute(null);
     partial void OnFinalUpChanged(bool value) => UpdateDuck();
+    partial void OnHalfUpChanged(bool value) => UpdateDuck();
 
     /// <summary>The boards are on for this game: a club game with the shows on.</summary>
     private bool NightBoards => !IsNationalGame && AppSettings.Current.StudioShow;
@@ -58,10 +63,55 @@ public sealed partial class LiveGameViewModel
         if (!FinalUp) GameNight = null;
     }
 
+    /// <summary>Run 514: at halftime, the comparison over the halftime desk (which waits, quiet, behind it) or the card.</summary>
+    private void OpenHalf()
+    {
+        if (!NightBoards) return;
+        try
+        {
+            ClearPop();
+            GameNight = GameNightViewModel.HalftimeBoard(_live.Result);
+            HalfUp = true;
+            HalftimeReel?.Leave();
+            OnPropertyChanged(nameof(HalfShowText));
+        }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.HalfBoard", e); GameNight = null; HalfUp = false; }
+    }
+
+    /// <summary>Play, Step or the second half: the halftime board goes.</summary>
+    private void CloseHalf()
+    {
+        if (!HalfUp) return;
+        HalfUp = false;
+        if (!FinalUp && !PregameUp) GameNight = null;
+    }
+
+    /// <summary>From the halftime board to the halftime desk (or the break card), which then speaks.</summary>
+    [RelayCommand]
+    private void ToHalftimeShow()
+    {
+        HalfUp = false;
+        GameNight = null;
+        Sheet = -1;
+        DeskShown = HalftimeReel != null;
+        ShowBreak = true;
+        if (DeskUp) HalftimeReel!.Resume();
+    }
+
+    /// <summary>From the halftime board straight into the second half.</summary>
+    [RelayCommand]
+    private void SecondHalf()
+    {
+        CloseHalf();
+        if (!Running && !Complete) PlayPause();
+    }
+
     /// <summary>At the horn: the final over the postgame desk (which waits, quiet, behind it).</summary>
     private void OpenFinal()
     {
         PregameUp = false;
+        HalfUp = false;
+        ClearPop();
         if (!NightBoards) return;
         try
         {

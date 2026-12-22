@@ -252,6 +252,17 @@ public class BugFinderTests
         }
         // The live page's controls, each pressed once mid-game.
         live.Refresh();
+        // Run 514: game night's pregame boards (run 513) cover the court and the panel; tour them, then press "Lineup & tactics"
+        // as a player would, so the mid-game checks meet the tabs.
+        if (live.PregameUp)
+        {
+            bf.Settle();
+            bf.Scan("Game night", "live game pregame board");
+            bf.Tour("Game night board", "live game pregame board");
+            if (Named(window, "SkipBoardsButton") is { } skip) { Click(skip); bf.Settle(); }
+            else { bf.Add("dead end", "Live game", "the pregame board has no \"Lineup & tactics\" button", true); live.SkipBoardsCommand.Execute(null); }
+            if (live.BoardUp) bf.Add("no feedback", "Live game", "\"Lineup & tactics\" left the pregame board up", true);
+        }
         // Run 355: one right panel. Each control sits on a tab (opened first).
         foreach (var (tab, label) in new[] { ("Stats", "Game flow"), ("Stats", "Close"), ("Stats", "Shot charts"), ("Stats", "Close"), ("Plays", "Plays"), ("Tactics", "Defence"), ("Tactics", "Stop at breaks"), ("Subs", "Apply lineup") })
         {
@@ -289,6 +300,10 @@ public class BugFinderTests
         L($"live game played: {vm.Session!.MyRecord.Wins}-{vm.Session.MyRecord.Losses}");
     }
 
+    /// <summary>A visible button by its name.</summary>
+    private static Avalonia.Controls.Button? Named(MainWindow window, string name) =>
+        window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.Name == name && b.IsEffectivelyVisible);
+
     /// <summary>The live court and the box score tab beside it (v0.98.0's tracker slice): Step a number of plays, scan the
     /// court, open the Box score tab and check each team's line agrees with the scoreboard (the team row, the players'
     /// points added up, five on the floor mid-game). Tour shots are labelled "live game mid-game" / "live game final".</summary>
@@ -301,6 +316,17 @@ public class BugFinderTests
             bf.Settle();
             bf.Scan("Live game", $"live game {when}");
             bf.Tour("Live game court", $"live game {when}");
+            // Run 514: the halftime and final boards cover the court; put them away by their own buttons, as a player would.
+            if (live.HalfUp)
+            {
+                if (Named(window, "HalfShowButton") is { } hs) { Click(hs); bf.Settle(); }
+                else { bf.Add("dead end", "Live game", "the halftime board has no way to the halftime show", true); live.ToHalftimeShowCommand.Execute(null); }
+            }
+            if (live.FinalUp)
+            {
+                if (Named(window, "ToPostgameButton") is { } pg) { Click(pg); bf.Settle(); }
+                else { bf.Add("dead end", "Live game", "the final board has no way to the postgame show", true); live.ToPostgameCommand.Execute(null); }
+            }
             // Run 158: at the final the HSN desk (or the break card) is up over the court; put it away first, as a player would.
             if (live.ShowBreak && Find(window, "Hide") is { } hide) { Click(hide); bf.Settle(); }
             if (Find(window, "Stats") is { } stats) { Click(stats); bf.Settle(); }

@@ -162,7 +162,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskName)); OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); UpdateDuck(); }
     partial void OnDeskShownChanged(bool value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); } UpdateDuck(); }
     /// <summary>Run 241: the crowd is lowered under the studio voices while a speaking desk is up.</summary>
-    public bool CrowdDucked => DeskUp && !FinalUp && HalftimeReel?.Voiced == true;   // run 513 review: not under the silent final board
+    public bool CrowdDucked => DeskUp && !FinalUp && !HalfUp && HalftimeReel?.Voiced == true;   // run 513 review: not under the silent final board
     private void UpdateDuck() { if (_audio != null) _audio.Duck(CrowdDucked); }
     /// <summary>The halftime desk is on screen (in the court's place).</summary>
     public bool DeskUp => ShowBreak && DeskShown && HalftimeReel != null;
@@ -187,7 +187,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     private bool _breakCardUp;
     public bool CanReopenBreak => _breakCardUp && !ShowBreak;
     [RelayCommand] private void ReopenBreak() { if (_breakCardUp) { Sheet = -1; ShowBreak = true; } }
-    private void EndBreakCard() { if (_breakCardUp) _audio?.FadeBand(); _breakCardUp = false; ShowBreak = false; DeskShown = false; HalftimeReel = null; OnPropertyChanged(nameof(CanReopenBreak)); }
+    private void EndBreakCard() { CloseHalf(); if (_breakCardUp) _audio?.FadeBand(); _breakCardUp = false; ShowBreak = false; DeskShown = false; HalftimeReel = null; OnPropertyChanged(nameof(CanReopenBreak)); }
     public Avalonia.Media.Color HomeDot => Bright(Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor));
     public Avalonia.Media.Color AwayDot => Bright(Distinct(AwayTeam, Avalonia.Media.Color.Parse(HomeTeam.PrimaryColor)));
 
@@ -509,6 +509,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         // K65 (run 354): the assistant's read goes on as it does on Continue (after the desk, which talks about the first
         // half's plans); Undo takes it off. With a plan you changed yourself, or the read off in Tactics, it's only offered.
         if (halftime) _live.TakeHalftimeRead(Us);
+        if (halftime) OpenHalf();   // run 514: the halftime comparison over the desk, which waits quietly behind it
         SyncRead();
         UpdateRead();
         _breakCardUp = true;
@@ -714,6 +715,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             if (key != _lastRunKey) { _lastRunKey = key; Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {RunAlert}"); }
         }
         while (Log.Count > 300) Log.RemoveAt(Log.Count - 1);
+        UpdateCourtTicker();   // run 514
         UpdateMomentum();
         UpdateStats();
         UpdateStar();
@@ -787,6 +789,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         _timer.Stop(); Running = false;
         SkipSound();
+        ClearPop();   // run 514
         _script = null;
         _live.Finish();
         RestoreRead();

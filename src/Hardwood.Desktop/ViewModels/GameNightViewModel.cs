@@ -57,7 +57,7 @@ public sealed record NightNote(string Kicker, string Head, string Sub)
 /// </summary>
 public sealed partial class GameNightViewModel : ObservableObject
 {
-    public const int Tape = 0, AwayFive = 1, HomeFive = 2, Final = 3;
+    public const int Tape = 0, AwayFive = 1, HomeFive = 2, Final = 3, Half = 4;
     public static readonly IBrush Gold = new SolidColorBrush(Color.Parse("#F2B632"));
     private static readonly IBrush Plain = Brushes.White, Dark = new SolidColorBrush(Color.Parse("#101318"));
 
@@ -87,17 +87,32 @@ public sealed partial class GameNightViewModel : ObservableObject
     public bool HasPotg => Potg != null;
 
     /// <summary>The beat on screen: the tape, the away five, the home five (pregame), or the final.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnTape), nameof(OnFive), nameof(Side), nameof(OnFinal), nameof(CanBack), nameof(CanNext), nameof(NextText), nameof(Step))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(OnTape), nameof(OnFive), nameof(Side), nameof(OnFinal), nameof(OnHalf), nameof(CanBack), nameof(CanNext), nameof(NextText), nameof(Step))]
     private int _beat;
+    /// <summary>Run 514: the halftime comparison (the numbers side by side and both shot charts).</summary>
+    public bool OnHalf => Beat == Half;
+    /// <summary>The beat opens with the team-colour replay wipe (the halftime and final boards).</summary>
+    public bool Wipes => Beat is Half or Final;
+
+    // The halftime comparison (run 514).
+    public bool IsHalftime { get; private init; }
+    public string HalfWord { get; init; } = "HALFTIME";
+    public IReadOnlyList<TapeLine> Compare { get; init; } = Array.Empty<TapeLine>();
+    public int[] HomeZoneAttempts { get; init; } = new int[5];
+    public int[] HomeZoneMakes { get; init; } = new int[5];
+    public int[] AwayZoneAttempts { get; init; } = new int[5];
+    public int[] AwayZoneMakes { get; init; } = new int[5];
+    public string HomeShots { get; init; } = "";
+    public string AwayShots { get; init; } = "";
     public bool OnTape => Beat == Tape;
     public bool OnFive => Beat is AwayFive or HomeFive;
     public bool OnFinal => Beat == Final;
     /// <summary>The side whose five is on screen.</summary>
     public NightSide Side => Beat == HomeFive ? Home : Away;
-    public bool CanBack => !IsFinal && Beat > Tape;
-    public bool CanNext => !IsFinal && Beat < HomeFive;
+    public bool CanBack => !IsFinal && !IsHalftime && Beat > Tape;
+    public bool CanNext => !IsFinal && !IsHalftime && Beat < HomeFive;
     public string NextText => Beat == Tape ? $"{Away.Team.Abbreviation} starters" : $"{Home.Team.Abbreviation} starters";
-    public string Step => IsFinal ? "" : $"{Beat + 1} of 3";
+    public string Step => IsFinal || IsHalftime ? "" : $"{Beat + 1} of 3";
     [RelayCommand] private void Next() { if (CanNext) Beat++; }
     [RelayCommand] private void Back() { if (CanBack) Beat--; }
 
@@ -181,6 +196,81 @@ public sealed partial class GameNightViewModel : ObservableObject
             Notes = notes,
             Potg = pp, PotgTeam = pt, PotgName = pn, PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgStats = pstats,
         };
+    }
+
+    /// <summary>Run 514: the halftime comparison: the score, the two sides' numbers side by side with bars (the better one in
+    /// gold), both shot charts by zone and each side's leader so far. Read from the box score the engine kept.</summary>
+    public static GameNightViewModel HalftimeBoard(GameResult r)
+    {
+        Team home = r.Home.Team, away = r.Away.Team;
+        NightSide Side(TeamBox b, bool h)
+        {
+            var (fill, ink, accent, card) = Colours(b.Team);
+            var lead = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(GameHighlights.GameScore).FirstOrDefault();
+            return new NightSide(b.Team, Upper(b.Team), h ? "HOME" : "AWAY", "", fill, ink, accent, card)
+            {
+                Key = lead == null ? "" : $"{lead.Player.Name}: {StatWords(lead)}",
+            };
+        }
+        int half = Math.Max(1, r.Periods / 2);
+        int hp = r.Home.PointsByPeriod.Take(half).Sum(), ap = r.Away.PointsByPeriod.Take(half).Sum();
+        if (hp + ap == 0) { hp = r.Home.Points; ap = r.Away.Points; }
+        return new GameNightViewModel
+        {
+            IsHalftime = true, Beat = Half,
+            Home = Side(r.Home, true), Away = Side(r.Away, false),
+            HomeScore = hp, AwayScore = ap,
+            HomeScoreOpacity = hp >= ap ? 1 : 0.55, AwayScoreOpacity = ap >= hp ? 1 : 0.55,
+            Compare = CompareRows(r.Home, r.Away),
+            HomeZoneAttempts = Zones(r.Home, l => l.ZoneAttempts), HomeZoneMakes = Zones(r.Home, l => l.ZoneMakes),
+            AwayZoneAttempts = Zones(r.Away, l => l.ZoneAttempts), AwayZoneMakes = Zones(r.Away, l => l.ZoneMakes),
+            HomeShots = ShotWords(r.Home), AwayShots = ShotWords(r.Away),
+        };
+    }
+
+    /// <summary>The halftime numbers: shooting, threes, free throws, rebounds, assists and turnovers (fewer is better).</summary>
+    public static List<TapeLine> CompareRows(TeamBox home, TeamBox away)
+    {
+        static string Pct(int m, int a) => a == 0 ? "0%" : $"{100.0 * m / a:0}%";
+        static double Share(int m, int a) => a == 0 ? 0 : (double)m / a;
+        var rows = new List<TapeLine>
+        {
+            Row("FIELD GOALS", Pct(home.FGM, home.FGA), Pct(away.FGM, away.FGA), Share(home.FGM, home.FGA), Share(away.FGM, away.FGA), false),
+            Row("THREE-POINTERS", $"{home.ThreePM}-{home.ThreePA}", $"{away.ThreePM}-{away.ThreePA}", home.ThreePM, away.ThreePM, false),
+            Row("FREE THROWS", $"{home.FTM}-{home.FTA}", $"{away.FTM}-{away.FTA}", home.FTM, away.FTM, false),
+            Row("REBOUNDS", $"{home.OReb + home.DReb}", $"{away.OReb + away.DReb}", home.OReb + home.DReb, away.OReb + away.DReb, false),
+            Row("ASSISTS", $"{home.Assists}", $"{away.Assists}", home.Assists, away.Assists, false),
+            Row("TURNOVERS", $"{home.Turnovers}", $"{away.Turnovers}", home.Turnovers, away.Turnovers, true),
+        };
+        return rows;
+    }
+
+    /// <summary>One comparison row: bars against the bigger value (or, where fewer is better, the smaller side's bar long),
+    /// the better side's value in gold, none in gold when level.</summary>
+    public static TapeLine Row(string label, string home, string away, double h, double a, bool lowerBetter)
+    {
+        double max = Math.Max(h, a), min = Math.Min(h, a);
+        double hb, ab;
+        if (max <= 0) { hb = 0; ab = 0; }
+        else if (lowerBetter) { hb = h == 0 ? 1 : min / h; ab = a == 0 ? 1 : min / a; }
+        else { hb = h / max; ab = a / max; }
+        int edge = h == a ? 0 : (h > a) != lowerBetter ? 1 : -1;
+        return new TapeLine(label, home, away, hb, ab, edge > 0 ? Gold : Plain, edge < 0 ? Gold : Plain);
+    }
+
+    private static int[] Zones(TeamBox b, Func<PlayerLine, int[]> f)
+    {
+        var z = new int[5];
+        foreach (var l in b.Lines) { var a = f(l); for (int i = 0; i < 5; i++) z[i] += a[i]; }
+        return z;
+    }
+
+    /// <summary>"At the rim 9-14 · from three 5-17".</summary>
+    private static string ShotWords(TeamBox b)
+    {
+        var at = Zones(b, l => l.ZoneAttempts); var mk = Zones(b, l => l.ZoneMakes);
+        int ta = at[(int)ShotZone.CornerThree] + at[(int)ShotZone.AboveBreakThree], tm = mk[(int)ShotZone.CornerThree] + mk[(int)ShotZone.AboveBreakThree];
+        return $"At the rim {mk[(int)ShotZone.Rim]}-{at[(int)ShotZone.Rim]} · from three {tm}-{ta}";
     }
 
     /// <summary>The period the winner won by the most: "A 31-18 third quarter", with the final margin under it.</summary>

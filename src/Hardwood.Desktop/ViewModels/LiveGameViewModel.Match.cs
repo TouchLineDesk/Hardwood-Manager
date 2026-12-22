@@ -160,6 +160,7 @@ public sealed partial class LiveGameViewModel
             // Run 454 (milestones on the night): a big career step in reach is named at the tip and called when it falls.
             var watch = Session.CareerMarksTonight(HomeTeam, AwayTeam);
             _calls.Watch = watch;
+            _pops.Watch = watch;   // run 514: and its pop-up under the bug
             _tipNotes.AddRange(watch.Take(2).Select(Hardwood.Core.Season.CareerWatch.TipLine));
         }
         MatchFrame = TipFrame();
@@ -380,6 +381,7 @@ public sealed partial class LiveGameViewModel
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.
         var calls = _pendingCalls;
         _pendingCalls = _calls.For(events, r.Home, r.Away, homeBefore, awayBefore, Short(HomeTeam), Short(AwayTeam), r.Periods, _live.FoulsToFoulOut);
+        _pendingPop = _pops.For(events, r.Home, r.Away, homeBefore, awayBefore);   // run 514: shown when this possession has played out
         // D91 C part 2 (run 414): the dead ball before this trip is played out on the court (a timeout's huddle, the
         // walk back and the inbound from where the ball went dead, the clock stopped until the catch).
         bool timeout = r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore;
@@ -449,6 +451,8 @@ public sealed partial class LiveGameViewModel
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         _logCalls = new();
+        if (!_live.Complete) ShowPop(_pendingPop);   // run 514: the bug's pop-up, never ahead of the picture (the final has its board)
+        _pendingPop = null;
         foreach (var c in _finalCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         if (_finalCalls.Count > 0) { Commentary = _finalCalls[0]; CommentaryBig = true; }   // the result is what stays on the bar
         _finalCalls = new();
@@ -478,6 +482,7 @@ public sealed partial class LiveGameViewModel
         var now = _sw.Elapsed;
         double dt = Math.Min(0.1, (now - _lastFrame).TotalSeconds);
         _lastFrame = now;
+        TickPop();   // run 514
         Play(dt);
     }
 
