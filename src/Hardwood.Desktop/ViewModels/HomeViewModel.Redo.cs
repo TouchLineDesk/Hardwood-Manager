@@ -300,7 +300,8 @@ public sealed partial class HomeViewModel
             : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
             : open > 0 ? "Ready to play on. A couple of things when you have time." : "All clear. Ready to play on.";
         var hurtIn = questions == 0 ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
-        if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on.";
+        if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on"
+            + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.ReturnDate:MMM d}." : ".");   // H686 (run 512): the reason
         HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         if (Needs.Count == 0)

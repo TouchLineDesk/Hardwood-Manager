@@ -60,7 +60,8 @@ public class LowerNightUiTests
             vm.CurrentPage = live;
             _out.WriteLine($"{s.HumanTeam.FullName} v {live.AwayTeam.FullName}, {s.Today}: {live.SlotLine}");
             Assert.Contains("HOOPS STREAM", live.SlotLine);
-            Assert.Matches(@"(1ST|LEVEL 1ST|\d+(ST|ND|RD|TH) IN .+ · [\d.]+ GB)", live.SlotLine);
+            Assert.Matches(@"(1ST|TIED 1ST|\d+(ST|ND|RD|TH) IN .+ · [\d.]+ GB)", live.SlotLine);
+            Assert.DoesNotContain("LEVEL", live.SlotLine);   // H694 (run 512)
             Assert.True(live.Look.Package.Small);
             Assert.EndsWith("the club's own stream", live.NetworkTip);
             var tip = s.TableTip(live.HomeTeam, live.AwayTeam);

@@ -732,6 +732,10 @@ public sealed partial class MainViewModel : ViewModelBase
         PhaseText = s.Phase == SessionPhase.Offseason && s.InSummerTournament ? $"{s.SummerTournamentTitle ?? "Summer"} · {s.NationalJobState.Code}"
             : s.InCollege && s.Employed && s.World.College is { } cw && cw.Season.Year == s.League.Season
             ? $"{s.MyConference!.Short} · {(cw.Season.ChampionId != null ? "season over" : CollegeStageWords(cw.StageTextFor(s.HumanTeam.Id)))}"
+            // H691 (run 512): a tier-2 division winner in the promotion playoff gets the NBA side's line, not its own league's stage
+            // ("G League · conference semi-finals" on the eve of the playoff v the Aces).
+            : s.Employed && !s.InNabl && s.Phase != SessionPhase.Offseason && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, s.HumanTeam.Id) is { Complete: false } gps
+            ? PromotionLine(gps, s)
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
             // Run 485: when the line would run long ("out in the third-place quarter-finals") the league goes by its short name (the top bar cut
             // "Premier Basketball League · out in the third-place quarte..." at 1280).
