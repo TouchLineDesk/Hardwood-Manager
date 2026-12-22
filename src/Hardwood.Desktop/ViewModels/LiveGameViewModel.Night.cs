@@ -18,7 +18,22 @@ public sealed partial class LiveGameViewModel
     public bool BoardUp => (PregameUp || FinalUp) && GameNight != null;
     /// <summary>The break overlay (the desk or the break card) shows unless the final board is up over it.</summary>
     public bool BreakVisible => ShowBreak && !FinalUp;
-    partial void OnGameNightChanged(GameNightViewModel? value) => OnPropertyChanged(nameof(BoardUp));
+    partial void OnGameNightChanged(GameNightViewModel? oldValue, GameNightViewModel? newValue)
+    {
+        if (oldValue != null) oldValue.PropertyChanged -= OnNightBeat;
+        if (newValue != null) newValue.PropertyChanged += OnNightBeat;
+        OnPropertyChanged(nameof(BoardUp)); NotifyNight();
+    }
+    private void OnNightBeat(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(GameNightViewModel.Beat)) NotifyNight(); }
+    private void NotifyNight() { OnPropertyChanged(nameof(NightStep)); OnPropertyChanged(nameof(NightNextText)); OnPropertyChanged(nameof(NightCanBack)); OnPropertyChanged(nameof(NightCanNext)); }
+    // The board's own controls, read through here so the bar's bindings never meet a null board.
+    public string NightStep => GameNight?.Step ?? "";
+    public string NightNextText => GameNight?.NextText ?? "";
+    public bool NightCanBack => GameNight?.CanBack == true;
+    public bool NightCanNext => GameNight?.CanNext == true;
+    [RelayCommand] private void NightBack() => GameNight?.BackCommand.Execute(null);
+    [RelayCommand] private void NightNext() => GameNight?.NextCommand.Execute(null);
+    partial void OnFinalUpChanged(bool value) => UpdateDuck();
 
     /// <summary>The boards are on for this game: a club game with the shows on.</summary>
     private bool NightBoards => !IsNationalGame && AppSettings.Current.StudioShow;
@@ -65,11 +80,24 @@ public sealed partial class LiveGameViewModel
         if (!Running && !Complete) PlayPause();
     }
 
+    /// <summary>"Lineup &amp; tactics" (run 513 review): the pregame boards go and the game waits at 0:00, so the five and the plan
+    /// can be set before the tip.</summary>
+    [RelayCommand]
+    private void SkipBoards()
+    {
+        ClosePregame();
+        Status = "Set your five and your tactics, then press Play to tip off.";
+    }
+
     /// <summary>From the final to the postgame desk (or the final's break card), which then speaks.</summary>
     [RelayCommand]
     private void ToPostgame()
     {
         FinalUp = false;
-        HalftimeReel?.Resume();
+        // Review: whatever was opened meanwhile, the desk (or the final's card) is what comes up, and only then does it speak.
+        Sheet = -1;
+        DeskShown = HalftimeReel != null;
+        ShowBreak = true;
+        if (DeskUp) HalftimeReel!.Resume();
     }
 }

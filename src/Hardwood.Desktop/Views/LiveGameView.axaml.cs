@@ -77,6 +77,7 @@ public partial class LiveGameView : UserControl
         if (e.Handled || _vm == null || e.KeyModifiers != Avalonia.Input.KeyModifiers.None) return;
         if (e.Source is Avalonia.Visual v && (v is ComboBox or TextBox || v.FindAncestorOfType<ComboBox>() != null || v.FindAncestorOfType<TextBox>() != null)) return;
         if (KeyAction(e.Key) is not { } act) return;
+        if (_vm.BoardUp && act.StartsWith("open:")) return;   // run 513 review: no sheet opened unseen under a game-night board
         var (kind, arg) = (act[..act.IndexOf(':')], act[(act.IndexOf(':') + 1)..]);
         if (kind == "speed") _vm.SetSpeedCommand.Execute(arg);
         else if (kind == "sound") _vm.ToggleSoundCommand.Execute(null);

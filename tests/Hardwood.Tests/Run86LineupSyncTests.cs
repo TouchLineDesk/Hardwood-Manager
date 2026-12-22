@@ -103,6 +103,7 @@ public class Run86LineupSyncTests
             // Sim to end: the final's floor, and no fouled-out player among the pickers.
             page.SimToEnd(); Settle();
             Assert.True(page.Complete);
+            if (page.FinalUp) { page.ToPostgameCommand.Execute(null); Settle(); }   // run 513: the final board first
             Assert.True(Floor(page, live).SetEquals(Pickers(page)));
             var ourBox = live.Result.Home.Team == page.Us ? live.Result.Home : live.Result.Away;
             Assert.DoesNotContain(Pickers(page), p => ourBox.LineFor(p).FouledOut);

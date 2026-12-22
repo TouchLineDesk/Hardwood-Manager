@@ -162,7 +162,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnHalftimeReelChanged(DeskReelViewModel? value) { OnPropertyChanged(nameof(DeskName)); OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); OnPropertyChanged(nameof(HasDesk)); UpdateDuck(); }
     partial void OnDeskShownChanged(bool value) { OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan)); if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); } UpdateDuck(); }
     /// <summary>Run 241: the crowd is lowered under the studio voices while a speaking desk is up.</summary>
-    public bool CrowdDucked => DeskUp && HalftimeReel?.Voiced == true;
+    public bool CrowdDucked => DeskUp && !FinalUp && HalftimeReel?.Voiced == true;   // run 513 review: not under the silent final board
     private void UpdateDuck() { if (_audio != null) _audio.Duck(CrowdDucked); }
     /// <summary>The halftime desk is on screen (in the court's place).</summary>
     public bool DeskUp => ShowBreak && DeskShown && HalftimeReel != null;

@@ -195,7 +195,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         }
         int margin = w.Points - l.Points;
         string by = $"{w.Team.Name} won it by {margin}";
-        if (best < 0) return new("THE DIFFERENCE", "Nobody won a period by more than a basket", by);
+        if (best < 0) return new("THE DIFFERENCE", "No single period decided it", by);
         return new("THE DIFFERENCE", $"A {w.PointsByPeriod[best]}-{l.PointsByPeriod[best]} {PeriodWords(r, best + 1)} for {w.Team.Abbreviation}", by);
     }
 
@@ -240,8 +240,12 @@ public sealed partial class GameNightViewModel : ObservableObject
         double hb = -1, ab = -1;
         if (h is >= 0 && a is >= 0 && Math.Max(h.Value, a.Value) > 0)
         {
-            double max = Math.Max(h.Value, a.Value);
-            hb = h.Value / max; ab = a.Value / max;
+            double max = Math.Max(h.Value, a.Value), min = Math.Min(h.Value, a.Value);
+            // Review: where lower is better (points allowed, out injured) the better side gets the long bar, as its gold value.
+            bool lowerBetter = t.Edge != 0 && Math.Sign(h.Value - a.Value) == -t.Edge;
+            if (lowerBetter && min > 0) { hb = min / h.Value; ab = min / a.Value; }
+            else if (lowerBetter) { hb = h.Value == 0 ? 1 : 0; ab = a.Value == 0 ? 1 : 0; }
+            else { hb = h.Value / max; ab = a.Value / max; }
         }
         return new TapeLine(t.Label.ToUpperInvariant(), t.Home, t.Away, hb, ab, t.Edge > 0 ? Gold : Plain, t.Edge < 0 ? Gold : Plain);
     }

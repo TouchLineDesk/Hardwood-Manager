@@ -72,6 +72,10 @@ public class Run513GameNightTests
             Assert.Contains(night.Rows, r => r.Label == "POINTS SCORED" && r.HasBars);
             Assert.DoesNotContain(night.Rows, r => r.Label == "POINT DIFFERENTIAL" && r.HasBars);   // no bar below zero
             Assert.Contains("points a night", night.Home.Key);
+            // Lower is better on points allowed: the side in gold gets the long bar.
+            var allowed = night.Rows.Single(r => r.Label == "POINTS ALLOWED");
+            if (allowed.HomeInk == GameNightViewModel.Gold) Assert.Equal(1, allowed.HomeBar);
+            if (allowed.AwayInk == GameNightViewModel.Gold) Assert.Equal(1, allowed.AwayBar);
             Assert.Equal($"KEY FOR {night.Home.Name}", night.Home.KeyTitle);
             Scan("tape");
             Snap("run513-tape.png");
@@ -195,6 +199,14 @@ public class Run513GameNightTests
             live2.StepOne();
             Assert.False(live2.PregameUp);
             Assert.Null(live2.GameNight);
+            // "Lineup & tactics": the boards go and the game waits at the tip.
+            var game3 = new GameSimulator().StartLive(s.HumanTeam, s.League.Teams.First(t => t != s.HumanTeam), s.League.Rules, 8, s.Today);
+            var live3 = new LiveGameViewModel(vm, game3, new());
+            Assert.True(live3.BoardUp);
+            live3.SkipBoardsCommand.Execute(null);
+            Assert.False(live3.BoardUp);
+            Assert.False(live3.Running);
+            Assert.Equal(0, game3.Period);
         }
         finally
         {

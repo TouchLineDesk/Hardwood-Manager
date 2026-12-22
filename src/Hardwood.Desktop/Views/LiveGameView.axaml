@@ -523,10 +523,11 @@
           <Border DockPanel.Dock="Bottom" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,8">
             <Panel>
               <StackPanel x:Name="PregameButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding PregameUp}" HorizontalAlignment="Right">
-                <TextBlock Text="{Binding GameNight.Step}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <Button x:Name="NightBackButton" Classes="lv" Content="Back" Command="{Binding GameNight.BackCommand}" IsEnabled="{Binding GameNight.CanBack}"/>
-                <Button x:Name="NightNextButton" Classes="lv" Content="{Binding GameNight.NextText}" Command="{Binding GameNight.NextCommand}" IsVisible="{Binding GameNight.CanNext}"/>
-                <Button x:Name="TipOffButton" Classes="lv gold" Content="Tip off" Command="{Binding TipOffCommand}" MinWidth="96" ToolTip.Tip="Put the boards away and start the game (Space plays too)"/>
+                <TextBlock Text="{Binding NightStep}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Button x:Name="NightBackButton" Classes="lv" Content="Back" Command="{Binding NightBackCommand}" IsEnabled="{Binding NightCanBack}"/>
+                <Button x:Name="NightNextButton" Classes="lv" Content="{Binding NightNextText}" Command="{Binding NightNextCommand}" IsVisible="{Binding NightCanNext}"/>
+                <Button x:Name="SkipBoardsButton" Classes="lv" Content="Lineup &amp; tactics" Command="{Binding SkipBoardsCommand}" ToolTip.Tip="Put the boards away and set your five and plan before the tip"/>
+                <Button x:Name="TipOffButton" Classes="lv gold" Content="Tip off" Command="{Binding TipOffCommand}" MinWidth="96" ToolTip.Tip="Put the boards away and start the game"/>
               </StackPanel>
               <StackPanel x:Name="FinalButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding FinalUp}" HorizontalAlignment="Right">
                 <Button x:Name="ToPostgameButton" Classes="lv" Content="{Binding DeskButton}" Command="{Binding ToPostgameCommand}" ToolTip.Tip="The postgame show, or the final's numbers and highlights"/>
