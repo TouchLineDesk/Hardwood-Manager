@@ -85,6 +85,20 @@ public class DraftNightTests
             Assert.True(page.NightShowsTitle);
             Assert.Equal($"1 of {lottery.Count}", page.NightProgress);
             Assert.All(page.RepCards, r => Assert.Null(r.Team));
+            // Run 515: the reveal board. One row per pick, nothing open yet, the big card says what's to come.
+            Assert.True(page.NightOnLottery);
+            Assert.Equal(o.PickOwners.Count, page.RevealLeft.Count + page.RevealRight.Count);
+            Assert.All(page.RevealLeft.Concat(page.RevealRight), r => Assert.False(r.Open));
+            Assert.Equal(1, page.RevealLeft[0].Row.Pick);
+            Assert.Equal("TONIGHT", page.BigKicker);
+            Assert.Equal(o.PickOwners.Count.ToString(), page.BigPick);
+            Assert.Equal($"HSN · {o.Season + 1} DRAFT LOTTERY", page.RevealKicker);
+            Assert.Equal(0, page.RevealFill);
+            var slots = DraftNight.RecordSlots(o);
+            Assert.Equal(Enumerable.Range(1, slots.Count).ToList(), slots.Values.Select(v => v.Slot).OrderBy(k => k).ToList());
+            var bySlot = slots.OrderBy(kv => kv.Value.Slot).Select(kv => kv.Value).ToList();
+            for (int i = 1; i < bySlot.Count; i++)   // worst record first
+                Assert.True((double)bySlot[i - 1].W / (bySlot[i - 1].W + bySlot[i - 1].L) <= (double)bySlot[i].W / (bySlot[i].W + bySlot[i].L) + 1e-9);
             Snap(window, "run142-lottery-open");
             // Open every envelope but the last four: the stage's cards are still empty.
             int toFour = lottery.FindIndex(b => b.Kind == DraftNight.Envelope && b.Pick == DraftNight.OnStage);
@@ -94,12 +108,34 @@ public class DraftNightTests
             Assert.Equal(lottery[toFour - 1].Line, page.NightLine);
             if (lottery[toFour - 1].Speaker == DraftNight.Official) Assert.Equal($"DRAFT OFFICIAL · {DraftNight.Official.Name}".ToUpperInvariant(), page.NightPlate);
             Assert.Contains(page.Envelopes, e => e.Now && e.Open);
+            // The board's big card is the pick just opened, in its club's colour, with the move from its record.
+            var nowBeat = lottery[toFour - 1];
+            var nowRow = page.RevealLeft.Concat(page.RevealRight).Single(r => r.Now);
+            Assert.Equal(nowBeat.Pick, nowRow.Row.Pick);
+            Assert.Equal(nowBeat.Team, nowRow.Row.Team);
+            Assert.Equal(nowBeat.Pick.ToString(), page.BigPick);
+            Assert.Equal(nowBeat.Team!.FullName.ToUpperInvariant(), page.BigTeam);
+            Assert.Equal(nowBeat.Team.PrimaryColor, page.BigFill);
+            Assert.Equal(DraftNight.RevealLine(o, nowRow.Row), page.BigLine);
+            Assert.Matches(@"^(Jumps|Slides|Lands|Up from|Not drawn)", page.BigLine);
+            Assert.Equal(lottery.Take(toFour).Count(b => b.Kind == DraftNight.Envelope), page.RevealLeft.Concat(page.RevealRight).Count(r => r.Open));
+            foreach (var r in page.RevealLeft.Concat(page.RevealRight).Where(r => r.Open))
+            {
+                if (r.Row.Extra) { Assert.Equal("EXTRA", r.Row.Odds); Assert.Null(r.Row.Move); continue; }
+                Assert.Equal(DraftNight.OddsPercent(o), r.Row.Odds);
+                if (slots.TryGetValue(r.Row.Team!.Id, out var sl)) Assert.Equal(sl.Slot - r.Row.Pick, r.Row.Move);
+                else Assert.Null(r.Row.Move);
+            }
             Snap(window, "run142-lottery-envelopes");
             // Picks 4 to 1 fill the representatives' cards.
             for (int k = 0; k < DraftNight.OnStage; k++) page.NightNextCommand.Execute(null);
             Assert.Equal(o.PickOwners.Take(DraftNight.OnStage), page.RepCards.Select(r => r.Team));
             Assert.All(page.Envelopes, e => Assert.True(e.Open));
             Assert.All(page.NightBoard, r => Assert.StartsWith("#", r.Right));
+            Assert.All(page.RevealLeft.Concat(page.RevealRight), r => Assert.True(r.Open));
+            Assert.Equal(1.0, page.RevealFill);
+            Assert.Equal("THE NO. 1 PICK GOES TO", page.BigKicker);
+            Assert.Equal(o.PickOwners[0].FullName.ToUpperInvariant(), page.BigTeam);
             Snap(window, "run142-lottery-first-pick");
             foreach (var p in Scan(window, 1480, 1.0)) problems.Add($"1480px lottery | {p}");
             page.NightNextCommand.Execute(null);
@@ -108,6 +144,7 @@ public class DraftNightTests
             Assert.True(page.NightAtDesk);
             Assert.StartsWith("HSN DESK · ", page.NightPlate);
             Assert.False(page.NightShowsClock);   // nobody is on the clock during the lottery
+            Assert.StartsWith("THE ORDER IS SET", page.BigKicker);   // the close keeps the No. 1 card up
             foreach (var (w, sc) in new[] { (1280, 1.0), (1280, 1.3) })
                 foreach (var p in Scan(window, w, sc)) problems.Add($"{w}px {sc:P0} lottery close | {p}");
             window.ApplyScale(1.0); window.Width = 1480;
