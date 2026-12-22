@@ -179,7 +179,9 @@ public class CareerPathTests
     [Fact]
     public void A_career_that_beats_expectations_gets_offers_in_the_summer_and_climbs()
     {
-        var s = WeakNbaCareer(31, null);
+        // Run 508 (H571): seed 2026, not 31. With your assistant's rest nights seed 31's weakest club now stays up through the
+        // promotion playoff, and a club saved by the playoff is never "beating expectations" (H385), whatever the target.
+        var s = WeakNbaCareer(2026, null);
         var start = s.HumanTeam;
         // U2 (run 478): the college carousel turns the night of the national final, before the NBA's postseason.
         var collegeCoaches = s.World.College!.Programs.ToDictionary(p => p.Id, p => p.CoachName);
@@ -191,6 +193,7 @@ public class CareerPathTests
         Assert.True(s.Employed, "a coach who beat his target isn't sacked");
 
         var mine = s.Job.Vacancies.Where(v => v.WhileEmployed).ToList();
+        foreach (var m in s.Inbox.Where(m => m.Category == "Board" && m.Title.StartsWith("Season review"))) _out.WriteLine($"{s.MyRecord.Wins}-{s.MyRecord.Losses}: {m.Title}: {m.Body}");
         _out.WriteLine($"Summer: {mine.Count} step-up openings, {mine.Count(v => v.Status == "offered")} offers; college {mine.Count(v => s.IsCollegeProgram(s.FindTeam(v.TeamId)!))}");
         Assert.NotEmpty(mine);
         Assert.InRange(mine.Count, 1, GameSession.MaxOpenings);

@@ -74,7 +74,7 @@ public class SeasonOverTests
         Assert.Contains("lapsed", stale.Outcome);
         Assert.False(nextUp.Open);
         Assert.Equal("Your season is over, so the question lapsed. Nothing changed.", nextUp.Outcome);
-        Assert.DoesNotContain(s.Media.Decisions, d => d.Kind == "press" && d.Created > done && d.TeamId == team.Id);
+        Assert.DoesNotContain(s.Media.Decisions, d => d.Kind is "press" or "locker" && d.Created > done && d.TeamId == team.Id);   // run 508: no locker-room moment either
         Assert.Empty(s.WaitingQuestions());
         var tasks = Assistant.Tasks(s, GuideStage.Beginner, new GuideProgress()).ToList();
         foreach (var t in tasks) _out.WriteLine($"   {t.Priority} {t.Title}");
