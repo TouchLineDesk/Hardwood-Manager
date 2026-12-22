@@ -25,7 +25,8 @@ namespace Hardwood.Tests;
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
 /// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
-/// with a national job's flag on, which every sweep now also visits); HW_BUGFINDER_SCALE (1.3) plays at
+/// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
+/// after Selection Sunday, each season); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -124,6 +125,7 @@ public class BugFinderTests
         int startYear = vm.Session!.League.Season;
         bool livePlayed = false, firedDone = career != "fired", wasEmployed = vm.Session!.Employed;
         var sweepAt = new HashSet<int> { 70 };
+        var marchSwept = new HashSet<int>();
         int days = 0, inSeasonDays = 0, guard = 0;
         var club = vm.Session!.HumanTeam;
         while (vm.Session!.League.Season < startYear + seasons && guard++ < 1400)
@@ -167,6 +169,14 @@ public class BugFinderTests
                 vm.AfterTick();
                 bf.SweepAll($"day {inSeasonDays} of the season");
                 bf.SaveAndReload($"day {inSeasonDays}");
+            }
+            // Hunt 98: March was never on screen (Selection Sunday's board, the bracket, the playoff race). One sweep a
+            // season on the first day from Mar 15 (after Selection Sunday, before the first round), with a reload.
+            else if (vm.Session.Today.Month == 3 && vm.Session.Today.Day >= 15 && marchSwept.Add(vm.Session.Today.Year) && vm.Session.Employed)
+            {
+                vm.AfterTick();
+                bf.SweepAll("mid-March");
+                bf.SaveAndReload("mid-March");
             }
             else if (days % 45 == 0) bf.SaveAndReload($"day {days}");
             // The fired career: sacked a third of the way in, then finds work through the Board page.
