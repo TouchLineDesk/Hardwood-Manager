@@ -316,6 +316,19 @@ public class LayoutCheckTests
                     list.Add(new VoteRow { Rank = i + 1, Name = name, Team = "OKC", Share = "21%", ShareValue = 0.21, StatLine = "29.8 pts, 14.4 reb, 10.6 ast, 68 wins" });
             }
             a.BuildCards();   // run 75: the winner cards and ladders with the longest names
+            a.NightRevealAllCommand.Execute(null);   // run 511: the winner named, so the cards under the board show
+        });
+        // Run 511: the awards-night board's finalists with the longest real names (when the fixture has a finished season).
+        yield return ("Awards night", v =>
+        {
+            v.Navigate("Awards");
+            var a = (AwardsViewModel)v.CurrentPage!;
+            a.View = "Cards";
+            a.Mvp.Clear();
+            foreach (var (name, i) in new[] { "Shai Gilgeous-Alexander", "Giannis Antetokounmpo", "Nickeil Alexander-Walker" }.Select((n, i) => (n, i)))
+                a.Mvp.Add(new VoteRow { Rank = i + 1, Name = name, Team = "OKC", Share = "21%", ShareValue = 0.21, StatLine = "29.8 pts, 14.4 reb, 10.6 ast, 68 wins" });
+            a.BuildCards();
+            a.NightNextCommand.Execute(null);
         });
         // Run 75 (review #13 rank 12): Awards opens on cards; its vote tables are checked here.
         yield return ("Awards table", v =>

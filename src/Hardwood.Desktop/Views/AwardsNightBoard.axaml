@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.AwardsNightBoard"
+             x:DataType="vm:AwardsViewModel">
+  <!-- Run 511 (broadcast package item 2, `danny-broadcast-graphics-dec22`): the people-free awards studio. An empty set
+       drawn flat (the LED wall and the desk, no presenters), the season's top award revealed in three beats: the title card,
+       the three finalists on crest cards in their clubs' flat colours, then the winner with his line on the desk plate and
+       gold confetti. Snap-in (0.3 s) with the HSN light sweep on each beat; Anton over Inter; gold #F2B632. -->
+  <StackPanel Spacing="6">
+    <WrapPanel>
+      <Button x:Name="NightBackButton" Content="Back" Command="{Binding NightBackCommand}" IsEnabled="{Binding CanNightBack}" Margin="0,0,8,4"/>
+      <Button x:Name="NightNextButton" Content="{Binding NightNextText}" Command="{Binding NightNextCommand}" IsEnabled="{Binding CanNightNext}" Classes="primary" Margin="0,0,8,4"/>
+      <Button x:Name="NightRevealButton" Content="Reveal the winner now" Command="{Binding NightRevealAllCommand}" IsVisible="{Binding NightOnTitle}" Margin="0,0,8,4"/>
+    </WrapPanel>
+    <Border CornerRadius="10" ClipToBounds="True" Background="#07090D" HorizontalAlignment="Left" MaxHeight="440">
+      <Viewbox Stretch="Uniform">
+        <Grid x:Name="Stage" Width="1600" Height="620" ClipToBounds="True">
+          <!-- The empty studio: the LED wall, its light bars and the desk. -->
+          <Rectangle Fill="#0A101C"/>
+          <Canvas x:Name="Wall" IsHitTestVisible="False"/>
+          <Border VerticalAlignment="Bottom" Height="128" Background="#111827" BorderBrush="#F2B632" BorderThickness="0,4,0,0"/>
+          <Border VerticalAlignment="Bottom" Height="10" Background="#0B0F18"/>
+
+          <!-- The beats. -->
+          <Panel x:Name="Body" Margin="0,0,0,128">
+            <!-- 1. The title card. -->
+            <StackPanel x:Name="TitleCard" IsVisible="{Binding NightOnTitle}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+              <Border Background="#F2B632" CornerRadius="4" Padding="14,3" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding NightKicker}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="#141007" LetterSpacing="3"/>
+              </Border>
+              <TextBlock x:Name="TitleAward" Text="{Binding NightAward}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="92" Foreground="White" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1480"/>
+              <TextBlock Text="THE VOTES ARE IN" FontSize="26" FontWeight="Bold" Foreground="#C9D1D9" LetterSpacing="6" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- 2. The finalists. -->
+            <Grid IsVisible="{Binding NightOnFinalists}" RowDefinitions="Auto,*" Margin="40,62,40,22">
+              <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,16">
+                <Border Background="#F2B632" CornerRadius="4" Padding="10,2"><TextBlock Text="THE FINALISTS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="#141007" LetterSpacing="2"/></Border>
+                <TextBlock Text="{Binding NightAward}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="White" VerticalAlignment="Center"/>
+              </StackPanel>
+              <ItemsControl x:Name="FinalistCards" Grid.Row="1" ItemsSource="{Binding Finalists}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NightFinalist">
+                    <Border Background="{Binding Fill}" BorderBrush="{Binding Edge}" BorderThickness="5" CornerRadius="6" Margin="10,0" Padding="20,16" Opacity="{Binding Dim}">
+                      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto">
+                        <TextBlock Text="{Binding Kicker}" FontSize="18" FontWeight="Bold" Foreground="{Binding Ink}" LetterSpacing="2"/>
+                        <Border Grid.Row="1" Width="132" Height="132" CornerRadius="66" Background="#F4F6FA" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6">
+                          <c:TeamLogo Team="{Binding Club}" ShowRank="False" ShowText="False" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Row="2" Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="{Binding Ink}" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Row="3" Text="{Binding ClubName}" FontSize="20" FontWeight="Bold" Foreground="{Binding Ink}" Opacity="0.85" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Row="4" Text="{Binding Line}" FontSize="19" Foreground="{Binding Ink}" Opacity="0.85" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+
+            <!-- 3. The winner, with the other two finalists beside him. -->
+            <Grid x:Name="WinnerPanel" IsVisible="{Binding NightOnWinner}" ColumnDefinitions="*,380" Margin="40,62,40,22">
+              <Border x:Name="WinnerCard" Background="{Binding NightWinner.Fill}" BorderBrush="#F2B632" BorderThickness="6" CornerRadius="8" Padding="26,18">
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                  <Border Width="150" Height="150" CornerRadius="75" Background="#F4F6FA" VerticalAlignment="Center">
+                    <c:TeamLogo Team="{Binding NightWinner.Club}" ShowRank="False" ShowText="False" Width="118" Height="118" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <Border Grid.Column="1" Background="#1A2233" CornerRadius="8" Padding="6" Margin="20,0" VerticalAlignment="Center">
+                    <c:Avatar Player="{Binding NightWinner.Player}" Team="{Binding NightWinner.Club}" Width="140" Height="210"/>
+                  </Border>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
+                    <Border Background="#F2B632" CornerRadius="4" Padding="10,2" HorizontalAlignment="Left">
+                      <TextBlock Text="{Binding NightAward}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="#141007" LetterSpacing="2"/>
+                    </Border>
+                    <TextBlock x:Name="WinnerName" Text="{Binding NightWinner.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="70" Foreground="{Binding NightWinner.Ink}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NightWinner.ClubName}" FontSize="24" FontWeight="Bold" Foreground="{Binding NightWinner.Ink}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding NightWinner.Line}" FontSize="22" Foreground="{Binding NightWinner.Ink}" Opacity="0.9" TextWrapping="Wrap"/>
+                    <TextBlock FontSize="22" FontWeight="Bold" Foreground="{Binding NightWinner.Ink}" Opacity="0.9">
+                      <Run Text="{Binding NightWinner.Share}"/><Run Text=" of the vote"/>
+                    </TextBlock>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <ItemsControl Grid.Column="1" x:Name="RunnerUps" ItemsSource="{Binding RunnersUp}" Margin="18,0,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:NightFinalist">
+                    <Border Background="{Binding Fill}" CornerRadius="6" Padding="14,10" Margin="0,0,0,14" Opacity="0.8">
+                      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                        <Border Grid.RowSpan="3" Width="64" Height="64" CornerRadius="32" Background="#F4F6FA" VerticalAlignment="Center" Margin="0,0,12,0">
+                          <c:TeamLogo Team="{Binding Club}" ShowRank="False" ShowText="False" Width="50" Height="50" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="{Binding Kicker}" FontSize="15" FontWeight="Bold" Foreground="{Binding Ink}" LetterSpacing="1"/>
+                        <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="{Binding Ink}" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Column="1" Grid.Row="2" Text="{Binding Line}" FontSize="16" Foreground="{Binding Ink}" Opacity="0.85" TextWrapping="Wrap"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <!-- The HSN light sweep: crosses once as each beat lands. -->
+            <Rectangle x:Name="Sweep" Width="90" Height="560" Fill="#18FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False"/>
+          </Panel>
+
+          <!-- Gold confetti when the winner is named (placed and dropped by the code behind). -->
+          <Canvas x:Name="Confetti" IsHitTestVisible="False"/>
+
+          <!-- The desk plate: every line hangs off a name plate over the empty desk. -->
+          <Border x:Name="LowerThird" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,14" Width="1180" Background="#F20A101C" CornerRadius="6" ClipToBounds="True"
+                  IsVisible="{Binding NightLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel>
+              <Border Background="#F2B632" Padding="16,4" HorizontalAlignment="Left" CornerRadius="0,0,6,0">
+                <TextBlock x:Name="PlateText" Text="{Binding NightPlate}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#141007" LetterSpacing="1" TextTrimming="CharacterEllipsis" MaxWidth="1140"/>
+              </Border>
+              <TextBlock x:Name="LowerThirdText" Text="{Binding NightLine}" FontSize="24" Foreground="White" TextWrapping="Wrap" Margin="18,6,18,10"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Viewbox>
+    </Border>
+  </StackPanel>
+</UserControl>

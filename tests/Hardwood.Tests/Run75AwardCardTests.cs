@@ -79,6 +79,10 @@ public class Run75AwardCardTests
             var summary = Seed(s);
             var mvp = s.HumanTeam.Roster[0];
             aw.Refresh(); Settle();
+            // Run 511: a new season opens on the awards-night board, with the cards held until the MVP is named.
+            Assert.True(aw.NightHolds);
+            aw.NightRevealAllCommand.Execute(null); Settle();
+            Assert.False(aw.NightHolds);
             var view = window.GetVisualDescendants().OfType<AwardsView>()
                 .First(v => v.DataContext == aw && v.GetVisualDescendants().OfType<Border>().Any(b => b.DataContext is WinnerCard));
             Assert.Equal("2025-26 awards", aw.Headline);
