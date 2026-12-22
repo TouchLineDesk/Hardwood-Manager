@@ -548,6 +548,8 @@ public class LayoutCheckTests
                 ("Top 25 table", v => { v.Navigate("College"); var col = (CollegeViewModel)v.CurrentPage!; col.Tab = 0; col.PollView = "Table"; }),
                 // Bracketology (C4 part 1, #191): the projected field, the bubble and our projection, in January.
                 ("Bracketology", v => { v.Navigate("College"); ((CollegeViewModel)v.CurrentPage!).Tab = 2; }),
+                // Run 518: the HSN bubble watch board (Standings' college tab), in January.
+                ("Bubble watch", v => v.Navigate(MainViewModel.BubbleWatchPage)),
                 // The recruiting trail (C3, #173): the coach's board with a scouted, offered prospect selected.
                 ("Recruiting", v =>
                 {

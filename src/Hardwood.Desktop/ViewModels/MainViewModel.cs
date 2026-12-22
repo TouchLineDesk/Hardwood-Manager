@@ -176,6 +176,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ("League Leaders", "ChartColumnIncreasing", () => new LeadersViewModel(this)),
             (AwardsRacePage, "Award", () => new AwardsRaceViewModel(this)),   // run 363: Standings' third tab
             (PlayoffRacePage, "ListOrdered", () => new PlayoffRaceViewModel(this)),   // run 517: Standings' fourth tab (the HSN race board)
+            (BubbleWatchPage, "ListOrdered", () => new BubbleWatchViewModel(this)),   // run 518: a college coach's Standings tab (the HSN bubble board)
             ("Transactions", "ArrowLeftRight", () => new TransactionsViewModel(this)),
             ("Offseason", "Sun", () => new OffseasonViewModel(this)),
             ("Awards", "Award", () => new AwardsViewModel(this)),
@@ -188,7 +189,7 @@ public sealed partial class MainViewModel : ViewModelBase
             // nation on); Roster and Rotation are its tabs and leave the sidebar.
             item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(SidebarTarget(item.Name)));
             if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
-            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage) item.IsVisible = false;
+            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or BubbleWatchPage) item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -220,9 +221,9 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
-    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage ? "Standings" : page;
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or BubbleWatchPage ? "Standings" : page;
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
-    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race";
+    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", BubbleWatchPage = "Bubble watch";
 
     /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page
     /// (conference and Top 25, as drawn). Both are reached from the sidebar; links to "Schedule &amp; Results" and "Standings"

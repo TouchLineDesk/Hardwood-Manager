@@ -13,7 +13,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// conference, the Top 25 and the leaders. Each is a page of its own; the sidebar lights Standings for all of them.</summary>
 public static class LeagueTabs
 {
-    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race";
+    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race", Bubble = "Bubble watch";
     public static IReadOnlyList<ViewTab> For(MainViewModel shell, string on)
     {
         ViewTab Tab(string label, string page, bool active) => new(label, active, new RelayCommand(() => shell.Navigate(page)));
@@ -24,7 +24,8 @@ public static class LeagueTabs
                 shell.Navigate(MainViewModel.CollegeStandingsPage);
                 if (shell.CurrentPage is CollegeStandingsViewModel c) { c.IsConference = conference; c.Refresh(); }
             }));
-            return new[] { College("Conference", true), College("Top 25", false), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders) };
+            // Run 518: the HSN bubble watch board, March Madness's bubble night by night.
+            return new[] { College("Conference", true), College("Top 25", false), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Bubble, MainViewModel.BubbleWatchPage, on == Bubble) };
         }
         // Run 517: the HSN playoff race board, the top league's race (its own conferences).
         return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),

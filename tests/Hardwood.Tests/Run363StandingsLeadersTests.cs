@@ -91,7 +91,7 @@ public class Run363StandingsLeadersTests
                 _out.WriteLine($"{career} {when}: {lv.Headline} | {string.Join(" | ", lv.Cards.Where(c => c.HasAny).Select(c => $"{c.Category} {c.TopName} {c.TopValue}"))}");
                 Shot($"{when}-leaders");
                 lv.Totals = true; CheckLeaders(s, lv); Shot($"{when}-totals"); lv.Totals = false;
-                if (career == "college") { Assert.Equal(new[] { "Conference", "Top 25", "Leaders" }, lv.Tabs.Select(t => t.Label)); return; }
+                if (career == "college") { Assert.Equal(new[] { "Conference", "Top 25", "Leaders", "Bubble watch" }, lv.Tabs.Select(t => t.Label)); return; }   // run 518: the bubble board
                 lv.Tabs[2].Go.Execute(null);
                 var ar = Assert.IsType<AwardsRaceViewModel>(vm.CurrentPage);
                 Assert.Equal(when != "first-day", ar.IsOpen);

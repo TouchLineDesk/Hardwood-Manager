@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.BubbleWatchView"
+             x:DataType="vm:BubbleWatchViewModel">
+  <!-- Run 518 (broadcast package item 5; Danny's canvas board "Bubble watch"): the HSN bubble board, 1280×720 scaled to the page:
+       the last four byes, last four in, first four out and next four out, the bubble teams' games and, with the results in,
+       the moves and the banner. -->
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+      <WrapPanel>
+        <TextBlock Text="Bubble watch" Classes="h1" Margin="0,0,16,4" VerticalAlignment="Center"/>
+        <Border x:Name="BwTabs" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center" Margin="0,0,0,4">
+          <ItemsControl ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ViewTab">
+              <Button Command="{Binding Go}" Height="30" Padding="14,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </WrapPanel>
+      <WrapPanel>
+        <Button x:Name="BwPrev" Content="◀ Night before" Command="{Binding PrevCommand}" IsEnabled="{Binding CanPrev}" Margin="0,0,6,0"/>
+        <Button x:Name="BwNext" Content="Next night ▶" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" Margin="0,0,6,0"/>
+        <Button x:Name="BwTonight" Content="Today" Command="{Binding TonightCommand}" Margin="0,0,6,0"/>
+      </WrapPanel>
+    </StackPanel>
+    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+      <Canvas x:Name="Board" Width="1280" Height="720" Background="#0D1220" ClipToBounds="True">
+        <StackPanel Canvas.Left="48" Canvas.Top="30" Spacing="2" Width="860">
+          <TextBlock x:Name="BwKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="BUBBLE WATCH" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+        </StackPanel>
+        <Border x:Name="BwDays" Canvas.Right="48" Canvas.Top="44" Background="#141B2E" CornerRadius="10" Padding="18,10" IsVisible="{Binding HasBoard}">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="{Binding DaysLabel}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BwDaysValue" Text="{Binding DaysValue}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="White" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="BwBanner" Canvas.Left="48" Canvas.Top="112" Width="1184" Height="48" CornerRadius="8" Background="{Binding BannerBg}" Padding="20,0" IsVisible="{Binding HasBanner}">
+          <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <TextBlock Text="{Binding BannerTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="22" LetterSpacing="2" Foreground="#1A0606" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BwBannerText" Text="{Binding BannerText}" FontSize="15" FontWeight="Bold" Foreground="#1A0606" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="980"
+                       ToolTip.Tip="{Binding BannerText}"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="Body" Canvas.Left="48" Canvas.Top="172" Width="1200" Height="308">
+          <StackPanel>
+            <TextBlock x:Name="BwNote" Text="{Binding Note}" IsVisible="{Binding !HasBoard}" FontSize="16" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+            <ItemsControl x:Name="BwColumns" ItemsSource="{Binding Columns}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleColumn">
+                <Border CornerRadius="14" Background="#141B2E" BorderBrush="{Binding Ring}" BorderThickness="0,5,0,0" Padding="16" Margin="0,0,16,0" Height="300">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ring}"/>
+                    <TextBlock Text="{Binding Empty}" IsVisible="{Binding HasEmpty}" FontSize="13" Foreground="#7D889C"/>
+                    <ItemsControl ItemsSource="{Binding Cards}">
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleCard">
+                        <Border CornerRadius="8" Background="{Binding Bg}" Padding="12,8" Margin="0,0,0,8" ToolTip.Tip="{Binding Tip}">
+                          <StackPanel Spacing="3">
+                            <DockPanel>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" IsVisible="{Binding HasMark}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding MarkInk}" VerticalAlignment="Center"/>
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding School}" FontSize="16" FontWeight="ExtraBold" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
+                                <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
+                                  <TextBlock Text="YOU" FontSize="10" FontWeight="Black" Foreground="#141007"/>
+                                </Border>
+                              </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding Line}" FontSize="13" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <StackPanel Canvas.Left="48" Canvas.Top="494" Width="1200" Spacing="10" IsVisible="{Binding HasBoard}">
+          <TextBlock x:Name="BwGamesTitle" Text="{Binding GamesTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+          <TextBlock Text="{Binding NoGames}" IsVisible="{Binding NoGames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" Foreground="#AEB7C6"/>
+          <ItemsControl x:Name="BwGames" ItemsSource="{Binding Games}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleGame">
+              <Border CornerRadius="8" Background="#151A26" Padding="12,10" Margin="0,0,16,0" MinHeight="96" VerticalAlignment="Top">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Head}" FontSize="14" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Line}" FontSize="12" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Canvas.Left="48" Canvas.Top="662" Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasBoard}">
+          <Button x:Name="BwFlip" Command="{Binding FlipCommand}" IsEnabled="{Binding CanFlip}" Height="48" Padding="24,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                  CornerRadius="8" Background="#F2B632" ToolTip.Tip="The night's results arrive once its games are played" ToolTip.ShowOnDisabled="True">
+            <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
+          </Button>
+          <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="900">
+            <TextBlock x:Name="BwMine" Text="{Binding Mine}" IsVisible="{Binding Mine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" FontWeight="Bold" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="BwNoteLine" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </StackPanel>
+        <!-- The HSN light sweep that crosses the board as the data snaps in. -->
+        <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="720" IsVisible="False" IsHitTestVisible="False">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+              <GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/>
+            </LinearGradientBrush>
+          </Border.Background>
+        </Border>
+      </Canvas>
+    </Viewbox>
+  </DockPanel>
+</UserControl>
