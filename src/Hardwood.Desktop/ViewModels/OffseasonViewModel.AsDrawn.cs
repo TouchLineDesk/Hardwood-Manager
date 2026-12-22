@@ -49,7 +49,7 @@ public sealed partial class OffseasonViewModel
     public bool IsRoster => InOffseason && Tab == RosterTab;
     public bool IsDraft => InOffseason && Tab == DraftTab;
     public bool IsDraftNight => InOffseason && Tab == DraftNightTab;
-    public bool IsPage => !IsDraftNight;
+    public bool IsPage => !IsDraftNight && !IsTracker;
     public bool ShowDealLists => IsContracts || IsFreeAgents;
 
     // ---- the draft
@@ -75,7 +75,7 @@ public sealed partial class OffseasonViewModel
 
     private void TabFlags()
     {
-        foreach (var n in new[] { nameof(IsContracts), nameof(IsFreeAgents), nameof(IsBuyouts), nameof(IsRoster), nameof(IsDraft), nameof(IsDraftNight), nameof(IsPage), nameof(ShowDealLists), nameof(ShowTalkPanel) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(IsContracts), nameof(IsFreeAgents), nameof(IsBuyouts), nameof(IsRoster), nameof(IsDraft), nameof(IsDraftNight), nameof(IsTracker), nameof(IsPage), nameof(ShowDealLists), nameof(ShowTalkPanel) }) OnPropertyChanged(n);
     }
 
     /// <summary>H311 (run 365): the deal beside a list is one of that list's players, not the other tab's.
@@ -102,6 +102,7 @@ public sealed partial class OffseasonViewModel
         if (pro && ShowBuyouts) yield return (BuyoutsTab, "Overseas buyouts");
         yield return (RosterTab, "Your roster");
         if (ShowDraftNight) yield return (DraftNightTab, "Watch draft night");
+        if (pro && ShowTracker) yield return (TrackerTab, "Free agency tracker");   // run 519
     }
 
     /// <summary>The clubs' business is done and your nation's tournament holds the summer (N3a).</summary>
@@ -120,8 +121,10 @@ public sealed partial class OffseasonViewModel
     /// <summary>Everything drawn over the page's data: called at the end of <see cref="Refresh"/>.</summary>
     private void DrawSummer()
     {
+        ReadTracker();   // run 519: before the tabs, which open the tracker's only when it has a board
         if (InOffseason && Session.Employed && OpenTabs().All(t => t.Index != Tab)) Tab = OpenTabs().First().Index;
         DrawTabs(); TabFlags();
+        DrawTracker();
         if (!InOffseason || !Session.Employed) { Path = Array.Empty<SummerStep>(); Tiles = Array.Empty<SummerTile>(); Line = ""; return; }
         var s = Session; var o = s.Offseason!;
         DrawPath(s, o);

@@ -43,6 +43,7 @@ public sealed partial class GameSession
     private void OpenFreeAgencyOnTheOpenMarket()
     {
         NewWindow();
+        SnapFreeAgencyClass();   // run 519: the tracker's top ten, before anyone moves
         Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason!, ControlledTeamId);
         Offseason.AiFreeAgency(ControlledTeamId);
         AiTransferRound(15); // the summer transfer market (decision #87)
