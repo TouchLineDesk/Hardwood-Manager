@@ -2,105 +2,148 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
              x:Class="Hardwood.Desktop.Views.SelectionShowView"
              x:DataType="vm:CollegeViewModel">
-  <!-- The Selection Show (B1, run 139): the HSN studio (a Blender frame, tools/Render/selection_studio.py), the big screen
-       filled with the game being revealed and its region's board, the presenter's line in a speech bubble, and the controls. -->
-  <StackPanel Spacing="8">
-    <!-- H493 (run 384): the controls sit above the stage, so they are on screen at 1480x900 without scrolling. -->
+  <!-- Selection Sunday, the field of 68 (run 509; Danny's Dec 22 broadcast look, canvas board "Selection Sunday"): a flat
+       HSN board with no studio and no presenters. The reveal card on the left (seed medallions, crests, records, the bid),
+       the region's bracket filling on the right, region tabs, a 68-team progress bar, and the desk's line on a lower third
+       under a name plate. Replaces run 139's rendered studio. -->
+  <UserControl.Resources>
+    <!-- A side of the matchup: the seed medallion, the crest in its medallion, the school and record, and the bid. -->
+    <DataTemplate x:Key="ShowSideCard" x:DataType="vm:ScreenSide">
+      <Border Background="#1D2433" CornerRadius="12" Height="104" Padding="20,0" BorderBrush="{Binding Edge}" BorderThickness="2">
+        <Grid ColumnDefinitions="64,Auto,*">
+          <Border Width="64" Height="64" CornerRadius="32" Background="{Binding SeedFill}" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Seed}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="32" Foreground="{Binding SeedInk}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <Border Grid.Column="1" Width="64" Height="64" CornerRadius="32" Background="#0D1220" Margin="14,0,0,0" VerticalAlignment="Center"
+                  IsVisible="{Binding HasTeam}">
+            <c:TeamLogo Team="{Binding Team}" Width="46" Height="46" ShowRank="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6" Margin="16,0,0,0">
+            <TextBlock Text="{Binding School}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="White" TextTrimming="CharacterEllipsis"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="{Binding Record}" FontSize="14" FontWeight="SemiBold" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+              <Border Background="{Binding TagFill}" CornerRadius="4" Padding="9,4" VerticalAlignment="Center" IsVisible="{Binding HasTag}">
+                <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1.5" Foreground="{Binding TagInk}"/>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel x:Name="ShowRoot" Spacing="8">
+    <!-- H493 (run 384): the controls sit above the board, so they are on screen at 1480x900 without scrolling. -->
     <WrapPanel x:Name="ShowControls">
-      <Button Content="Next matchup" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"/>
+      <Button Content="Back" Command="{Binding ShowBackCommand}" IsEnabled="{Binding CanShowBack}" Margin="0,0,8,4"/>
+      <Button Content="Next game" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"/>
       <Button Content="{Binding AutorunText}" Command="{Binding ShowAutorunCommand}" IsEnabled="{Binding CanShowNext}" Margin="0,0,8,4"/>
-      <Button Content="Advance to the bracket" Command="{Binding ShowAdvanceCommand}" Margin="0,0,16,4"/>
+      <Button Content="Reveal all" Command="{Binding ShowAdvanceCommand}" Margin="0,0,16,4"
+              ToolTip.Tip="Finish the show and go to the whole bracket"/>
       <TextBlock Text="{Binding ShowProgress}" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,4"/>
     </WrapPanel>
-    <Border CornerRadius="10" ClipToBounds="True" Background="#07090D" MaxWidth="1400" HorizontalAlignment="Left">
+    <Border CornerRadius="10" ClipToBounds="True" Background="#0D1220" MaxWidth="1400" HorizontalAlignment="Left">
       <Viewbox Stretch="Uniform">
-        <Canvas x:Name="Stage" Width="1440" Height="810" ClipToBounds="True">
-          <Image x:Name="Backdrop" Width="1920" Height="1080" Stretch="Fill"/>
-          <!-- The big screen. -->
-          <Border x:Name="ScreenPanel" Background="#F20A101C" Padding="22,16" BorderBrush="#7C5CFF" BorderThickness="0,0,0,4">
-            <Grid RowDefinitions="Auto,*">
-              <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                  <Border Background="#F0A33A" CornerRadius="4" Padding="10,2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ScreenRound}" FontSize="24" FontWeight="Bold" Foreground="#101318"/>
-                  </Border>
-                  <TextBlock Text="{Binding ScreenSite}" FontSize="40" FontWeight="Black" Foreground="White" VerticalAlignment="Center"/>
-                </StackPanel>
-                <TextBlock Grid.Column="1" Text="{Binding ScreenWhen}" FontSize="26" Foreground="#C9D1D9" VerticalAlignment="Center"/>
-              </Grid>
-              <Grid Grid.Row="1" ColumnDefinitions="*,380">
-                <!-- The matchup (or the show's title on the open and the close). -->
-                <TextBlock Text="{Binding ScreenTitle}" IsVisible="{Binding !ScreenHasGame}" FontSize="64" FontWeight="Black" Foreground="White"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <StackPanel IsVisible="{Binding ScreenHasGame}" Spacing="10" VerticalAlignment="Center" Margin="0,0,18,0">
-                  <ContentControl Content="{Binding ScreenTop}">
-                    <ContentControl.ContentTemplate>
-                      <DataTemplate x:DataType="vm:ScreenSide">
-                        <Border Background="#1A2233" CornerRadius="6" Padding="10,6" BorderThickness="6,0,0,0"
-                                BorderBrush="{Binding Mine, Converter={x:Static vm:CollegeConverters.MineEdge}}">
-                          <Grid ColumnDefinitions="56,84,*,Auto">
-                            <TextBlock Text="{Binding Seed}" FontSize="40" FontWeight="Black" Foreground="#F0A33A" VerticalAlignment="Center"/>
-                            <c:TeamLogo Grid.Column="1" Team="{Binding Team}" Width="72" Height="72" IsVisible="{Binding HasTeam}" ShowRank="False"/>
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
-                              <TextBlock Text="{Binding School}" FontSize="34" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
-                              <TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" FontSize="20" FontWeight="Bold" Foreground="#58A6FF" TextWrapping="Wrap" MaxLines="2"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="3" Text="{Binding Record}" FontSize="30" Foreground="#C9D1D9" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                          </Grid>
-                        </Border>
-                      </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                  </ContentControl>
-                  <ContentControl Content="{Binding ScreenBottom}">
-                    <ContentControl.ContentTemplate>
-                      <DataTemplate x:DataType="vm:ScreenSide">
-                        <Border Background="#1A2233" CornerRadius="6" Padding="10,6" BorderThickness="6,0,0,0"
-                                BorderBrush="{Binding Mine, Converter={x:Static vm:CollegeConverters.MineEdge}}">
-                          <Grid ColumnDefinitions="56,84,*,Auto">
-                            <TextBlock Text="{Binding Seed}" FontSize="40" FontWeight="Black" Foreground="#F0A33A" VerticalAlignment="Center"/>
-                            <c:TeamLogo Grid.Column="1" Team="{Binding Team}" Width="72" Height="72" IsVisible="{Binding HasTeam}" ShowRank="False"/>
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
-                              <TextBlock Text="{Binding School}" FontSize="34" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
-                              <TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" FontSize="20" FontWeight="Bold" Foreground="#58A6FF" TextWrapping="Wrap" MaxLines="2"/>
-                            </StackPanel>
-                            <TextBlock Grid.Column="3" Text="{Binding Record}" FontSize="30" Foreground="#C9D1D9" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                          </Grid>
-                        </Border>
-                      </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                  </ContentControl>
-                </StackPanel>
-                <!-- The region's board, filling in. -->
-                <Border Grid.Column="1" Background="#121A28" CornerRadius="6" Padding="12,8">
-                  <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding ScreenBoardTitle}" FontSize="24" FontWeight="Black" Foreground="#F0A33A"/>
-                    <ItemsControl ItemsSource="{Binding ScreenBoard}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ScreenBoardRow">
-                          <Border Opacity="{Binding Fade}" CornerRadius="4" Padding="6,1" Margin="0,1"
-                                  Background="{Binding Now, Converter={x:Static vm:CollegeConverters.NowFill}}">
-                            <Grid ColumnDefinitions="*,*">
-                              <TextBlock Text="{Binding Top}" FontSize="25" Foreground="White" FontWeight="{Binding Mine, Converter={x:Static vm:HomeConverters.Bold}}"/>
-                              <TextBlock Grid.Column="1" Text="{Binding Bottom}" FontSize="25" Foreground="#C9D1D9" FontWeight="{Binding Mine, Converter={x:Static vm:HomeConverters.Bold}}"/>
-                            </Grid>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
-              </Grid>
+        <Canvas x:Name="Stage" Width="1280" Height="720" ClipToBounds="True" Background="#0D1220">
+          <!-- The header: the show's title and the 68-team progress bar. -->
+          <Border Canvas.Left="0" Canvas.Top="0" Width="1280" Height="64" Background="#141B2E" Padding="32,0">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="HSN" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="#F2B632"/>
+                <TextBlock Text=" SELECTION SUNDAY" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="White"/>
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="THE FIELD OF 68" FontSize="14" FontWeight="Bold" Foreground="#AEB7C6" LetterSpacing="2"
+                         VerticalAlignment="Center" Margin="18,0,0,0"/>
+              <TextBlock Grid.Column="3" Text="{Binding ShowCountText}" FontSize="14" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <Border Grid.Column="4" Width="220" Height="8" CornerRadius="4" Background="#1FFFFFFF" VerticalAlignment="Center" ClipToBounds="True">
+                <Border Width="{Binding ShowCountWidth}" HorizontalAlignment="Left" Background="#F2B632" CornerRadius="4"/>
+              </Border>
             </Grid>
           </Border>
-          <!-- The presenter's line, beside the speaker (the tail is drawn first, under the bubble). -->
-          <Path x:Name="BubbleTail" Fill="#F7F8FB"/>
-          <Border x:Name="Bubble" Width="430" Background="#F7F8FB" CornerRadius="14" Padding="22,14" BoxShadow="0 6 18 0 #80000000">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{Binding BubbleSpeaker}" FontSize="22" FontWeight="Bold" Foreground="#7C5CFF"/>
-              <TextBlock Text="{Binding BubbleText}" FontSize="30" Foreground="#101318" TextWrapping="Wrap"/>
+
+          <!-- The region tabs: the region on the card is lit; a tab jumps to its first game. -->
+          <ItemsControl Canvas.Left="32" Canvas.Top="84" ItemsSource="{Binding ShowTabs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ShowTab">
+                <Button Command="{Binding #ShowRoot.DataContext.ShowJumpCommand}" CommandParameter="{Binding}"
+                        Background="{Binding Fill}" Height="44" Padding="16,0" CornerRadius="8" BorderThickness="0">
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Ink}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" VerticalAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- The reveal card. -->
+          <Border x:Name="Card" Canvas.Left="32" Canvas.Top="148" Width="600" Height="452" CornerRadius="14" Background="#141B2E" ClipToBounds="True">
+            <Panel>
+              <Rectangle x:Name="Sweep" Width="70" Height="452" Fill="#12FFFFFF" HorizontalAlignment="Left" IsVisible="False"/>
+              <StackPanel x:Name="CardBody" Margin="30,26" Spacing="14">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding ScreenKicker}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+                  <TextBlock Text="{Binding ScreenSite}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="38" Foreground="White"
+                             TextTrimming="CharacterEllipsis" IsVisible="{Binding ScreenHasGame}"/>
+                  <TextBlock Text="{Binding ScreenWhen}" FontSize="14" FontWeight="SemiBold" Foreground="#AEB7C6" IsVisible="{Binding ScreenHasGame}"/>
+                </StackPanel>
+                <!-- The open and the close: the show's title. -->
+                <TextBlock Text="{Binding ScreenTitle}" IsVisible="{Binding !ScreenHasGame}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="72"
+                           Foreground="White" Margin="0,96,0,0"/>
+                <ContentControl Content="{Binding ScreenTop}" IsVisible="{Binding ScreenHasGame}" ContentTemplate="{StaticResource ShowSideCard}"/>
+                <ContentControl Content="{Binding ScreenBottom}" IsVisible="{Binding ScreenHasGame}" ContentTemplate="{StaticResource ShowSideCard}"/>
+              </StackPanel>
+            </Panel>
+          </Border>
+
+          <!-- The region's bracket, filling in. -->
+          <Border Canvas.Left="664" Canvas.Top="148" Width="584" Height="452" CornerRadius="14" Background="#141B2E" Padding="22,20">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ScreenBoardTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="White"/>
+                <TextBlock Grid.Column="1" Text="{Binding ScreenBoardSub}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding ScreenBoard}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ScreenBoardRow">
+                    <Border Opacity="{Binding Fade}" CornerRadius="8" Background="#1D2433" BorderBrush="{Binding Ring}" BorderThickness="2"
+                            Padding="10,6" Margin="0,0,10,10">
+                      <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScreenSlotRow">
+                            <Grid ColumnDefinitions="28,*" Height="22">
+                              <TextBlock Text="{Binding Seed}" FontSize="14" FontWeight="ExtraBold" Foreground="#F2B632" VerticalAlignment="Center"/>
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Ink}"
+                                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
+          </Border>
+
+          <!-- The desk's line on a lower third, hanging off a name plate (no presenter on screen). -->
+          <Border Canvas.Left="32" Canvas.Top="616" Width="1216" Height="88" CornerRadius="10" Background="#141B2E" ClipToBounds="True">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Background="#F2B632" Padding="18,0" MinWidth="220">
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Text="HSN DESK" FontSize="11" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#141007"/>
+                  <TextBlock Text="{Binding BubbleSpeaker}" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Grid.Column="1" Text="{Binding BubbleText}" FontSize="19" Foreground="White" TextWrapping="Wrap" MaxLines="3"
+                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="20,0"/>
+            </Grid>
           </Border>
         </Canvas>
       </Viewbox>

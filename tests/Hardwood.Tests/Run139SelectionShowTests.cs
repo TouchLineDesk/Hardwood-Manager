@@ -28,6 +28,7 @@ public class Run139SelectionShowTests
         AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false });
         var problems = new List<string>();
         MainWindow? window = null;
+        SelectionShowView.Motion = false;   // run 509: measure the board where each step ends up
         try
         {
             var vm = new MainViewModel();
@@ -102,12 +103,38 @@ public class Run139SelectionShowTests
             // Next game through the First Four and the East: the East counts as revealed after its eighth game.
             for (int k = 0; k < 4; k++) college.ShowNextCommand.Execute(null);
             Assert.True(college.ScreenHasGame);
-            Assert.Equal("FIRST FOUR · DAYTON", college.ScreenBoardTitle);
+            Assert.Equal("FIRST FOUR", college.ScreenBoardTitle);
+            Assert.Equal("FIRST FOUR · DAYTON", college.ScreenKicker);
             Assert.Equal(0, college.RevealedRegions);
+            // Run 509 (the graphics-only board): the First Four's eight teams are counted, its tab is lit, every side
+            // carries its bid, and the desk's line hangs off a name plate.
+            Assert.Equal(8, college.ShowCount);
+            Assert.Equal("8 of 68 revealed", college.ShowCountText);
+            Assert.True(college.ShowTabs.Single(t => t.On).Region == -1);
+            Assert.Equal(5, college.ShowTabs.Count);
+            Assert.All(new[] { college.ScreenTop!, college.ScreenBottom! }, x => Assert.True(x.Tag is "AT-LARGE" or "LAST FOUR IN" || x.Tag.EndsWith(" CHAMPION")));
+            Assert.Matches(" · (HOST|ANALYST)$", college.BubbleSpeaker);
+            // Back steps one game and keeps the count honest; a region tab jumps to that region's first game.
+            college.ShowBackCommand.Execute(null);
+            Assert.Equal($"4 of {beats.Count}", college.ShowProgress);
+            Assert.Equal(6, college.ShowCount);
+            college.ShowNextCommand.Execute(null);
+            var west = college.ShowTabs.Single(t => t.Region == 3);
+            college.ShowJumpCommand.Execute(west);
+            Assert.Equal(beats.FindIndex(b => b.Kind == "Game" && b.Region == 3) + 1, int.Parse(college.ShowProgress.Split(' ')[0]));
+            Assert.Equal(3, college.ShowTabs.Single(t => t.On).Region);
+            Assert.Equal($"{MadnessBracket.Regions[3].ToUpperInvariant()} REGION · FIRST ROUND", college.ScreenKicker);
+            Assert.Equal(1, college.ScreenBoard.Count(b => b.Now));
+            Snap(window, "run509-selection-west-jump");
+            college.ShowJumpCommand.Execute(college.ShowTabs.Single(t => t.Region == -1));
+            Assert.Equal($"2 of {beats.Count}", college.ShowProgress);
+            for (int k = 0; k < 3; k++) college.ShowNextCommand.Execute(null);
+            Assert.Equal(3, college.RevealedRegions);   // the jump to the West showed the regions before it
             for (int k = 0; k < 8; k++) college.ShowNextCommand.Execute(null);
             Assert.Equal("EAST REGION", college.ScreenBoardTitle);
             Assert.All(college.ScreenBoard, row => Assert.True(row.Shown));
-            Assert.Equal(1, college.RevealedRegions);
+            Assert.Equal(3, college.RevealedRegions);
+            Assert.Equal(beats.Take(13).Where(b => b.IsGame).Sum(b => (b.Top!.TeamId > 0 ? 1 : 0) + (b.Bottom!.TeamId > 0 ? 1 : 0)), college.ShowCount);
             Assert.Equal(beats[12].Line, college.BubbleText);
             Snap(window, "run139-selection-show-east");
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px East board | {p}");
@@ -130,6 +157,12 @@ public class Run139SelectionShowTests
             }
             window.ApplyScale(1.0); window.Width = 1480;
 
+            // The close: all 68 counted.
+            while (college.CanShowNext) college.ShowNextCommand.Execute(null);
+            Assert.Equal(68, college.ShowCount);
+            Assert.Equal("THE FIELD IS SET", college.ScreenTitle);
+            Snap(window, "run509-selection-close");
+            college.ShowBackCommand.Execute(null);
             // Autorun toggles; Advance ends the show on the same field the reveal always showed.
             college.ShowAutorunCommand.Execute(null);
             Assert.True(college.Autorunning);
@@ -156,6 +189,7 @@ public class Run139SelectionShowTests
         }
         finally
         {
+            SelectionShowView.Motion = true;
             window?.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             if (File.Exists(AppSettings.FilePath)) File.Delete(AppSettings.FilePath);

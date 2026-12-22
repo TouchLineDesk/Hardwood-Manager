@@ -19,7 +19,7 @@ public sealed record ShowBeat(
 
 /// <summary>
 /// The Selection Show on Selection Sunday (B1, broadcast-presentation-design.md): the field revealed game by game on the
-/// HSN studio set, the First Four in Dayton first, then each region's eight first-round games in bracket order, each with
+/// HSN board (graphics only since run 509), the First Four in Dayton first, then each region's eight first-round games in bracket order, each with
 /// its site and a line from the desk; the close names the last four in and the first four out. It only reads the season:
 /// the bracket is the one Selection Sunday picked, and nothing here draws a random number.
 /// </summary>

@@ -1,60 +1,75 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Hardwood.Desktop.Graphics;
+using Avalonia.Threading;
 using Hardwood.Desktop.ViewModels;
 
 namespace Hardwood.Desktop.Views;
 
-/// <summary>The Selection Show's stage (B1, run 139): places the screen and the speech bubble on the rendered set.</summary>
+/// <summary>
+/// Selection Sunday's board (run 509): flat graphics, no rendered set or presenters (Danny, Dec 22). Each step snaps the
+/// card in (about 0.3 s: a quick fade and a short slide) and runs the HSN light sweep once across it. Only the look moves;
+/// the show's state lives in <see cref="CollegeViewModel"/>.
+/// </summary>
 public partial class SelectionShowView : UserControl
 {
-    private readonly BroadcastSet _set = BroadcastArt.Selection;
-    /// <summary>The part of the 1920 × 1080 frame on the stage: the screen, the desk and the presenters, not the empty wings.</summary>
-    private static readonly Rect Crop = new(240, 130, 1440, 810);
-    private Point At(Point p) => new(p.X - Crop.X, p.Y - Crop.Y);
+    /// <summary>Off in tests that measure the page mid-step, so text is always where it ends up.</summary>
+    public static bool Motion { get; set; } = true;
+
+    private CollegeViewModel? _vm;
+    private DispatcherTimer? _timer;
+    private readonly TranslateTransform _slide = new();
+    private readonly TranslateTransform SweepAt = new(-120, 0);
 
     public SelectionShowView()
     {
         InitializeComponent();
-        Backdrop.Source = _set.Frame;
-        Canvas.SetLeft(Backdrop, -Crop.X); Canvas.SetTop(Backdrop, -Crop.Y);
-        var r = _set.Screen.Translate(new Vector(-Crop.X, -Crop.Y));
-        Canvas.SetLeft(ScreenPanel, r.X); Canvas.SetTop(ScreenPanel, r.Y);
-        ScreenPanel.Width = r.Width; ScreenPanel.Height = r.Height;
+        CardBody.RenderTransform = _slide;
+        Sweep.RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), SweepAt } };
         DataContextChanged += (_, _) => Hook();
-        Bubble.SizeChanged += (_, _) => PlaceBubble();
+        DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
     }
-
-    private CollegeViewModel? _vm;
 
     private void Hook()
     {
         if (_vm != null) _vm.PropertyChanged -= OnVm;
         _vm = DataContext as CollegeViewModel;
         if (_vm != null) _vm.PropertyChanged += OnVm;
-        PlaceBubble();
     }
 
     private void OnVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(CollegeViewModel.BubbleLeft) or nameof(CollegeViewModel.BubbleText)) PlaceBubble();
+        if (e.PropertyName == nameof(CollegeViewModel.ShowStep)) Play();
     }
 
-    /// <summary>The bubble sits beside the speaker, over the desk, with its tail pointing at his head.</summary>
-    private void PlaceBubble()
+    /// <summary>The snap-in: the card's contents fade up from 25% and slide 40 px home in 300 ms (ease-out); the light
+    /// sweep crosses the card in 700 ms. Every frame is computed from the clock, so a slow machine ends on time.</summary>
+    private void Play()
     {
-        bool left = _vm?.BubbleLeft ?? true;
-        var head = At(left ? _set.HostHead : _set.AnalystHead);
-        double w = Bubble.Width, h = Math.Max(Bubble.Bounds.Height, 120);
-        double x = left ? head.X - 60 - w : head.X + 60;
-        x = Math.Clamp(x, 16, Crop.Width - 16 - w);
-        double y = Math.Min(head.Y + 30, Crop.Height - 16 - h);
-        Canvas.SetLeft(Bubble, x); Canvas.SetTop(Bubble, y);
-        // The tail: from the bubble's edge nearest the speaker toward his head.
-        double ex = left ? x + w - 2 : x + 2, ey = y + 34;
-        var tip = new Point(head.X + (left ? -22 : 22), head.Y + 24);
-        var ci = System.Globalization.CultureInfo.InvariantCulture;
-        BubbleTail.Data = Geometry.Parse(string.Format(ci, "M {0},{1} L {2},{3} L {0},{4} Z", ex, ey, tip.X, tip.Y, ey + 40));
+        if (!Motion || !IsEffectivelyVisible) { Finish(); return; }
+        _timer?.Stop();
+        var start = DateTime.UtcNow;
+        Sweep.IsVisible = true;
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
+        {
+            double ms = (DateTime.UtcNow - start).TotalMilliseconds;
+            double t = Math.Clamp(ms / 300.0, 0, 1), ease = 1 - Math.Pow(1 - t, 3);
+            CardBody.Opacity = 0.25 + 0.75 * ease;
+            _slide.X = -40 * (1 - ease);
+            double s = Math.Clamp((ms - 120) / 700.0, 0, 1);
+            SweepAt.X = -120 + s * (Card.Width + 240);
+            if (ms >= 820) Finish();
+        });
+        _timer.Start();
+    }
+
+    private void Finish()
+    {
+        _timer?.Stop();
+        _timer = null;
+        CardBody.Opacity = 1;
+        _slide.X = 0;
+        Sweep.IsVisible = false;
+        SweepAt.X = -120;
     }
 }
