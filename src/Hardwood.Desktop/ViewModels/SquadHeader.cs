@@ -69,7 +69,11 @@ public sealed class SquadHeaderModel
         // the game). A hurt man in the chart that doesn't hold is named in amber, with who decides on the day.
         var standIns = problem == null && next != null ? SquadRules.HurtAllInChart(s) : new List<Player>();
         var standIn = standIns.FirstOrDefault();
-        string headline = problem != null
+        // H697 (run 516, review): a chart that holds names every hurt man in it too.
+        var held = problem != null ? SquadRules.HurtAllInChart(s) : new List<Player>();
+        string headline = problem != null && held.Count > 1
+            ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {SquadRules.AndList(held.Select(p => p.LastName))} are hurt and still in your rotation."
+            : problem != null
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {problem.LastName} is hurt and still in your rotation."
             // H697 (run 516): every hurt man in the chart is named, as the Rotation page's red line names them.
             : standIns.Count > 1 ? $"Ready for {day}, short-handed: {SquadRules.AndList(standIns.Select(p => p.LastName))} are hurt, so the assistant stands others in for them."

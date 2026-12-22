@@ -1316,7 +1316,8 @@ public static class Board
             if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && winsVsTargetNow < -CollegeProgressSlack)
                 diff = Math.Min(diff, -0.5);
             // H695 (run 516): a "show progress" season short of the number the goal names is met only by a clear rise on last
-            // season (Portland went 9-21 → 10-20 against a 12-win target, and the AD "accepts that the goal was met").
+            // season (Portland went 9-21 → 10-20 against a 12-win target, and the AD "accepts that the goal was met"). With no last
+            // season in the job (a first season) a shortfall is a miss; the CS2 slack above still decides a season with a clear rise.
             if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && !midSeasonHire && wins < e.TargetWins
                 && !(lastSeasonPct is { } lsp && wins / Math.Max(1.0, wins + losses) >= lsp + ClearRise))
                 diff = Math.Min(diff, -0.5);
