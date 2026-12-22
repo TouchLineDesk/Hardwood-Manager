@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.FreeAgencyTrackerView"
+             x:DataType="vm:OffseasonViewModel">
+  <!-- Run 519 (broadcast package item 5; Danny's canvas board "Free agency tracker"): the HSN free agency board, 1280×720
+       scaled to the page: the top ten as the market opened with a status chip each, the AGREED card in the club's colour with the
+       SIGNED stamp, the signed-so-far bar and your wage room. -->
+  <UserControl.Styles>
+    <Style Selector="Border.faRow"><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="12,0"/><Setter Property="Height" Value="62"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+  </UserControl.Styles>
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Canvas x:Name="Board" Width="1280" Height="720" Background="#0D1220" ClipToBounds="True">
+      <StackPanel Canvas.Left="48" Canvas.Top="30" Spacing="2" Width="820">
+        <TextBlock x:Name="FaKicker" Text="{Binding TrackerKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="FREE AGENCY TRACKER" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+      </StackPanel>
+      <Border x:Name="FaRoom" Canvas.Right="48" Canvas.Top="36" Background="#141B2E" CornerRadius="10" Padding="18,8" IsVisible="{Binding HasTrackerRoom}" MaxWidth="400">
+        <StackPanel Spacing="0">
+          <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+            <TextBlock Text="YOUR ROOM" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FaRoomValue" Text="{Binding TrackerRoom}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="White" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock x:Name="FaRoomLine" Text="{Binding TrackerRoomLine}" FontSize="12" Foreground="#7D889C" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </Border>
+
+      <Grid x:Name="Body" Canvas.Left="48" Canvas.Top="124" Width="1184" Height="470" ColumnDefinitions="*,16,*,24,400">
+        <ItemsControl x:Name="FaLeft" ItemsSource="{Binding TrackerLeft}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TrackerRow">
+            <Border Classes="faRow" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}">
+              <Grid ColumnDefinitions="34,*,Auto" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Rank}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="{Binding RankFg}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Viewbox StretchDirection="DownOnly" MaxWidth="160" HorizontalAlignment="Left"><TextBlock Text="{Binding Name}" FontSize="16" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
+                    <c:AbilityBadge Ca="{Binding CA}" Pa="{Binding PA}" FontSize="13" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Line}" FontSize="12" Foreground="#AEB7C6"/></Viewbox>
+                </StackPanel>
+                <Border Grid.Column="2" Background="{Binding ChipBg}" CornerRadius="4" Padding="7,3" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Chip}" FontSize="10" FontWeight="Black" LetterSpacing="1" Foreground="{Binding ChipFg}"/>
+                </Border>
+              </Grid>
+            </Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl x:Name="FaRight" Grid.Column="2" ItemsSource="{Binding TrackerRight}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TrackerRow">
+            <Border Classes="faRow" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}">
+              <Grid ColumnDefinitions="34,*,Auto" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Rank}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="{Binding RankFg}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Viewbox StretchDirection="DownOnly" MaxWidth="160" HorizontalAlignment="Left"><TextBlock Text="{Binding Name}" FontSize="16" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
+                    <c:AbilityBadge Ca="{Binding CA}" Pa="{Binding PA}" FontSize="13" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Line}" FontSize="12" Foreground="#AEB7C6"/></Viewbox>
+                </StackPanel>
+                <Border Grid.Column="2" Background="{Binding ChipBg}" CornerRadius="4" Padding="7,3" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Chip}" FontSize="10" FontWeight="Black" LetterSpacing="1" Foreground="{Binding ChipFg}"/>
+                </Border>
+              </Grid>
+            </Border>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- The AGREED card: the club's flat colour, the crest medallion, the SIGNED stamp. -->
+        <Border x:Name="AgreedCard" Grid.Column="4" Height="342" VerticalAlignment="Top" CornerRadius="16" ClipToBounds="True" Background="{Binding AgreedFill}">
+          <Panel>
+            <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="28,24,28,24" IsVisible="{Binding HasAgreed}">
+              <TextBlock x:Name="AgreedKickerText" Text="{Binding AgreedKicker}" FontSize="14" FontWeight="Black" LetterSpacing="2" Foreground="#F2B632" TextTrimming="CharacterEllipsis" Margin="0,0,100,0"/>
+              <TextBlock x:Name="AgreedNameText" Grid.Row="1" Text="{Binding AgreedName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="White" TextWrapping="Wrap" MaxLines="2" Margin="0,10,100,0"/>
+              <TextBlock x:Name="AgreedClubText" Grid.Row="2" Text="{Binding AgreedClub}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#E6EAF0" TextWrapping="Wrap" MaxLines="2" Margin="0,4,0,0"/>
+              <TextBlock x:Name="AgreedLineText" Grid.Row="3" Text="{Binding AgreedLine}" FontSize="16" Foreground="#E6EAF0" TextWrapping="Wrap" LineHeight="23" VerticalAlignment="Bottom" Margin="0,0,0,0"/>
+              <Border Grid.RowSpan="3" Width="88" Height="88" CornerRadius="44" Background="#F4F6FA" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      IsVisible="{Binding AgreedCrest, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <c:TeamLogo Team="{Binding AgreedCrest}" ShowRank="False" Width="68" Height="68" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+            </Grid>
+            <Border x:Name="Stamp" IsVisible="{Binding HasAgreed}" BorderBrush="#F2B632" BorderThickness="4" CornerRadius="6" Padding="14,2"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,30,22,0" Background="#330D1220">
+              <Border.RenderTransform><RotateTransform Angle="-12"/></Border.RenderTransform>
+              <TextBlock Text="{Binding AgreedStamp}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="34" LetterSpacing="3" Foreground="#F2B632"/>
+            </Border>
+            <StackPanel Margin="28" Spacing="10" IsVisible="{Binding !HasAgreed}" VerticalAlignment="Center">
+              <TextBlock Text="AGREED" FontSize="14" FontWeight="Black" LetterSpacing="2" Foreground="#F2B632"/>
+              <TextBlock x:Name="AgreedEmptyText" Text="{Binding AgreedEmpty}" FontSize="16" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Panel>
+        </Border>
+      </Grid>
+
+      <!-- Signed so far: a gold bar with the count. -->
+      <StackPanel Canvas.Left="48" Canvas.Top="612" Width="1184" Spacing="10">
+        <TextBlock x:Name="FaProgress" Text="{Binding TrackerProgress}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <ProgressBar MinWidth="0" Maximum="100" Value="{Binding TrackerFill}" Foreground="#F2B632" Background="#1D2433" Height="10" CornerRadius="5"/>
+        <TextBlock Text="The ten best free agents as the market opened, and where each stands now. Hover a row for the deal." FontSize="13" Foreground="#7D889C"/>
+      </StackPanel>
+
+      <!-- The HSN light sweep that crosses the board as the data snaps in. -->
+      <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="720" IsVisible="False" IsHitTestVisible="False">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+            <GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+    </Canvas>
+  </Viewbox>
+</UserControl>

@@ -294,6 +294,7 @@ public sealed partial class GameSession
                 Offseason.AdvanceToFreeAgency();
                 UseReleaseClauses();   // K1 (run 111): before anyone signs, so released stars are in the top league's pool
                 RelegationSales();     // U4 (run 483, K1): a club going down sells its rotation players up
+                SnapFreeAgencyClass(); // run 519: the tracker's top ten, before anyone moves
                 Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason, ControlledTeamId);
                 Offseason.AiFreeAgency(ControlledTeamId);
                 foreach (var (title, body) in World.News) PostWorld(title, body); MaybePostDigest(); // run 42: the summer's headlines wait (one digest a summer, at the new season)

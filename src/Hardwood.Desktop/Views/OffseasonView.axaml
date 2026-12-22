@@ -305,6 +305,8 @@
     </ScrollViewer>
     <!-- B3 (run 142): draft night on the HSN stage, the page's full width. -->
     <v:DraftNightView x:Name="DraftNight" IsVisible="{Binding IsDraftNight}"/>
+    <!-- Run 519: the free agency tracker, the page's full width. -->
+    <v:FreeAgencyTrackerView x:Name="FaTracker" IsVisible="{Binding IsTracker}"/>
     </Panel>
   </DockPanel>
   <!-- H323 (run 341): the summer stop, as Danny's approved mock-up draws it ("Before free agency"). Continue opens it while any

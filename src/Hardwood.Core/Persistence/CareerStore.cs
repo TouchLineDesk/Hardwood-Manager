@@ -42,6 +42,7 @@ public static class CareerStore
         if (s.LeagueChangesDone.Count > 0) Put("league_changes", SaveFile.ToJson(s.LeagueChangesDone)); // U2 part 2 (run 479)
         if (s.ActiveLoans.Count > 0 || s.LoanOffers.Count > 0) Put("loans", SaveFile.ToJson(new LoanState(s.ActiveLoans, s.LoanOffers))); // L6 (run 488)
         if (s.ContenderPush is { } push) Put("contender_push", SaveFile.ToJson(push)); // H665 (run 483)
+        if (s.FreeAgencyClassBook is { } fac) Put("fa_class", SaveFile.ToJson(fac)); // run 519: the free agency tracker's class
         if (s.NamePackApplied is { } pack) Put("name_pack", pack);
         // Bugs #18 and #19 (run 55): the box scores of your college games and your games below the NBA lived only in the
         // session, so after a reload their schedule rows had a score and no box. They are kept here now (at most 200 each).
@@ -90,6 +91,7 @@ public static class CareerStore
                 if (Get("coach") is { } coj && SaveFile.FromJson<Coach>(coj) is { } coach) s.Coach = coach;
         if (Get("job") is { } jj && SaveFile.FromJson<JobState>(jj) is { } job) s.Job = job;
         s.NamePackApplied = Get("name_pack");
+        s.FreeAgencyClassBook = Get("fa_class") is { } faj ? SaveFile.FromJson<FreeAgencyClass>(faj) : null;   // run 519; older saves have none
         // Run 376: with the G League, an older career's clubs abroad put on their own colours, once; a name pack's colours stay.
         if (s.GLeagueJoined && s.NamePackApplied == null) Hardwood.Core.World.ClubColours.Dress(s.World, others: false);
         // #529: a save from before v0.79.0 has no book; it starts counting from this season.
