@@ -1223,6 +1223,10 @@ public static class Board
     /// season short of its target (two wins of a 30-game season).</summary>
     public const double ClearRise = 0.06;
 
+    /// <summary>H695 (run 516): how many wins short of the target a college "show progress" season must be before the clear-rise
+    /// test applies (one short, at a better record, stays a goal met; CI's AdDeclineTests).</summary>
+    public const int CollegeProgressShort = 2;
+
     /// <summary>
     /// H70 (run 268): a pro "develop the squad and show progress" season shows none when it is a losing season more than this
     /// many wins short of the target (K40's college rule, in season wins). Wichita (tier 5) read "satisfied" after 8-54, 14-48,
@@ -1318,7 +1322,7 @@ public static class Board
             // H695 (run 516): a "show progress" season short of the number the goal names is met only by a clear rise on last
             // season (Portland went 9-21 → 10-20 against a 12-win target, and the AD "accepts that the goal was met"). With no last
             // season in the job (a first season) a shortfall is a miss; the CS2 slack above still decides a season with a clear rise.
-            if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && !midSeasonHire && wins < e.TargetWins
+            if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && !midSeasonHire && wins <= e.TargetWins - CollegeProgressShort
                 && !(lastSeasonPct is { } lsp && wins / Math.Max(1.0, wins + losses) >= lsp + ClearRise))
                 diff = Math.Min(diff, -0.5);
         }

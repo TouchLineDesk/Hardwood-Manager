@@ -236,7 +236,10 @@ public class Run152CommentaryTests
             // Run 380: the chip is owed only when the game was within 6 in the last five minutes (ClutchOn's rule); after D83 A
             // this seed's game can be decided earlier, so ask the result rather than the seed.
             var r = page.Result;
-            bool closeLate = r.Plays.Any(e => e.Period >= r.Periods && e.Clock <= 300 && Math.Abs(e.HomeScore - e.AwayScore) <= 6);
+            // Run 516: a close score the game ends on (a basket at 0.9 s made 103-109 a six-point game) leaves no trip for the
+            // plan to play, so the chip is owed only when another play follows the close moment.
+            bool closeLate = r.Plays.Any(e => e.Period >= r.Periods && e.Clock <= 300 && Math.Abs(e.HomeScore - e.AwayScore) <= 6
+                && r.Plays.Any(n => n.Period == e.Period && n.Clock < e.Clock && n.Kind != PlayKind.PeriodEnd));
             if (closeLate) Assert.True(clutchSeen, "the clutch plan's chip showed in a close fourth quarter");
             else Assert.False(clutchSeen);
             // No stall: no possession holds the screen for more than 40 real seconds at 2× (a period end with its changes is the longest).
