@@ -62,7 +62,7 @@ public class Run378LivePlanTests
                 int? stopper0 = tac.StarStopperId;
                 string before = System.Text.Json.JsonSerializer.Serialize(tac);
                 var page = new LiveGameViewModel(vm, game, new());
-                vm.InLiveGame = true; vm.CurrentPage = page; page.Open("calls"); Settle();
+                vm.InLiveGame = true; vm.CurrentPage = page; page.SkipBoardsCommand.Execute(null); page.Open("calls"); Settle();   // run 513: past the pregame boards
                 ChoiceRow Row(string ask) => page.LiveRows.Concat(page.LiveFineRows).First(r => r.Ask == ask);
                 void Press(string ask, string choice)
                 {

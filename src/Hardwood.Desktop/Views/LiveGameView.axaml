@@ -452,7 +452,7 @@
 
       <!-- The break: the studio desk at halftime and the final (over the whole page below the score bug, run 359), or the break card
            over the court. -->
-      <Border x:Name="BreakOverlay" Classes="hud" Background="#F20F1318" IsVisible="{Binding ShowBreak}" HorizontalAlignment="Center" VerticalAlignment="Center"
+      <Border x:Name="BreakOverlay" Classes="hud" Background="#F20F1318" IsVisible="{Binding BreakVisible}" HorizontalAlignment="Center" VerticalAlignment="Center"
               Margin="8" Padding="6">
       <StackPanel>
           <StackPanel x:Name="HalftimeDesk" IsVisible="{Binding DeskUp}" Spacing="4" Margin="4,0,4,4" HorizontalAlignment="Center">
@@ -514,6 +514,29 @@
           </Border>
           </ScrollViewer>
       </StackPanel>
+      </Border>
+
+      <!-- Run 513 (broadcast package item 3): game night's boards over the court and the panel: the tale of the tape and the
+           starting fives before the tip, the final with the player of the game at the horn. -->
+      <Border x:Name="NightBoard" Grid.ColumnSpan="2" IsVisible="{Binding BoardUp}" Background="#0B0D12">
+        <DockPanel>
+          <Border DockPanel.Dock="Bottom" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,8">
+            <Panel>
+              <StackPanel x:Name="PregameButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding PregameUp}" HorizontalAlignment="Right">
+                <TextBlock Text="{Binding NightStep}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Button x:Name="NightBackButton" Classes="lv" Content="Back" Command="{Binding NightBackCommand}" IsEnabled="{Binding NightCanBack}"/>
+                <Button x:Name="NightNextButton" Classes="lv" Content="{Binding NightNextText}" Command="{Binding NightNextCommand}" IsVisible="{Binding NightCanNext}"/>
+                <Button x:Name="SkipBoardsButton" Classes="lv" Content="Lineup &amp; tactics" Command="{Binding SkipBoardsCommand}" ToolTip.Tip="Put the boards away and set your five and plan before the tip"/>
+                <Button x:Name="TipOffButton" Classes="lv gold" Content="Tip off" Command="{Binding TipOffCommand}" MinWidth="96" ToolTip.Tip="Put the boards away and start the game"/>
+              </StackPanel>
+              <StackPanel x:Name="FinalButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding FinalUp}" HorizontalAlignment="Right">
+                <Button x:Name="ToPostgameButton" Classes="lv" Content="{Binding DeskButton}" Command="{Binding ToPostgameCommand}" ToolTip.Tip="The postgame show, or the final's numbers and highlights"/>
+                <Button x:Name="NightContinueButton" Classes="lv gold" Content="Continue" Command="{Binding ContinueCommand}" MinWidth="96" ToolTip.Tip="Record the result and move on"/>
+              </StackPanel>
+            </Panel>
+          </Border>
+          <v:GameNightBoard x:Name="GameNightBoardView" DataContext="{Binding GameNight}"/>
+        </DockPanel>
       </Border>
     </Grid>
   </Grid>

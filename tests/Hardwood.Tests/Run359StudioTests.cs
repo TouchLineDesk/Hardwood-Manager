@@ -205,6 +205,7 @@ public class Run359StudioTests
         check(live.HalftimeReel!);
         Air(window, live.HalftimeReel!, $"live-{name}-half", problems);
         live.SimToEnd();
+        if (live.FinalUp) live.ToPostgameCommand.Execute(null);   // run 513: the final board first
         check(live.HalftimeReel!);
         if (!live.HalftimeReel!.Program.Local) Assert.Contains(live.HalftimeReel.Beats, b => b.Kicker == "GRADING THE PICKS");
         Air(window, live.HalftimeReel!, $"live-{name}-post", problems);

@@ -57,7 +57,7 @@ public partial class LiveGameView : UserControl
 
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp)) Fit();
+        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.BoardUp)) Fit();
     }
 
     /// <summary>M5 (run 152): the speeds (1-4, K) and the tabs and sheets (T calls, S subs, A stats, P plays; B box, H shots, G flow) from the keyboard, except while a
@@ -77,6 +77,7 @@ public partial class LiveGameView : UserControl
         if (e.Handled || _vm == null || e.KeyModifiers != Avalonia.Input.KeyModifiers.None) return;
         if (e.Source is Avalonia.Visual v && (v is ComboBox or TextBox || v.FindAncestorOfType<ComboBox>() != null || v.FindAncestorOfType<TextBox>() != null)) return;
         if (KeyAction(e.Key) is not { } act) return;
+        if (_vm.BoardUp && act.StartsWith("open:")) return;   // run 513 review: no sheet opened unseen under a game-night board
         var (kind, arg) = (act[..act.IndexOf(':')], act[(act.IndexOf(':') + 1)..]);
         if (kind == "speed") _vm.SetSpeedCommand.Execute(arg);
         else if (kind == "sound") _vm.ToggleSoundCommand.Execute(null);
@@ -142,7 +143,10 @@ public partial class LiveGameView : UserControl
         bool deskUp = _vm?.DeskUp == true, wide = deskUp;
         int span = wide ? 2 : 1;
         if (Grid.GetColumnSpan(BreakOverlay) != span) Grid.SetColumnSpan(BreakOverlay, span);
-        if (BenchPanel.IsVisible == wide) BenchPanel.IsVisible = !wide;
+        // Run 513: a game-night board covers the court and the panel; they're hidden under it, not drawn behind it.
+        bool board = _vm?.BoardUp == true;
+        if (BenchPanel.IsVisible == (wide || board)) BenchPanel.IsVisible = !(wide || board);
+        if (CourtSide.IsVisible == board) CourtSide.IsVisible = !board;
         if (StripRow.IsVisible == deskUp) StripRow.IsVisible = !deskUp;
         bool buttons = !(wide && stacked);
         if (ScoreButtons.IsVisible != buttons) ScoreButtons.IsVisible = buttons;
