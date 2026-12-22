@@ -118,6 +118,9 @@ public class DraftNightTests
             Assert.Equal(nowBeat.Team.PrimaryColor, page.BigFill);
             Assert.Equal(DraftNight.RevealLine(o, nowRow.Row), page.BigLine);
             Assert.Matches(@"^(Jumps|Slides|Lands|Up from|Not drawn)", page.BigLine);
+            Assert.DoesNotContain("1st-worst", page.BigLine);
+            // Up from the G League only for a club outside the NBA's table.
+            if (page.BigLine.StartsWith("Up from", StringComparison.Ordinal)) Assert.False(o.Outcome.Standings.Has(nowBeat.Team));
             Assert.Equal(lottery.Take(toFour).Count(b => b.Kind == DraftNight.Envelope), page.RevealLeft.Concat(page.RevealRight).Count(r => r.Open));
             foreach (var r in page.RevealLeft.Concat(page.RevealRight).Where(r => r.Open))
             {

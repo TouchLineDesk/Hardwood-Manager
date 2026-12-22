@@ -273,8 +273,12 @@ public static class DraftNight
         string odds = OddsPercent(o);
         if (row.Extra) return $"Not drawn: the extra pick, the last of the night, for winning the third-place tournament.";
         int clubs = RecordSlots(o).Count;
-        if (row.Slot is not { } s) return $"Up from the G League as a division winner, so no NBA record to rank. {odds}, like every club in the draw.";
-        string where = $"the {Ordinal(s)}-worst record of the {clubs} NBA clubs in the draw ({row.Record})";
+        // Review (run 515): only a club outside the NBA's table is coming up; an NBA club whose record a loaded summer
+        // doesn't hold gets a neutral line, not a made-up origin.
+        if (row.Slot is not { } s)
+            return o.Outcome.Standings.Has(t) ? $"Last season's record isn't kept here, so there's no place to rank. {odds}, like every club in the draw."
+                : $"Up from the G League as a division winner, so no NBA record to rank. {odds}, like every club in the draw.";
+        string where = $"{(s == 1 ? "the worst" : $"the {Ordinal(s)}-worst")} record of the {clubs} NBA clubs in the draw ({row.Record})";
         return row.Move switch
         {
             > 0 and var m => $"Jumps {m} {(m == 1 ? "spot" : "spots")}: came in with {where}. Every club had the same {odds}.",

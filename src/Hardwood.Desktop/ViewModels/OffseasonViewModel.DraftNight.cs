@@ -27,6 +27,8 @@ public sealed record RevealRowView(LotteryRevealRow Row, string Name)
     public bool Open => Row.Open;
     public bool Now => Row.Now;
     public bool Mine => Row.Mine;
+    /// <summary>Review (run 515): your own row also carries the YOU badge, so its name gets less room.</summary>
+    public double NameMax => Row.Mine ? 150 : 190;
     public Avalonia.Media.IBrush Chip => Brush(Row.Team?.PrimaryColor, "#2A3243");
     public Avalonia.Media.IBrush NameInk => Brush(Row.Open ? "#FFFFFF" : "#4A556E", "#FFFFFF");
     public Avalonia.Media.IBrush Edge => Brush(Row.Now ? "#F2B632" : Row.Mine && Row.Open ? "#8A6A1C" : "#1A2030", "#1A2030");
