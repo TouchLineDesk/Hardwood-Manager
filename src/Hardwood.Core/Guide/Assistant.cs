@@ -72,7 +72,11 @@ public static class Assistant
         // H686 (run 512): what holds Continue is the panel's first card, with the reason. Before, "One thing needs you before we
         // play on" sat over "The board is losing patience" alone, and nothing said why Clarkson had to come out.
         if (rotationHolds && heldBy != null)
+        {
+            // Review (run 512): the heads-up "X is hurt: Y starts instead" says nothing holds, so it goes while the hold card shows.
+            tasks.RemoveAll(t => t.Key.StartsWith("hurt-", StringComparison.Ordinal) && t.Key[5..].Split('.').Contains(heldBy.Id.ToString()));
             tasks.Insert(0, HoldCard(s, heldBy));
+        }
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
         if (page == "Transactions" && stage == GuideStage.Beginner && !s.InCollege && !TradesOpen(s)) tip = NoTradesPageTip;   // H369
         var notes = new List<string>();

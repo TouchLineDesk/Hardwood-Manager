@@ -446,8 +446,8 @@ public sealed partial class RotationViewModel : PageViewModel
         // players to leave him out, the engine stands someone in on the day, so the line says that in amber.
         bool holds = hurtIn != null && !ForNation && SquadRules.InjuredInRotation(Session) != null;
         RotLine = hurtIn == null ? !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready."
-            : holds || ForNation ? $"{hurtIn.Name} is injured but still in your rotation."
-            : $"{hurtIn.Name} is injured: the assistant stands someone in for him on the day.";
+            : holds || ForNation ? $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")} but still in your rotation."
+            : $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")}: the assistant stands someone in for him on the day.";
         RotLineBrush = hurtIn != null ? (holds || ForNation ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber) : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
         if (!_loading && !_display) { Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation); Shell.RefreshHeader(); }   // review: the top bar's "Fix rotation first" follows
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();

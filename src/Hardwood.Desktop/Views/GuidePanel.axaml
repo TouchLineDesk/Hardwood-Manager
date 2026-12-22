@@ -55,7 +55,7 @@
                     <StackPanel Spacing="4">
                       <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="12.5"/>
-                        <Button Grid.Column="1" Classes="nav" Padding="2" Command="{Binding Dismiss}" ToolTip.Tip="Hide this">
+                        <Button Grid.Column="1" Classes="nav" Padding="2" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" ToolTip.Tip="Hide this">
                           <c:Icon Kind="X" Width="12" Height="12"/>
                         </Button>
                       </Grid>

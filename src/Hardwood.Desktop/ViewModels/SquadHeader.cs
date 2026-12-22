@@ -163,11 +163,6 @@ public sealed class SquadHeaderModel
 /// <summary>Run 344: the Squad page's one blocking rule (Danny's mock-up: "a problem that would hurt the next game blocks").</summary>
 public static class SquadRules
 {
-    /// <summary>
-    /// A player who is out for your next game but still in the rotation you set (a starter, or minutes): Continue, Sim week and
-    /// Next game read "Fix rotation first" and open the Rotation tab until he's moved out. Null when nothing needs fixing,
-    /// including when the rotation is left to the assistant (no chart of yours: he picks around injuries on the day).
-    /// </summary>
     /// <summary>H686 (run 512): a player out for the next game who is in the chart (a starter or minutes), whether or not it holds
     /// the game (<see cref="InjuredInRotation"/>); null with no chart, no game, or nobody hurt in it.</summary>
     public static Player? HurtInChart(GameSession s)
@@ -179,6 +174,11 @@ public static class SquadRules
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// A player who is out for your next game but still in the rotation you set (a starter, or minutes): Continue, Sim week and
+    /// Next game read "Fix rotation first" and open the Rotation tab until he's moved out. Null when nothing needs fixing,
+    /// including when the rotation is left to the assistant (no chart of yours: he picks around injuries on the day).
+    /// </summary>
     public static Player? InjuredInRotation(GameSession s)
     {
         if (!s.Employed || s.Phase == SessionPhase.Offseason) return null;

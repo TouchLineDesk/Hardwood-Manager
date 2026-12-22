@@ -73,6 +73,12 @@ public class Run512PolishTests
             _out.WriteLine($"{s.Today}: {vm.PhaseText} | {vm.PhaseShort}");
             Assert.StartsWith("Promotion playoff · v ", vm.PhaseText);
             Assert.DoesNotContain("semi-final", vm.PhaseShort);
+            // Once the series is decided, the line goes back to the club's league (review).
+            for (int d = 0; d < 20 && !ps.Complete; d++) s.AdvanceDay();
+            Assert.True(ps.Complete);
+            vm.RefreshHeader();
+            _out.WriteLine($"{s.Today}: {vm.PhaseText}");
+            Assert.DoesNotContain("Promotion playoff · v", vm.PhaseText);
         }
         finally { AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
@@ -106,6 +112,7 @@ public class Run512PolishTests
             Assert.True(first.NeedsYou);
             Assert.Contains($"out until {hurt.Injury.ReturnDate:MMM d}", first.Detail);
             Assert.Equal("Rotation", first.Page);
+            Assert.DoesNotContain(advice.Tasks, t => t.Key.StartsWith("hurt-"));   // review: no "Y starts instead" beside it
             var head = SquadHeaderModel.Build(vm, "Squad");
             Assert.Contains("still in your rotation", head.Headline);
 

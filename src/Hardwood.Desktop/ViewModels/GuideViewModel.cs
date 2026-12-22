@@ -16,6 +16,8 @@ public sealed partial class GuideTaskRow : ObservableObject
     public bool College { get; init; }
     public required IRelayCommand Go { get; init; }
     public required IRelayCommand Dismiss { get; init; }
+    /// <summary>Review (run 512): a card for what holds the game can't be hidden (it would come straight back).</summary>
+    public bool CanDismiss => !Task.Key.StartsWith("rotation-hold-", StringComparison.Ordinal);
 }
 
 /// <summary>
