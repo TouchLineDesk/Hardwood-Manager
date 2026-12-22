@@ -28,6 +28,8 @@ public class DraftNightTests
         AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false });
         var problems = new List<string>();
         MainWindow? window = null;
+        bool oldMotion = DraftNightView.Motion;
+        DraftNightView.Motion = false;   // run 510: measure the stage where each beat ends up
         try
         {
             var vm = new MainViewModel();
@@ -90,6 +92,7 @@ public class DraftNightTests
             Assert.True(page.NightShowsEnvelopes);
             Assert.All(page.RepCards, r => Assert.Null(r.Team));
             Assert.Equal(lottery[toFour - 1].Line, page.NightLine);
+            if (lottery[toFour - 1].Speaker == DraftNight.Official) Assert.Equal($"DRAFT OFFICIAL · {DraftNight.Official.Name}".ToUpperInvariant(), page.NightPlate);
             Assert.Contains(page.Envelopes, e => e.Now && e.Open);
             Snap(window, "run142-lottery-envelopes");
             // Picks 4 to 1 fill the representatives' cards.
@@ -103,6 +106,8 @@ public class DraftNightTests
             Assert.False(page.CanNightNext);
             Assert.Equal(lottery[^1].Line, page.NightLine);
             Assert.True(page.NightAtDesk);
+            Assert.StartsWith("HSN DESK · ", page.NightPlate);
+            Assert.False(page.NightShowsClock);   // nobody is on the clock during the lottery
             foreach (var (w, sc) in new[] { (1280, 1.0), (1280, 1.3) })
                 foreach (var p in Scan(window, w, sc)) problems.Add($"{w}px {sc:P0} lottery close | {p}");
             window.ApplyScale(1.0); window.Width = 1480;
@@ -128,7 +133,30 @@ public class DraftNightTests
             if (o.Report.Draft.Any(d => grads.Contains(d.Player.Id)) || o.Prospects.Any(p => grads.Contains(p.Id)))
                 Assert.Contains("senior", draft[^1].Line);
             Assert.Equal("DRAFT NIGHT", page.NightTitle);
+            // Run 510: the empty stage. The opening puts pick 1's club on the clock; every line is on a name plate.
+            Assert.True(page.NightShowsClock);
+            Assert.Equal(o.PickOwners[0], page.ClockTeam);
+            Assert.Equal($"ON THE CLOCK · PICK 1 · {o.PickOwners[0].Abbreviation}", page.ClockKick);
+            Assert.False(page.NightPickIn);
+            Assert.True(page.ClockRuns);
+            // Review (run 510): a refresh re-shows the same beat without replaying it.
+            int step = page.NightStep;
+            page.Refresh();
+            Assert.Equal(step, page.NightStep);
+            Assert.True(page.NightPlate.Length > 0 && page.NightPlate == page.NightPlate.ToUpperInvariant());
+            Assert.Equal("4:00", DraftNightView.Clock(OffseasonViewModel.SecondsPerPick));
+            Assert.Equal("0:09", DraftNightView.Clock(9));
+            Assert.Equal("0:00", DraftNightView.Clock(-3));
             page.NightNextCommand.Execute(null);
+            // The first pick is in: the gold wipe runs, and pick 2's club is on the clock.
+            Assert.True(page.NightPickIn);
+            if (o.PickOwners.Count > 1)
+            {
+                Assert.Equal(o.PickOwners[1], page.ClockTeam);
+                Assert.StartsWith("ON THE CLOCK · PICK 2 · ", page.ClockKick);
+            }
+            Assert.StartsWith("HSN DESK · ", page.NightPlate);   // the desk calls each pick
+            Assert.Equal("PICK 1", page.RepCards[0].Kicker);
             Assert.True(page.NightShowsCard && page.CardHasPlayer);
             Assert.Equal(o.Report.Draft[0].Player.Name, page.CardName);
             Assert.Matches(@"^Potential \d+$", page.CardRange); // run 289: one exact number, no "(your staff's read)"
@@ -153,6 +181,7 @@ public class DraftNightTests
             // Review (run 142): in free agency the undrafted are back in the pool; the close still counts them and
             // speaks of every one of your seniors, drafted or not.
             Assert.Contains("go undrafted into free agency", page.NightLine);
+            Assert.False(page.NightShowsClock);   // the round is done: nobody on the clock
             if (grads.Count > 0) Assert.Contains("senior", page.NightLine);
             Snap(window, "run142-draft-close");
             // The lottery can be watched again; the draft keeps its place.
@@ -172,6 +201,7 @@ public class DraftNightTests
         }
         finally
         {
+            DraftNightView.Motion = oldMotion;
             window?.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             if (File.Exists(AppSettings.FilePath)) File.Delete(AppSettings.FilePath);

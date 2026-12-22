@@ -2,21 +2,35 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Hardwood.Desktop.Controls;
 using Hardwood.Desktop.Graphics;
 using Hardwood.Desktop.ViewModels;
 
 namespace Hardwood.Desktop.Views;
 
-/// <summary>Draft night's stage (B3, run 142): places the screen, the side board, the crest cards and the bubble on the rendered set.</summary>
+/// <summary>
+/// Draft night's stage (B3, run 142; graphics-only since run 510, Danny Dec 22): places the screen, the side board and the
+/// lecterns' crest cards on the empty rendered set, runs the on-the-clock countdown, and plays each beat's motion: the
+/// screen snaps in (about 0.3 s) with the HSN light sweep, and a pick's reveal runs the gold "THE PICK IS IN" wipe.
+/// </summary>
 public partial class DraftNightView : UserControl
 {
+    /// <summary>Off in tests that measure the page mid-beat, so text is always where it ends up and the clock reads 4:00.</summary>
+    public static bool Motion { get; set; } = true;
+
     private readonly BroadcastSet _set = BroadcastArt.Draft;
     /// <summary>The part of the 1920 × 1080 frame on the stage: the screen, the podium and the four lecterns.</summary>
     public static readonly Rect Crop = new(170, 90, 1600, 900);
-    private static Point At(Point p) => new(p.X - Crop.X, p.Y - Crop.Y);
-    private readonly List<(Border card, TeamLogo logo, TextBlock label)> _cards = new();
+    /// <summary>Where the lower third's foot sits on the stage (over the empty podium, clear of the crest cards).</summary>
+    private const double PlateFoot = 882;
+    private readonly List<(Border card, Border medal, TeamLogo logo, TextBlock kicker, TextBlock abbr)> _cards = new();
     private OffseasonViewModel? _vm;
+    private DispatcherTimer? _beatTimer, _clockTimer;
+    private DateTime _clockFrom;
+    private readonly TranslateTransform _slide = new();
+    private readonly TranslateTransform _sweepAt = new(-140, 0);
+    private readonly TranslateTransform _bandAt = new(-1600, 0);
 
     public DraftNightView()
     {
@@ -26,26 +40,41 @@ public partial class DraftNightView : UserControl
         var r = _set.Screen.Translate(new Vector(-Crop.X, -Crop.Y));
         Canvas.SetLeft(ScreenPanel, r.X); Canvas.SetTop(ScreenPanel, r.Y);
         ScreenPanel.Width = r.Width; ScreenPanel.Height = r.Height;
+        // The pick-is-in band crosses the screen's foot.
+        Canvas.SetTop(PickInBand, r.Bottom - 36);
+        PickInBand.RenderTransform = _bandAt;
+        ScreenBody.RenderTransform = _slide;
+        Sweep.RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), _sweepAt } };
         // The side board sits over the stage-right sign, from the screen's top down.
         Canvas.SetLeft(SideBoard, Crop.Width - 16 - SideBoard.Width); Canvas.SetTop(SideBoard, 12);
         SideBoard.MaxHeight = 470;
-        Canvas.SetTop(LowerThird, Crop.Height - 150);
         // Without the frame's JSON (a stripped build), four cards along the stage.
         var cards = _set.Cards.Length > 0 ? _set.Cards : Enumerable.Range(0, 4).Select(i => new Rect(860 + i * 255, 800, 130, 92)).ToArray();
         foreach (var cr in cards)
         {
             var rr = cr.Translate(new Vector(-Crop.X, -Crop.Y));
-            var logo = new TeamLogo { ShowRank = false, Width = rr.Height - 10, Height = rr.Height - 10, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            var label = new TextBlock { FontSize = 30, FontWeight = FontWeight.Black, Foreground = new SolidColorBrush(Color.Parse("#7C5CFF")), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            var border = new Border { Width = rr.Width, Height = rr.Height, Background = new SolidColorBrush(Color.Parse("#F4F6FA")), CornerRadius = new CornerRadius(3), Child = new Panel { Children = { logo, label } } };
+            double m = Math.Max(28, rr.Height - 40);
+            var logo = new TeamLogo { ShowRank = false, Width = m - 8, Height = m - 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var medal = new Border { Width = m, Height = m, CornerRadius = new CornerRadius(m / 2), Background = new SolidColorBrush(Color.Parse("#F4F6FA")), Child = logo, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var kicker = new TextBlock { FontSize = 13, FontWeight = FontWeight.Bold, LetterSpacing = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            var abbr = new TextBlock { FontFamily = BroadcastType.Headline, FontSize = 30, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Children = { medal, abbr } };
+            var border = new Border
+            {
+                Width = rr.Width, Height = rr.Height, CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 3),
+                Child = new StackPanel { Spacing = 2, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Children = { kicker, row } },
+            };
             Canvas.SetLeft(border, rr.X); Canvas.SetTop(border, rr.Y);
             Cards.Children.Add(border);
-            _cards.Add((border, logo, label));
+            _cards.Add((border, medal, logo, kicker, abbr));
         }
         DataContextChanged += (_, _) => Hook();
-        Bubble.SizeChanged += (_, _) => PlaceBubble();
+        LowerThird.SizeChanged += (_, _) => PlacePlate();
         EnvelopeGrid.LayoutUpdated += (_, _) => SetColumns();
         BoardList.LayoutUpdated += (_, _) => SetColumns();
+        DetachedFromVisualTree += (_, _) => { FinishBeat(); StopClock(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } RestartClock(); };
+        PlacePlate();
     }
 
     private void Hook()
@@ -53,14 +82,14 @@ public partial class DraftNightView : UserControl
         if (_vm != null) _vm.PropertyChanged -= OnVm;
         _vm = DataContext as OffseasonViewModel;
         if (_vm != null) _vm.PropertyChanged += OnVm;
-        FillCards(); PlaceBubble(); SetColumns();
+        FillCards(); SetColumns(); RestartClock();
     }
 
     private void OnVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(OffseasonViewModel.RepCards)) FillCards();
-        else if (e.PropertyName is nameof(OffseasonViewModel.NightLine) or nameof(OffseasonViewModel.NightAtPodium)) PlaceBubble();
         else if (e.PropertyName is nameof(OffseasonViewModel.EnvelopeColumns) or nameof(OffseasonViewModel.BoardColumns)) SetColumns();
+        else if (e.PropertyName == nameof(OffseasonViewModel.NightStep)) { PlayBeat(); RestartClock(); }
     }
 
     private void SetColumns()
@@ -69,29 +98,100 @@ public partial class DraftNightView : UserControl
         if (_vm != null && BoardList.ItemsPanelRoot is UniformGrid b && b.Columns != _vm.BoardColumns) b.Columns = _vm.BoardColumns;
     }
 
+    /// <summary>A sealed card is dark with a gold "?"; a revealed one takes the club's flat primary colour, its crest
+    /// medallion and its abbreviation, in ink that reads on that colour.</summary>
     private void FillCards()
     {
         var reps = _vm?.RepCards ?? new List<RepCard>();
         for (int i = 0; i < _cards.Count; i++)
         {
             var rep = i < reps.Count ? reps[i] : null;
-            var (_, logo, label) = _cards[i];
-            logo.Team = rep?.Team;
-            logo.IsVisible = rep?.Team != null;
-            label.Text = rep == null ? "" : rep.Team == null ? "?" : "";
+            var (card, medal, logo, kicker, abbr) = _cards[i];
+            card.IsVisible = rep != null;
+            if (rep == null) continue;
+            var team = rep.Team;
+            var fill = team != null && Color.TryParse(team.PrimaryColor, out var c) ? c : Color.Parse("#1A1F2A");
+            var ink = team == null ? Color.Parse("#F2B632") : Luma(fill) > 0.55 ? Color.Parse("#101318") : Colors.White;
+            card.Background = new SolidColorBrush(fill);
+            kicker.Text = rep.Kicker;
+            kicker.Foreground = new SolidColorBrush(team == null ? Color.Parse("#C9D1D9") : ink);
+            logo.Team = team;
+            medal.IsVisible = team != null;
+            abbr.Text = team?.Abbreviation ?? "?";
+            abbr.Foreground = new SolidColorBrush(ink);
         }
     }
 
-    /// <summary>The official's bubble sits below and right of his head, with its tail pointing at it.</summary>
-    private void PlaceBubble()
+    private static double Luma(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+
+    /// <summary>The lower third grows upward from its foot over the empty podium.</summary>
+    private void PlacePlate() => Canvas.SetTop(LowerThird, PlateFoot - Math.Max(LowerThird.Bounds.Height, 90));
+
+    /// <summary>The screen's snap-in: contents fade up from 25% and slide 40 px home in 300 ms (ease-out), the light sweep
+    /// crosses in 700 ms; on a pick's reveal the gold band wipes in (200 ms), holds, and wipes out by 900 ms. Every frame
+    /// is computed from the clock, so a slow machine ends on time.</summary>
+    private void PlayBeat()
     {
-        var head = At(_set.HostHead);
-        double w = Bubble.Width, h = Math.Max(Bubble.Bounds.Height, 110);
-        double x = Math.Clamp(head.X + 70, 16, Crop.Width - 16 - w);
-        double y = Math.Clamp(head.Y + 40, 16, Crop.Height - 16 - h);
-        Canvas.SetLeft(Bubble, x); Canvas.SetTop(Bubble, y);
-        var ci = System.Globalization.CultureInfo.InvariantCulture;
-        var tip = new Point(head.X + 26, head.Y + 20);
-        BubbleTail.Data = Geometry.Parse(string.Format(ci, "M {0},{1} L {2},{3} L {0},{4} Z", x + 2, y + 24, tip.X, tip.Y, y + 64));
+        if (!Motion || !IsEffectivelyVisible) { FinishBeat(); return; }
+        _beatTimer?.Stop();
+        var start = DateTime.UtcNow;
+        bool band = _vm?.NightPickIn == true;
+        Sweep.IsVisible = true;
+        PickInBand.IsVisible = band;
+        double w = ScreenPanel.Width, bw = PickInBand.Width;
+        _beatTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
+        {
+            double ms = (DateTime.UtcNow - start).TotalMilliseconds;
+            double t = Math.Clamp(ms / 300.0, 0, 1), ease = 1 - Math.Pow(1 - t, 3);
+            ScreenBody.Opacity = 0.25 + 0.75 * ease;
+            _slide.X = -40 * (1 - ease);
+            double s = Math.Clamp((ms - 120) / 700.0, 0, 1);
+            _sweepAt.X = -140 + s * (w + 280);
+            if (band)
+            {
+                double inn = Math.Clamp(ms / 200.0, 0, 1), outt = Math.Clamp((ms - 700) / 200.0, 0, 1);
+                _bandAt.X = -bw * (1 - (1 - Math.Pow(1 - inn, 3))) + bw * outt * outt;
+            }
+            if (ms >= 920) FinishBeat();
+        });
+        _beatTimer.Start();
+    }
+
+    private void FinishBeat()
+    {
+        _beatTimer?.Stop();
+        _beatTimer = null;
+        ScreenBody.Opacity = 1;
+        _slide.X = 0;
+        Sweep.IsVisible = false;
+        _sweepAt.X = -140;
+        PickInBand.IsVisible = false;
+        _bandAt.X = -PickInBand.Width;
+    }
+
+    /// <summary>The show's clock: four minutes from each beat that puts a club on the clock, counting down once a second
+    /// and holding at 0:00. Presentation only: the picks are already made, and Next moves on whatever it reads. It holds
+    /// at 4:00 on your own clock (nothing picks for you when it runs out) and runs only while the stage is on screen.</summary>
+    private void RestartClock()
+    {
+        StopClock();
+        ClockText.Text = Clock(OffseasonViewModel.SecondsPerPick);
+        if (!Motion || _vm is not { NightShowsClock: true, ClockRuns: true } || !IsEffectivelyVisible) return;
+        _clockFrom = DateTime.UtcNow;
+        _clockTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
+        {
+            int left = OffseasonViewModel.SecondsPerPick - (int)(DateTime.UtcNow - _clockFrom).TotalSeconds;
+            ClockText.Text = Clock(left);
+            if (left <= 0) StopClock();
+        });
+        _clockTimer.Start();
+    }
+
+    private void StopClock() { _clockTimer?.Stop(); _clockTimer = null; }
+
+    public static string Clock(int seconds)
+    {
+        seconds = Math.Max(0, seconds);
+        return $"{seconds / 60}:{seconds % 60:00}";
     }
 }

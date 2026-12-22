@@ -58,7 +58,7 @@ no model, texture or add-on file is in the repository or the release.
 
 | Frame | Made with | Licence |
 |---|---|---|
-| `draft-stage.jpg` (the HSN draft-night stage) | The stage, screen, side boards, podium and lecterns are modelled in code (`tools/Render/draft_stage.py`). The draft official and four team representatives are MakeHuman characters built with **MPFB 2.0.18**, dressed with the **MakeHuman system assets, CC0 pack**: skins `middleage_caucasian_male`, `young_african_male`, `young_asian_female`, `middleage_african_female`, clothes `male_elegantsuit01`, `female_elegantsuit01`, `male_casualsuit01`, hair `short01`, `short03`, `short04`, `ponytail01`, `afro01`, `eyebrow001`, `eyelashes01`, high-poly eyes. Lettering uses **Anton** (SIL Open Font License 1.1). The screen, the side board and the crest cards are drawn by the game. | MakeHuman/MPFB output and the system assets are CC0 1.0. MPFB (GPL-3.0) is a build tool only and is not distributed. |
+| `draft-stage.jpg` (the HSN draft-night stage) | The stage, screen, side boards, podium and lecterns are modelled in code (`tools/Render/draft_stage.py`); since run 510 the stage is empty (no rendered people). Lettering uses **Anton** (SIL Open Font License 1.1). The screen, the side board, the crest cards, the clock and the name plate are drawn by the game. | Rendered with Blender (`bpy`, a build tool only, not distributed). |
 
 ## Crowd audio (src/Hardwood.Desktop/Assets/Audio/Crowd)
 

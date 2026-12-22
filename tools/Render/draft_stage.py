@@ -1,19 +1,18 @@
 # The HSN draft-night stage (B3, run 142; broadcast-presentation-design.md, #984-#985).
+# Run 510 (Danny, Dec 22: no rendered humans in the presentation): the stage is empty. No official at the podium and no
+# team representatives behind the lecterns; the game carries the night with graphics (crest podium cards, the clock, a
+# name plate for whoever speaks).
 # Run:  python3 tools/Render/draft_stage.py <samples> <out.png>
-# Writes <out.png> (1920x1080) and <out>.json: the big screen's corners, the podium speaker's head, and for each of the
-# four team representatives the crest card's corners and his head, all in frame pixels. The game fills the screen,
-# paints the crests on the cards and places the speech bubble. Only the frame ships.
+# Writes <out.png> (1920x1080) and <out>.json: the big screen's corners, the podium's top ("host_head", kept under its
+# old name for older builds), and each lectern's crest card corners, all in frame pixels. The game fills the screen and
+# paints the crest cards. Only the frame ships.
 import bpy, bmesh, math, sys, os, json
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import mpfb_people
-
 OUT = os.path.abspath(sys.argv[-1]); SAMPLES = int(sys.argv[-2])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-hs = mpfb_people.enable()
 
 
 def hexc(h):
@@ -85,7 +84,7 @@ for sx in (-1, 1):
     for k in range(4):  # chevrons, the set's motif
         box((cx + off.x * 1.1, cy + off.y * 1.1, 3.0 - k * 0.0), (2.6 - k * 0.5, 0.04, 0.05), strip2, rot=(0, 0, a))
 
-# The podium, stage left, with the draft official behind it.
+# The podium, stage left (empty: the official's lines go on a name plate).
 POD = Vector((-4.6, -0.2, STAGE_Z))
 pod_body = mat("pod", hexc('#1A1F2A'), 0.25, metal=0.5, coat=0.8)
 box((POD.x, POD.y, POD.z + 0.55), (1.1, 0.6, 1.1), pod_body)
@@ -96,7 +95,7 @@ text("HSN", (POD.x, POD.y - 0.33, POD.z + 0.78), 0.32, mat("podink2", hexc('#7C5
 text("DRAFT NIGHT", (POD.x, POD.y - 0.33, POD.z + 0.42), 0.2, ink)
 OFFICIAL = (POD.x, POD.y + 0.55, POD.z)
 
-# Four team representatives, stage right, each behind a lectern with a blank crest card the game paints.
+# Four lecterns, stage right, each with a blank crest card the game paints (no representatives).
 REPS = [(-0.2 + i * 1.75, 0.35) for i in range(4)]
 card_m = mat("card", hexc('#F4F6FA'), 0.3, emit=hexc('#FFFFFF'), strength=0.25)
 lect = mat("lect", hexc('#1A1F2A'), 0.25, metal=0.5, coat=0.8)
@@ -110,24 +109,7 @@ for (x, y) in REPS:
     box((x, y - 0.235, STAGE_Z + 0.16), (1.0, 0.02, 0.03), mat(f"ls{x}", (0, 0, 0), 0.3, emit=P1, strength=3))
     cards.append(c)
 
-people = [
-    ("official", dict(gender=1.0, age=0.6, race={"asian": 0.0, "caucasian": 0.9, "african": 0.1}, skin="middleage_caucasian_male",
-                      suit="male_elegantsuit01", hair="short04", hair_rgb=(0.4, 0.38, 0.36), height=0.55), OFFICIAL, math.radians(14)),
-    ("rep1", dict(gender=1.0, age=0.5, race={"asian": 0.0, "caucasian": 0.2, "african": 0.8}, skin="young_african_male",
-                  suit="male_elegantsuit01", hair="short01", height=0.6), (REPS[0][0], REPS[0][1] + 0.45, STAGE_Z), math.radians(-4)),
-    ("rep2", dict(gender=0.0, age=0.45, race={"asian": 0.85, "caucasian": 0.15, "african": 0.0}, skin="young_asian_female",
-                  suit="female_elegantsuit01", hair="ponytail01", hair_rgb=(0.06, 0.05, 0.05), height=0.45), (REPS[1][0], REPS[1][1] + 0.45, STAGE_Z), math.radians(-8)),
-    ("rep3", dict(gender=1.0, age=0.7, race={"asian": 0.0, "caucasian": 0.85, "african": 0.15}, skin="middleage_caucasian_male",
-                  suit="male_casualsuit01", hair="short03", hair_rgb=(0.3, 0.22, 0.14), height=0.5), (REPS[2][0], REPS[2][1] + 0.45, STAGE_Z), math.radians(-12)),
-    ("rep4", dict(gender=0.0, age=0.55, race={"asian": 0.0, "caucasian": 0.3, "african": 0.7}, skin="middleage_african_female",
-                  suit="female_elegantsuit01", hair="afro01", hair_rgb=(0.05, 0.04, 0.04), height=0.5), (REPS[3][0], REPS[3][1] + 0.45, STAGE_Z), math.radians(-16)),
-]
-SCALE = 1.15
-for name, kw, loc, turn in people:
-    mpfb_people.presenter(hs, name, loc=loc, turn=turn, **kw)
-for o in bpy.data.objects:
-    if o.type == 'ARMATURE':
-        o.scale = (SCALE, SCALE, SCALE)
+SCALE = 1.15   # the old figures' scale: the podium-top and lectern points below keep their run-142 places
 
 # Truss and fixtures.
 truss = mat("truss", hexc('#2A2F3A'), 0.4, metal=0.8)
@@ -153,14 +135,14 @@ def light(kind, loc, energy, size, target, color=(1, 1, 1)):
 
 
 light('AREA', (0, -7, 6.5), 2200, 8, (0, 1, 1.4))
-light('AREA', (1, -5, 2.6), 520, 6, (1, 1, 1.8), (1.0, 0.96, 0.92))       # faces
+light('AREA', (1, -5, 2.6), 520, 6, (1, 1, 1.8), (1.0, 0.96, 0.92))       # the lecterns' fronts
 light('AREA', (-7, -2, 5), 700, 3, (-4.5, 0, 1.5), (0.85, 0.8, 1.0))
 light('AREA', (8, -2, 5), 700, 3, (3, 0.5, 1.5), (1.0, 0.9, 0.8))
 light('AREA', (0, 4, 9), 900, 10, (0, 3, 0))
 light('SPOT', (-4.6, -2.5, 8.5), 2600, 0.5, OFFICIAL, (1.0, 0.97, 0.92))   # the podium's key
 light('SPOT', (-6, 0, 9), 3000, 0.7, (-3, 5, 0), P1)
 light('SPOT', (6, 0, 9), 3000, 0.7, (3, 5, 0), P2)
-light('AREA', (1.5, 4.0, 3.4), 320, 6, (1.5, 0.5, 1.8), (0.75, 0.7, 1.0))  # back rim on the reps
+light('AREA', (1.5, 4.0, 3.4), 320, 6, (1.5, 0.5, 1.8), (0.75, 0.7, 1.0))  # back rim on the lecterns
 
 bpy.ops.object.camera_add(location=(0, -10.2, 2.6)); cam = bpy.context.object; scene.camera = cam
 cam.data.lens = 28
