@@ -176,6 +176,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ("League Leaders", "ChartColumnIncreasing", () => new LeadersViewModel(this)),
             (AwardsRacePage, "Award", () => new AwardsRaceViewModel(this)),   // run 363: Standings' third tab
             (PlayoffRacePage, "ListOrdered", () => new PlayoffRaceViewModel(this)),   // run 517: Standings' fourth tab (the HSN race board)
+            (BubbleWatchPage, "ListOrdered", () => new BubbleWatchViewModel(this)),   // run 518: a college coach's Standings tab (the HSN bubble board)
             ("Transactions", "ArrowLeftRight", () => new TransactionsViewModel(this)),
             ("Offseason", "Sun", () => new OffseasonViewModel(this)),
             ("Awards", "Award", () => new AwardsViewModel(this)),
@@ -188,7 +189,7 @@ public sealed partial class MainViewModel : ViewModelBase
             // nation on); Roster and Rotation are its tabs and leave the sidebar.
             item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(SidebarTarget(item.Name)));
             if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
-            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage) item.IsVisible = false;
+            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or BubbleWatchPage) item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -220,9 +221,9 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
-    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage ? "Standings" : page;
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or BubbleWatchPage ? "Standings" : page;
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
-    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race";
+    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", BubbleWatchPage = "Bubble watch";
 
     /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page
     /// (conference and Top 25, as drawn). Both are reached from the sidebar; links to "Schedule &amp; Results" and "Standings"
@@ -582,7 +583,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // H52 (run 84): a page closed out of work isn't refreshed (Rotation's refresh wrote a chart to the old club), and
         // if you were on one when the sack came, you go to the Board page and its open jobs.
         // Run 364 (review): a Transactions page you aren't on waits (it reads about 7,000 players); it refreshes when you open it.
-        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else if (p is not InternationalViewModel || ReferenceEquals(p, CurrentPage)) p.Refresh(); }   // run 366: so does International (opening it refreshes it)
+        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else if (p is not (InternationalViewModel or BubbleWatchViewModel) || ReferenceEquals(p, CurrentPage)) p.Refresh(); }   // run 366: so does International (opening it refreshes it); run 518 review: and the bubble board
         if (CurrentPage is PageViewModel cp && !_pages.ContainsValue(cp)) cp.Refresh();
         if (CurrentPage is PageViewModel open && IsClosed(open.Title) && !InLiveGame) Navigate("Board");
         if (CurrentPage is PreGameViewModel { Current: false } && !InLiveGame) Navigate("Home");   // run 353: the day went by

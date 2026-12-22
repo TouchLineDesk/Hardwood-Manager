@@ -20,7 +20,8 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ViewTab">
-                <Button Command="{Binding Go}" Height="30" Padding="14,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                <!-- Run 518: four tabs (Bubble watch joined); a tighter pad keeps the heading its room at 1280/130%. -->
+                <Button Command="{Binding Go}" Height="30" Padding="10,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
                   <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                 </Button>
               </DataTemplate>
