@@ -64,11 +64,15 @@ public static class Assistant
         _ => progress.SeasonsPlayed >= 1 ? GuideStage.Strategy : progress.DaysPlayed < BeginnerDays ? GuideStage.Beginner : GuideStage.Experienced,
     };
 
-    public static GuideAdvice Advise(GameSession s, string page, GuideLevel level, GuideProgress progress, bool rotationHolds = false)
+    public static GuideAdvice Advise(GameSession s, string page, GuideLevel level, GuideProgress progress, bool rotationHolds = false, Player? heldBy = null)
     {
         var stage = StageFor(level, progress);
         int day = s.Today.DayNumber;
         var tasks = Tasks(s, stage, progress).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
+        // H686 (run 512): what holds Continue is the panel's first card, with the reason. Before, "One thing needs you before we
+        // play on" sat over "The board is losing patience" alone, and nothing said why Clarkson had to come out.
+        if (rotationHolds && heldBy != null)
+            tasks.Insert(0, HoldCard(s, heldBy));
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
         if (page == "Transactions" && stage == GuideStage.Beginner && !s.InCollege && !TradesOpen(s)) tip = NoTradesPageTip;   // H369
         var notes = new List<string>();
@@ -81,6 +85,16 @@ public static class Assistant
         }
         var (gameTitle, why) = LastGame(s);
         return new GuideAdvice(stage, Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress)), tasks, title, tip, notes, gameTitle, why);
+    }
+
+    /// <summary>H686 (run 512): the card for a hurt player left in the rotation you set (it holds Continue). Never dismissed.</summary>
+    public static GuideTask HoldCard(GameSession s, Player p)
+    {
+        var next = s.NextClubGame;
+        string back = p.Injury is { } inj && inj.IsOut(s.Today) ? $" (out until {inj.ReturnDate:MMM d})" : p.OutShort(s.Today) is { Length: > 0 } o ? $" ({o})" : "";
+        return new($"rotation-hold-{p.Id}", 1, $"Take {p.Name} out of your rotation",
+            $"He can't play{back} and is still in the rotation you set{(next != null ? $" for {next.Date:MMM d}" : "")}. The game waits until he's out: "
+            + "drag a fit player onto his spot on Rotation, or press Suggest rotation.", "Rotation");
     }
 
     /// <summary>

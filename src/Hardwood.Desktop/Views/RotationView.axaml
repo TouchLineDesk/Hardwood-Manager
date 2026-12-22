@@ -28,7 +28,9 @@
       </Grid>
       <TextBlock DockPanel.Dock="Top" Text="Drag a player from the bench onto a spot on the court to swap him in. Or click one player, then the other." Classes="muted" FontSize="12"
                  TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ShowCards}"/>
-      <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
+      <!-- H693 (run 512): the totals and the warning sit above the court, not docked under it: at 1480 with the assistant open
+           the red line at the bottom covered the bench strip's cards. -->
+      <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
         <WrapPanel IsVisible="{Binding ShowTable}">
           <TextBlock Text="{Binding TotalText}" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.bad="{Binding !TotalOk}" Margin="0,0,16,0" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding ShareText}" Classes="muted" TextWrapping="Wrap"/>

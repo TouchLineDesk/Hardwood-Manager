@@ -65,14 +65,18 @@ public sealed class SquadHeaderModel
         var team = s.HumanTeam;
         var next = s.NextClubGame;
         string day = next == null ? "" : (next.Date.DayNumber - s.Today.DayNumber) switch { 0 => "tonight", 1 => "tomorrow", < 7 => next.Date.ToString("dddd"), _ => next.Date.ToString("MMM d") };
+        // H686 (run 512): "Squad ready for tomorrow." sat above two hurt starters (the chart was the assistant's, so nothing held
+        // the game). A hurt man in the chart that doesn't hold is named in amber, with who decides on the day.
+        var standIn = problem == null && next != null ? SquadRules.HurtInChart(s) : null;
         string headline = problem != null
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {problem.LastName} is hurt and still in your rotation."
+            : standIn != null ? $"Ready for {day}, short-handed: {standIn.LastName} is hurt, so the assistant stands someone in for him."
             : next != null ? $"Squad ready for {day}." : "";
         return new SquadHeaderModel
         {
             Tabs = tabs,
             Headline = headline,
-            HeadlineBrush = problem != null ? SoftRed : SoftGreen,
+            HeadlineBrush = problem != null ? SoftRed : standIn != null ? SoftAmber : SoftGreen,
             Tiles = BuildTiles(shell, s, team, problem),
         };
     }
@@ -164,6 +168,17 @@ public static class SquadRules
     /// Next game read "Fix rotation first" and open the Rotation tab until he's moved out. Null when nothing needs fixing,
     /// including when the rotation is left to the assistant (no chart of yours: he picks around injuries on the day).
     /// </summary>
+    /// <summary>H686 (run 512): a player out for the next game who is in the chart (a starter or minutes), whether or not it holds
+    /// the game (<see cref="InjuredInRotation"/>); null with no chart, no game, or nobody hurt in it.</summary>
+    public static Player? HurtInChart(GameSession s)
+    {
+        if (!s.Employed || s.Phase == SessionPhase.Offseason || s.HumanTeam.DepthChart is not { } chart || s.NextClubGame is not { } next) return null;
+        return s.HumanTeam.Roster
+            .Where(p => !p.IsAvailable(next.Date) && (chart.Starters.Contains(p.Id) || chart.MinutesTargets.GetValueOrDefault(p.Id) > 0))
+            .OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id))
+            .FirstOrDefault();
+    }
+
     public static Player? InjuredInRotation(GameSession s)
     {
         if (!s.Employed || s.Phase == SessionPhase.Offseason) return null;

@@ -251,6 +251,18 @@ public sealed partial class GameSession
     /// <summary>Money as the talks panel types it: "$1.25M".</summary>
     internal static string M2(long v) => $"${v / 1e6:F2}M";
 
+    /// <summary>H692 (run 512): what the owner will put up for a fee, in the number the check uses (<see cref="TransferBudgetLeft"/>).
+    /// A contender's one-off pot is named with the budget, so a refused bid never quotes a smaller number than the ceiling.</summary>
+    public string FeeCeilingLine(Player? p = null)
+    {
+        long budget = HumanTeam.Money.TransferBudget, pot = ContenderFund, left = TransferBudgetLeft(p);
+        long agreed = AgreedFees.Where(a => a.Key != p?.Id).Sum(a => a.Value);
+        if (pot > 0)
+            return $"he'll go up to {M2(left)} for a fee (your {M2(budget)} transfer budget plus a one-off {M2(pot)} for a contender's upgrade"
+                + (agreed > 0 ? $", less the {M2(agreed)} in fees you've agreed)." : ").");
+        return $"your transfer budget is {M2(budget)}" + (left < budget ? $", {M2(left)} of it left after the fees you've agreed." : ".");
+    }
+
     /// <summary>Bid for a player under contract. On acceptance, talk to him about personal terms.</summary>
     public BidReply Bid(Player p, long fee)
     {
@@ -261,8 +273,7 @@ public sealed partial class GameSession
         if (HumanTeam.Money.Embargo)
             return new(BidAnswer.Rejected, 0, "The club is under a transfer embargo: the debt is more than half a season's revenue. Free agents only, within the wage budget, until it recovers.");
         if (fee > TransferBudgetLeft(p))
-            return new(BidAnswer.Rejected, 0, $"The owner won't fund it: your transfer budget is ${HumanTeam.Money.TransferBudget / 1e6:F2}M"
-                + (TransferBudgetLeft(p) < HumanTeam.Money.TransferBudget ? $", ${TransferBudgetLeft(p) / 1e6:F2}M of it left after the fees you've agreed." : "."));
+            return new(BidAnswer.Rejected, 0, "The owner won't fund it: " + FeeCeilingLine(p));
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance, PaidFor(p));

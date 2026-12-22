@@ -200,7 +200,8 @@ public sealed partial class GuideViewModel : ObservableObject
     {
         if (!On || _shell.Session is not { } s) return;
         _lastDate ??= s.Today; _lastPhase ??= s.Phase;
-        var advice = Assistant.Advise(s, _page, Settings.GuideLevel, Settings.GuideProgress, SquadRules.InjuredInRotation(s) != null);
+        var held = SquadRules.InjuredInRotation(s);
+        var advice = Assistant.Advise(s, _page, Settings.GuideLevel, Settings.GuideProgress, held != null, held);
         Headline = advice.Headline;
         StageText = advice.Stage switch { GuideStage.Beginner => "Learning the ropes", GuideStage.Experienced => "Settling in", _ => "Strategy" };
         PageTitle = advice.PageTitle;

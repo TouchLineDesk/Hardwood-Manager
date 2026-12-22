@@ -136,9 +136,9 @@ public sealed partial class TransactionsViewModel : PageViewModel
         int n = s.HumanTeam.Roster.Count, max = s.MyRosterMax, shortBy = s.MyRosterShort;
         Tiles = new[]
         {
-            new TxTile("TRANSFER BUDGET · FEES", Budgets.Money(left), 100.0 * left / Math.Max(1, m.TransferBudget + spent), Drawn.GreenBar,
-                m.Embargo ? "Transfer embargo: free agents only" : left < m.TransferBudget ? $"{Budgets.Money(m.TransferBudget - left)} kept for agreed fees" : spent > 0 ? $"{Budgets.Money(spent)} spent lately" : "From the owner, for fees", m.Embargo || left <= 0 ? Drawn.Red : Drawn.Green,
-                m.Embargo ? "The debt is more than half a season's revenue. Free agents only, within the wage budget, until it recovers." : "What the owner allows for transfer fees. Half of every fee you receive is added."),
+            new TxTile("TRANSFER BUDGET · FEES", Budgets.Money(left), 100.0 * left / Math.Max(1, m.TransferBudget + s.ContenderFund + spent), Drawn.GreenBar,
+                m.Embargo ? "Transfer embargo: free agents only" : s.ContenderFund > 0 ? $"{Budgets.Money(m.TransferBudget)} budget + {Budgets.Money(s.ContenderFund)} contender's push" : left < m.TransferBudget ? $"{Budgets.Money(m.TransferBudget - left)} kept for agreed fees" : spent > 0 ? $"{Budgets.Money(spent)} spent lately" : "From the owner, for fees", m.Embargo || left <= 0 ? Drawn.Red : Drawn.Green,
+                m.Embargo ? "The debt is more than half a season's revenue. Free agents only, within the wage budget, until it recovers." : s.ContenderFund > 0 ? $"What the owner allows for transfer fees: the {Budgets.Money(m.TransferBudget)} budget plus a one-off {Budgets.Money(s.ContenderFund)} he puts up for one upgrade while you're a contender. Half of every fee you receive is added." : "What the owner allows for transfer fees. Half of every fee you receive is added."),
             new TxTile("WAGE ROOM", room >= 0 ? Budgets.Money(room) : $"{Budgets.Money(-room)} over", Math.Clamp(100.0 * committed / Math.Max(1, budget), 0, 100), room > 0 ? Drawn.GreenBar : Drawn.RedBar,
                 $"{Budgets.Money(committed)} of the {Budgets.Money(budget)} wage budget used", room > 0 ? Drawn.Green : Drawn.Red,
                 s.MyBudgetLine + (kept > 0 ? $" · {Budgets.Money(kept)} of the rest is kept for committed seniors and the minimum deals your roster still needs" : "")),

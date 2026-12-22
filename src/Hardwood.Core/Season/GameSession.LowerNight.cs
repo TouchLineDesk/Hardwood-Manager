@@ -148,6 +148,6 @@ public sealed partial class GameSession
         var r = PromotionRace.Of(c, HumanTeam, Today.AddDays(-1));
         if (r == null || r.Me.W + r.Me.L == 0) return "";
         string place = AwardsEngine.Ordinal(r.Place).ToUpperInvariant(), div = r.Division.ToUpperInvariant();
-        return r.First ? r.Back < 0 ? $"1ST IN {div}" : $"LEVEL 1ST IN {div}" : $"{place} IN {div} · {r.Back:0.#} GB";
+        return r.First ? r.Back < 0 ? $"1ST IN {div}" : $"TIED 1ST IN {div}" : $"{place} IN {div} · {r.Back:0.#} GB";
     }
 }

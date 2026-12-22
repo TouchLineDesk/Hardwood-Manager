@@ -442,8 +442,13 @@ public sealed partial class RotationViewModel : PageViewModel
         TotalText = TotalLine(total, hurt, GameTotal);
         HandOut = TotalOk ? "Balanced" : total < GameTotal ? $"{GameTotal - total:0} to hand out" : $"{total - GameTotal:0} too many";
         var hurtIn = Rows.FirstOrDefault(r => !r.Healthy && (r.IsStarter || r.Minutes > 0));
-        RotLine = hurtIn != null ? $"{hurtIn.Name} is injured but still in your rotation." : !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready.";
-        RotLineBrush = hurtIn != null ? SquadHeaderModel.SoftRed : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
+        // H686 (run 512): red only when the hurt man holds the game (a rotation you set); with the assistant's chart, or too few fit
+        // players to leave him out, the engine stands someone in on the day, so the line says that in amber.
+        bool holds = hurtIn != null && !ForNation && SquadRules.InjuredInRotation(Session) != null;
+        RotLine = hurtIn == null ? !TotalOk ? $"Starting five is fit. Balance the minutes to {GameTotal:0}." : "Rotation ready."
+            : holds || ForNation ? $"{hurtIn.Name} is injured but still in your rotation."
+            : $"{hurtIn.Name} is injured: the assistant stands someone in for him on the day.";
+        RotLineBrush = hurtIn != null ? (holds || ForNation ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber) : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
         if (!_loading && !_display) { Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation); Shell.RefreshHeader(); }   // review: the top bar's "Fix rotation first" follows
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();
         var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
