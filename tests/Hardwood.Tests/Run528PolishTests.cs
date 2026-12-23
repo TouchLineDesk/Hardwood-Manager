@@ -67,10 +67,15 @@ public class Run528PolishTests
         Assert.True(Said("'s three for the lead", Lines(hf, af, 64, 92, 93, 2, E(PlayKind.Shot, 64, 92, 93))).Big);
         Assert.True(Said("'s three to tie it", Lines(hf, af, 20, 90, 93, 2, E(PlayKind.Shot, 20, 90, 93))).Big);
         Assert.Contains("still trail by 3", Said("misses!", Lines(hf, af, 40, 90, 93, 2, E(PlayKind.Shot, 40, 90, 93, zone: ShotZone.Rim))).Text);
-        // The line: two shots, down one.
-        var ft = Lines(hf, af, 30, 90, 91, 2, E(PlayKind.FreeThrow, 30, 90, 91), E(PlayKind.FreeThrow, 30, 91, 91, made: true));
+        // The clock run out: no time is named.
+        Assert.EndsWith("turns it over as time runs out!", Said("turns it over", Lines(hf, af, 0, 94, 92, 2, E(PlayKind.Turnover, 0, 94, 92))).Text);
+        // Review: a college trip down two reads the same whether the front end drops or not (it may be a one-and-one).
+        string Trip(params PlayEvent[] shots) => Said("goes to the line", Lines(hf, af, 30, 89, 91, 2, shots)).Text;
+        Assert.Equal(Trip(E(PlayKind.FreeThrow, 30, 89, 91)), Trip(E(PlayKind.FreeThrow, 30, 90, 91, made: true), E(PlayKind.FreeThrow, 30, 91, 91, made: true)));
+        // The line, level.
+        var ft = Lines(hf, af, 30, 91, 91, 2, E(PlayKind.FreeThrow, 30, 91, 91), E(PlayKind.FreeThrow, 30, 92, 91, made: true));
         Assert.True(Said("with a chance to take the lead", ft).Big);
-        Assert.Contains("Texas Tech lead 91-90", Said("misses from the line", ft).Text);
+        Assert.Contains("All square at 91-91", Said("misses from the line", ft).Text);
 
         // The same plays in the first half, with a big lead, or with three minutes left read as before.
         foreach (var (period, clock, h, a) in new[] { (1, 87.0, 43, 42), (2, 87.0, 93, 80), (2, 180.0, 93, 92) })
@@ -147,11 +152,17 @@ public class Run528PolishTests
         foreach (var row in men)
         {
             tx.PickTarget(row);
+            tx.BidFee = 0;
             var line = Assert.Single(tx.Desk!.Checks, c => c.Head.StartsWith("Wages fit"));
             var w = s.WageFit(row.Player);
             _out.WriteLine($"{row.Player.Name}: {line.Head} | {line.Text}");
             Assert.True(w.Ask <= w.Room + s.ContenderStretchFor(row.Player));
             Assert.Contains($"of the {Budgets.Money(w.Room + s.ContenderStretchFor(row.Player))} the owner allows", line.Head);
+            // Review: the push is one pot. A bid that takes all of it leaves only your own room for his wage.
+            tx.BidFee = (s.HumanTeam.Money.TransferBudget + s.ContenderFund) / 1_000_000m;
+            var after = Assert.Single(tx.Desk!.Checks, c => c.Head.StartsWith("Wages"));
+            _out.WriteLine($"  after a full bid: {after.Head} | {after.Text}");
+            Assert.StartsWith("Wages won't fit after this fee", after.Head);
         }
     }
 

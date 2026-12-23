@@ -75,7 +75,7 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private int _trackerStamp;
     /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
     public bool TrackerEntranceDue { get; set; }
-    private string _trackerShown = "";
+    private string? _trackerShown;
 
     private void ReadTracker() => _trackerBoard = Session is { } s && s.Employed && !s.InCollege ? s.FreeAgencyBoard() : null;
 

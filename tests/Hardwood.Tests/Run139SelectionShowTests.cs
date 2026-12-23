@@ -166,6 +166,21 @@ public class Run139SelectionShowTests
                 Assert.Equal(board.Bounds.Width < SelectionShowView.NarrowBelow, board.Narrow);
                 if (scale > 1) Assert.True(board.Narrow);
                 Assert.True(board.Bounds.Width * scale / board.BoardWidth > 0.7, $"{width}/{scale}: {board.Bounds.Width:0} wide");
+                // Review: the longest close (left out, next four out, an NIT invitation) keeps its last word at every width.
+                string line = college.BubbleText;
+                college.BubbleText = "Mississippi Valley State didn't hear their name: next four out. The NIT has called: a home game on Tuesday against Southeast Missouri State. "
+                    + "The last team in was Loyola Marymount; Massachusetts Lowell, Stephen F. Austin and Northern Illinois just missed. The bracket is out: see you Thursday.";
+                Settle(window);
+                foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{width}px {scale:P0} longest close | {p}");
+                if (scale > 1 && Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } dir)
+                {
+                    foreach (var sv in window.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>()) sv.Offset = new Avalonia.Vector(0, 420);
+                    Settle(window);
+                    using (var f = window.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, "run528-longest-close.png"));
+                    foreach (var sv in window.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>()) sv.Offset = default;
+                }
+                college.BubbleText = line;
+                Settle(window);
                 if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)
                 {
                     using var frame = window.CaptureRenderedFrame();

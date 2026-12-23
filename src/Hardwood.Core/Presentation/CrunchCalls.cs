@@ -47,21 +47,24 @@ public static class CrunchCalls
     public static string? Turnover(PossessionInput input, PlayEvent e, string who)
     {
         if (!On(input, e)) return null;
+        if (Expired(e)) return $"{who} turns it over as time runs out!";
         int m = -Margin(e);   // from the side that now has the ball
         string side = e.Home ? input.AwayName : input.HomeName;
         return $"{who} turns it over! {side} ball, {(m == 0 ? "all square" : m > 0 ? $"up {m}" : $"down {-m}")} with {TimeLeft(e.Clock)} left";
     }
 
-    /// <summary>A trip to the line in crunch time (<paramref name="shots"/> free throws); null outside it.</summary>
+    /// <summary>A trip to the line in crunch time (<paramref name="shots"/> free throws he is sure of); null outside it.</summary>
     public static string? ToTheLine(PossessionInput input, PlayEvent e, string who, int shots)
     {
         if (!On(input, e)) return null;
         int m = Margin(e);
-        return m > 0 ? $"{who} goes to the line, up {m} with {TimeLeft(e.Clock)} left"
+        return m > 0 ? $"{who} goes to the line, up {m} with {(Expired(e) ? "no time" : TimeLeft(e.Clock))} left"
             : m > -shots ? $"{who} goes to the line with a chance to take the lead"
             : m == -shots ? $"{who} goes to the line with a chance to tie it"
-            : $"{who} goes to the line, down {-m} with {TimeLeft(e.Clock)} left";
+            : $"{who} goes to the line, down {-m} with {(Expired(e) ? "no time" : TimeLeft(e.Clock))} left";
     }
+
+    private static bool Expired(PlayEvent e) => e.Clock < 0.1;
 
     /// <summary>"1:27", or "15 seconds" inside the last minute.</summary>
     public static string TimeLeft(double clock)

@@ -245,7 +245,7 @@ public sealed partial class GameSession
         var w = WageFit(p);
         if (w.CanFit) return null;
         return $"The owner won't fund his wages: {p.Name} asks {M2(w.Ask)} a year (at least {M2(w.Least)} after talks), "
-            + $"and your wage room is {M2(Math.Max(0, w.Room))}. Free up wages first (sell or release someone).";
+            + $"and {(ContenderStretchFor(p) is > 0 and var push ? $"the most the owner allows for him is {M2(Math.Max(0, w.Room + push))}" : $"your wage room is {M2(Math.Max(0, w.Room))}")}. Free up wages first (sell or release someone).";
     }
 
     /// <summary>Money as the talks panel types it: "$1.25M".</summary>

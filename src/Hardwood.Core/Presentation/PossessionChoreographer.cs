@@ -1517,7 +1517,9 @@ public static class PossessionChoreographer
                             if (li < 4 && (k / 5 != shooterSide || li >= 2)) Drift(k, t, t + LineUpTime, lane[li++]);
                             else Drift(k, t, t + LineUpTime, S(28 + J(rng, 2), 25 + J(rng, 14)));
                         }
-                        int shots = ev.Skip(i).TakeWhile(x => x.Kind == PlayKind.FreeThrow && x.Actor == e.Actor).Count();
+                        // Review: a college bonus trip may be a one-and-one, whose length would tell the result before the shot:
+                        // only the first shot is counted on there.
+                        int shots = input.Periods == 2 ? 1 : ev.Skip(i).TakeWhile(x => x.Kind == PlayKind.FreeThrow && x.Actor == e.Actor).Count();
                         c.Lines.Add(new(t, CrunchCalls.ToTheLine(input, e, N(e.Actor), shots) ?? $"{N(e.Actor)} goes to the line", CrunchCalls.On(input, e)));
                         Act(t, "line-up", sh);
                         if (sh >= 0) c.Ball.Add(new BallSegment(t, t + LineUpTime, BallMode.Held, sh, -1, default, default, 0));

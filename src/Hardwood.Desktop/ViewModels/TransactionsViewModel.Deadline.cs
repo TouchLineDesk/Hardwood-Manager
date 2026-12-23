@@ -65,7 +65,7 @@ public sealed partial class TransactionsViewModel
     [ObservableProperty] private int _deadlineStamp;
     /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
     public bool DeadlineEntranceDue { get; set; }
-    private string _deadlineShown = "";
+    private string? _deadlineShown;   // review: null until drawn, so a window with no deals yet plays its entrance too
 
     private void ReadDeadline()
     {

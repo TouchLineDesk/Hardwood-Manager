@@ -134,14 +134,14 @@
 
           <!-- The desk's line on a lower third, hanging off a name plate (no presenter on screen). -->
           <Border x:Name="SsDesk" Canvas.Left="32" Canvas.Top="616" Width="1216" Height="88" CornerRadius="10" Background="#141B2E" ClipToBounds="True">
-            <Grid ColumnDefinitions="Auto,*">
-              <Border Background="#F2B632" Padding="18,0" MinWidth="220">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+              <Border x:Name="SsPlate" Grid.RowSpan="2" Background="#F2B632" Padding="18,0" MinWidth="220">
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                   <TextBlock Text="HSN DESK" FontSize="11" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#141007"/>
                   <TextBlock Text="{Binding BubbleSpeaker}" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
                 </StackPanel>
               </Border>
-              <TextBlock x:Name="SsLine" Grid.Column="1" Text="{Binding BubbleText}" FontSize="19" Foreground="White" TextWrapping="Wrap" MaxLines="3"
+              <TextBlock x:Name="SsLine" Grid.Column="1" Grid.RowSpan="2" Text="{Binding BubbleText}" FontSize="19" Foreground="White" TextWrapping="Wrap" MaxLines="3"
                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="20,0"/>
             </Grid>
           </Border>

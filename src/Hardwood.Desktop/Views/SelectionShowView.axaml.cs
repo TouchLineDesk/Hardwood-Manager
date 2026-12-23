@@ -75,8 +75,16 @@ public partial class SelectionShowView : UserControl
         Card.Width = narrow ? inner : 600;
         // Narrow: the card, the desk's line under it, then the region's bracket.
         SsDesk.Width = inner;
-        SsDesk.Height = tight ? 160 : narrow ? 124 : 88;
-        SsLine.MaxLines = tight ? 6 : narrow ? 5 : 3;
+        // Review: the name plate goes above the line, which gets the whole width (the close with an NIT invitation is long).
+        SsDesk.Height = tight ? 224 : narrow ? 180 : 88;
+        SsLine.MaxLines = tight ? 7 : narrow ? 5 : 3;
+        SsPlate.Height = narrow ? 44 : double.NaN;
+        Grid.SetRowSpan(SsPlate, narrow ? 1 : 2);
+        Grid.SetColumnSpan(SsPlate, narrow ? 2 : 1);
+        Grid.SetRow(SsLine, narrow ? 1 : 0);
+        Grid.SetRowSpan(SsLine, narrow ? 1 : 2);
+        Grid.SetColumn(SsLine, narrow ? 0 : 1);
+        Grid.SetColumnSpan(SsLine, narrow ? 2 : 1);
         double under = 616 + SsDesk.Height + 16;
         Canvas.SetLeft(SsBracket, narrow ? 32 : 664);
         Canvas.SetTop(SsBracket, narrow ? under : 148);
