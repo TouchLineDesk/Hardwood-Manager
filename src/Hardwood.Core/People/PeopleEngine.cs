@@ -447,6 +447,32 @@ public static class PeopleEngine
         }
     }
 
+    /// <summary>H683 (run 520): the weeks a squad that played together last season counts on a new career's first day (a
+    /// settled group, at the line of <see cref="ChemistryFactors"/>).</summary>
+    public const int DayOneWeeks = 30;
+
+    /// <summary>
+    /// H683 (run 520): a new career's first day. Every player used to start at morale 60 and every club with "Lots of new
+    /// faces" (no weeks together), so a squad that played together last season read as strangers. Here the men already on
+    /// the club count a season together (<see cref="DayOneWeeks"/>); this season's rookies (a college club's freshmen) are
+    /// the new faces. Chemistry starts at what that room warrants, and each player's morale at his own situation (role,
+    /// wage, coach, the room), not a flat 60. A club already seeded (any weeks counted) is left alone.
+    /// </summary>
+    public static void SeedDayOne(Team team, Finance finance, DateOnly today, int season, double salaryScale = 1, bool college = false)
+    {
+        if (team.WeeksTogether.Count > 0 || team.Roster.Count == 0) return;
+        foreach (var p in team.Roster)
+            team.WeeksTogether[p.Id] = IsNewFace(p, today, season, college) ? 1 : DayOneWeeks; // 1, not 0: the first weekly update isn't his arrival (Joined) again (review)
+        team.Chemistry = Math.Clamp(Neutral + ChemistryFactors(team, college).Sum(x => x.effect), 10, 98);
+        foreach (var p in team.Roster)
+            p.Morale = Target(Factors(p, team, 0, null, finance, today, salaryScale, college));
+    }
+
+    /// <summary>H683: new to the club on day one: a rookie of this season, or a college freshman.</summary>
+    public static bool IsNewFace(Player p, DateOnly today, int season, bool college) =>
+        college ? College.CollegeWorld.ClassYearOf(p, College.CollegeWorld.SchoolYear(today))?.Year == 1
+                : p.RookieSeason is { } r && r >= season;
+
     /// <summary>A player joining a new team gets a fresh start.</summary>
     public static void Joined(Player p) { p.Morale = Math.Max(p.Morale, 58); p.TradeRequested = false; p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null; p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null; }
 }

@@ -25,14 +25,17 @@ public sealed record RaceBoardRow(PlayoffRace.Row Row, int Move, bool Hit, bool 
     public IBrush MoveInk => Move > 0 ? Drawn.B("#34D399") : Drawn.B("#FF7B72");
     public bool HasTag => Row.Tag.Length > 0;
     public string Tag => Row.Tag;
-    public IBrush TagBg => Row.Tag switch { "CLINCHED" => Drawn.B("#13392A"), "ELIMINATED" => Drawn.B("#2A2A2A"), _ => Drawn.B("#3A2F12") };
-    public IBrush TagFg => Row.Tag switch { "CLINCHED" => Drawn.B("#34D399"), "ELIMINATED" => Drawn.B("#9A9A9A"), _ => Drawn.B("#F2C94C") };
+    public IBrush TagBg => Row.Tag switch { "CLINCHED" => Drawn.B("#13392A"), "ELIMINATED" or "SAFE" => Drawn.B("#2A2A2A"), "PROMO PLAYOFF" or "RELEGATED" => Drawn.B("#3A1A1A"), _ => Drawn.B("#3A2F12") };
+    public IBrush TagFg => Row.Tag switch { "CLINCHED" => Drawn.B("#34D399"), "ELIMINATED" or "SAFE" => Drawn.B("#9A9A9A"), "PROMO PLAYOFF" or "RELEGATED" => Drawn.B("#FF7B72"), _ => Drawn.B("#F2C94C") };
     /// <summary>What the tag means, in plain words (the tag's tooltip).</summary>
     public string TagTip => Row.Tag switch
     {
         "CLINCHED" => Row.DivPlace > 0 ? "Sure of a top-two place in the division: a playoff place, whatever happens." : "Sure of a top-six place: straight into the playoffs, whatever happens.",
         "CLINCHED PLAY-IN" => "Sure of at least 10th: the play-in, whatever happens.",
         "ELIMINATED" => Row.DivPlace > 0 ? "Can't finish in the division's top three: no playoffs, no third-place event." : "Can't finish in the top ten: the season ends with the last game.",
+        "PROMO PLAYOFF" => $"Sure to finish last in the {Row.Team.Division}: a best-of-three promotion playoff against the tier-2 division winner to stay up.",
+        "RELEGATED" => $"Sure to finish last in the {Row.Team.Division}: down a tier at the end of the summer.",
+        "SAFE" => $"Can't reach the top two any more, but can't finish last in the {Row.Team.Division}: no promotion playoff.",
         "3RD AT BEST" => "Can't reach the division's top two any more: third (the third-place event) is the best left.",
         var t when t.StartsWith("MAGIC") => $"Magic number {Row.Magic}: wins by {Row.Team.City} plus losses by the club chasing them that clinch a playoff place.",
         var t when t.StartsWith("ELIM IN") => $"{Row.Tragic} more {Row.Team.City} losses (or wins by the club ahead) and they're out.",
@@ -51,6 +54,7 @@ public sealed record RaceBoardRow(PlayoffRace.Row Row, int Move, bool Hit, bool 
     {
         PlayoffRace.Zone.Playoffs => "#34D399",
         PlayoffRace.Zone.PlayIn or PlayoffRace.Zone.ThirdPlace => "#F2B632",
+        PlayoffRace.Zone.Bottom => "#FF7B72",
         _ => "#4A556E",
     };
 }
@@ -180,14 +184,18 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
             // A tag the night settled glows too.
             var before = PlayoffRace.Of(s, _conf, board.Date, false)!;
             foreach (var r in board.Rows)
-                if (before.Rows.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Tag != r.Tag && (r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn)) changed.Add(r.Team.Id);
+                if (before.Rows.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Tag != r.Tag && (r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn || r.CertainBottom && !b.CertainBottom || r.SafeFromBottom && !b.SafeFromBottom)) changed.Add(r.Team.Id);
         }
         var shared = s.League.Teams.GroupBy(t => t.City).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         Rows = board.Rows.Select(r => new RaceBoardRow(r, board.Move(r.Team), changed.Contains(r.Team.Id),
             !board.Divisions && (r.Rank == PlayoffRace.Direct || r.Rank == PlayoffRace.PlayInLast) && r.Rank < board.Rows.Count,
             Drawn.B(r.Rank == PlayoffRace.Direct ? "#34D399" : "#F2B632"), shared.Contains(r.Team.City) ? r.Team.FullName : r.Team.City)).ToList();
         Legend = board.Divisions
-            ? new[] { new RaceLegend("Top two in a division: playoffs", Drawn.B("#34D399")), new RaceLegend("Third in a division: third-place event", Drawn.B("#F2B632")), new RaceLegend("The rest: the lottery", Drawn.B("#4A556E")) }
+            ? board.Bottom != PlayoffRace.BottomFate.None
+                // H704 (run 520): with a pyramid below, the last place in each division is the promotion playoff (or the drop).
+                ? new[] { new RaceLegend("Top two in a division: playoffs", Drawn.B("#34D399")), new RaceLegend("Third: third-place event", Drawn.B("#F2B632")),
+                          new RaceLegend(board.Bottom == PlayoffRace.BottomFate.Relegated ? "Last in a division: relegated" : "Last in a division: promotion playoff (relegation)", Drawn.B("#FF7B72")) }
+                : new[] { new RaceLegend("Top two in a division: playoffs", Drawn.B("#34D399")), new RaceLegend("Third in a division: third-place event", Drawn.B("#F2B632")), new RaceLegend("The rest: the lottery", Drawn.B("#4A556E")) }
             : new[] { new RaceLegend($"1–{PlayoffRace.Direct}: playoffs", Drawn.B("#34D399")), new RaceLegend($"{PlayoffRace.Direct + 1}–{PlayoffRace.PlayInLast}: play-in", Drawn.B("#F2B632")),
                       new RaceLegend($"{PlayoffRace.PlayInLast + 1}–{board.Rows.Count}: lottery", Drawn.B("#4A556E")) };
         PanelTitle = board.Results ? (board.Date == s.Today.AddDays(-1) ? "LAST NIGHT'S RESULTS" : "THE NIGHT'S RESULTS")

@@ -99,10 +99,10 @@
             <StackPanel Spacing="8">
               <ItemsControl ItemsSource="{Binding Legend}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceLegend">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-                    <Border Width="14" Height="4" Background="{Binding Swatch}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Text}" FontSize="13" Foreground="#C3CAD6"/>
-                  </StackPanel>
+                  <Grid ColumnDefinitions="22,*" Margin="0,0,0,6">
+                    <Border Width="14" Height="4" Background="{Binding Swatch}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="13" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                  </Grid>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock x:Name="PrSummary" Text="{Binding Summary}" FontSize="12" Foreground="#8A94A6" TextWrapping="Wrap"/>

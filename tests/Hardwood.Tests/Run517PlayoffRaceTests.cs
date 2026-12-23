@@ -74,6 +74,16 @@ public class Run517PlayoffRaceTests
             bool divisions = Postseason.UsesDivisions(s.League);
             Assert.All(race.Rows, r => Assert.False(r.HasTag));
             Assert.Equal("EASTERN CONFERENCE", race.Heading);
+            // H706 (run 520): before anyone has played, the previews name no places (they were only the 0-0 tie order).
+            Assert.All(race.Games, g => Assert.DoesNotMatch(@"\d+(st|nd|rd|th) at \d+(st|nd|rd|th)", g.Line));
+            // H704 (run 520): with a pyramid below, the legend names the last place's fate, not "the lottery".
+            var bottom = PlayoffRace.BottomOf(s, divisions);
+            if (bottom != PlayoffRace.BottomFate.None)
+            {
+                Assert.Contains(race.Legend, l => l.Text.StartsWith("Last in a division"));
+                Assert.DoesNotContain(race.Legend, l => l.Text.Contains("lottery"));
+            }
+            _out.WriteLine($"divisions {divisions}, bottom {bottom}; legend: {string.Join(" · ", race.Legend.Select(l => l.Text))}");
             Scan("opening");
             Snap("run517-race-opening.png");
 
@@ -124,6 +134,10 @@ public class Run517PlayoffRaceTests
                         if (r.ClinchedPlayIn) Assert.True(top <= PlayoffRace.PlayInLast, $"{r.Team.Abbreviation} sure of the play-in on {b.Date} finished {top}");
                         if (r.Eliminated) Assert.True(top > (divisions ? 3 : PlayoffRace.PlayInLast), $"{r.Team.Abbreviation} ELIMINATED on {b.Date} finished {top}");
                         if (r.Tag == "3RD AT BEST") Assert.True(top > 2, $"{r.Team.Abbreviation} out of the top two on {b.Date} finished {top}");
+                        // H704 (run 520): sure of the last place, or safe from it, holds to the end.
+                        int divSize = table.Count(t => t.Division == r.Team.Division);
+                        if (r.CertainBottom) Assert.True(top == divSize, $"{r.Team.Abbreviation} sure of last on {b.Date} finished {top} of {divSize}");
+                        if (r.SafeFromBottom) Assert.True(top < divSize, $"{r.Team.Abbreviation} safe on {b.Date} finished last");
                     }
             }
             // With every game played the table is final: the zones settle every tag (run 517 review), ties on wins included.
@@ -132,6 +146,15 @@ public class Run517PlayoffRaceTests
                 var end = PlayoffRace.Of(s, c, s.Schedule.Max(g => g.Date), true)!;
                 Assert.Equal(divisions ? 8 : PlayoffRace.Direct, end.Rows.Count(r => r.ClinchedPlayoffs));
                 Assert.All(end.Rows.Where(r => r.Zone == PlayoffRace.Zone.Out), r => Assert.True(r.Eliminated, $"{r.Team.Abbreviation} out but not ELIMINATED"));
+                // H704 (run 520): the last club in each division wears the promotion playoff (or the drop), the rest are safe.
+                if (end.Bottom != PlayoffRace.BottomFate.None)
+                {
+                    int divs = end.Rows.Select(r => r.Team.Division).Distinct().Count();
+                    Assert.Equal(divs, end.Rows.Count(r => r.Zone == PlayoffRace.Zone.Bottom));
+                    Assert.All(end.Rows.Where(r => r.Zone == PlayoffRace.Zone.Bottom), r => Assert.Equal(PlayoffRace.BottomTag(end.Bottom), r.Tag));
+                    Assert.All(end.Rows.Where(r => r.Zone != PlayoffRace.Zone.Bottom), r => Assert.True(r.SafeFromBottom));
+                    _out.WriteLine($"{c} final: " + string.Join(" | ", end.Rows.Select(r => $"{r.Team.Abbreviation} {r.Wl} {r.Tag}")));
+                }
             }
             int tags = boards.Sum(b => b.Rows.Count(r => r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn));
             _out.WriteLine($"settled tags checked: {tags}");
