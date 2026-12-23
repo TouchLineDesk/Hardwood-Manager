@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.FinalsView"
+             x:DataType="vm:FinalsViewModel">
+  <!-- Run 525 (broadcast package item 6; Danny's canvas board "The Finals"): intro, series tracker and champions on one HSN
+       board, 1280×720 scaled to the page (800 wide with the games in two rows on a narrow page; FinalsView.axaml.cs). -->
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <TextBlock Text="The Finals" Classes="h1" Margin="0,0,16,4" VerticalAlignment="Center"/>
+      <Border x:Name="FnTabs" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center" Margin="0,0,0,4">
+        <ItemsControl ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ViewTab">
+            <Button Command="{Binding Go}" Height="30" Padding="14,0" Margin="0,0,4,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+              <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </WrapPanel>
+    <Panel>
+    <TextBlock x:Name="FnNone" IsVisible="{Binding NoBoard}" Text="The Finals board opens once both conference finals are over." Classes="muted" TextWrapping="Wrap" VerticalAlignment="Top"/>
+    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" IsVisible="{Binding HasBoard}">
+      <Panel x:Name="Board" Width="1280" Height="720" Background="#0B0F19" ClipToBounds="True">
+        <!-- Stage 1: the conference champions. -->
+        <Panel x:Name="FnIntro" IsVisible="{Binding ShowIntro}">
+          <UniformGrid Columns="2" Rows="1">
+            <Border x:Name="FnEast" Background="{Binding East.Back}">
+              <StackPanel x:Name="FnEastText" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="6" Margin="64,0,0,0">
+                <TextBlock Text="{Binding East.Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White"/>
+                <Viewbox x:Name="FnEastCity" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding East.City}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
+                </Viewbox>
+                <Viewbox x:Name="FnEastName" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding East.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
+                </Viewbox>
+                <TextBlock Text="{Binding East.Line}" FontSize="16" Foreground="White" Opacity="0.85"/>
+                <Border IsVisible="{Binding East.HasTag}" Background="#F2B632" CornerRadius="4" Padding="8,2" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding East.Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                </Border>
+              </StackPanel>
+            </Border>
+            <Border x:Name="FnWest" Background="{Binding West.Back}">
+              <StackPanel x:Name="FnWestText" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="6" Margin="0,0,64,0">
+                <TextBlock Text="{Binding West.Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White" HorizontalAlignment="Right"/>
+                <Viewbox x:Name="FnWestCity" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding West.City}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
+                </Viewbox>
+                <Viewbox x:Name="FnWestName" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding West.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
+                </Viewbox>
+                <TextBlock Text="{Binding West.Line}" FontSize="16" Foreground="White" Opacity="0.85" HorizontalAlignment="Right"/>
+                <Border IsVisible="{Binding West.HasTag}" Background="#F2B632" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right">
+                  <TextBlock Text="{Binding West.Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                </Border>
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+          <!-- A dark seam keeps two clubs in like colours apart. -->
+          <Border Width="6" Background="#0B0F19" HorizontalAlignment="Center"/>
+          <Border x:Name="FnCard" Width="300" Height="200" CornerRadius="16" Background="#0B0F19" HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 20 60 0 #99000000">
+            <StackPanel VerticalAlignment="Center" Spacing="6">
+              <TextBlock Text="HSN PRESENTS" FontSize="13" FontWeight="ExtraBold" LetterSpacing="4" Foreground="#F2B632" HorizontalAlignment="Center"/>
+              <TextBlock Text="THE FINALS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="60" Foreground="White" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="FnCardLine" Text="{Binding CardLine}" FontSize="15" Foreground="#AEB7C6" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="276"/>
+            </StackPanel>
+          </Border>
+        </Panel>
+
+        <!-- Stage 2: the series. -->
+        <StackPanel x:Name="FnSeries" Margin="58,48,58,0" VerticalAlignment="Top" IsVisible="{Binding ShowSeries}">
+          <TextBlock Text="{Binding SeriesKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" Margin="6,0,0,4"/>
+          <Viewbox x:Name="FnLeadBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="6,0,0,0">
+            <TextBlock x:Name="FnLead" Text="{Binding Lead}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="56" Foreground="White"/>
+          </Viewbox>
+          <ItemsControl x:Name="FnGames" ItemsSource="{Binding Games}" Margin="0,40,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FinalsTile">
+              <Button Command="{Binding Open}" IsHitTestVisible="{Binding Played}" Focusable="{Binding Played}" Width="154" Height="230" Margin="6" Padding="14,14" CornerRadius="12"
+                      Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2" Opacity="{Binding Fade}" ToolTip.Tip="{Binding Tip}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Top" Spacing="5">
+                    <TextBlock Text="{Binding Head}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6"/>
+                    <TextBlock Text="{Binding Where}" FontSize="13" Foreground="#AEB7C6"/>
+                    <TextBlock Text="{Binding When}" FontSize="13" Foreground="#AEB7C6"/>
+                  </StackPanel>
+                  <TextBlock DockPanel.Dock="Bottom" Text="{Binding Note}" FontSize="12" FontWeight="ExtraBold" Foreground="#F2B632" Height="17"/>
+                  <StackPanel Spacing="2" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding East}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="{Binding EastInk}"/>
+                    <TextBlock Text="{Binding West}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="{Binding WestInk}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Stage 3: the champions, with the network's own trophy (a ball on a fluted column, the canvas's drawing). -->
+        <Panel x:Name="FnChamp" IsVisible="{Binding ShowChamp}">
+          <Border x:Name="FnFill">
+            <Border.Background>
+              <RadialGradientBrush Center="50%,40%" GradientOrigin="50%,40%" RadiusX="62%" RadiusY="72%">
+                <GradientStop Color="{Binding ChampGlow}" Offset="0"/><GradientStop Color="#0B0F19" Offset="1"/>
+              </RadialGradientBrush>
+            </Border.Background>
+          </Border>
+          <ItemsControl x:Name="FnConfetti" ItemsSource="{Binding Confetti}" IsHitTestVisible="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ConfettiBit">
+              <Rectangle Width="{Binding W}" Height="16" Fill="{Binding Fill}" Opacity="0"/>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel x:Name="FnCrown" VerticalAlignment="Top" Margin="0,30,0,0" Spacing="8">
+            <Viewbox x:Name="FnTrophy" Height="290" HorizontalAlignment="Center">
+              <Canvas Width="120" Height="200">
+                <Canvas.Resources>
+                  <LinearGradientBrush x:Key="FnGold" StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Color="#A87A18" Offset="0"/><GradientStop Color="#FFE08A" Offset="0.45"/><GradientStop Color="#B8861C" Offset="1"/>
+                  </LinearGradientBrush>
+                </Canvas.Resources>
+                <Ellipse Canvas.Left="30" Canvas.Top="12" Width="60" Height="60" Fill="{StaticResource FnGold}"/>
+                <Path Data="M38 34 Q60 46 82 34 M34 52 Q60 40 86 52 M60 12 L60 72" Stroke="#7A5510" StrokeThickness="2.5"/>
+                <Path Data="M48 70 L72 70 L66 150 L54 150 Z" Fill="{StaticResource FnGold}"/>
+                <Rectangle Canvas.Left="34" Canvas.Top="150" Width="52" Height="14" RadiusX="3" RadiusY="3" Fill="{StaticResource FnGold}"/>
+                <Rectangle Canvas.Left="26" Canvas.Top="164" Width="68" Height="28" RadiusX="4" RadiusY="4" Fill="#1A1A1A" Stroke="#B8861C" StrokeThickness="2"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock Text="{Binding ChampKicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="5" Foreground="#F2C94C" HorizontalAlignment="Center"/>
+            <Viewbox x:Name="FnChampBox" StretchDirection="DownOnly" MaxWidth="1160" HorizontalAlignment="Center">
+              <TextBlock x:Name="FnChampName" Text="{Binding ChampName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="104" Foreground="White"/>
+            </Viewbox>
+            <TextBlock x:Name="FnChampLine" Text="{Binding ChampLine}" FontSize="20" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1160"/>
+            <TextBlock x:Name="FnChampTitles" Text="{Binding ChampTitles}" FontSize="16" Foreground="#C3CAD6" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1160"/>
+          </StackPanel>
+        </Panel>
+
+        <!-- The stages. -->
+        <!-- On a dark plate, so a stage still to come reads on any club's colour. -->
+        <Border Background="#0B0F19" CornerRadius="12" Padding="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16">
+        <ItemsControl x:Name="FnStages" ItemsSource="{Binding Stages}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StageTab">
+            <Button Command="{Binding Go}" IsEnabled="{Binding Open}" Height="44" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="{Binding Bg}"
+                    ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" VerticalContentAlignment="Center">
+              <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" FontSize="14" Foreground="{Binding Fg}"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </Border>
+      </Panel>
+    </Viewbox>
+    </Panel>
+  </DockPanel>
+</UserControl>

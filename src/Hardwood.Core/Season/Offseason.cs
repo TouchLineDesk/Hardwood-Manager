@@ -939,21 +939,23 @@ public sealed class Offseason
     public const int GraduateFloor = 72;
     public League League => _league;
 
+    /// <summary>Finals MVP: the champions' best man across the Finals games (points, rebounds and assists weighed), or null
+    /// without box scores. Run 525: shared with the Finals board, so both name the same man.</summary>
+    public static int? FinalsMvpOf(IEnumerable<Engine.GameResult> games, Team champion)
+    {
+        var best = games.SelectMany(g => new[] { g.Home, g.Away }).Where(b => b.Team == champion).SelectMany(b => b.Lines)
+            .GroupBy(l => l.Player.Id).Select(g => (id: g.Key, score: g.Sum(l => l.Points + l.Rebounds * 0.7 + l.Assists * 0.9)))
+            .OrderByDescending(x => x.score).FirstOrDefault();
+        return best.id != 0 ? best.id : null;
+    }
+
     private void RecordHistory()
     {
         var finals = _outcome.Playoffs.Last(x => !Postseason.IsThirdPlace(x.Round)).Series;
         var scoring = _stats.Values.Where(s => s.Games >= 50).OrderByDescending(s => s.Ppg).FirstOrDefault();
         var awards = new AwardsEngine(_league, _outcome.Standings, _stats, _rng).EndOfSeason(_league.Season, _outcome.Midseason);
 
-        // Finals MVP: best scorer on the champions across the Finals games.
-        int? finalsMvp = null;
-        if (finals.Games.Count > 0)
-        {
-            var totals = finals.Games.SelectMany(g => new[] { g.Home, g.Away }).Where(b => b.Team == finals.Winner).SelectMany(b => b.Lines)
-                .GroupBy(l => l.Player.Id).Select(g => (id: g.Key, score: g.Sum(l => l.Points + l.Rebounds * 0.7 + l.Assists * 0.9)))
-                .OrderByDescending(x => x.score).FirstOrDefault();
-            if (totals.id != 0) finalsMvp = totals.id;
-        }
+        int? finalsMvp = FinalsMvpOf(finals.Games, finals.Winner);
 
         Summary = new SeasonSummary
         {

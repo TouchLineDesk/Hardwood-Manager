@@ -13,7 +13,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// conference, the Top 25 and the leaders. Each is a page of its own; the sidebar lights Standings for all of them.</summary>
 public static class LeagueTabs
 {
-    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race", Bubble = "Bubble watch";
+    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race", Finals = "The Finals", Bubble = "Bubble watch";
     public static IReadOnlyList<ViewTab> For(MainViewModel shell, string on)
     {
         ViewTab Tab(string label, string page, bool active) => new(label, active, new RelayCommand(() => shell.Navigate(page)));
@@ -31,8 +31,11 @@ public static class LeagueTabs
         // race, so a coach outside the NBA (abroad, or in the pyramid's lower tiers; his own league's table is Table) doesn't get it.
         if (shell.Session is { Employed: true, InNabl: false })
             return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race) };
-        return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),
+        var nba = new List<ViewTab> { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),
                        Tab(PlayoffRace, MainViewModel.PlayoffRacePage, on == PlayoffRace) };
+        // Run 525: the HSN Finals board, from the day the Finals are set until the next season's schedule is out.
+        if (shell.Session is { } x && FinalsShow.Drawn(x)) nba.Add(Tab(Finals, MainViewModel.FinalsPage, on == Finals));
+        return nba;
     }
 }
 

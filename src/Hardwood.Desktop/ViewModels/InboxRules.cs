@@ -73,6 +73,9 @@ public static class InboxRules
     };
 
     /// <summary>The link button under a message: its words and the page it opens (null: none).</summary>
+    /// <summary>Run 525: this season's Finals messages open the HSN Finals board; every other message goes by its category.</summary>
+    public static (string text, string? page) Link(GameSession s, InboxMessage m) =>
+        FinalsShow.IsStory(s, m) ? (MainViewModel.FinalsPage, MainViewModel.FinalsPage) : Link(m);
     public static (string text, string? page) Link(InboxMessage m) => m.Category switch
     {
         "Game" or "Results" => ("Schedule & Results", "Schedule & Results"),
