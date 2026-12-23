@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.AwardsLadderBoard"
+             x:DataType="vm:AwardsRaceViewModel">
+  <!-- Run 526 (broadcast package item 6; Danny's canvas board "Awards ladders"): four ladders on one HSN board, 1280×720 scaled
+       to the page (800 wide with the tabs under the title on a narrow page; AwardsLadderBoard.axaml.cs). -->
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Panel x:Name="Board" Width="1280" Height="720" Background="#0E121B" ClipToBounds="True">
+      <StackPanel x:Name="AlHead" Margin="48,28,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Spacing="2">
+        <TextBlock x:Name="AlKicker" Text="{Binding LadderKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <TextBlock x:Name="AlTitle" Text="{Binding LadderTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+      </StackPanel>
+      <ItemsControl x:Name="AlTabs" ItemsSource="{Binding LadderTabs}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,44,48,0">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StageTab">
+          <Button Command="{Binding Go}" Height="44" Padding="16,0" CornerRadius="8" BorderThickness="0" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}" VerticalContentAlignment="Center">
+            <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" FontSize="13" LetterSpacing="1" Foreground="{Binding Fg}"/>
+          </Button>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock x:Name="AlNone" Text="{Binding LadderNone}" FontSize="18" Foreground="#AEB7C6" Margin="48,140,48,0" VerticalAlignment="Top"/>
+      <ItemsControl x:Name="AlRows" ClipToBounds="False" ItemsSource="{Binding LadderRows}" Margin="48,128,48,0" VerticalAlignment="Top">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LadderRung">
+          <Button Command="{Binding Open}" Height="{Binding Height}" Padding="22,0" CornerRadius="12" Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="{Binding Tip}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="{Binding Rank}" Width="{Binding RankW}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding RankSize}" Foreground="{Binding RankInk}" VerticalAlignment="Center"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Move}" Width="{Binding MoveW}" TextAlignment="Right" FontWeight="ExtraBold" FontSize="16" Foreground="{Binding MoveInk}" VerticalAlignment="Center"/>
+              <StackPanel DockPanel.Dock="Left" Width="{Binding NameW}" Margin="0,0,18,0" Spacing="2" VerticalAlignment="Center">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="{Binding Ink}"/>
+                </Viewbox>
+                <WrapPanel>
+                  <TextBlock Text="{Binding Club}" FontSize="14" Foreground="{Binding Sub}" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                  <Border IsVisible="{Binding HasTag}" Background="{Binding TagBg}" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
+                  </Border>
+                </WrapPanel>
+              </StackPanel>
+              <StackPanel Width="{Binding LineW}" HorizontalAlignment="Left" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Line}" FontSize="16" FontWeight="Bold" Foreground="{Binding Ink}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Case}" FontSize="13" Foreground="{Binding Sub}" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </Button>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Panel>
+  </Viewbox>
+</UserControl>

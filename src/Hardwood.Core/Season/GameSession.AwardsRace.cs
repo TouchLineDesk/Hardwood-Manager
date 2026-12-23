@@ -12,6 +12,8 @@ public sealed record AwardsRace(SeasonAwards Awards, IReadOnlyList<CoachRaceLine
 {
     /// <summary>The club a candidate plays for.</summary>
     public int? TeamOf(int player) => ClubOf.TryGetValue(player, out int club) ? club : null;
+    /// <summary>Run 526: the table the race was read from (the season's own once the vote is in).</summary>
+    public Standings? Table { get; init; }
 }
 
 public sealed partial class GameSession
@@ -46,17 +48,37 @@ public sealed partial class GameSession
     {
         var key = (Today, Results.Count, Phase);
         if (_race is { } c && (c.Day, c.Played, c.Phase) == key) return c.Race;
-        var race = BuildAwardsRace();
+        var race = BuildAwardsRace(null);
         _race = (key.Today, key.Count, key.Phase, race);
         return race;
     }
 
-    private AwardsRace? BuildAwardsRace()
+    private (DateOnly Day, int Played, SessionPhase Phase, AwardsRace? Race)? _raceBefore;
+
+    /// <summary>Run 526: the edition before <see cref="AwardsRaceNow"/>, for the ladder's movement: last Monday's, or, once the
+    /// regular season is over, its last Monday's. The same vote from the same dice over the games before that Monday, so a reload
+    /// reads the same. Null for the first edition and once the season's vote is in.</summary>
+    public AwardsRace? AwardsRaceBefore()
+    {
+        var key = (Today, Results.Count, Phase);
+        if (_raceBefore is { } c && (c.Day, c.Played, c.Phase) == key) return c.Race;
+        AwardsRace? race = null;
+        if (AwardsRaceNow() is { Final: false } now)
+            race = BuildAwardsRace(now.AsOf?.AddDays(-7) ?? MondayOf(Schedule.Max(g => g.Date)));
+        _raceBefore = (key.Today, key.Count, key.Phase, race);
+        return race;
+    }
+
+    /// <summary>The Monday of a day's week.</summary>
+    public static DateOnly MondayOf(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+
+    /// <summary>The race as it stands, or the edition of <paramref name="edition"/> (a Monday).</summary>
+    private AwardsRace? BuildAwardsRace(DateOnly? edition)
     {
         var teamOf = Stats.Values.ToDictionary(x => x.PlayerId, x => x.TeamId);
-        if (Phase == SessionPhase.Offseason && League.History.LastOrDefault()?.Awards is { } voted) return new(voted, Array.Empty<CoachRaceLine>(), null, true, Stats, LastClubs());
-        bool regular = Schedule.Any(g => !Results.ContainsKey(g.Index));
-        var monday = Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7));
+        if (Phase == SessionPhase.Offseason && League.History.LastOrDefault()?.Awards is { } voted) return new(voted, Array.Empty<CoachRaceLine>(), null, true, Stats, LastClubs()) { Table = Standings };
+        bool regular = edition != null || Schedule.Any(g => !Results.ContainsKey(g.Index));
+        var monday = edition ?? MondayOf(Today);
         var games = Schedule.Where(g => Results.ContainsKey(g.Index) && (!regular || g.Date < monday)).Select(g => Results[g.Index]).ToList();
         var ids = League.Teams.Select(t => t.Id).ToHashSet();
         if (League.Teams.Count == 0 || games.Count * 2 < League.Teams.Count * RaceOpensAfter || games.Any(g => !ids.Contains(g.Home.Team.Id) || !ids.Contains(g.Away.Team.Id))) return null;
@@ -67,6 +89,6 @@ public sealed partial class GameSession
         var engine = new AwardsEngine(League, table, stats, new Rng(Seed ^ 0x363A_AC3UL ^ (ulong)(regular ? monday : DateOnly.MaxValue).DayNumber));
         var awards = engine.Race(League.Season);
         var coaches = engine.CoachRanking().Take(10).Select(x => new CoachRaceLine(x.Team, x.Team.CoachName, x.Score, x.Expected, x.Actual, table[x.Team].Wins, table[x.Team].Losses)).ToList();
-        return new(awards, coaches, regular ? monday : null, false, stats, LastClubs());
+        return new(awards, coaches, regular ? monday : null, false, stats, LastClubs()) { Table = table };
     }
 }
