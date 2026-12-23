@@ -26,7 +26,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
     [ObservableProperty] private string _closedText = "";
     [ObservableProperty] private string _headline = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFind), nameof(IsBids), nameof(IsIncoming), nameof(IsRelease))] private int _tab;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFind), nameof(IsBids), nameof(IsIncoming), nameof(IsRelease), nameof(IsDeadline))] private int _tab;
     public bool IsFind => Tab == FindTab;
     public bool IsBids => Tab == BidsTab;
     public bool IsIncoming => Tab == IncomingTab;
@@ -59,6 +59,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             Headline = WaiveStatus = IncomingReply = "";
             _all.Clear(); Rows.Clear(); Conditions.Clear(); _team = null; _selected = null; _held = false; TalksOpen = false; Desk = null;
             Ours.Clear(); Incoming.Clear(); MyBids.Clear(); Feed.Clear(); Tiles = Array.Empty<TxTile>(); Tabs = Array.Empty<TxTab>();
+            _deadline = null; if (Tab == DeadlineTab) Tab = FindTab; DrawDeadline();   // run 521
             Talk.Show(null);
             return;
         }
@@ -76,6 +77,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         Find();
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget is the page's, after a signing too
         FillIncoming(); FillMyBids(); FillFeed(); FillRelease();
+        ReadDeadline(); DrawDeadline();   // run 521: the deadline board, before the tabs (its tab shows only in season)
         BuildTiles(); BuildTabs(); BuildHeadline();
     }
     private Team? _team;
@@ -89,6 +91,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             T(FindTab, "Find players", 0), T(BidsTab, "My bids", Session.WindowOpen ? MyBids.Count(b => b.Bid.Open) : 0),
             T(IncomingTab, "Bids for your players", Incoming.Count), T(ReleaseTab, "Release", 0),
         };
+        if (_deadline != null) Tabs = Tabs.Append(T(DeadlineTab, "Deadline day", 0)).ToArray();   // run 521
     }
 
     /// <summary>What waits for you on this page: fees agreed, counters and bids for your players (the sidebar's badge).</summary>

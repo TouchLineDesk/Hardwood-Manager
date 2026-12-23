@@ -342,6 +342,7 @@ public sealed partial class GameSession
     /// <summary>Move a player between clubs: fee paid, new contract, rosters updated, news posted.</summary>
     private void CompleteTransfer(Player p, Team from, Team to, long fee, long wage, int years)
     {
+        int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
         p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
                                                  : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
@@ -364,7 +365,8 @@ public sealed partial class GameSession
             else { b.Status = MyBidStatus.FellThrough; b.Note = $"He joined {to.FullName}."; }
         }
         _talks.Remove(p.Id);
-        TransferLog.Add(new TransferRecord(Today, p.Id, p.Name, from.Id, from.FullName, to.Id, to.FullName, fee));
+        int newRank = 1 + to.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);
+        TransferLog.Add(new TransferRecord(Today, p.Id, p.Name, from.Id, from.FullName, to.Id, to.FullName, fee, oldRank, newRank));
         if (TransferLog.Count > 150) TransferLog.RemoveAt(0);
         bool ours = from == HumanTeam || to == HumanTeam;
         bool big = fee >= (League.Teams.Contains(to) ? 15_000_000 : 1_500_000);
@@ -444,7 +446,9 @@ public sealed partial class GameSession
             if (MyBids.Any(b => b.Open)) BidsWindowShut();
             return;
         }
-        if (Today.Month == 1 && Today.Day == 15) AiTransferRound(6);
+        // Run 521 (deadline day): the computer's January deals are split between mid-month and the window's last day (6 as before).
+        if (Today.Month == 1 && Today.Day == 15) AiTransferRound(MidJanuaryDeals);
+        if (Today.Month == 1 && Today.Day == 31) AiTransferRound(DeadlineDayDeals);
         if (Employed && !InCollege && _rng.Chance(0.06)) MaybeBidForYourPlayer();
     }
 
@@ -452,6 +456,9 @@ public sealed partial class GameSession
     /// back the man it had just sold him, at seven times the fee).</summary>
     public bool SoldLately(Player p, Team club) =>
         TransferLog.Any(r => r.PlayerId == p.Id && r.FromTeamId == club.Id && r.Date > Today.AddDays(-365) && r.Date <= Today);
+
+    /// <summary>Run 521: the most deals the computer clubs do on Jan 15, and on deadline day (Jan 31): six in all, as before.</summary>
+    public const int MidJanuaryDeals = 4, DeadlineDayDeals = 2;
 
     /// <summary>H643: how far a club raises a bid you turned down (15%, to the next $10K).</summary>
     public const double RaiseAfterNo = 1.15;
