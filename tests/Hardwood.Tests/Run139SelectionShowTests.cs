@@ -207,7 +207,7 @@ public class Run139SelectionShowTests
         }
         finally
         {
-            SelectionShowView.Motion = true;
+            SelectionShowView.Motion = false;   // run 528: at rest in tests (TestAppBuilder)
             window?.Close();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             if (File.Exists(AppSettings.FilePath)) File.Delete(AppSettings.FilePath);
