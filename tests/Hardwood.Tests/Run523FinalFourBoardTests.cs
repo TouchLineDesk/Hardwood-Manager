@@ -117,11 +117,14 @@ public class Run523FinalFourBoardTests
         FinalFourBoardView.Motion = false;
         var problems = new List<string>();
         MainWindow? window = null;
+        var oldSink = Avalonia.Logging.Logger.Sink;
+        var sink = new BugFinder.BindingSink();   // CI run 1: no binding errors before the title game (halves never null)
         try
         {
             var vm = new MainViewModel();
             window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
             window.Show();
+            Avalonia.Logging.Logger.Sink = sink;
             var start = (StartViewModel)vm.CurrentPage!;
             start.SavePath = path; start.SeedText = "523"; start.PlayLeague = "College basketball";
             start.SelectedTeam = start.Teams[1];
@@ -180,8 +183,8 @@ public class Run523FinalFourBoardTests
             page = Open(); board = page.FourBoard;
             Assert.Equal(1, board.Stage);
             Assert.Equal("FOR IT ALL", board.Title);
-            Assert.NotNull(board.Left); Assert.NotNull(board.Right);
-            _out.WriteLine($"{board.Kicker} | {board.Left!.Name} {board.Left.Line} v {board.Right!.Name} {board.Right.Line}");
+            Assert.NotEqual("", board.Left.Name); Assert.NotEqual("", board.Right.Name);
+            _out.WriteLine($"{board.Kicker} | {board.Left.Name} {board.Left.Line} v {board.Right.Name} {board.Right.Line}");
             Look("title");
             board.Tabs[0].Go.Execute(null);
             Settle();
@@ -217,11 +220,13 @@ public class Run523FinalFourBoardTests
         {
             UiScale.Set(1.0);
             FinalFourBoardView.Motion = oldMotion;
+            Avalonia.Logging.Logger.Sink = oldSink;
             window?.Close();
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
             try { File.Delete(path); } catch { }
         }
         foreach (var p in problems) _out.WriteLine(p);
         Assert.Empty(problems);
+        Assert.Empty(sink.Errors);
     }
 }

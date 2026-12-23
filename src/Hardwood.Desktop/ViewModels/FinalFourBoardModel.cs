@@ -20,6 +20,8 @@ public sealed record FourCard(string Kicker, string Name, string Record, IBrush 
 /// <summary>Run 523: one half of the title-game board.</summary>
 public sealed record TitleHalf(string Kicker, string Name, string Line, IBrush Back, IBrush Ink, string Tag)
 {
+    /// <summary>Before the title game is set: an empty half (never null, so the board's bindings always have a source).</summary>
+    public static readonly TitleHalf Empty = new("", "", "", Brushes.Transparent, Brushes.White, "");
     public bool HasTag => Tag.Length > 0;
 }
 
@@ -49,8 +51,8 @@ public sealed partial class FinalFourBoardModel : ObservableObject
     [ObservableProperty] private string _kicker = "";
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private IReadOnlyList<FourCard> _four = Array.Empty<FourCard>();
-    [ObservableProperty] private TitleHalf? _left;
-    [ObservableProperty] private TitleHalf? _right;
+    [ObservableProperty] private TitleHalf _left = TitleHalf.Empty;
+    [ObservableProperty] private TitleHalf _right = TitleHalf.Empty;
     [ObservableProperty] private IBrush _champBack = Drawn.B("#13294B");
     [ObservableProperty] private string _champName = "";
     [ObservableProperty] private double _champSize = 170;
@@ -136,8 +138,8 @@ public sealed partial class FinalFourBoardModel : ObservableObject
                 TitleHalf Half(FinalFourShow.Side x) => new(
                     $"{(x.Region >= 0 ? R[x.Region].ToUpperInvariant() + " · " : "")}NO. {x.Seed}", Upper(x.Team), $"{x.Wins}-{x.Losses} · {x.Line}",
                     Drawn.B(x.Back), Drawn.B(x.Ink), x.Mine ? "YOU" : "");
-                Left = show.Left is { } l ? Half(l) : null;
-                Right = show.Right is { } r ? Half(r) : null;
+                Left = show.Left is { } l ? Half(l) : TitleHalf.Empty;
+                Right = show.Right is { } r ? Half(r) : TitleHalf.Empty;
                 break;
             case 2:
                 var k = show.Champion!;
