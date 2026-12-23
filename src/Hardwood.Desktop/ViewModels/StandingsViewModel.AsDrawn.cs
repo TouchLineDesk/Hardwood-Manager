@@ -27,7 +27,10 @@ public static class LeagueTabs
             // Run 518: the HSN bubble watch board, March Madness's bubble night by night.
             return new[] { College("Conference", true), College("Top 25", false), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Bubble, MainViewModel.BubbleWatchPage, on == Bubble) };
         }
-        // Run 517: the HSN playoff race board, the top league's race (its own conferences).
+        // Run 517: the HSN playoff race board, the top league's race (its own conferences). H712 (run 524): it is the NBA's
+        // race, so a coach outside the NBA (abroad, or in the pyramid's lower tiers; his own league's table is Table) doesn't get it.
+        if (shell.Session is { Employed: true, InNabl: false })
+            return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race) };
         return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),
                        Tab(PlayoffRace, MainViewModel.PlayoffRacePage, on == PlayoffRace) };
     }

@@ -4,7 +4,7 @@
              xmlns:g="using:Hardwood.Desktop.Graphics"
              x:Class="Hardwood.Desktop.Views.BubbleWatchView"
              x:DataType="vm:BubbleWatchViewModel">
-  <!-- Run 518 (broadcast package item 5; Danny's canvas board "Bubble watch"): the HSN bubble board, 1280×720 scaled to the page:
+  <!-- Run 518 (broadcast package item 5; Danny's canvas board "Bubble watch"): the HSN bubble board, 1280×720 scaled to the page (800 wide, columns two by two, on a narrow page: H705, run 524):
        the last four byes, last four in, first four out and next four out, the bubble teams' games and, with the results in,
        the moves and the banner. -->
   <DockPanel>
@@ -27,10 +27,13 @@
         <Button x:Name="BwNext" Content="Next night ▶" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" Margin="0,0,6,0"/>
         <Button x:Name="BwTonight" Content="Today" Command="{Binding TonightCommand}" Margin="0,0,6,0"/>
       </WrapPanel>
+      <!-- H705 (run 524): your own place first, in the page's own type, so it reads at any text size. -->
+      <TextBlock x:Name="BwMine" Text="{Binding Mine}" IsVisible="{Binding Mine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="15" FontWeight="Bold" Foreground="#F2B632" TextWrapping="Wrap"/>
     </StackPanel>
-    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <Viewbox x:Name="BoardBox" Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
       <Canvas x:Name="Board" Width="1280" Height="720" Background="#0D1220" ClipToBounds="True">
-        <StackPanel Canvas.Left="48" Canvas.Top="30" Spacing="2" Width="860">
+        <StackPanel x:Name="BwHead" Canvas.Left="48" Canvas.Top="30" Spacing="2" Width="860">
           <TextBlock x:Name="BwKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="BUBBLE WATCH" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
         </StackPanel>
@@ -50,10 +53,10 @@
         <Border x:Name="Body" Canvas.Left="48" Canvas.Top="172" Width="1200" Height="308">
           <StackPanel>
             <TextBlock x:Name="BwNote" Text="{Binding Note}" IsVisible="{Binding !HasBoard}" FontSize="16" Foreground="#AEB7C6" TextWrapping="Wrap"/>
-            <ItemsControl x:Name="BwColumns" ItemsSource="{Binding Columns}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl x:Name="BwColumns" ItemsSource="{Binding Columns}" Tag="4">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[ItemsControl].Tag}" Rows="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleColumn">
-                <Border CornerRadius="14" Background="#141B2E" BorderBrush="{Binding Ring}" BorderThickness="0,5,0,0" Padding="16" Margin="0,0,16,0" Height="300">
+                <Border CornerRadius="14" Background="#141B2E" BorderBrush="{Binding Ring}" BorderThickness="0,5,0,0" Padding="16" Margin="0,0,16,8" Height="300">
                   <StackPanel Spacing="8">
                     <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ring}"/>
                     <TextBlock Text="{Binding Empty}" IsVisible="{Binding HasEmpty}" FontSize="13" Foreground="#7D889C"/>
@@ -81,13 +84,13 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-        <StackPanel Canvas.Left="48" Canvas.Top="494" Width="1200" Spacing="10" IsVisible="{Binding HasBoard}">
+        <StackPanel x:Name="BwGamesPanel" Canvas.Left="48" Canvas.Top="494" Width="1200" Spacing="10" IsVisible="{Binding HasBoard}">
           <TextBlock x:Name="BwGamesTitle" Text="{Binding GamesTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
           <TextBlock Text="{Binding NoGames}" IsVisible="{Binding NoGames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" Foreground="#AEB7C6"/>
-          <ItemsControl x:Name="BwGames" ItemsSource="{Binding Games}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl x:Name="BwGames" ItemsSource="{Binding Games}" Tag="4">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[ItemsControl].Tag}" Rows="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleGame">
-              <Border CornerRadius="8" Background="#151A26" Padding="12,10" Margin="0,0,16,0" MinHeight="96" VerticalAlignment="Top">
+              <Border CornerRadius="8" Background="#151A26" Padding="12,10" Margin="0,0,16,10" MinHeight="96" VerticalAlignment="Top">
                 <StackPanel Spacing="4">
                   <TextBlock Text="{Binding Head}" FontSize="14" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding Line}" FontSize="12" Foreground="#AEB7C6" TextWrapping="Wrap"/>
@@ -96,13 +99,12 @@
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <StackPanel Canvas.Left="48" Canvas.Top="662" Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasBoard}">
+        <StackPanel x:Name="BwFoot" Canvas.Left="48" Canvas.Top="662" Orientation="Horizontal" Spacing="14" IsVisible="{Binding HasBoard}">
           <Button x:Name="BwFlip" Command="{Binding FlipCommand}" IsEnabled="{Binding CanFlip}" Height="48" Padding="24,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   CornerRadius="8" Background="#F2B632" ToolTip.Tip="{Binding FlipTip}" ToolTip.ShowOnDisabled="True">
             <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
           </Button>
-          <StackPanel VerticalAlignment="Center" Spacing="2" MaxWidth="900">
-            <TextBlock x:Name="BwMine" Text="{Binding Mine}" IsVisible="{Binding Mine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" FontWeight="Bold" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+          <StackPanel x:Name="BwFootText" VerticalAlignment="Center" Spacing="2" MaxWidth="900">
             <TextBlock x:Name="BwNoteLine" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
         </StackPanel>
@@ -116,5 +118,6 @@
         </Border>
       </Canvas>
     </Viewbox>
+    </ScrollViewer>
   </DockPanel>
 </UserControl>

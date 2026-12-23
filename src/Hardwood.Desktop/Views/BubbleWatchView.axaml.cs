@@ -28,6 +28,48 @@ public partial class BubbleWatchView : UserControl
             if (_vm != null) _vm.PropertyChanged += OnVm;
         };
         DetachedFromVisualTree += (_, _) => Finish();
+        Lay(false);
+        SizeChanged += (_, e) => Lay(e.NewSize.Width < NarrowBelow);
+        // Wide, the board fits the page as before; narrow, it fills the width and the page scrolls.
+        BoardScroll.SizeChanged += (_, _) => FitHeight();
+    }
+
+    private void FitHeight() => BoardBox.MaxHeight = Narrow ? double.PositiveInfinity : Math.Max(1, BoardScroll.Bounds.Height);
+
+    /// <summary>H705 (run 524): below this page width (in the page's own units, so 1280 at 130% is about 760) the board is drawn
+    /// 800 wide, its columns two by two and the games two by two, so its text stays near full size instead of shrinking to 5–6 px.</summary>
+    public const double NarrowBelow = 820;
+    public bool Narrow { get; private set; }
+    private bool _laid;
+
+    private void Lay(bool narrow)
+    {
+        if (_laid && narrow == Narrow) return;
+        _laid = true; Narrow = narrow;
+        double w = narrow ? 800 : 1280, inner = w - 96;
+        // Narrow, the kicker may take two lines (the days box keeps the right), so the rest moves down 40.
+        double dy = narrow ? 40 : 0;
+        Board.Width = w;
+        BwHead.Width = narrow ? 440 : 860;
+        BwKicker.TextWrapping = narrow ? Avalonia.Media.TextWrapping.Wrap : Avalonia.Media.TextWrapping.NoWrap;
+        BwKicker.TextTrimming = narrow ? Avalonia.Media.TextTrimming.None : Avalonia.Media.TextTrimming.CharacterEllipsis;
+        BwBanner.Width = inner;
+        Canvas.SetTop(BwBanner, 112 + dy);
+        BwBannerText.MaxWidth = narrow ? 470 : 980;
+        Body.Width = narrow ? inner + 16 : 1200;
+        Body.Height = narrow ? 624 : 308;
+        Canvas.SetTop(Body, 172 + dy);
+        BwColumns.Tag = narrow ? 2 : 4;
+        BwGames.Tag = narrow ? 2 : 4;
+        BwGamesPanel.Width = Body.Width;
+        double gamesTop = 172 + dy + Body.Height + 14;
+        Canvas.SetTop(BwGamesPanel, gamesTop);
+        double footTop = narrow ? gamesTop + 268 : 662;
+        Canvas.SetTop(BwFoot, footTop);
+        BwFootText.MaxWidth = narrow ? 420 : 900;
+        Board.Height = narrow ? footTop + 70 : 720;
+        Sweep.Height = Board.Height;
+        FitHeight();
     }
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
@@ -47,7 +89,7 @@ public partial class BubbleWatchView : UserControl
             double t = Math.Clamp(ms / 300.0, 0, 1), ease = 1 - Math.Pow(1 - t, 3);
             Body.Opacity = 0.25 + 0.75 * ease;
             _slide.X = -24 * (1 - ease);
-            _sweepAt.X = -140 + Math.Clamp((ms - 100) / 700.0, 0, 1) * (1280 + 280);
+            _sweepAt.X = -140 + Math.Clamp((ms - 100) / 700.0, 0, 1) * (Board.Width + 280);
             if (ms >= 820) Finish();
         });
         _timer.Start();
