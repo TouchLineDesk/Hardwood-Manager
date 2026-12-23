@@ -486,7 +486,7 @@ public sealed partial class HomeViewModel
         {
             NewsItem? item = null;
             var (tag, bg, fg) = InboxRules.Tag(m);
-            var (link, page) = InboxRules.Link(m);
+            var (link, page) = InboxRules.Link(s, m);
             item = new NewsItem
             {
                 Tag = tag, TagBg = bg, TagFg = fg, Text = m.Title, Date = m.Date.ToString("MMM d"), Body = m.Body,

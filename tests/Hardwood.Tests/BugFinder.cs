@@ -114,7 +114,7 @@ internal sealed class BugFinder
         }
         // Bug hunt 99: the pages the sidebar reaches by another name or as a tab were never swept: a college coach's
         // "Standings" and "Schedule & Results" open the as-drawn College standings and The year (SidebarTarget), and the
-        // Standings tabs (League Leaders, Awards race, run 517's Playoff race, run 518's Bubble watch) are hidden nav entries.
+        // Standings tabs (League Leaders, Awards race, run 517's Playoff race, run 518's Bubble watch, run 525's Finals) are hidden nav entries.
         foreach (var name in HiddenTabPages())
         {
             SweepPage(name, when, press && !_pressed.Contains($"{Career}|{name}|{_vm.Session?.Phase}"));
@@ -135,8 +135,8 @@ internal sealed class BugFinder
         var college = _vm.SidebarTarget("Standings") != "Standings";
         var names = college
             ? new[] { MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, MainViewModel.LeadersPage, MainViewModel.BubbleWatchPage }
-            : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage };
-        return names.Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
+            : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.FinalsPage };
+        return names.Where(n => n != MainViewModel.FinalsPage || _vm.Session is { } s && Hardwood.Core.Season.FinalsShow.Drawn(s)).Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
     }
 
     private static DepthChart? CopyOf(DepthChart? dc) =>

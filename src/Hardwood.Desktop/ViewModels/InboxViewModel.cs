@@ -403,7 +403,7 @@ public sealed partial class InboxViewModel : PageViewModel
             };
         }).ToList();
         var (tag, bg, fg) = InboxRules.Tag(m);
-        var (link, page) = InboxRules.Link(m);
+        var (link, page) = InboxRules.Link(Session, m);
         item = new InboxItem
         {
             Message = m, IsRead = m.Read, Decision = d, Answers = answers,
@@ -426,7 +426,7 @@ public sealed partial class InboxViewModel : PageViewModel
     private InboxItem Plain(InboxMessage m)
     {
         var (tag, bg, fg) = InboxRules.Tag(m);
-        var (link, page) = InboxRules.Link(m);
+        var (link, page) = InboxRules.Link(Session, m);
         return new InboxItem
         {
             Message = m, IsRead = m.Read, Tag = tag, TagBg = bg, TagFg = fg, CanDelete = Session.CanDelete(m),

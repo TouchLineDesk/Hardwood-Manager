@@ -93,6 +93,10 @@ public static class Eras
         return list;
     }
 
+    /// <summary>The years a club won the top league: its franchise's real titles before this career, then this career's.</summary>
+    public static List<int> ProTitleYears(GameSession s, Team team) =>
+        ProTimeline(s, new Dictionary<int, Player>()).Where(t => t.TeamId == team.Id).Select(t => t.Year).ToList();
+
     public static Dictionary<int, Player> PlayersOf(GameSession s) =>
         s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World?.Players ?? Enumerable.Empty<Player>())
             .Concat(s.World?.College?.Players ?? Enumerable.Empty<Player>()).Concat(s.Offseason?.Prospects ?? Enumerable.Empty<Player>())
