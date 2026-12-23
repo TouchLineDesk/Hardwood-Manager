@@ -156,6 +156,14 @@ public class Run521DeadlineDayTests
             Assert.Equal(Math.Min(TransactionsViewModel.RailRows, b.Deals.Count), tx.DeadlineRail.Count);
             _out.WriteLine($"{tx.DeadlineKicker} | {tx.DeadlineProgress} | {tx.AlertKicker} {tx.AlertName} {tx.AlertBuyer} / {tx.AlertSeller} {tx.AlertFee} | {tx.AlertTake}");
             Look("deadline-day");
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(tx.DeadlineEntranceDue);
+            tx.Tabs.First(t => t.Label != "Deadline day").Go.Execute(null); Settle();
+            DeadlineDayView.Motion = true; Settle();
+            Assert.True(tx.DeadlineEntranceDue);   // hidden behind another tab: still owed
+            tx.Tabs.Single(t => t.Label == "Deadline day").Go.Execute(null); Settle();
+            Assert.False(tx.DeadlineEntranceDue);
+            DeadlineDayView.Motion = false;
 
             // The morning after: the window has shut, deadline day's deals are in and the show still says so.
             l.AdvanceDay(); vm.Navigate("Inbox"); Settle(); vm.Navigate("Transactions"); Settle();

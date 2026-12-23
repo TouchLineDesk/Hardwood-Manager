@@ -150,6 +150,14 @@ public class Run518BubbleWatchTests
             Assert.Equal("Standings", MainViewModel.NavGroup(MainViewModel.BubbleWatchPage));
             Assert.True(bw.HasBoard);
             Assert.False(bw.CanFlip);
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(bw.EntranceDue);
+            BubbleWatchView.Motion = true;
+            vm.Navigate("Home"); Settle(); vm.Navigate(MainViewModel.BubbleWatchPage); Settle();
+            Assert.False(bw.EntranceDue);
+            BubbleWatchView.Motion = false;
+            vm.Navigate("Home"); Settle(); vm.Navigate(MainViewModel.BubbleWatchPage); Settle();
+            Assert.False(bw.EntranceDue);
             Look("first-day");
 
             var feb20 = new DateOnly(y + 1, 2, 20);

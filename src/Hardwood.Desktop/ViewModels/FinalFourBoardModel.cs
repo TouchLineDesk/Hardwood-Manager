@@ -62,6 +62,8 @@ public sealed partial class FinalFourBoardModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<ConfettiBit> _confetti = Array.Empty<ConfettiBit>();
     /// <summary>Bumped when a stage is shown, so the view plays its entrance.</summary>
     [ObservableProperty] private int _stamp;
+    /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
+    public bool EntranceDue { get; set; }
 
     public bool ShowFour => HasBoard && Stage == 0;
     public bool ShowTitle => HasBoard && Stage == 1;
@@ -156,6 +158,6 @@ public sealed partial class FinalFourBoardModel : ObservableObject
                 Confetti = Enumerable.Range(0, 36).Select(i => new ConfettiBit(20 + (i * 353) % 1240, 6 + (i % 3) * 4, colours[i % colours.Count], (i % 9) * 0.35)).ToList();
                 break;
         }
-        if (fresh) Stamp++;
+        if (fresh) { EntranceDue = true; Stamp++; }
     }
 }

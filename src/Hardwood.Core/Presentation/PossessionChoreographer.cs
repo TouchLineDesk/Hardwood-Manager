@@ -1337,6 +1337,7 @@ public static class PossessionChoreographer
                             else
                             {
                                 if (airball) c.Lines.Add(new(t, $"AIRBALL! {N(e.Actor)}'s three falls short", true));
+                                else if (CrunchCalls.Miss(input, e, N(e.Actor), three, buzzer) is { } crunch) c.Lines.Add(new(t, crunch, true));
                                 else c.Lines.Add(new(t, buzzer ? $"{N(e.Actor)}'s {(three ? "three" : "shot")} at the buzzer... no good" : three ? Vary(input.Index / 3, $"{N(e.Actor)}'s three is off the mark", "No good", "Rims out") : Vary(input.Index / 3, $"{N(e.Actor)} misses", "It won't go", $"Off the iron, {N(e.Actor)} can't get it to fall"), buzzer));
                                 // Run 303 (B): nobody rebounds it: off the rim and out of bounds.
                                 if (i == ev.Count - 1 && !buzzer) OutOfPlay(t, dest);
@@ -1350,7 +1351,8 @@ public static class PossessionChoreographer
                     {
                         var outSpot = new Spot(cur[target].X + J(rng, 3), cur[target].Y < 25 ? 0.2 : 49.8);
                         c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, target, -1, cur[target], outSpot, 0.5));
-                        c.Lines.Add(new(t, $"{N(e.Actor)} turns it over. {(e.Home ? input.AwayName : input.HomeName)} ball", false));
+                        c.Lines.Add(CrunchCalls.Turnover(input, e, N(e.Actor)) is { } lost ? new(t, lost, true)
+                            : new(t, $"{N(e.Actor)} turns it over. {(e.Home ? input.AwayName : input.HomeName)} ball", false));
                         c.Moments.Add((t, e));
                         t += TurnoverTime;
                         c.Next = PossessionStart.DeadBall;
@@ -1445,7 +1447,7 @@ public static class PossessionChoreographer
                     landed = null;
                     if (r >= 0) c.Ball.Add(new BallSegment(t + 0.5, t + ReboundTime, BallMode.Held, r, -1, default, default, 0));
                     bool off = e.Kind == PlayKind.OffensiveRebound;
-                    c.Lines.Add(new(t + 0.4, off ? $"Offensive board, {N(e.Actor)}!" : Vary(input.Index, $"{N(e.Actor)} secures the rebound for {(e.Home ? input.HomeName : input.AwayName)}", $"{N(e.Actor)} pulls it down", $"Rebound, {N(e.Actor)}"), off));
+                    c.Lines.Add(new(t + 0.4, off ? $"Offensive board, {N(e.Actor)}!" : Vary(input.Index, $"{N(e.Actor)} secures the rebound for {(e.Home ? input.HomeName : input.AwayName)}", $"{N(e.Actor)} pulls it down", $"Rebound, {N(e.Actor)}"), off && CrunchCalls.LateBoard(input, e)));   // K90 (run 528): a routine board isn't a big call
                     c.Moments.Add((t + 0.4, e));
                     t += ReboundTime;
                     if (off) { firstChance = false; handler = r >= 0 ? r : handler; c.Ball.Add(new BallSegment(t, t + 0.01, BallMode.Held, handler, -1, default, default, 0)); }
@@ -1515,7 +1517,8 @@ public static class PossessionChoreographer
                             if (li < 4 && (k / 5 != shooterSide || li >= 2)) Drift(k, t, t + LineUpTime, lane[li++]);
                             else Drift(k, t, t + LineUpTime, S(28 + J(rng, 2), 25 + J(rng, 14)));
                         }
-                        c.Lines.Add(new(t, $"{N(e.Actor)} goes to the line", false));
+                        int shots = ev.Skip(i).TakeWhile(x => x.Kind == PlayKind.FreeThrow && x.Actor == e.Actor).Count();
+                        c.Lines.Add(new(t, CrunchCalls.ToTheLine(input, e, N(e.Actor), shots) ?? $"{N(e.Actor)} goes to the line", CrunchCalls.On(input, e)));
                         Act(t, "line-up", sh);
                         if (sh >= 0) c.Ball.Add(new BallSegment(t, t + LineUpTime, BallMode.Held, sh, -1, default, default, 0));
                         t += LineUpTime;
@@ -1526,7 +1529,7 @@ public static class PossessionChoreographer
                     c.Moments.Add((t, e));
                     if (e.Made) { c.Scores.Add((t, e.HomeScore, e.AwayScore)); c.Bursts.Add(new Burst(t, rim, true)); }
                     bool more = i + 1 < ev.Count && ev[i + 1].Kind == PlayKind.FreeThrow && ev[i + 1].Actor == e.Actor;
-                    c.Lines.Add(new(t, e.Made ? (more ? $"{N(e.Actor)} makes the first" : $"{N(e.Actor)} knocks it down. {ScoreLine(input, e.HomeScore, e.AwayScore)}") : $"{N(e.Actor)} misses from the line", false));
+                    c.Lines.Add(new(t, e.Made ? (more ? $"{N(e.Actor)} makes the first" : $"{N(e.Actor)} knocks it down. {ScoreLine(input, e.HomeScore, e.AwayScore)}") : $"{N(e.Actor)} misses from the line{(CrunchCalls.On(input, e) ? $". {ScoreLine(input, e.HomeScore, e.AwayScore)}" : "")}", CrunchCalls.On(input, e)));
                     if (!more)
                     {
                         inFreeThrows = false;

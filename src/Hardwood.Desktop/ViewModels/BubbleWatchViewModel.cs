@@ -72,6 +72,8 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
     [ObservableProperty] private bool _canNext;
     /// <summary>Bumped whenever the board's data changes, so the view plays its snap-in.</summary>
     [ObservableProperty] private int _stamp;
+    /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
+    public bool EntranceDue { get; set; }
 
     private DateOnly _date;
     private bool _results, _chosen;
@@ -122,7 +124,7 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
             CanFlip = CanPrev = CanNext = false;
             Note = cw == null ? "Bubble watch shows for a college coach: March Madness's bubble, night by night." : "Bubble watch starts once the season's schedule is out.";
             Kicker = "HSN · BUBBLE WATCH";
-            if (_shown != null) { _shown = null; Stamp++; }
+            _shown = null; EntranceDue = false;
             return;
         }
         var b = cw.Bubble(_date, _results);
@@ -165,6 +167,6 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
         Note = b.Selected ? "The field is picked: the bubble as the committee left it."
             : b.Results ? (b.Moved.Any() ? "" : $"No change on the bubble {when}.")
             : played ? "" : b.Date > Session.Today ? "Still to play: the bubble as it stands this morning." : "";
-        if (_shown != (b.Date, b.Results)) { _shown = (b.Date, b.Results); Stamp++; }
+        if (_shown != (b.Date, b.Results)) { _shown = (b.Date, b.Results); EntranceDue = true; Stamp++; }
     }
 }

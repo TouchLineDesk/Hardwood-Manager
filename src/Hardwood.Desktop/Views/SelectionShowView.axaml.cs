@@ -17,6 +17,7 @@ public partial class SelectionShowView : UserControl
 
     private CollegeViewModel? _vm;
     private DispatcherTimer? _timer;
+    private bool _pending;
     private readonly TranslateTransform _slide = new();
     private readonly TranslateTransform SweepAt = new(-120, 0);
 
@@ -28,6 +29,8 @@ public partial class SelectionShowView : UserControl
         DataContextChanged += (_, _) => Hook();
         DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
         AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
+        SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        LayoutUpdated += (_, _) => Due();
     }
 
     private void Hook()
@@ -39,14 +42,55 @@ public partial class SelectionShowView : UserControl
 
     private void OnVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(CollegeViewModel.ShowStep)) Play();
+        if (e.PropertyName == nameof(CollegeViewModel.ShowStep)) Due();
+    }
+
+    /// <summary>Run 528: plays the snap-in the board owes once it is on screen: a step taken, or the show just opened.</summary>
+    private void Due()
+    {
+        if (_pending || !Motion || !IsEffectivelyVisible || _vm is not { ShowEntranceDue: true }) return;
+        _pending = true;
+        Dispatcher.UIThread.Post(() => { _pending = false; Play(); }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>H702 (run 528): below this page width (1280 at 130% is about 760) the board is laid out 800 wide, one part
+    /// under the other, so its text stays near full size instead of shrinking to 5 px.</summary>
+    public const double NarrowBelow = BubbleWatchView.NarrowBelow;
+    /// <summary>Below this one (1280 at 130% with the assistant open is about 450) it is 640 wide.</summary>
+    public const double TightBelow = 600;
+    public bool Narrow => BoardWidth < 1280;
+    /// <summary>The board's own width: 1280, 800 or 640.</summary>
+    public double BoardWidth { get; private set; } = 1280;
+
+    private void Lay(double page)
+    {
+        double w = page < TightBelow ? 640 : page < NarrowBelow ? 800 : 1280;
+        if (w == BoardWidth) return;
+        BoardWidth = w;
+        bool narrow = Narrow, tight = w == 640;
+        double inner = w - 64;
+        SsHead.Width = w;
+        SsField.IsVisible = !narrow;
+        SsBar.IsVisible = !tight;   // the count beside it says it
+        Card.Width = narrow ? inner : 600;
+        // Narrow: the card, the desk's line under it, then the region's bracket.
+        SsDesk.Width = inner;
+        SsDesk.Height = tight ? 160 : narrow ? 124 : 88;
+        SsLine.MaxLines = tight ? 6 : narrow ? 5 : 3;
+        double under = 616 + SsDesk.Height + 16;
+        Canvas.SetLeft(SsBracket, narrow ? 32 : 664);
+        Canvas.SetTop(SsBracket, narrow ? under : 148);
+        SsBracket.Width = narrow ? inner : 584;
+        Stage.Width = w;
+        Stage.Height = narrow ? under + 452 + 24 : 720;
     }
 
     /// <summary>The snap-in: the card's contents fade up from 25% and slide 40 px home in 300 ms (ease-out); the light
     /// sweep crosses the card in 700 ms. Every frame is computed from the clock, so a slow machine ends on time.</summary>
     private void Play()
     {
-        if (!Motion || !IsEffectivelyVisible) { Finish(); return; }
+        if (_vm == null || !Motion || !IsEffectivelyVisible) { Finish(); return; }
+        _vm.ShowEntranceDue = false;
         _timer?.Stop();
         var start = DateTime.UtcNow;
         Sweep.IsVisible = true;

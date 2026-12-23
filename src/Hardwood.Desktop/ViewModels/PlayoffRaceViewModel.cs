@@ -98,6 +98,10 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
     [ObservableProperty] private bool _isEast = true;
     /// <summary>Bumped whenever the board's data changes, so the view plays its snap-in.</summary>
     [ObservableProperty] private int _stamp;
+    /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
+    public bool EntranceDue { get; set; }
+    /// <summary>The night, side and conference last drawn (as the bubble board): a refresh of the same board plays nothing.</summary>
+    private (GameSession, Conference, DateOnly, bool)? _shown;
 
     private Conference _conf = Conference.East;
     private DateOnly _date;
@@ -164,7 +168,7 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
             Kicker = $"HSN · THE RACE"; Heading = $"{_conf.ToString().ToUpperInvariant()}ERN CONFERENCE";
             Note = s.Schedule.Count == 0 ? "The race starts once the schedule is out." : $"The {Hardwood.Core.Names.Brand.TopShort} plays no conference table this season.";
             CanFlip = CanPrev = CanNext = false; Summary = ""; NoGames = ""; PanelTitle = "";
-            Stamp++;
+            _shown = null; EntranceDue = false;
             return;
         }
         _results = board.Results;
@@ -203,7 +207,8 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
         Games = board.Games.Select(g => new RaceBoardGame(g.Score, g.Line)).ToList();
         NoGames = Games.Count == 0 ? $"No {(board.Conf == Conference.East ? "Eastern" : "Western")} games that night." : "";
         Summary = board.GamesLeft > 0 ? $"{Drawn.Plural(board.GamesLeft, "game")} left at most · tags are certain, never projected" : "The regular season is over: the table is final";
-        Stamp++;
+        var now = (s, _conf, board.Date, board.Results);
+        if (_shown != now) { _shown = now; EntranceDue = true; Stamp++; }
     }
 }
 

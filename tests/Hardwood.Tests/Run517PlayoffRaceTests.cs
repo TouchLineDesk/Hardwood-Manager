@@ -70,6 +70,14 @@ public class Run517PlayoffRaceTests
             var race = Assert.IsType<PlayoffRaceViewModel>(vm.CurrentPage);
             Settle();
             Assert.True(race.HasBoard);
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(race.EntranceDue);
+            PlayoffRaceView.Motion = true;
+            vm.Navigate("Home"); Settle(); vm.Navigate(MainViewModel.PlayoffRacePage); Settle();
+            Assert.False(race.EntranceDue);
+            race.Refresh(); Assert.False(race.EntranceDue);   // nothing new: nothing owed
+            PlayoffRaceView.Motion = false;
+            vm.Navigate("Home"); Settle(); vm.Navigate(MainViewModel.PlayoffRacePage); Settle();
             Assert.Equal(s.League.Teams.Count(t => t.Conference == Conference.East), race.Rows.Count);
             bool divisions = Postseason.UsesDivisions(s.League);
             Assert.All(race.Rows, r => Assert.False(r.HasTag));

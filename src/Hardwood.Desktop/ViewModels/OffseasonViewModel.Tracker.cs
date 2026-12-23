@@ -73,6 +73,8 @@ public sealed partial class OffseasonViewModel
     [ObservableProperty] private string _agreedEmpty = "";
     /// <summary>Bumped when the board's data changes, so the view plays its snap-in.</summary>
     [ObservableProperty] private int _trackerStamp;
+    /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
+    public bool TrackerEntranceDue { get; set; }
     private string _trackerShown = "";
 
     private void ReadTracker() => _trackerBoard = Session is { } s && s.Employed && !s.InCollege ? s.FreeAgencyBoard() : null;
@@ -111,6 +113,6 @@ public sealed partial class OffseasonViewModel
             AgreedEmpty = "No deal yet for any of the ten: the first one to sign takes this card.";
         }
         string key = string.Join(",", b.Rows.Select(r => $"{r.Player.Id}:{r.Status}"));
-        if (key != _trackerShown) { _trackerShown = key; TrackerStamp++; }
+        if (key != _trackerShown) { _trackerShown = key; TrackerEntranceDue = true; TrackerStamp++; }
     }
 }

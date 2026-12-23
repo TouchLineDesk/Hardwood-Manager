@@ -70,7 +70,8 @@ public class Run89SelectionSundayTests
             Assert.All(college.RevealRegions, r => Assert.False(r.Shown));
             Assert.Equal("Revealed next", college.RevealRegions[0].Line);
             Assert.Equal("Reveal the East", college.RevealButton);
-            Assert.Equal("?", college.MadnessChips.First(ch => ch.Label == "Our seed").Value);
+            // H702 (run 528): the inbox names our seed the night the field is picked, so the tile does from the start.
+            Assert.NotEqual("?", college.MadnessChips.First(ch => ch.Label == "Our seed").Value);
             Snap(window, "selection-0");
 
             int myRegion = c.RegionOf(me);
@@ -82,14 +83,13 @@ public class Run89SelectionSundayTests
                 Assert.All(college.RevealRegions.Where(r => r.Shown), r => Assert.Equal(8, r.Pairs.Count));
                 Assert.StartsWith("No. 1 seed: ", college.RevealRegions[k - 1].Line);
                 var seedChip = college.MadnessChips.First(ch => ch.Label == "Our seed");
+                if (myRegion >= 0) Assert.StartsWith(MadnessBracket.Regions[myRegion] + " · ", seedChip.Sub);
                 if (myRegion >= 0 && myRegion < k)
                 {
-                    Assert.Equal($"No. {s.Seeds[me]}", seedChip.Value);
-                    Assert.StartsWith(MadnessBracket.Regions[myRegion] + " · ", seedChip.Sub);
                     Assert.True(college.RevealRegions[myRegion].Mine);
                     Assert.Contains(college.RevealRegions[myRegion].Pairs, p => p.Mine);
                 }
-                else if (k < 4 || myRegion >= 0) Assert.Equal("?", seedChip.Value);
+                if (myRegion >= 0) Assert.Equal($"No. {s.Seeds[me]}", seedChip.Value);
                 else Assert.Equal("Left out", seedChip.Value);
                 if (k == 2) Snap(window, "selection-2");
             }

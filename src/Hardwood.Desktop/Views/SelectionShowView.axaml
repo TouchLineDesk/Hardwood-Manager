@@ -39,26 +39,26 @@
     <!-- H493 (run 384): the controls sit above the board, so they are on screen at 1480x900 without scrolling. -->
     <WrapPanel x:Name="ShowControls">
       <Button Content="Back" Command="{Binding ShowBackCommand}" IsEnabled="{Binding CanShowBack}" Margin="0,0,8,4"/>
-      <Button Content="Next game" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"/>
+      <Button x:Name="RevealNext" Content="Reveal next" Command="{Binding ShowNextCommand}" IsEnabled="{Binding CanShowNext}" Classes="primary" Margin="0,0,8,4"
+              ToolTip.Tip="{Binding ShowProgress, StringFormat='The next game on the board (step {0})'}"/>
       <Button Content="{Binding AutorunText}" Command="{Binding ShowAutorunCommand}" IsEnabled="{Binding CanShowNext}" Margin="0,0,8,4"/>
       <Button Content="Reveal all" Command="{Binding ShowAdvanceCommand}" Margin="0,0,16,4"
               ToolTip.Tip="Finish the show and go to the whole bracket"/>
-      <TextBlock Text="{Binding ShowProgress}" Classes="muted" VerticalAlignment="Center" Margin="0,0,0,4"/>
     </WrapPanel>
     <Border CornerRadius="10" ClipToBounds="True" Background="#0D1220" MaxWidth="1400" HorizontalAlignment="Left">
       <Viewbox Stretch="Uniform">
         <Canvas x:Name="Stage" Width="1280" Height="720" ClipToBounds="True" Background="#0D1220">
           <!-- The header: the show's title and the 68-team progress bar. -->
-          <Border Canvas.Left="0" Canvas.Top="0" Width="1280" Height="64" Background="#141B2E" Padding="32,0">
+          <Border x:Name="SsHead" Canvas.Left="0" Canvas.Top="0" Width="1280" Height="64" Background="#141B2E" Padding="32,0">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="HSN" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="#F2B632"/>
                 <TextBlock Text=" SELECTION SUNDAY" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="White"/>
               </StackPanel>
-              <TextBlock Grid.Column="1" Text="THE FIELD OF 68" FontSize="14" FontWeight="Bold" Foreground="#AEB7C6" LetterSpacing="2"
+              <TextBlock x:Name="SsField" Grid.Column="1" Text="THE FIELD OF 68" FontSize="14" FontWeight="Bold" Foreground="#AEB7C6" LetterSpacing="2"
                          VerticalAlignment="Center" Margin="18,0,0,0"/>
               <TextBlock Grid.Column="3" Text="{Binding ShowCountText}" FontSize="14" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="0,0,12,0"/>
-              <Border Grid.Column="4" Width="220" Height="8" CornerRadius="4" Background="#1FFFFFFF" VerticalAlignment="Center" ClipToBounds="True">
+              <Border x:Name="SsBar" Grid.Column="4" Width="220" Height="8" CornerRadius="4" Background="#1FFFFFFF" VerticalAlignment="Center" ClipToBounds="True">
                 <Border Width="{Binding ShowCountWidth}" HorizontalAlignment="Left" Background="#F2B632" CornerRadius="4"/>
               </Border>
             </Grid>
@@ -100,7 +100,7 @@
           </Border>
 
           <!-- The region's bracket, filling in. -->
-          <Border Canvas.Left="664" Canvas.Top="148" Width="584" Height="452" CornerRadius="14" Background="#141B2E" Padding="22,20">
+          <Border x:Name="SsBracket" Canvas.Left="664" Canvas.Top="148" Width="584" Height="452" CornerRadius="14" Background="#141B2E" Padding="22,20">
             <StackPanel Spacing="12">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding ScreenBoardTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Foreground="White"/>
@@ -133,7 +133,7 @@
           </Border>
 
           <!-- The desk's line on a lower third, hanging off a name plate (no presenter on screen). -->
-          <Border Canvas.Left="32" Canvas.Top="616" Width="1216" Height="88" CornerRadius="10" Background="#141B2E" ClipToBounds="True">
+          <Border x:Name="SsDesk" Canvas.Left="32" Canvas.Top="616" Width="1216" Height="88" CornerRadius="10" Background="#141B2E" ClipToBounds="True">
             <Grid ColumnDefinitions="Auto,*">
               <Border Background="#F2B632" Padding="18,0" MinWidth="220">
                 <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -141,7 +141,7 @@
                   <TextBlock Text="{Binding BubbleSpeaker}" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
                 </StackPanel>
               </Border>
-              <TextBlock Grid.Column="1" Text="{Binding BubbleText}" FontSize="19" Foreground="White" TextWrapping="Wrap" MaxLines="3"
+              <TextBlock x:Name="SsLine" Grid.Column="1" Text="{Binding BubbleText}" FontSize="19" Foreground="White" TextWrapping="Wrap" MaxLines="3"
                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="20,0"/>
             </Grid>
           </Border>

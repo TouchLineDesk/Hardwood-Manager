@@ -257,7 +257,7 @@ public static class Board
             if (string.IsNullOrEmpty(t.Owner.Name))
                 t.Owner = new Owner
                 {
-                    Name = names.Draw(rng, countryOf?.Invoke(t) ?? "USA", seed, t.Id),
+                    Name = names.Draw(rng, countryOf?.Invoke(t) ?? "USA", seed, t.Id, t.Roster),
                     Patience = Math.Clamp((int)Math.Round(rng.NextGaussian(10.5, 4)), 1, 20),
                     Ambition = Math.Clamp((int)Math.Round(rng.NextGaussian(11, 4)), 1, 20),
                 };
@@ -1946,18 +1946,21 @@ internal sealed class OwnerNames
     private HashSet<string> Lasts(string country) =>
         _lastByCountry.TryGetValue(country, out var l) ? l : _lastByCountry[country] = new HashSet<string>(StringComparer.Ordinal);
 
-    public string Draw(Rng rng, string country, ulong seed, int teamId)
+    /// <summary>H721 (run 528): nor a name one of the club's own players has (<paramref name="squad"/>).</summary>
+    public string Draw(Rng rng, string country, ulong seed, int teamId, IEnumerable<Player> squad)
     {
+        var players = squad.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         var (firsts, lasts) = Board.OwnerPool(country);
         string first = rng.Pick(firsts), last = rng.Pick(lasts);
         var taken = Lasts(country);
+        bool Used(string f, string l) => $"{f} {l}" is var n && (_full.Contains(n) || players.Contains(n));
         var side = new Rng(seed ^ 0x4F574E45524EUL ^ (ulong)(uint)teamId * 0x9E3779B97F4A7C15UL);
-        for (int k = 0; k < Tries && (taken.Contains(last) || _full.Contains($"{first} {last}") || Generation.NamePool.SameName(first, last)); k++)
+        for (int k = 0; k < Tries && (taken.Contains(last) || Used(first, last) || Generation.NamePool.SameName(first, last)); k++)
         {
             last = side.Pick(lasts);
             if (k % 3 == 2) first = side.Pick(firsts);
         }
-        for (int k = 0; k < Tries && (_full.Contains($"{first} {last}") || Generation.NamePool.SameName(first, last)); k++)
+        for (int k = 0; k < Tries && (Used(first, last) || Generation.NamePool.SameName(first, last)); k++)
             (first, last) = (side.Pick(firsts), side.Pick(lasts));
         string name = $"{first} {last}";
         _full.Add(name);

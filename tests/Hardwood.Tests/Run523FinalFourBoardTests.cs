@@ -169,6 +169,13 @@ public class Run523FinalFourBoardTests
             Assert.Equal(new[] { true, false, false }, board.Tabs.Select(t => t.Open));
             Assert.All(board.Four, f => Assert.True(f.Road.Count >= 4));
             Look("four");
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(board.EntranceDue);
+            FinalFourBoardView.Motion = true;
+            page = Open(); board = page.FourBoard;
+            Assert.False(board.EntranceDue);
+            FinalFourBoardView.Motion = false;
+            page = Open(); board = page.FourBoard;
 
             // Both semis in: the same board, refreshed, moves to the title game (run 523 review: the stage advances on an open
             // page) and plays its entrance once; a refresh with nothing new keeps the stage and plays nothing.

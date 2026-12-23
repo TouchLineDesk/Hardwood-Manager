@@ -1,5 +1,6 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Hardwood.Core.College;
 using Hardwood.Desktop;
 using Hardwood.Desktop.ViewModels;
@@ -99,6 +100,18 @@ public class Run139SelectionShowTests
             Assert.Equal("THE FIELD OF 68", college.ScreenTitle);
             Assert.Equal(4, college.ScreenBoard.Count);
             Snap(window, "run139-selection-show-open");
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(college.ShowEntranceDue);
+            SelectionShowView.Motion = true;
+            vm.Navigate("Home"); Settle(window); vm.Navigate("College"); Settle(window);
+            Assert.False(college.ShowEntranceDue);
+            college.Refresh(); Assert.False(college.ShowEntranceDue);   // the same step: nothing owed
+            SelectionShowView.Motion = false;
+            vm.Navigate("Home"); Settle(window); vm.Navigate("College"); Settle(window);
+            // H702 (run 528): one counter (the board's), and your seed named as the inbox named it.
+            Assert.DoesNotContain(college.MadnessChips, ch => ch.Label == "Regions revealed");
+            var seedChip = college.MadnessChips.First(ch => ch.Label == "Our seed");
+            Assert.Equal(c.RegionOf(me) >= 0 ? $"No. {s.Seeds[me]}" : "Left out", seedChip.Value);
 
             // Next game through the First Four and the East: the East counts as revealed after its eighth game.
             for (int k = 0; k < 4; k++) college.ShowNextCommand.Execute(null);
@@ -148,6 +161,11 @@ public class Run139SelectionShowTests
                 window.Width = width;
                 window.ApplyScale(scale);
                 Settle(window);
+                // H702: on a narrow page the board is laid out 800 wide, so its text is drawn near full size, never at a third.
+                var board = window.GetVisualDescendants().OfType<SelectionShowView>().Single(v => v.IsEffectivelyVisible);
+                Assert.Equal(board.Bounds.Width < SelectionShowView.NarrowBelow, board.Narrow);
+                if (scale > 1) Assert.True(board.Narrow);
+                Assert.True(board.Bounds.Width * scale / board.BoardWidth > 0.7, $"{width}/{scale}: {board.Bounds.Width:0} wide");
                 if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is { Length: > 0 } shots)
                 {
                     using var frame = window.CaptureRenderedFrame();
