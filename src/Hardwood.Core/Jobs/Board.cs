@@ -1908,13 +1908,19 @@ public static class Board
         foreach (var t in ctx.Teams.Where(t => t.Id != humanTeamId))
         {
             var e = SetExpectations(ctx, t, season);
-            double shortfall = Math.Max(0, e.TargetWins - wins(t)) * 82.0 / Math.Max(1, ctx.SeasonGames);
-            // H490 (run 375): a winning coach who met his target isn't let go by lot (58-win Detroit's was); the draw itself stays.
-            double lot = shortfall <= 0 && wins(t) >= WinningRecord * ctx.SeasonGames ? Math.Min(baseChance, WinnerSackChance) : baseChance;
-            double p = Math.Clamp(lot + shortfall * 0.025 * (1.3 - t.Owner.Patience / 40.0), 0, 0.7);
-            if (rng.Chance(p)) fired.Add(t);
+            if (rng.Chance(SeasonSackChance(ctx, t, e.TargetWins, wins(t), baseChance))) fired.Add(t);
         }
         return fired;
+    }
+
+    /// <summary>The chance a computer club lets its coach go at the season's end, from its wins against its target (run 527: moved out
+    /// of <see cref="AiSeasonChanges(LeagueContext, Func{Team, int}, Rng, int?, int, double)"/> unchanged, so the hot seat board shows the rule itself).</summary>
+    public static double SeasonSackChance(LeagueContext ctx, Team t, int targetWins, double wins, double baseChance = 0.04)
+    {
+        double shortfall = Math.Max(0, targetWins - wins) * 82.0 / Math.Max(1, ctx.SeasonGames);
+        // H490 (run 375): a winning coach who met his target isn't let go by lot (58-win Detroit's was); the draw itself stays.
+        double lot = shortfall <= 0 && wins >= WinningRecord * ctx.SeasonGames ? Math.Min(baseChance, WinnerSackChance) : baseChance;
+        return Math.Clamp(lot + shortfall * 0.025 * (1.3 - t.Owner.Patience / 40.0), 0, 0.7);
     }
 }
 

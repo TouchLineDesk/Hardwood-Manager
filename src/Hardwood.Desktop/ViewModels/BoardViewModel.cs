@@ -402,6 +402,9 @@ public sealed partial class BoardViewModel : PageViewModel
             RefreshAcademics();
             AsDrawn = !s.InCollege;   // run 360
             if (AsDrawn) FillAsDrawn(outlook, reviewed, hiredAfter || HiredAfterSeason(s), over);
+            // Run 527: the weekly drift runs in the regular season only, so past it the gauge has no heading.
+            bool regularDone = over || rec.Games >= ctx.SeasonGames || (s.InCollege && RegularSeasonOver(s));
+            FillHotSeat(regularDone ? null : outlook, reviewed, hiredAfter || HiredAfterSeason(s));
             HasTrend = job.History.Count >= 2;
             var (trend, caption) = TrendFor(job, s.Today);
             (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);
@@ -409,7 +412,7 @@ public sealed partial class BoardViewModel : PageViewModel
             ConfidenceTrendCaption = HasTrend ? caption : "";
         }
 
-        else { HasFacilities = false; HasBusiness = false; HasProgram = false; AsDrawn = false; }
+        else { HasFacilities = false; HasBusiness = false; HasProgram = false; AsDrawn = false; HasHotSeat = false; }
         OlderPanels = Employed && !AsDrawn;
         CoachName = coach.Name;
         Reputation = coach.Reputation;

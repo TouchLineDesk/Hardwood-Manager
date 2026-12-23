@@ -14,7 +14,7 @@
         </WrapPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding IsOpen}">
           <Button x:Name="ProgramBoardLink" Command="{Binding OpenBoardCommand}" Height="30" Padding="12,0" Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6"
-                  ToolTip.Tip="The job market, the coaching carousel, the confidence chart and next season's non-conference schedule">
+                  ToolTip.Tip="The hot seat, the job market, the coaching carousel, the confidence chart and next season's non-conference schedule">
             <TextBlock Text="Jobs &amp; schedule ›" Foreground="#C8CDD6" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
           </Button>
           <Button x:Name="ProgramHow" Command="{Binding ToggleHowCommand}" Height="30" Padding="12,0" Background="#1D222C" BorderBrush="{Binding HowBorder}" BorderThickness="1" CornerRadius="6">
