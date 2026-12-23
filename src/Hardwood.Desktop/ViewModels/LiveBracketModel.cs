@@ -103,6 +103,11 @@ public sealed partial class LiveBracketModel : ObservableObject
         int mineRegion = me is { } m ? c.RegionOf(m) : -1;
         var b = LiveBracket.Build(_season, _region, _shown, me);
         _shown = b.Shown;
+        // Run 522 review: the result just in is marked (and an upset bannered) only when it was just brought in, not when the
+        // board opens on an earlier day's last game.
+        if (!fresh && b.Last != null)
+            b = b with { Columns = b.Columns.Select(col => col with { Slots = col.Slots.Select(x => x with { Fresh = false, Upset = false }).ToList() }).ToList() };
+        var last = fresh ? b.Last : null;
         RegionTabs = MadnessBracket.Regions.Select((r, i) =>
             new ViewTab(i == mineRegion ? $"{r.ToUpperInvariant()} · YOURS" : r.ToUpperInvariant(), i == _region, new RelayCommand(() => Go(i)))).ToList();
         Kicker = $"HSN · MARCH MADNESS · {MadnessBracket.Regions[_region].ToUpperInvariant()} REGION";
@@ -113,12 +118,13 @@ public sealed partial class LiveBracketModel : ObservableObject
                      + "(the better seed most of the time, more often the bigger the gap). It counts every game in the field on earlier days, "
                      + "and this region's results so far on the day shown.";
         string School(int id) => c.Program(id)?.City ?? "?";
-        var last = b.Last;
         HasBanner = last is { Upset: true };
         BannerText = last is { Upset: true } u ? $"({u.WinnerSeed}) {School(u.Winner)} beat ({u.LoserSeed}) {School(u.Loser)}, {u.Score}" : "";
-        LastText = last != null
+        LastText = b.Last is { } shownLast && last == null
+            ? $"Last in: {School(shownLast.Winner)} {shownLast.Score} over {School(shownLast.Loser)} · {CollegeWorld.RoundName(shownLast.Round)} · {shownLast.Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}"
+            : last != null
             ? $"Final: {School(last.Winner)} {last.Score} over {School(last.Loser)} · {CollegeWorld.RoundName(last.Round)} · {last.Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}"
-            : b.Total == 0 ? (b.HasTeams ? "The region's first games are still to come." : "The field is set; the First Four fills the last lines.")
+            : b.Total == 0 ? "The region's first games are still to come."
             : $"{Drawn.Plural(b.Total, "result")} to bring in.";
         Progress = b.Total == 0 ? "" : $"{b.Shown} of {Drawn.Plural(b.Total, "result")}" + (b.Shown < b.Total ? $" · {b.Total - b.Shown} still to come" : "");
         CanNext = b.Shown < b.Total;
@@ -129,15 +135,18 @@ public sealed partial class LiveBracketModel : ObservableObject
     }
 
     private static readonly IBrush Empty = Drawn.B("#141B2E"), EmptyRing = Drawn.B("#1D2433"), Plain = Drawn.B("#1D2433"), Cinder = Drawn.B("#3A1D22"),
-        MineBg = Drawn.B("#262016"), Gold = Drawn.B("#F2B632"), UpsetRing = Drawn.B("#FF5E5E"), None = Brushes.Transparent;
+        MineBg = Drawn.B("#262016"), Gold = Drawn.B("#F2B632"), UpsetRing = Drawn.B("#FF5E5E"), None = Brushes.Transparent, Muted = Drawn.B("#7D889C");
     private static readonly string[] Into = { "", "into the Round of 32", "into the Sweet 16", "into the Elite Eight", "into the Final Four" };
 
     private static LiveSlot Slot(LiveBracket.Slot sl, int column, CollegeWorld c)
     {
-        if (sl.Team is not { } id) return new LiveSlot("", "", "", Empty, Brushes.White, EmptyRing, 1, false, false, false, "");
+        if (sl.Team is not { } id)
+            return column == 0   // run 522 review: a First Four line not yet played
+                ? new LiveSlot("", "First Four winner", "", Empty, Muted, EmptyRing, 1, false, false, false, "This line goes to the winner of a First Four game.")
+                : new LiveSlot("", "", "", Empty, Brushes.White, EmptyRing, 1, false, false, false, "");
         var t = c.Program(id);
         string name = t?.City ?? "?";
-        string tag = sl.Cinderella ? "CINDERELLA" : sl.Mine ? "YOU" : "";
+        string tag = sl.Cinderella && sl.Mine ? "YOU · CINDERELLA" : sl.Cinderella ? "CINDERELLA" : sl.Mine ? "YOU" : "";
         var bg = sl.Mine ? MineBg : sl.Cinderella ? Cinder : Plain;
         var ring = sl.Fresh ? (sl.Upset ? UpsetRing : Gold) : sl.Mine ? Gold : None;
         string where = Into[column];

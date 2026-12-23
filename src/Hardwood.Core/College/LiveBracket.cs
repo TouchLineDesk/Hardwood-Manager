@@ -99,14 +99,14 @@ public sealed record LiveBracket(int Region, int Shown, int Total, int TodayFrom
             if (id == null && r1 != null) id = i % 2 == 0 ? r1.HomeId : r1.AwayId;
             first[i] = id;
         }
-        var losers = done.Select(r => (r.Round, r.Loser)).ToHashSet();
+        var losers = done.Select(r => r.Loser).ToHashSet();
         Slot Make(int? id, int column)
         {
             if (id is not { } t) return Slot.Empty;
             int seed = Seed(t);
             bool fresh = last != null && last.Round == column && last.Winner == t;
-            // Out: lost its game in the round this column feeds (a team in column k plays in round k + 1).
-            bool lost = losers.Contains((column + 1, t));
+            // Out: knocked out by a result shown so far (every place it holds on the board fades).
+            bool lost = losers.Contains(t);
             return new Slot(t, seed, fresh, fresh && last!.Upset, seed >= 10 && column >= 2, lost, mine == t);
         }
         cols.Add(new Column(Titles[0], first.Select(id => Make(id, 0)).ToList()));
@@ -121,17 +121,19 @@ public sealed record LiveBracket(int Region, int Shown, int Total, int TodayFrom
             }
             cols.Add(new Column(Titles[round], slots));
         }
-        // The pool is national: every game of the field on earlier days, and this region's results on the day shown (the
-        // other regions' games that day come in on their own boards).
+        // The pool is national: every game of the field on the days before the one being brought in (the next result's day,
+        // or the last result's once all are in), and this region's results shown on that day (the other regions' games that
+        // day come in on their own boards). Run 522 review: keyed to that day, so the count doesn't jump when a day turns.
         double share = 1;
-        if (last != null)
+        if (results.Count > 0)
         {
-            foreach (var g in s.Games.Where(g => g.Event == CollegeWorld.Madness && g.Played && g.Round >= 1 && g.Date < last.Date))
+            var day = shown < results.Count ? results[shown].Date : results[^1].Date;
+            foreach (var g in s.Games.Where(g => g.Event == CollegeWorld.Madness && g.Played && g.Round >= 1 && g.Date < day))
             {
                 int w = g.WinnerId!.Value, l = w == g.HomeId ? g.AwayId : g.HomeId;
                 share *= PickShare(Seed(w), Seed(l));
             }
-            foreach (var r in done.Where(r => r.Date == last.Date)) share *= PickShare(r.WinnerSeed, r.LoserSeed);
+            foreach (var r in done.Where(r => r.Date == day)) share *= PickShare(r.WinnerSeed, r.LoserSeed);
         }
         long perfect = (long)Math.Round(Pool * share);
         string roundNow = last == null ? "THE BRACKET" : last.Round == 4 ? "TO THE FINAL FOUR" : CollegeWorld.RoundName(last.Round).ToUpperInvariant();

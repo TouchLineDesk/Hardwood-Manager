@@ -28,7 +28,9 @@ public partial class LiveBracketView : UserControl
             _vm = DataContext as LiveBracketModel;
             if (_vm != null) _vm.PropertyChanged += OnVm;
         };
-        DetachedFromVisualTree += (_, _) => Finish();
+        // Run 522 review: a detached board stops listening (the model outlives the page's view); it listens again when shown.
+        DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
     }
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
@@ -39,7 +41,7 @@ public partial class LiveBracketView : UserControl
     private void Play()
     {
         Finish();
-        if (!Motion || !IsEffectivelyVisible) return;
+        if (!Motion || !IsEffectivelyVisible || this.GetVisualRoot() == null) return;
         _flashes = LbColumns.GetVisualDescendants().OfType<Border>().Where(b => b.Name == "Flash" && b.DataContext is LiveSlot { Fresh: true }).ToList();
         bool upset = _flashes.Any(f => f.DataContext is LiveSlot { Upset: true });
         double length = upset ? 1400 : 1100;

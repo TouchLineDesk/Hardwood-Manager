@@ -45,12 +45,14 @@ public class Run522LiveBracketTests
             for (int i = 1; i < results.Count; i++) Assert.True((results[i].Date, results[i].Round) .CompareTo((results[i - 1].Date, results[i - 1].Round)) >= 0);
             var start = LiveBracket.Build(s, region, 0);
             Assert.Equal("THE BRACKET", start.Round);
-            Assert.Equal(LiveBracket.Pool, start.Perfect);
+            // Before the region's first result: only the field's games on earlier days have cost the pool anything.
+            Assert.True(start.Perfect <= LiveBracket.Pool);
+            if (!s.Games.Any(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.Date < results[0].Date)) Assert.Equal(LiveBracket.Pool, start.Perfect);
             Assert.Equal(16, start.Columns[0].Slots.Count(x => x.Team != null));
             Assert.All(start.Columns.Skip(1), col => Assert.All(col.Slots, x => Assert.Null(x.Team)));
             // The Round of 64's sixteen are the bracket's, in seed order 1, 16, 8, 9 ...
             Assert.Equal(MadnessBracket.Order, start.Columns[0].Slots.Select(x => x.Seed));
-            long perfect = LiveBracket.Pool;
+            long perfect = start.Perfect;
             for (int n = 1; n <= 15; n++)
             {
                 var b = LiveBracket.Build(s, region, n);
