@@ -73,9 +73,10 @@ public static class InboxRules
     };
 
     /// <summary>Run 525: this season's Finals messages open the HSN Finals board, for a coach who has its tab (H712: in the NBA, or out
-    /// of work); every other message goes by its category.</summary>
+    /// of work), your players' milestones the milestone chase (run 529); every other message goes by its category.</summary>
     public static (string text, string? page) Link(GameSession s, InboxMessage m) =>
-        (!s.Employed || s.InNabl) && FinalsShow.IsStory(s, m) ? (MainViewModel.FinalsPage, MainViewModel.FinalsPage) : Link(m);
+        (!s.Employed || s.InNabl) && FinalsShow.IsStory(s, m) ? (MainViewModel.FinalsPage, MainViewModel.FinalsPage)
+        : m.Category == "League" && m.Title.StartsWith("Milestone: ", StringComparison.Ordinal) ? ("Milestones", MainViewModel.MilestonesPage) : Link(m);   // run 529
 
     /// <summary>The link button under a message: its words and the page it opens (null: none).</summary>
     public static (string text, string? page) Link(InboxMessage m) => m.Category switch

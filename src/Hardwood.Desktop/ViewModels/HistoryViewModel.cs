@@ -303,7 +303,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         var s = Session; var cw = s.World.College!;
         IsReal = false; RealPastCards = new(); RealPastTitle = "";
-        if (Tab is 2 or 3) Tab = 0; // the real NBA's records and the pros' milestones are hidden
+        if (Tab == 2) Tab = 0; // the real NBA's records are hidden
         var cards = new List<SeasonCard>();
         int us = s.HumanTeam.Id;
         foreach (var h in cw.History.OrderByDescending(h => h.Year))
@@ -333,7 +333,8 @@ public sealed partial class HistoryViewModel : PageViewModel
         SeasonsNote = cw.History.Count > 0 ? ""
             : "No college seasons finished in this career yet. Each one joins the list, with its national awards, when the national championship game is played."
               + (cw.IsReal ? " Until then, here is the real college game's recent past." : "");
-        GameRecords = new(); SeasonRecords = new(); CareerRecords = new(); Milestones = new();
+        GameRecords = new(); SeasonRecords = new(); CareerRecords = new();
+        Milestones = CollegeMilestoneLines(cw);
         BuildCollegePast(cw);
     }
 
@@ -613,6 +614,6 @@ public sealed partial class HistoryViewModel : PageViewModel
             Career("MVP awards", c => c.Mvps),
         };
 
-        Milestones = book.Milestones.OrderByDescending(m => m.Date).Take(40).Select(m => $"{m.Date:MMM d, yyyy}  ·  {m.Text}").ToList();
+        Milestones = ProMilestoneLines(book);
     }
 }

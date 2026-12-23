@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.MilestoneChaseBoard"
+             x:DataType="vm:HistoryViewModel">
+  <!-- Run 529 (broadcast package item 6; Danny's canvas board "Milestone chase"): 1280 wide scaled to the page, 800 wide with the
+       other chases under the big card on a narrow page (MilestoneChaseBoard.axaml.cs). -->
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Panel x:Name="Board" Width="1280" Height="692" Background="#0E121B" ClipToBounds="True">
+      <StackPanel x:Name="McHead" Margin="48,28,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Spacing="2">
+        <TextBlock Text="HSN · MILESTONE WATCH" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <TextBlock Text="CHASING HISTORY" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+      </StackPanel>
+      <Border x:Name="McCard" Width="700" Height="520" Margin="48,124,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="16" Background="{Binding McFill}" Padding="32,24">
+        <Grid ColumnDefinitions="300,*">
+          <Panel x:Name="McRing" Width="300" Height="300" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding McRingTip}">
+            <Ellipse x:Name="McPulse" Width="260" Height="260" Stroke="{Binding McAccent}" StrokeThickness="6" Opacity="0" IsHitTestVisible="False"/>
+            <Ellipse Width="282" Height="282" Stroke="{Binding McTrack}" StrokeThickness="22"/>
+            <Arc x:Name="McArc" Width="282" Height="282" StartAngle="-90" SweepAngle="0" Stroke="{Binding McAccent}" StrokeThickness="22" StrokeLineCap="Round"/>
+            <StackPanel x:Name="McCentre" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+              <TextBlock x:Name="McNumberText" Text="{Binding McNumber}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding McNumberSize}" Foreground="{Binding McInk}" HorizontalAlignment="Center"/>
+              <TextBlock Text="{Binding McUnder}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding McAccent}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="210"/>
+            </StackPanel>
+          </Panel>
+          <StackPanel Grid.Column="1" Margin="26,0,0,0" VerticalAlignment="Center" Spacing="10">
+            <TextBlock x:Name="McKickerText" Text="{Binding McKicker}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding McAccent}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="McNameText" Text="{Binding McName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding McNameSize}" LineHeight="{Binding McNameLine}" Foreground="{Binding McInk}"/>
+            <TextBlock x:Name="McLineText" Text="{Binding McLine}" FontSize="17" Foreground="{Binding McInk}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="McSmallText" Text="{Binding McSmall}" FontSize="14" Foreground="{Binding McInk}" TextWrapping="Wrap" IsVisible="{Binding McSmall, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Button x:Name="McPlayer" Command="{Binding OpenChaserCommand}" IsVisible="{Binding McHasPlayer}" Height="40" Padding="16,0" CornerRadius="8" BorderThickness="0" Background="#0E121B" VerticalContentAlignment="Center" ToolTip.Tip="Open his profile card">
+              <TextBlock Text="His profile" FontWeight="ExtraBold" FontSize="14" Foreground="White"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <StackPanel x:Name="McOthers" Width="452" Margin="780,124,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="10">
+        <TextBlock Text="{Binding McAround}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" IsVisible="{Binding McAround, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <ItemsControl x:Name="McList" ClipToBounds="False" ItemsSource="{Binding McRows}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ChaseRow">
+            <Button Command="{Binding Pick}" MinHeight="92" Padding="18,12" CornerRadius="12" BorderThickness="0" Background="#1A2030" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Center" ToolTip.Tip="{Binding Tip}">
+              <StackPanel Spacing="7">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Who}" FontSize="16" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Left}" Margin="12,0,0,0" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#F2B632" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="{Binding What}" FontSize="13" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+                <ProgressBar Classes="chaseBar" Minimum="0" Maximum="1" Value="{Binding Bar}" Height="6" MinHeight="6" MinWidth="0" CornerRadius="3" Background="#2A3243" Foreground="#F2B632"/>
+              </StackPanel>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl x:Name="McActions" ItemsSource="{Binding McButtons}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StageTab">
+            <Button Command="{Binding Go}" MinHeight="44" Padding="20,8" CornerRadius="8" BorderThickness="0" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}" VerticalContentAlignment="Center">
+              <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" FontSize="14" Foreground="{Binding Fg}" TextWrapping="Wrap"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Panel>
+  </Viewbox>
+</UserControl>

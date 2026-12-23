@@ -469,14 +469,14 @@ public sealed partial class HomeViewModel
                 Date = g.Date.ToString("MMM d"),
                 Body = string.Join("\n", watch.Marks.Select(Hardwood.Core.Season.CareerWatch.WatchLine)) + "\n\n" + next
                     + " Watch the game to see it happen: the call comes when he passes it.",
-                LinkText = "", Weight = FontWeight.SemiBold,
+                LinkText = "Milestone chase", Weight = FontWeight.SemiBold,
                 Toggle = new RelayCommand(() =>
                 {
                     bool open = !w!.IsOpen;
                     foreach (var h in Headlines) h.IsOpen = false;
                     w.IsOpen = open;
                 }),
-                OpenLink = new RelayCommand(() => { }),
+                OpenLink = new RelayCommand(() => Shell.Navigate(MainViewModel.MilestonesPage)),
             };
             Headlines.Add(w);
         }
