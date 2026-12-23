@@ -17,6 +17,15 @@ public sealed partial class GameSession
     /// <summary>Weekly snapshot of your team's chemistry and average morale (for the trend charts).</summary>
     public List<People.MoodSnapshot> MoodHistory { get; } = new();
 
+    /// <summary>H683 (run 520): a new career's first day: every club the weekly update moves (the NBA, and your own club
+    /// wherever it is) starts with last season's continuity and each man's own mood (<see cref="People.PeopleEngine.SeedDayOne"/>).</summary>
+    internal void SeedDayOneMoods()
+    {
+        foreach (var t in League.Teams) People.PeopleEngine.SeedDayOne(t, League.Finance, Today, League.Season);
+        if (!InNabl)
+            People.PeopleEngine.SeedDayOne(HumanTeam, League.Finance, Today, League.Season, HumanLeague?.Profile.SalaryScale ?? 1, InCollege);
+    }
+
     private void WeeklyPeople()
     {
         List<People.PeopleEvent> events;

@@ -220,6 +220,7 @@ public sealed partial class GameSession
         if (session.InCollege) session.Delegated.Recruiting = true;
         session.SeedRealAlumni(); // K12b (run 137): a real program's NBA alumni from day one
         session.RefreshProPitch(); // CP3: the pitch (a real program's alumni count from day one)
+        session.SeedDayOneMoods(); // H683 (run 520): squads that played together last season start as one
         session.PlayWorld(session.Today.AddDays(-1));
         if (outOfWork)
         {

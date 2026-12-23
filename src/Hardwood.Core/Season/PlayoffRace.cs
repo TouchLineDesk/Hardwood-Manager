@@ -11,7 +11,11 @@ namespace Hardwood.Core.Season;
 /// </summary>
 public static class PlayoffRace
 {
-    public enum Zone { Playoffs, PlayIn, Out, ThirdPlace }
+    public enum Zone { Playoffs, PlayIn, Out, ThirdPlace, Bottom }
+
+    /// <summary>H704 (run 520): what the last place in a division leads to in the division format: nothing (no pyramid
+    /// below), the promotion playoff against tier 2's division winner, or a straight drop.</summary>
+    public enum BottomFate { None, PromotionPlayoff, Relegated }
 
     /// <summary>A club's line on the night. <paramref name="Left"/> = its regular-season games still to play after the night.</summary>
     public sealed record Row(int Rank, Team Team, int W, int L, int Left, int PointsFor, int PointsAgainst, double Gb, string L10, string Streak,
@@ -19,6 +23,10 @@ public static class PlayoffRace
     {
         /// <summary>The division format: the club's place in its own division (0 in the play-in format).</summary>
         public int DivPlace { get; init; }
+        /// <summary>H704 (run 520): the division format with a pyramid below: can no longer finish last in the division.</summary>
+        public bool SafeFromBottom { get; init; }
+        /// <summary>H704: sure to finish last in the division (the promotion playoff, or the drop).</summary>
+        public bool CertainBottom { get; init; }
         public int MaxWins => W + Left;
         public double Pct => W + L == 0 ? 0 : (double)W / (W + L);
         public double Diff => W + L == 0 ? 0 : (double)(PointsFor - PointsAgainst) / (W + L);
@@ -41,6 +49,10 @@ public static class PlayoffRace
     public sealed record Board(Conference Conf, DateOnly Date, bool Results, bool Divisions, IReadOnlyList<Row> Rows,
                                IReadOnlyDictionary<int, int> Moves, IReadOnlyList<Game> Games, int GamesLeft)
     {
+        /// <summary>H704 (run 520): what the last place in each division leads to.</summary>
+        public BottomFate Bottom { get; init; }
+        /// <summary>Whether everyone is still 0-0 (opening night's preview).</summary>
+        public bool Opening => Rows.All(r => r.W + r.L == 0);
         public int Move(Team t) => Moves.GetValueOrDefault(t.Id);
     }
 
@@ -55,16 +67,28 @@ public static class PlayoffRace
         var clubs = league.Teams.Where(t => t.Conference == conf).ToList();
         if (clubs.Count < 4) return null;
         bool divisions = Postseason.UsesDivisions(league);
-        var before = Table(s, clubs, conf, g => g.Date < date, divisions);
-        var rows = withNight ? Table(s, clubs, conf, g => g.Date <= date, divisions) : before;
+        var bottom = BottomOf(s, divisions);
+        var before = Table(s, clubs, conf, g => g.Date < date, divisions, bottom);
+        var rows = withNight ? Table(s, clubs, conf, g => g.Date <= date, divisions, bottom) : before;
         var moves = new Dictionary<int, int>();
         if (withNight)
             foreach (var r in rows)
                 if (before.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Rank != r.Rank) moves[r.Team.Id] = b.Rank - r.Rank;
-        var games = Night(s, conf, date, before, rows, withNight);
+        var games = Night(s, conf, date, before, rows, withNight, bottom);
         int left = rows.Count == 0 ? 0 : rows.Max(r => r.Left);
-        return new Board(conf, date, withNight, divisions, rows, moves, games, left);
+        return new Board(conf, date, withNight, divisions, rows, moves, games, left) { Bottom = bottom };
     }
+
+    /// <summary>H704 (run 520): the division format's last places go down: to the promotion playoff when tier 2 mirrors the
+    /// divisions (<see cref="World.UsaPyramid.PlaysPromotion"/>), else straight down; nothing without a pyramid below.</summary>
+    public static BottomFate BottomOf(GameSession s, bool divisions)
+    {
+        if (!divisions || s.World.Competitions.All(c => c.Key != World.UsaPyramid.Tier2)) return BottomFate.None;
+        return World.UsaPyramid.PlaysPromotion(s.World, s.League) ? BottomFate.PromotionPlayoff : BottomFate.Relegated;
+    }
+
+    /// <summary>The tag a club sure of the last place wears.</summary>
+    public static string BottomTag(BottomFate f) => f == BottomFate.Relegated ? "RELEGATED" : "PROMO PLAYOFF";
 
     /// <summary>The night the board opens on: today's games if the conference plays tonight and they're still to come, else the
     /// last night with results (shown with them), else the next game night. Null before the schedule exists.</summary>
@@ -92,7 +116,7 @@ public static class PlayoffRace
         nights.Where(d => s.Schedule.Any(g => g.Date == d && !s.Results.ContainsKey(g.Index))).DefaultIfEmpty(nights.LastOrDefault()).First();
 
     /// <summary>The table, its zones, tags and magic numbers.</summary>
-    internal static List<Row> Table(GameSession s, List<Team> clubs, Conference conf, Func<ScheduledGame, bool> counted, bool divisions)
+    internal static List<Row> Table(GameSession s, List<Team> clubs, Conference conf, Func<ScheduledGame, bool> counted, bool divisions, BottomFate bottom = BottomFate.None)
     {
         var ids = clubs.Select(t => t.Id).ToHashSet();
         var rec = clubs.ToDictionary(t => t.Id, _ => (W: 0, L: 0, Left: 0, Pf: 0, Pa: 0, Form: new List<bool>()));
@@ -117,6 +141,8 @@ public static class PlayoffRace
         // The division format (32 clubs): the top two in each division make the playoffs, the third the third-place tournament.
         var seeds = divisions ? order.GroupBy(t => t.Division).SelectMany(g => g.Take(2)).ToHashSet() : new HashSet<Team>();
         var thirds = divisions ? order.GroupBy(t => t.Division).Select(g => g.Skip(2).FirstOrDefault()).OfType<Team>().ToHashSet() : new HashSet<Team>();
+        // H704 (run 520): the last club in each division (of at least four) when a pyramid sits below.
+        var lasts = bottom != BottomFate.None ? order.GroupBy(t => t.Division).Where(g => g.Count() >= 4).Select(g => g.Last()).ToHashSet() : new HashSet<Team>();
         var rows = new List<Row>();
         bool seasonOver = clubs.All(t => rec[t.Id].Left == 0) && clubs.Any(t => rec[t.Id].W + rec[t.Id].L > 0);
         int rank = 0;
@@ -135,21 +161,28 @@ public static class PlayoffRace
                 bool inTop = divisions ? seeds.Contains(t) : rank <= Direct, inWide = divisions ? inTop || thirds.Contains(t) : rank <= PlayInLast;
                 clinched = inTop; clinchedWide = inWide; outTop = !inTop; outWide = !inWide;
             }
-            var zone = divisions ? seeds.Contains(t) ? Zone.Playoffs : thirds.Contains(t) ? Zone.ThirdPlace : Zone.Out
+            // H704: safe from the last place once one division rival can't reach your wins (level at the end counts against
+            // you); sure of it once every rival already has more wins than you can reach.
+            bool hasBottom = bottom != BottomFate.None && rivals.Count >= 3;
+            bool safe = hasBottom && rivals.Any(r => r.Max < x.W), certainLast = hasBottom && rivals.All(r => r.W > x.W + x.Left);
+            if (seasonOver && hasBottom) { certainLast = lasts.Contains(t); safe = !certainLast; }
+            var zone = divisions ? seeds.Contains(t) ? Zone.Playoffs : thirds.Contains(t) ? Zone.ThirdPlace : lasts.Contains(t) ? Zone.Bottom : Zone.Out
                                  : rank <= Direct ? Zone.Playoffs : rank <= PlayInLast ? Zone.PlayIn : Zone.Out;
             string tag = clinched ? "CLINCHED"
+                : certainLast ? BottomTag(bottom)
                 : outWide ? "ELIMINATED"
                 : divisions && outTop ? "3RD AT BEST"
                 : !divisions && clinchedWide ? "CLINCHED PLAY-IN"
                 : zone == Zone.Playoffs && x.Left > 0 && magic <= 5 ? $"MAGIC {magic}"
-                : x.Left > 0 && tragic <= 3 ? $"ELIM IN {tragic}" : "";
+                : x.Left > 0 && tragic <= 3 ? $"ELIM IN {tragic}"
+                : hasBottom && safe && zone != Zone.Playoffs && x.W + x.L > 0 ? "SAFE" : "";
             var form = x.Form;
             var last10 = form.TakeLast(10).ToList();
             string streak = form.Count == 0 ? "—" : $"{(form[^1] ? "W" : "L")}{form.AsEnumerable().Reverse().TakeWhile(w => w == form[^1]).Count()}";
             double gb = ((rec[lead.Id].W - x.W) + (x.L - rec[lead.Id].L)) / 2.0;
             rows.Add(new Row(rank, t, x.W, x.L, x.Left, x.Pf, x.Pa, gb, form.Count == 0 ? "—" : $"{last10.Count(w => w)}-{last10.Count(w => !w)}", streak, zone, tag,
                 clinched, !divisions && clinchedWide && !clinched, outWide, clinched || outTop ? null : magic, outWide ? null : tragic, s.Employed && t == s.HumanTeam)
-            { DivPlace = divisions ? order.Where(o => o.Division == t.Division).ToList().IndexOf(t) + 1 : 0 });
+            { DivPlace = divisions ? order.Where(o => o.Division == t.Division).ToList().IndexOf(t) + 1 : 0, SafeFromBottom = safe, CertainBottom = certainLast });
         }
         return rows;
     }
@@ -166,18 +199,19 @@ public static class PlayoffRace
         rivals.Count < k ? int.MaxValue : Math.Max(0, maxWins - rivals.Select(r => r.W).OrderByDescending(w => w).ElementAt(k - 1) + 1);
 
     /// <summary>The night's games that touch the conference, the ones that matter most first (at most four).</summary>
-    private static List<Game> Night(GameSession s, Conference conf, DateOnly date, List<Row> before, List<Row> after, bool results)
+    private static List<Game> Night(GameSession s, Conference conf, DateOnly date, List<Row> before, List<Row> after, bool results, BottomFate bottom)
     {
         _sharedCities = s.League.Teams.GroupBy(t => t.City).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         var games = s.Schedule.Where(g => g.Date == date && (g.Home.Conference == conf || g.Away.Conference == conf)).ToList();
         Row? B(Team t) => before.FirstOrDefault(r => r.Team == t);
         Row? A(Team t) => after.FirstOrDefault(r => r.Team == t);
+        bool opening = before.All(r => r.W + r.L == 0);
         var picked = new List<(int Score, Game Game)>();
         foreach (var g in games)
         {
             s.Results.TryGetValue(g.Index, out var r);
             bool played = results && r != null;
-            var (score, line) = played ? ResultLine(g, r!, B, A) : Preview(g, B);
+            var (score, line) = played ? ResultLine(g, r!, B, A, bottom) : opening ? (30, "Opening night: both start 0-0") : Preview(g, B, bottom, before);
             picked.Add((score, new Game(g.Home, g.Away, played ? r!.Home.Points : null, played ? r!.Away.Points : null, line) { Head = played ? null : $"{Short(g.Away)} at {Short(g.Home)}" }));
         }
         if (results)
@@ -185,9 +219,9 @@ public static class PlayoffRace
             // A place settled by other clubs' results (a club that didn't play that night) is news too.
             var playing = games.SelectMany(g => new[] { g.Home, g.Away }).ToHashSet();
             foreach (var r in after.Where(r => !playing.Contains(r.Team)))
-                if (B(r.Team) is { } was && (r.ClinchedPlayoffs && !was.ClinchedPlayoffs || r.Eliminated && !was.Eliminated))
-                    picked.Add((r.ClinchedPlayoffs ? 99 : 94, new Game(r.Team, r.Team, null, null, "Settled by the other results: they didn't play")
-                        { Head = $"{Short(r.Team)} {(r.ClinchedPlayoffs ? "clinch a playoff place" : "are eliminated")}" }));
+                if (B(r.Team) is { } was && (r.ClinchedPlayoffs && !was.ClinchedPlayoffs || r.Eliminated && !was.Eliminated || r.CertainBottom && !was.CertainBottom))
+                    picked.Add((r.ClinchedPlayoffs ? 99 : r.CertainBottom ? 96 : 94, new Game(r.Team, r.Team, null, null, "Settled by the other results: they didn't play")
+                        { Head = $"{Short(r.Team)} {(r.ClinchedPlayoffs ? "clinch a playoff place" : r.CertainBottom ? BottomWords(bottom) : "are eliminated")}" }));
         }
         return picked.OrderByDescending(p => p.Score).Take(4).Select(p => p.Game).ToList();
     }
@@ -197,7 +231,7 @@ public static class PlayoffRace
     [ThreadStatic] private static HashSet<string>? _sharedCities;
     private static string Short(Team t) => _sharedCities?.Contains(t.City) == true ? t.FullName : t.City;
 
-    private static (int, string) Preview(ScheduledGame g, Func<Team, Row?> b)
+    private static (int, string) Preview(ScheduledGame g, Func<Team, Row?> b, BottomFate bottom = BottomFate.None, IReadOnlyList<Row>? table = null)
     {
         var (h, a) = (b(g.Home), b(g.Away));
         foreach (var r in new[] { h, a }.OfType<Row>())
@@ -205,6 +239,20 @@ public static class PlayoffRace
             if (r.Magic == 1 && !r.ClinchedPlayoffs) return (100, $"A {Short(r.Team)} win clinches a playoff place");
             if (r.Tragic == 1 && !r.Eliminated) return (95, $"A {Short(r.Team)} loss ends their season");
         }
+        // H704 (run 520): the fight to stay out of the division's last place (the promotion playoff or the drop).
+        if (bottom != BottomFate.None)
+            foreach (var r in new[] { h, a }.OfType<Row>().Where(r => r.Left > 0 && r.Left <= r.W + r.L && !r.SafeFromBottom && !r.CertainBottom)) // from halfway
+            {
+                if (r.Zone == Zone.Bottom) return (88, $"{Short(r.Team)} sit last in the {r.Team.Division}: {BottomPlace(bottom)}");
+                // Only a club close to it (a game or less clear of the last place) is news.
+                if (table?.FirstOrDefault(o => o.Zone == Zone.Bottom && o.Team.Division == r.Team.Division) is { } last
+                    && ((r.W - last.W) + (last.L - r.L)) / 2.0 <= 1)
+                {
+                    double gap = ((r.W - last.W) + (last.L - r.L)) / 2.0;
+                    return (86, gap <= 0 ? $"{Short(r.Team)} are level with the last club in the {r.Team.Division}: {BottomPlace(bottom)}"
+                                         : $"{Short(r.Team)} are {(gap == 0.5 ? "half a game" : "a game")} clear of {BottomPlace(bottom)}");
+                }
+            }
         foreach (var r in new[] { h, a }.OfType<Row>())
             if (r.Magic is { } m && m <= 3 && !r.ClinchedPlayoffs && r.Zone == Zone.Playoffs) return (80, $"{Short(r.Team)} are {m} from clinching a playoff place");
         if (h != null && a != null)
@@ -230,7 +278,7 @@ public static class PlayoffRace
         return (20 - (one?.Rank ?? 20), one is null ? "" : $"{Short(one.Team)} are {AwardsEngine.Ordinal(one.Rank)} in the {one.Team.Conference}");
     }
 
-    private static (int, string) ResultLine(ScheduledGame g, Engine.GameResult r, Func<Team, Row?> b, Func<Team, Row?> a)
+    private static (int, string) ResultLine(ScheduledGame g, Engine.GameResult r, Func<Team, Row?> b, Func<Team, Row?> a, BottomFate bottom = BottomFate.None)
     {
         var lines = new List<(int, string)>();
         foreach (var t in new[] { r.Winner.Team, r.Loser.Team })
@@ -238,7 +286,9 @@ public static class PlayoffRace
             var (was, now) = (b(t), a(t));
             if (was == null || now == null) continue;
             if (now.ClinchedPlayoffs && !was.ClinchedPlayoffs) lines.Add((100, $"{Short(t)} clinch a playoff place"));
+            else if (now.CertainBottom && !was.CertainBottom) lines.Add((96, $"{Short(t)} {BottomWords(bottom)}"));
             else if (now.Eliminated && !was.Eliminated) lines.Add((95, $"{Short(t)} are eliminated"));
+            else if (now.SafeFromBottom && !was.SafeFromBottom) lines.Add((80, $"{Short(t)} are safe: they can't finish last in the {t.Division}"));
             else if (now.ClinchedPlayIn && !was.ClinchedPlayIn && !was.ClinchedPlayoffs) lines.Add((85, $"{Short(t)} are sure of at least the play-in"));
             else if (now.Zone != was.Zone) lines.Add((75, $"{Short(t)} {(now.Rank < was.Rank ? "move up" : "drop")} to {AwardsEngine.Ordinal(now.Rank)}: {ZoneWord(now.Zone)}"));
             else if (now.Rank != was.Rank) lines.Add((60, $"{Short(t)} {(now.Rank < was.Rank ? "move up" : "drop")} to {AwardsEngine.Ordinal(now.Rank)}"));
@@ -249,8 +299,13 @@ public static class PlayoffRace
         return (10, w == null ? "" : $"{Short(w.Team)} stay {AwardsEngine.Ordinal(w.Rank)} ({w.Wl})");
     }
 
+    /// <summary>H704: the last place's fate in words.</summary>
+    private static string BottomPlace(BottomFate f) => f == BottomFate.Relegated ? "the relegation place" : "the promotion playoff place";
+    private static string BottomWords(BottomFate f) => f == BottomFate.Relegated ? "will finish last and go down" : "will finish last: the promotion playoff to stay up";
+
     private static string ZoneWord(Zone z) => z switch
     {
+        Zone.Bottom => "the last place in the division",
         Zone.Playoffs => "a playoff place",
         Zone.PlayIn => "the play-in",
         Zone.ThirdPlace => "the third-place tournament",
