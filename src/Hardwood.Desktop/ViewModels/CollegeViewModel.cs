@@ -315,6 +315,9 @@ public sealed partial class CollegeViewModel : PageViewModel
     public bool HasMontage => Montage.Count > 0;
     partial void OnMontageChanged(List<MontageCard> value) => OnPropertyChanged(nameof(HasMontage));
     private CollegeSeason? _finalFourOpenedFor;
+    /// <summary>Run 523 (broadcast package item 6): the HSN board over the weekend page: the four, the title game, the champions.</summary>
+    public FinalFourBoardModel FourBoard => _fourBoard ??= new FinalFourBoardModel(this);
+    private FinalFourBoardModel? _fourBoard;
     [ObservableProperty] private string _bracketNote = "";
     /// <summary>A region's bracket needs the room for eight games; the Final Four view only two rows (C4 part 2).</summary>
     [ObservableProperty] private double _bracketHeight = 620;
@@ -732,6 +735,7 @@ public sealed partial class CollegeViewModel : PageViewModel
     private void FillFinalFour(CollegeWorld c, List<BracketBox> boxes)
     {
         var s = c.Season;
+        FourBoard.Refresh();
         int y = s.Year + 1;
         int? me = Session.Employed && Session.InCollege ? Session.HumanTeam.Id : null;
         var games = s.Games.Where(g => g.Event == CollegeWorld.Madness).ToList();
