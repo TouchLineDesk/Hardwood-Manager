@@ -10,7 +10,7 @@ public sealed record CoachRaceLine(Team Team, string Coach, double Score, int Ex
 /// once the regular season is over); <paramref name="Final"/> is the season's real vote.</summary>
 public sealed record AwardsRace(SeasonAwards Awards, IReadOnlyList<CoachRaceLine> Coaches, DateOnly? AsOf, bool Final, IReadOnlyDictionary<int, PlayerSeasonStats> Stats, IReadOnlyDictionary<int, int> ClubOf)
 {
-    /// <summary>The club a candidate plays for.</summary>
+    /// <summary>The club a candidate plays for: his roster's while the season runs, his last game's once the vote is in.</summary>
     public int? TeamOf(int player) => ClubOf.TryGetValue(player, out int club) ? club : null;
     /// <summary>Run 526: the table the race was read from (the season's own once the vote is in).</summary>
     public Standings? Table { get; init; }
@@ -57,7 +57,8 @@ public sealed partial class GameSession
 
     /// <summary>Run 526: the edition before <see cref="AwardsRaceNow"/>, for the ladder's movement: last Monday's, or, once the
     /// regular season is over, its last Monday's. The same vote from the same dice over the games before that Monday, so a reload
-    /// reads the same. Null for the first edition and once the season's vote is in.</summary>
+    /// reads the same. The coaches' list ranks rosters, and both editions use today's: their movement is what the results did.
+    /// Clubs aren't filled in (<see cref="AwardsRace.ClubOf"/> is empty). Null for the first edition and once the season's vote is in.</summary>
     public AwardsRace? AwardsRaceBefore()
     {
         var key = (Today, Results.Count, Phase);
@@ -67,6 +68,14 @@ public sealed partial class GameSession
             race = BuildAwardsRace(now.AsOf?.AddDays(-7) ?? MondayOf(Schedule.Max(g => g.Date)));
         _raceBefore = (key.Today, key.Count, key.Phase, race);
         return race;
+    }
+
+    /// <summary>Run 526 review: <see cref="LastClubs"/>, with a man traded and yet to play for his new club at the new one.</summary>
+    private Dictionary<int, int> CurrentClubs()
+    {
+        var club = LastClubs();
+        foreach (var t in League.Teams) foreach (var p in t.Roster) club[p.Id] = t.Id;
+        return club;
     }
 
     /// <summary>The Monday of a day's week.</summary>
@@ -89,6 +98,6 @@ public sealed partial class GameSession
         var engine = new AwardsEngine(League, table, stats, new Rng(Seed ^ 0x363A_AC3UL ^ (ulong)(regular ? monday : DateOnly.MaxValue).DayNumber));
         var awards = engine.Race(League.Season);
         var coaches = engine.CoachRanking().Take(10).Select(x => new CoachRaceLine(x.Team, x.Team.CoachName, x.Score, x.Expected, x.Actual, table[x.Team].Wins, table[x.Team].Losses)).ToList();
-        return new(awards, coaches, regular ? monday : null, false, stats, LastClubs()) { Table = table };
+        return new(awards, coaches, regular ? monday : null, false, stats, edition != null ? new Dictionary<int, int>() : CurrentClubs()) { Table = table };
     }
 }

@@ -67,6 +67,8 @@ public sealed partial class AwardsRaceViewModel
     private static readonly IBrush LGold = Drawn.B("#F2B632"), LGoldInk = Drawn.B("#141007"), LGoldSub = Drawn.B("#3D2F08"), LTile = Drawn.B("#1A2030"),
         LSub = Drawn.B("#AEB7C6"), LUp = Drawn.B("#34D399"), LDown = Drawn.B("#FF7B72"), LSame = Drawn.B("#8E99AD");
 
+    private static string Cap(string s) => char.ToUpperInvariant(s[0]) + s[1..];
+
     private void DrawLadder(bool fresh)
     {
         var x = _ladders!;
@@ -85,8 +87,12 @@ public sealed partial class AwardsRaceViewModel
             string share = r.Share is { } v ? v < 0.005 ? "<1%" : string.Create(CultureInfo.InvariantCulture, $"{v * 100:0}%") : "";
             string move = x.Final ? first ? "WINNER" : share.Length > 0 ? $"{share} of vote" : "" : r.New ? "NEW" : r.Move is not { } m || m == 0 ? "—" : m > 0 ? $"▲ {m}" : $"▼ {-m}";
             IBrush ink = first ? LGoldInk : x.Final ? Brushes.White : r.New ? LGold : r.Move > 0 ? LUp : r.Move < 0 ? LDown : LSame;
-            string moved = x.Final ? "" : r.New ? "Not in the running a week ago. " : r.Move is not { } n ? "" : n == 0 ? "Same place as a week ago. "
-                : $"{(n > 0 ? "Up" : "Down")} {Math.Abs(n)} {(Math.Abs(n) == 1 ? "place" : "places")} in a week. ";
+            // The coaches' list ranks clubs, by results against the roster: a week's movement is what the results did. Once the
+            // regular season is over the last edition is its last Monday's, however long ago that is.
+            string since = x.AsOf != null ? "since last Monday" : "since the season's last Monday";
+            string who = key == AwardsLadders.Coach ? "On results, the club is " : "";
+            string moved = x.Final ? "" : r.New ? $"Not in the running {(x.AsOf != null ? "last Monday" : "on the season's last Monday")}. " : r.Move is not { } n ? ""
+                : Cap($"{who}{(n == 0 ? "level" : $"{(n > 0 ? "up" : "down")} {Math.Abs(n)} {(Math.Abs(n) == 1 ? "place" : "places")}")} {since}. ");
             var player = r.PlayerId is { } id ? Session.AnyPlayer(id) : null;
             string tip = moved + (share.Length > 0 ? $"{share} of the vote. " : "") + (player != null ? "Open his card." : r.Team != null ? "Open the club." : "");
             // The record is the coach's own first number, so his club line leaves it out.

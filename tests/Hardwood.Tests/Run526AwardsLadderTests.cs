@@ -39,6 +39,7 @@ public class Run526AwardsLadderTests
             var opening = AwardsLadders.Build(s)!;
             Assert.All(opening.Ladders.SelectMany(l => l.Rows), r => { Assert.Null(r.Move); Assert.False(r.New); });   // the first edition has no last week
 
+            while (s.Today < new DateOnly(2026, 12, 14)) { s.AdvanceDay(); if (s.Today.DayOfWeek == DayOfWeek.Monday) NobodyBeatsALead(s, AwardsLadders.Build(s)!); }
             void ToMonday() { do s.AdvanceDay(); while (s.Today.DayOfWeek != DayOfWeek.Monday); }
             while (s.Today < new DateOnly(2027, 1, 11)) s.AdvanceDay();
             Assert.Equal(DayOfWeek.Monday, s.Today.DayOfWeek);
@@ -68,7 +69,8 @@ public class Run526AwardsLadderTests
             var race = s.AwardsRaceNow()!;
             var games = race.Table!.All().ToDictionary(r => r.Team.Id, r => r.Games);
             int top = race.Stats.Values.Where(x => LeaderCards.Plays(x.Games, games[x.TeamId])).OrderByDescending(x => x.Ppg).First().PlayerId;
-            Assert.All(now.Ladders[0].Rows, r => Assert.Equal(r.PlayerId == top, r.Case.StartsWith("Leads the league in scoring")));
+            Assert.All(now.Ladders[0].Rows, r => Assert.True(r.PlayerId == top || !r.Case.StartsWith("Leads the league in scoring")));
+            NobodyBeatsALead(s, now);
             Assert.Equal(LeaderCards.GamesShare, AwardsLadders.GamesShare);
             // The coaches' case is the rule that decides the award: the roster's place against the record's.
             foreach (var (r, c) in now.Ladders[3].Rows.Zip(race.Coaches))
@@ -79,6 +81,15 @@ public class Run526AwardsLadderTests
 
             s.SaveNow();
             Assert.Equal(Lines(now), Lines(AwardsLadders.Build(GameSession.Load(path))!));
+            // Review: a man traded and yet to play for his new club is the new club's; one released has no club's record for a case.
+            var traded = GameSession.Load(path);
+            var second = now.Ladders[0].Rows[1];
+            var from = traded.FindTeam(second.Team!.Id)!; var to = traded.League.Teams.First(t => t != from && t.City == "Washington");
+            var man = from.Roster.First(p => p.Id == second.PlayerId);
+            from.Roster.Remove(man); to.Roster.Add(man);
+            var rung = AwardsLadders.Build(traded)!.Ladders[0].Rows.Single(r => r.PlayerId == man.Id);
+            Assert.Equal(to, rung.Team);
+            Assert.Equal($"{traded.Standings[to].Wins}-{traded.Standings[to].Losses}", rung.Record);
 
             // The season done, before the vote: against the last Monday's edition.
             while (s.Schedule.Any(g => !s.Results.ContainsKey(g.Index)) && guard++ < 500) s.AdvanceDay();
@@ -99,6 +110,21 @@ public class Run526AwardsLadderTests
         var names = RealWorldData.NewWorld(526).Item1.Teams.SelectMany(t => t.Roster).Select(p => p.Name.ToUpperInvariant()).ToList();
         Assert.Contains("NIKOLA JOKIĆ", names);
         Assert.Empty(names.SelectMany(n => n).Concat("ĞİŁŐȚĐŻĒĢŅŪ").Where(c => c != ' ' && !face!.TryGetGlyph(c, out _)).Distinct());
+    }
+
+    /// <summary>Review (High): nobody on the same board has a bigger number than the man said to lead in it, on any Monday.</summary>
+    private static void NobodyBeatsALead(GameSession s, AwardsLadders x)
+    {
+        var stats = s.AwardsRaceNow()!.Stats;
+        var of = new Dictionary<string, Func<PlayerSeasonStats, double>>
+        {
+            ["scoring"] = p => p.Ppg, ["rebounds"] = p => p.Rpg, ["assists"] = p => p.Apg, ["blocks"] = p => (double)p.Blocks / p.Games, ["steals"] = p => (double)p.Steals / p.Games,
+        };
+        foreach (var l in x.Ladders.Take(3))
+            foreach (var r in l.Rows.Where(r => r.Case.StartsWith("Leads ")))
+                foreach (var (stat, value) in of)
+                    if (r.Case.Contains(stat))
+                        Assert.All(l.Rows, y => Assert.True(value(stats[y.PlayerId!.Value]) <= value(stats[r.PlayerId!.Value]), $"{s.Today}: {r.Name} \"{r.Case}\" but {y.Name}"));
     }
 
     private static string AwardsLadders_Best(int n) => n == 1 ? "Best" : $"{AwardsEngine.Ordinal(n)}-best";
@@ -171,6 +197,7 @@ public class Run526AwardsLadderTests
             Each("february");
             var ladder = Open();
             // The board and the full list under it are the same race.
+            NobodyBeatsALead(s, AwardsLadders.Build(s)!);   // seed 2026: Mara's 10.6 rebounds in 26 games against Boozer's 8.0
             Assert.Equal(ladder.Races[0].Rows.Take(5).Select(r => r.Name.ToUpperInvariant()), ladder.LadderRows.Select(r => r.Name));
             // The entrance: owed until the page is on screen, once per edition, and again when a ladder is picked.
             vm.Navigate("Home");
@@ -198,6 +225,7 @@ public class Run526AwardsLadderTests
             Each("vote");
             var final = AwardsLadders.Build(s)!;
             Assert.True(final.Final);
+            NobodyBeatsALead(s, final);
             var a = s.League.History.Last().Awards!;
             Assert.Equal(new[] { a.Mvp, a.Roy, a.Dpoy }, final.Ladders.Take(3).Select(l => l.Rows.FirstOrDefault()?.PlayerId));
             Assert.Equal(a.CoachOfYearTeamId, Assert.Single(final.Ladders[3].Rows).Team!.Id);

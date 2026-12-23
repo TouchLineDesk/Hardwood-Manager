@@ -54,7 +54,7 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
         private readonly GameSession _s;
         private readonly AwardsRace _race;
         private readonly int _season;
-        private readonly List<PlayerSeasonStats> _league, _rookies;
+        private readonly List<PlayerSeasonStats> _league, _voted, _rookies;
         private readonly List<TeamRecord> _table, _stingy;
 
         public Facts(GameSession s, AwardsRace race)
@@ -66,7 +66,10 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             _league = race.Stats.Values.Where(x => x.Games > 0 && x.Games >= games.GetValueOrDefault(x.TeamId, int.MaxValue) * GamesShare - 1e-9).ToList();
             var first = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World.Players)
                 .Where(p => p.RookieSeason == _season).Select(p => p.Id).ToHashSet();
-            _rookies = _league.Where(x => first.Contains(x.PlayerId)).ToList();
+            // Review: a man in the vote on fewer games than the Leaders page asks for still counts against a "leads" on the same board.
+            double Pace(PlayerSeasonStats x) => games.TryGetValue(x.TeamId, out int g) ? (double)x.Games * AwardsEngine.FullSeason / g : 0;
+            _voted = race.Stats.Values.Where(x => x.Games > 0 && Pace(x) >= AwardsEngine.VoteGames).ToList();
+            _rookies = race.Stats.Values.Where(x => x.Games > 0 && Pace(x) >= AwardsEngine.RookieGames && first.Contains(x.PlayerId)).ToList();
         }
 
         private static double Allowed(TeamRecord r) => (double)r.PointsAgainst / Math.Max(1, r.Games);
@@ -76,6 +79,8 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             { ("scoring", x => x.Ppg), ("rebounds", x => x.Rpg), ("assists", x => x.Apg) }, Stops = { ("blocks", Bpg), ("steals", Spg) };
 
         private TeamRecord? RecordOf(int? team) => team is { } id ? _table.FirstOrDefault(r => r.Team.Id == id) : null;
+        /// <summary>Released since: his old club's record isn't his case any more. The final vote is about the season played.</summary>
+        private bool OnRoster(int player, int? team) => _race.Final || team is { } id && _s.FindTeam(id)?.Roster.Any(p => p.Id == player) == true;
         private bool Mine(int? team) => _s.Employed && team == _s.HumanTeam.Id;
 
         public IReadOnlyList<Rung> Players(List<VoteLine> votes, List<VoteLine>? last, Func<PlayerSeasonStats, string> line, Func<PlayerSeasonStats, TeamRecord?, IEnumerable<string>> why)
@@ -89,7 +94,7 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
                 // An older save's vote may have outlived its season's lines: then the vote's own line speaks.
                 string text = x is { Games: > 0 } ? line(x) : v.StatLine, c = "";
                 // Two teammates don't share a line while either has another.
-                if (x is { Games: > 0 }) { var all = why(x, rec).ToList(); c = all.FirstOrDefault(y => !said.Contains(y)) ?? all.FirstOrDefault() ?? ""; }
+                if (x is { Games: > 0 }) { var all = why(x, OnRoster(v.PlayerId, team) ? rec : null).ToList(); c = all.FirstOrDefault(y => !said.Contains(y)) ?? all.FirstOrDefault() ?? ""; }
                 said.Add(c);
                 int was = last?.FindIndex(y => y.PlayerId == v.PlayerId) ?? -1;
                 return new Rung(i + 1, v.PlayerId, v.Name, team is { } id ? _s.FindTeam(id) : null, Rec(rec), text, c, v.Share,
@@ -101,18 +106,24 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
         public string MvpLine(PlayerSeasonStats x) => FormattableString.Invariant($"{x.Ppg:0.0} pts · {x.Rpg:0.0} reb · {x.Apg:0.0} ast");
         public string DefenseLine(PlayerSeasonStats x) => FormattableString.Invariant($"{Bpg(x):0.0} blk · {Spg(x):0.0} stl · {(double)x.DReb / x.Games:0.0} def reb");
 
-        /// <summary>His place in a group (1 = nobody ahead of him), or null when he hasn't played enough to be ranked.</summary>
-        private static int? Place(List<PlayerSeasonStats> group, PlayerSeasonStats x, Func<PlayerSeasonStats, double> of) =>
-            group.Contains(x) ? 1 + group.Count(y => of(y) > of(x)) : null;
+        /// <summary>His place in a group (1 = nobody ahead of him), or null when he hasn't played enough to be ranked, or when the
+        /// Leaders page's men and the vote's men put him in different places (then nothing is said of it).</summary>
+        private int? Place(List<PlayerSeasonStats> group, PlayerSeasonStats x, Func<PlayerSeasonStats, double> of)
+        {
+            if (!group.Contains(x)) return null;
+            int At(List<PlayerSeasonStats> g) => 1 + g.Count(y => of(y) > of(x));
+            int n = At(group);
+            return group == _league && At(_voted) != n ? null : n;
+        }
 
-        private static string? Leads(List<PlayerSeasonStats> group, PlayerSeasonStats x, (string Name, Func<PlayerSeasonStats, double> Of)[] cats, string whom)
+        private string? Leads(List<PlayerSeasonStats> group, PlayerSeasonStats x, (string Name, Func<PlayerSeasonStats, double> Of)[] cats, string whom)
         {
             var top = cats.Where(c => c.Of(x) > 0 && Place(group, x, c.Of) == 1).Select(c => c.Name).ToList();
             return top.Count > 0 ? $"Leads {whom} in {List(top)}" : null;
         }
 
         /// <summary>"Second in the league in scoring" for a place from 2nd down to <paramref name="to"/>, his best one.</summary>
-        private static string? Near(List<PlayerSeasonStats> group, PlayerSeasonStats x, (string Name, Func<PlayerSeasonStats, double> Of)[] cats, string where, int to)
+        private string? Near(List<PlayerSeasonStats> group, PlayerSeasonStats x, (string Name, Func<PlayerSeasonStats, double> Of)[] cats, string where, int to)
         {
             var best = cats.Select(c => (c.Name, At: Place(group, x, c.Of))).Where(c => c.At is { } n && n > 1 && n <= to).OrderBy(c => c.At).FirstOrDefault();
             return best.At is { } at ? $"{AwardsEngine.Ordinal(at)} {where} in {best.Name}" : null;
@@ -121,12 +132,15 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
         private string? BestClub(TeamRecord? r)
         {
             if (r == null) return null;
-            if (_table[0] == r) return "On the team with the league's best record";
+            if (_table[0] == r) return _race.Final ? "Played for the team with the league's best record" : "On the team with the league's best record";
             // In the summer the clubs may already be in next season's conferences.
             return !_race.Final && _table.First(y => y.Team.Conference == r.Team.Conference) == r ? $"On the team with the {r.Team.Conference}'s best record" : null;
         }
 
-        private string? ClubPlace(TeamRecord? r) => r == null ? null : $"{r.Team.City} {(_race.Final ? "finished" : "are")} {AwardsEngine.Ordinal(_table.IndexOf(r) + 1)} in the league";
+        /// <summary>The city, or the nickname when two clubs share it (the Lakers and the Clippers).</summary>
+        private string Short(Team t) => _table.Count(r => r.Team.City == t.City) > 1 ? t.Name : t.City;
+
+        private string? ClubPlace(TeamRecord? r) => r == null ? null : $"{Short(r.Team)} {(_race.Final ? "finished" : "are")} {AwardsEngine.Ordinal(_table.IndexOf(r) + 1)} in the league";
 
         public IEnumerable<string> MvpCase(PlayerSeasonStats x, TeamRecord? club)
         {
@@ -134,7 +148,8 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             return new[]
             {
                 Leads(_league, x, Offense, "the league"), BestClub(club), Near(_league, x, Offense, "in the league", 5),
-                net >= 4 ? FormattableString.Invariant($"+{net:0.0} a game while he is on the floor") : null, ClubPlace(club),
+                net >= 4 ? FormattableString.Invariant($"+{net:0.0} a game while he is on the floor") : null,
+                Near(_voted, x, Offense, "among those up for the vote", 5), ClubPlace(club),
             }.OfType<string>();
         }
 
@@ -143,7 +158,7 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             bool starts = x.Starts * 2 > x.Games;
             return new[]
             {
-                Leads(_rookies, x, Offense, "all rookies"), starts && club is { WinPct: >= 0.55 } ? $"Starts for a {club.Wins}-win team" : null,
+                Leads(_rookies, x, Offense, "all rookies"), starts && club is { WinPct: >= 0.55 } && club.Team.Id == x.TeamId ? $"Starts for a {club.Wins}-win team" : null,
                 Near(_rookies, x, Offense, "among rookies", 5), starts ? $"{x.Starts} starts in {x.Games} games" : null,
                 FormattableString.Invariant($"{x.Mpg:0} minutes a game"),
             }.OfType<string>();
@@ -155,11 +170,11 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             {
                 if (club == null || _stingy.IndexOf(club) + 1 is var n && n > to) return null;
                 string pts = FormattableString.Invariant($"{Allowed(club!):0.0}");
-                return n == 1 ? $"{club!.Team.City} allow the fewest points in the league, {pts}" : $"{club!.Team.City} allow {pts} points, {AwardsEngine.Ordinal(n)}-fewest in the league";
+                return n == 1 ? $"{Short(club!.Team)} allow the fewest points in the league, {pts}" : $"{Short(club!.Team)} allow {pts} points, {AwardsEngine.Ordinal(n)}-fewest in the league";
             }
             return new[]
             {
-                Leads(_league, x, Stops, "the league"), Stingy(1), Near(_league, x, Stops, "in the league", 5), Stingy(10), Near(_league, x, Stops, "in the league", 20),
+                Leads(_league, x, Stops, "the league"), Stingy(1), Near(_league, x, Stops, "in the league", 5), Stingy(10), Near(_voted, x, Stops, "among those up for the vote", 20),
                 FormattableString.Invariant($"{x.Mpg:0} minutes a game"),
             }.OfType<string>();
         }
@@ -169,7 +184,7 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             var a = _race.Awards;
             if (_race.Final)
                 return a.CoachOfYearTeamId is { } c && _s.FindTeam(c) is { } won
-                    ? new[] { new Rung(1, null, a.CoachOfYearName.Length > 0 ? a.CoachOfYearName : won.FullName, won, Rec(RecordOf(c)), CoachLine(RecordOf(c)), a.CoachOfYearNote.TrimEnd('.'), null, null, false, false) }
+                    ? new[] { new Rung(1, null, a.CoachOfYearName.Length > 0 ? a.CoachOfYearName : won.FullName, won, Rec(RecordOf(c)), CoachLine(RecordOf(c)), a.CoachOfYearNote.TrimEnd('.'), null, null, false, Mine(c)) }
                     : Array.Empty<Rung>();
             var last = before?.Coaches.ToList();
             return _race.Coaches.Take(Rungs).Select((x, i) =>
