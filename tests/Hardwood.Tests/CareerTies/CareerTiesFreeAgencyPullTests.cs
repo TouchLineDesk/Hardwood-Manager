@@ -118,6 +118,7 @@ public class CareerTiesFreeAgencyPullTests
     public void The_summer_choice_reads_the_pull_and_without_one_nothing_moves()
     {
         int target = -1;
+        List<int>? byRoom = null;
         (League league, Offseason off) Summer(Func<Player, Team, double>? pull)
         {
             var league = new WorldGenerator(new Rng(11)).Generate("Test League", 2026, new DateOnly(2026, 10, 1));
@@ -128,11 +129,14 @@ public class CareerTiesFreeAgencyPullTests
             off.Begin();
             off.AdvanceToDraft();
             off.AdvanceToFreeAgency();
-            if (target < 0) target = league.Teams.OrderByDescending(off.Room).ThenBy(t => t.Id).First().Id;   // the club with the most room
+            byRoom ??= league.Teams.OrderByDescending(off.Room).ThenBy(t => t.Id).Select(t => t.Id).ToList();
             off.AiFreeAgency(null);
             return (league, off);
         }
         var (_, a) = Summer(null);
+        // Run 524 (H707's morale moved seed 11's season): the club with the most room that didn't already get the best free
+        // agent without a pull, so the pull is what moves him.
+        target = byRoom!.First(id => id != a.Report.FreeAgentSignings[0].team.Id);
         var (_, b) = Summer((p, t) => 0);
         Assert.Equal(a.Report.FreeAgentSignings.Select(x => (x.player.Id, x.team.Id)), b.Report.FreeAgentSignings.Select(x => (x.player.Id, x.team.Id)));
         var (_, c) = Summer((p, t) => t.Id == target ? 1.0 : 0);
