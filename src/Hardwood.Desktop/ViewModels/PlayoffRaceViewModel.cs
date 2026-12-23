@@ -35,7 +35,7 @@ public sealed record RaceBoardRow(PlayoffRace.Row Row, int Move, bool Hit, bool 
         "ELIMINATED" => Row.DivPlace > 0 ? "Can't finish in the division's top three: no playoffs, no third-place event." : "Can't finish in the top ten: the season ends with the last game.",
         "PROMO PLAYOFF" => $"Sure to finish last in the {Row.Team.Division}: a best-of-three promotion playoff against the tier-2 division winner to stay up.",
         "RELEGATED" => $"Sure to finish last in the {Row.Team.Division}: down a tier at the end of the summer.",
-        "SAFE" => $"Out of the race, but can't finish last in the {Row.Team.Division}: no promotion playoff.",
+        "SAFE" => $"Can't reach the top two any more, but can't finish last in the {Row.Team.Division}: no promotion playoff.",
         "3RD AT BEST" => "Can't reach the division's top two any more: third (the third-place event) is the best left.",
         var t when t.StartsWith("MAGIC") => $"Magic number {Row.Magic}: wins by {Row.Team.City} plus losses by the club chasing them that clinch a playoff place.",
         var t when t.StartsWith("ELIM IN") => $"{Row.Tragic} more {Row.Team.City} losses (or wins by the club ahead) and they're out.",
@@ -184,7 +184,7 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
             // A tag the night settled glows too.
             var before = PlayoffRace.Of(s, _conf, board.Date, false)!;
             foreach (var r in board.Rows)
-                if (before.Rows.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Tag != r.Tag && (r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn || r.CertainBottom || r.SafeFromBottom)) changed.Add(r.Team.Id);
+                if (before.Rows.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Tag != r.Tag && (r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn || r.CertainBottom && !b.CertainBottom || r.SafeFromBottom && !b.SafeFromBottom)) changed.Add(r.Team.Id);
         }
         var shared = s.League.Teams.GroupBy(t => t.City).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
         Rows = board.Rows.Select(r => new RaceBoardRow(r, board.Move(r.Team), changed.Contains(r.Team.Id),

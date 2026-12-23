@@ -51,8 +51,6 @@ public static class PlayoffRace
     {
         /// <summary>H704 (run 520): what the last place in each division leads to.</summary>
         public BottomFate Bottom { get; init; }
-        /// <summary>Whether everyone is still 0-0 (opening night's preview).</summary>
-        public bool Opening => Rows.All(r => r.W + r.L == 0);
         public int Move(Team t) => Moves.GetValueOrDefault(t.Id);
     }
 
@@ -175,7 +173,7 @@ public static class PlayoffRace
                 : !divisions && clinchedWide ? "CLINCHED PLAY-IN"
                 : zone == Zone.Playoffs && x.Left > 0 && magic <= 5 ? $"MAGIC {magic}"
                 : x.Left > 0 && tragic <= 3 ? $"ELIM IN {tragic}"
-                : hasBottom && safe && zone != Zone.Playoffs && x.W + x.L > 0 ? "SAFE" : "";
+                : hasBottom && safe && outTop && x.W + x.L > 0 ? "SAFE" : ""; // out of the top two, and can't finish last
             var form = x.Form;
             var last10 = form.TakeLast(10).ToList();
             string streak = form.Count == 0 ? "—" : $"{(form[^1] ? "W" : "L")}{form.AsEnumerable().Reverse().TakeWhile(w => w == form[^1]).Count()}";
@@ -288,7 +286,7 @@ public static class PlayoffRace
             if (now.ClinchedPlayoffs && !was.ClinchedPlayoffs) lines.Add((100, $"{Short(t)} clinch a playoff place"));
             else if (now.CertainBottom && !was.CertainBottom) lines.Add((96, $"{Short(t)} {BottomWords(bottom)}"));
             else if (now.Eliminated && !was.Eliminated) lines.Add((95, $"{Short(t)} are eliminated"));
-            else if (now.SafeFromBottom && !was.SafeFromBottom) lines.Add((80, $"{Short(t)} are safe: they can't finish last in the {t.Division}"));
+            else if (now.SafeFromBottom && !was.SafeFromBottom && !now.ClinchedPlayoffs && now.Zone != Zone.Playoffs) lines.Add((80, $"{Short(t)} are safe: they can't finish last in the {t.Division}"));
             else if (now.ClinchedPlayIn && !was.ClinchedPlayIn && !was.ClinchedPlayoffs) lines.Add((85, $"{Short(t)} are sure of at least the play-in"));
             else if (now.Zone != was.Zone) lines.Add((75, $"{Short(t)} {(now.Rank < was.Rank ? "move up" : "drop")} to {AwardsEngine.Ordinal(now.Rank)}: {ZoneWord(now.Zone)}"));
             else if (now.Rank != was.Rank) lines.Add((60, $"{Short(t)} {(now.Rank < was.Rank ? "move up" : "drop")} to {AwardsEngine.Ordinal(now.Rank)}"));

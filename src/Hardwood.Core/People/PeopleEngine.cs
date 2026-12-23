@@ -462,7 +462,7 @@ public static class PeopleEngine
     {
         if (team.WeeksTogether.Count > 0 || team.Roster.Count == 0) return;
         foreach (var p in team.Roster)
-            team.WeeksTogether[p.Id] = IsNewFace(p, today, season, college) ? 0 : DayOneWeeks;
+            team.WeeksTogether[p.Id] = IsNewFace(p, today, season, college) ? 1 : DayOneWeeks; // 1, not 0: the first weekly update isn't his arrival (Joined) again (review)
         team.Chemistry = Math.Clamp(Neutral + ChemistryFactors(team, college).Sum(x => x.effect), 10, 98);
         foreach (var p in team.Roster)
             p.Morale = Target(Factors(p, team, 0, null, finance, today, salaryScale, college));
