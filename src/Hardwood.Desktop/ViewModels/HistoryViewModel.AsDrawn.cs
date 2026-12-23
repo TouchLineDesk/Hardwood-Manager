@@ -56,7 +56,9 @@ public sealed partial class HistoryViewModel
     public bool ShowChampions => Tab == 0;
     public bool ShowRecords => Tab == 1;
     public bool ShowRealRecords => Tab == 2;
-    public bool ShowMilestones => Tab == 3;
+    /// <summary>The Milestones tab (run 529: the HSN milestone chase, over the list of marks passed).</summary>
+    public const int MilestonesTab = 3;
+    public bool ShowMilestones => Tab == MilestonesTab;
     public bool ShowHonours => Tab == 4;
     public bool ShowAlmanac => Tab == 5;
     public bool ShowEras => Tab == 6;
@@ -68,8 +70,8 @@ public sealed partial class HistoryViewModel
     private void BuildTabs()
     {
         var list = new List<(int Tab, string Label)> { (0, "Champions"), (1, "Records book"), (6, "Eras and dynasties"), (5, "Almanac") };
-        if (IsCollege) list.Add((4, "Program honours"));
-        else { if (IsReal) list.Add((2, "Real NBA records")); list.Add((3, "Milestones")); }
+        if (IsCollege) { list.Add((4, "Program honours")); list.Add((MilestonesTab, "Milestones")); }
+        else { if (IsReal) list.Add((2, "Real NBA records")); list.Add((MilestonesTab, "Milestones")); }
         Tabs = list.Select(t => new ViewTab(t.Label, Tab == t.Tab, new RelayCommand(() => Tab = t.Tab))).ToList();
     }
 
@@ -125,6 +127,7 @@ public sealed partial class HistoryViewModel
         ShowFiltered();
         BuildRecordTiles();
         BuildPath();
+        FillChase();
     }
 
     private void ShowFiltered()

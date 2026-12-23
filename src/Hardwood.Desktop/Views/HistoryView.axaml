@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:core="using:Hardwood.Core.Season"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.HistoryView"
              x:DataType="vm:HistoryViewModel">
   <UserControl.Resources>
@@ -184,9 +185,12 @@
         </ScrollViewer>
         </Panel>
         <Panel x:Name="MilestonesTab" IsVisible="{Binding ShowMilestones}">
-        <ScrollViewer>
-          <StackPanel Spacing="6">
-            <TextBlock Text="Career milestones as they happen: 5,000 points and every 5,000 after, rebounds, assists and games played." Classes="muted" TextWrapping="Wrap"/>
+        <ScrollViewer x:Name="MilestonesPage">
+          <StackPanel Spacing="6" Margin="0,0,12,12">
+            <v:MilestoneChaseBoard x:Name="ChaseBoard" IsVisible="{Binding HasChase}" Margin="0,0,0,8"/>
+            <TextBlock x:Name="NoChaseText" Text="{Binding McEmpty}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasChase}"/>
+            <TextBlock Text="Milestones passed" Classes="h2"/>
+            <TextBlock Text="{Binding MilestonesNote}" Classes="muted" TextWrapping="Wrap"/>
             <TextBlock Text="No milestones yet. They come as careers grow." Classes="muted" IsVisible="{Binding !HasMilestones}"/>
             <ItemsControl ItemsSource="{Binding Milestones}">
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Margin="0,3" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
