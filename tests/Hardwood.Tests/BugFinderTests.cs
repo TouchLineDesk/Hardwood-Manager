@@ -26,7 +26,8 @@ namespace Hardwood.Tests;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
 /// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
 /// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
-/// after Selection Sunday, each season); HW_BUGFINDER_SCALE (1.3) plays at
+/// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
+/// college career's first day from Apr 9); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -126,6 +127,8 @@ public class BugFinderTests
         bool livePlayed = false, firedDone = career != "fired", wasEmployed = vm.Session!.Employed;
         var sweepAt = new HashSet<int> { 70 };
         var marchSwept = new HashSet<int>();
+        var deadlineSwept = new HashSet<int>();
+        var championsSwept = new HashSet<int>();
         int days = 0, inSeasonDays = 0, guard = 0;
         var club = vm.Session!.HumanTeam;
         while (vm.Session!.League.Season < startYear + seasons && guard++ < 1400)
@@ -177,6 +180,25 @@ public class BugFinderTests
                 vm.AfterTick();
                 bf.SweepAll("mid-March");
                 bf.SaveAndReload("mid-March");
+            }
+            // Hunt 101: runs 521–523 built deadline day's board and the Final Four / champions board, which no sweep
+            // reached. A pro career sweeps on the trade deadline itself (the January window's board, mid-day); a college
+            // career sweeps on the first day from Apr 9, after the title game, with a reload each. On the open market (the
+            // transfer windows) the deadline is the January window's last day, Jan 31, when run 521's board is live.
+            else if (!vm.Session.InCollege && vm.Session.Employed && vm.Session.Phase == SessionPhase.RegularSeason
+                     && vm.Session.Today == (vm.Session.League.Finance.OpenMarket ? new DateOnly(vm.Session.League.Season + 1, 1, 31) : vm.Session.TradeDeadline)
+                     && deadlineSwept.Add(vm.Session.Today.Year))
+            {
+                vm.AfterTick();
+                bf.SweepAll("deadline day");
+                bf.SaveAndReload("deadline day");
+            }
+            else if (vm.Session.InCollege && vm.Session.Employed && vm.Session.Today.Month == 4 && vm.Session.Today.Day >= 9
+                     && championsSwept.Add(vm.Session.Today.Year))
+            {
+                vm.AfterTick();
+                bf.SweepAll("after the Final Four");
+                bf.SaveAndReload("after the Final Four");
             }
             else if (days % 45 == 0) bf.SaveAndReload($"day {days}");
             // The fired career: sacked a third of the way in, then finds work through the Board page.
