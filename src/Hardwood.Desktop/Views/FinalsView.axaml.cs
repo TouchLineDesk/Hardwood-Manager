@@ -34,9 +34,10 @@ public partial class FinalsView : UserControl
             if (_vm != null) _vm.PropertyChanged -= OnVm;
             _vm = DataContext as FinalsViewModel;
             if (_vm != null) _vm.PropertyChanged += OnVm;
+            Due();
         };
         DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
-        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } Due(); };
         SizeChanged += (_, e) => Lay(e.NewSize.Width < NarrowBelow);
     }
 
@@ -58,7 +59,13 @@ public partial class FinalsView : UserControl
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(FinalsViewModel.Stamp) || _pending) return;
+        if (e.PropertyName == nameof(FinalsViewModel.Stamp)) Due();
+    }
+
+    /// <summary>Plays the entrance the page owes, once the view is on screen.</summary>
+    private void Due()
+    {
+        if (_pending || _vm is not { EntranceDue: true }) return;
         _pending = true;
         Dispatcher.UIThread.Post(() => { _pending = false; Play(); }, DispatcherPriority.Loaded);
     }
@@ -69,6 +76,7 @@ public partial class FinalsView : UserControl
     {
         Finish();
         if (_vm == null || !Motion || !IsEffectivelyVisible || this.GetVisualRoot() == null) return;
+        _vm.EntranceDue = false;
         var start = DateTime.UtcNow;
         int stage = _vm.Stage;
         double half = Board.Width / 2;

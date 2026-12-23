@@ -26,8 +26,10 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
     /// playoff calendar). <see cref="IfNeeded"/>: the series could end before it. <see cref="NotNeeded"/>: it did.</summary>
     public sealed record Game(int Number, Team Host, DateOnly? On, GameResult? Result, int EastPts, int WestPts, bool IfNeeded, bool NotNeeded, bool Latest, bool Clinched)
     {
-        public bool Played => Result != null;
-        public bool EastWon => Played && EastPts > WestPts;
+        /// <summary>Played, but the save has no record of it (an older save).</summary>
+        public bool NoRecord { get; init; }
+        public bool Played => Result != null || NoRecord;
+        public bool EastWon => Result != null && EastPts > WestPts;
     }
 
     /// <summary>The champions: the series score, the Finals MVP and his Finals scoring average (null when the save has no box
@@ -79,7 +81,8 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
         if (east != se.Higher && east != se.Lower) east = se.Higher.Conference == Conference.East ? se.Higher : se.Lower;
         var west = east == se.Higher ? se.Lower : se.Higher;
         int year = YearOf(s, se);
-        int mine = MyTeam(s, year - 1);
+        // Yours by the Profile page's rule: there to the end (a coach sacked in January isn't credited with June), whoever you coach now.
+        var coached = s.CoachedSeasons(toTheEnd: true);
 
         Side Make(Team t)
         {
@@ -90,17 +93,24 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
                 pw += x.Higher == t ? x.HigherWins : x.LowerWins;
                 pl += x.Higher == t ? x.LowerWins : x.HigherWins;
             }
-            return new Side(t, w, l, pw, pl, t == se.Higher ? se.HigherWins : se.LowerWins, FinalFourShow.Colours(t).Back, t.Id == mine);
+            return new Side(t, w, l, pw, pl, t == se.Higher ? se.HigherWins : se.LowerWins, FinalFourShow.Colours(t).Back, coached.Contains((t.Id, year - 1)));
         }
 
-        int need = se.WinsNeeded, total = need * 2 - 1, played = se.Games.Count, ahead = Math.Max(se.HigherWins, se.LowerWins);
+        int need = se.WinsNeeded, total = need * 2 - 1, played = se.HigherWins + se.LowerWins, ahead = Math.Max(se.HigherWins, se.LowerWins);
+        // A save from before v0.79.2 kept the wins without the games: those (the first ones) are played, with no score to show.
+        int lost = Math.Max(0, played - se.Games.Count);
         var games = new List<Game>();
         DateOnly? on = se.NextOn;
         for (int n = 1; n <= total; n++)
         {
             if (n <= played)
             {
-                var g = se.Games[n - 1];
+                if (n <= lost)
+                {
+                    games.Add(new Game(n, se.HigherHosts(n) ? se.Higher : se.Lower, null, null, 0, 0, false, false, n == played, se.Complete && n == played) { NoRecord = true });
+                    continue;
+                }
+                var g = se.Games[n - 1 - lost];
                 int Pts(Team t) => g.Home.Team == t ? g.Home.Points : g.Away.Points;
                 games.Add(new Game(n, g.Home.Team, g.Date, g, Pts(east), Pts(west), false, false, n == played, se.Complete && n == played));
                 continue;
@@ -109,10 +119,10 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
             games.Add(new Game(n, se.HigherHosts(n) ? se.Higher : se.Lower, se.Complete ? null : on, null, 0, 0, n > played + need - ahead, se.Complete, false, false));
             on = on?.AddDays(PlayoffCalendar.DaysAfter(n, need, finals: true));
         }
-        return new FinalsShow(year, Make(east), Make(west), games, need, se.Winner is { } champ ? CrownOf(s, se, champ, se.Loser!, year, mine) : null);
+        return new FinalsShow(year, Make(east), Make(west), games, need, se.Winner is { } champ ? CrownOf(s, se, champ, se.Loser!, year, coached) : null);
     }
 
-    private static Crown CrownOf(GameSession s, Series se, Team champ, Team loser, int year, int mine)
+    private static Crown CrownOf(GameSession s, Series se, Team champ, Team loser, int year, HashSet<(int TeamId, int Season)> coached)
     {
         var book = s.League.History.LastOrDefault(h => h.Season == year - 1 && h.ChampionTeamId == champ.Id);
         int? id = book?.FinalsMvpPlayerId ?? Offseason.FinalsMvpOf(se.Games, champ);
@@ -126,19 +136,10 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
         var years = Eras.ProTitleYears(s, champ).Where(y => y < year).OrderBy(y => y).ToList();
         int row = 1;
         while (years.Contains(year - row)) row++;
-        int yours = mine != champ.Id ? 0
-            : 1 + s.League.History.Count(h => h.Season < year - 1 && Almanac.TeamThatSeason(s, h.Season, college: false) == h.ChampionTeamId);
+        int yours = !coached.Contains((champ.Id, year - 1)) ? 0 : 1 + s.League.History.Count(h => h.Season < year - 1 && coached.Contains((h.ChampionTeamId, h.Season)));
         string first = BroadcastPackage.Clean(champ.PrimaryColor), second = BroadcastPackage.Clean(champ.SecondaryColor);
         return new Crown(champ, loser, Math.Max(se.HigherWins, se.LowerWins), Math.Min(se.HigherWins, se.LowerWins), mvp, ppg, years.Count + 1,
             years.Count > 0 ? years[^1] : null, row, yours, new[] { "#F2C94C", "#FFFFFF", second, BroadcastPackage.Mix(first, "#FFFFFF", 0.45) });
-    }
-
-    /// <summary>The club you coached in that season's Finals (0: none): today's job if you held it then, else the one the
-    /// season's record says (a job taken in the summer isn't last season's).</summary>
-    private static int MyTeam(GameSession s, int season)
-    {
-        if (s.Employed && s.Job.HiredSeason <= season) return s.HumanTeam.Id;
-        return s.Coach.History.LastOrDefault(j => j.FromSeason <= season && season <= j.ToSeason) is { } job && s.League.History.Any(h => h.Season == season) ? job.TeamId : 0;
     }
 
     /// <summary>"Boston lead 3–2", "Series tied 2–2", "Boston win it 4–2", or "First to four" before Game 1.</summary>

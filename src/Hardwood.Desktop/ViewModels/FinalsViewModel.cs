@@ -52,6 +52,10 @@ public sealed partial class FinalsViewModel : PageViewModel
     /// <summary>Bumped when a stage is new to the viewer, so the view plays its entrance.</summary>
     [ObservableProperty] private int _stamp;
 
+    /// <summary>Review: an entrance the viewer hasn't seen yet. The page is filled before its view exists (and refreshed while
+    /// hidden), so the view plays what is due when it is shown, not only when the stamp moves under its eyes.</summary>
+    public bool EntranceDue { get; set; }
+
     public bool NoBoard => !HasBoard;
     public bool ShowIntro => HasBoard && Stage == 0;
     public bool ShowSeries => HasBoard && Stage == 1;
@@ -116,17 +120,18 @@ public sealed partial class FinalsViewModel : PageViewModel
         string ea = show.East.Team.Abbreviation, wa = show.West.Team.Abbreviation;
         Games = show.Games.Select(g =>
         {
-            string score = g.Played ? $"{ea} {g.EastPts}, {wa} {g.WestPts}" + (g.Result!.Overtimes == 1 ? " (OT)" : g.Result.Overtimes > 1 ? $" ({g.Result.Overtimes}OT)" : "") : "";
+            string score = g.Result != null ? $"{ea} {g.EastPts}, {wa} {g.WestPts}" + (g.Result.Overtimes == 1 ? " (OT)" : g.Result.Overtimes > 1 ? $" ({g.Result.Overtimes}OT)" : "") : "";
             string note = g.Clinched ? "CHAMPIONS" : g.Latest ? "LATEST" : g.NotNeeded ? "NOT NEEDED" : g.IfNeeded ? "IF NEEDED" : g == show.Next ? "NEXT" : "";
-            if (g.Played && g.Result!.Overtimes > 0) note = note.Length > 0 ? $"{note} · OT" : "OT";
+            if (g.Result is { Overtimes: > 0 }) note = note.Length > 0 ? $"{note} · OT" : "OT";
             // Without box scores (an older save) there is nothing to open.
             bool box = g.Result is { } r && r.Home.Lines.Count > 0;
             return new FinalsTile($"GAME {g.Number}", $"at {g.Host.Abbreviation}", g.On is { } d ? Day(d, "ddd, MMM d") : "",
-                $"{ea} {(g.Played ? g.EastPts : "–")}", $"{wa} {(g.Played ? g.WestPts : "–")}",
-                g.EastWon ? Won : Brushes.White, g.Played && !g.EastWon ? Won : Brushes.White, g.Played ? Tile : Ahead,
+                $"{ea} {(g.Result != null ? g.EastPts : "–")}", $"{wa} {(g.Result != null ? g.WestPts : "–")}",
+                g.EastWon ? Won : Brushes.White, g.Result != null && !g.EastWon ? Won : Brushes.White, g.Played ? Tile : Ahead,
                 g.Clinched ? Gold : Brushes.Transparent, g.NotNeeded ? 0.45 : 1, note,
                 new RelayCommand(() => { if (box) Shell.ShowBoxScore(g.Result!); }), box,
-                g.Played ? $"Game {g.Number} at {g.Host.FullName}: {score}." + (box ? " Open the box score." : "")
+                g.NoRecord ? $"Game {g.Number} was played before this save kept playoff scores."
+                : g.Played ? $"Game {g.Number} at {g.Host.FullName}: {score}." + (box ? " Open the box score." : "")
                 : g.NotNeeded ? $"The series ended before Game {g.Number}."
                 : $"Game {g.Number} at {g.Host.FullName}" + (g.IfNeeded ? ", if the series gets that far." : "."));
         }).ToList();
@@ -142,7 +147,7 @@ public sealed partial class FinalsViewModel : PageViewModel
             var colours = k.Confetti.Select(Drawn.B).ToList();
             Confetti = Enumerable.Range(0, 40).Select(i => new ConfettiBit(10 + (i * 331) % 1260, 6 + (i % 3) * 4, colours[i % colours.Count], (i % 9) * 0.35)).ToList();
         }
-        if (fresh) Stamp++;
+        if (fresh) { EntranceDue = true; Stamp++; }
     }
 
     private static string FinalsGlow(Team t) => Hardwood.Core.College.FinalFourShow.Colours(t).Back;

@@ -78,9 +78,10 @@
           <ItemsControl x:Name="FnGames" ItemsSource="{Binding Games}" Margin="0,40,0,0">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FinalsTile">
-              <Button Command="{Binding Open}" IsHitTestVisible="{Binding Played}" Focusable="{Binding Played}" Width="154" Height="230" Margin="6" Padding="14,14" CornerRadius="12"
-                      Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2" Opacity="{Binding Fade}" ToolTip.Tip="{Binding Tip}"
-                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+              <Panel Background="Transparent" Margin="6" Width="154" Height="230" ToolTip.Tip="{Binding Tip}">
+              <Button Command="{Binding Open}" IsHitTestVisible="{Binding Played}" Focusable="{Binding Played}" Padding="14,14" CornerRadius="12"
+                      Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2" Opacity="{Binding Fade}"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Top" Spacing="5">
                     <TextBlock Text="{Binding Head}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6"/>
@@ -94,6 +95,7 @@
                   </StackPanel>
                 </DockPanel>
               </Button>
+              </Panel>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>

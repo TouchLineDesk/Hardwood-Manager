@@ -170,8 +170,17 @@ public class Run525FinalsBoardTests
             Assert.Equal(4, k.Wins);
             Assert.Equal(7 - k.Losses - 4, show.Games.Count(g => g.NotNeeded));
             Assert.Single(show.Games, g => g.Clinched);
+            // Review: the stage was reached while the page was hidden; opening it still plays the entrance, once.
+            vm.Navigate("Home");
             vm.AfterTick();
+            page.Refresh();
+            Assert.True(page.EntranceDue);
+            FinalsView.Motion = true;
             page = Open();
+            Assert.False(page.EntranceDue);
+            FinalsView.Motion = false;
+            page = Open();
+            Assert.False(page.EntranceDue);
             Assert.True(page.ShowChamp);
             Assert.Equal(40, page.Confetti.Count);
             _out.WriteLine($"{page.ChampKicker} | {page.ChampName} | {page.ChampLine} | {page.ChampTitles}");
@@ -187,6 +196,21 @@ public class Run525FinalsBoardTests
             Assert.Equal(s.AnyPlayer(book.FinalsMvpPlayerId!.Value)!.Name, k.Mvp);
             Assert.Equal((k.Mvp, k.MvpPpg, k.Titles, k.Before, k.InARow, k.Yours),
                 (summer.Champion.Mvp, summer.Champion.MvpPpg, summer.Champion.Titles, summer.Champion.Before, summer.Champion.InARow, summer.Champion.Yours));
+            // Review: yours only if you were there to the end (the Profile page's rule), whoever you coach now.
+            int season = show.Year - 1;
+            Assert.Equal(0, k.Yours);
+            s.Coach.History.Add(new Hardwood.Core.Jobs.JobRecord(k.Team.Id, k.Team.FullName, season, season, 30, 12, "Sacked"));
+            Assert.Equal(0, FinalsShow.Build(s)!.Champion!.Yours);
+            s.Coach.History[^1] = new Hardwood.Core.Jobs.JobRecord(k.Team.Id, k.Team.FullName, season, season, 60, 22, "Resigned");
+            Assert.StartsWith("Your first NBA title", FinalsShow.Build(s)!.Champion!.TitleLine("NBA"));
+            s.Coach.History.RemoveAt(s.Coach.History.Count - 1);
+            // An older save kept the wins without the games: played, no scores, nothing "not needed" that was played.
+            var kept = se.Games.ToList();
+            se.Games.Clear();
+            var bare = FinalsShow.Build(s)!;
+            Assert.Equal(kept.Count, bare.Games.Count(g => g.NoRecord && g.Played && !g.NotNeeded));
+            Assert.Equal(k.Mvp, bare.Champion!.Mvp);
+            se.Games.AddRange(kept);
             var story = s.Inbox.First(m => m.Title == $"{k.Team.FullName} are champions");
             Assert.Equal(MainViewModel.FinalsPage, InboxRules.Link(s, story).page);
             s.SaveNow();
