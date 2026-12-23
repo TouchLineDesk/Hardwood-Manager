@@ -1553,6 +1553,10 @@ public static class Board
         }
         // H582 (run 432): a pro coach's first season that reached the conference finals on a winning record is a disappointment
         // at most, never a final warning (Tyrell's OKC, 48-34 and a conference final against a title goal, read "final warning").
+        // H699 (run 524): so is any first season that made the playoffs on a winning record (Bridgeport, tier 5's strongest,
+        // went 28-22, top two in its division, against "win the championship" and read "Consider this a final warning").
+        if (!sacked && firstSeason && !ctx.IsCollege && !relegated && madePost && wins > losses)
+            job.Confidence = Math.Max(job.Confidence, FirstSeasonRunFloor);
         if (!sacked && firstSeason && !ctx.IsCollege && !relegated && achieved >= SeasonGoal.ConferenceFinals && wins >= losses)
             job.Confidence = Math.Max(job.Confidence, FirstSeasonRunFloor);
         if (champions && !sacked) job.Confidence = Math.Max(job.Confidence, TitleFloor);

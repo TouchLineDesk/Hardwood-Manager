@@ -73,6 +73,20 @@ public static class PeopleEngine
         return expected >= 8 && stats.Mpg < expected ? Math.Clamp(stats.Mpg / expected, 0.25, 1) : 1;
     }
 
+    /// <summary>The season a date belongs to (a season runs from July to June, as contracts' <see cref="Contract.StartSeason"/>).</summary>
+    public static int SeasonYear(DateOnly d) => d.Month >= 7 ? d.Year : d.Year - 1;
+
+    /// <summary>H707 (run 524): a deal a player doesn't grumble about however far below his market it is: his rookie scale
+    /// (a first-round pick in his first four seasons, or any drafted player on a team-option deal) or a deal that began
+    /// this season (he signed it; the grievance can come next season).</summary>
+    public static bool AcceptedDeal(Player p, Contract c, DateOnly today)
+    {
+        int season = SeasonYear(today);
+        if (c.StartSeason >= season) return true;
+        if (p.Draft is { } d && season - d.Year <= 3 && (d.Round == 1 || c.TeamOption)) return true;
+        return false;
+    }
+
     /// <summary>What's driving a player's mood this week, each with its effect on his target morale.</summary>
     /// <param name="college">K9 (run 165): a college player weighs minutes by his class year, and winning lifts him only as
     /// far as he's part of it (<see cref="ClassWeight"/>, <see cref="Involvement"/>).</param>
@@ -104,7 +118,8 @@ public static class PeopleEngine
         {
             double market = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(today), finance) * salaryScale;
             double ratio = c.Salary / Math.Max(1.0, market);
-            if (ratio < 0.65) f.Add(("Feels underpaid", -8 * (0.5 + h.Ambition / 20.0)));
+            // H707 (run 524): a rookie-scale deal, or one that began this season, isn't a grievance yet.
+            if (ratio < 0.65 && !AcceptedDeal(p, c, today)) f.Add(("Feels underpaid", -8 * (0.5 + h.Ambition / 20.0)));
             else if (ratio > 1.3) f.Add(("Well paid", 3));
         }
         // H204 (run 203): in college the fit is judged against his own best role, not the absolute star scale.
