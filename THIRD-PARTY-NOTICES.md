@@ -110,6 +110,7 @@ in this repository or in the game zip; the model files are downloaded by the wor
 
 ## Anton (src/Hardwood.Desktop/Assets/Fonts/Anton-400.ttf)
 
-The broadcast package's headline face (run 509). Anton Regular, latin subset, from the `@fontsource/anton` 5.1.1 npm
-package (woff converted to ttf with fontTools). Copyright 2020 The Anton Project Authors
+The broadcast package's headline face (run 509). Anton Regular 2.116, from Google Fonts' `ofl/anton/Anton-Regular.ttf`,
+subset to Latin with its extended ranges (run 526, fontTools: names such as Jokić, Dončić and Şengün; before that the basic
+latin subset). Copyright 2020 The Anton Project Authors
 (https://github.com/googlefonts/AntonFont). Licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).

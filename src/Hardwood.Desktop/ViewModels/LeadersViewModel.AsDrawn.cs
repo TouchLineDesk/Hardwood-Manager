@@ -187,6 +187,7 @@ public sealed partial class AwardsRaceViewModel : PageViewModel
     {
         var s = Session;
         Tabs = LeagueTabs.For(Shell, LeagueTabs.Race);
+        FillLadder();   // run 526: the HSN board over the full race
         HeadlineFg = Drawn.Muted;
         var race = s.AwardsRaceNow();
         IsOpen = race != null;

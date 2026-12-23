@@ -78,6 +78,8 @@ public sealed class AwardsEngine
     /// vote itself (<see cref="EndOfSeason"/> after the last game) has a pace of exactly 1.</summary>
     private bool _race;
     public const int FullSeason = 82;
+    /// <summary>Games (at a full season's pace) a man needs to be voted for, and a rookie.</summary>
+    public const int VoteGames = 50, RookieGames = 35;
     private double Pace(int teamId) => _race ? FullSeason / (double)Math.Max(1, _standings[_league.TeamById(teamId)].Games) : 1;
     private double Games(PlayerSeasonStats s) => s.Games * Pace(s.TeamId);
     private double PaceWins(int teamId) => TeamWins(teamId) * Pace(teamId);
@@ -154,10 +156,10 @@ public sealed class AwardsEngine
 
     public SeasonAwards EndOfSeason(int season, SeasonAwards? midseason)
     {
-        var qualified = _stats.Values.Where(s => Games(s) >= 50 && _players.ContainsKey(s.PlayerId)).ToList();
+        var qualified = _stats.Values.Where(s => Games(s) >= VoteGames && _players.ContainsKey(s.PlayerId)).ToList();
 
         var mvp = Vote(qualified, MvpScore);
-        var rookies = _stats.Values.Where(s => Games(s) >= 35 && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
+        var rookies = _stats.Values.Where(s => Games(s) >= RookieGames && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
         var roy = Vote(rookies, s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.1);
         var dpoy = Vote(qualified, DefenseScore, defence: true);
         var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.15);
