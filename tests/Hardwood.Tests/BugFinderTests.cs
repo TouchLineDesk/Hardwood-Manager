@@ -27,7 +27,7 @@ namespace Hardwood.Tests;
 /// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
 /// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
 /// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
-/// college career's first day from Apr 9); HW_BUGFINDER_SCALE (1.3) plays at
+/// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -129,6 +129,7 @@ public class BugFinderTests
         var marchSwept = new HashSet<int>();
         var deadlineSwept = new HashSet<int>();
         var championsSwept = new HashSet<int>();
+        var finalsSwept = new HashSet<int>();
         int days = 0, inSeasonDays = 0, guard = 0;
         var club = vm.Session!.HumanTeam;
         while (vm.Session!.League.Season < startYear + seasons && guard++ < 1400)
@@ -199,6 +200,16 @@ public class BugFinderTests
                 vm.AfterTick();
                 bf.SweepAll("after the Final Four");
                 bf.SaveAndReload("after the Final Four");
+            }
+            // Hunt 102: run 525's Finals board was only swept once the summer had come (the champions' stage). An NBA career
+            // sweeps once a season with the series under way (one to three games in), the series tracker's stage, with a reload.
+            else if (vm.Session.InNabl && vm.Session.Employed && vm.Session.Phase == SessionPhase.Postseason
+                     && FinalsShow.Build(vm.Session) is { Played: >= 1 and <= 3, Champion: null }
+                     && finalsSwept.Add(vm.Session.Today.Year))
+            {
+                vm.AfterTick();
+                bf.SweepAll("during the Finals");
+                bf.SaveAndReload("during the Finals");
             }
             else if (days % 45 == 0) bf.SaveAndReload($"day {days}");
             // The fired career: sacked a third of the way in, then finds work through the Board page.
