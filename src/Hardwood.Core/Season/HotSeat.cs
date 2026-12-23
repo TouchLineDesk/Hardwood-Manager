@@ -10,7 +10,7 @@ namespace Hardwood.Core.Season;
 /// heading for. Built by <see cref="GameSession.HotSeat"/>. Read only: nothing is saved and nothing random is drawn.
 /// </summary>
 public sealed record HotSeat(double Confidence, double? Before, double? Heading, HotSeat.NextGame? Next, HotSeat.Stage State,
-                             IReadOnlyList<HotSeat.Seat> Seats, IReadOnlyList<HotSeat.NewFace> NewFaces)
+                             IReadOnlyList<HotSeat.Seat> Seats, IReadOnlyList<HotSeat.NewFace> NewFaces, int MoreFaces = 0)
 {
     /// <summary>Early: too few games to say. Live: the season's running total. Settled: the league has made this season's changes.</summary>
     public enum Stage { Early, Live, Settled }
@@ -22,7 +22,7 @@ public sealed record HotSeat(double Confidence, double? Before, double? Heading,
     /// <see cref="Heading"/>: the wins the club is heading for (its wins, once the games are played).</summary>
     public sealed record Seat(Team Team, string Coach, int Wins, int Losses, int Target, double Heading, bool Final, double Chance, int Heat, int Streak, int PoorSeasons, string Why);
 
-    /// <summary>A coach new to his bench since the last season's changes.</summary>
+    /// <summary>A coach new to his bench since the last season's changes, or a job still open (<see cref="Coach"/> empty).</summary>
     public sealed record NewFace(Team Team, string Coach, string Line);
 
     /// <summary>The coaches listed: the hottest seats, then the most secure one.</summary>

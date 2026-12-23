@@ -404,7 +404,7 @@ public sealed partial class BoardViewModel : PageViewModel
             if (AsDrawn) FillAsDrawn(outlook, reviewed, hiredAfter || HiredAfterSeason(s), over);
             // Run 527: the weekly drift runs in the regular season only, so past it the gauge has no heading.
             bool regularDone = over || rec.Games >= ctx.SeasonGames || (s.InCollege && RegularSeasonOver(s));
-            FillHotSeat(regularDone ? null : outlook, reviewed);
+            FillHotSeat(regularDone ? null : outlook, reviewed, hiredAfter || HiredAfterSeason(s));
             HasTrend = job.History.Count >= 2;
             var (trend, caption) = TrendFor(job, s.Today);
             (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);

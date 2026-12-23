@@ -76,7 +76,9 @@ public partial class HotSeatBoard : UserControl
     private void Turn()
     {
         if (_vm == null) return;
-        if (!Motion || !IsEffectivelyVisible || this.GetVisualRoot() == null || _vm.HsEntranceDue) { if (_timer == null) _needle.Angle = _vm.HsNeedle; return; }
+        bool still = !Motion || !IsEffectivelyVisible || this.GetVisualRoot() == null;
+        if (!still && _vm.HsEntranceDue) return;   // the entrance on its way swings it there
+        if (still) { if (_timer == null) _needle.Angle = _vm.HsNeedle; return; }
         Run(_needle.Angle, false);
     }
 
@@ -105,9 +107,8 @@ public partial class HotSeatBoard : UserControl
         var start = DateTime.UtcNow;
         bool fire = entrance && _vm!.HsRows.Any(r => r.OnFire);
         double length = Math.Max(Swing, entrance ? Math.Max(SlideIn + Stagger * _vm!.HsRows.Count, fire ? Pulse * Pulses : 0) : 0);
-        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
+        void Pose(double ms)
         {
-            double ms = (DateTime.UtcNow - start).TotalMilliseconds;
             if (ms >= length || _vm == null) { Finish(); return; }
             // On the gauge: an overshoot stops at its ends.
             _needle.Angle = Math.Clamp(from + (_vm.HsNeedle - from) * Over(ms / Swing), -90, 90);
@@ -120,7 +121,9 @@ public partial class HotSeatBoard : UserControl
                 rows[i].RenderTransform = new TranslateTransform(30 * (1 - t), 0);
             }
             foreach (var tag in Tags()) tag.Opacity = 1 - 0.55 * Math.Pow(Math.Sin(Math.PI * ms / Pulse), 2);
-        });
+        }
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => Pose((DateTime.UtcNow - start).TotalMilliseconds));
+        Pose(0);   // review: no frame at rest before the first tick
         _timer.Start();
     }
 

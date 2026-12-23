@@ -37,6 +37,13 @@ public class Run527HotSeatTests
         Assert.True(HotSeat.WinsAhead(10, 40, 82, 45) < HotSeat.WinsAhead(2, 8, 82, 45));
         Assert.Equal(1, HotSeat.HeatOf(0.04));   // on target: the rule's base chance
         Assert.Equal(5, HotSeat.HeatOf(0.7));
+        // The rule in numbers, as it stood before it was moved: 4% on target, 0.5% for a winner, 2.5% a win short (an average owner), 70% at most.
+        var league = RealWorldData.NewWorld(527).Item1; var ctx = LeagueContext.Nabl(league); var t = league.Teams[0];
+        t.Owner.Patience = 12;   // 1.3 - 12/40 = 1
+        Assert.Equal(0.04, Board.SeasonSackChance(ctx, t, 41, 41), 6);
+        Assert.Equal(0.005, Board.SeasonSackChance(ctx, t, 41, 55), 6);
+        Assert.Equal(0.29, Board.SeasonSackChance(ctx, t, 41, 31), 6);
+        Assert.Equal(0.7, Board.SeasonSackChance(ctx, t, 60, 15), 6);
     }
 
     [Fact]
@@ -95,12 +102,22 @@ public class Run527HotSeatTests
                 Assert.Equal(Board.SeasonSackChance(ctx, x.Team, Board.SetExpectations(ctx, x.Team, s.League.Season).TargetWins, s.Standings[x.Team].Wins), x.Chance);
             });
             _out.WriteLine("heats at the end: " + string.Join(", ", final.GroupBy(x => x.Heat).OrderBy(g => g.Key).Select(g => $"{HotSeat.HeatNames[g.Key]} {g.Count()}")) + $"; expected changes {final.Sum(x => x.Chance):0.0}");
+            // Review: no "since last week" once the weekly checks have stopped.
+            while (s.Today.DayNumber - s.Job.History[^1].Date.DayNumber <= 7) s.AdvanceDay();
+            Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+            if (!s.ReviewedThisSeason) Assert.Null(s.HotSeat(null)!.Before);
             var coaches = s.League.Teams.ToDictionary(t => t.Id, t => t.CoachName);
             while (s.Phase != SessionPhase.Offseason && guard++ < 500) s.AdvanceDay();
             var after = s.HotSeat(null)!;
             Assert.Equal(HotSeat.Stage.Settled, after.State);
             Assert.Empty(after.Seats);
-            foreach (var f in after.NewFaces) { _out.WriteLine($"new: {f.Team.Abbreviation} {f.Coach} {f.Line}"); Assert.NotEqual(coaches[f.Team.Id], f.Coach); }
+            foreach (var f in after.NewFaces.Where(f => f.Coach.Length > 0)) { _out.WriteLine($"new: {f.Team.Abbreviation} {f.Coach} {f.Line}"); Assert.NotEqual(coaches[f.Team.Id], f.Coach); }
+            var changed = s.League.Teams.Where(t => t != s.HumanTeam && t.CoachName != coaches[t.Id]).ToList();
+            Assert.Equal(changed.Count, after.NewFaces.Count + after.MoreFaces);
+            // Review: a job still open is listed as one, not left out.
+            var open = after.NewFaces[0].Team; string was = open.CoachName; open.CoachName = "Interim coach";
+            Assert.Contains(s.HotSeat(null)!.NewFaces, f => f.Team == open && f.Coach == "");
+            open.CoachName = was;
             _out.WriteLine("changed: " + string.Join(", ", s.League.Teams.Where(t => t.CoachName != coaches[t.Id]).Select(t => t.Abbreviation)));
             s.Fire();
             Assert.Null(s.HotSeat(null));
@@ -217,6 +234,16 @@ public class Run527HotSeatTests
             int guard = 0;
             while (s.Phase != SessionPhase.Offseason && s.Employed && guard++ < 400) s.AdvanceDay();
             if (s.Employed) { b = Look("summer"); Assert.All(b.HsRows, r => Assert.False(r.HasHeat)); Assert.Empty(b.HsNext); }
+            if (who != "BOS") return;
+            // Review: a coach hired in the summer isn't told a review of the old season is coming.
+            s.Fire();
+            Assert.False(Open().HasHotSeat);
+            var club = s.League.Teams.First(t => t != s.HumanTeam);
+            s.Job.Vacancies.RemoveAll(v => v.TeamId == club.Id);
+            s.Job.Vacancies.Add(new Vacancy { TeamId = club.Id, Opened = s.Today, Status = "offered", DecideOn = s.Today.AddDays(7) });
+            Assert.Null(s.AcceptOffer(club.Id));
+            b = Look("hired");
+            Assert.Equal("The board starts judging you after five games.", b.HsLine);
         }
         finally
         {

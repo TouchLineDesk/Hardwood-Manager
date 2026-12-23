@@ -19,7 +19,9 @@ public sealed partial class GameSession
         // Your confidence a week ago (this season's weeks only); after the review, before it.
         var august = new DateOnly(Today.Month >= 8 ? Today.Year : Today.Year - 1, 8, 1);
         var weeks = Job.History.Where(h => h.Date >= august).ToList();
-        double? before = weeks.Count == 0 ? null : Math.Abs(weeks[^1].Confidence - Job.Confidence) > 0.06 ? weeks[^1].Confidence : weeks.Count > 1 ? weeks[^2].Confidence : null;
+        // Review: the weekly checks stop with the regular season, so through the playoffs nothing moved "since last week".
+        double? before = weeks.Count == 0 ? null : ReviewedThisSeason ? weeks[^1].Confidence
+            : weeks.Count > 1 && Today.DayNumber - weeks[^1].Date.DayNumber <= 7 ? weeks[^2].Confidence : null;
 
         HotSeat.NextGame? next = null;
         if (outlook != null && NextLeagueGame() is { } g)
@@ -39,7 +41,9 @@ public sealed partial class GameSession
             var safest = all.Except(hot).OrderBy(x => x.Heat).ThenByDescending(x => x.Heading - x.Target).ThenBy(x => x.Team.Id).FirstOrDefault();
             seats = safest == null ? hot : hot.Append(safest).ToList();
         }
-        return new HotSeat(Job.Confidence, before, outlook?.Level, next, state, seats, seats.Count > 0 ? Array.Empty<HotSeat.NewFace>() : NewFaces());
+        var faces = seats.Count > 0 ? Array.Empty<HotSeat.NewFace>() : NewFaces();
+        const int shown = Season.HotSeat.Hottest + 1;
+        return new HotSeat(Job.Confidence, before, outlook?.Level, next, state, seats, faces.Take(shown).ToList(), Math.Max(0, faces.Count - shown));
     }
 
     /// <summary>Whether your league has made this season's coaching changes.</summary>
@@ -127,15 +131,18 @@ public sealed partial class GameSession
                 .Select(f => (f.Date, f.HomePts > f.AwayPts ? f.HomeId : f.AwayId, f.HomePts > f.AwayPts ? f.AwayId : f.HomeId))
             : Schedule.Where(g => Results.ContainsKey(g.Index)).Select(g => (g.Date, Results[g.Index].Winner.Team.Id, Results[g.Index].Loser.Team.Id));
         var run = new Dictionary<int, int>();
-        foreach (var (_, win, lose) in games.OrderBy(g => g.Date))
+        // Review: a coach hired in mid-season is credited with his own games only (the hire comes after that day's games).
+        bool His(int team, DateOnly date) => InCollege || !Job.CoachSince.TryGetValue(team, out var since) || date > since;
+        foreach (var (date, win, lose) in games.OrderBy(g => g.Date))
         {
-            run[win] = Math.Max(0, run.GetValueOrDefault(win)) + 1;
-            run[lose] = Math.Min(0, run.GetValueOrDefault(lose)) - 1;
+            if (His(win, date)) run[win] = Math.Max(0, run.GetValueOrDefault(win)) + 1;
+            if (His(lose, date)) run[lose] = Math.Min(0, run.GetValueOrDefault(lose)) - 1;
         }
         return run;
     }
 
-    /// <summary>The coaches who came in with the latest changes, newest first, for the months nobody's seat is judged.</summary>
+    /// <summary>The coaches who came in with the latest changes, newest first, for the months nobody's seat is judged. Review: a job
+    /// still open (one you may apply for) is listed too, with no coach.</summary>
     private IReadOnlyList<HotSeat.NewFace> NewFaces()
     {
         if (InCollege)
@@ -143,19 +150,18 @@ public sealed partial class GameSession
             var cw = World.College!;
             if (Carousel.Count == 0 || Carousel[0].Year != Today.Year || !cw.ConferenceOf.TryGetValue(HumanTeam.Id, out var key)) return Array.Empty<HotSeat.NewFace>();
             var mine = cw.InConference(key).ToDictionary(t => t.Id);
-            return LatestCarousel.Where(m => m.ProgramId != HumanTeam.Id && mine.TryGetValue(m.ProgramId, out var t) && t.CoachName == m.In)
-                .Take(Season.HotSeat.Hottest + 1).Select(m => new HotSeat.NewFace(mine[m.ProgramId], m.In, m.Why switch
-                {
-                    "retired" => $"Takes over from {m.Out}, who retired",
-                    "left" => $"Takes over from {m.Out}, who left for another program",
-                    "nba" => $"Takes over from {m.Out}, who left for the NBA",
-                    "you" => "Took your old job",
-                    _ => $"Takes over from {m.Out}, who was let go",
-                })).ToList();
+            return LatestCarousel.Where(m => m.ProgramId != HumanTeam.Id && mine.ContainsKey(m.ProgramId)).Select(m =>
+            {
+                var t = mine[m.ProgramId];
+                string gone = m.Why switch { "retired" => "retired", "left" => "left for another program", "nba" => "left for the NBA", _ => "was let go" };
+                return t.CoachName is "" or "Interim coach" ? new HotSeat.NewFace(t, "", $"{m.Out} {gone}")
+                    : new HotSeat.NewFace(t, t.CoachName, m.Why == "you" ? "Took your old job" : $"Takes over from {m.Out}, who {gone}");
+            }).ToList();
         }
-        return ContextOf(HumanTeam).Teams.Where(t => t != HumanTeam && t.CoachName is not ("" or "Interim coach") && Job.CoachSince.ContainsKey(t.Id))
+        return ContextOf(HumanTeam).Teams.Where(t => t != HumanTeam && Job.CoachSince.ContainsKey(t.Id))
             .Select(t => (Team: t, Since: Job.CoachSince[t.Id])).Where(x => Today.DayNumber - x.Since.DayNumber < 240)
-            .OrderByDescending(x => x.Since).ThenBy(x => x.Team.Id).Take(Season.HotSeat.Hottest + 1)
-            .Select(x => new HotSeat.NewFace(x.Team, x.Team.CoachName, $"Hired {x.Since.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)}")).ToList();
+            .OrderByDescending(x => x.Since).ThenBy(x => x.Team.Id)
+            .Select(x => (x.Team, Open: x.Team.CoachName is "" or "Interim coach", On: x.Since.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)))
+            .Select(x => new HotSeat.NewFace(x.Team, x.Open ? "" : x.Team.CoachName, x.Open ? $"Looking for a coach since {x.On}" : $"Hired {x.On}")).ToList();
     }
 }
