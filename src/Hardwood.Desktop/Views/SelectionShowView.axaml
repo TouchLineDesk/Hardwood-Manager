@@ -119,7 +119,7 @@
                           <DataTemplate x:DataType="vm:ScreenSlotRow">
                             <Grid ColumnDefinitions="28,*" Height="22">
                               <TextBlock Text="{Binding Seed}" FontSize="14" FontWeight="ExtraBold" Foreground="#F2B632" VerticalAlignment="Center"/>
-                              <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Ink}"
+                              <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{Binding Size}" FontWeight="SemiBold" Foreground="{Binding Ink}"
                                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             </Grid>
                           </DataTemplate>

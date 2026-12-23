@@ -26,6 +26,9 @@ public sealed record ScreenSide(string Seed, Team? Team, string School, string R
 public sealed record ScreenSlotRow(string Seed, string Name, bool Shown, bool Mine)
 {
     public IBrush Ink => !Shown ? SelectionLook.Hidden : Mine ? SelectionLook.Gold : Brushes.White;
+    /// <summary>Run 520 (layout gate): a long First Four pair ("UNC Greensboro / Tarleton State") shrinks to fit its slot
+    /// rather than being cut.</summary>
+    public double Size => Math.Max(10.5, 14 * Math.Min(1.0, 28.0 / Math.Max(1, Name.Length)));
 }
 
 /// <summary>A slot of the board beside the card: a pairing of the region (or the First Four, or a No. 1 seed), shown once revealed.</summary>
