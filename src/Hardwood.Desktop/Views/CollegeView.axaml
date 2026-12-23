@@ -379,6 +379,8 @@
             </StackPanel>
             <!-- The Final Four weekend (C4 part 2): the neutral site, the four teams, the semis and the final, the champions' run. -->
             <StackPanel Spacing="8" IsVisible="{Binding ShowFinalFour}">
+              <!-- Run 523 (broadcast package item 6): the HSN board of the weekend: the four, the title game, the champions. -->
+              <v:FinalFourBoardView DataContext="{Binding FourBoard}" Margin="0,0,0,8"/>
               <StackPanel Spacing="2">
                 <TextBlock Text="{Binding WeekendTitle}" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding WeekendSub}" Classes="muted" TextWrapping="Wrap"/>
@@ -390,10 +392,11 @@
                     <Border Background="#161C24" CornerRadius="8" Padding="10,8" Margin="0,0,8,0" BorderThickness="0,3,0,0" Opacity="{Binding Fade}"
                             BorderBrush="{Binding Mine, Converter={x:Static vm:CollegeConverters.MineEdge}}">
                       <StackPanel Spacing="3">
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Text="{Binding Region}" FontSize="11" FontWeight="Bold" Classes="muted"/>
-                          <TextBlock Grid.Column="1" Text="{Binding Tag}" FontSize="10" FontWeight="Bold" Foreground="#58A6FF" IsVisible="{Binding HasTag}" Margin="6,0,0,0"/>
-                        </Grid>
+                        <!-- Run 523: region and tag wrap (at 1280 px and 130% the tag pushed "MIDWEST" out of its card). -->
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Region}" FontSize="11" FontWeight="Bold" Classes="muted" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding Tag}" FontSize="10" FontWeight="Bold" Foreground="#58A6FF" IsVisible="{Binding HasTag}" VerticalAlignment="Center"/>
+                        </WrapPanel>
                         <TextBlock Text="{Binding Seed}" FontSize="12" Classes="muted"/>
                         <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Record}" FontSize="12" Classes="muted"/>
@@ -439,10 +442,9 @@
                     <DataTemplate x:DataType="vm:MontageCard">
                       <Border Background="#161C24" CornerRadius="8" Padding="10,8" Margin="0,0,8,8" BorderThickness="0,0,0,3" BorderBrush="{DynamicResource HwAccentBrush}">
                         <StackPanel Spacing="2">
-                          <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding Round}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Result}" FontSize="14" FontWeight="Bold" Margin="8,0,0,0"/>
-                          </Grid>
+                          <!-- Run 523: the round over the result (side by side they overflowed at 1280 px and 130%). -->
+                          <TextBlock Text="{Binding Round}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}" TextWrapping="Wrap"/>
+                          <TextBlock Text="{Binding Result}" FontSize="14" FontWeight="Bold"/>
                           <TextBlock Text="{Binding Opponent}" FontSize="12" TextWrapping="Wrap"/>
                           <TextBlock Text="{Binding Star}" FontSize="12" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasStar}"/>
                           <TextBlock Text="{Binding Tag}" FontSize="10" FontWeight="Bold" Foreground="#58A6FF" IsVisible="{Binding HasTag}" TextWrapping="Wrap"/>
