@@ -129,12 +129,13 @@ internal sealed class BugFinder
     }
 
     /// <summary>Hidden nav pages a player reaches from the sidebar or a Standings tab: the college pages only for an employed
-    /// college coach (SidebarTarget sends him there), the pro race tabs only for everyone else.</summary>
+    /// college coach (SidebarTarget sends him there), the pro race tabs only for everyone else. Hunt 103: a college coach's Board
+    /// ("Jobs &amp; schedule" on Program, with run 527's hot seat for his conference) isn't in his sidebar, so no sweep opened it.</summary>
     private List<string> HiddenTabPages()
     {
         var college = _vm.SidebarTarget("Standings") != "Standings";
         var names = college
-            ? new[] { MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, MainViewModel.LeadersPage, MainViewModel.BubbleWatchPage }
+            ? new[] { MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, MainViewModel.LeadersPage, MainViewModel.BubbleWatchPage, "Board" }
             : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.FinalsPage };
         return names.Where(n => n != MainViewModel.FinalsPage || _vm.Session is { } s && Hardwood.Core.Season.FinalsShow.Drawn(s)).Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
     }
