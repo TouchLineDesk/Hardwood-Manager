@@ -14,7 +14,7 @@ namespace Hardwood.Tests;
 /// <summary>
 /// Run 521 (broadcast package item 5; Danny's canvas board "Trade deadline day"): the January window's deadline board on the
 /// Transactions page: the countdown to Jan 31, the newest deal as the TRANSFER ALERT card with both sides and a take, and the
-/// deals-done rail. Read from the career's transfer log; the computer's January deals are split between Jan 15 and deadline day.
+/// deals-done rail. Read from the career's transfer log.
 /// </summary>
 [Collection(SharedUiState.Name)]
 public class Run521DeadlineDayTests
@@ -150,7 +150,7 @@ public class Run521DeadlineDayTests
             Assert.Equal("SHUTS TONIGHT", tx.DeadlineCountdown);
             Assert.StartsWith($"HSN · {year} JANUARY WINDOW · JANUARY 31", tx.DeadlineKicker);
             Assert.StartsWith("DAY 31 OF 31 · ", tx.DeadlineProgress);
-            Assert.Equal(0, b.DeadlineCount);   // the computer's deadline deals are done as the day ends
+            Assert.Equal(0, b.DeadlineCount);   // nothing the computer does shows before the day ends
             Assert.True(tx.HasAlert);
             Assert.StartsWith("TRANSFER ALERT", tx.AlertKicker);
             Assert.Equal(Math.Min(TransactionsViewModel.RailRows, b.Deals.Count), tx.DeadlineRail.Count);
@@ -161,14 +161,11 @@ public class Run521DeadlineDayTests
             l.AdvanceDay(); vm.Navigate("Inbox"); Settle(); vm.Navigate("Transactions"); Settle();
             tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
             var after = Assert.IsType<Board>(l.DeadlineBoard());
-            foreach (var d in after.Deals.Where(d => d.Record.Date == Shuts(year))) _out.WriteLine($"deadline day: {d.Record.Player}: {d.Record.From} → {d.Record.To} {Fee(d.Record.Fee)}");
-            Assert.True(after.DeadlineCount > 0);
-            Assert.Equal(Shuts(year), after.Alert!.Record.Date);
+            Assert.Equal(b.Deals.Count + after.DeadlineCount, after.Deals.Count);   // only deadline day's own deals are new
             Assert.True(tx.IsDeadline);
             Assert.Equal("WINDOW SHUT", tx.DeadlineCountdown);
             Assert.Equal("DEADLINE DAY", tx.DeadlineTitle);
             Assert.Contains("TRANSFER ALERT", tx.AlertKicker);
-            Assert.EndsWith("DEADLINE DAY", tx.AlertKicker);
             Assert.Contains(" ON DEADLINE DAY · ", tx.DeadlineProgress);
             Look("morning-after");
             // A week later the show is over: the plain deadline board, deals kept.

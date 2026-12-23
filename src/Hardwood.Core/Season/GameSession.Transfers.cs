@@ -446,9 +446,7 @@ public sealed partial class GameSession
             if (MyBids.Any(b => b.Open)) BidsWindowShut();
             return;
         }
-        // Run 521 (deadline day): the computer's January deals are split between mid-month and the window's last day (6 as before).
-        if (Today.Month == 1 && Today.Day == 15) AiTransferRound(MidJanuaryDeals);
-        if (Today.Month == 1 && Today.Day == 31) AiTransferRound(DeadlineDayDeals);
+        if (Today.Month == 1 && Today.Day == 15) AiTransferRound(6);
         if (Employed && !InCollege && _rng.Chance(0.06)) MaybeBidForYourPlayer();
     }
 
@@ -456,9 +454,6 @@ public sealed partial class GameSession
     /// back the man it had just sold him, at seven times the fee).</summary>
     public bool SoldLately(Player p, Team club) =>
         TransferLog.Any(r => r.PlayerId == p.Id && r.FromTeamId == club.Id && r.Date > Today.AddDays(-365) && r.Date <= Today);
-
-    /// <summary>Run 521: the most deals the computer clubs do on Jan 15, and on deadline day (Jan 31): six in all, as before.</summary>
-    public const int MidJanuaryDeals = 4, DeadlineDayDeals = 2;
 
     /// <summary>H643: how far a club raises a bid you turned down (15%, to the next $10K).</summary>
     public const double RaiseAfterNo = 1.15;
