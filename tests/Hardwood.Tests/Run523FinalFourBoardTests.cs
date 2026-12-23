@@ -167,8 +167,15 @@ public class Run523FinalFourBoardTests
             Assert.All(board.Four, f => Assert.True(f.Road.Count >= 4));
             Look("four");
 
-            // Both semis in: the board moves to the title game; the four's page still shows the semis' results.
+            // Both semis in: the same board, refreshed, moves to the title game (run 523 review: the stage advances on an open
+            // page) and plays its entrance once; a refresh with nothing new keeps the stage and plays nothing.
+            int stamp = board.Stamp;
+            board.Refresh();
+            Assert.Equal(stamp, board.Stamp);
             while (Played(5) < 2) s.AdvanceDay();
+            board.Refresh();
+            Assert.Equal(1, board.Stage);
+            Assert.Equal(stamp + 1, board.Stamp);
             vm.AfterTick();
             page = Open(); board = page.FourBoard;
             Assert.Equal(1, board.Stage);

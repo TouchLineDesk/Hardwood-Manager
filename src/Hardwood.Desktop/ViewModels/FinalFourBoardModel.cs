@@ -88,21 +88,23 @@ public sealed partial class FinalFourBoardModel : ObservableObject
         bool moved = !ReferenceEquals(_season, c.Season) || show.Latest != _latest;
         _season = c.Season;
         _latest = show.Latest;
+        bool fresh = moved || Stage > show.Latest || !HasBoard;
         if (moved || Stage > show.Latest) Stage = show.Latest;
         HasBoard = true;
-        Draw(c);
+        // Run 523 review: the entrance plays when a stage is new to the viewer, not on every refresh of the page.
+        Draw(c, fresh);
     }
 
     private void Go(int stage)
     {
         if (_show == null || stage > _show.Latest || stage == Stage || Session?.World.College is not { } c) return;
         Stage = stage;
-        Draw(c);
+        Draw(c, true);
     }
 
     private static readonly IBrush Gold = Drawn.B("#F2B632"), Off = Drawn.B("#141B2E"), GoldInk = Drawn.B("#141007"), Muted = Drawn.B("#5E6878"), Clear = Brushes.Transparent;
 
-    private void Draw(CollegeWorld c)
+    private void Draw(CollegeWorld c, bool fresh)
     {
         var show = _show!;
         string School(int id) => c.Program(id)?.City ?? "?";
@@ -116,7 +118,7 @@ public sealed partial class FinalFourBoardModel : ObservableObject
         {
             case 0:
                 Kicker = $"HSN · FINAL FOUR · {show.HostCity.ToUpperInvariant()}";
-                Title = show.Four.Count(x => !x.Out) switch { 4 => "FOUR LEFT", 2 => "TWO LEFT", var n => $"{n} LEFT" };
+                Title = show.Four.Count(x => !x.Out) switch { 4 => "FOUR LEFT", 3 => "THREE LEFT", _ => "TWO LEFT" };
                 Four = show.Four.Select(t =>
                 {
                     var road = t.Road.Select(l => new FourLeg((l.Round == 0 ? "First Four: beat " : "beat ") + School(l.Opponent), l.Score,
@@ -152,6 +154,6 @@ public sealed partial class FinalFourBoardModel : ObservableObject
                 Confetti = Enumerable.Range(0, 36).Select(i => new ConfettiBit(20 + (i * 353) % 1240, 6 + (i % 3) * 4, colours[i % colours.Count], (i % 9) * 0.35)).ToList();
                 break;
         }
-        Stamp++;
+        if (fresh) Stamp++;
     }
 }
