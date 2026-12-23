@@ -6,18 +6,20 @@ namespace Hardwood.Core.Season;
 /// Run 529 (broadcast package item 6, Danny's canvas board "Milestone chase", `danny-broadcast-graphics-dec22`): the career round
 /// numbers within reach this season: your players', your own coaching wins, and the league's biggest. The steps are the ones the game
 /// already tells on their own (<see cref="CareerWatch.Big"/>, <see cref="LowerCareers.Yours"/>, 1,000 college points,
-/// <see cref="College.CoachingLegacy.WinMarks"/>), so a chase that ends here ends in your inbox and on the live score bug too. Built by
+/// <see cref="College.CoachingLegacy.WinMarks"/>), so a player's chase ends in your inbox too (a pro coach's own wins are told here and on
+/// the Profile page only). Built by
 /// <see cref="GameSession.MilestoneChase"/>. Read only: nothing is saved and nothing random is drawn.
 /// </summary>
 public sealed record MilestoneChase(MilestoneChase.Chase? Lead, IReadOnlyList<MilestoneChase.Chase> Others, MilestoneChase.Landed? Passed)
 {
     /// <summary>One chase. <see cref="Player"/> null: you, chasing coaching wins. <see cref="Games"/>: how many more games it takes at
-    /// <see cref="PerGame"/>. <see cref="On"/>, <see cref="Against"/>: the game that would be, this season (null once its games are played).</summary>
+    /// <see cref="PerGame"/>. <see cref="On"/>, <see cref="Against"/>: the game that would be, this season (null once its games are played, or with
+    /// no game on the calendar yet).</summary>
     public sealed record Chase(Player? Player, Team Team, string Name, string Stat, int At, int Total, int From, double PerGame, Ledger In, bool Mine)
     {
         public int Need => At - Total;
         public int Games { get; init; }
-        /// <summary>This season's games are played (or he's past them all): it would come next season.</summary>
+        /// <summary>This season's games are played: it would come next season.</summary>
         public bool NextSeason { get; init; }
         public DateOnly? On { get; init; }
         public Team? Against { get; init; }

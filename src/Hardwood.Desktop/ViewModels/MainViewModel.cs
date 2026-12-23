@@ -223,9 +223,9 @@ public sealed partial class MainViewModel : ViewModelBase
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
     public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or FinalsPage or BubbleWatchPage ? "Standings" : page;
-    /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     /// <summary>Run 529: the History page on its Milestones tab (a link target, not a page of its own).</summary>
     public const string MilestonesPage = "Milestone chase";
+    /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
     /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page

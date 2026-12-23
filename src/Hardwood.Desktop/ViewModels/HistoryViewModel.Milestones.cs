@@ -71,13 +71,17 @@ public sealed partial class HistoryViewModel
             : LowerClub(s) ? $"Your players' big steps below the {Hardwood.Core.Names.Brand.TopShort}, and every {Hardwood.Core.Names.Brand.TopShort} career milestone as it happens."
             : "Career milestones as they happen: 5,000 points and every 5,000 after, rebounds, assists and games played.";
         HasChase = _chase.Lead != null || _chase.Passed != null;
-        McEmpty = HasChase ? "" : IsCollege ? "No milestone chase yet. A player's college points count from the season you took over, so the first run at 1,000 is a year or two away."
+        McEmpty = HasChase ? "" : IsCollege ? YoungBook(s) ? "No milestone chase yet. College points count from the season this career began, so the first run at 1,000 is a year or two away."
+                : "Nobody in the program can get to 1,000 college points this season, and no round number of wins is in reach for you yet."
             : "No milestone is within reach this season. The chase starts when one of your players, or you, can get to a round number before the season is out.";
         if (!HasChase) { _chaseShown = null; McEntranceDue = false; McRows = Array.Empty<ChaseRow>(); McButtons = Array.Empty<StageTab>(); return; }
         // What you picked stays up while it's still a chase.
         if (_chasePick != null && !(_chasePick == PassedKey ? _chase.Passed != null : All().Any(x => x.Key == _chasePick))) _chasePick = null;
         DrawChase();
     }
+
+    /// <summary>The college books are under two full seasons old, so nobody's whole career is near 1,000 points yet.</summary>
+    private static bool YoungBook(GameSession s) => s.World.College is { } c && (c.LegacyOf(s.HumanTeam.Id).FirstYear is var first && first == 0 || c.Season.Year - first < 2);
 
     private static bool LowerClub(GameSession s) => s.Employed && !s.InCollege && !s.InNabl && s.World.LeagueOf(s.HumanTeam) is { } l && Hardwood.Core.World.UsaPyramid.IsPyramid(l.Key);
 
@@ -137,13 +141,14 @@ public sealed partial class HistoryViewModel
         string who = c.You ? "You need" : "He needs", rate = c.Stat switch
         {
             "games" => "",
-            "wins" => $" You're winning about {c.PerGame * 100:0}% of your games.",
+            // The season's own record, not the steadied rate the date is worked out from (review).
+            "wins" => Session.CoachingWins() is { SeasonGames: > 0 } w ? $" You're {w.SeasonWins}-{w.SeasonGames - w.SeasonWins} this season." : "",
             _ => $" He averages {c.PerGame.ToString("0.0", CultureInfo.InvariantCulture)} a game.",
         };
         McLine = $"{who} {c.Need:N0} more for {c.Label}.{rate}";
         string when = c.OutUntil is { } back ? $"Out hurt until {Day(back)}. " : "";
         when += c.NextSeason ? $"At this rate it comes about {Games(c.Games)} into next season."
-            : c.On is { } d ? $"{(c.Games == 1 ? "It could be" : "At this rate it comes")} {Night(d)}{Against(c.Against, c.AtHome, c.In)}." : "";
+            : c.On is { } d ? $"{(c.Games == 1 ? "It could be" : "At this rate it comes")} {Night(d)}{Against(c.Against, c.AtHome, c.In)}." : $"{(c.You ? "Your" : "His")} next game isn't on the calendar yet.";
         McSmall = (when + " " + c.Place).Trim();
     }
 

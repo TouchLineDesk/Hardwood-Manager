@@ -26,7 +26,10 @@ public sealed partial class GameSession
             foreach (var t in World.LeagueOf(HumanTeam)!.Clubs) (t == HumanTeam ? mine : league).AddRange(LowerChases(t, now, t == HumanTeam));
         }
         else
-            foreach (var t in League.Teams) (Employed && t == HumanTeam ? mine : league).AddRange(TopChases(t, Employed && t == HumanTeam));
+        {
+            var told = League.Records.Milestones.Select(m => (m.PlayerId, m.Stat, m.Threshold)).ToHashSet();
+            foreach (var t in League.Teams) (Employed && t == HumanTeam ? mine : league).AddRange(TopChases(t, Employed && t == HumanTeam, told));
+        }
 
         // The nearest first; a man out hurt after the men playing.
         mine = mine.OrderBy(x => x.OutUntil != null).ThenBy(x => x.NextSeason).ThenBy(x => x.Games).ThenByDescending(x => x.At).ThenBy(x => x.Player!.Id).ToList();
@@ -46,21 +49,28 @@ public sealed partial class GameSession
     private static bool Landmark(Chase x) => x.In == Ledger.Lower ? Season.LowerCareers.Landmark(x.Stat, x.At)
         : x.At >= (x.Stat == "points" ? 20_000 : x.Stat == "games" ? 1_000 : 10_000);
 
-    /// <summary>The chase as far as this season's games go (or the next one's, when they're played); null when it's further off.</summary>
-    private Chase? Reach(Chase x, List<GameAhead> ahead, int seasonLength)
+    /// <summary>The chase as far as this season's games go (or the next one's, when they're played); null when it's further off.
+    /// <paramref name="share"/>: the part of his club's games he has played this season, so the date allows for the ones he misses (review).
+    /// <paramref name="unset"/>: the season goes on but no game is on the calendar (a college tournament still to be drawn): no date.</summary>
+    private Chase? Reach(Chase x, List<GameAhead> ahead, int seasonLength, double share = 1, bool unset = false)
     {
         if (Season.MilestoneChase.GamesTo(x.Need, x.PerGame) is not { } games) return null;
         DateOnly? back = x.Player is { } p && p.IsHurt(Today) ? p.Injury!.ReturnDate : null;
+        if (ahead.Count == 0 && unset) return games > 3 ? null : x with { Games = games, OutUntil = back };   // a handful at most are left
         if (ahead.Count == 0) return games > seasonLength ? null : x with { Games = games, NextSeason = true, OutUntil = back };
         var his = back is { } b ? ahead.Where(g => g.Date >= b).ToList() : ahead;
-        if (games > his.Count) return null;
-        var g = his[games - 1];
+        int nights = games == 1 ? 1 : (int)Math.Ceiling(games / Math.Clamp(share, 0.05, 1) - 1e-9);
+        if (nights > his.Count) return null;
+        var g = his[nights - 1];
         return x with { Games = games, On = g.Date, Against = g.Opponent, AtHome = g.Home, OutUntil = back };
     }
 
-    private IEnumerable<Chase> TopChases(Team t, bool mine)
+    /// <summary>How much of his club's season he has played, once it is ten games old.</summary>
+    private static double ShareOf(int his, int club) => club >= 10 && his > 0 ? Math.Min(1, (double)his / club) : 1;
+
+    private IEnumerable<Chase> TopChases(Team t, bool mine, HashSet<(int, string, int)> told)
     {
-        List<GameAhead>? ahead = null;
+        List<GameAhead>? ahead = null; int played = Standings.Has(t) ? Standings[t].Games : 0;
         foreach (var p in t.Roster.OrderBy(p => p.Id))
         {
             var c = League.Careers.GetValueOrDefault(p.Id);
@@ -70,11 +80,11 @@ public sealed partial class GameSession
             {
                 int before = CareerOf(c, stat), season = SeasonOf(s, stat), total = before + season;
                 if (total == 0 || CareerWatch.Next(stat, total) is not { } at) continue;
-                if (League.Records.Milestones.Any(m => m.PlayerId == p.Id && m.Stat == stat && m.Threshold == at)) continue;
+                if (told.Contains((p.Id, stat, at))) continue;
                 double rate = stat == "games" ? 1 : Season.MilestoneChase.Rate(season, s?.Games ?? 0, before, c?.Games ?? 0);
                 ahead ??= Schedule.Where(g => (g.Home == t || g.Away == t) && !Results.ContainsKey(g.Index) && g.Date >= Today).OrderBy(g => g.Date)
                     .Select(g => new GameAhead(g.Date, g.Home == t ? g.Away : g.Home, g.Home == t)).ToList();
-                if (Reach(new Chase(p, t, p.Name, stat, at, total, Season.MilestoneChase.Behind(steps, total), rate, Ledger.Top, mine), Phase == SessionPhase.Offseason ? new() : ahead, RealRecordChase.SeasonGames) is { } x) yield return x;
+                if (Reach(new Chase(p, t, p.Name, stat, at, total, Season.MilestoneChase.Behind(steps, total), rate, Ledger.Top, mine), Phase == SessionPhase.Offseason ? new() : ahead, RealRecordChase.SeasonGames, ShareOf(s?.Games ?? 0, played)) is { } x) yield return x;
             }
         }
     }
@@ -84,7 +94,7 @@ public sealed partial class GameSession
 
     private IEnumerable<Chase> LowerChases(Team t, Dictionary<int, LowerTotals> now, bool mine)
     {
-        List<GameAhead>? ahead = null;
+        List<GameAhead>? ahead = null; int played = World.LeagueOf(t)!.Season.Fixtures.Count(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id));
         foreach (var p in t.Roster.OrderBy(p => p.Id))
         {
             var past = LowerCareers.Past.GetValueOrDefault(p.Id); var season = now.GetValueOrDefault(p.Id);
@@ -97,7 +107,7 @@ public sealed partial class GameSession
                 double rate = stat == "games" ? 1 : Season.MilestoneChase.Rate(season == null ? 0 : Of(season, stat), season?.Games ?? 0, past == null ? 0 : Of(past, stat), past?.Games ?? 0);
                 ahead ??= World.FixturesOf(t.Id).Where(x => !x.fixture.Played && x.fixture.Date >= Today && CountsForLower(x.comp, x.fixture))
                     .Select(x => Ahead(t, x.fixture)).ToList();
-                if (Reach(new Chase(p, t, p.Name, stat, at, total, Season.MilestoneChase.Behind(steps, total), rate, Ledger.Lower, mine), ahead, LowerSeasonLength) is { } x) yield return x;
+                if (Reach(new Chase(p, t, p.Name, stat, at, total, Season.MilestoneChase.Behind(steps, total), rate, Ledger.Lower, mine), ahead, LowerSeasonLength, ShareOf(season?.Games ?? 0, played)) is { } x) yield return x;
             }
         }
     }
@@ -114,20 +124,25 @@ public sealed partial class GameSession
         var book = c.LegacyOf(HumanTeam.Id);
         int counting = book.FirstYear == 0 ? c.Season.Year : book.FirstYear;
         bool counted = book.LastYear >= c.Season.Year;   // after the national final the book holds this season too
-        var ahead = CollegeAhead(c);
+        var ahead = CollegeAhead(c); int played = c.GamesOf(HumanTeam.Id).Count(g => g.Played);
+        var leaving = c.FinalYear(HumanTeam).Select(p => p.Id).ToHashSet();
         foreach (var p in HumanTeam.Roster.OrderBy(p => p.Id))
         {
             if (c.OriginOf(p.Id) is not { } o || o.ClassOf < counting || c.Stories.Has(p.Id, "1000points")) continue;
             var past = book.Careers.FirstOrDefault(x => x.PlayerId == p.Id);
-            if (past is { Done: true }) continue;
+            // Review: a man in his last year has no next season (and no game he can count on once the calendar is empty).
+            if (past is { Done: true } || ahead.Count == 0 && leaving.Contains(p.Id)) continue;
             var st = c.Season.Stats.TryGetValue(p.Id, out var line) && line.TeamId == HumanTeam.Id ? line : null;
             int season = st?.Pts ?? 0, games = st?.G ?? 0;
             int before = Math.Max(0, (past?.Pts ?? 0) - (counted ? season : 0)), beforeG = Math.Max(0, (past?.G ?? 0) - (counted ? games : 0));
             int total = before + season;
             if (total == 0 || total >= ThousandPoints) continue;
-            if (Reach(new Chase(p, HumanTeam, p.Name, "points", ThousandPoints, total, 0, Season.MilestoneChase.Rate(season, games, before, beforeG), Ledger.College, true), ahead, CollegeSeasonLength) is { } x) yield return x;
+            if (Reach(new Chase(p, HumanTeam, p.Name, "points", ThousandPoints, total, 0, Season.MilestoneChase.Rate(season, games, before, beforeG), Ledger.College, true), ahead, CollegeSeasonLength, ShareOf(games, played), CollegeGoesOn(c)) is { } x) yield return x;
         }
     }
+
+    /// <summary>The college season is under way: more games may still be drawn (the tournaments) until the national final.</summary>
+    private static bool CollegeGoesOn(CollegeWorld c) => c.Season.ChampionId == null;
 
     /// <summary>A season below the top league (S2, run 470), and a college season before the tournaments, about.</summary>
     private const int LowerSeasonLength = 50;
@@ -175,16 +190,19 @@ public sealed partial class GameSession
         // Your rate: this season's, steadied by ten even games.
         double rate = (x.SeasonWins + 5.0) / (x.SeasonGames + 10.0);
         int length = InCollege ? CollegeSeasonLength : InNabl ? RealRecordChase.SeasonGames : LowerSeasonLength;
-        return Reach(new Chase(null, HumanTeam, Coach.Name, "wins", at, x.Wins, Season.MilestoneChase.Behind(CoachingLegacy.WinMarks.Where(m => m > 1), x.Wins), rate, career, true), ahead, length);
+        return Reach(new Chase(null, HumanTeam, Coach.Name, "wins", at, x.Wins, Season.MilestoneChase.Behind(CoachingLegacy.WinMarks.Where(m => m > 1), x.Wins), rate, career, true), ahead, length, unset: InCollege && CoachingThisCollegeSeason && World.College is { } cw && CollegeGoesOn(cw));
     }
 
-    /// <summary>What the mark means. From 25,000 points the real all-time list is complete, so his place is known; below it, how many
-    /// playing in the league today have it.</summary>
+    /// <summary>From this many points the kept all-time list holds every man who has it (review: at 25,000 it leaves out men with ABA
+    /// points, such as Moses Malone).</summary>
+    private const int AllTimeFrom = 30_000;
+
+    /// <summary>What the mark means: his place on the all-time list where that is known, else how many playing in the league today have it.</summary>
     private string PlaceOf(int playerId, string stat, int at, Ledger career, DateOnly? passedOn)
     {
         if (career != Ledger.Top) return "";
         bool Has(int id, CareerTotals c) => id != playerId && CareerOf(c, stat) + (Phase == SessionPhase.Offseason ? 0 : SeasonOf(Stats.GetValueOrDefault(id), stat)) >= at;
-        if (stat == "points" && at >= 25_000 && RealWorldData.IsReal(League))
+        if (stat == "points" && at >= AllTimeFrom && RealWorldData.IsReal(League))
         {
             // A man who got there after him doesn't count ahead of him.
             var later = passedOn is { } d ? League.Records.Milestones.Where(m => m.Stat == stat && m.Threshold == at && m.Date > d).Select(m => m.PlayerId).ToHashSet() : new HashSet<int>();
@@ -236,8 +254,24 @@ public sealed partial class GameSession
             if (story != null && (win == null || story.Date >= win.Date) && AnyPlayer(story.PlayerId) is { } sp) return Night(sp, sp.Name, "points", ThousandPoints, Ledger.College, story.Date);
             return win == null ? null : Night(null, Coach.Name, "wins", int.Parse(win.Key[4..]), Ledger.CollegeBench, win.Date);
         }
-        if (lower) return Of(LowerCareers.Milestones.Where(m => m.TeamId == me.Id && New(m.Date) && Season.LowerCareers.Yours(m.Stat, m.Threshold)).OrderByDescending(m => m.Date).ThenByDescending(m => m.Threshold).FirstOrDefault(), Ledger.Lower);
-        return InNabl ? Of(League.Records.Milestones.Where(m => m.TeamId == me.Id && New(m.Date) && CareerWatch.Big(m.Stat, m.Threshold)).OrderByDescending(m => m.Date).ThenByDescending(m => m.Threshold).FirstOrDefault(), Ledger.Top) : null;
+        MilestoneChase.Landed? Newer(MilestoneChase.Landed? his) => ProWinLanded() is { } w && (his == null || w.On > his.On) ? w : his;
+        if (lower) return Newer(Of(LowerCareers.Milestones.Where(m => m.TeamId == me.Id && New(m.Date) && Season.LowerCareers.Yours(m.Stat, m.Threshold)).OrderByDescending(m => m.Date).ThenByDescending(m => m.Threshold).FirstOrDefault(), Ledger.Lower));
+        return InNabl ? Newer(Of(League.Records.Milestones.Where(m => m.TeamId == me.Id && New(m.Date) && CareerWatch.Big(m.Stat, m.Threshold)).OrderByDescending(m => m.Date).ThenByDescending(m => m.Threshold).FirstOrDefault(), Ledger.Top)) : ProWinLanded();
+    }
+
+    /// <summary>Your newest round number of pro wins, when this season's league games took you to it in the last week: the night is
+    /// found by counting this season's wins back (review: the pros' coaching wins have no message or book of their own).</summary>
+    private MilestoneChase.Landed? ProWinLanded()
+    {
+        if (InCollege || CoachingWins() is not { SeasonWins: > 0 } x) return null;
+        int before = x.Wins - x.SeasonWins, at = CoachingLegacy.WinMarks.Where(m => m > 1 && m > before && m <= x.Wins).DefaultIfEmpty(0).Max();
+        if (at == 0) return null;
+        var won = MyGames().Where(g => g.Won && g.Competition == HumanLeagueName && !(Job.HiredSeason == League.Season && g.NotCoached)).OrderBy(g => g.Date).ToList();
+        int nth = at - before;
+        if (nth > won.Count) return null;
+        var night = won[nth - 1];
+        if (night.Date > Today || Today.DayNumber - night.Date.DayNumber > Season.MilestoneChase.Fresh) return null;
+        return new(null, HumanTeam, Coach.Name, "wins", at, Ledger.ProBench, night.Date, night.Opponent, night.Home, false, NightLine(night.Us ?? 0, night.Them ?? 0, null, "wins"), "");
     }
 
     /// <summary>"31 points in a 112-104 win."</summary>

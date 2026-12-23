@@ -99,7 +99,7 @@ public class Run529MilestoneChaseTests
     }
 
     [Fact]
-    public void From_25000_points_his_place_on_the_real_list_is_known()
+    public void From_30000_points_his_place_on_the_real_list_is_known()
     {
         var s = GameSession.NewGame(529, 1, null);
         var star = Short(s, Star(s), 30_000, 5);
@@ -108,6 +108,46 @@ public class Run529MilestoneChaseTests
         int n = 1 + RealCareers.ScoringLadder.Count(l => l.Points >= 30_000) + s.League.Careers.Count(c => c.Key != star.Id && c.Value.Points + (s.Stats.GetValueOrDefault(c.Key)?.Points ?? 0) >= 30_000);
         _out.WriteLine(x.Place);
         Assert.Equal($"He'd be the {CareerWatch.Ordinal(n)} player to score 30,000.", x.Place);
+        Short(s, star, 25_000, 5);   // review: the kept list isn't whole down there (Moses Malone)
+        Assert.Contains("in the NBA today", s.MilestoneChase().Lead!.Place);
+    }
+
+    [Fact]
+    public void A_man_who_misses_games_gets_there_later()
+    {
+        var s = GameSession.NewGame(529, 1, null);
+        while (s.MyRecord.Games < 12) s.AdvanceDay();
+        var p = s.HumanTeam.Roster.Where(p => !p.IsHurt(s.Today) && s.Stats.GetValueOrDefault(p.Id)?.Games >= 6).OrderByDescending(p => p.CurrentAbility).First();
+        s.Stats[p.Id].Games = 6;   // half of the club's twelve
+        Short(s, p, 10_000, 5_000); s.League.Careers[p.Id].Games = 1_000 - 6 - 10;
+        var x = s.MilestoneChase(); var his = x.Others.Prepend(x.Lead!).First(c => c.Player == p && c.Stat == "games");
+        _out.WriteLine(Line(his));
+        Assert.Equal(10, his.Games);
+        var left = s.Schedule.Where(g => (g.Home == s.HumanTeam || g.Away == s.HumanTeam) && !s.Results.ContainsKey(g.Index)).OrderBy(g => g.Date).ToList();
+        Assert.Equal(left[19].Date, his.On);
+    }
+
+    [Fact]
+    public void A_college_man_in_his_last_year_has_no_next_season()
+    {
+        var s = GameSession.NewGame(529, RealWorldData.NewWorld(529).Item2.College!.Programs.OrderBy(p => p.Roster.Sum(x => x.CurrentAbility)).First().Id, null);
+        Assert.True(s.InCollege);
+        var c = s.World.College!;
+        while (c.Season.ChampionId == null && c.GamesOf(s.HumanTeam.Id).Any(g => !g.Played)) s.AdvanceDay();
+        Assert.Null(c.Season.ChampionId);   // his season is over before the national final
+        var senior = c.FinalYear(s.HumanTeam)[0]; var young = s.HumanTeam.Roster.First(p => !c.FinalYear(s.HumanTeam).Contains(p) && !p.IsHurt(s.Today));
+        var book = c.LegacyOf(s.HumanTeam.Id);
+        if (!c.Legacy.Contains(book)) c.Legacy.Add(book);
+        book.FirstYear = c.Season.Year - 6;
+        book.Careers.RemoveAll(x => x.PlayerId == senior.Id || x.PlayerId == young.Id);
+        foreach (var p in new[] { senior, young })
+            book.Careers.Add(new LegacyCareer { PlayerId = p.Id, Name = p.Name, First = c.Season.Year - 1, Last = c.Season.Year - 1, G = 90, Pts = 990 - (c.Season.Stats.TryGetValue(p.Id, out var st) ? st.Pts : 0) });
+        var x = s.MilestoneChase(); var all = x.Others.Prepend(x.Lead!).ToList();
+        foreach (var o in all) _out.WriteLine(Line(o));
+        Assert.DoesNotContain(all, o => o.Player == senior);
+        var his = all.Single(o => o.Player == young);
+        Assert.False(his.NextSeason);
+        Assert.Null(his.On);
     }
 
     [Fact]
@@ -122,6 +162,14 @@ public class Run529MilestoneChaseTests
         var you = x.Others.Prepend(x.Lead!).Single(o => o.You);
         _out.WriteLine(Line(you));
         Assert.Equal((95, 100, 0), (you.Total, you.At, you.From));
+        // Review: the hundredth is told for a week, on its own night.
+        int wins = s.MyRecord.Wins, guard = 0;
+        while (s.MyRecord.Wins < wins + 5 && guard++ < 60) s.AdvanceDay();
+        var hundred = s.MilestoneChase().Passed!;
+        _out.WriteLine($"{hundred.Name} {hundred.Label} {hundred.On} {hundred.Against?.FullName} {hundred.Line}");
+        Assert.Equal((null, 100), (hundred.Player, hundred.At));
+        var night = s.MyGames().Last(g => g.Played && g.Won);
+        Assert.Equal((night.Date, night.Opponent), (hundred.On, hundred.Against));
         s.Coach.SeasonLogFromStart = false;   // an older save doesn't hold the whole career
         Assert.Null(s.CoachingWins());
         s.Fire();
@@ -228,7 +276,7 @@ public class Run529MilestoneChaseTests
 
             // The longest name the league has, and the mark landing.
             var star = who == "OKC" ? s.HumanTeam.Roster.First(p => p.LastName == "Gilgeous-Alexander") : Star(s);
-            Short(s, star, 25_000, 3);
+            Short(s, star, 30_000, 3);
             h = Look("three-away", false);
             h.McRows.First(r => r.Left == "3 to go").Pick.Execute(null); Settle();
             Shoot("three-away");
@@ -250,8 +298,8 @@ public class Run529MilestoneChaseTests
             window.Close(); window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; window.Show(); Settle();
             Shoot("landed");
             Assert.True(h.McDone);
-            Assert.Equal("25,000", h.McNumber);
-            Assert.Contains("player to score 25,000", h.McSmall);
+            Assert.Equal("30,000", h.McNumber);
+            Assert.Contains("player to score 30,000", h.McSmall);
             // The button brings the next chase up, and the message links here.
             Assert.Single(h.McButtons).Go.Execute(null); Settle();
             Assert.False(h.McDone);
