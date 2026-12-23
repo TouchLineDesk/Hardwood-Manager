@@ -302,6 +302,8 @@
             <!-- Selection Sunday as a reveal (C4 part 2): the regions one at a time, then the bubble. -->
             <!-- The Selection Show (B1, run 139): the reveal on the HSN set, game by game, until Advance. -->
             <v:SelectionShowView IsVisible="{Binding ShowOn}"/>
+            <!-- Run 522 (broadcast package item 6): the live bracket, a region's results coming in one at a time. -->
+            <Panel IsVisible="{Binding ShowLive}"><v:LiveBracketView DataContext="{Binding Live}"/></Panel>
             <StackPanel Spacing="6" IsVisible="{Binding ShowRegions}">
               <TextBlock Text="{Binding SelectionIntro}" Classes="muted" TextWrapping="Wrap"/>
               <WrapPanel IsVisible="{Binding CanReveal}">

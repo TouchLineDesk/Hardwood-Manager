@@ -241,7 +241,13 @@ public sealed partial class CollegeViewModel : PageViewModel
     public const string SelectionView = "Selection Sunday";
     /// <summary>Run 190 (Danny, Nov 24, `claude/bracket-redesign.md`): the whole field of 64 on one screen, the TV graphic.</summary>
     public const string FullView = "Full bracket";
-    public List<string> BracketViews { get; } = MadnessBracket.Regions.Prepend(FullView).Prepend(SelectionView).Append("Final Four").ToList();
+    /// <summary>Run 522 (broadcast package item 6): a region's results coming in one at a time, the HSN live bracket board.</summary>
+    public const string LiveView = "Live bracket";
+    public List<string> BracketViews { get; } = MadnessBracket.Regions.Prepend(LiveView).Prepend(FullView).Prepend(SelectionView).Append("Final Four").ToList();
+    /// <summary>Run 522: the live bracket board's model (made on first use).</summary>
+    public LiveBracketModel Live => _live ??= new LiveBracketModel(this);
+    private LiveBracketModel? _live;
+    [ObservableProperty] private bool _showLive;
     [ObservableProperty] private string _bracketView = FullView;
     /// <summary>Run 190: what the drawn bracket shows (the whole field or one region); null on the reveal and the weekend page.</summary>
     [ObservableProperty] private Hardwood.Desktop.Controls.MadnessFieldData? _madnessField;
@@ -656,6 +662,8 @@ public sealed partial class CollegeViewModel : PageViewModel
         FieldPicked = s.Selected;
         ShowFinalFour = s.Selected && BracketView == FinalFourView;
         ShowSelection = s.Selected && BracketView == SelectionView;
+        ShowLive = s.Selected && BracketView == LiveView;
+        if (ShowLive) Live.Refresh();
         if (!ShowSelection) { ShowOn = false; StopAutorun(); }
         if (!s.Selected) { FillBracketology(c); return; }
         if (ShowSelection) { FillSelection(c); return; }
