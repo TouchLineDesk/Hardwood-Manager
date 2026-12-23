@@ -93,7 +93,7 @@ public static class DeadlineDay
 
     /// <summary>
     /// The card's one-line take, from where he stood at both clubs on the day: "Real Madrid pay $12.4M for Barcelona's best player;
-    /// he goes in as their No. 3 by ability." Older records (no ranks kept) get the plain deal.
+    /// he goes in as Real Madrid's No. 3 by ability." Older records (no ranks kept) get the plain deal.
     /// </summary>
     public static string Take(Deal d)
     {
@@ -101,7 +101,7 @@ public static class DeadlineDay
         string to = Short(d.To, r.To), from = Short(d.From, r.From);
         string pay = r.Fee > 0 ? $"pay {Budgets.Money(r.Fee)} for" : "sign, for no fee,";
         if (r.OldRank <= 0 || r.NewRank <= 0) return $"{to} {pay} {r.Player} from {from}.";
-        return $"{to} {pay} {Possessive(from)} {Place(r.OldRank)[6..]}; he goes in as {Place(r.NewRank)}.";
+        return $"{to} {pay} {Possessive(from)} {Place(r.OldRank)[6..]}; he goes in as {Possessive(to)} {Place(r.NewRank)[6..]}.";   // review: name the buyer, not "their"
     }
 
     /// <summary>"Barcelona's", "Celtics'".</summary>

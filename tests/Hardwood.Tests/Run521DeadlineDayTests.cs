@@ -64,13 +64,13 @@ public class Run521DeadlineDayTests
         Assert.Equal(41_000_000, b.Fees);
         Assert.Equal(5, b.Alert!.Record.PlayerId);
         Assert.True(b.Alert.Bought(1));
-        Assert.Equal("Club sign, for no fee, Celtics' No. 3 by ability; he goes in as their best player.", Take(b.Alert));
+        Assert.Equal("Club sign, for no fee, Celtics' No. 3 by ability; he goes in as Club's best player.", Take(b.Alert));
         // Without you, your league's deal; without either, the biggest fee of the newest day.
         var other = Read(2027, new DateOnly(2027, 1, 31), log, _ => null, id => clubs.GetValueOrDefault(id), 9, mine);
         Assert.Equal(4, other.Alert!.Record.PlayerId);
         var far = Read(2027, new DateOnly(2027, 1, 31), log, _ => null, id => clubs.GetValueOrDefault(id), 9, new HashSet<int>());
         Assert.Equal(3, far.Alert!.Record.PlayerId);
-        Assert.Equal("Club pay $30M for Club's best player; he goes in as their No. 2 by ability.", Take(far.Alert));
+        Assert.Equal("Club pay $30M for Club's best player; he goes in as Club's No. 2 by ability.", Take(far.Alert));
         // On Jan 20 only the mid-month deals count; an older record (no ranks) gets the plain deal.
         var mid = Read(2027, new DateOnly(2027, 1, 20), log, _ => null, id => clubs.GetValueOrDefault(id), 9, new HashSet<int>());
         Assert.Equal(new[] { 2, 1 }, mid.Deals.Select(d => d.Record.PlayerId));

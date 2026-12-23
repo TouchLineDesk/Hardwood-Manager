@@ -107,8 +107,8 @@ public sealed partial class TransactionsViewModel
             string when = r.Date == b.Date ? "TODAY" : r.Date == Shuts(b.Year) ? "DEADLINE DAY" : r.Date.ToString("MMM d", CultureInfo.InvariantCulture).ToUpperInvariant();
             AlertKicker = (a.Bought(me) ? "TRANSFER ALERT · YOU BUY" : a.Sold(me) ? "TRANSFER ALERT · YOU SELL" : "TRANSFER ALERT") + $" · {when}";
             AlertName = r.Player.ToUpperInvariant();
-            AlertBuyer = $"TO {Short(a.To, r.To).ToUpperInvariant()}";
-            AlertSeller = $"TO {Short(a.From, r.From).ToUpperInvariant()}";
+            AlertBuyer = Short(a.To, r.To).ToUpperInvariant();   // review: the club, then "GETS"
+            AlertSeller = Short(a.From, r.From).ToUpperInvariant();
             AlertPlayer = a.Player;
             AlertMeta = a.Player is { } p ? $"{p.PrimaryPosition} · {p.Age(b.Date)}" : "";
             AlertCa = a.Player?.CurrentAbility.ToString() ?? ""; AlertPa = a.Player?.PotentialAbility.ToString() ?? "";
