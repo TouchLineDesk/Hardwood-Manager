@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.BoardView"
              x:DataType="vm:BoardViewModel">
   <ScrollViewer x:Name="Scroller">
@@ -29,7 +30,10 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        <Grid x:Name="DrawnGrid" ColumnDefinitions="6*,5*" RowDefinitions="Auto,Auto">
+      </StackPanel>
+      <!-- Run 527: Danny's canvas board "Hot seat and board confidence", under the page's one line and tiles (first on a college coach's page). -->
+      <v:HotSeatBoard x:Name="HotSeat" IsVisible="{Binding HasHotSeat}"/>
+        <Grid x:Name="DrawnGrid" ColumnDefinitions="6*,5*" RowDefinitions="Auto,Auto" IsVisible="{Binding AsDrawn}">
           <StackPanel x:Name="JobSide" Spacing="14">
             <Border Classes="recruitCard" Padding="16">
               <StackPanel Spacing="10">
@@ -181,7 +185,6 @@
             </StackPanel>
           </Border>
         </Grid>
-      </StackPanel>
     <!-- Side by side when wide; the coach drops below the club when narrow (big text sizes), so his bars keep their length. -->
     <Grid x:Name="Columns" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto">
       <StackPanel x:Name="ClubColumn" Spacing="12" Margin="0,0,12,0">
