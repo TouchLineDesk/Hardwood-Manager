@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.TransactionsView"
              x:DataType="vm:TransactionsViewModel">
   <!-- Run 364 (`danny-transactions-mockup-dec5`, `danny-no-trades-dec5`): the Transactions page as drawn. -->
@@ -63,6 +64,9 @@
             </Border>
           </DataTemplate></ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- Run 521 (broadcast package item 5; Danny's canvas board "Trade deadline day"): the January window's deadline board. -->
+        <v:DeadlineDayView x:Name="DeadlineBoard" IsVisible="{Binding IsDeadline}"/>
 
         <!-- FIND PLAYERS -->
         <c:SplitPanel x:Name="FindSplit" Ratio="2.6" StackBelow="1090" IsVisible="{Binding IsFind}">

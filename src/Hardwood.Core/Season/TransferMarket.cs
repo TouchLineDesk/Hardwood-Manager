@@ -25,7 +25,9 @@ public readonly record struct FeeRange(long Low, long High)
 }
 
 /// <summary>A completed transfer, for the news and the Transactions page.</summary>
-public sealed record TransferRecord(DateOnly Date, int PlayerId, string Player, int FromTeamId, string From, int ToTeamId, string To, long Fee);
+/// <param name="OldRank">Run 521 (deadline day): his place by ability on the roster he left, 1 = the best (0 in older saves).</param>
+/// <param name="NewRank">Run 521: his place by ability on the roster he joined, 1 = the best (0 in older saves).</param>
+public sealed record TransferRecord(DateOnly Date, int PlayerId, string Player, int FromTeamId, string From, int ToTeamId, string To, long Fee, int OldRank = 0, int NewRank = 0);
 
 /// <summary>
 /// The transfer market (decision #87): clubs buy players who are under contract. A player's value follows his market
