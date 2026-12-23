@@ -63,7 +63,9 @@ public sealed partial class TransactionsViewModel
     [ObservableProperty] private string _alertEmpty = "";
     /// <summary>Bumped when the board's deals change, so the view plays its snap-in.</summary>
     [ObservableProperty] private int _deadlineStamp;
-    private string _deadlineShown = "";
+    /// <summary>Run 528: an entrance the viewer hasn't seen yet; the view plays it once the board is on screen.</summary>
+    public bool DeadlineEntranceDue { get; set; }
+    private string? _deadlineShown;   // review: null until drawn, so a window with no deals yet plays its entrance too
 
     private void ReadDeadline()
     {
@@ -126,6 +128,6 @@ public sealed partial class TransactionsViewModel
                 : "No deals yet this window: the first one takes this card.";
         }
         string key = string.Join(",", b.Deals.Select(d => $"{d.Record.PlayerId}:{d.Record.Date.DayNumber}"));
-        if (key != _deadlineShown) { _deadlineShown = key; DeadlineStamp++; }
+        if (key != _deadlineShown) { _deadlineShown = key; DeadlineEntranceDue = true; DeadlineStamp++; }
     }
 }

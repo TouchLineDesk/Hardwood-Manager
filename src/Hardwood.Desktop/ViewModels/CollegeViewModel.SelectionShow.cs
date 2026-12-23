@@ -58,7 +58,7 @@ public static class SelectionLook
 /// The Selection Show (B1, run 139; graphics-only since run 509, Danny's Dec 22 broadcast look): Selection Sunday as an
 /// HSN board, no studio and no presenters. The beats come from
 /// <see cref="SelectionShow.Build"/>; this keeps the place in the show per season while the game is open, drives
-/// Next game / Autorun / Advance, and keeps the region reveal below in step (a region counts as revealed once its last
+/// Reveal next / Autorun / Advance, and keeps the region reveal below in step (a region counts as revealed once its last
 /// game has been shown).
 /// </summary>
 public sealed partial class CollegeViewModel
@@ -93,6 +93,9 @@ public sealed partial class CollegeViewModel
     [ObservableProperty] private List<ShowTab> _showTabs = new();
     /// <summary>Bumped on every step, so the view can play its snap-in (the card, the light sweep, the new slot).</summary>
     [ObservableProperty] private int _showStep;
+    /// <summary>Run 528: a step the viewer hasn't seen snap in yet; the view plays it once the board is on screen.</summary>
+    public bool ShowEntranceDue { get; set; }
+    private (CollegeSeason, int)? _stepShown;
     public string ShowCountText => $"{ShowCount} of 68 revealed";
     /// <summary>The progress bar's fill, in pixels of its 220-pixel track.</summary>
     public double ShowCountWidth => 220.0 * Math.Clamp(ShowCount, 0, 68) / 68.0;
@@ -151,7 +154,8 @@ public sealed partial class CollegeViewModel
         ShowTabs = (_beats.Any(x => x.Kind == "First Four") ? new[] { new ShowTab("FIRST FOUR", -1, tabOn == -1) } : Array.Empty<ShowTab>())
             .Concat(MadnessBracket.Regions.Select((r, i) => new ShowTab(r.ToUpperInvariant(), i, tabOn == i))).ToList();
         FillBoard(c, beat, at);
-        ShowStep++;
+        // A refresh of the same step plays nothing.
+        if (_stepShown != (s, at)) { _stepShown = (s, at); ShowEntranceDue = true; ShowStep++; }
     }
 
     private static ScreenSide Side(CollegeWorld c, ShowSide x) =>

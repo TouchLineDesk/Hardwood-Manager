@@ -1652,6 +1652,19 @@ public sealed partial class CollegeWorld
         }
     }
 
+    /// <summary>H713 (run 528): March Madness's own round once the field is picked, whatever the NIT is playing: the next game's
+    /// round, or the one after the last played while the next is still to be paired.</summary>
+    public string MadnessStageText
+    {
+        get
+        {
+            if (Season.ChampionId != null) return "Season complete";
+            var games = Season.Games.Where(g => g.Event == Madness).ToList();
+            if (games.Count == 0) return Season.Selected ? RoundName(0) : StageText;
+            return games.Where(g => !g.Played).OrderBy(g => g.Date).FirstOrDefault() is { } next ? RoundName(next.Round) : RoundName(games.Max(g => g.Round) + 1);
+        }
+    }
+
     /// <summary>H479 (run 371): the stage as one program lives it. In March the world's next game can be the NIT's while you wait
     /// for the Round of 32: your own next round, how far you went, or March Madness when you're in neither.</summary>
     public string StageTextFor(int teamId)

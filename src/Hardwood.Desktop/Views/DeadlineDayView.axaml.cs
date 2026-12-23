@@ -14,6 +14,7 @@ public partial class DeadlineDayView : UserControl
     public static bool Motion { get; set; } = true;
     private TransactionsViewModel? _vm;
     private DispatcherTimer? _timer;
+    private bool _pending;
     private readonly TranslateTransform _sweepAt = new(-140, 0), _slide = new();
 
     public DeadlineDayView()
@@ -26,18 +27,33 @@ public partial class DeadlineDayView : UserControl
             if (_vm != null) _vm.PropertyChanged -= OnVm;
             _vm = DataContext as TransactionsViewModel;
             if (_vm != null) _vm.PropertyChanged += OnVm;
+            Due();
         };
-        DetachedFromVisualTree += (_, _) => Finish();
+        // As the Finals board: a detached board stops listening (its model outlives it); it listens again when shown.
+        DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
+        AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } Due(); };
+        LayoutUpdated += (_, _) => Due();
     }
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TransactionsViewModel.DeadlineStamp)) Play();
+        if (e.PropertyName == nameof(TransactionsViewModel.DeadlineStamp)) Due();
+    }
+
+    /// <summary>Plays the entrance the board owes, once it is on screen (run 528: the page is filled before its view exists, so a
+    /// board opened with something new on it used to skip its entrance). Asked again after each layout, so a board inside a tab
+    /// plays when its tab is opened.</summary>
+    private void Due()
+    {
+        if (_pending || !Motion || !IsEffectivelyVisible || _vm is not { DeadlineEntranceDue: true }) return;
+        _pending = true;
+        Dispatcher.UIThread.Post(() => { _pending = false; Play(); }, DispatcherPriority.Loaded);
     }
 
     private void Play()
     {
         if (!Motion || !IsEffectivelyVisible || _vm?.IsDeadline != true) { Finish(); return; }
+        _vm.DeadlineEntranceDue = false;
         _timer?.Stop();
         var start = DateTime.UtcNow;
         Sweep.IsVisible = true;

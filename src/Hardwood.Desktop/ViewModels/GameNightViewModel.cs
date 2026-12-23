@@ -157,6 +157,9 @@ public sealed partial class GameNightViewModel : ObservableObject
         };
     }
 
+    /// <summary>Run 528 (critic #40): the final and the half say NEUTRAL on a neutral floor, as the tale of the tape does.</summary>
+    private static string Place(GameResult r, bool home) => r.Neutral ? "NEUTRAL" : home ? "HOME" : "AWAY";
+
     /// <summary>The final: the score, the player of the game, the stretch that decided it, the other side's best and what's
     /// next for you.</summary>
     public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team us, IReadOnlyDictionary<Player, int> numbers)
@@ -167,7 +170,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(t);
             bool won = h == homeWon;
-            return new NightSide(t, Upper(t), $"{(h ? "HOME" : "AWAY")}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
+            return new NightSide(t, Upper(t), $"{Place(r, h)}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
         }
         var notes = new List<NightNote>();
         if (Difference(r) is { } diff) notes.Add(diff);
@@ -209,7 +212,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(b.Team);
             var lead = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(GameHighlights.GameScore).FirstOrDefault();
-            return new NightSide(b.Team, Upper(b.Team), h ? "HOME" : "AWAY", "", fill, ink, accent, card)
+            return new NightSide(b.Team, Upper(b.Team), Place(r, h), "", fill, ink, accent, card)
             {
                 Key = lead == null ? "" : $"{lead.Player.Name}: {StatWords(lead)}",
                 KeyLabel = $"LEADING {b.Team.Abbreviation} AT THE HALF",

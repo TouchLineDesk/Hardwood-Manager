@@ -177,6 +177,12 @@ public class Run522LiveBracketTests
             s.AdvanceDay();
             vm.AfterTick();
             page = Open(); live = page.Live;
+            // H713 (run 528): March Madness's own round while it's on, never the NIT's.
+            Assert.Equal("Round of 32", cw.MadnessStageText);
+            Assert.StartsWith("March Madness: Round of 32 · ", page.Summary);
+            page.BracketView = page.BracketViews.First(v => v != CollegeViewModel.SelectionView && v != CollegeViewModel.LiveView && v != CollegeViewModel.FinalFourView); Settle();
+            Assert.Equal("Round of 32", page.MadnessChips.First(ch => ch.Label == "Stage").Value);
+            page = Open(); live = page.Live;
             _out.WriteLine($"{live.Kicker} | {live.RoundTitle} | {live.Progress} | {live.LastText}");
             int filled() => live.Columns.Skip(1).Sum(col => col.Slots.Count(x => x.Filled));
             int before = filled();

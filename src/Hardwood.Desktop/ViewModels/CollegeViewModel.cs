@@ -441,7 +441,7 @@ public sealed partial class CollegeViewModel : PageViewModel
         var s = c.Season;
         Headline = $"College basketball {s.Year}-{(s.Year + 1) % 100:00}";
         var last = c.History.LastOrDefault();
-        Summary = $"{c.StageText} · {c.Programs.Count} programs in {c.Active.Count()} conferences"
+        Summary = $"{(s.Selected && s.ChampionId == null ? $"{CollegeWorld.Madness}: {c.MadnessStageText}" : c.StageText)} · {c.Programs.Count} programs in {c.Active.Count()} conferences"
                   + (s.ChampionId is { } ch ? $" · champions: {c.Program(ch)!.FullName}" : last != null ? $" · last champions: {last.Champion}" : "");
         Top25.Clear();
         var poll = c.Poll();
@@ -699,7 +699,7 @@ public sealed partial class CollegeViewModel : PageViewModel
         var biggest = played.Where(b => b.Upset).OrderByDescending(b => Math.Abs(b.SeedA - b.SeedB)).FirstOrDefault();
         var chips = new List<Hardwood.Desktop.Controls.Chip>
         {
-            new("Stage", c.StageText.Replace("March Madness: ", ""), s.ChampionId != null ? "" : "next up", "team"),
+            new("Stage", c.MadnessStageText, s.ChampionId != null ? "" : "next up", "team"),
             new("Upsets", played.Count(b => b.Upset).ToString(), "a seed 4+ lines worse winning", "warn"),
             new("Biggest upset", biggest == null ? "None yet" : $"{Math.Max(biggest.SeedA, biggest.SeedB)} over {Math.Min(biggest.SeedA, biggest.SeedB)}",
                 biggest == null ? "" : c.Program(biggest.Winner!.Value)?.FullName ?? "", biggest == null ? "" : "warn"),
@@ -880,21 +880,18 @@ public sealed partial class CollegeViewModel : PageViewModel
         CanReveal = !all;
         RevealButton = all ? "All four regions revealed" : $"Reveal the {MadnessBracket.Regions[shown]}";
         BracketNote = "";
-        // Chips: your seed (once your region is out), the regions so far, the No. 1 seeds; the bubble at the end.
+        // Chips: your seed, the regions so far, the No. 1 seeds; the bubble at the end.
         var chips = new List<Hardwood.Desktop.Controls.Chip>();
+        // H702 (run 528): the inbox names your seed the night the field is picked, so the tile does too.
         if (me is { } mine)
         {
-            if (myRegion >= 0 && myRegion < shown)
-            {
-                int seed = s.Seeds.GetValueOrDefault(mine);
-                chips.Add(new("Our seed", $"No. {seed}", $"{MadnessBracket.Regions[myRegion]} · {FirstOpponent(c, mine)}", "good"));
-            }
-            else if (myRegion >= 0 || !all)
-                chips.Add(new("Our seed", "?", all ? "" : myRegion >= 0 ? "keep revealing" : "still to come", "team"));
+            if (myRegion >= 0)
+                chips.Add(new("Our seed", $"No. {s.Seeds.GetValueOrDefault(mine)}", $"{MadnessBracket.Regions[myRegion]} · {FirstOpponent(c, mine)}", "good"));
             else
                 chips.Add(new("Our seed", "Left out", s.FirstFourOut.Contains(mine) ? "first four out" : s.NextFourOut.Contains(mine) ? "next four out" : "not near the bubble", "bad"));
         }
-        chips.Add(new("Regions revealed", $"{shown} of 4", all ? "the field is set" : $"next: {MadnessBracket.Regions[shown]}", "team"));
+        // The show counts teams on its own board; the regions are counted once it is over.
+        if (!ShowOn) chips.Add(new("Regions revealed", $"{shown} of 4", all ? "the field is set" : $"next: {MadnessBracket.Regions[shown]}", "team"));
         var ones = Enumerable.Range(0, shown).Select(r => MadnessBracket.RegionField(s, r).FirstOrDefault().Top).Where(t => t is { Teams.Count: > 0 }).Select(t => School(t!.Teams[0])).ToList();
         chips.Add(new("No. 1 seeds", ones.Count == 0 ? "?" : ones.Count.ToString(), string.Join(", ", ones.Take(2)) + (ones.Count > 2 ? " …" : ""), ones.Count > 0 ? "good" : ""));
         if (all && s.LastFourIn.Count > 0) chips.Add(new("Last team in", School(s.LastFourIn[^1]), Rec(s.LastFourIn[^1]), "warn"));

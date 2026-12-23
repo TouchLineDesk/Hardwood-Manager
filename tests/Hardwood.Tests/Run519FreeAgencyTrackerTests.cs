@@ -146,6 +146,14 @@ public class Run519FreeAgencyTrackerTests
             Assert.Equal(b.Agreed != null, off.HasAgreed);
             _out.WriteLine($"{off.TrackerKicker} | {off.TrackerProgress} | {off.TrackerRoom} {off.TrackerRoomLine} | {off.AgreedKicker} {off.AgreedName} {off.AgreedLine}");
             Look("open");
+            // Run 528: the board was filled before its view was on screen, so its entrance is still owed; opening it plays it once.
+            Assert.True(off.TrackerEntranceDue);
+            off.Tabs.First(t => t.Label != "Free agency tracker").Go.Execute(null); Settle();
+            FreeAgencyTrackerView.Motion = true; Settle();
+            Assert.True(off.TrackerEntranceDue);   // hidden behind another tab: still owed
+            off.Tabs.Single(t => t.Label == "Free agency tracker").Go.Execute(null); Settle();
+            Assert.False(off.TrackerEntranceDue);
+            FreeAgencyTrackerView.Motion = false;
 
             // The summer's close: the board stays until the new season, with the fill's signings in.
             l.AdvanceOffseason();
