@@ -93,7 +93,7 @@ public sealed partial class GameSession
         var beat = cast[0];
         int beatPick = Media.Columns.For(year, HumanTeam.Id).First(p => p.Key == beat.Key).PickOf(HumanTeam.Id);
         // Review (PR): not "Preseason…", which the college preseason message checks for (a mid-autumn move to college).
-        Post($"The columnists' picks: {beat.Name} has you {Ordinal(beatPick)} in the {table}",
+        Post($"{SeasonPreview.PicksTitle}{beat.Name} has you {Ordinal(beatPick)} in the {table}",
             $"Before the season, the columnists pick the {table}:\n\n" + string.Join("\n", lines) + "\n\n" + footer, "League");
     }
 

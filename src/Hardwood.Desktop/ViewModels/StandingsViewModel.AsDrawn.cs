@@ -13,7 +13,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// conference, the Top 25 and the leaders. Each is a page of its own; the sidebar lights Standings for all of them.</summary>
 public static class LeagueTabs
 {
-    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race", Power = "Power rankings", Finals = "The Finals", Bubble = "Bubble watch";
+    public const string Table = "Table", Leaders = "Leaders", Race = "Awards race", PlayoffRace = "Playoff race", Power = "Power rankings", Preview = "Season preview", Finals = "The Finals", Bubble = "Bubble watch";
     public static IReadOnlyList<ViewTab> For(MainViewModel shell, string on)
     {
         ViewTab Tab(string label, string page, bool active) => new(label, active, new RelayCommand(() => shell.Navigate(page)));
@@ -31,9 +31,12 @@ public static class LeagueTabs
         // race, so a coach outside the NBA (abroad, or in the pyramid's lower tiers; his own league's table is Table) doesn't get it.
         if (shell.Session is { Employed: true, InNabl: false })
             return new[] { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),
-                           Tab(Power, MainViewModel.PowerRankingsPage, on == Power) };   // run 531: his own league's
+                           Tab(Power, MainViewModel.PowerRankingsPage, on == Power) }   // run 531: his own league's
+                .Concat(SeasonPreview.Drawn(shell.Session) ? new[] { Tab(Preview, MainViewModel.SeasonPreviewPage, on == Preview) } : Array.Empty<ViewTab>()).ToList();   // run 534
         var nba = new List<ViewTab> { Tab(Table, "Standings", on == Table), Tab(Leaders, MainViewModel.LeadersPage, on == Leaders), Tab(Race, MainViewModel.AwardsRacePage, on == Race),
                        Tab(PlayoffRace, MainViewModel.PlayoffRacePage, on == PlayoffRace), Tab(Power, MainViewModel.PowerRankingsPage, on == Power) };
+        // Run 534: the HSN season preview, until the season is a week old.
+        if (shell.Session is { } y && SeasonPreview.Drawn(y)) nba.Add(Tab(Preview, MainViewModel.SeasonPreviewPage, on == Preview));
         // Run 525: the HSN Finals board, from the day the Finals are set until the next season's schedule is out.
         if (shell.Session is { } x && FinalsShow.Drawn(x)) nba.Add(Tab(Finals, MainViewModel.FinalsPage, on == Finals));
         return nba;

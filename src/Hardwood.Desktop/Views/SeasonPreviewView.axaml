@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.SeasonPreviewView"
+             x:DataType="vm:SeasonPreviewViewModel">
+  <!-- Run 534 (broadcast package item 6; Danny's canvas board "Season preview"): one club's card on an HSN board, 1280 wide scaled to
+       the page (800 wide, the club over its numbers, on a narrow page; SeasonPreviewView.axaml.cs), and every club's projection under it. -->
+  <UserControl.Styles>
+    <!-- A narrow page draws the board at about 70%: its small print is larger there. -->
+    <Style Selector="TextBlock.spText"><Setter Property="FontSize" Value="15"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Border.narrow TextBlock.spText"><Setter Property="FontSize" Value="17"/></Style>
+    <Style Selector="TextBlock.spSmall"><Setter Property="FontSize" Value="13"/></Style>
+    <Style Selector="Border.narrow TextBlock.spSmall"><Setter Property="FontSize" Value="16"/></Style>
+    <Style Selector="TextBlock.spHead"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="2"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Border.narrow TextBlock.spHead"><Setter Property="FontSize" Value="15"/><Setter Property="LetterSpacing" Value="1"/></Style>
+    <Style Selector="Button.spMan"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0,3"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="ManTemplate" x:DataType="vm:PreviewMan">
+      <Button Classes="spMan" Command="{Binding Open}" ToolTip.Tip="Open his card.">
+        <StackPanel>
+          <TextBlock Text="{Binding Name}" Classes="spText" FontWeight="SemiBold" Foreground="White"/>
+          <TextBlock Text="{Binding Note}" Classes="spSmall" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+  <DockPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <TextBlock Text="Season preview" Classes="h1" Margin="0,0,16,4" VerticalAlignment="Center"/>
+      <Border x:Name="SpTabs" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Center" Margin="0,0,0,4">
+        <ItemsControl ItemsSource="{Binding Tabs}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ViewTab">
+            <Button Command="{Binding Go}" Height="30" Padding="14,0" Margin="0,0,4,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+              <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+            </Button>
+          </DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </WrapPanel>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+    <Panel>
+    <TextBlock x:Name="SpNone" IsVisible="{Binding !HasBoard}" Text="{Binding None}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Top"/>
+    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,0,8,0" IsVisible="{Binding HasBoard}">
+      <Border x:Name="Board" Width="1280" Background="#0E121B" ClipToBounds="True">
+        <StackPanel x:Name="SpBody" Margin="48,28,48,32">
+          <TextBlock x:Name="SpKicker" Text="{Binding Kicker}" TextWrapping="Wrap" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+          <!-- The title and the buttons on one row, so going through the clubs needs no scrolling. -->
+          <Panel Margin="0,2,0,16">
+            <TextBlock x:Name="SpTitle" Text="THE SEASON AHEAD" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+            <StackPanel x:Name="SpButtons" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <TextBlock x:Name="SpPos" Text="{Binding Pos}" Classes="spSmall" Foreground="#AEB7C6" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <Button x:Name="SpMine" Command="{Binding ShowMineCommand}" IsVisible="{Binding CanGoMine}" Height="48" Padding="20,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+                <TextBlock Text="Your club" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="SpPrevious" Command="{Binding PreviousCommand}" Height="48" Padding="20,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+                <TextBlock Text="Previous" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="SpNext" Command="{Binding NextCommand}" Height="48" Padding="24,0" CornerRadius="8" BorderThickness="0" Background="#F2B632" VerticalContentAlignment="Center">
+                <TextBlock Text="Next team" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
+              </Button>
+            </StackPanel>
+          </Panel>
+          <Border x:Name="SpCard" CornerRadius="16" ClipToBounds="True" Background="#151A26">
+            <Grid x:Name="SpGrid" ColumnDefinitions="420,*" RowDefinitions="Auto,Auto">
+              <Border x:Name="SpClub" Background="{Binding Back}" Padding="32,28">
+                <DockPanel LastChildFill="False">
+                  <StackPanel x:Name="SpWins" DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                    <TextBlock Text="PROJECTED" Classes="spHead" Foreground="White"/>
+                    <TextBlock Text="{Binding Wins}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="96" LineHeight="108" Foreground="White"/>
+                    <TextBlock Text="{Binding Place}" Classes="spText" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="{Binding Playoffs}" Classes="spText" Foreground="White" IsVisible="{Binding Playoffs, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                  </StackPanel>
+                  <StackPanel DockPanel.Dock="Top" Spacing="8">
+                    <TextBlock Text="{Binding Head}" Classes="spHead" Foreground="White" IsVisible="{Binding Head, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="6,1" HorizontalAlignment="Left">
+                      <TextBlock Text="YOUR CLUB" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                    </Border>
+                    <Button Command="{Binding OpenClubCommand}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Left" ToolTip.Tip="Open the club.">
+                      <TextBlock x:Name="SpTeam" Text="{Binding Team}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" LineHeight="56" Foreground="White" TextWrapping="Wrap"/>
+                    </Button>
+                    <TextBlock x:Name="SpLine" Text="{Binding Line}" Classes="spText" Foreground="White" LineHeight="22"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <StackPanel x:Name="SpFacts" Grid.Column="1" Margin="32,28" Spacing="20">
+                <StackPanel Spacing="8" Width="688" HorizontalAlignment="Left">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Range}" Classes="spHead" Foreground="White"/>
+                    <TextBlock Text="WIN RANGE (80% OF SIMULATIONS)" Classes="spHead" Foreground="#AEB7C6"/>
+                  </DockPanel>
+                  <Border Height="34" CornerRadius="17" Background="#1D2433" ClipToBounds="True">
+                    <Panel>
+                      <Border x:Name="SpBar" Width="{Binding BarWidth}" Margin="{Binding BarAt}" HorizontalAlignment="Left" CornerRadius="17" Background="#59F2B632" RenderTransformOrigin="0%,50%"/>
+                      <Ellipse x:Name="SpDot" Width="18" Height="18" Fill="#F2B632" Margin="{Binding DotAt}" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    </Panel>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding Ticks}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PreviewTick">
+                      <TextBlock Text="{Binding Text}" Margin="{Binding At}" Width="40" TextAlignment="Center" HorizontalAlignment="Left" Classes="spSmall" Foreground="#8E99AD"/>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,16,*">
+                  <Border CornerRadius="12" Background="#1D2433" Padding="18,14">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding LeftHead}" Classes="spHead" Foreground="{Binding LeftInk}"/>
+                      <ItemsControl x:Name="SpIn" ItemsSource="{Binding Left}" ItemTemplate="{StaticResource ManTemplate}"/>
+                      <TextBlock Text="{Binding LeftMore}" Classes="spSmall" Foreground="#AEB7C6" TextWrapping="Wrap" IsVisible="{Binding LeftMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Grid.Column="2" CornerRadius="12" Background="#1D2433" Padding="18,14">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding RightHead}" Classes="spHead" Foreground="{Binding RightInk}"/>
+                      <ItemsControl x:Name="SpOut" ItemsSource="{Binding Right}" ItemTemplate="{StaticResource ManTemplate}"/>
+                      <TextBlock Text="{Binding RightMore}" Classes="spSmall" Foreground="#AEB7C6" TextWrapping="Wrap" IsVisible="{Binding RightMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <Grid ColumnDefinitions="*,16,*">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="BEST CASE" Classes="spHead" Foreground="#F2B632"/>
+                    <TextBlock x:Name="SpBest" Text="{Binding Best}" Classes="spText" Foreground="#C3CAD6"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="4">
+                    <TextBlock Text="WORST CASE" Classes="spHead" Foreground="#F2B632"/>
+                    <TextBlock x:Name="SpWorst" Text="{Binding Worst}" Classes="spText" Foreground="#C3CAD6"/>
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <TextBlock Text="{Binding ListHead}" Classes="spHead" Foreground="#AEB7C6" Margin="0,24,0,6"/>
+          <ItemsControl x:Name="SpRows" ItemsSource="{Binding Rows}" Margin="-4,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PreviewRow">
+              <Button Command="{Binding Go}" MinHeight="40" Margin="4,3" Padding="0" CornerRadius="8" Background="#1A2030" BorderBrush="{Binding Ring}" BorderThickness="2" ClipToBounds="True"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" Width="6" Background="{Binding Chip}"/>
+                  <TextBlock DockPanel.Dock="Left" Text="{Binding Rank}" Classes="spSmall" Width="34" TextAlignment="Center" FontWeight="ExtraBold" Foreground="#8E99AD" VerticalAlignment="Center"/>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Wins}" Classes="spText" FontWeight="ExtraBold" Foreground="#F2B632" Margin="8,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Team}" Classes="spSmall" FontWeight="SemiBold" Foreground="{Binding Ink}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="SpFoot" Text="{Binding Foot}" Classes="spSmall" Foreground="#8E99AD" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+      </Border>
+    </Viewbox>
+    </Panel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

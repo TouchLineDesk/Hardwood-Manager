@@ -16,7 +16,13 @@ public static class QuickSim
     /// <summary>Weighted ability of a team's best eight available players.</summary>
     public static double Strength(Team t, DateOnly? on = null)
     {
-        var best = (on is { } d ? t.Available(d) : t.Roster).Select(p => (double)p.CurrentAbility).OrderByDescending(x => x).Take(8).ToList();
+        return Strength((on is { } d ? t.Available(d) : t.Roster).Select(p => (double)p.CurrentAbility));
+    }
+
+    /// <summary>The same from a squad's abilities alone (run 534: the season preview leaves a man out).</summary>
+    public static double Strength(IEnumerable<double> abilities)
+    {
+        var best = abilities.OrderByDescending(x => x).Take(8).ToList();
         double s = 0;
         for (int i = 0; i < TopEight.Length; i++) s += TopEight[i] * (i < best.Count ? best[i] : 60);
         return s;

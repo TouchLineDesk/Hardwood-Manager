@@ -143,8 +143,9 @@ internal sealed class BugFinder
         var college = _vm.SidebarTarget("Standings") != "Standings";
         var names = college
             ? new[] { MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, MainViewModel.LeadersPage, MainViewModel.BubbleWatchPage, "Board" }
-            : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.PowerRankingsPage, MainViewModel.FinalsPage };
-        return names.Where(n => n != MainViewModel.FinalsPage || _vm.Session is { } s && Hardwood.Core.Season.FinalsShow.Drawn(s)).Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
+            : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.PowerRankingsPage, MainViewModel.SeasonPreviewPage, MainViewModel.FinalsPage };
+        return names.Where(n => n != MainViewModel.FinalsPage || _vm.Session is { } s && Hardwood.Core.Season.FinalsShow.Drawn(s))
+            .Where(n => n != MainViewModel.SeasonPreviewPage || _vm.Session is { } p && Hardwood.Core.Season.SeasonPreview.Drawn(p)).Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
     }
 
     /// <summary>Tabs inside a page that a link opens: History's Milestones, and Profile's Year in review from the season's review until

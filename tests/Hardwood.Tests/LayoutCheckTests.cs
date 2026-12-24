@@ -330,6 +330,8 @@ public class LayoutCheckTests
             a.BuildCards();
             a.NightNextCommand.Execute(null);
         });
+        // Run 534: the season preview is down 45 days in, so this is its empty page; Run534SeasonPreviewTests scans the board on a career's first day.
+        yield return ("Season preview", v => v.Navigate(MainViewModel.SeasonPreviewPage));
         // Run 533: the All-Star starters' board, all ten out, with the longest real names among them.
         yield return ("All-Star starters", v =>
         {
