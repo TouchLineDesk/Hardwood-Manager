@@ -20,8 +20,9 @@ jobs:
     name: test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     # Each shard took about 10 minutes on PR #215 and 26-40 by run 479 (split by class count);
-    # 55 leaves room for a slow runner (runs 478-479 timed out at 45 with no failing test).
-    timeout-minutes: 55
+    # 55 left room for a slow runner (runs 478-479 timed out at 45 with no failing test). Run 534: 43-51
+    # and one shard over 55, again with no failing test, on timings that were out of date; 75 now.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

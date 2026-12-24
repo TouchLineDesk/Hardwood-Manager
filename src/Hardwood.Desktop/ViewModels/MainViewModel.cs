@@ -177,6 +177,7 @@ public sealed partial class MainViewModel : ViewModelBase
             (AwardsRacePage, "Award", () => new AwardsRaceViewModel(this)),   // run 363: Standings' third tab
             (PlayoffRacePage, "ListOrdered", () => new PlayoffRaceViewModel(this)),   // run 517: Standings' fourth tab (the HSN race board)
             (PowerRankingsPage, "ListOrdered", () => new PowerRankingsViewModel(this)),   // run 531: a Standings tab (the HSN power rankings)
+            (SeasonPreviewPage, "ListOrdered", () => new SeasonPreviewViewModel(this)),   // run 534: a Standings tab until the season is a week old (the HSN preview)
             (FinalsPage, "Trophy", () => new FinalsViewModel(this)),   // run 525: Standings' fifth tab, in June (the HSN Finals board)
             (BubbleWatchPage, "ListOrdered", () => new BubbleWatchViewModel(this)),   // run 518: a college coach's Standings tab (the HSN bubble board)
             ("Transactions", "ArrowLeftRight", () => new TransactionsViewModel(this)),
@@ -191,7 +192,7 @@ public sealed partial class MainViewModel : ViewModelBase
             // nation on); Roster and Rotation are its tabs and leave the sidebar.
             item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(SidebarTarget(item.Name)));
             if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
-            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or FinalsPage or BubbleWatchPage) item.IsVisible = false;
+            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage) item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -223,7 +224,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
-    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or FinalsPage or BubbleWatchPage ? "Standings" : page;
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage ? "Standings" : page;
     /// <summary>Run 529: the History page on its Milestones tab (a link target, not a page of its own).</summary>
     public const string MilestonesPage = "Milestone chase";
     /// <summary>Run 530: the Profile page on its Year in review tab (a link target too).</summary>
@@ -231,7 +232,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 533: not a page of its own: the Awards page on the season in progress, which opens on the starters' reveal.</summary>
     public const string AllStarPage = "All-Star starters";
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
-    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", PowerRankingsPage = "Power rankings", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
+    public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", PowerRankingsPage = "Power rankings", SeasonPreviewPage = "Season preview", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
     /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page
     /// (conference and Top 25, as drawn). Both are reached from the sidebar; links to "Schedule &amp; Results" and "Standings"
@@ -594,7 +595,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // H52 (run 84): a page closed out of work isn't refreshed (Rotation's refresh wrote a chart to the old club), and
         // if you were on one when the sack came, you go to the Board page and its open jobs.
         // Run 364 (review): a Transactions page you aren't on waits (it reads about 7,000 players); it refreshes when you open it.
-        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else if (p is not (InternationalViewModel or BubbleWatchViewModel) || ReferenceEquals(p, CurrentPage)) p.Refresh(); }   // run 366: so does International (opening it refreshes it); run 518 review: and the bubble board
+        foreach (var (name, p) in _pages) if (!IsClosed(name)) { if (p is TransactionsViewModel tx && !ReferenceEquals(p, CurrentPage)) tx.Stale = true; else if (p is not (InternationalViewModel or BubbleWatchViewModel or SeasonPreviewViewModel) || ReferenceEquals(p, CurrentPage)) p.Refresh(); }   // run 366: so does International (opening it refreshes it); run 518 review: and the bubble board; run 534: and the season preview (a thousand seasons)
         if (CurrentPage is PageViewModel cp && !_pages.ContainsValue(cp)) cp.Refresh();
         if (CurrentPage is PageViewModel open && IsClosed(open.Title) && !InLiveGame) Navigate("Board");
         if (CurrentPage is PreGameViewModel { Current: false } && !InLiveGame) Navigate("Home");   // run 353: the day went by

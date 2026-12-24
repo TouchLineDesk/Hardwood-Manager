@@ -35,6 +35,7 @@ public sealed partial class GameSession
     private void BeginOffseason()
     {
         foreach (var l in ActiveLoans.ToList()) EndLoan(l);   // run 488 (review): every loan is home before the summer's business
+        KeepClosingSquads();   // run 534: for the next season preview (reads only)
         LogAbility();   // run 367: before the summer's development
         FoldRivalries(); // W5 (run 246): the finished season heats your rivalries (no random draw)
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
