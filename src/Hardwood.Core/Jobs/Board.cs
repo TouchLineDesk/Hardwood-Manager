@@ -1428,6 +1428,12 @@ public static class Board
         // CS2 (run 126): a "build the program" season with no progress is a warning, not a second punishment on top of the
         // weekly drift that already followed the record (the review's share is at most 8).
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0) delta = Math.Max(delta, -8);
+        // H731 (run 532): the pros: how near a missed title came counts. OKC lost the Finals at 61-21 and fell furthest of three
+        // seasons (65 to 56), under the same sentence as a first-round exit.
+        bool lostFinals = !ctx.IsCollege && !relegated && diff < 0 && achieved == SeasonGoal.Finals;
+        bool lastFourExit = !ctx.IsCollege && !relegated && diff < 0 && achieved == SeasonGoal.ConferenceFinals;
+        if (lostFinals) delta = Math.Max(delta, winsVsTarget >= 0 ? 0 : -4);
+        else if (lastFourExit) delta = Math.Max(delta, winsVsTarget >= 0 ? -3 : -9);
         // H70 (run 268): a pro "show progress" season that counts as progress only because it was a win short (or beat last
         // season) on a losing record lifts confidence a little, not a goal's full 10 (Wichita rose every year on 13-16 wins).
         bool shortProgress = !midSeasonHire && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff == 0 && wins < losses && wins < e.TargetWins;
@@ -1759,7 +1765,11 @@ public static class Board
             : onPar && !relegated && j.BeatTarget ? $"{owner} is pleased with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), and {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised, though the goal was to {goalText}. AD confidence: {job.Confidence:0}/100."
             : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised. AD confidence: {job.Confidence:0}/100."
             // H622 (run 450): the goal was missed, so the regular season is "satisfied" at most, and the verdict names the goal.
+            // H731 (run 532): a lost Finals isn't a "playoff exit".
+            : lostFinals && winsVsTarget >= 0 ? $"{owner} is proud of the run and sore about the end: one series short of the title, {(j.BeatTarget ? $"with the regular season {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "with the regular season on target")}. Board confidence: {job.Confidence:0}/100."
+            : lostFinals && winsVsTarget >= -5 ? $"{owner} is proud of the run: one series short of the title, though {wins}-{losses} fell short of the {e.TargetWins}-win target. Board confidence: {job.Confidence:0}/100."
             : !relegated && j.BeatTarget ? $"{owner} is satisfied with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), but the goal was to {goalText}. Board confidence: {job.Confidence:0}/100."
+            : lastFourExit && winsVsTarget >= 0 ? $"{owner} is disappointed to go out one round from the final; the regular season was on target. Board confidence: {job.Confidence:0}/100."
             : !relegated && winsVsTarget >= 0 ? (reachedPost
                 ? $"{owner} is disappointed with the {(ctx.IsCollege ? "tournament" : "playoff")} exit; the regular season was on target. Board confidence: {job.Confidence:0}/100."
                 : $"{owner} is disappointed to fall short of the goal, though the record was on target. Board confidence: {job.Confidence:0}/100.")

@@ -219,7 +219,7 @@ public sealed partial class SquadViewModel : PageViewModel
         {
             new("Chemistry", $"{team.Chemistry:0}", chemistryLabel + " · out of 100", team.Chemistry >= 62 ? "good" : team.Chemistry >= 48 ? "" : "bad"),
             new("Happy", happy.ToString(), $"of {roster.Count} players", happy >= roster.Count / 2 ? "good" : ""),
-            new("Unhappy", unhappy.ToString(), unhappy == 0 ? "nobody unsettled" : lowest != null ? $"lowest: {lowest.Name.Split(' ').Last()} ({PeopleEngine.MoraleShown(lowest.Morale)})" : "",
+            new("Unhappy", unhappy.ToString(), unhappy == 0 ? "nobody unsettled" : lowest != null ? $"lowest {PeopleEngine.MoraleShown(lowest.Morale)}: {lowest.Name.Split(' ').Last()}" : "",
                 roster.Any(p => p.Morale < 35 && !p.TradeRequested) ? "bad" : unhappy > 0 ? "warn" : "good"),
         };
         // Danny, Nov 22: no college transfers, so a college program has no "wants out" count.

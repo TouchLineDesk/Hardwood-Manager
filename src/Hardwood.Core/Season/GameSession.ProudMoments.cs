@@ -1,0 +1,100 @@
+using Hardwood.Core.College;
+using Hardwood.Core.Model;
+
+namespace Hardwood.Core.Season;
+
+/// <summary>
+/// K89 (run 532, critic #40): your proudest moments get a message of their own, told as yours, and a card on Home for a week.
+/// Seen: Drake's coach was the national Coach of the Year and read it in the fourth line of a world story about somebody else;
+/// his player's conference award came inside "This week: 4-0", and his conference title as a third-person headline.
+/// <para>A story that would have come to the inbox anyway is rewritten, not added to, so the inbox stays about as full as it was.
+/// Read only: nothing here draws a random number or adds a save field.</para>
+/// </summary>
+public sealed partial class GameSession
+{
+    /// <summary>How the two kinds of message begin (<see cref="IsProudMoment"/> finds them by it).</summary>
+    public const string HonoursLead = "Honours: ", ChampionsLead = "Champions: ";
+
+    /// <summary>How many days Home shows one.</summary>
+    public const int ProudDays = 7;
+
+    /// <summary>Whether a message tells one of your own honours or titles.</summary>
+    public static bool IsProudMoment(InboxMessage m) => m.Category == "Awards"
+        && (m.Title.StartsWith(HonoursLead, StringComparison.Ordinal) || m.Title.StartsWith(ChampionsLead, StringComparison.Ordinal));
+
+    /// <summary>This week's, newest first (empty when there are none, or once you have deleted them).</summary>
+    public IReadOnlyList<InboxMessage> ProudMoments() => !Employed ? Array.Empty<InboxMessage>()
+        : Inbox.Where(m => IsProudMoment(m) && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
+
+    /// <summary>A college coach's story that is about him: his conference tournament won, or the national awards when one is his
+    /// or his player's. True when it was told here (the world's version isn't posted as well).</summary>
+    private bool TellAsYours(string title, string body)
+    {
+        if (!Employed || !InCollege || World.College is not { } c) return false;
+        foreach (var (name, champ) in c.Season.EventWinners)
+        {
+            if (champ != HumanTeam.Id || !name.EndsWith(" tournament", StringComparison.Ordinal) || title != $"{HumanTeam.FullName} win the {name}") continue;
+            var final = c.Season.Games.Where(g => g.Event == name && g.Played && g.WinnerId == champ).OrderBy(g => g.Round).LastOrDefault();
+            string beat = final == null ? "We won it" : $"We beat {c.Program(final.HomeId == champ ? final.AwayId : final.HomeId)?.FullName ?? "them"} "
+                + $"{Math.Max(final.HomePts!.Value, final.AwayPts!.Value)}-{Math.Min(final.HomePts!.Value, final.AwayPts!.Value)} in the final";
+            var (w, l) = c.Record(HumanTeam.Id);
+            Post($"{ChampionsLead}we win the {name}", $"{beat}. We're {w}-{l}, and the automatic bid is ours: we're going to March Madness.", "Awards");
+            return true;
+        }
+        if (title.EndsWith(" is the National Player of the Year", StringComparison.Ordinal) && c.Awards.LastOrDefault(a => a.Year == c.Season.Year) is { } night)
+            return TellNationalHonours(c, night, title, body);
+        return false;
+    }
+
+    /// <summary>The national awards, the night one is yours or your player's: a message for each, the rest of the night under the
+    /// first one posted.</summary>
+    private bool TellNationalHonours(CollegeWorld c, CollegeAwards a, string title, string body)
+    {
+        var mine = new List<(int Id, int Order, string What)>();
+        void Add(int? id, int order, string what) { if (id is { } i && a.ProgramOf.GetValueOrDefault(i) == HumanTeam.Id) mine.Add((i, order, what)); }
+        Add(a.PlayerOfYearId, 0, "the National Player of the Year");
+        Add(a.OutstandingId, 1, "the Final Four's Most Outstanding Player");
+        Add(a.DefensiveId, 2, "the national Defensive Player of the Year");
+        Add(a.FreshmanId, 3, "the national Freshman of the Year");
+        for (int t = 0; t < a.AllAmerica.Count; t++)
+            foreach (int id in a.AllAmerica[t]) Add(id, 4 + t, $"an All-American ({CollegeAwardsText.TeamName(t)})");
+        bool coach = a.CoachProgramId == HumanTeam.Id && CoachingThisCollegeSeason;
+        if (mine.Count == 0 && !coach) return false;
+        string rest = $"\n\nThe rest of the night: {title}.\n{body}";
+        if (mine.Count > 0)
+        {
+            var best = mine.OrderBy(x => x.Order).First();
+            var lines = mine.GroupBy(x => x.Id).OrderBy(g => g.Min(x => x.Order))
+                .Select(g => $"{a.NameOf(g.Key)} is {string.Join(", ", g.OrderBy(x => x.Order).Select(x => x.What))}.");
+            Post($"{HonoursLead}{a.NameOf(best.Id)} is {best.What}", string.Join("\n", lines) + (coach ? "" : rest), "Awards");
+        }
+        if (coach)   // last, so it is the newest: Home leads with it
+            Post($"{HonoursLead}you are the National Coach of the Year", $"{Coach.Name}, {HumanTeam.FullName}. {a.CoachNote}\nYour speech: {AwardsNight.Speech(Coach.Name, "Coach", a.Year, null)}{rest}", "Awards");
+        return true;
+    }
+
+    /// <summary>Your conference's honours when one of your players won an award (the Player, Defensive Player or Freshman of the
+    /// Year): a message of its own, the day they are voted. True when it was told (it then isn't in the results message).</summary>
+    private bool TellConferenceHonour()
+    {
+        if (!Employed || !InCollege || World.College is not { } c || MyConference is not { } conf) return false;
+        if (c.HonoursOf(c.Season.Year, conf.Key) is not { Told: false } h) return false;
+        var won = new[] { (Id: h.PlayerId, What: "Player of the Year"), (Id: h.DefensiveId, What: "Defensive Player of the Year"), (Id: h.FreshmanId, What: "Freshman of the Year") }
+            .Where(x => x.Id is { } id && h.ProgramOf.GetValueOrDefault(id) == HumanTeam.Id).ToList();
+        if (won.Count == 0) return false;
+        h.Told = true;
+        var first = won[0];
+        string also = string.Concat(won.Skip(1).Select(x => x.Id == first.Id ? $" and {x.What}" : $" · {h.NameOf(x.Id!.Value)}: {x.What}"));
+        Post($"{HonoursLead}{h.NameOf(first.Id!.Value)} is the {conf.Short} {first.What}{also}", ConferenceHonoursText(c, h, conf.Short), "Awards");
+        return true;
+    }
+
+    /// <summary>The pros: your own Coach of the Year award, or a player of yours who won one of his league's awards.</summary>
+    private void TellProHonours(string league, bool coach, string coachNote, IReadOnlyList<(string Name, string What)> players)
+    {
+        if (!Employed || InCollege) return;
+        if (players.Count > 0)
+            Post($"{HonoursLead}{players[0].Name} is the {league}'s {players[0].What}", string.Join("\n", players.Select(x => $"{x.Name}: {x.What}.")) + "\nThe whole vote is in the awards message.", "Awards");
+        if (coach) Post($"{HonoursLead}you are the {league}'s Coach of the Year", $"{Coach.Name}, {HumanTeam.FullName}. {coachNote}\nThe whole vote is in the awards message.", "Awards");
+    }
+}

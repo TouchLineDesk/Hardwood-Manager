@@ -169,6 +169,7 @@ public static class PlayoffRace
             string tag = clinched ? "CLINCHED"
                 : certainLast ? BottomTag(bottom)
                 : outWide ? "ELIMINATED"
+                : divisions && seasonOver && zone == Zone.ThirdPlace ? "THIRD-PLACE EVENT"   // H710 (run 532)
                 : divisions && outTop ? "3RD AT BEST"
                 : !divisions && clinchedWide ? "CLINCHED PLAY-IN"
                 : zone == Zone.Playoffs && x.Left > 0 && magic <= 5 ? $"MAGIC {magic}"

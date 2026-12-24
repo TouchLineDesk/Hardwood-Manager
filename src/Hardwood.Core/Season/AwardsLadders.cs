@@ -174,7 +174,7 @@ public sealed record AwardsLadders(int Week, DateOnly? AsOf, bool Final, IReadOn
             }
             return new[]
             {
-                Leads(_league, x, Stops, "the league"), Stingy(1), Near(_league, x, Stops, "in the league", 5), Stingy(10), Near(_voted, x, Stops, "among those up for the vote", 20),
+                Leads(_league, x, Stops, "the league"), Stingy(1), Near(_league, x, Stops, "in the league", 5), Stingy(10), Near(_voted, x, Stops, "among those up for the vote", 5),
                 FormattableString.Invariant($"{x.Mpg:0} minutes a game"),
             }.OfType<string>();
         }

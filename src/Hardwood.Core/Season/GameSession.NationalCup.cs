@@ -468,6 +468,14 @@ public sealed partial class GameSession
             int wp = Math.Max(t.HomePoints!.Value, t.AwayPoints!.Value), lp = Math.Min(t.HomePoints!.Value, t.AwayPoints!.Value);
             return $"{CupClub(t.WinnerId!.Value, t.WinnerTier!.Value)} {wp}-{lp} {CupClub(t.LoserId!.Value, t.LoserTier!.Value)}";
         }
+        // H726 (run 532): "0 of the 0 ties", "1 of the 1 ties".
+        static string TiersLine(int kills, int across, List<NationalCupTie> ties) => across switch
+        {
+            0 => ties.Select(t => t.HomeTier).Distinct().Count() == 1
+                ? $"Only {(ties[0].HomeTier <= 1 ? Hardwood.Core.Names.Brand.TopShort : NationalCup.TierWord(ties[0].HomeTier))} clubs are left." : "Every tie was between clubs from the same tier.",
+            1 => $"The one tie between clubs from different tiers went to the club from the {(kills == 1 ? "lower" : "higher")} tier.",
+            _ => $"{kills} of the {across} ties between clubs from different tiers went to the club from the lower tier.",
+        };
         int next = round + 1;
         string ahead = round == NationalCup.Final ? ""
             : next < NationalCup.NbaRound ? $"{ties.Count} clubs go through to the {NationalCup.Word(next)}, where {(next == 1 ? "tier 3" : "the G League")}'s 32 clubs join them."
@@ -479,7 +487,7 @@ public sealed partial class GameSession
         int lowestCount = ties.Count(t => t.WinnerTier == lowest);
         string survivors = lowest >= (round >= NationalCup.NbaRound ? 2 : 3) ? $" {lowestCount} {NationalCup.TierWord(lowest)} club{(lowestCount == 1 ? " is" : "s are")} still in." : "";
         PostWorld($"The {NationalCup.Name}: the {NationalCup.Word(round)}",
-            $"{all} of the {across} ties between clubs from different tiers went to the club from the lower tier." +
+            TiersLine(all, across, ties) +
             (kills.Count > 0 ? "\n\nThe giant-killings:\n" + string.Join("\n", kills.Take(6).Select(Line)) + (kills.Count > 6 ? $"\n… and {kills.Count - 6} more." : "") : "") +
             $"\n\n{ahead}{survivors}");
     }

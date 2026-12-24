@@ -167,23 +167,46 @@ public static class CoachAi
 
     /// <summary>
     /// What <paramref name="opp"/> will most likely run against <paramref name="us"/>, as our assistant scouts it: the
-    /// same read every coach makes (<see cref="Expected"/>), so the human's report is no better or worse than the AI's.
-    /// The real answer comes at tip-off: the live game and the halftime adjustment see what they actually run.
+    /// same read every coach makes (<see cref="Expected"/>). The real answer comes at tip-off: the live game and the halftime
+    /// adjustment see what they actually run.
     /// </summary>
-    /// <remarks>Run 350: the human's assistant can misread them (<see cref="AssistantEye"/>): with a 3-game film he reads
-    /// their roster instead, and with no film (or a roster read that matches it) he guesses the roster's second choice.</remarks>
+    /// <remarks>K88 (run 532): a computer bench plays a counter to what it expects of you, so the roster's best fit was wrong
+    /// in 84% of games. The human's assistant (<see cref="AssistantEye"/>) now allows for that counter. He never knows it: each
+    /// of the two calls (offence, defence) goes wrong on its own die (<see cref="ReadMissChance"/>, less often the better he is,
+    /// never zero), and then he says what their roster suits, or its next choice. The page, the report and his own plan all
+    /// read this one function.</remarks>
     public static (OffensiveSystem system, DefensiveScheme scheme) TheirPlan(Team opp, Team us, DateOnly? on, bool college = false)
     {
         var read = Expected(opp, on, college);
-        var miss = Misses(us, opp, on);
-        if (!miss.Misread) return read;
+        if (us.Eye == null) return read;
         var oppRot = Rotation(opp, on);
         if (oppRot.Count == 0) return read;
+        // The counter they plan (what PlanFor picks for a bench without an eye: this team as it is scouted).
+        if (opp.Eye == null && (opp.Tactic.Auto || opp.Tactic.AssistantPlans) && Rotation(us, on).Count > 0)
+        {
+            var (mySystem, myScheme) = Expected(us, on, college);
+            var lvl = FitLevel.Of(opp, college);
+            read = (RankSystems(oppRot, myScheme, lvl, opp.Lean)[0], RankSchemes(oppRot, mySystem, lvl, opp.Lean)[0]);
+        }
+        var miss = Misses(us, opp, on);
+        if (!miss.Misread) return read;
         var sys = RankSystems(oppRot, null, FitLevel.Of(opp, college), opp.Lean); var sch = RankSchemes(oppRot, null, FitLevel.Of(opp, college), opp.Lean);
-        var roster = (sys[0], sch[0]);
-        if (roster != read) return roster;   // the film said one thing; he went with what their roster suits
-        return (sys[Pick(sys.Count, miss.ReadPick)], sch[Pick(sch.Count, 1 - miss.ReadPick)]);   // a wrong guess
+        return (miss.MisreadSystem ? Wrong(sys, read.system, miss.ReadPick) : read.system, miss.MisreadScheme ? Wrong(sch, read.scheme, 1 - miss.ReadPick) : read.scheme);
+
+        // What their roster suits best, or when that is the right answer another of its choices.
+        static T Wrong<T>(List<T> ranked, T right, double u) where T : struct, Enum
+        {
+            if (!EqualityComparer<T>.Default.Equals(ranked[0], right)) return ranked[0];
+            return ranked[Pick(ranked.Count, u)];
+        }
     }
+
+    /// <summary>K88 (run 532): the chance he gets one side of their plan (the offence or the defence) wrong: 8% at Coaching 20,
+    /// 28% at 10, 40% at 4. The best assistant is still guessing: nobody sees the other bench's plan before the tip.</summary>
+    public static double ReadMissChance(int coaching) => 0.08 + MissChance(coaching) * 0.65;
+
+    /// <summary>K88 (run 532): how sure your assistant is of their plan, in words ("Fairly sure"); "" for a team with no eye.</summary>
+    public static string ReadWord(Team us) => us.Eye == null ? "" : AssistantCoaching(us) switch { >= 16 => "Confident", >= 11 => "Fairly sure", _ => "Best guess" };
 
     /// <summary>
     /// The counter to what the other team is actually running (the halftime read, #268): the system and scheme our
@@ -218,8 +241,15 @@ public static class CoachAi
     /// and the game's own random stream is never touched. A team without an eye (every computer bench) misses nothing.</summary>
     /// <remarks>A miss is a wrong call, not a near one: the option he takes is any of the others, picked by its own die
     /// (<see cref="Pick"/>): a 200-game A/B showed the second-best system or scheme costs nothing in this engine.</remarks>
-    public readonly record struct Miss(bool Misread, bool WrongSystem, bool WrongScheme, bool Stopper, bool Double,
-                                       double ReadPick = 0, double SystemPick = 0, double SchemePick = 0, double StopperPick = 0);
+    /// <remarks>K88 (run 532): the read of their plan has a die for each side, at its own chance (<see cref="ReadMissChance"/>).</remarks>
+    public readonly record struct Miss(bool MisreadSystem, bool MisreadScheme, bool WrongSystem, bool WrongScheme, bool Stopper, bool Double,
+                                       double ReadPick = 0, double SystemPick = 0, double SchemePick = 0, double StopperPick = 0)
+    {
+        /// <summary>He has their offence or their defence wrong.</summary>
+        public bool Misread => MisreadSystem || MisreadScheme;
+        /// <summary>He makes one of your own calls wrong (the system, the scheme, the stopper or the double-team).</summary>
+        public bool WrongCall => WrongSystem || WrongScheme || Stopper || Double;
+    }
 
     /// <summary>Run 350: which of the options after the best a miss takes (1 … n − 1), from a die in [0, 1).</summary>
     public static int Pick(int n, double u) => n <= 1 ? 0 : 1 + Math.Min(n - 2, (int)(u * (n - 1)));
@@ -227,12 +257,12 @@ public static class CoachAi
     public static Miss Misses(Team team, Team opp, DateOnly? on)
     {
         if (team.Eye is not { } eye) return default;
-        double p = MissChance(AssistantCoaching(team));
-        if (p <= 0) return default;
+        int coaching = AssistantCoaching(team);
+        double p = MissChance(coaching), read = ReadMissChance(coaching);
         int day = (eye.Day ?? on)?.DayNumber ?? 0;
         bool Roll(int salt) => Die(eye.Seed, team.Id, opp.Id, day, salt) < p;
         double U(int salt) => Die(eye.Seed, team.Id, opp.Id, day, salt);
-        return new Miss(Roll(1), Roll(2), Roll(3), Roll(4), Roll(5), U(11), U(12), U(13), U(14));
+        return new Miss(U(1) < read, U(6) < read, Roll(2), Roll(3), Roll(4), Roll(5), U(11), U(12), U(13), U(14));
     }
 
     /// <summary>A number in [0, 1) from the inputs (FNV-1a over the bytes, then a splitmix finish).</summary>
@@ -383,6 +413,8 @@ public static class CoachAi
         {
             $"{opp.FullName} will likely run {Systems.Name(theirSystem).ToLower()} and play {Systems.Name(theirScheme).ToLower()} defense against us.",
         };
+        // K88 (run 532): how sure he is of it.
+        if (ReadWord(us) is { Length: > 0 } sure) lines.Add(sure == "Best guess" ? "That's my best guess: I can't be sure until the tip." : $"I'm {sure.ToLowerInvariant()} of that, but they can change it by the tip.");
         if (star != null)
             lines.Add($"Their go-to scorer is {star.Name} ({star.PrimaryPosition}). " + (dbl ? "He dominates their offense: consider doubling him." : "He isn't dominant enough to double; put a stopper on him.")
                       + (stopper != null ? $" Best stopper: {stopper.Name}." : ""));

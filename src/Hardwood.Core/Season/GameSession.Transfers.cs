@@ -276,6 +276,7 @@ public sealed partial class GameSession
             return new(BidAnswer.Rejected, 0, "The owner won't fund it: " + FeeCeilingLine(p));
         if (WontCome(p) is { } why) return new(BidAnswer.Rejected, 0, why);
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
+        if (FeeLeavesNoWage(p, fee) is { } spent) return new(BidAnswer.Rejected, 0, spent);   // H732 (run 532)
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance, PaidFor(p));
         // H309 (run 381): a counter above what the owner will fund for fees can't be met, so the answer says so instead of
         // reading as an invitation to raise (the owner then refused the raise).
@@ -344,6 +345,7 @@ public sealed partial class GameSession
     {
         int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
+        if (from == HumanTeam) PushManGone(p);   // H728 (run 532)
         p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
                                                  : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
         p.TeamId = to.Id;

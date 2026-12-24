@@ -168,13 +168,17 @@ public sealed partial class ProgramViewModel : PageViewModel
             if (!reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && MarchDone(c, t.Id))
                 met = Board.Judge(e, ctx, Board.Achieved(c, t.Id), rec.Wins, rec.Losses,   // review: the review's own rule (a seed beaten counts)
                     seed: c.Season.Seeds.TryGetValue(t.Id, out var sd) ? sd : 0, madnessRound: c.MadnessReached(t.Id)).GoalMet;
+            bool marchAhead = !reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && !MarchDone(c, t.Id);
             var (tag, bg, fg) = (reviewed || met != null) && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
+                // H617 (run 532): before March is played the chip names the half that is settled, never "TARGET MET" for a Final Four goal.
+                : rec.Games >= ctx.SeasonGames && marchAhead ? (rec.Wins >= e.TargetWins ? ($"{rec.Wins} WINS ✓ · MARCH TO COME", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen)
+                    : ($"{rec.Wins} OF {e.TargetWins} WINS · MARCH TO COME", RecruitingViewModel.ChipAmberBg, SquadHeaderModel.SoftAmber))
                 : rec.Games >= ctx.SeasonGames ? (rec.Wins >= e.TargetWins ? ("TARGET MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("TARGET MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))   // H428 (run 373): the season is played, the review still to come
                 : early ? ("TOO EARLY", RecruitingViewModel.ChipGreyBg, RecruitingViewModel.Grey)
                 : onPace >= e.TargetWins ? ("ON COURSE", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("AT RISK", RecruitingViewModel.ChipAmberBg, SquadHeaderModel.SoftAmber);
             goals.Add(new ProgramGoal($"{Board.Upper(Board.GoalText(e, ctx))} · about {e.TargetWins} wins needed", tag, bg, fg, true,
                 Math.Clamp(rec.Wins / (double)games, 0, 1) * 100, Math.Clamp(e.TargetWins / (double)games, 0, 1) * 100,
-                tag == "AT RISK" ? SquadHeaderModel.Amber : tag.EndsWith("MISSED", StringComparison.Ordinal) ? SquadHeaderModel.Red : SquadHeaderModel.Green,
+                tag == "AT RISK" || bg == RecruitingViewModel.ChipAmberBg ? SquadHeaderModel.Amber : tag.EndsWith("MISSED", StringComparison.Ordinal) ? SquadHeaderModel.Red : SquadHeaderModel.Green,
                 (pace.Length > 0 ? pace + ". " : "") + "The white tick is the win target."));
             foreach (var d in e.Demands)
             {

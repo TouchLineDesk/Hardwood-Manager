@@ -22,6 +22,26 @@
         </StackPanel>
       </StackPanel>
 
+      <!-- K89 (run 532): your award, your player's award or your conference title, for a week. -->
+      <ItemsControl x:Name="ProudCards" Margin="0,0,10,0" ItemsSource="{Binding Proud}" IsVisible="{Binding HasProud}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ProudCard">
+            <Border Background="#2A2213" BorderBrush="#E3B341" BorderThickness="1" CornerRadius="8" Padding="14,10">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <c:Icon Kind="{Binding Icon}" Width="24" Height="24" Foreground="#E3B341" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" Foreground="#F0C56A" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Sub}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="Read it" Command="{Binding Open}" MinHeight="36" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                        ToolTip.Tip="Open the message in the Inbox"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
       <!-- Run 307 (Danny's note D, slice T4): the first week. Three cards, each one press to open its page or one press to
            hand it to the staff; sentences in the tooltips and the "?". -->
       <Border x:Name="FirstWeekPanel" Classes="panel" IsVisible="{Binding ShowFirstWeek}" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource HwAccentBrush}">

@@ -28,13 +28,15 @@ public sealed partial class GameSession
     /// fee fell through (he's neither agreed nor yours) frees the push again. Saved (`contender_push`).</summary>
     public PushClaim? ContenderPush { get; internal set; }
 
-    /// <summary>The push's claim: season, club, player and pot.</summary>
-    public sealed record PushClaim(int Season, int ClubId, int PlayerId, long Pot);
+    /// <summary>The push's claim: season, club, player and pot. H728 (run 532): <paramref name="Spent"/> once he has signed (it
+    /// stays spent whatever happens to him), and <paramref name="Raised"/>, how much the owner put on the wage budget for him
+    /// (0 again once he has left). Older saves have neither: there the push is held while he is yours.</summary>
+    public sealed record PushClaim(int Season, int ClubId, int PlayerId, long Pot, bool Spent = false, long Raised = 0);
 
-    /// <summary>The claim this season at this club that still holds (his fee is agreed, or he signed), or null.</summary>
+    /// <summary>The claim this season at this club that still holds (it's spent, or his fee is agreed, or he is yours), or null.</summary>
     private PushClaim? HeldPush =>
         ContenderPush is { } c && c.Season == League.Season && c.ClubId == HumanTeam.Id
-        && (AgreedFees.ContainsKey(c.PlayerId) || HumanTeam.Roster.Any(x => x.Id == c.PlayerId)) ? c : null;
+        && (c.Spent || AgreedFees.ContainsKey(c.PlayerId) || HumanTeam.Roster.Any(x => x.Id == c.PlayerId)) ? c : null;
 
     /// <summary>The season the owner last funded the push (0: never).</summary>
     public int ContenderPushSeason => HeldPush?.Season ?? 0;
@@ -70,7 +72,7 @@ public sealed partial class GameSession
     public long ContenderStretchFor(Player p)
     {
         if (p.TeamId == HumanTeam.Id) return 0;
-        long pot = HeldPush is { } c ? (c.PlayerId == p.Id && !HumanTeam.Roster.Any(x => x.Id == p.Id) ? c.Pot : 0) : ContenderFund;
+        long pot = HeldPush is { } c ? (c.PlayerId == p.Id && !c.Spent && !HumanTeam.Roster.Any(x => x.Id == p.Id) ? c.Pot : 0) : ContenderFund;
         return pot <= 0 ? 0 : Math.Max(0, pot - FeesOverBudget);
     }
 
@@ -85,16 +87,45 @@ public sealed partial class GameSession
     /// <summary>Whether this signing used the push: it's the player it was claimed for, or (unclaimed) his wage goes past the
     /// wage budget on a deal that isn't a minimum filling the roster.</summary>
     private bool UsesPush(Player p, long wage, bool fillsRoster) =>
-        HeldPush is { } c ? c.PlayerId == p.Id
+        HeldPush is { } c ? c.PlayerId == p.Id && !c.Spent
         : ContenderFund > 0 && !fillsRoster && MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage > MySummerBudget;
 
     /// <summary>After a signing that used the push: it's spent for the season, and the owner raises the wage budget to cover
     /// the deal.</summary>
     private void SpendPush(Player p, long pot)
     {
-        ContenderPush = new PushClaim(League.Season, HumanTeam.Id, p.Id, pot);
+        long was = HumanTeam.Money.WageBudget;
         ContractRules.OwnerCovers(HumanTeam, MyCommittedWages + MyReservedWages, ContractStart);
+        ContenderPush = new PushClaim(League.Season, HumanTeam.Id, p.Id, pot, Spent: true, Raised: Math.Max(0, HumanTeam.Money.WageBudget - was));
         Post($"The owner backs the push: {p.Name}", $"{HumanTeam.Owner.Name} funded {p.Name}'s move from the club's reserve: one upgrade for the run-in. "
             + "That's the push for this season; anything more comes from the usual budgets.", "Board");
+    }
+
+    /// <summary>H728 (run 532): the man the push paid for has left (released or sold) this season, so what the owner put on the
+    /// wage budget for him comes off it again. In the summer the budgets are drawn up anew, so nothing is taken then.</summary>
+    private void PushManGone(Player p)
+    {
+        if (HeldPush is not { Spent: true, Raised: > 0 } c || c.PlayerId != p.Id) return;
+        ContenderPush = c with { Raised = 0 };
+        if (Phase == SessionPhase.Offseason) return;
+        HumanTeam.Money.WageBudget = Math.Max(0, HumanTeam.Money.WageBudget - c.Raised);
+    }
+
+    /// <summary>H732 (run 532): why this fee would leave too little of the push for his wages, or null. The push is one pot: what
+    /// the fee takes of it past the fee budget can't go to the wage. Before, the fee was agreed and then no offer could pass.</summary>
+    public string? FeeLeavesNoWage(Player p, long fee)
+    {
+        long pot = HeldPush is { } c ? c.PlayerId == p.Id && !c.Spent ? c.Pot : 0 : ContenderFund;
+        if (pot <= 0) return null;
+        long least = ContractTalks.LowestAccepted(PeekDemand(p));
+        if (least <= MyMinimumOffer && MyRosterShort > 0) return null;
+        long others = AgreedFees.Where(a => a.Key != p.Id).Sum(a => a.Value), fees = HumanTeam.Money.TransferBudget;
+        long needed = Math.Max(0, least - MyWageRoom - MyStretchFor(p));   // what his lowest terms take of the pot
+        if (needed == 0) return null;
+        long left = Math.Max(0, pot - Math.Max(0, others + fee - fees));
+        if (left >= needed) return null;
+        long most = Math.Max(0, fees + pot - needed - others) / 10_000 * 10_000;
+        return $"The owner won't fund it: {p.Name} won't sign for less than {M2(least)} a year, and a fee of {M2(fee)} leaves only {M2(Math.Max(0, MyWageRoom + MyStretchFor(p) + left))} for his wages. "
+            + (most > 0 ? $"The most you can pay for him is {M2(most)}." : "Free up wages first (sell or release someone).");
     }
 }

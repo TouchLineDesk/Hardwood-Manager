@@ -131,7 +131,7 @@ public sealed partial class BoardViewModel
             day = HsDay(n.Date, s.Today);
             bool cupFirst = s.NextClubGame is { } soon && soon.Date < n.Date;   // review: a EuroLeague or cup tie comes first
             string tip = $"Where confidence would head after your next league game, {foe} {day}, with everything else as it is today. Each weekly check closes part of the gap.";
-            StageTab Side(int i, string word, double to, IBrush bg, IBrush fg) => new($"{word} {(n.Date == s.Today ? "tonight" : cupFirst ? "next league game" : "next game")} → {to:0}", _peek == i ? HsGold : bg, _peek == i ? HsGoldInk : fg, new RelayCommand(() => Peek(i)), true, tip);
+            StageTab Side(int i, string word, double to, IBrush bg, IBrush fg) => new($"{word} {(n.Date == s.Today ? "tonight" : cupFirst ? "next league game" : "next game")}: heading for {to:0}", _peek == i ? HsGold : bg, _peek == i ? HsGoldInk : fg, new RelayCommand(() => Peek(i)), true, tip);
             HsNext = new[] { Side(1, "Win", n.IfWin, HsCoolBg, HsCool), Side(2, "Lose", n.IfLose, HsHotBg, HsHot) };
         }
         else HsNext = Array.Empty<StageTab>();

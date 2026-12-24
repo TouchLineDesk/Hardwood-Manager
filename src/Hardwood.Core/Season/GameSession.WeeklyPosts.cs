@@ -24,6 +24,7 @@ public sealed partial class GameSession
         // CS4 (run 129): a top recruit's national headline about your own program repeats the trail's "commits to you".
         bool ownCommit = Employed && InCollege && TrailOpen && title.EndsWith($"commits to {HumanTeam.FullName}");
         if (ownCommit) return;
+        if (TellAsYours(title, body)) return;   // K89 (run 532): your own award or title, told as yours
         if (!ownCommit && Employed && (title.Contains(HumanTeam.FullName) || body.Contains(HumanTeam.FullName))) { Post(title, body, "World"); return; }
         // March Madness is a college coach's own event (C4 part 2, #306): its round-by-round stories come straight to the
         // inbox. Pro careers read them in the world digest.
@@ -108,7 +109,10 @@ public sealed partial class GameSession
 
     public static string FirstSentence(string body)
     {
-        var line = body.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        var all = body.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var line = all.FirstOrDefault() ?? "";
+        // H733 (run 532): a line that only opens a list ("Next, in Las Vegas:") says nothing without the first of it.
+        if (line.EndsWith(':') && all.Length > 1) line += " " + all[1].TrimStart('•', ' ');
         int dot = -1;
         for (int from = 0; (dot = line.IndexOf(". ", from, StringComparison.Ordinal)) > 0; from = dot + 2)
             if (!EndsWithAbbreviation(line, dot) && !EndsWithListNumber(line, dot)) break; // K10 (run 129): "The No. 3 player ..." stays whole
@@ -178,6 +182,7 @@ public sealed partial class GameSession
         // Review #12, Top fix 1 (run 42): short knocks and the world's headlines ride along instead of arriving one by one.
         if (WeekKnocks.Count > 0) body += "\n\nKnocks (back within two weeks):\n" + string.Join("\n", WeekKnocks.Select(k => $"• {k}"));
         // K74 (run 437): your conference's honours and your players' milestones ride the results message (no new messages).
+        TellConferenceHonour();   // K89 (run 532): one of yours won an award: a message of its own, not a line in here
         if (ConferenceHonoursSection() is { Length: > 0 } honours) body += "\n\n" + honours;
         if (MilestoneSection() is { Length: > 0 } milestones) body += "\n\n" + milestones;
         if (VisitSection() is { Length: > 0 } visits) body += "\n\n" + visits; // K75 B (run 439)

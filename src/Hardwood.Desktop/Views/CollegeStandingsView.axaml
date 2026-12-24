@@ -7,15 +7,16 @@
   <!-- Run 346 (queue item 5, `danny-college-standings-mockup-dec5`): the conference table and the Top 25, as drawn. -->
   <ScrollViewer x:Name="CsScroll" AllowAutoHide="False">
     <StackPanel Spacing="12" Margin="0,0,8,12">
-      <Grid ColumnDefinitions="*,Auto">
-        <WrapPanel VerticalAlignment="Center">
+      <!-- H725 (run 532): on a narrow page the tabs go under the title ("CAA / standin / gs"). -->
+      <Grid ColumnDefinitions="Auto,*,Auto" c:TabsFold.Below="860">
+        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
           <Border x:Name="CsBadge" Height="40" MinWidth="52" Padding="10,0" CornerRadius="6" Background="#013CA6" Margin="0,0,12,0" VerticalAlignment="Center">
             <TextBlock Text="{Binding Badge}" Foreground="White" FontWeight="Black" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <TextBlock x:Name="CsHeading" Text="{Binding Heading}" Classes="h1" Margin="0,0,12,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
           <TextBlock x:Name="CsHeadline" Text="{Binding Headline}" Foreground="{Binding HeadlineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </WrapPanel>
-        <Border Grid.Column="1" x:Name="CsViews" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Top" Margin="12,0,0,0">
+        <Border Grid.Column="2" x:Name="CsViews" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" VerticalAlignment="Top" Margin="12,0,0,0">
           <ItemsControl ItemsSource="{Binding Views}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>

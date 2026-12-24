@@ -158,7 +158,7 @@ public sealed class SquadHeaderModel
         var unhappy = roster.Where(p => MoodRow.Band(p.Morale) == 0 && !s.CollegeCareerOver(p)).OrderBy(p => p.Morale).ToList();
         var lowest = roster.Where(p => !s.CollegeCareerOver(p)).OrderBy(p => p.Morale).FirstOrDefault();
         tiles.Add(new SquadTile("UNHAPPY", unhappy.Count.ToString(),
-            unhappy.Count > 0 ? Names(unhappy) : lowest != null ? $"lowest: {lowest.LastName} ({PeopleEngine.MoraleShown(lowest.Morale)})" : "",
+            unhappy.Count > 0 ? Names(unhappy) : lowest != null ? $"lowest {PeopleEngine.MoraleShown(lowest.Morale)}: {lowest.LastName}" : "",
             unhappy.Count > 0 ? SoftAmber : Muted, unhappy.Count > 0 ? (unhappy.Any(p => p.Morale < 35) ? Red : Amber) : Green,
             "Players whose mood is below 50. The Morale tab has why, and the talks", To("Squad")));
         return tiles;

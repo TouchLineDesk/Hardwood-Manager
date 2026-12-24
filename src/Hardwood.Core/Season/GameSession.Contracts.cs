@@ -310,6 +310,7 @@ public sealed partial class GameSession
             p.TeamId = null; p.Contract = null;
             League.FreeAgents.Add(p);
         }
+        PushManGone(p);   // H728 (run 532)
         _talks.Remove(p.Id);
         Engine.Lineups.Departed(team, p, Today);   // H328 (run 385)
         string paid = cost.Charge > 0 ? $" It cost the club {Budgets.Money(cost.Charge)}." : "";

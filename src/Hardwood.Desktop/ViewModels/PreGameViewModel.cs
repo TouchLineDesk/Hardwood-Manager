@@ -118,6 +118,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     public IReadOnlyList<PlanRow> Plan { get; private set; } = Array.Empty<PlanRow>();
     public string PlanTitle { get; private set; } = "YOUR PLAN";
     public string TheirTitle { get; private set; } = "";
+    public string TheirTip { get; private set; } = "";
     public IReadOnlyList<string> TheirPlan { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<BoxStoryLine> Keys { get; private set; } = Array.Empty<BoxStoryLine>();
 
@@ -508,8 +509,11 @@ public sealed partial class PreGameViewModel : PageViewModel
             new PlanRow("Late game", !t.Auto && t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
         };
         var (sys, sch) = CoachAi.TheirPlan(them, us, game.Date, college);
-        bool film = CoachAi.OnFilm(them.Tactic.RecentSystems) && them.Tactic.RecentSystems[^1] == sys && CoachAi.OnFilm(them.Tactic.RecentSchemes) && them.Tactic.RecentSchemes[^1] == sch;
-        TheirTitle = $"THEIR LIKELY PLAN · FROM {(film ? $"FILM, {CoachAi.FilmReadGames} GAMES RUNNING" : "THEIR ROSTER")}";
+        // K88 (run 532): how sure he is, from his Coaching rating (the read allows for what they expect of you, and can be wrong).
+        string sure = CoachAi.ReadWord(us); int coaching = CoachAi.AssistantCoaching(us);
+        TheirTitle = "THEIR LIKELY PLAN" + (sure.Length > 0 ? $" · {sure.ToUpperInvariant()}" : "");
+        TheirTip = sure.Length == 0 ? "What their roster suits. The real answer comes at the tip."
+            : $"{sure}: your assistant (Coaching {coaching}) works out what their roster suits and what they'll expect of you. He gets each side right about {(1 - CoachAi.ReadMissChance(coaching)) * 100:0}% of the time; a better assistant is right more often. The live game shows what they really run.";
         var chips = new List<string> { Systems.Name(sys), Systems.Name(sch) };
         if (college && (them.Tactic.Auto ? CoachAi.Presses(CoachAi.Rotation(them, game.Date), true) : them.Tactic.FullCourtPress)) chips.Add("Full-court press");
         TheirPlan = chips;
