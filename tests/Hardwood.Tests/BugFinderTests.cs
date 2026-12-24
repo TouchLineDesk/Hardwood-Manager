@@ -28,7 +28,8 @@ namespace Hardwood.Tests;
 /// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
 /// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
 /// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in;
-/// "All-Star week" shoots a pro career with the ten starters' reveal still fresh); HW_BUGFINDER_SCALE (1.3) plays at
+/// "All-Star week" shoots a pro career with the ten starters' reveal still fresh; "signing day" shoots a college career
+/// on the first day National Signing Day's board is up); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -132,6 +133,7 @@ public class BugFinderTests
         var championsSwept = new HashSet<int>();
         var finalsSwept = new HashSet<int>();
         var allStarSwept = new HashSet<int>();
+        var signingSwept = new HashSet<int>();
         int days = 0, inSeasonDays = 0, guard = 0;
         var club = vm.Session!.HumanTeam;
         while (vm.Session!.League.Season < startYear + seasons && guard++ < 1400)
@@ -221,6 +223,15 @@ public class BugFinderTests
                 vm.AfterTick();
                 bf.SweepAll("All-Star week");
                 bf.SaveAndReload("All-Star week");
+            }
+            // Hunt 106: run 535's National Signing Day board opens on Apr 15 with its cards closed; the sweep after the Final Four is
+            // six days too early for it. A college career sweeps once a season on the first day the board is up.
+            else if (vm.Session.InCollege && vm.Session.Employed && Hardwood.Core.College.SigningDayShow.Ready(vm.Session.World.College)
+                     && signingSwept.Add(vm.Session.Today.Year))
+            {
+                vm.AfterTick();
+                bf.SweepAll("signing day");
+                bf.SaveAndReload("signing day");
             }
             else if (days % 45 == 0) bf.SaveAndReload($"day {days}");
             // The fired career: sacked a third of the way in, then finds work through the Board page.
