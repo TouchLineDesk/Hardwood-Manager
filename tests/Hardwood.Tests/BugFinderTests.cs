@@ -27,7 +27,8 @@ namespace Hardwood.Tests;
 /// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
 /// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
 /// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
-/// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in); HW_BUGFINDER_SCALE (1.3) plays at
+/// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in;
+/// "All-Star week" shoots a pro career with the ten starters' reveal still fresh); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -130,6 +131,7 @@ public class BugFinderTests
         var deadlineSwept = new HashSet<int>();
         var championsSwept = new HashSet<int>();
         var finalsSwept = new HashSet<int>();
+        var allStarSwept = new HashSet<int>();
         int days = 0, inSeasonDays = 0, guard = 0;
         var club = vm.Session!.HumanTeam;
         while (vm.Session!.League.Season < startYear + seasons && guard++ < 1400)
@@ -210,6 +212,15 @@ public class BugFinderTests
                 vm.AfterTick();
                 bf.SweepAll("during the Finals");
                 bf.SaveAndReload("during the Finals");
+            }
+            // Hunt 105: run 533's All-Star reveal keeps its cards closed for a week after the game, and no sweep fell in that week
+            // (day 70 is before it, mid-March after). A pro career sweeps once a season on the first day the teams are out.
+            else if (!vm.Session.InCollege && vm.Session.Employed && AllStarShow.Build(vm.Session) != null && AllStarShow.Fresh(vm.Session)
+                     && allStarSwept.Add(vm.Session.Today.Year))
+            {
+                vm.AfterTick();
+                bf.SweepAll("All-Star week");
+                bf.SaveAndReload("All-Star week");
             }
             else if (days % 45 == 0) bf.SaveAndReload($"day {days}");
             // The fired career: sacked a third of the way in, then finds work through the Board page.
