@@ -134,10 +134,12 @@ public sealed partial class CollegeWorld
             board.Seat(at, p.PrimaryPosition, IsElite(p), -1);
             double stay = Appeal(from, p, r, board, null, ranks);
             Team? best = null; double top = double.MinValue;
+            var final = new Finalists();
             foreach (var t in Programs)
             {
                 if (t == from || !CouldTake(t, r, board, ranks)) continue;
                 double a = Appeal(t, p, r, board, null, ranks);
+                final.Add(t.Id, a);
                 if (a > top) { top = a; best = t; }
             }
             if (best == null || top - stay < FlipGap)
@@ -146,7 +148,7 @@ public sealed partial class CollegeWorld
                 continue;
             }
             r.CommittedTo = null; r.CommittedOn = null;
-            Commit(p, r, best, day, board, flippedFrom: from);
+            Commit(p, r, best, day, board, final, flippedFrom: from);
             flips++;
         }
         Flips += flips;

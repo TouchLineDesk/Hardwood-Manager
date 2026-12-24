@@ -231,6 +231,8 @@ public sealed partial class MainViewModel : ViewModelBase
     public const string YearReviewPage = "Year in review";
     /// <summary>Run 533: not a page of its own: the Awards page on the season in progress, which opens on the starters' reveal.</summary>
     public const string AllStarPage = "All-Star starters";
+    /// <summary>Run 535: the College page on its Signing Day tab, up from signing day until the class enrols (a link target too).</summary>
+    public const string SigningDayPage = "National Signing Day";
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", PowerRankingsPage = "Power rankings", SeasonPreviewPage = "Season preview", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
@@ -255,6 +257,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (name == MilestonesPage) { Navigate("History"); if (CurrentPage is HistoryViewModel h) h.Tab = HistoryViewModel.MilestonesTab; return; }   // run 529
         if (name == YearReviewPage) { Navigate("Profile"); if (CurrentPage is ProfileViewModel { HasYear: true } pf) pf.View = ProfileViewModel.YearTab; return; }   // run 530
         if (name == AllStarPage) { Navigate("Awards"); if (CurrentPage is AwardsViewModel aw) aw.OpenStars(); return; }   // run 533
+        if (name == SigningDayPage) { Navigate("College"); if (CurrentPage is CollegeViewModel { HasSigning: true } cv) cv.Tab = CollegeViewModel.SigningTab; return; }   // run 535
         if (IsClosed(name)) name = "Board";
         // N1b (run 325): the nation stays on only for the pages that follow the switch. Going anywhere else is going back to the
         // club, so the flag goes dark there and pressing it always shows something (run 324's finder: on Inbox or Schedule a lit

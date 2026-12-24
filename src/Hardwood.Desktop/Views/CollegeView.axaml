@@ -1018,6 +1018,7 @@
           <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
             <ComboBox ItemsSource="{Binding Classes}" SelectedItem="{Binding HighSchoolClass}" MinWidth="220"/>
             <TextBlock Text="{Binding ClassNote}" Classes="muted" TextWrapping="Wrap"/>
+            <Button x:Name="OpenSigning" Content="See National Signing Day" Command="{Binding OpenSigningCommand}" IsVisible="{Binding HasSigning}"/>
           </StackPanel>
           <DataGrid ItemsSource="{Binding ClassRanks}" CanUserSortColumns="False">
             <DataGrid.Columns>
@@ -1068,6 +1069,10 @@
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
+      </TabItem>
+      <!-- Run 535 (broadcast package item 6): National Signing Day on the HSN board, until the class enrols. -->
+      <TabItem Header="Signing Day" IsVisible="{Binding HasSigning}">
+        <v:SigningDayView DataContext="{Binding Signing}"/>
       </TabItem>
     </TabControl>
   </DockPanel>
