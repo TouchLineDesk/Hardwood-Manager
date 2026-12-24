@@ -65,7 +65,7 @@ public class Run533AllStarTests
                 foreach (var x in side)
                 {
                     var st = s.Stats[x.Player.Id];
-                    Assert.Equal(conf, x.Club!.Conference);
+                    Assert.Equal(x.Player.TeamId, x.Club!.Id);
                     Assert.Equal(((double)st.Points / st.Games).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " pts", x.Lines[0]);
                     Assert.EndsWith(Guard(x.Player) ? " ast" : " reb", x.Lines[1]);
                     Assert.NotNull(x.Number);
@@ -83,13 +83,42 @@ public class Run533AllStarTests
             // The message doesn't name the starters before the show does; it links to the board.
             var m = Assert.Single(s.Inbox, x => x.Title == "All-Star Game");
             Assert.True(AllStarShow.IsStory(s, m));
+            Assert.Equal(MainViewModel.AllStarPage, InboxRules.Link(s, m).page);
             Assert.Contains(a.AllStarGame, m.Body);
             foreach (var x in show.Order.Where(x => !x.Mine && x.Player.Id != a.AllStarMvpId)) Assert.DoesNotContain(x.Player.Name, m.Body);
 
             s.SaveNow();
+            // A man who has moved is shown at his new club, with a shirt there, and is yours only while he is.
+            var star = show.Order.First(x => !x.Mine);
+            star.Club!.Roster.Remove(star.Player); s.HumanTeam.Roster.Add(star.Player); star.Player.TeamId = s.HumanTeam.Id;
+            var moved = AllStarShow.Build(s)!.Order.Single(x => x.Player == star.Player);
+            Assert.True(moved.Mine);
+            Assert.Equal(s.HumanTeam, moved.Club);
+            Assert.NotNull(moved.Number);
+            s.HumanTeam.Roster.Remove(star.Player); star.Club.Roster.Add(star.Player); star.Player.TeamId = star.Club.Id;
+
             var again = GameSession.Load(path);
             var b = AllStarShow.Build(again)!;
             Assert.Equal(show.Order.Select(x => (x.Player.Id, x.Captain, x.Number)), b.Order.Select(x => (x.Player.Id, x.Captain, x.Number)));
+
+            // A reveal left half-way opens on all ten once it is old news; the summer has no board.
+            var vm = new MainViewModel();
+            vm.AttachSession(again);
+            var aw = new AwardsViewModel(vm);
+            aw.Refresh();
+            aw.StarNextCommand.Execute(null);
+            Assert.True(aw.StarsHold);
+            var other = aw.Seasons.FirstOrDefault(x => x != aw.Season);
+            if (other != null) { var live = aw.Season; aw.Season = other; Assert.False(aw.HasStars); Assert.False(aw.StarsHold); aw.Season = live; Assert.Equal("1 OF 10 REVEALED", aw.StarResult); }
+            guard = 0;
+            while (AllStarShow.Fresh(again) && guard++ < 12) again.AdvanceDay();
+            Assert.False(AllStarShow.Fresh(again));
+            aw.Refresh();
+            Assert.False(aw.StarsLeft);
+            Assert.False(aw.StarsHold);
+            typeof(GameSession).GetProperty(nameof(GameSession.Phase))!.SetValue(again, SessionPhase.Offseason);
+            Assert.Null(AllStarShow.Build(again));
+            Assert.False(AllStarShow.IsStory(again, m));
         }
         finally { foreach (var f in new[] { path, path + ".bak" }) try { File.Delete(f); } catch { } }
     }
@@ -212,14 +241,16 @@ public class Run533AllStarTests
             // A card opens its man.
             aw.StarAllCommand.Execute(null); Settle();
             aw.StarWest[0].Go.Execute(null); Settle();
-            Assert.Equal(show.West[0].Player, Assert.IsType<PlayerViewModel>(vm.CurrentPage).Player);
+            Assert.Equal(show.West[0].Player, vm.PlayerCard!.Player);
+            vm.ClosePlayerCard(); Settle();
 
-            // The message's link goes to the season in progress, whatever season was on show.
-            var m = s.Inbox.First(x => x.Title == "All-Star Game");
-            if (AllStarShow.IsStory(s, m)) Assert.Equal(MainViewModel.AllStarPage, InboxRules.Link(s, m).page);
+            // The link lands on the board, whatever tab or view was on show.
+            aw.View = "Full table";
+            Assert.Equal("Back to the cards", aw.TableToggle);
             aw.HallShown = true;
             vm.Navigate(MainViewModel.AllStarPage); Settle();
             Assert.False(((AwardsViewModel)vm.CurrentPage!).HallShown);
+            Assert.True(aw.ShowCards);
 
             // A narrow page stacks the conferences; nothing is cut.
             aw.StarRestartCommand.Execute(null);

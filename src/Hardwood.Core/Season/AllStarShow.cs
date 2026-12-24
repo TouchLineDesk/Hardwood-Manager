@@ -16,10 +16,10 @@ public sealed record AllStarShow(int Year, IReadOnlyList<AllStarShow.Starter> Ea
 {
     /// <summary>The starters lead each conference's list (<see cref="AwardsEngine.AllStar"/>).</summary>
     public const int Five = 5;
-    /// <summary>Days after the game that the board still opens on its closed cards; later (or in a later load) it opens on all ten.</summary>
+    /// <summary>Days after the game that an unseen board still opens on its closed cards; later it opens on all ten.</summary>
     public const int FreshDays = 7;
 
-    /// <summary>One starter. <see cref="Club"/> is the club he has played for this season. <see cref="Lines"/>: his season so far.</summary>
+    /// <summary>One starter. <see cref="Club"/> is the club he is with (a man released since: the one he played for). <see cref="Lines"/>: his season so far.</summary>
     public sealed record Starter(Player Player, Team? Club, string Pos, int? Number, IReadOnlyList<string> Lines, bool Captain, bool Mine);
 
     public static bool Starts(SeasonAwards a, int id) => a.AllStarsEast.Take(Five).Contains(id) || a.AllStarsWest.Take(Five).Contains(id);
@@ -53,13 +53,14 @@ public sealed record AllStarShow(int Year, IReadOnlyList<AllStarShow.Starter> Ea
     private static Starter Make(GameSession s, SeasonAwards a, Player p)
     {
         var st = s.Stats.GetValueOrDefault(p.Id);
-        var club = s.FindTeam(st?.TeamId ?? p.TeamId ?? -1);
+        // His club today: the season's stats keep the club he started it with, even after a move.
+        var club = s.FindTeam(p.TeamId ?? st?.TeamId ?? -1);
         bool guard = p.PrimaryPosition is Position.PG or Position.SG;
         string pos = guard ? "G" : p.PrimaryPosition == Position.C ? "C" : "F";
         string N(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         var lines = st is { Games: > 0 } ? new[] { $"{N(st.Ppg)} pts", guard ? $"{N(st.Apg)} ast" : $"{N(st.Rpg)} reb" } : Array.Empty<string>();
         // The match view's number (the game keeps none); a man released since has no shirt.
         int? number = club != null && ShirtNumbers.For(club).TryGetValue(p, out var n) ? n : null;
-        return new Starter(p, club, pos, number, lines, a.AllStarCaptains.Contains(p.Id), s.Employed && club == s.HumanTeam);
+        return new Starter(p, club, pos, number, lines, a.AllStarCaptains.Contains(p.Id), s.Employed && p.TeamId == s.HumanTeam.Id);
     }
 }

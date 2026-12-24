@@ -29,7 +29,7 @@
           <TextBlock x:Name="NightHoldNote" Text="The season's other honours and the full vote appear here once the winner is named." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NightHolds}"/>
           <!-- Run 533: the season in progress opens on the All-Star starters' reveal. -->
           <v:AllStarBoard x:Name="StarBoard" IsVisible="{Binding HasStars}"/>
-          <TextBlock x:Name="StarHoldNote" Text="Both full teams and the game's result appear here once all ten starters are out." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding StarsHold}"/>
+          <TextBlock x:Name="StarHoldNote" Text="Both full teams appear here once all ten starters are out." Classes="muted" TextWrapping="Wrap" IsVisible="{Binding StarsHold}"/>
           <StackPanel x:Name="SeasonHonours" Spacing="12" IsVisible="{Binding HonoursShown}">
           <ItemsControl x:Name="WinnerCards" ItemsSource="{Binding Winners}" IsVisible="{Binding HasWinners}" Margin="0,0,-10,-10">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="215" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

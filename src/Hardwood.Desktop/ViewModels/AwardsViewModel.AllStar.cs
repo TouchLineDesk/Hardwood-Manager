@@ -39,7 +39,8 @@ public sealed partial class StarCard : ObservableObject
 /// Run 533 (broadcast package item 6, Danny's canvas board "All-Star starters",
 /// https://claude.ai/artifact/EzNwPrfUmBRxh6VdBcueZv): the season in progress opens on the HSN reveal of the ten All-Star
 /// starters, card by card, East and West in turn, the captains last. The full teams and the vote tables wait under it until all
-/// ten are out. In the week after the game it opens closed; once seen, or later in the season, it opens on all ten.
+/// ten are out. In the week after the game it opens closed (again after a load: what you have seen isn't saved); later in the
+/// season it opens on all ten. In between it stays as you left it.
 /// Read from <see cref="AllStarShow"/>.
 /// </summary>
 public sealed partial class AwardsViewModel
@@ -76,11 +77,10 @@ public sealed partial class AwardsViewModel
         _stars = inProgress ? AllStarShow.Build(Session) : null;
         HasStars = _stars != null;
         if (_stars is not { } show) { StarsHold = false; return; }
-        if (_starsOf != Session || _starsYear != show.Year)
-        {
-            (_starsOf, _starsYear) = (Session, show.Year);
-            _starsOut = StarsSeen.GetOrCreateValue(Session).Contains(show.Year) || !AllStarShow.Fresh(Session) ? show.Order.Count : 0;
-        }
+        bool seen = StarsSeen.GetOrCreateValue(Session).Contains(show.Year);
+        if (!seen && !AllStarShow.Fresh(Session)) _starsOut = show.Order.Count;   // old news: a reveal left half-way doesn't hide the teams for good
+        else if (_starsOf != Session || _starsYear != show.Year) _starsOut = seen ? show.Order.Count : 0;
+        (_starsOf, _starsYear) = (Session, show.Year);
         StarKicker = $"HSN · {Hardwood.Core.Names.Brand.TopShort} ALL-STAR {show.Year}";
         var cards = show.Order.ToDictionary(x => x, x => Star(x, show.East.Contains(x)));
         StarEast = show.East.Select(x => cards[x]).ToList();
@@ -106,7 +106,7 @@ public sealed partial class AwardsViewModel
             Tip = $"{x.Player.Name}{(x.Club != null ? $", {x.Club.FullName}" : "")}{(x.Lines.Count > 0 ? $": {string.Join(", ", x.Lines)} a game this season" : "")}."
                 + (x.Captain ? $" Captain: the {conf}'s top-ranked starter when the teams were picked." : "") + (x.Mine ? " He plays for you." : ""),
             Accent = east ? EastInk : WestInk, OpenBg = east ? EastBg : WestBg,
-            Go = new RelayCommand(() => Shell.ShowPlayer(x.Player)),
+            Go = new RelayCommand(() => Shell.ShowPlayerCard(x.Player)),
         };
     }
 
