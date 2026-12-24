@@ -78,7 +78,7 @@ public sealed record AllStarShow(int Year, IReadOnlyList<AllStarShow.Starter> Ea
         string N(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         var lines = st is { Games: > 0 } ? new[] { $"{N(st.Ppg)} pts", guard ? $"{N(st.Apg)} ast" : $"{N(st.Rpg)} reb" } : Array.Empty<string>();
         // The match view's number (the game keeps none); a man released since has no shirt.
-        int? number = club != null && ShirtNumbers.For(club).TryGetValue(p, out var n) ? n : null;
+        int? number = club != null && ShirtNumbers.For(club, s.RetiredShirtsOf(club)).TryGetValue(p, out var n) ? n : null;
         return new Starter(p, club, pos, number, lines, a.AllStarCaptains.Contains(p.Id), s.Employed && p.TeamId == s.HumanTeam.Id);
     }
 }

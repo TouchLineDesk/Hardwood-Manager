@@ -233,6 +233,18 @@ public sealed partial class MainViewModel : ViewModelBase
     public const string AllStarPage = "All-Star starters";
     /// <summary>Run 535: the College page on its Signing Day tab, up from signing day until the class enrols (a link target too).</summary>
     public const string SigningDayPage = "National Signing Day";
+    /// <summary>Run 537: a retired number's banner on its club's Team page (a link target with the club and the man in it).</summary>
+    public static string JerseyLink(Team club, int playerId) => $"{JerseyPrefix}{club.Id}:{playerId}";
+    private const string JerseyPrefix = "jersey:";
+
+    private void OpenJersey(string link)
+    {
+        var ids = link[JerseyPrefix.Length..].Split(':').Select(int.Parse).ToArray();
+        if (Session is not { } s || (s.FindTeam(ids[0]) ?? s.World.College?.Programs.FirstOrDefault(t => t.Id == ids[0])) is not { } club) return;
+        var page = new TeamViewModel(this, club);
+        Open(page);
+        page.ShowJersey(ids[1]);
+    }
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", PowerRankingsPage = "Power rankings", SeasonPreviewPage = "Season preview", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
@@ -258,6 +270,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (name == YearReviewPage) { Navigate("Profile"); if (CurrentPage is ProfileViewModel { HasYear: true } pf) pf.View = ProfileViewModel.YearTab; return; }   // run 530
         if (name == AllStarPage) { Navigate("Awards"); if (CurrentPage is AwardsViewModel aw) aw.OpenStars(); return; }   // run 533
         if (name == SigningDayPage) { Navigate("College"); if (CurrentPage is CollegeViewModel { HasSigning: true } cv) cv.Tab = CollegeViewModel.SigningTab; return; }   // run 535
+        if (name.StartsWith(JerseyPrefix, StringComparison.Ordinal)) { OpenJersey(name); return; }   // run 537
         if (IsClosed(name)) name = "Board";
         // N1b (run 325): the nation stays on only for the pages that follow the switch. Going anywhere else is going back to the
         // club, so the flag goes dark there and pressing it always shows something (run 324's finder: on Inbox or Schedule a lit

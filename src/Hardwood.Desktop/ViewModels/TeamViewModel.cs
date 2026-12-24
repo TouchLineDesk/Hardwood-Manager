@@ -154,7 +154,7 @@ public sealed partial class TeamViewModel : PageViewModel
         }
     }
 
-    public TeamViewModel(MainViewModel shell, Team team) : base(shell) => Team = team;
+    public TeamViewModel(MainViewModel shell, Team team) : base(shell) { Team = team; Raised = new JerseyBoardModel(shell.ShowPlayerCard); }
 
     [RelayCommand] private void Back() => Shell.GoBack();
     [RelayCommand] private void OpenPlayer() { if (SelectedPlayer is { } r) Shell.ShowPlayer(r.Player); }

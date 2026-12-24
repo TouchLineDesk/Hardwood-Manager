@@ -109,7 +109,7 @@ public sealed partial class LiveGameViewModel
     private void InitMatch()
     {
         var numbers = new Dictionary<Player, int>();
-        foreach (var t in new[] { HomeTeam, AwayTeam }) foreach (var kv in ShirtNumbers.For(t)) numbers[kv.Key] = kv.Value;
+        foreach (var t in new[] { HomeTeam, AwayTeam }) foreach (var kv in ShirtNumbers.For(t, Session.RetiredShirtsOf(t))) numbers[kv.Key] = kv.Value;
         Numbers = numbers;
         var game = CollegeGameNow ? Session.World.College?.GameOn(Us.Id, Session.Today) : null;
         // Run 356: who shows tonight's game, and the floor, score bug and strip in that broadcast's look.

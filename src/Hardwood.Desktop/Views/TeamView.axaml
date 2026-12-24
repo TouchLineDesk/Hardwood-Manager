@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.TeamView"
              x:DataType="vm:TeamViewModel">
   <!-- Run 362 (queue item 11, `danny-team-page-mockup-dec5`, `danny-pages-both-worlds-dec5`): the club (or the program) as
@@ -224,8 +225,10 @@
       </DockPanel>
 
       <!-- LEGACY -->
-      <ScrollViewer x:Name="LegacyScroll" IsVisible="{Binding IsLegacy}" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="LegacyScroll" IsVisible="{Binding IsLegacy}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
+        <!-- Run 537: the bar is always there, because the jersey board's height follows the page's width (run 535's lesson). -->
         <StackPanel Spacing="12" Margin="0,0,10,12">
+          <Panel IsVisible="{Binding Raised.HasBoard}"><v:JerseyBoard x:Name="JerseyBoardView" DataContext="{Binding Raised}"/></Panel>
           <Border x:Name="RaftersPanel" Classes="recruitCard" Padding="14">
             <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*">
@@ -352,11 +355,11 @@
                     <Grid ColumnDefinitions="110,*" Margin="0,0,0,8">
                       <TextBlock Text="{Binding Class}" Classes="muted" FontSize="12" Margin="0,2,0,0"/>
                       <StackPanel Grid.Column="1" Spacing="1">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                          <TextBlock Text="{Binding Years}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+                        <WrapPanel>
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,6,0"/>
+                          <TextBlock Text="{Binding Years}" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                           <TextBlock Text="· jersey retired" Classes="muted" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding Jersey}"/>
-                        </StackPanel>
+                        </WrapPanel>
                         <TextBlock Text="{Binding Line}" FontSize="12" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Why}" FontSize="12" Classes="muted" TextWrapping="Wrap" MaxLines="2"/>
                       </StackPanel>
