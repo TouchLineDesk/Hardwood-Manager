@@ -11,7 +11,7 @@ namespace Hardwood.Core.Season;
 /// <summary>
 /// Run 530 (broadcast package item 6, Danny's canvas board "Your year in review", `danny-broadcast-graphics-dec22`): the season
 /// your board has just reviewed, as up to six full-screen cards: the record, the night, your player of the year, the one that
-/// hurt, what the board said, and next season. Read from the season log, the games, the box scores, the transfer log and the
+/// hurt, what the board said, and next season. It goes when the summer's business is done and the year turns. Read from the season log, the games, the box scores, the transfer log and the
 /// review itself; a card with nothing true to say is left out. Nothing is saved and nothing random is drawn.
 /// </summary>
 public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyList<YearReview.Card> Cards)
@@ -48,9 +48,11 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
     {
         if (LogOf(s) is not { } log) return null;
         // Your own games: a coach who came in January isn't shown the autumn's.
-        var games = s.MyGames().Where(g => g.Played && !g.NotCoached && !(s.Job.HiredSeason == log.Season && g.Date <= s.Job.HiredOn)).OrderBy(g => g.Date).ToList();
+        // Out of work `MyGames` leaves the National Cup out (review: a coach sacked at the review lost his cup nights).
+        var all = s.Employed || log.College ? s.MyGames() : s.MyGames().Concat(s.NationalCupGamesOf(s.HumanTeam));
+        var games = all.Where(g => g.Played && !g.NotCoached && !(s.Job.HiredSeason == log.Season && g.Date <= s.Job.HiredOn)).OrderBy(g => g.Date).ToList();
         if (games.Count == 0) return null;
-        var cards = new[] { RecordCard(s, log, games), NightCard(s, log, games), PlayerCard(s, log), HurtCard(s, log, games), BoardCard(s, log), NextCard(s, log) };
+        var cards = new[] { RecordCard(s, log, games), NightCard(s, log, games), PlayerCard(s, log, games), HurtCard(s, log, games), BoardCard(s, log), NextCard(s, log) };
         return new YearReview(log.Season, s.HumanTeam, log.College, cards.OfType<Card>().ToList());
     }
 
@@ -116,8 +118,8 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         string line = what.StartsWith("Your biggest", StringComparison.Ordinal) ? what : $"{Where(log, games, night)} {what}".Trim();
         var small = new List<string>();
         if (Top(night, true) is { } top) small.Add($"{top.Player.Name} scored {top.Points}.");
-        if (!s.InNabl && BigSpell(night) is { } spell)   // the NBA's games are saved without their quarters: a reload would lose it
-             small.Add(spell);
+        // The NBA's games and the National Cup's are saved without their quarters: a reload would lose the line.
+        if (!s.InNabl && night.Competition != NationalCup.Name && BigSpell(night) is { } spell) small.Add(spell);
         if (night.Result is { Overtimes: > 0 } r) small.Add(r.Overtimes == 1 ? "It took overtime." : $"It took {r.Overtimes} overtimes.");
         if (trophies.Count > 1) small.Add($"You also won the {string.Join(" and the ", trophies.Skip(1).Select(t => t.Short))}.");
         return new Card(Kind.Night, $"THE NIGHT · {Day(night.Date)}", Score(s, night), line, string.Join(" ", small));
@@ -182,11 +184,9 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
     // ------------------------------------------------------------------------------------------
     // Your player of the year
 
-    private static Card? PlayerCard(GameSession s, CoachLogSeason log)
+    private static Card? PlayerCard(GameSession s, CoachLogSeason log, List<MyGame> games)
     {
-        // The club he last played for: a man you sold in January is somebody else's.
-        var last = s.InNabl ? s.LastClubs() : null;
-        var stats = s.InNabl ? s.Stats.Values.Where(x => last!.GetValueOrDefault(x.PlayerId) == log.TeamId).ToList() : OwnStats(s, log.TeamId);
+        var stats = log.College ? CollegeStats(s, log.TeamId) : ForYou(s, games);
         int most = stats.Count == 0 ? 0 : stats.Max(x => x.Games);
         var best = stats.Where(x => x.Games > 0 && x.Games * 2 >= most).OrderByDescending(Production).ThenBy(x => x.PlayerId).FirstOrDefault();
         if (best == null || s.AnyPlayer(best.PlayerId) is not { } p) return null;
@@ -197,28 +197,31 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         if (s.League.AbilityLog.GetValueOrDefault(log.Season - 1)?.GetValueOrDefault(p.Id) is int was and > 0 && now != was)
             small.Add($"His ability went from {was} to {now} in a year.");
         if (log.College) { if (LastYear(s).Contains(p.Id)) small.Add("It was his last season of college ball."); }
-        else if (s.HumanTeam.Roster.Contains(p) && p.Contract is { } c)
+        else if (!s.HumanTeam.Roster.Contains(p)) small.Add("He has since left the club.");
+        else if (s.OnLoan(p)) small.Add("He was here on loan.");
+        else if (p.Contract is { } c)
             small.Add($"He earns {Budgets.Money(c.Salary)} a year, and {(s.EndsThisSummer(p, s.HumanTeam) ? "his contract runs out this summer" : $"has {Left(s, p)} left")}.");
-        else small.Add("He has since left the club.");
         return new Card(Kind.Player, "YOUR PLAYER OF THE YEAR", p.Name.ToUpperInvariant(), line, string.Join(" ", small), p);
     }
 
-    /// <summary>The club's own players' lines over every competition of the season, a man who has since left included.</summary>
-    private static List<PlayerSeasonStats> OwnStats(GameSession s, int team)
+    /// <summary>What each man did for you: the box scores of your own games (review: a January signing's season line is mostly his old
+    /// club's). In the NBA the regular season, as the league counts it; elsewhere every competition but the National Cup, as the Squad page does.</summary>
+    private static List<PlayerSeasonStats> ForYou(GameSession s, List<MyGame> games)
     {
-        var sold = s.TransferLog.Where(r => r.FromTeamId == team && r.Date <= LastGame(s)).Select(r => r.PlayerId).ToHashSet();
         var all = new Dictionary<int, PlayerSeasonStats>();
-        foreach (var source in s.InCollege ? new[] { s.World.College!.Season.Stats } : s.World.Playing.Select(c => c.Season.Stats))
-            foreach (var (id, l) in source)
+        foreach (var g in games.Where(g => s.InNabl ? g.Group == ScheduleFilter.Regular : g.Competition != NationalCup.Name))
+            foreach (var l in Box(g, true)?.Lines ?? new())
             {
-                if (l.TeamId != team || sold.Contains(id)) continue;
-                if (!all.TryGetValue(id, out var x)) all[id] = x = new PlayerSeasonStats { PlayerId = id, TeamId = team };
-                x.Games += l.G; x.Points += l.Pts; x.DReb += l.Reb; x.Assists += l.Ast; x.Steals += l.Stl; x.Blocks += l.Blk; x.FGM += l.Fgm; x.FGA += l.Fga;
+                if (!all.TryGetValue(l.Player.Id, out var x)) all[l.Player.Id] = x = new PlayerSeasonStats { PlayerId = l.Player.Id, TeamId = s.HumanTeam.Id };
+                x.Add(l);
             }
         return all.Values.ToList();
     }
 
-    private static DateOnly LastGame(GameSession s) => s.MyGames().Where(g => g.Played).Select(g => g.Date).DefaultIfEmpty(s.Today).Max();
+    /// <summary>College: the season's own lines (nobody changes program in mid-season, and a save drops the graduates' box lines).</summary>
+    private static List<PlayerSeasonStats> CollegeStats(GameSession s, int team) => s.World.College!.Season.Stats.Where(kv => kv.Value.TeamId == team)
+        .Select(kv => new PlayerSeasonStats { PlayerId = kv.Key, TeamId = team, Games = kv.Value.G, Points = kv.Value.Pts, DReb = kv.Value.Reb, Assists = kv.Value.Ast,
+            Steals = kv.Value.Stl, Blocks = kv.Value.Blk, FGM = kv.Value.Fgm, FGA = kv.Value.Fga }).ToList();
 
     /// <summary>Production a game by the leagues' own MVP formula (<see cref="LeagueHonours.MvpScore"/>), the club's record left out.</summary>
     private static double Production(PlayerSeasonStats x) => LeagueHonours.MvpScore(new StatLine
@@ -321,7 +324,7 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         var small = new List<string>();
         if (goal.Length > 0) small.Add($"The goal was to {goal}." + (judged && s.Job.Current!.Met is { } ok ? ok ? " It was met." : " It was missed." : ""));
         if (judged && !sacked)
-            small.Add($"Confidence is {s.Job.Confidence:0} of 100" + (s.Job.SeasonStartSeason == log.Season && s.Job.SeasonStartConfidence is { } from ? $"; the season began at {from:0}." : "."));
+            small.Add($"Confidence is {s.Job.Confidence:0} of 100" + (s.Job.SeasonStartSeason == log.Season && s.Job.SeasonStartConfidence is { } from ? $"; {(s.Job.HiredSeason == log.Season ? "you" : "the season")} began at {from:0}." : "."));
         return new Card(Kind.Board, log.College ? "THE ATHLETIC DIRECTOR SAYS" : "THE BOARD SAYS", big, verdict.Length > 0 ? verdict : small[0], string.Join(" ", verdict.Length > 0 ? small : small.Skip(1)));
     }
 
@@ -348,9 +351,12 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
 
     private static string Deals(GameSession s)
     {
-        var up = s.HumanTeam.Roster.Where(p => s.EndsThisSummer(p, s.HumanTeam)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
-        var star = s.HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
+        var own = s.HumanTeam.Roster.Where(p => !s.OnLoan(p)).ToList();   // a borrowed man's contract is his own club's
+        var up = own.Where(p => s.EndsThisSummer(p, s.HumanTeam)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+        var star = own.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
         string first = star?.Contract != null && !up.Contains(star) ? $"{star.Name} has {Left(s, star)} left. " : "";
+        // Once the summer is under way the list is what is still open: the men you've signed or let go are off it.
+        if (s.ContractsCounted(s.HumanTeam)) return (first + (up.Count == 0 ? "" : $"{Plural(up.Count, "contract")} still to decide: {Names(up)}.")).Trim();
         return first + (up.Count == 0 ? "No contract runs out this summer." : $"{Plural(up.Count, "contract")} {(up.Count == 1 ? "runs" : "run")} out this summer: {Names(up)}.");
     }
 

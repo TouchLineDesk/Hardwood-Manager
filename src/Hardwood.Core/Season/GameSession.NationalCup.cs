@@ -56,10 +56,12 @@ public sealed partial class GameSession
     }
 
     /// <summary>Run 499: your club's National Cup games this season, for the Schedule page and the next-game card.</summary>
-    private IEnumerable<MyGame> MyNationalCupGames()
+    private IEnumerable<MyGame> MyNationalCupGames() => Employed ? NationalCupGamesOf(HumanTeam) : Enumerable.Empty<MyGame>();
+
+    /// <summary>A club's ties, whoever coaches it (run 530: a coach sacked at his review looks back on the year's cup too).</summary>
+    internal IEnumerable<MyGame> NationalCupGamesOf(Team us)
     {
-        if (!Employed || InCollege || NationalCupNow is not { } cup) yield break;
-        var us = HumanTeam;
+        if (InCollege || NationalCupNow is not { } cup) yield break;
         foreach (var t in cup.Ties.Where(t => t.Has(us.Id) && t.Date != default))
         {
             bool home = t.HomeId == us.Id;

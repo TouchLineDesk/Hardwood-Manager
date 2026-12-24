@@ -135,6 +135,10 @@ public class Run530YearReviewTests
                     s.TransferLog.RemoveAt(s.TransferLog.Count - 1);
                     break;
                 case "tier":
+                    // Review: a man bought late doesn't bring his old club's numbers; the card's line is his box scores for you.
+                    var star = y[YearReview.Kind.Player]!.Who!;
+                    var own = games.Where(g => g.Competition != NationalCup.Name).Select(g => (g.Result!.Home.Team == s.HumanTeam ? g.Result.Home : g.Result.Away).Lines.FirstOrDefault(l => l.Player == star && l.Seconds > 0)).OfType<Hardwood.Core.Engine.PlayerLine>().ToList();
+                    Assert.StartsWith(own.Average(l => (double)l.Points).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " points", y[YearReview.Kind.Player]!.Line);
                     if (s.GoingDown()) Assert.Equal("COME BACK UP", y[YearReview.Kind.Next]!.Big);
                     break;
                 case "college":
@@ -180,7 +184,7 @@ public class Run530YearReviewTests
             int season = s.League.Season;
             while (s.League.Season == season && guard++ < 40)
             {
-                if (YearReview.Build(s) is { } later) { Assert.Equal(y[YearReview.Kind.Record], later[YearReview.Kind.Record]); if (guard % 4 == 0) _out.WriteLine($"  {s.Today} {s.Offseason?.Phase}: {later[YearReview.Kind.Next]!.Small} | {later[YearReview.Kind.Player]!.Small}"); }
+                if (YearReview.Build(s) is { } later) { Assert.Equal(y[YearReview.Kind.Record], later[YearReview.Kind.Record]); Assert.DoesNotContain("runs out this summer.", later[YearReview.Kind.Next]!.Small); _out.WriteLine($"  {s.Today} {s.Offseason?.Phase}: {later[YearReview.Kind.Next]!.Small} | {later[YearReview.Kind.Player]!.Small}"); }
                 else _out.WriteLine($"  {s.Today} {s.Offseason?.Phase}: gone");
                 if (s.Offseason?.Phase == OffseasonPhase.ReSigning) foreach (var x in s.MyExpiring.ToList()) s.ReleaseExpiring(x);
                 s.AdvanceOffseason();
@@ -202,6 +206,28 @@ public class Run530YearReviewTests
         }
         Assert.Empty(problems);
         Assert.Empty(sink.Errors);
+    }
+
+    [Fact]
+    public void A_coach_sacked_at_his_review_keeps_his_cup_nights()
+    {
+        var s = GameSession.NewGame(2026, Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026).Item1.Teams.First(t => t.Abbreviation == "OKC").Id, null);
+        int guard = 0;
+        while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+        var cup = s.MyGames().Where(g => g.Competition == NationalCup.Name).ToList();
+        Assert.NotEmpty(cup);
+        var before = YearReview.Build(s)!;
+        s.Fire();
+        Assert.Empty(s.MyGames().Where(g => g.Competition == NationalCup.Name));
+        var after = YearReview.Build(s)!;
+        _out.WriteLine(Text(after));
+        foreach (var k in new[] { YearReview.Kind.Record, YearReview.Kind.Night, YearReview.Kind.Hurt }) Assert.Equal(before[k], after[k]);
+        // Every game counted, the cup's too: the only true "closest of your N defeats", and the cup itself when it was won.
+        int lost = s.MyGames().Concat(cup).Count(g => g.Played && !g.Won);
+        if (after[YearReview.Kind.Hurt]!.Line.StartsWith("Lost by")) Assert.Contains($"of your {lost} defeats", after[YearReview.Kind.Hurt]!.Line);
+        Assert.Equal(s.League.NationalCup.Winners.Any(w => w.Season == s.League.Season && w.WinnerId == s.HumanTeam.Id), Text(after).Contains(NationalCup.Name));
+        Assert.Equal("START AGAIN", after[YearReview.Kind.Next]!.Big);
+        Assert.False(s.Employed);
     }
 
     /// <summary>The headline fits its row and the text stays clear of the buttons (a panel's overlaps aren't the layout scan's).</summary>

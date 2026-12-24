@@ -66,14 +66,16 @@ public sealed partial class ProfileViewModel
         if (!IsYear) return;   // built when the tab is open: it reads every game of yours
         string key = $"{s.Seed}|{s.Coach.Name}|{s.League.Season}|{s.HumanTeam.Id}";
         bool fresh = key != _yearShown;
+        var on = fresh || _year is not { } old || YrIndex >= old.Cards.Count ? (YearReview.Kind?)null : old.Cards[YrIndex].Kind;
         _year = YearReview.Build(s);
         if (_year is not { Cards.Count: > 0 } y) { HasYear = false; View = 0; return; }
         _yearShown = key;
         YrFooter = $"HSN · YOUR {JobRecords.Season(y.Season)}";
-        if (fresh || YrBars.Count != y.Cards.Count)
+        // The cards can change under an open tab (a message deleted): the bars follow, and the card you're on stays.
+        if (fresh || !YrBars.Select(b => b.Tip).SequenceEqual(y.Cards.Select(c => Sentence(c.Kicker))))
         {
             YrBars = y.Cards.Select((c, i) => new YearBar { Tip = Sentence(c.Kicker), Go = new RelayCommand(() => ShowCard(i, stop: true)) }).ToList();
-            YrIndex = 0;
+            YrIndex = Math.Max(0, y.Cards.ToList().FindIndex(c => c.Kind == on));
         }
         if (fresh) { YearDue = true; YrPlaying = false; }
         DrawCard();
