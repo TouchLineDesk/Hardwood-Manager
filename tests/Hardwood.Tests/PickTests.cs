@@ -135,8 +135,8 @@ public class AwardsTests
             int guard = 0;
             while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
             Assert.NotNull(s.Midseason);
-            Assert.Equal(12, s.Midseason!.AllStarsEast.Count);
-            Assert.Equal(12, s.Midseason.AllStarsWest.Count);
+            Assert.Equal(12, s.Midseason!.AllStarsEast.Count(id => !s.Midseason.AllStarsOut.Contains(id)));   // run 536 (H754): twelve who play; the hurt men picked are listed too
+            Assert.Equal(12, s.Midseason.AllStarsWest.Count(id => !s.Midseason.AllStarsOut.Contains(id)));
             Assert.False(string.IsNullOrEmpty(s.Midseason.AllStarGame));
 
             var summary = s.League.History.Single();
