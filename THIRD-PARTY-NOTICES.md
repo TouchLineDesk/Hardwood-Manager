@@ -108,6 +108,12 @@ Microsoft.ML.OnnxRuntime 1.20.1 (MIT), with its own notices file (`tools/Voice/V
 in this repository or in the game zip; the model files are downloaded by the workflow and checked against
 `tools/Voice/pin.json`.
 
+## Barlow Condensed and Big Shoulders Display (src/Hardwood.Desktop/Assets/Fonts)
+
+`BarlowC-800.ttf` (Barlow Condensed ExtraBold, by Jeremy Tribby) and `BigShoulders-900.ttf` (Big Shoulders Display Black, by Patric King):
+latin subsets from the @fontsource npm packages, converted from woff to ttf. The player cards and the March bracket use them. Licensed under
+the SIL Open Font License 1.1 (https://openfontlicense.org).
+
 ## Anton (src/Hardwood.Desktop/Assets/Fonts/Anton-400.ttf)
 
 The broadcast package's headline face (run 509). Anton Regular 2.116, from Google Fonts' `ofl/anton/Anton-Regular.ttf`,
