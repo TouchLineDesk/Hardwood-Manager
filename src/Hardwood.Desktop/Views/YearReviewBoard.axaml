@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.YearReviewBoard"
+             x:DataType="vm:ProfileViewModel">
+  <!-- Run 530 (broadcast package item 6; Danny's canvas board "Your year in review"): 1280 x 720 scaled to the page, 800 wide on a
+       narrow page (YearReviewBoard.axaml.cs). -->
+  <UserControl.Styles>
+    <Style Selector="Button.yr"><Setter Property="Height" Value="48"/><Setter Property="Padding" Value="20,0"/><Setter Property="CornerRadius" Value="8"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,10,0"/></Style>
+    <Style Selector="Button.yr TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="ExtraBold"/></Style>
+  </UserControl.Styles>
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Panel x:Name="Board" Width="1280" Height="720" Background="#0B0F19" ClipToBounds="True">
+      <Border x:Name="YrWash" Background="{Binding YrFill}"/>
+      <ItemsControl x:Name="YrProgress" ItemsSource="{Binding YrBars}" Margin="92,46,92,0" VerticalAlignment="Top">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:YearBar">
+          <Button Command="{Binding Go}" Background="Transparent" BorderThickness="0" Height="24" MinHeight="0" Padding="4,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" ToolTip.Tip="{Binding Tip}">
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Fill}" Height="4" MinHeight="4" MinWidth="0" CornerRadius="2" Background="{Binding Track}" Foreground="{Binding Ink}"/>
+          </Button>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel x:Name="YrText" Margin="96,112,96,0" VerticalAlignment="Top" Spacing="14">
+        <TextBlock x:Name="YrKickerText" Text="{Binding YrKicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="5" Foreground="{Binding YrAccent}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="YrBigText" Text="{Binding YrBig}" FontFamily="{x:Static g:BroadcastType.Headline}" Foreground="{Binding YrInk}" HorizontalAlignment="Left"/>
+        <TextBlock x:Name="YrLineText" Text="{Binding YrLine}" FontSize="26" FontWeight="Bold" LineHeight="34" Foreground="{Binding YrInk}" TextWrapping="Wrap" MaxWidth="960" HorizontalAlignment="Left"/>
+        <TextBlock x:Name="YrSmallText" Text="{Binding YrSmall}" FontSize="17" LineHeight="25" Foreground="{Binding YrSub}" TextWrapping="Wrap" MaxWidth="960" HorizontalAlignment="Left"/>
+      </StackPanel>
+      <StackPanel x:Name="YrButtons" Orientation="Horizontal" Margin="96,0,0,36" VerticalAlignment="Bottom" HorizontalAlignment="Left">
+        <Button x:Name="YrBackButton" Classes="yr" Command="{Binding YrBackCommand}" Background="#99000000"><TextBlock Text="Back" Foreground="White"/></Button>
+        <Button x:Name="YrNextButton" Classes="yr" Command="{Binding YrNextCommand}" Background="{Binding YrNextBg}"><TextBlock Text="Next" Foreground="{Binding YrNextFg}"/></Button>
+        <Button x:Name="YrPlayButton" Classes="yr" Command="{Binding YrToggleCommand}" Background="#99000000" ToolTip.Tip="Let the cards go by on their own"><TextBlock Text="{Binding YrPlayText}" Foreground="White"/></Button>
+        <Button x:Name="YrPlayerButton" Classes="yr" Command="{Binding YrPlayerCommand}" Background="#99000000" IsVisible="{Binding YrHasPlayer}" ToolTip.Tip="Open his profile card"><TextBlock Text="His profile" Foreground="White"/></Button>
+      </StackPanel>
+      <TextBlock x:Name="YrFoot" Text="{Binding YrFooter}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" LetterSpacing="2" Foreground="{Binding YrInk}" Opacity="0.75" Margin="0,0,96,46" VerticalAlignment="Bottom" HorizontalAlignment="Right"/>
+    </Panel>
+  </Viewbox>
+</UserControl>
