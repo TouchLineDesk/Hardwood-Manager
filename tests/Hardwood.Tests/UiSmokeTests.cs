@@ -19,7 +19,7 @@ public class TestAppBuilder
     {
         // The boards that play their entrance on opening are measured at rest (a scan mid-slide reads a moving row as cut).
         AwardsLadderBoard.Motion = FinalsView.Motion = HotSeatBoard.Motion = FinalFourBoardView.Motion = BubbleWatchView.Motion
-            = PlayoffRaceView.Motion = DeadlineDayView.Motion = FreeAgencyTrackerView.Motion = SelectionShowView.Motion = MilestoneChaseBoard.Motion = YearReviewBoard.Motion = PowerRankingsView.Motion = false;
+            = PlayoffRaceView.Motion = DeadlineDayView.Motion = FreeAgencyTrackerView.Motion = SelectionShowView.Motion = MilestoneChaseBoard.Motion = YearReviewBoard.Motion = PowerRankingsView.Motion = AllStarBoard.Motion = false;
         return AppBuilder.Configure<App>().UseSkia().WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }

@@ -23,6 +23,9 @@ public sealed class SeasonAwards
     public List<int> AllStarsWest { get; init; } = new();
     public string AllStarGame { get; init; } = "";
     public int? AllStarMvpId { get; init; }
+    /// <summary>Run 533: each conference's top-ranked starter on the day the teams were picked (East's, then West's); the rank
+    /// itself isn't kept, and the season goes on. Empty in saves from before v0.519.0.</summary>
+    public List<int> AllStarCaptains { get; init; } = new();
     /// <summary>The third-place tournament's winner (the division format, D36; null before v0.64.0 and in older leagues).</summary>
     public int? ThirdPlaceWinnerId { get; set; }
 
@@ -181,13 +184,14 @@ public sealed class AwardsEngine
             AllLeague = allLeague,
             AllStarsEast = midseason?.AllStarsEast ?? new(), AllStarsWest = midseason?.AllStarsWest ?? new(),
             AllStarGame = midseason?.AllStarGame ?? "", AllStarMvpId = midseason?.AllStarMvpId,
+            AllStarCaptains = midseason?.AllStarCaptains ?? new(),
         };
     }
 
     /// <summary>Pick 12 All-Stars per conference from the first half of the season and play the exhibition.</summary>
     public SeasonAwards AllStar(int season, GameSimulator sim, DateOnly date)
     {
-        var east = new List<int>(); var west = new List<int>();
+        var east = new List<int>(); var west = new List<int>(); var captains = new List<int>();
         foreach (var (conf, list) in new[] { (Conference.East, east), (Conference.West, west) })
         {
             var field = _stats.Values.Where(s => s.Games >= 15 && _players.ContainsKey(s.PlayerId) && _league.TeamById(s.TeamId).Conference == conf)
@@ -199,6 +203,7 @@ public sealed class AwardsEngine
             var chosen = guards.Concat(front).ToList();
             foreach (var x in field) { if (chosen.Count >= 12) break; if (!chosen.Contains(x)) chosen.Add(x); }
             list.AddRange(chosen.Select(x => x.s.PlayerId));
+            if (chosen.Count > 0) captains.Add(chosen.Take(AllStarShow.Five).MaxBy(x => x.score).s.PlayerId);
         }
 
         var eastTeam = new Team { Id = -1, City = "East", Name = "All-Stars", Abbreviation = "EAST", Conference = Conference.East, Division = "" };
@@ -217,6 +222,7 @@ public sealed class AwardsEngine
             AllStarsEast = east, AllStarsWest = west,
             AllStarGame = $"{r.Away.Team.Abbreviation} {r.Away.Points}, {r.Home.Team.Abbreviation} {r.Home.Points}",
             AllStarMvpId = mvpLine.Player.Id,
+            AllStarCaptains = captains,
         };
     }
 
