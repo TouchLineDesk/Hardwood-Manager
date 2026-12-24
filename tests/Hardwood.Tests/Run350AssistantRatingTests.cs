@@ -31,7 +31,7 @@ public class Run350AssistantRatingTests
         Assert.Equal(0.15, CoachAi.MissChance(15), 6);
         Assert.Equal(0.45, CoachAi.MissChance(5), 6);
         Assert.Equal(0, CoachAi.MissChance(25));
-        Assert.Equal("always reads it right", CoachAi.CoachingWord(20)); Assert.Equal("solid, rarely misreads", CoachAi.CoachingWord(19));
+        Assert.Equal("always makes the right call, rarely misreads", CoachAi.CoachingWord(20)); Assert.Equal("solid, rarely misreads", CoachAi.CoachingWord(19));
         Assert.Equal("solid, sometimes misreads", CoachAi.CoachingWord(14));
     }
 
@@ -52,17 +52,17 @@ public class Run350AssistantRatingTests
     {
         var s = GameSession.NewGame(2026, 5, null);
         var us = s.HumanTeam; var next = s.NextMyGame!;
-        var eye = us.Eye!;
         SetCoaching(us, 20);
         for (int d = 0; d < 60; d++)
         {
             var on = next.Date.AddDays(d);
-            Assert.Equal(default, CoachAi.Misses(us, next.Opponent, on));
-            var withEye = CoachAi.HisCall(us, next.Opponent, on);
-            us.Eye = null;
-            var plain = CoachAi.HisCall(us, next.Opponent, on);
-            us.Eye = eye;
-            Assert.Equal(plain, withEye);
+            // K88 (run 532): his own calls are never wrong; his read of their plan still can be (8% a side).
+            Assert.False(CoachAi.Misses(us, next.Opponent, on).WrongCall);
+            var call = CoachAi.HisCall(us, next.Opponent, on);
+            var (sys, sch) = CoachAi.TheirPlan(next.Opponent, us, on);
+            var rot = CoachAi.Rotation(us, on);
+            Assert.Equal(CoachAi.RankSystems(rot, sch, FitLevel.Of(us, false), us.Lean)[0], call.System);   // the best answer to the read he shows you
+            Assert.Equal(CoachAi.RankSchemes(rot, sys, FitLevel.Of(us, false), us.Lean)[0], call.Scheme);
         }
         SetCoaching(us, 5);
         int misses = 0, rolls = 0;
@@ -71,7 +71,7 @@ public class Run350AssistantRatingTests
             {
                 var m = CoachAi.Misses(us, opp, next.Date.AddDays(d));
                 Assert.Equal(m, CoachAi.Misses(us, opp, next.Date.AddDays(d)));   // the same call every time it's asked
-                misses += new[] { m.Misread, m.WrongSystem, m.WrongScheme, m.Stopper, m.Double }.Count(x => x); rolls += 5;
+                misses += new[] { m.WrongSystem, m.WrongScheme, m.Stopper, m.Double }.Count(x => x); rolls += 4;
             }
         double rate = (double)misses / rolls;
         _out.WriteLine($"Coaching 5: {misses} of {rolls} calls missed ({rate:P1}; expected 45%)");
@@ -158,7 +158,7 @@ public class Run350AssistantRatingTests
                 var me = TacticProjection.Copy(snap.Us, snap.Plan, snap.Us.Roster);
                 var them = TacticProjection.Copy(snap.Them, snap.TheirTactic, snap.Them.Roster);
                 var m = CoachAi.Misses(me, them, null);
-                if (m.Misread || m.WrongSystem || m.WrongScheme || m.Stopper || m.Double) planDiffers++;
+                if (m.WrongCall) planDiffers++;
                 ulong seed = 0xC0FFEEUL + (ulong)g * 0x9E3779B97F4A7C15UL;
                 bool home = g % 2 == 0;
                 var r = home ? sim.Simulate(me, them, s.League.Rules, seed) : sim.Simulate(them, me, s.League.Rules, seed);
@@ -172,7 +172,9 @@ public class Run350AssistantRatingTests
         double weak = Net(5, true, out int d5);
         us.Eye = new CoachAi.AssistantEye(s.AssistantEyeSeed);
         _out.WriteLine($"net per 100: today's auto {none:+0.00;-0.00}, Coaching 20 {top:+0.00;-0.00} ({d20} games with a miss), Coaching 5 {weak:+0.00;-0.00} ({d5} games with a miss); cost {top - weak:0.00}");
-        Assert.Equal(none, top, 9);      // a 20 assistant is today's auto, game for game
+        // K88 (run 532): a 20 assistant reads the counter a computer bench plans (92% a side), so he is no longer today's auto
+        // game for game; at 3000 games the better read is worth about 0.6 net points per 100 (none +3.65, 20 +4.25, 5 +3.56).
+        Assert.InRange(top - none, -2, 4);
         Assert.Equal(0, d20);
         // A 5 assistant misses a call in most games. What that costs is the engine's: with HW_AB_GAMES=3000 it measured
         // about 0.2 net points per 100 (run 350's file), because the engine's whole range of plans spans about 1 point per

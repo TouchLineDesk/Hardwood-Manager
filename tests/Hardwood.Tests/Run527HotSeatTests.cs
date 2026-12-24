@@ -203,7 +203,7 @@ public class Run527HotSeatTests
             Assert.All(b.HsRows, r => Assert.Equal(5, r.Bars.Count));
 
             // The previews move the needle and come back.
-            if (b.HsNext.Count > 0)
+            if (b.HsNext.Count > 1)
             {
                 var next = s.HotSeat(OutlookOf(s))!.Next!;
                 b.HsNext[1].Go.Execute(null); Settle();

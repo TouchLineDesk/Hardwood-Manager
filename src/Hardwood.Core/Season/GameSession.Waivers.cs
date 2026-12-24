@@ -43,7 +43,7 @@ public sealed partial class GameSession
         else
         {
             double share = ShareOfSeasonLeft();
-            earnedShare = 1 - share;
+            earnedShare = Math.Max(0, ShareOfSeasonLeft(ArrivedOn(p)) - share);   // H737 (run 532): from the day he came, not your club's first game
             leftSeasons = Math.Max(0, share + Math.Max(0, c.Years - 1));
         }
         long earned = RoundMoney(c.Salary * earnedShare);
@@ -53,12 +53,17 @@ public sealed partial class GameSession
 
     /// <summary>The share of your club's games this season still to play (1 before the first, 0 after the last). Games not
     /// drawn yet (later playoff rounds) aren't counted.</summary>
-    private double ShareOfSeasonLeft()
+    /// <param name="on">Given, the share still to play that morning.</param>
+    private double ShareOfSeasonLeft(DateOnly? on = null)
     {
         var games = MyGames();
         if (games.Count == 0) return Phase == SessionPhase.Offseason ? 0 : 1;
-        return games.Count(g => !g.Played) / (double)games.Count;
+        return games.Count(g => on is { } d ? g.Date >= d || !g.Played : !g.Played) / (double)games.Count;
     }
+
+    /// <summary>H737 (run 532): the day a player of yours came by transfer, or the first day there is (a summer signing, or a
+    /// free agent: his day isn't kept).</summary>
+    private DateOnly ArrivedOn(Player p) => TransferLog.LastOrDefault(t => t.PlayerId == p.Id && t.ToTeamId == HumanTeam.Id)?.Date ?? DateOnly.MinValue;
 
     private static long RoundMoney(double v) => (long)Math.Round(v / 10_000) * 10_000;
 

@@ -61,11 +61,14 @@ public class Run187LaunchPrepTests
             Assert.Contains(open.Rows, r => r.Label == "Record" && System.Text.RegularExpressions.Regex.IsMatch(r.Away + " " + r.Home, @"^\d+-\d+ \d+-\d+$")); // run 393: the first campus game can follow an invitational night
             Assert.Contains(open.Rows, r => r.Label == "Win chance");
             Assert.Equal(open.Rows.Count, open.Rows.Select(r => r.Label).Distinct().Count());
-            // The review of PR #256: an AI side shows the plan it will run tonight, not its last game's (or the default).
+            // The review of PR #256: an AI side shows tonight's plan, not its last game's (or the default). K88 (run 532): against
+            // your team it is your assistant's read, the same as the pre-game page's, not the exact plan.
             var them = studio.Show.Home == s.HumanTeam ? studio.Show.Away : studio.Show.Home;
-            var plan = Hardwood.Core.Engine.CoachAi.PlanFor(them, s.HumanTeam, s.Today, s.InCollege);   // run 351: college plans on the college scale
+            var plan = Hardwood.Core.Engine.CoachAi.TheirPlan(them, s.HumanTeam, s.Today, s.InCollege);   // run 351: college plans on the college scale
             var off = open.Rows.Single(r => r.Label == "Offense");
             Assert.Equal(Hardwood.Core.Model.Systems.Name(plan.system), them == studio.Show.Home ? off.Home : off.Away);
+            var def = open.Rows.Single(r => r.Label == "Defense");
+            Assert.StartsWith(Hardwood.Core.Model.Systems.Name(plan.scheme), them == studio.Show.Home ? def.Home : def.Away);
 
             // A few weeks on, the screen is still full and every row has both sides.
             studio.TipOff();

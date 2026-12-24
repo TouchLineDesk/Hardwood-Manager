@@ -122,6 +122,8 @@ public sealed partial class TacticsViewModel
         return better >= 10 ? Math.Max(b, -Beaten) : b;
     }
     public const double AbilityPoint = 12;
+    /// <summary>K88 (run 532): the ability gap at which a match-up is theirs, always.</summary>
+    public const int Outclassed = 15;
     /// <summary>What a good scorer has over any defender: his best skill is set against one of the defender's, so it isn't a weakness.</summary>
     public const double Beaten = 1.75;
 
@@ -132,6 +134,8 @@ public sealed partial class TacticsViewModel
     public static int Grade(Player d, Player them)
     {
         double b = Balance(d, them);
+        // K88 (run 532): a man this much better has the better of it whatever one attribute says (54 v 81 read "Even").
+        if (them.CurrentAbility - d.CurrentAbility >= Outclassed) b = Math.Min(b, -2 - Beaten);
         return (int)Math.Round(b < 0 ? Math.Min(0, b + Beaten) : b, MidpointRounding.AwayFromZero);
     }
 

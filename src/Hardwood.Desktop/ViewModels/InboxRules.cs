@@ -79,6 +79,7 @@ public static class InboxRules
         (!s.Employed || s.InNabl) && FinalsShow.IsStory(s, m) ? (MainViewModel.FinalsPage, MainViewModel.FinalsPage)
         : YearReview.IsStory(s, m) ? (MainViewModel.YearReviewPage, MainViewModel.YearReviewPage)   // run 530
         : PowerRankings.IsStory(s, m) ? (MainViewModel.PowerRankingsPage, MainViewModel.PowerRankingsPage)   // run 531
+        : GameSession.IsProudMoment(m) && m.Title.StartsWith(GameSession.HonoursLead, StringComparison.Ordinal) ? ("Awards", "Awards")   // run 532
         : m.Category == "League" && m.Title.StartsWith("Milestone: ", StringComparison.Ordinal) ? ("Milestones", MainViewModel.MilestonesPage) : Link(m);   // run 529
 
     /// <summary>The link button under a message: its words and the page it opens (null: none).</summary>

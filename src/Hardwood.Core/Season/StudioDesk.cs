@@ -34,7 +34,10 @@ public static class DeskReel
         var style = new List<DeskRow>();
         // The review of PR #256: an AI side's Tactic is only set at tip-off (CoachAi.Prepare), so the screen shows the plan
         // Prepare will pick (the same read, no random numbers, nothing changed); a coach's own fixed plan as it stands.
+        // K88 (run 532): against your team it is your assistant's read, as on the pre-game page: the desk gave the other bench's real
+        // plan away minutes after the page had said something else.
         (OffensiveSystem sys, DefensiveScheme sch) Plan(Team t, Team opp) =>
+            opp.Eye != null ? CoachAi.TheirPlan(t, opp, s.Date, s.Set == StudioSet.College) :
             t.Tactic.Auto || t.Tactic.AssistantPlans ? CoachAi.PlanFor(t, opp, s.Date, s.Set == StudioSet.College) : (t.Tactic.System, t.Tactic.Scheme);
         var (pa, ph) = (Plan(s.Away, s.Home), Plan(s.Home, s.Away));
         style.Add(new("Offense", Systems.Name(pa.sys), Systems.Name(ph.sys)));

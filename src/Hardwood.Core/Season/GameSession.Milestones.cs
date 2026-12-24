@@ -174,6 +174,7 @@ public sealed partial class GameSession
     {
         if (!CoachingThisCollegeSeason || c.Season.Year != CollegeWorld.SchoolYear(Today) || MyConference is not { } conf) return;
         if (c.HonoursOf(c.Season.Year, conf.Key) is not { Told: false }) return;
+        if (TellConferenceHonour()) return;   // K89 (run 532)
         bool done = c.GamesOf(HumanTeam.Id).All(g => g.Played) && WeekResults.Count == 0;
         if (!done && c.Season.ChampionId == null) return;
         string body = ConferenceHonoursSection();

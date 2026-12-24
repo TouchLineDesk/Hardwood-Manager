@@ -54,7 +54,14 @@ public sealed partial class GameSession
         if (!told) Post(champTitle, LeagueChampionBody(c, champ), "League");
         // Review (run 472): found by the league and season, not the MVP's name (a recount after the summer's moves may differ).
         string awardsPrefix = $"{league} awards {SeasonLabel(year)}: ";
-        if (!Inbox.Any(m => m.Title.StartsWith(awardsPrefix)) && LeagueAwards(c) is { } awards) Post(awards.Title, awards.Body, "Awards");
+        if (!Inbox.Any(m => m.Title.StartsWith(awardsPrefix)) && LeagueAwards(c) is { } awards)
+        {
+            Post(awards.Title, awards.Body, "Awards");
+            // K89 (run 532): your own Coach of the Year, or your player's MVP, in a message of its own.
+            var coy = CoachOfTheYear(c, c.Season.Table());
+            var mvp = LeagueHonours.Ranked(c) is { } r && r.Item1[0].Team == HumanTeam ? new[] { (r.Item1[0].Name, "MVP") } : Array.Empty<(string, string)>();
+            TellProHonours(league, coy?.Team == HumanTeam, coy is { } y ? $"Expected {Ordinal(y.Expected)} on the squad, finished {Ordinal(y.Actual)} at {y.Wins}-{y.Losses}." : "", mvp);
+        }
     }
 
     /// <summary>The champion message: the final, where you finished, and in the pyramid who goes up and down.</summary>

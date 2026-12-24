@@ -203,6 +203,14 @@ public sealed partial class GameSession
         if (ours.Count > 0) parts.Insert(1, $"Your All-League honourees: {string.Join(", ", ours)}.");
         PostPro($"Awards night: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards",
             $"The {Hardwood.Core.Names.Brand.TopShort}'s MVP is {Name(a.Mvp)}; Defensive Player of the Year {Name(a.Dpoy)}.");   // run 472: the digest's line
+        // K89 (run 532): your own award, or your player's, isn't a line in the league's message only.
+        if (InNabl && Job.HiredSeason <= summary.Season)
+        {
+            var won = new List<(string, string)>();
+            foreach (var (id, what) in new[] { (a.Mvp, "MVP"), (summary.FinalsMvpPlayerId, "Finals MVP"), (a.Dpoy, "Defensive Player of the Year"), (a.Roy, "Rookie of the Year"), (a.SixthMan, "Sixth Man of the Year") })
+                if (id is { } i && all.TryGetValue(i, out var p) && p.TeamId == HumanTeam.Id) won.Add((p.Name, what));
+            TellProHonours(Hardwood.Core.Names.Brand.TopShort, a.CoachOfYearTeamId == HumanTeam.Id && a.CoachOfYearName == Coach.Name, a.CoachOfYearNote, won);
+        }
         // Run 453 (honours at the arena): the Hall class and the retired jerseys are told on their own nights (PlanHonourNights).
     }
 

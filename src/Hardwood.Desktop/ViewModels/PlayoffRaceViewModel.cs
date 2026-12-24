@@ -36,6 +36,7 @@ public sealed record RaceBoardRow(PlayoffRace.Row Row, int Move, bool Hit, bool 
         "PROMO PLAYOFF" => $"Sure to finish last in the {Row.Team.Division}: a best-of-three promotion playoff against the tier-2 division winner to stay up.",
         "RELEGATED" => $"Sure to finish last in the {Row.Team.Division}: down a tier at the end of the summer.",
         "SAFE" => $"Can't reach the top two any more, but can't finish last in the {Row.Team.Division}: no promotion playoff.",
+        "THIRD-PLACE EVENT" => "Third in the division: into the third-place event.",
         "3RD AT BEST" => "Can't reach the division's top two any more: third (the third-place event) is the best left.",
         var t when t.StartsWith("MAGIC") => $"Magic number {Row.Magic}: wins by {Row.Team.City} plus losses by the club chasing them that clinch a playoff place.",
         var t when t.StartsWith("ELIM IN") => $"{Row.Tragic} more {Row.Team.City} losses (or wins by the club ahead) and they're out.",
