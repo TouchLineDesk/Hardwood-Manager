@@ -15,6 +15,9 @@ public sealed partial class GameSession
     /// <summary>Games your team must have played before the first power rankings.</summary>
     public const int RankingsMinGames = 8;
 
+    /// <summary>How the power rankings open in a results message (run 531: the message links to the Power rankings page).</summary>
+    public const string RankingsHead = "POWER RANKINGS, by ";
+
     /// <summary>The season the columnists' picks belong to (a college season's starting year; the pros' season otherwise).</summary>
     public int ColumnYear => InCollege && World.College is { } c ? c.Season.Year : League.Season;
 
@@ -143,15 +146,17 @@ public sealed partial class GameSession
         if (Today.DayNumber - book.LastRankings.DayNumber < RankingsGapDays) return;
         var week = Inbox.FirstOrDefault(m => m.Date == Today && m.Category == "Game" && IsResultsTitle(m.Title));
         if (week == null) return;
-        var all = MyStandings.All().Where(r => r.Games > 0).OrderByDescending(MediaCast.PowerScore).ThenBy(r => r.Team.Id).ToList();
-        int rank = all.FindIndex(r => r.Team == HumanTeam) + 1;
-        if (rank == 0 || all.Count < 4) return;
+        // Run 531: this week's edition of the Power rankings page, so the message and the board never disagree.
+        if (PowerRankings.Build(this) is not { AsOf: { } monday } edition || edition.Rows.Count < 4) return;
+        int rank = edition.Rows.FirstOrDefault(r => r.Mine)?.Rank ?? 0;
+        if (rank == 0) return;
         var w = MediaCast.Numbers;
-        string top = string.Join(", ", all.Take(5).Select((r, i) => $"{i + 1}. {r.Team.FullName} ({r.Wins}-{r.Losses})"));
+        static string Day(DateOnly d) => d.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+        string top = string.Join(", ", edition.Rows.Take(5).Select(r => $"{r.Rank}. {r.Team.FullName} ({r.Wins}-{r.Losses})"));
         string since = book.LastRank > 0 && book.LastRankTeamId == HumanTeam.Id && book.LastRankings.DayNumber > 0 && Today.DayNumber - book.LastRankings.DayNumber <= 60
-            ? rank < book.LastRank ? $", up {book.LastRank - rank} since the last rankings" : rank > book.LastRank ? $", down {rank - book.LastRank} since the last rankings" : ", the same as last time"
+            ? rank < book.LastRank ? $", up {book.LastRank - rank} since {Day(book.LastRankings)}" : rank > book.LastRank ? $", down {rank - book.LastRank} since {Day(book.LastRankings)}" : $", the same as on {Day(book.LastRankings)}"
             : MyColumnPicks.FirstOrDefault(p => p.Key == w.Key) is { } pk ? $" ({w.He} picked you {Ordinal(pk.PickOf(HumanTeam.Id))} in the {pk.Table} before the season)" : "";
-        string body = $"\n\nPOWER RANKINGS, by {w.Byline}: {top}. {HumanTeam.FullName}: {Ordinal(rank)} of {all.Count}{since}.";
+        string body = $"\n\n{RankingsHead}{w.Byline}, on games through {Day(monday.AddDays(-1))}: {top}. {HumanTeam.FullName}: {Ordinal(rank)} of {edition.Rows.Count}{since}.";
         Inbox[Inbox.IndexOf(week)] = new InboxMessage { Id = week.Id, Date = week.Date, Title = week.Title, Body = week.Body + body, Category = week.Category, Read = week.Read };
         book.LastRankings = Today;
         book.LastRank = rank;
