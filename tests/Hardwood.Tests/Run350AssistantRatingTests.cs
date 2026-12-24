@@ -31,7 +31,7 @@ public class Run350AssistantRatingTests
         Assert.Equal(0.15, CoachAi.MissChance(15), 6);
         Assert.Equal(0.45, CoachAi.MissChance(5), 6);
         Assert.Equal(0, CoachAi.MissChance(25));
-        Assert.Equal("always reads it right", CoachAi.CoachingWord(20)); Assert.Equal("solid, rarely misreads", CoachAi.CoachingWord(19));
+        Assert.Equal("always makes the right call, rarely misreads", CoachAi.CoachingWord(20)); Assert.Equal("solid, rarely misreads", CoachAi.CoachingWord(19));
         Assert.Equal("solid, sometimes misreads", CoachAi.CoachingWord(14));
     }
 
@@ -174,7 +174,7 @@ public class Run350AssistantRatingTests
         _out.WriteLine($"net per 100: today's auto {none:+0.00;-0.00}, Coaching 20 {top:+0.00;-0.00} ({d20} games with a miss), Coaching 5 {weak:+0.00;-0.00} ({d5} games with a miss); cost {top - weak:0.00}");
         // K88 (run 532): a 20 assistant reads the counter a computer bench plans (92% a side), so he is no longer today's auto
         // game for game; at 3000 games the better read is worth about 0.6 net points per 100 (none +3.65, 20 +4.25, 5 +3.56).
-        Assert.InRange(top - none, -4, 4);
+        Assert.InRange(top - none, -2, 4);
         Assert.Equal(0, d20);
         // A 5 assistant misses a call in most games. What that costs is the engine's: with HW_AB_GAMES=3000 it measured
         // about 0.2 net points per 100 (run 350's file), because the engine's whole range of plans spans about 1 point per

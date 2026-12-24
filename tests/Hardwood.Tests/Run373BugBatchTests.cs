@@ -102,7 +102,7 @@ public class Run373BugBatchTests
             }
         _out.WriteLine($"{n} pairs: mismatch {(double)mis / n:P1}, edge {(double)edge / n:P1}; by a man 10+ better {better}; stars {starsBeat} of {stars}");
         Assert.Equal(0, better);
-        Assert.InRange((double)mis / n, 0.08, 0.25);
+        Assert.InRange((double)mis / n, 0.08, 0.35);   // K88 (run 532): a man 15 better always wins his match-up, which took it from 22% to 31%
         Assert.True(starsBeat > stars * 0.75);
     }
 

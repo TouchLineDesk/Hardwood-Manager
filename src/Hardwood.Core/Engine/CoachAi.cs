@@ -278,7 +278,7 @@ public static class CoachAi
     /// <summary>Run 350: the Staff card's line for an assistant coach: how well he runs your tactics when you let him.</summary>
     public static string CoachingWord(int coaching) => coaching switch
     {
-        >= 20 => "always reads it right",
+        >= 20 => "always makes the right call, rarely misreads",
         >= 15 => "solid, rarely misreads",
         >= 12 => "solid, sometimes misreads",
         >= 8 => "patchy, often misreads",

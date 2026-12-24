@@ -204,7 +204,7 @@ public sealed partial class GameSession
         PostPro($"Awards night: {Name(a.Mvp)} is MVP", string.Join("\n\n", parts), "Awards",
             $"The {Hardwood.Core.Names.Brand.TopShort}'s MVP is {Name(a.Mvp)}; Defensive Player of the Year {Name(a.Dpoy)}.");   // run 472: the digest's line
         // K89 (run 532): your own award, or your player's, isn't a line in the league's message only.
-        if (InNabl)
+        if (InNabl && Job.HiredSeason <= summary.Season)
         {
             var won = new List<(string, string)>();
             foreach (var (id, what) in new[] { (a.Mvp, "MVP"), (summary.FinalsMvpPlayerId, "Finals MVP"), (a.Dpoy, "Defensive Player of the Year"), (a.Roy, "Rookie of the Year"), (a.SixthMan, "Sixth Man of the Year") })

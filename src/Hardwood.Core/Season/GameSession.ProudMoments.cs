@@ -22,9 +22,9 @@ public sealed partial class GameSession
     public static bool IsProudMoment(InboxMessage m) => m.Category == "Awards"
         && (m.Title.StartsWith(HonoursLead, StringComparison.Ordinal) || m.Title.StartsWith(ChampionsLead, StringComparison.Ordinal));
 
-    /// <summary>This week's, newest first (empty when there are none, or once you have deleted them).</summary>
+    /// <summary>This week's at this job, newest first (empty when there are none, or once you have deleted them).</summary>
     public IReadOnlyList<InboxMessage> ProudMoments() => !Employed ? Array.Empty<InboxMessage>()
-        : Inbox.Where(m => IsProudMoment(m) && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
+        : Inbox.Where(m => IsProudMoment(m) && m.Date > Job.HiredOn && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
 
     /// <summary>A college coach's story that is about him: his conference tournament won, or the national awards when one is his
     /// or his player's. True when it was told here (the world's version isn't posted as well).</summary>
@@ -90,7 +90,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The pros: your own Coach of the Year award, or a player of yours who won one of his league's awards.</summary>
-    private void TellProHonours(string league, bool coach, string coachNote, IReadOnlyList<(string Name, string What)> players)
+    internal void TellProHonours(string league, bool coach, string coachNote, IReadOnlyList<(string Name, string What)> players)
     {
         if (!Employed || InCollege) return;
         if (players.Count > 0)

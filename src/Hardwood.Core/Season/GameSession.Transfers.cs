@@ -283,6 +283,12 @@ public sealed partial class GameSession
         bool overBudget = reply.Answer == BidAnswer.Countered && reply.Fee > TransferBudgetLeft(p);
         if (overBudget)
             reply = reply with { Text = reply.Text + $" That's more than the {M2(TransferBudgetLeft(p))} you have for fees, so the owner won't fund it." };
+        // H732 (review): nor one that would leave too little of the push for his wages.
+        else if (reply.Answer == BidAnswer.Countered && FeeLeavesNoWage(p, reply.Fee) is { } tooDear)
+        {
+            overBudget = true;
+            reply = reply with { Text = reply.Text + " " + tooDear };
+        }
         RecordBid(p, seller, fee, reply);
         if (overBudget) MyBids[0].Reaction = "More than you can fund";   // review: not "Close" for a counter you can't meet
         if (reply.Answer == BidAnswer.Accepted)

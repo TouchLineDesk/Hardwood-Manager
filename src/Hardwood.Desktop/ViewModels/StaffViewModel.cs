@@ -57,8 +57,10 @@ public sealed partial class StaffRow : ObservableObject
     public string TacticsChip => $"Tactics: {Hardwood.Core.Engine.CoachAi.CoachingWord(Staff.Coaching)}";
     public string TacticsTip => $"Runs your tactics when you let him: Coaching {Staff.Coaching} = {Hardwood.Core.Engine.CoachAi.CoachingWord(Staff.Coaching)}. "
         + (Hardwood.Core.Engine.CoachAi.MissChance(Staff.Coaching) is var p && p > 0
-            ? $"Each call (reading their plan, the system, the scheme, the stopper, the double) goes wrong {p * 100:0}% of the time."
-            : "He makes the best call every time.");
+            ? $"Each call (the system, the scheme, the stopper, the double) goes wrong {p * 100:0}% of the time."
+            : "He makes the best call every time.")
+        // K88 (run 532): his read of their plan has its own odds.
+        + $" He reads each side of their plan, offence and defence, right about {(1 - Hardwood.Core.Engine.CoachAi.ReadMissChance(Staff.Coaching)) * 100:0}% of the time.";
     /// <summary>W4 (run 243): a former player's playing past ("Former player · 9 seasons"), or "".</summary>
     public string Past { get; init; } = "";
     public string PastTip { get; init; } = "";

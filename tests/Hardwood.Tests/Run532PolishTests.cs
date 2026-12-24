@@ -205,7 +205,57 @@ public class Run532PolishTests
         Assert.Equal("Only:", GameSession.FirstSentence("Only:"));
     }
 
+    [Fact]
+    public void The_marks_and_lines_say_what_is_settled()
+    {
+        // H617: nothing is "met" before March is played.
+        Assert.Equal("29 WINS ✓ · MARCH TO COME", ProgramViewModel.MarchChip(29, 27, false));
+        Assert.Equal("19 OF 21 WINS · STILL ALIVE IN MARCH", ProgramViewModel.MarchChip(19, 21, true));
+        // H726.
+        Assert.Equal("Only NBA clubs are left.", GameSession.TiersLine(0, 0, new[] { 1, 1, 1 }));
+        Assert.Equal("Every tie was between clubs from the same tier.", GameSession.TiersLine(0, 0, new[] { 1, 2 }));
+        Assert.Equal("The one tie between clubs from different tiers went to the club from the higher tier.", GameSession.TiersLine(0, 1, new[] { 1, 2 }));
+        Assert.StartsWith("3 of the 9 ties", GameSession.TiersLine(3, 9, new[] { 1, 2 }));
+    }
+
     // ------------------------------------------------------------------ K89
+
+    /// <summary>The pros: a season to the awards; each award of yours or your players' is told once, also after a reload.</summary>
+    [Fact]
+    public void An_nba_coachs_honours_are_told_once()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hw-532-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var (l, _) = RealWorldData.NewWorld(2026);
+            var s = GameSession.NewGame(2026, l.Teams.First(t => t.Abbreviation == "OKC").Id, path);
+            int guard = 0;
+            while (s.League.History.All(h => h.Season != 2026 || h.Awards == null) && guard++ < 320) s.AdvanceDay();
+            var a = s.League.History.Last(h => h.Season == 2026).Awards!;
+            var told = s.Inbox.Where(GameSession.IsProudMoment).ToList();
+            foreach (var m in told) _out.WriteLine($"{m.Date}: {m.Title} | {m.Body.Replace("\n", " / ")}");
+            var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).ToDictionary(p => p.Id);
+            bool Ours(int? id) => id is { } i && all.TryGetValue(i, out var p) && p.TeamId == s.HumanTeam.Id;
+            var fm = s.League.History.Last(h => h.Season == 2026).FinalsMvpPlayerId;
+            bool player = Ours(a.Mvp) || Ours(a.Dpoy) || Ours(a.Roy) || Ours(a.SixthMan) || Ours(fm);
+            _out.WriteLine($"a player's award: {player}; coach of the year: {a.CoachOfYearName}");
+            Assert.Equal((player ? 1 : 0) + (a.CoachOfYearTeamId == s.HumanTeam.Id ? 1 : 0), told.Count);
+            // Told by hand, both read as yours and are on Home; a reload tells neither again.
+            int before = told.Count;
+            s.TellProHonours("NBA", true, "Expected 9th, finished 1st.", new[] { ("Chet Holmgren", "MVP"), ("Chet Holmgren", "Finals MVP") });
+            Assert.Equal("Honours: you are the NBA's Coach of the Year", s.ProudMoments()[0].Title);
+            Assert.Equal("Honours: Chet Holmgren is the NBA's MVP", s.ProudMoments()[1].Title);
+            s.SaveNow();
+            var back = GameSession.Load(path);
+            Assert.Equal(before + 2, back.Inbox.Count(GameSession.IsProudMoment));
+            back.AdvanceDay();
+            Assert.Equal(before + 2, back.Inbox.Count(GameSession.IsProudMoment));
+            // At a new club last week's cards stay behind (review).
+            back.Job.HiredOn = back.Today;
+            Assert.Empty(back.ProudMoments());
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileNameWithoutExtension(path) + "*")) File.Delete(f); }
+    }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]
     public void Your_award_your_players_award_and_your_title_each_get_a_message_and_a_card()
