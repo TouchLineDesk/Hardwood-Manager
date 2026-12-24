@@ -75,11 +75,11 @@ public class DrawAndCeremonyUiTests
             intl = Assert.IsType<InternationalViewModel>(vm.CurrentPage);
             Assert.True(intl.ShowCeremony);
             var rec = s.World.International.WorldCups.Single();
-            Assert.Equal(new[] { rec.Silver, rec.Gold, rec.Bronze }, intl.Podium.Select(p => p.Code));
-            Assert.Equal("GOLD", intl.Podium[1].Medal);
+            Assert.Equal(new[] { rec.Silver, rec.Gold, rec.Bronze }, intl.Board.Podium.Select(p => p.Code));
+            Assert.Equal("GOLD", intl.Board.Podium[1].Medal);
             Assert.Equal(rec.Mvp!.Name, intl.CeremonyMvp!.Name);
             Assert.Equal(5, intl.CeremonyFive.Count);
-            Assert.StartsWith("The final, ", intl.CeremonyFinal);
+            Assert.StartsWith("Gold-medal game: ", intl.Board.FinalLine);
             Scan(window, problems, "ceremony");
             intl.BackToMainCommand.Execute(null);
             Assert.False(intl.ShowCeremony);
