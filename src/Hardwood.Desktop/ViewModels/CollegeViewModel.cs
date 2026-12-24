@@ -248,6 +248,12 @@ public sealed partial class CollegeViewModel : PageViewModel
     public LiveBracketModel Live => _live ??= new LiveBracketModel(this);
     private LiveBracketModel? _live;
     [ObservableProperty] private bool _showLive;
+    /// <summary>Run 535 (broadcast package item 6): National Signing Day, the page's last tab, from signing day until the class enrols.</summary>
+    public SigningDayModel Signing => _signing ??= new SigningDayModel(this);
+    private SigningDayModel? _signing;
+    public const int ClassRankingsTab = 7, SigningTab = 9;
+    [ObservableProperty] private bool _hasSigning;
+    [RelayCommand] private void OpenSigning() { if (HasSigning) Tab = SigningTab; }
     [ObservableProperty] private string _bracketView = FullView;
     /// <summary>Run 190: what the drawn bracket shows (the whole field or one region); null on the reveal and the weekend page.</summary>
     [ObservableProperty] private Hardwood.Desktop.Controls.MadnessFieldData? _madnessField;
@@ -501,6 +507,9 @@ public sealed partial class CollegeViewModel : PageViewModel
             if (!Classes.Contains(HighSchoolClass)) HighSchoolClass = Classes[0]; else FillHighSchool();
         }
         FillTrail();
+        Signing.Refresh();
+        HasSigning = Signing.HasBoard;
+        if (!HasSigning && Tab == SigningTab) Tab = ClassRankingsTab;
     }
 
     private string ClassLabel(CollegeWorld c, int year) => $"Class of {year}" + (year == c.SeniorClass ? " (seniors)" : " (rising seniors)");

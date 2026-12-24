@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.SigningDayView"
+             x:DataType="vm:SigningDayModel">
+  <!-- Run 535 (broadcast package item 6; Danny's canvas board "National Signing Day"): the commitment's card beside the class rankings,
+       1280 wide scaled to the page (800 wide, the rankings under the card, on a narrow page; SigningDayView.axaml.cs). -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.sdText"><Setter Property="FontSize" Value="15"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Border.narrow TextBlock.sdText"><Setter Property="FontSize" Value="17"/></Style>
+    <Style Selector="TextBlock.sdSmall"><Setter Property="FontSize" Value="13"/></Style>
+    <Style Selector="Border.narrow TextBlock.sdSmall"><Setter Property="FontSize" Value="16"/></Style>
+    <Style Selector="TextBlock.sdHead"><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="2"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="Border.narrow TextBlock.sdHead"><Setter Property="FontSize" Value="15"/><Setter Property="LetterSpacing" Value="1"/></Style>
+  </UserControl.Styles>
+  <!-- The bar is always there: one that came and went would narrow the board, which shortens it, which hides the bar again. -->
+  <ScrollViewer x:Name="SdScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
+    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,0,8,0" IsVisible="{Binding HasBoard}">
+      <Border x:Name="Board" Width="1280" Background="#0D1220" ClipToBounds="True">
+        <StackPanel x:Name="SdBody" Margin="48,28,48,32">
+          <DockPanel>
+            <TextBlock x:Name="SdCount" DockPanel.Dock="Right" Text="{Binding Count}" Classes="sdSmall" Foreground="#AEB7C6" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            <TextBlock x:Name="SdKicker" Text="{Binding Kicker}" TextWrapping="Wrap" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+          </DockPanel>
+          <!-- The title and the buttons on one row, so the reveal needs no scrolling. -->
+          <Panel Margin="0,2,0,16">
+            <TextBlock x:Name="SdTitle" Text="THE COMMITMENTS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
+            <StackPanel x:Name="SdButtons" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button x:Name="SdRestart" Command="{Binding RestartCommand}" IsVisible="{Binding CanRestart}" Height="48" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+                <TextBlock Text="Start over" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="SdAll" Command="{Binding AllCommand}" IsVisible="{Binding More}" Height="48" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+                <TextBlock Text="All" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="SdNext" Command="{Binding NextCommand}" IsVisible="{Binding More}" Height="48" Padding="22,0" CornerRadius="8" BorderThickness="0" Background="#F2B632" VerticalContentAlignment="Center">
+                <TextBlock Text="{Binding NextText}" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
+              </Button>
+            </StackPanel>
+          </Panel>
+          <Grid x:Name="SdGrid" ColumnDefinitions="700,32,452" RowDefinitions="Auto,Auto">
+            <Border x:Name="SdCard" MinHeight="452" CornerRadius="16" ClipToBounds="True" Background="#141B2E">
+              <Panel>
+                <StackPanel IsVisible="{Binding Opening}" Margin="30,28" Spacing="16" VerticalAlignment="Center">
+                  <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding OpenTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="56" Foreground="White"/></Viewbox>
+                  <TextBlock x:Name="SdOpen" Text="{Binding OpenText}" FontSize="19" LineHeight="28" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                </StackPanel>
+                <DockPanel IsVisible="{Binding HasMan}">
+                  <Border x:Name="SdFlip" DockPanel.Dock="Top" IsVisible="{Binding Flip}" Background="#FF5E5E" Padding="22,8">
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding FlipText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="22" LetterSpacing="2" Foreground="#1A0606"/></Viewbox>
+                  </Border>
+                  <DockPanel Margin="30,24,30,28">
+                    <Border x:Name="SdBand" DockPanel.Dock="Bottom" CornerRadius="12" Background="{Binding Back}" Padding="22,16" Margin="0,16,0,0" RenderTransformOrigin="50%,50%">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding SignsWith}" Classes="sdHead" Foreground="White" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <c:TeamLogo DockPanel.Dock="Right" Team="{Binding Team}" Width="60" Height="60" ShowText="False" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock x:Name="SdSchool" Text="{Binding School}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/></Viewbox>
+                      </DockPanel>
+                    </Border>
+                    <StackPanel Spacing="10">
+                      <DockPanel>
+                        <TextBlock x:Name="SdWhen" DockPanel.Dock="Right" Text="{Binding When}" Classes="sdHead" Foreground="#F2B632" VerticalAlignment="Center"/>
+                        <ItemsControl ItemsSource="{Binding Stars}">
+                          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate><DataTemplate>
+                            <Path Fill="{Binding}" Width="28" Height="28" Stretch="Uniform" Data="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"/>
+                          </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </DockPanel>
+                      <Button x:Name="SdMan" Command="{Binding OpenManCommand}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Left" ToolTip.Tip="Open his card.">
+                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="SdName" Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="64" Foreground="White"/></Viewbox>
+                      </Button>
+                      <TextBlock x:Name="SdBio" Text="{Binding Bio}" FontSize="18" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                      <TextBlock x:Name="SdOthers" Text="{Binding Others}" Classes="sdText" Foreground="#AEB7C6" IsVisible="{Binding Others, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      <TextBlock x:Name="SdYours" Text="{Binding Yours}" Classes="sdText" FontWeight="SemiBold" Foreground="#F2B632" IsVisible="{Binding Yours, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </StackPanel>
+                  </DockPanel>
+                </DockPanel>
+              </Panel>
+            </Border>
+            <Border x:Name="SdRankBox" Grid.Column="2" CornerRadius="16" Background="#141B2E" Padding="20,18">
+              <StackPanel Spacing="8">
+                <TextBlock Text="CLASS RANKINGS" Classes="sdHead" LetterSpacing="3" Foreground="#F2B632"/>
+                <ItemsControl x:Name="SdRanks" ItemsSource="{Binding Ranks}" Margin="-3,0">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SigningRank">
+                    <Button Command="{Binding Go}" MinHeight="43" Margin="3" Padding="0" CornerRadius="8" BorderThickness="0" Background="{Binding Bg}" ClipToBounds="True"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+                      <Panel>
+                        <Border Classes="sdFlash" Background="#F2B632" Opacity="0" IsHitTestVisible="False"/>
+                        <Grid ColumnDefinitions="38,*,Auto,46" Margin="12,4">
+                          <TextBlock Text="{Binding Rank}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="19" Foreground="#F2B632" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding School}" Classes="sdText" FontWeight="Bold" Foreground="{Binding Ink}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Signed}" Classes="sdSmall" Foreground="#AEB7C6" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                          <TextBlock Grid.Column="3" Text="{Binding Move}" Classes="sdSmall" FontWeight="ExtraBold" Foreground="{Binding MoveInk}" TextAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                      </Panel>
+                    </Button>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <TextBlock Text="ANNOUNCED" Classes="sdHead" Foreground="#AEB7C6" Margin="0,22,0,6" IsVisible="{Binding HasRows}"/>
+          <ItemsControl x:Name="SdRows" ItemsSource="{Binding Rows}" Margin="-4,0" IsVisible="{Binding HasRows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SigningRow">
+              <Button Command="{Binding Go}" MinHeight="44" Margin="4,3" Padding="0" CornerRadius="8" Background="#1A2030" BorderBrush="{Binding Ring}" BorderThickness="2" ClipToBounds="True"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+                <DockPanel>
+                  <Border DockPanel.Dock="Left" Width="6" Background="{Binding Chip}"/>
+                  <TextBlock DockPanel.Dock="Left" Text="{Binding Rank}" Classes="sdSmall" Width="68" TextAlignment="Center" FontWeight="ExtraBold" Foreground="#8E99AD" VerticalAlignment="Center"/>
+                  <StackPanel VerticalAlignment="Center" Margin="0,3,8,3">
+                    <TextBlock Text="{Binding Name}" Classes="sdSmall" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding School}" Classes="sdSmall" Foreground="{Binding Ink}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DockPanel>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="SdFoot" Text="{Binding Foot}" Classes="sdSmall" Foreground="#8E99AD" TextWrapping="Wrap" Margin="0,14,0,0"/>
+        </StackPanel>
+      </Border>
+    </Viewbox>
+  </ScrollViewer>
+</UserControl>

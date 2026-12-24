@@ -26,6 +26,12 @@ public sealed class Recruit
     public int Buzz { get; set; }
     public int? CommittedTo { get; set; }
     public DateOnly? CommittedOn { get; set; }
+    /// <summary>Run 535: the school he backed out on for the one he is committed to now (null: he never flipped, or an older save).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? FlippedFrom { get; set; }
+    /// <summary>Run 535: the schools next in line when he chose, best first (null: not kept for a prospect this far down, or an older save).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? RunnersUp { get; set; }
 
     // The recruiting trail (C3, decision #173): the coached program's own courting. Only one program is courting in
     // the player's name; when the coach changes jobs the old program's effort no longer counts (see CourtedBy).
@@ -471,21 +477,23 @@ public sealed partial class CollegeWorld
     public bool CouldTake(Team t, Recruit r, ClassBoard board, Dictionary<int, int>? ranks = null) =>
         board.Open[t.Id] > 0 && CanTake(t, r) && InReach(t, r, ranks ?? PrestigeRanks(), ReachScale);
 
-    private Team? Choose(Player p, Recruit r, ClassBoard board, Rng rng, Dictionary<int, int>? ranks = null, double scale = 1)
+    private Team? Choose(Player p, Recruit r, ClassBoard board, Rng rng, Dictionary<int, int>? ranks = null, double scale = 1, Finalists? final = null)
     {
         Team? best = null; double top = double.MinValue;
         foreach (var t in Programs)
         {
             if (board.Open[t.Id] <= 0 || !CanTake(t, r) || !InReach(t, r, ranks, scale)) continue;
             double a = Appeal(t, p, r, board, rng, ranks, scale);
+            final?.Add(t.Id, a);
             if (a > top) { top = a; best = t; }
         }
         return best;
     }
 
-    private void Commit(Player p, Recruit r, Team t, DateOnly on, ClassBoard board, Team? flippedFrom = null)
+    private void Commit(Player p, Recruit r, Team t, DateOnly on, ClassBoard board, Finalists final, Team? flippedFrom = null)
     {
         r.CommittedTo = t.Id; r.CommittedOn = on;
+        r.FlippedFrom = flippedFrom?.Id; KeepRunnersUp(r, final);
         board.Seat(t.Id, p.PrimaryPosition, IsElite(p), 1);
         TellCoach(p, r, t, flippedFrom: flippedFrom);
         if (flippedFrom != null)
@@ -526,7 +534,8 @@ public sealed partial class CollegeWorld
                 if (++waiting > open * 1.2) break;
                 double chance = spring ? 0.22 : (0.01 + 0.008 * r.Stars + (r.Stars >= 4 ? 0.02 : 0)) * (early ? 2.5 : 1); // C3: the best decide earlier still, so few top-50 recruits are left for spring
                 if (!rng.Chance(chance)) continue;
-                if (Choose(p, r, board, rng, ranks, spring ? 2 : 1) is { } pick) Commit(p, r, pick, day, board);
+                var final = new Finalists();
+                if (Choose(p, r, board, rng, ranks, spring ? 2 : 1, final) is { } pick) Commit(p, r, pick, day, board, final);
             }
             MarkClassRace(cls, day); // K75 B (run 439): the class-rank race, one mark a Monday
         }
@@ -550,10 +559,12 @@ public sealed partial class CollegeWorld
             // Apr 9) to Arizona and No. 112 to Virginia, and two places went to walk-ons. The draw is still made, so the
             // random stream takes the same steps for him.
             var lean = managed != null && r.Offered && r.CourtedBy == managed.Id && board.Open[managed.Id] > 0 ? LeaningTo(p, r, board) : null;
-            var pick = Choose(p, r, board, rng, null, 2); // no reach for the computer on signing day; your credit at the spring reach
+            var final = new Finalists();
+            var pick = Choose(p, r, board, rng, null, 2, final); // no reach for the computer on signing day; your credit at the spring reach
             if (lean != null && lean == managed) pick = managed;
             if (pick == null) break;
             r.CommittedTo = pick.Id; r.CommittedOn = day;
+            r.FlippedFrom = null; KeepRunnersUp(r, final);
             board.Seat(pick.Id, p.PrimaryPosition, IsElite(p), 1);
             TellCoach(p, r, pick, signingDay: true);
         }
@@ -568,7 +579,10 @@ public sealed partial class CollegeWorld
                 if (board.Open[me.Id] <= 0) break;
                 var r = Recruits[p.Id];
                 if (LeaningTo(p, r, board) != me) continue;
+                var final = new Finalists();
+                foreach (var (t, a) in Considering(p, r, board).Take(Finalists.Kept)) final.Add(t.Id, a);
                 r.CommittedTo = me.Id; r.CommittedOn = day;
+                r.FlippedFrom = null; KeepRunnersUp(r, final);
                 board.Seat(me.Id, p.PrimaryPosition, IsElite(p), 1);
                 TellCoach(p, r, me, signingDay: true);
             }
@@ -584,7 +598,7 @@ public sealed partial class CollegeWorld
     public List<(Team Program, int Points, int Commits, int FiveStars, int FourStars)> ClassRanking(int classOf)
     {
         var by = Recruits.Values.Where(r => r.ClassOf == classOf && r.CommittedTo != null).GroupBy(r => r.CommittedTo!.Value);
-        return by.Select(g => (Program(g.Key)!, g.Sum(r => r.Stars switch { 5 => 100, 4 => 40, 3 => 15, _ => 5 }), g.Count(),
+        return by.Select(g => (Program(g.Key)!, g.Sum(ClassPoints), g.Count(),
                                g.Count(r => r.Stars == 5), g.Count(r => r.Stars == 4)))
                  .OrderByDescending(x => x.Item2).ThenBy(x => x.Item1.Id).ToList();
     }

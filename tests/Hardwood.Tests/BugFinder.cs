@@ -155,6 +155,7 @@ internal sealed class BugFinder
         var names = new List<string> { MainViewModel.MilestonesPage };
         if (_vm.Session is { } s && YearReview.Ready(s)) names.Add(MainViewModel.YearReviewPage);
         if (_vm.Session is { } x && !_vm.Session.InCollege && AllStarShow.Build(x) != null) names.Add(MainViewModel.AllStarPage);   // run 533
+        if (Hardwood.Core.College.SigningDayShow.Ready(_vm.Session?.World.College)) names.Add(MainViewModel.SigningDayPage);   // run 535
         return names;
     }
 
