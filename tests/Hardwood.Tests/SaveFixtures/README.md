@@ -16,8 +16,9 @@ load: `GameSession.Load` refuses them with `RealWorldData.MadeUpSaveMessage` bef
 fixtures (`career-v2` … `career-v12`) were dropped. Real-world careers started in v0.51.0 at format 12, so there is no
 older real save to keep.
 
-**When the save format changes:** bump `SaveFile.SchemaVersion`, make a real-world save with the *previous* version's
-code, add it here as `real-v<N>.hwsave`, and add a row to this table.
+**When the save format changes:** bump `SaveFile.SchemaVersion`, keep every older fixture, make a real-world save in
+the *new* format, add it here as `real-v<N>.hwsave`, and add a row to this table (`SaveCompatibilityTests` wants one for every
+format up to the current one).
 
 ## College saves (K30, run 178)
 
