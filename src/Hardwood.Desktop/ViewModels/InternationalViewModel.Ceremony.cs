@@ -95,11 +95,16 @@ public sealed partial class InternationalViewModel
         if (ShowCeremony)
         {
             int i = _ceremonyShown == null ? -1 : _ceremonies.IndexOf(_ceremonyShown);
+            // Run 538: seen only if the page was on screen: opening the page fills it more than once before anyone sees it.
+            if (ReferenceEquals(Shell.CurrentPage, this)) CeremonyDone();
+            var auto = _ceremonyAuto;
+            _ceremonyAuto = null;
             if (i >= 0) OpenCeremonyAt(i, null); else ShowCeremony = false;
+            _ceremonyAuto = auto;
         }
         // After a new tournament's final, the ceremony comes first, on the page's own view (not over a call-up or the
         // federation); it counts as seen once closed.
-        if (!_backing && !Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh)
+        if (!_backing && !Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh && !(ShowCeremony && (fresh == _ceremonyHeld || fresh == _ceremonyAuto)))
         {
             OpenCeremonyAt(_ceremonies.IndexOf(fresh));
             _ceremonyAuto = fresh;
@@ -122,7 +127,17 @@ public sealed partial class InternationalViewModel
     [RelayCommand] private void OpenGroupTables() => OpenCeremonyAt(LatestMajor, true);
     private int LatestMajor => Session.World.International.Majors.LastOrDefault() is { } rec && _ceremonies.IndexOf(rec) is var i && i >= 0 ? i : 0;
     /// <summary>Run 538: a summer message's link: the ceremony of its tournament.</summary>
-    public void OpenCeremonyOf(string title) { if (_ceremonies.FindIndex(r => r.Title == title) is var i && i >= 0) { CeremonyDone(); OpenCeremonyAt(i); } }
+    public void OpenCeremonyOf(string title)
+    {
+        int i = _ceremonies.FindIndex(r => r.Title == title);
+        if (i < 0 || _ceremonyAuto == _ceremonies[i]) return;   // that one has just opened by itself
+        // Review: another tournament's ceremony opened by itself on the way here and nobody saw it: it stays unseen, for the next visit.
+        _ceremonyHeld = _ceremonyAuto;
+        _ceremonyAuto = null;
+        OpenCeremonyAt(i);
+    }
+    /// <summary>Run 538: an unseen ceremony that waits while the one a message opened is on screen.</summary>
+    private WorldCupRecord? _ceremonyHeld;
     [RelayCommand] private void PrevDraw() => OpenDrawAt(_drawAt - 1);
     [RelayCommand] private void NextDraw() => OpenDrawAt(_drawAt + 1);
     [RelayCommand] private void PrevCeremony() { CeremonyDone(); OpenCeremonyAt(_ceremonyAt - 1); }

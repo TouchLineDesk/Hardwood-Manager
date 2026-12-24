@@ -6,7 +6,7 @@ namespace Hardwood.Core.International;
 /// Run 538 (broadcast package item 6; Danny's canvas board "Olympic groups and medal podium"): a played tournament's group tables
 /// with who went through and why, then its medals. Read from the kept <see cref="WorldCupRecord"/> alone: no draw, nothing saved.
 /// </summary>
-/// <param name="Mine">The nation you coached on the day of the final when it was there, else null.</param>
+/// <param name="Mine">The nation you coached there, else null.</param>
 /// <param name="Tables">The first groups, then (a World Cup) the second-round groups.</param>
 public sealed record MedalShow(WorldCupRecord Rec, string? Mine, IReadOnlyList<MedalShow.Table> Tables)
 {
@@ -48,9 +48,15 @@ public sealed record MedalShow(WorldCupRecord Rec, string? Mine, IReadOnlyList<M
                 tables.AddRange(Stage(rec, pairs, WorldCup.QuarterRound, carried: true));
             }
         }
-        string? mine = s.NationCoachedOn(GameSession.FinalDay(rec));
-        return new(rec, rec.Teams.Any(t => t.Code == mine) ? mine : null, tables);
+        return new(rec, Coached(s, rec), tables);
     }
+
+    private static bool Young(WorldCupRecord rec) => rec.Kind is U23Cup.Kind or YouthCups.U19Kind or YouthCups.U18Kind;
+
+    /// <summary>The nation you coached at a tournament, or null. A youth twelve belongs to whoever holds the job at the summer's jump
+    /// (<see cref="GameSession.CoachOfYouthEvent"/>), a senior one to the coach on the day of the final.</summary>
+    private static string? Coached(GameSession s, WorldCupRecord rec) =>
+        (Young(rec) ? s.CoachOfYouthEvent(rec) : s.NationCoachedOn(GameSession.FinalDay(rec))) is { } code && rec.Teams.Any(t => t.Code == code) ? code : null;
 
     /// <summary>One stage's tables. Who went through is read from the next round's games, so the board can't disagree with the bracket.</summary>
     private static List<Table> Stage(WorldCupRecord rec, List<(string Tab, string Title, List<string> Codes, Func<CupGame, bool> Counts)> groups, string next, bool carried = false)
@@ -77,7 +83,8 @@ public sealed record MedalShow(WorldCupRecord Rec, string? Mine, IReadOnlyList<M
         string to = Next(next);
         string Tag(Row r) => r.Through ? r.Place <= line ? to.ToUpperInvariant() : $"BEST {Place(r.Place).ToUpperInvariant()}: IN"
             : last == null || r.Place != line + 1 || Pct(r) < Pct(last) ? "ELIMINATED"
-            : r.Diff < last.Diff ? "OUT ON POINT DIFF" : "OUT ON RANKING";
+            : r.Diff < last.Diff ? "OUT ON POINT DIFF"
+            : Young(rec) ? "OUT ON TIE-BREAK" : "OUT ON RANKING";   // the youth fields carry no ranking points
         string straight = line == 0 ? "" : line == deepest ? $"Everyone goes on to the {to}" : line == 1 ? $"The winners go to the {to}" : $"The top {Word(line)} go to the {to}";
         string rest = best.Count == 0 ? "" : $"the {(best.Count == 1 ? "best" : Word(best.Count) + " best")} {Place(line + 1)}-placed team{(best.Count == 1 ? "" : "s")} across the groups";
         string note = straight == "" ? rest == "" ? "" : $"{char.ToUpperInvariant(rest[0])}{rest[1..]} go{(best.Count == 1 ? "es" : "")} to the {to}."
@@ -95,11 +102,14 @@ public sealed record MedalShow(WorldCupRecord Rec, string? Mine, IReadOnlyList<M
     public static WorldCupRecord? Story(GameSession s, InboxMessage m)
     {
         if (m.Category != "World") return null;
-        var played = s.CeremonyRecords();
+        // The title first: an inbox row asks this of every world message, and the records take sorting.
         if (m.Title.EndsWith(" win gold", StringComparison.Ordinal))
-            return played.FirstOrDefault(r => m.Title == $"{r.Short}: {r.NameOf(r.Gold)} win gold");
-        bool Of(string kind, string title, WorldCupRecord r) => r.Kind == kind && m.Title.StartsWith($"{title} {r.Year}: ", StringComparison.Ordinal);
-        var many = played.Where(r => Of("Continental", "Continental championships", r) || Of(YouthCups.U18Kind, "U18 championships", r)).ToList();
-        return many.FirstOrDefault(r => s.NationCoachedOn(GameSession.FinalDay(r)) is { } c && r.Teams.Any(t => t.Code == c)) ?? many.FirstOrDefault();
+            return s.CeremonyRecords().FirstOrDefault(r => m.Title == $"{r.Short}: {r.NameOf(r.Gold)} win gold");
+        const string seniors = "Continental championships ", juniors = "U18 championships ";
+        string? kind = m.Title.StartsWith(seniors, StringComparison.Ordinal) ? "Continental" : m.Title.StartsWith(juniors, StringComparison.Ordinal) ? YouthCups.U18Kind : null;
+        if (kind == null) return null;
+        string lead = kind == "Continental" ? seniors : juniors;
+        var many = s.CeremonyRecords().Where(r => r.Kind == kind && m.Title.StartsWith($"{lead}{r.Year}: ", StringComparison.Ordinal)).ToList();
+        return many.FirstOrDefault(r => Coached(s, r) != null) ?? many.FirstOrDefault();
     }
 }
