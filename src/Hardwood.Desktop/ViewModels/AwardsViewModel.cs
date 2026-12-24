@@ -116,7 +116,7 @@ public sealed partial class AwardsViewModel : PageViewModel
 
     // Run 75 (review #13 rank 12): the winners as trophy cards, each vote as a ladder of bars, the teams as chips.
     public string[] Views { get; } = { "Cards", "Full table" };
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable))] private string _view = "Cards";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowCards), nameof(ShowTable), nameof(TableToggle))] private string _view = "Cards";
     public bool ShowCards => View == "Cards";
     public bool ShowTable => !ShowCards;
     public ObservableCollection<WinnerCard> Winners { get; } = new();
@@ -191,14 +191,16 @@ public sealed partial class AwardsViewModel : PageViewModel
         var s = Session;
         var all = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).Concat(s.World.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id);   // H503 (run 371): and the leagues below and abroad
         string Name(int? id) => id is { } i && all.TryGetValue(i, out var p) ? p.Name : "-";
-        Team? ClubOf(int? id) => id is { } i && s.Stats.TryGetValue(i, out var st) ? s.FindTeam(st.TeamId)
+        // Run 533: the season in progress shows a man at the club he is with now, not the one his season's stats began with.
+        bool inProgress = Season?.EndsWith("(in progress)") == true;
+        Team? ClubOf(int? id) => inProgress && id is { } n && all.TryGetValue(n, out var now) && now.TeamId is { } at ? s.FindTeam(at)
+            : id is { } i && s.Stats.TryGetValue(i, out var st) ? s.FindTeam(st.TeamId)
             : id is { } j && all.TryGetValue(j, out var p) && p.TeamId is { } t ? s.FindTeam(t) : null;
         string TeamOf(int? id) => ClubOf(id)?.Abbreviation ?? "FA";
         Player? P(int? id) => id is { } i && all.TryGetValue(i, out var p) ? p : null;
         // A past season's club comes from its vote lines (the team he played for then), never today's club:
         // a winner who has since moved must not take your colours or your accent border (code review, run 75).
         var thenClub = new Dictionary<int, Team>();
-        bool inProgress = Season?.EndsWith("(in progress)") == true;
         Team? ClubAt(int id, string abbr)
         {
             var t = s.League.Teams.FirstOrDefault(x => x.Abbreviation == abbr) ?? (inProgress ? ClubOf(id) : null);
@@ -323,6 +325,7 @@ public sealed partial class AwardsViewModel : PageViewModel
         HasSeason = Season != null;
         BuildDrawn();
         BuildNight();
+        BuildStars();
     }
 
     /// <summary>CS5 (run 135): one college season's honours, from <see cref="Hardwood.Core.College.CollegeWorld.Awards"/>.</summary>

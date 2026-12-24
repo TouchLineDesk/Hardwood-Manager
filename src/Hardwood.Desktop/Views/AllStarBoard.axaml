@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.AllStarBoard"
+             x:DataType="vm:AwardsViewModel">
+  <!-- Run 533 (broadcast package item 6; Danny's canvas board "All-Star starters"): ten cards turned over one at a time on one
+       HSN board, 1280×720 scaled to the page (800 wide with the West under the East on a narrow page; AllStarBoard.axaml.cs). -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="StarCardTemplate" x:DataType="vm:StarCard">
+      <Panel Background="Transparent" Margin="5,0" ToolTip.Tip="{Binding TipNow}">
+        <Button Command="{Binding Go}" IsHitTestVisible="{Binding Open}" Focusable="{Binding Open}" Padding="9,12" CornerRadius="12" ClipToBounds="True"
+                Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <Panel>
+            <TextBlock Text="?" IsVisible="{Binding Closed}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="48" Foreground="#4A5670" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <DockPanel IsVisible="{Binding Open}">
+              <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Pos}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding Accent}"/>
+                <TextBlock Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="60" LineHeight="66" Foreground="White"/>
+                <Border IsVisible="{Binding Captain}" Background="#F2B632" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
+                  <TextBlock Text="CAPTAIN" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                </Border>
+                <Border IsVisible="{Binding Mine}" Background="White" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
+                  <TextBlock Text="YOURS" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                </Border>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Bottom" Spacing="2">
+                <TextBlock Text="{Binding First}" FontSize="13" Foreground="#D5DBE6" TextWrapping="Wrap"/>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Last}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="White"/></Viewbox>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" IsVisible="{Binding HasMore}"><TextBlock Text="{Binding LastMore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="White"/></Viewbox>
+                <TextBlock Text="{Binding Club}" FontSize="13" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Line}" FontSize="13" FontWeight="ExtraBold" Foreground="#F2B632"/>
+                <TextBlock Text="{Binding LineMore}" FontSize="13" FontWeight="ExtraBold" Foreground="#F2B632"/>
+              </StackPanel>
+            </DockPanel>
+            <!-- The light that crosses a card as it turns (AllStarBoard.axaml.cs). -->
+            <Border Classes="starSweep" Width="40" Margin="-9,-12" HorizontalAlignment="Left" Background="#2EFFFFFF" IsVisible="False" IsHitTestVisible="False"/>
+          </Panel>
+        </Button>
+      </Panel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Panel x:Name="Board" Width="1280" Height="720" ClipToBounds="True">
+      <Panel.Background>
+        <RadialGradientBrush Center="50%,0%" GradientOrigin="50%,0%" RadiusX="70%" RadiusY="70%">
+          <GradientStop Color="#1D2A4A" Offset="0"/><GradientStop Color="#0B0F19" Offset="1"/>
+        </RadialGradientBrush>
+      </Panel.Background>
+      <StackPanel x:Name="AsHead" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,28,0,0" Spacing="2">
+        <TextBlock x:Name="AsKicker" Text="{Binding StarKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="4" Foreground="#F2B632" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="AsTitle" Text="THE STARTERS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="48" Foreground="White" HorizontalAlignment="Center"/>
+      </StackPanel>
+      <StackPanel x:Name="AsEast" Width="590" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="43,132,0,0" Spacing="8">
+        <TextBlock Text="EAST" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" LetterSpacing="2" Foreground="#6EA8FF" Margin="5,0,0,0"/>
+        <ItemsControl x:Name="AsEastCards" ItemsSource="{Binding StarEast}" ItemTemplate="{StaticResource StarCardTemplate}" Height="330" ClipToBounds="False">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel x:Name="AsWest" Width="590" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,132,43,0" Spacing="8">
+        <TextBlock Text="WEST" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" LetterSpacing="2" Foreground="#FF8A8A" Margin="5,0,0,0"/>
+        <ItemsControl x:Name="AsWestCards" ItemsSource="{Binding StarWest}" ItemTemplate="{StaticResource StarCardTemplate}" Height="330" ClipToBounds="False">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+      <Viewbox x:Name="AsResultBox" StretchDirection="DownOnly" MaxWidth="1180" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,98">
+        <TextBlock x:Name="AsResult" Text="{Binding StarResult}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" LetterSpacing="1" Foreground="White"/>
+      </Viewbox>
+      <!-- Under the cards; on a narrow page beside the title, so the reveal needs no scrolling. -->
+      <StackPanel x:Name="AsButtons" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,32">
+        <Button x:Name="AsNext" Command="{Binding StarNextCommand}" IsVisible="{Binding StarsLeft}" Height="48" Padding="24,0" CornerRadius="8" BorderThickness="0" Background="#F2B632" VerticalContentAlignment="Center">
+          <TextBlock Text="{Binding StarNextText}" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
+        </Button>
+        <Button x:Name="AsAll" Command="{Binding StarAllCommand}" IsVisible="{Binding StarsLeft}" Height="48" Padding="20,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+          <TextBlock Text="Reveal all" FontSize="15" FontWeight="Bold" Foreground="White"/>
+        </Button>
+        <Button x:Name="AsRestart" Command="{Binding StarRestartCommand}" IsVisible="{Binding CanStarRestart}" Height="48" Padding="20,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+          <TextBlock Text="Start over" FontSize="15" FontWeight="Bold" Foreground="White"/>
+        </Button>
+      </StackPanel>
+    </Panel>
+  </Viewbox>
+</UserControl>

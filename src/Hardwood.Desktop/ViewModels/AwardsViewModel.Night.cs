@@ -47,9 +47,9 @@ public sealed partial class AwardsViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanNightNext), nameof(CanNightBack))] private bool _hasNight;
     /// <summary>The rest of the season's honours wait under the board until its winner has been named once, so the
     /// trophy cards and the vote don't give the reveal away.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTableButton))] private bool _nightHolds;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTableButton), nameof(HonoursShown))] private bool _nightHolds;
     /// <summary>The vote tables would name the winner, so their switch waits with the cards (review, run 511).</summary>
-    public bool ShowTableButton => HasSeason && !NightHolds;
+    public bool ShowTableButton => HasSeason && HonoursShown;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NightOnTitle), nameof(NightOnFinalists), nameof(NightOnWinner), nameof(NightNextText), nameof(CanNightNext), nameof(CanNightBack))]
     private int _nightStep;
     /// <summary>Bumped only when a new beat lands (a step or a season), so the view plays its snap-in once per beat.</summary>

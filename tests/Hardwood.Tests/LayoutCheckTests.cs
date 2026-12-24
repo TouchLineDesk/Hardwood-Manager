@@ -330,6 +330,13 @@ public class LayoutCheckTests
             a.BuildCards();
             a.NightNextCommand.Execute(null);
         });
+        // Run 533: the All-Star starters' board, all ten out, with the longest real names among them.
+        yield return ("All-Star starters", v =>
+        {
+            Run533AllStarTests.Seed(v.Session!);
+            v.Navigate(MainViewModel.AllStarPage);
+            ((AwardsViewModel)v.CurrentPage!).StarAllCommand.Execute(null);
+        });
         // Run 75 (review #13 rank 12): Awards opens on cards; its vote tables are checked here.
         yield return ("Awards table", v =>
         {
