@@ -15,6 +15,7 @@ namespace Hardwood.Tests.LowerCareers;
 
 /// <summary>Run 493 (L9): the Profile's Legacy tab draws a lower US club's climb (a column of tiers per season) and the men
 /// who came up with you, without cutting anything at 1480 and 1280.</summary>
+[Collection(SharedUiState.Name)]
 public class ClimbUiTests
 {
     [AvaloniaFact]

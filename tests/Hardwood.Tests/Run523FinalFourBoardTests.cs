@@ -15,6 +15,7 @@ namespace Hardwood.Tests;
 /// Run 523, broadcast package item (6), the Final Four, the title game and the champions (notebook note
 /// <c>danny-broadcast-graphics-dec22</c>): three boards read from the season's games, each opening once it has happened.
 /// </summary>
+[Collection(SharedUiState.Name)]
 public class Run523FinalFourBoardTests
 {
     private readonly ITestOutputHelper _out;
