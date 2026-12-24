@@ -249,7 +249,7 @@ public class Run363StandingsLeadersTests
             vm.Nav.First(n => n.Name == "Standings").Command!.Execute(null);
             var pro = Assert.IsType<StandingsViewModel>(vm.CurrentPage);
             Assert.True(pro.IsPro);
-            Assert.Equal(new[] { "Table", "Leaders", "Awards race", "Playoff race" }, pro.Tabs.Select(t => t.Label));   // run 517: the race board
+            Assert.Equal(new[] { "Table", "Leaders", "Awards race", "Playoff race", "Power rankings" }, pro.Tabs.Select(t => t.Label));   // runs 517 and 531: the HSN boards
             Assert.DoesNotContain(pro.Groups.SelectMany(g => g.Rows), r => r.Mine);
             foreach (var tab in pro.Tabs) tab.Go.Execute(null);
         }
