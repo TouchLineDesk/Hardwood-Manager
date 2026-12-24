@@ -120,6 +120,13 @@ internal sealed class BugFinder
             SweepPage(name, when, press && !_pressed.Contains($"{Career}|{name}|{_vm.Session?.Phase}"));
             _pressed.Add($"{Career}|{name}|{_vm.Session?.Phase}");
         }
+        // Hunt 104: tabs drawn as buttons are pressed in passing but never looked at or pressed into (run 529's Milestones on History,
+        // run 530's Year in review on Profile). Both are link targets, so they are swept as pages of their own.
+        foreach (var name in LinkedTabs())
+        {
+            SweepPage(name, when, press && !_pressed.Contains($"{Career}|{name}|{_vm.Session?.Phase}"));
+            _pressed.Add($"{Career}|{name}|{_vm.Session?.Phase}");
+        }
         foreach (var nav in _vm.Nav) _pressed.Add($"{Career}|{nav.Name}|{_vm.Session?.Phase}");
         SweepNation(when, press);
         // Linked pages: a player, another club and a box score, each with a way back.
@@ -138,6 +145,15 @@ internal sealed class BugFinder
             ? new[] { MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, MainViewModel.LeadersPage, MainViewModel.BubbleWatchPage, "Board" }
             : new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.PowerRankingsPage, MainViewModel.FinalsPage };
         return names.Where(n => n != MainViewModel.FinalsPage || _vm.Session is { } s && Hardwood.Core.Season.FinalsShow.Drawn(s)).Where(n => _vm.Nav.Any(x => x.Name == n && !x.IsVisible) && !_vm.IsClosed(n)).ToList();
+    }
+
+    /// <summary>Tabs inside a page that a link opens: History's Milestones, and Profile's Year in review from the season's review until
+    /// the summer's business is done.</summary>
+    private List<string> LinkedTabs()
+    {
+        var names = new List<string> { MainViewModel.MilestonesPage };
+        if (_vm.Session is { } s && YearReview.Ready(s)) names.Add(MainViewModel.YearReviewPage);
+        return names;
     }
 
     private static DepthChart? CopyOf(DepthChart? dc) =>
@@ -215,7 +231,8 @@ internal sealed class BugFinder
         Press(back);
         Settle();
         if (_vm.CurrentPage == opened) Add("dead end", page, $"Back on the {page.ToLower()} didn't leave the page", true);
-        else if (_vm.CurrentPage is PageViewModel p && p.Title is { } t && _vm.Nav.FirstOrDefault(n => n.IsActive)?.Name is { } active && active != from)
+        else if (_vm.CurrentPage is PageViewModel p && p.Title is { } t && _vm.Nav.FirstOrDefault(n => n.IsActive)?.Name is { } active && active != from
+                 && !(from == "Roster" && active == "Squad"))   // the roster is the Squad page's Players tab: every hunt logged this as a dead end
             Add("dead end", page, $"Back on the {page.ToLower()} went to {active}, not {from}");
     }
 
