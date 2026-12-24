@@ -1,0 +1,115 @@
+# Hardwood Manager: repo guide
+
+A Football Manager-style basketball game for Windows: C# / .NET 10, an Avalonia desktop app over a headless core, one SQLite file per save.
+This is the short guide to where things live and which rules a change must keep. It leaves out history, version numbers and the work queue.
+
+More detail: `docs/phase1-map.md` (the engine and the session; its line counts and pinned numbers are old, its invariants stand), `docs/balance-audit.md`, `tools/README.md`, `tests/Hardwood.Tests/SaveFixtures/README.md`. `README.md` describes an early phase of the game.
+
+## 1. Layout
+
+| Path | What it is |
+|---|---|
+| `src/Hardwood.Core` | The whole game with no UI: model, engine, seasons, world, saves. Real data is in `RealWorld/Data/*.json`. |
+| `src/Hardwood.Desktop` | The Avalonia app (assembly `HardwoodManager`): `ViewModels/`, `Views/`, `Controls/`, `Graphics/`, `Audio/`, `Portraits/`, `Assets/`. |
+| `src/Hardwood.Cli` | Headless runner: seasons, single games, `bench`, `audit`, `madness`, `calib`, `realcheck`. |
+| `src/Hardwood.Voice` | The optional studio voice pack. Not in `Hardwood.sln`, not referenced by the game, and stays on `net8.0` (the reason is in its csproj). |
+| `tests/Hardwood.Tests` | xUnit and headless Avalonia tests, `SaveFixtures/`, the layout gate, screenshots, the bug finder. |
+| `tools/` | `CriticBot` and `TacticsLab` (not in the solution: build them again after changing Core), `ci/` (test shards), `Assets/`, `Render/`, `Voice/`, `data/`. |
+
+### Where the systems live (`src/Hardwood.Core`)
+
+| System | Start at |
+|---|---|
+| One game, possession by possession | `Engine/GameSimulator.cs`; every tunable in `Engine/EngineConfig.cs` |
+| Tactics, coaching, rotations | `Engine/Tactics.cs`, `CoachAi.cs`, `Lineups.cs`, `Timeouts.cs`, `Tiredness.cs`, `InjuryEngine.cs` |
+| Commentary | `Engine/PlayByPlay.cs`, `Presentation/GameCalls.cs`, `Presentation/CrunchCalls.cs` |
+| The 2D match | `Presentation/PossessionChoreographer.cs` makes the movement; `Desktop/Controls/MatchCourt.cs` draws it |
+| A career | `Season/GameSession.cs` and its partials, `Season/GameSession.<Topic>.cs` |
+| The day loop | `Season/GameSession.Day.cs` (`AdvanceDay`) |
+| Your job and the board | `Jobs/Board.cs`, `Season/GameSession.SeasonFate.cs`, `GameSession.JobMarket.cs`, `GameSession.Career.cs` |
+| The summer, contracts, market | `Season/Offseason.cs`, `GameSession.Offseason.cs`, `ContractMarket.cs`, `TransferMarket.cs`, `Budgets.cs` |
+| Every league but the NBA | `World/GameWorld.cs`, `CompetitionSeason.cs`, `UsaPyramid.cs`; quick results in `World/QuickSim.cs` |
+| College | `College/CollegeWorld.cs` and the files beside it |
+| National teams and FIBA | `International/` |
+| People, morale, media | `People/PeopleEngine.cs`, `People/Media.cs`, `Season/StudioShow.cs` |
+| The assistant | `Guide/Assistant.cs` |
+| Saves | `Persistence/` |
+
+Read-only boards (`Season/FinalsShow.cs`, `HotSeat.cs`, `MilestoneChase.cs` ...) are records built from a session. The page's view model turns them into text and colours.
+
+## 2. Build and test
+
+- **SDK:** .NET 10 (`global.json`). In a fresh container unpack `dotnet-sdk-10.0.404-linux-x64.tar.gz` from `builds.dotnet.microsoft.com` into `~/.dotnet` and put that on `PATH`.
+- **Build:** `dotnet build Hardwood.sln`. **Run:** `dotnet run --project src/Hardwood.Desktop`.
+- **Never run `dotnet test` without a `--filter` locally.** The suite takes well over an hour on two cores; CI runs all of it. Run:
+  - your own tests: `dotnet test tests/Hardwood.Tests --no-build --filter "FullyQualifiedName~MyTests"`;
+  - the groups your change touches (for a live-game screen, every file in `grep -l SimToEnd tests/Hardwood.Tests/*.cs`);
+  - `CharacterizationTests` for anything in Core that could reach a result or a random draw.
+- **The layout gate, before every push that touches `src/Hardwood.Desktop` or on-screen text:** `--filter "FullyQualifiedName~LayoutCheckTests"`. It opens the main pages at several window and text sizes and fails on cut or hidden text. `HW_LAYOUT_ONLY=Squad,Tactics` checks some pages; `HW_LAYOUT_SHOTS=<dir>` saves pictures. A new page goes in its page list. It can't see text drawn inside a chart or bitmap: look at those.
+- **Look at the screen you changed:** `HW_SCREENSHOT_DIR=<dir>` with `ScreenshotTests`, or capture the page in your own test. Check 1480 px, 1280 px, and 1280 px at 130% text.
+- **CI** (`.github/workflows/ci.yml`): three test shards in Release (`tools/ci/shard.py` splits the classes by `timings.json`), an aggregate check named `test`, and a Windows publish. A push to a PR cancels that PR's older run.
+- **Releases:** a merge to `main` that changes `VERSION` publishes the Windows zip (`release.yml`). No bump, no release. Never tag or release by hand.
+- **Balance:** a change to the engine, ageing, money or league movement needs `audit` on two seeds or more, before and after (`tools/README.md` has the commands). An engine change is also judged on the 2D match: no snapping, no aimless wandering, events where the players are.
+
+## 3. Invariants
+
+1. **Core has no UI.** No Avalonia types, brushes or view models in `src/Hardwood.Core`; colours are hex strings there.
+2. **Presentation never changes a result.** Commentary, the 2D match, boards, sound and studio shows read what happened. They don't write to the session or draw from its streams.
+3. **The same seed gives the same game.** The play log on or off, and a live game stepped to its end or simulated, all give the same box score. Watching your game plays the same day as Continue.
+4. **`CharacterizationTests` pin this by hash.** A refactor, a speed-up or a display change must leave every pin alone. If one moves, find the draw or the order you changed. Re-pin only when the change is *meant* to move results (or, for the play-by-play pin, the wording): in the same PR, with a comment saying why and the old value.
+5. **Order is part of the result.** The steps of `EndDay`, the order of games in a day and the order of players in a list all decide who gets which random number. Don't reorder them in passing. Break sort ties by something stable (`Id`, or `StringComparer.Ordinal` on a name).
+6. **A seeded test that breaks after an intended engine change** usually assumed one lucky result. Fix the assumption; don't hunt for a new seed.
+
+## 4. Random numbers
+
+All of the simulation uses `Rng` (`src/Hardwood.Core/Rng.cs`). Never `new Random()` or `string.GetHashCode()` for anything that reaches a result or a save: neither is stable.
+
+| Stream | Owner | Who may draw |
+|---|---|---|
+| `GameSession._rng` | the session | The day loop and the summer, in their fixed order; one seed for each NBA game. |
+| `GameWorld._rng` | the world | Leagues outside the NBA, college, the pyramid, the world's market. |
+| A game's own `Rng(seed)` | `GameSimulator` | Only that game's possessions, and the injury roll after it. |
+| `CareerRng(salt)` | `GameSession.Career.cs` | Moves while you are in work (approaches, step-up openings) and the coaching carousel. A stream per day and salt. |
+| `new Rng(Seed ^ constant ^ ...)` | the feature | Everything else: draws, cups, FIBA events, owners' names. |
+
+- **A new feature gets its own stream**: `new Rng(Seed ^ <your own constant> ^ <year or date>)`. One extra draw from `_rng` moves every later result in every seeded career.
+- **Saving draws.** Each save takes one number from the session's stream and one from the world's, then restarts both from what it wrote, so playing on equals loading. Don't add a `SaveNow()` or change how often the game saves without expecting seeded results to move.
+- **A choice only for display** (a phrase, a voice, a camera) uses a stable hash (the FNV-1a helpers) or a private generator seeded from fixed data, as the choreographer does. Never a stream above.
+
+## 5. Saves
+
+- **A career must never stop loading.** `SaveCompatibilityTests` and `CollegeSaveCompatibilityTests` load every file in `SaveFixtures/`.
+- `SaveNow` writes five stores in one transaction (`SaveAllStore`): `SaveFile`, `SessionStore`, `WorldStore`, `PeopleStore`, `CareerStore`.
+- **Prefer an optional field** on a record already stored as JSON: a safe default, plus a test that loads it with the field missing. No format bump. Don't rename, retype or remove a stored field.
+- **A real format change** bumps `SaveFile.SchemaVersion` (or `CollegeMigrations.Current` for the college record) and adds a fixture made with the *previous* build. The steps are in `SaveFixtures/README.md`.
+- **Prefer deriving to storing.** If a page can work something out from what is kept, don't save it. Say so on screen when an older save can't answer.
+- Real-world careers only. Made-up (NABL) saves are refused on purpose.
+
+## 6. Licensing: this repo and its releases are public
+
+- **No real logos, jerseys or player photos** in the repo or a release. The game reads those from the player's own folder (`Graphics/`, `HW_GRAPHICS_PACK`). Crests, jerseys and cards are drawn in code.
+- **Licensed audio lives only in a private repo.** `release.yml` fetches it with a secret and passes `LicensedAudioDir`. Never commit those files; the game must build and play without them.
+- **Every bundled asset** (font, icon, texture, sound, render) goes in `THIRD-PARTY-NOTICES.md` with its source and licence.
+- **Real:** leagues, clubs, arenas, history, NBA players, college programs. **Invented:** the media brands (HSN, never a real network), high-school and college players. A made-up player never gets a real player's full name (`RealWorld/RealNames.cs`).
+- A new package needs a stated reason and a licence check, and must work offline.
+
+## 7. Lessons about the code
+
+**Text and layout**
+- Real names are long. Try "Shai Gilgeous-Alexander", "Mississippi Valley State", "Texas A&M-Corpus Christi". CI's fonts run a few pixels wider than a dev container's, so leave slack.
+- A line that can run long needs `TextWrapping="Wrap"`. A page number and the table beside it must come from the same rule.
+- Name the top league with `Brand.Top` / `Brand.TopShort` (name packs can rename it), and seasons with `JobRecords.Season(year)`: `League.Season` is the start year.
+- `MyRecord` is the club's whole season; `OwnSeasonRecord()` is only the games you coached. Don't credit a coach hired in January with the autumn.
+- The session's `Phase` follows the NBA's calendar. For a club abroad, in the pyramid or in college ask about its own season (`MySeasonDone`, `ReviewedThisSeason`).
+
+**Avalonia**
+- Bindings are not compiled by default: a misspelt one fails silently. Test that the text is on screen.
+- `DrawImage`'s source rectangle is in bitmap pixels, not device-independent units. Bitmaps shared across threads need `SetImmutable()`.
+- A page's view model is filled before its view exists. An entrance animation is kept as "due" and played when the board is first on screen (`MilestoneChaseBoard`). Boards have a static `Motion` switch: turn it off in tests and pictures.
+- `CaptureRenderedFrame` can be one frame behind after a size change: assert on layout bounds.
+
+**C# and tests**
+- A record compares list members by reference, so two equal-looking records with lists differ.
+- Format numbers and dates that are read back, or tested, with `CultureInfo.InvariantCulture`.
+- Set the static switches a test changes (`Brand`, `AppSettings`, `Motion`) back in a `finally`.
+- The bug finder and other opt-in tests report a pass in under a millisecond when their variable isn't set: read their report file, not the test result.
