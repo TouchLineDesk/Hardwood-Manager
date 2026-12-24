@@ -225,6 +225,8 @@ public sealed partial class MainViewModel : ViewModelBase
     public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or FinalsPage or BubbleWatchPage ? "Standings" : page;
     /// <summary>Run 529: the History page on its Milestones tab (a link target, not a page of its own).</summary>
     public const string MilestonesPage = "Milestone chase";
+    /// <summary>Run 530: the Profile page on its Year in review tab (a link target too).</summary>
+    public const string YearReviewPage = "Year in review";
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
@@ -247,6 +249,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (InLiveGame) return; // finish the game first
         if (name == MilestonesPage) { Navigate("History"); if (CurrentPage is HistoryViewModel h) h.Tab = HistoryViewModel.MilestonesTab; return; }   // run 529
+        if (name == YearReviewPage) { Navigate("Profile"); if (CurrentPage is ProfileViewModel { HasYear: true } pf) pf.View = ProfileViewModel.YearTab; return; }   // run 530
         if (IsClosed(name)) name = "Board";
         // N1b (run 325): the nation stays on only for the pages that follow the switch. Going anywhere else is going back to the
         // club, so the flag goes dark there and pressing it always shows something (run 324's finder: on Inbox or Schedule a lit

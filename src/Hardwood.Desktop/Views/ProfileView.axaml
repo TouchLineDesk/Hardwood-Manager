@@ -2,12 +2,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
              x:Class="Hardwood.Desktop.Views.ProfileView"
              x:DataType="vm:ProfileViewModel">
   <!-- Run 361 (`danny-profile-mockup-dec5`): you, the coach, as drawn. Colours and wording follow the mock-up; every number is the career's. -->
   <ScrollViewer>
     <StackPanel Spacing="12" Margin="0,0,12,12">
-      <Border x:Name="YouPanel" Background="{Binding Banner}" BorderBrush="{Binding Ring}" BorderThickness="1" CornerRadius="10" Padding="20,16">
+      <Border x:Name="YouPanel" IsVisible="{Binding !IsYear}" Background="{Binding Banner}" BorderBrush="{Binding Ring}" BorderThickness="1" CornerRadius="10" Padding="20,16">
         <c:SplitPanel Ratio="1.7" StackBelow="860" Gap="18">
           <Grid ColumnDefinitions="Auto,*">
             <Border Width="86" Height="86" CornerRadius="43" BorderBrush="{Binding Ring}" BorderThickness="3" Background="#262C38" Margin="0,0,18,0" VerticalAlignment="Center">
@@ -43,6 +44,9 @@
       </Border>
 
       <ItemsControl Classes="drawnTabs" x:Name="ProfileTabs" ItemsSource="{Binding Tabs}" HorizontalAlignment="Right"/>
+
+      <!-- Run 530: your year in review, from the season review until the next season. -->
+      <v:YearReviewBoard x:Name="YearTab" IsVisible="{Binding IsYear}"/>
 
       <c:SplitPanel x:Name="CoachTab" IsVisible="{Binding IsCoach}">
         <Border x:Name="AttributesPanel" Classes="recruitCard" Padding="12">

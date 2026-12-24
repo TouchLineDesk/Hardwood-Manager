@@ -167,7 +167,7 @@ public sealed partial class GameSession
     private HashSet<int>? _myGraduates;
 
     /// <summary>CP3: a program's graduates of one summer, from the alumni record (survives a save and load).</summary>
-    private HashSet<int>? GraduatesOf(Team program, int summer) =>
+    internal HashSet<int>? GraduatesOf(Team program, int summer) =>
         World.College?.Alumni.Where(kv => kv.Value.ProgramId == program.Id && kv.Value.Year == summer).Select(kv => kv.Key).ToHashSet();
 
     /// <summary>Abroad: what the sporting director did over the summer.</summary>
