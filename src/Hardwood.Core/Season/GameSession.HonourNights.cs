@@ -134,7 +134,7 @@ public sealed partial class GameSession
         }
         else
         {
-            title = $"{home.FullName} raise {p.Name}'s jersey to the rafters";
+            title = JerseyNightTitle(home, p);
             body = $"Before tonight's game against the {away.FullName}, the {home.FullName} retired {p.Name}'s jersey. {SeasonsAt(p.Id, home)} "
                 + "His banner hangs in the rafters for good, and nobody wears it again.";
         }
@@ -151,8 +151,13 @@ public sealed partial class GameSession
     {
         if (BookSeasonsAt(id, club) is { } kept) return kept;   // run 490 (L7): a lower club's legend, from its book
         if (!League.Careers.TryGetValue(id, out var c) || !c.GamesByTeam.TryGetValue(club.Id, out int games) || games <= 0) return "";
+        return GamesLine(games) + ".";
+    }
+
+    internal static string GamesLine(int games)
+    {
         int seasons = Math.Max(1, (int)Math.Round(games / 75.0));
-        return $"He played {games:N0} games for them, about {seasons} season{(seasons == 1 ? "" : "s")}.";
+        return $"He played {games:N0} games for them, about {seasons} season{(seasons == 1 ? "" : "s")}";
     }
 
     private Team? MainClub(CareerTotals c) =>

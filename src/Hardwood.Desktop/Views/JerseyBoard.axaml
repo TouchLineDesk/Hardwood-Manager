@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.JerseyBoard"
+             x:DataType="vm:JerseyBoardModel">
+  <!-- Run 537 (broadcast package item 6; Danny's canvas board "Jersey retirement"): the banner goes up between the club's other
+       retired numbers. 1280 wide scaled to the page, 800 on a narrow page (JerseyBoard.axaml.cs). -->
+  <UserControl.Resources>
+    <DataTemplate x:Key="Hung" x:DataType="vm:HungJersey">
+      <Button Command="{Binding Pick}" Width="92" Height="150" Padding="0" BorderThickness="0" Background="Transparent" ToolTip.Tip="{Binding Tip}"
+              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Panel>
+          <Path Data="M1,0 L91,0 L91,128 L46,149 L1,128 Z" Fill="{Binding Fill}" Stroke="{Binding Accent}" StrokeThickness="1"/>
+          <StackPanel Margin="6,14,6,0" Spacing="4" VerticalAlignment="Top">
+            <TextBlock Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Accent}" HorizontalAlignment="Center"/>
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding Ink}"/></Viewbox>
+          </StackPanel>
+        </Panel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" IsVisible="{Binding HasBoard}">
+    <Border x:Name="Board" Width="1280" ClipToBounds="True">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#05070C" Offset="0"/><GradientStop Color="#10151F" Offset="1"/></LinearGradientBrush>
+      </Border.Background>
+      <Panel>
+        <Path x:Name="JbBeam" Data="M102,0 L238,0 L340,660 L0,660 Z" Width="340" Height="660" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False" IsVisible="{Binding !Waiting}">
+          <Path.Fill><LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%"><GradientStop Color="#38FFF0C8" Offset="0"/><GradientStop Color="#00FFF0C8" Offset="0.8"/></LinearGradientBrush></Path.Fill>
+        </Path>
+        <StackPanel>
+          <!-- The rafter, and the banners hanging from it. -->
+          <Border Height="26" Background="#1A1F2B"/>
+          <Panel Height="396">
+            <ItemsControl x:Name="JbLeft" ItemsSource="{Binding LeftSide}" ItemTemplate="{StaticResource Hung}" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <ItemsControl x:Name="JbRight" ItemsSource="{Binding RightSide}" ItemTemplate="{StaticResource Hung}" HorizontalAlignment="Right" VerticalAlignment="Top">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Panel x:Name="JbBanner" Width="240" Height="380" HorizontalAlignment="Center" VerticalAlignment="Top">
+              <Path Data="M1,0 L239,0 L239,334 L120,379 L1,334 Z" Fill="{Binding Fill}" Stroke="{Binding Accent}" StrokeThickness="2"/>
+              <StackPanel Margin="16,24,16,0" VerticalAlignment="Top" Spacing="4">
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock x:Name="JbClub" Text="{Binding Club}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Accent}"/></Viewbox>
+                <TextBlock x:Name="JbNumber" Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="136" Foreground="{Binding Ink}" HorizontalAlignment="Center"/>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock x:Name="JbLast" Text="{Binding Last}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="{Binding Accent}"/></Viewbox>
+                <TextBlock x:Name="JbUnder" Text="{Binding Under}" FontSize="13" FontWeight="Bold" Foreground="{Binding Ink}" HorizontalAlignment="Center"/>
+              </StackPanel>
+            </Panel>
+          </Panel>
+          <StackPanel x:Name="JbText" Margin="24,10,24,0" Spacing="4">
+            <TextBlock x:Name="JbKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="4" Foreground="#F2B632" HorizontalAlignment="Center"/>
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock x:Name="JbTitle" Text="{Binding Title}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/></Viewbox>
+            <TextBlock x:Name="JbLine" Text="{Binding Line}" FontSize="16" Foreground="#C3CAD6" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding Line, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock x:Name="JbWhen" Text="{Binding When}" FontSize="16" Foreground="#AEB7C6" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+          <ItemsControl x:Name="JbStats" ItemsSource="{Binding Stats}" Margin="17,18,17,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:NightStat">
+              <Border Margin="7,0" CornerRadius="12" Background="#EB1A2030" Padding="14,12">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Value}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="34" Foreground="White"/>
+                  <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#F2B632" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <DockPanel Margin="24,16,24,24">
+            <TextBlock x:Name="JbCount" DockPanel.Dock="Left" Text="{Binding Count}" FontSize="15" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+              <Button x:Name="JbPlayer" Command="{Binding OpenManCommand}" IsVisible="{Binding HasPlayer}" Height="46" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center" ToolTip.Tip="Open his profile card">
+                <TextBlock Text="His profile" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="JbAgain" Command="{Binding RaiseCommand}" Height="46" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="#1A2030" VerticalContentAlignment="Center">
+                <TextBlock Text="Raise it again" FontSize="15" FontWeight="Bold" Foreground="White"/>
+              </Button>
+              <Button x:Name="JbNext" Command="{Binding NextCommand}" IsVisible="{Binding HasMore}" Height="46" Padding="22,0" CornerRadius="8" BorderThickness="0" Background="#F2B632" VerticalContentAlignment="Center">
+                <TextBlock Text="Next banner" FontSize="15" FontWeight="ExtraBold" Foreground="#141007"/>
+              </Button>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Viewbox>
+</UserControl>

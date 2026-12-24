@@ -75,7 +75,8 @@ public static class InboxRules
     /// <summary>Run 525: this season's Finals messages open the HSN Finals board, for a coach who has its tab (H712: in the NBA, or out
     /// of work), your players' milestones the milestone chase (run 529), your season review the year in review (run 530),
     /// a results message with the power rankings in it their board (run 531), the columnists' picks the season preview while it is up (run 534),
-    /// this season's All-Star Game message the starters' reveal (run 533), the college coach's signing-day message its board (run 535); every other message goes by its category.</summary>
+    /// this season's All-Star Game message the starters' reveal (run 533), the college coach's signing-day message its board (run 535),
+    /// a retired jersey's message his banner on the club's page (run 537); every other message goes by its category.</summary>
     public static (string text, string? page) Link(GameSession s, InboxMessage m) =>
         (!s.Employed || s.InNabl) && FinalsShow.IsStory(s, m) ? (MainViewModel.FinalsPage, MainViewModel.FinalsPage)
         : YearReview.IsStory(s, m) ? (MainViewModel.YearReviewPage, MainViewModel.YearReviewPage)   // run 530
@@ -84,6 +85,7 @@ public static class InboxRules
         : GameSession.IsProudMoment(m) && m.Title.StartsWith(GameSession.HonoursLead, StringComparison.Ordinal) ? ("Awards", "Awards")   // run 532
         : SeasonPreview.IsStory(s, m) ? (MainViewModel.SeasonPreviewPage, MainViewModel.SeasonPreviewPage)   // run 534
         : Hardwood.Core.College.SigningDayShow.IsStory(s, m) ? (MainViewModel.SigningDayPage, MainViewModel.SigningDayPage)   // run 535
+        : JerseyShow.Story(s, m) is { } jersey ? ("His banner", MainViewModel.JerseyLink(jersey.Club, jersey.PlayerId))   // run 537
         : m.Category == "League" && m.Title.StartsWith("Milestone: ", StringComparison.Ordinal) ? ("Milestones", MainViewModel.MilestonesPage) : Link(m);   // run 529
 
     /// <summary>The link button under a message: its words and the page it opens (null: none).</summary>

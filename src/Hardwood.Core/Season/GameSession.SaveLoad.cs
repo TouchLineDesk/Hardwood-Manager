@@ -49,6 +49,7 @@ public sealed partial class GameSession
         HealDuplicatePlayers();
         CommitNationalSide(); // N1 (run 323): the national side's edits into the save
         CommitU23Side(); // run 421: and the U23 side's
+        KeepOutsideNumbers();
         LastSaved = Today; LastSavedAt = DateTime.Now; _lastSavedPhase = Phase;
         // A college program you coach keeps its staff in the save like a club abroad (C2).
         var clubs = World.Clubs.Concat(World.College?.Programs.Where(t => t.Staff.Count > 0) ?? Enumerable.Empty<Team>());
@@ -121,6 +122,7 @@ public sealed partial class GameSession
         var session = save.LoadSession(league, world);
         save.LoadPeople(session);
         save.LoadCareer(session);
+        session.RestoreOutsideNumbers();   // run 537
         session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
         session.SettlePace();
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books

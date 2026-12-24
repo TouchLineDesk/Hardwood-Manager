@@ -20,7 +20,7 @@ public sealed partial class GameSession
     public string LegacyTitle(List<LegacyInductee> cls)
     {
         var top = cls[0];
-        if (top.Jersey is { } n) return $"Into the rafters: No. {n}, {top.Name}";
+        if (top.Jersey != null) return RaftersTitle(top);
         return cls.Count == 1 ? $"{top.Name} joins the {HumanTeam.FullName} Hall of Fame" : $"{cls.Count} seniors join the {HumanTeam.FullName} Hall of Fame";
     }
 

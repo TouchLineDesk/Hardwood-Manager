@@ -128,6 +128,17 @@ public sealed partial class TeamViewModel
     [ObservableProperty] private List<ColourSwatch> _colourSwatches = new();
     private int _kit;
 
+    /// <summary>Run 537: the club's retired numbers, on the board over the Legacy tab.</summary>
+    public JerseyBoardModel Raised { get; }
+    public const int LegacyTab = 2;
+
+    /// <summary>The Legacy tab with this man's banner on the board.</summary>
+    public void ShowJersey(int playerId)
+    {
+        Raised.Show(JerseyShow.Build(Session, Team), playerId);
+        SelectedTab = LegacyTab;
+    }
+
     partial void OnSelectedTabChanged(int value)
     {
         foreach (var n in new[] { nameof(IsOverview), nameof(IsRoster), nameof(IsLegacy), nameof(IsClub), nameof(IsStats), nameof(IsGames) }) OnPropertyChanged(n);
@@ -438,6 +449,7 @@ public sealed partial class TeamViewModel
     /// </summary>
     private void BuildLegacyDrawn(GameSession s, Team t, TeamOverview o, BookTableRow? mine, List<BookGame> counted)
     {
+        Raised.Show(JerseyShow.Build(s, t));
         var cw = s.World.College;
         var banners = new List<BannerCard>();
         string Season(int y) => $"{y}-{(y + 1) % 100:00}";

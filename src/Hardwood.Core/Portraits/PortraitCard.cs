@@ -16,7 +16,12 @@ public sealed record JerseySpec(string PrimaryColor, string SecondaryColor, int 
     /// <summary>Common basketball numbers; each player keeps the same one (picked from his id).</summary>
     private static readonly int[] Numbers = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 40, 41, 42, 44, 45, 50, 55 };
 
-    public static int NumberFor(int playerId) => Numbers[(int)((uint)(playerId * 2654435761u) % (uint)Numbers.Length)];
+    public static int NumberFor(int playerId) => Numbers[First(playerId)];
+
+    private static int First(int playerId) => (int)((uint)(playerId * 2654435761u) % (uint)Numbers.Length);
+
+    /// <summary>Every number, his own first and then the ones after it (for a club where his is taken).</summary>
+    public static IEnumerable<int> From(int playerId) => Enumerable.Range(0, Numbers.Length).Select(i => Numbers[(First(playerId) + i) % Numbers.Length]);
 
     public static JerseySpec Of(Team t, int playerId) => new(t.PrimaryColor, t.SecondaryColor, NumberFor(playerId));
 }

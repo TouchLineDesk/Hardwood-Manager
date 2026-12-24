@@ -2359,17 +2359,19 @@ public static class PossessionChoreographer
 /// player within his team, unique on a roster.</summary>
 public static class ShirtNumbers
 {
-    private static readonly int[] Pool = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 40, 41, 42, 44, 45, 50, 55 };
-
-    public static Dictionary<Player, int> For(Team team)
+    /// <param name="retired">The club's retired numbers (<see cref="Season.GameSession.RetiredShirtsOf"/>): nobody is given one.</param>
+    public static Dictionary<Player, int> For(Team team, IReadOnlySet<int>? retired = null)
     {
         var d = new Dictionary<Player, int>();
         var used = new HashSet<int>();
-        foreach (var p in team.Roster.OrderBy(p => p.Id))
+        // Run 537: every man his card's number (the one a club retires) where it's free, then the others the next one free.
+        var men = team.Roster.OrderBy(p => p.Id).ToList();
+        foreach (var p in men)
+            if (Portraits.JerseySpec.NumberFor(p.Id) is var own && retired?.Contains(own) != true && used.Add(own)) d[p] = own;
+        foreach (var p in men.Where(p => !d.ContainsKey(p)))
         {
-            int start = (int)((uint)(p.Id * 2654435761u) % (uint)Pool.Length);
-            int n = Pool[start];
-            for (int i = 0; i < Pool.Length && used.Contains(n); i++) n = Pool[(start + i) % Pool.Length];
+            var pool = Portraits.JerseySpec.From(p.Id).ToList();
+            int n = pool.Where(x => !used.Contains(x) && retired?.Contains(x) != true).Concat(pool.Where(x => !used.Contains(x))).Append(pool[0]).First();
             used.Add(n);
             d[p] = n;
         }
