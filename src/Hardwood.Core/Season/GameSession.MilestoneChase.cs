@@ -210,7 +210,8 @@ public sealed partial class GameSession
             string nth = $"the {CareerWatch.Ordinal(n)} player to score {at:N0}";
             return passedOn == null ? $"He'd be {nth}." : $"He's {nth}.";
         }
-        int playing = League.Teams.SelectMany(t => t.Roster).Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
+        // H749 (run 536): in the summer a man whose deal has run out still counts if he played this season.
+        int playing = League.Teams.SelectMany(t => t.Roster).Concat(Phase == SessionPhase.Offseason ? League.FreeAgents.Where(p => Stats.GetValueOrDefault(p.Id) is { Games: > 0 }) : Enumerable.Empty<Player>()).Distinct().Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
         string top = Names.Brand.TopShort;
         return playing == 0 ? $"Nobody else in the {top} today has {at:N0}." : $"{playing} other{(playing == 1 ? "" : "s")} in the {top} today {(playing == 1 ? "has" : "have")} {at:N0}.";
     }

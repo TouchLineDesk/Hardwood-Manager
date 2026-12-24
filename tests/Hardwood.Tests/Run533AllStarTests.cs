@@ -38,12 +38,12 @@ public class Run533AllStarTests
         var (east, west) = (Side(Conference.East), Side(Conference.West));
         foreach (var t in s.League.Teams) foreach (var p in t.Roster.Where(p => (east.Contains(p.Id) || west.Contains(p.Id)) && !s.Stats.ContainsKey(p.Id)))
             s.Stats[p.Id] = new PlayerSeasonStats { PlayerId = p.Id, TeamId = t.Id, Games = 50, Starts = 50, Points = 1430, Assists = 510, DReb = 520 };
-        s.Midseason = new SeasonAwards { Season = s.League.Season, AllStarsEast = east, AllStarsWest = west, AllStarGame = "WEST 181, EAST 174", AllStarMvpId = west[2], AllStarCaptains = new() { east[2], west[0] } };
+        s.Midseason = new SeasonAwards { Season = s.League.Season, AllStarsEast = east, AllStarsWest = west, AllStarGame = "WEST 181, EAST 174", AllStarMvpId = west[2], AllStarCaptains = new() { east[2], west[0] }, AllStarsOut = new() { east[0], west[3] } };
     }
 
     private static int IdOf(string abbreviation, ulong seed) => RealWorldData.NewWorld(seed).Item1.Teams.First(t => t.Abbreviation == abbreviation).Id;
 
-    [Fact]
+    [Avalonia.Headless.XUnit.AvaloniaFact]   // it opens the app's view models (run 536: failed when it ran first)
     public void The_board_reads_the_teams_the_season_picked_and_survives_a_reload()
     {
         var path = Path.Combine(Path.GetTempPath(), $"hw-run533a-{Guid.NewGuid():N}.hwsave");

@@ -272,13 +272,24 @@ public static class Assistant
                 yield return new($"draft-{today.Year}-{off.NextPickIndex}", 4, $"You're on the clock: pick {off.NextPickIndex + 1}",
                     $"{off.Prospects.Count} graduates remain. Choose one on the Offseason page (Draft), or press Continue and your scouts pick for you.", "Offseason");
             int min = RosterMin(s);
-            if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count < min)
+            // H742 (run 536): the season start's own hold (men signed for next season, in next season's league) and the contracts it
+            // stops for, so "the roster is legal" is never said over a summer that can't be finished.
+            int signed = team.Roster.Count(p => !s.MyExpiring.Contains(p));
+            bool open = off.Phase == OffseasonPhase.FreeAgency && !s.InCollege;
+            string? hold = open ? s.SeasonStartHold() : null;
+            if (open && s.SummerStopDue && s.SummerStopOpen is { Count: > 0 } up)
+                yield return new($"resign-{today.Year}", 5, $"Decide on {up.Count} expiring contract{(up.Count == 1 ? "" : "s")}",
+                    $"{Names(up.Take(3))} {(up.Count > 3 ? "and others are" : up.Count == 1 ? "is" : "are")} out of contract, and the new season waits until each is decided."
+                    + (hold != null && s.OverRosterMax == 0 ? $" {signed} are signed for next season and we need at least {s.NextSeasonRosterMin}: renew or sign {s.NextSeasonRosterMin - signed} more." : ""), "Offseason");
+            else if (hold != null && s.OverRosterMax is int over and > 0)
+                yield return new($"over-{today.Year}", 6, $"Release {over} player{(over == 1 ? "" : "s")}", hold, "Offseason");
+            else if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count < min)
                 yield return new($"fa-{today.Year}", 6, $"Sign {min - team.Roster.Count} more player{(min - team.Roster.Count == 1 ? "" : "s")}",
                     $"We have {team.Roster.Count} and need at least {min}. Free agents and college graduates are on the Transactions page; check your wage room on the Board page first.", "Transactions");
             if (s.InCollege)
                 yield return new($"college-summer-{today.Year}", 40, "Nothing to sign this summer",
                     "College programs don't sign pros. The seniors have graduated and the new class has enrolled (see Roster). Press Continue until the new season starts.", "Roster");
-            else if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count >= min)
+            else if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count >= min && hold == null && !s.SummerStopDue)
                 yield return new($"summer-done-{today.Year}", 40, "Finish the summer when you're happy",
                     "The roster is legal. Keep shopping if you have money left, or press Continue to start the new season.", null);
         }

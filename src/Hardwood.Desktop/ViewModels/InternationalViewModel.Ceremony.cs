@@ -209,7 +209,7 @@ public sealed partial class InternationalViewModel
         var rec = _ceremonies[_ceremonyAt];
         _ceremonyShown = rec;
         CeremonyTitle = $"{rec.Title} · medal ceremony";
-        CeremonyLine = $"{rec.Host} · {rec.Dates} · {Drawn.Plural(rec.Teams.Count, "team")}";
+        CeremonyLine = $"{Hardwood.Core.International.FibaCalendar.HostText(rec.Host, "", " · ")}{rec.Dates} · {Drawn.Plural(rec.Teams.Count, "team")}";
         CeremonyMany = _ceremonies.Count > 1;
         CeremonyPick = CeremonyMany ? $"{_ceremonyAt + 1} of {_ceremonies.Count}" : "";
         Podium.Clear();

@@ -303,7 +303,7 @@ public sealed partial class GameSession
         var f = rec.Final!;
         var lines = new List<string>
         {
-            $"{rec.NameOf(rec.Gold)} beat {rec.NameOf(rec.Silver)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} in the Olympic final in {rec.Host} ({rec.Dates}). {rec.NameOf(rec.Bronze)} took bronze over {rec.NameOf(rec.Fourth)}.",
+            $"{rec.NameOf(rec.Gold)} beat {rec.NameOf(rec.Silver)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} in the Olympic final{FibaCalendar.HostText(rec.Host, " in ")} ({rec.Dates}). {rec.NameOf(rec.Bronze)} took bronze over {rec.NameOf(rec.Fourth)}.",
         };
         if (result.Qualifiers.Count > 0)
             lines.Add("Through the qualifying tournaments: " + string.Join(", ", result.Qualifiers.Select(q => $"{q.NameOf(q.Gold)} (in {q.Host})")) + ".");
@@ -417,7 +417,7 @@ public sealed partial class GameSession
         var f = rec.Final!;
         var lines = new List<string>
         {
-            $"{rec.NameOf(rec.Gold)} beat {rec.NameOf(rec.Silver)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} in the final in {rec.Host} ({rec.Dates}). {rec.NameOf(rec.Bronze)} took bronze over {rec.NameOf(rec.Fourth)}.",
+            $"{rec.NameOf(rec.Gold)} beat {rec.NameOf(rec.Silver)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} in the final{FibaCalendar.HostText(rec.Host, " in ")} ({rec.Dates}). {rec.NameOf(rec.Bronze)} took bronze over {rec.NameOf(rec.Fourth)}.",
         };
         if (rec.Mvp is { } mvp) lines.Add($"MVP: {mvp.Name} ({mvp.Code}), {mvp.Ppg:0.0} points, {mvp.Rpg:0.0} rebounds and {mvp.Apg:0.0} assists a game.");
         if (rec.TopScorers.FirstOrDefault() is { } top) lines.Add($"Top scorer: {top.Name} ({top.Code}), {top.Ppg:0.0} a game.");

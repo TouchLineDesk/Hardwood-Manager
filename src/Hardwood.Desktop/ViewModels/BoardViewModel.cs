@@ -336,7 +336,7 @@ public sealed partial class BoardViewModel : PageViewModel
             // target read "missed by 4").
             bool reviewed = !hiredAfter && e?.Achieved != null;
             if (reviewed && Board.GoalMet(e, ctx) is { } met)
-                Pace = $"Finished {rec.Wins}-{rec.Losses} · goal {(met ? "met" : "missed")}" + (met || e!.TargetWins <= rec.Wins ? "" : $" · {e.TargetWins - rec.Wins} short of {e.TargetWins} wins");
+                Pace = $"Finished {rec.Wins}-{rec.Losses} · {(Board.MetByGoingUp(e, s.InCollege) ? "short of the goal, but going up" : met ? "goal met" : "goal missed")}" + (met || e!.TargetWins <= rec.Wins ? "" : $" · {e.TargetWins - rec.Wins} short of {e.TargetWins} wins");
             Demands.Clear();
             if (e != null)
             {
@@ -445,11 +445,11 @@ public sealed partial class BoardViewModel : PageViewModel
             Vacancies.Add(new VacancyRow
             {
                 Team = t,
-                League = vctx.Name, Record = $"{vrec.Wins}-{vrec.Losses}",
-                Move = move switch { Hardwood.Core.Season.JobMove.StepUp => "Step up", Hardwood.Core.Season.JobMove.ToPros => "To the pros", Hardwood.Core.Season.JobMove.ToCollege => "To college", _ => "" },
-                MoveTip = move == Hardwood.Core.Season.JobMove.StepUp ? $"A bigger job than {s.HumanTeam.TheFullName}, on your own side"
+                League = vctx.Name + s.GoingDownNote(t), Record = $"{vrec.Wins}-{vrec.Losses}",
+                Move = s.DropsToMyLevel(t) ? "Going down" : move switch { Hardwood.Core.Season.JobMove.StepUp => "Step up", Hardwood.Core.Season.JobMove.ToPros => "To the pros", Hardwood.Core.Season.JobMove.ToCollege => "To college", _ => "" },
+                MoveTip = s.DropsToMyLevel(t) ? $"Relegated: next season they play no higher than {s.HumanTeam.TheFullName}" : move == Hardwood.Core.Season.JobMove.StepUp ? $"A bigger job than {s.HumanTeam.TheFullName}, on your own side"
                     : move == Hardwood.Core.Season.JobMove.None ? "" : $"Not ranked against {s.HumanTeam.TheFullName}: college and the pros aren't one ladder. This is {Hardwood.Core.Season.GameSession.MoveWords(move)}.",
-                MoveBrush = move == Hardwood.Core.Season.JobMove.StepUp ? StandingRow.PlayoffBrush : StandingRow.PromotionBrush,
+                MoveBrush = s.DropsToMyLevel(t) ? StandingRow.RelegationBrush : move == Hardwood.Core.Season.JobMove.StepUp ? StandingRow.PlayoffBrush : StandingRow.PromotionBrush,
                 Boss = $"{(college ? "AD" : "Owner")}: {t.Owner.Style.ToLower()}",
                 BossTip = $"{(college ? "Athletic director" : "Owner")}: {t.Owner.Name} ({t.Owner.Style.ToLower()})",
                 Chance = chance >= 0.6 ? "Good chance" : chance >= 0.3 ? "Worth a try" : "Long shot",

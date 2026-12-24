@@ -104,7 +104,7 @@ public sealed partial class TransactionsViewModel
     {
         _starting = true;
         // A release clause is a price: start on it. Otherwise the bottom of the scouts' range.
-        BidFee = r is { Free: false } ? Math.Round((decimal)((r.AtClause ? r.Clause : r.Fee.Low) / 1e6), 2) : null;
+        BidFee = r is { Free: false } ? r.OpeningBid / 1_000_000m : null;
         _starting = false;
     }
 
@@ -136,9 +136,7 @@ public sealed partial class TransactionsViewModel
         var w = s.WageFit(p);
         // H715 (run 528): the room the owner's rule uses for him: yours, plus a contender's one-off push while there is one.
         // The push is one pot for the fee and the wage (review): what this bid would take past the fee budget comes off it.
-        long whole = s.ContenderStretchFor(p), held = s.AgreedFees.Values.Sum(), fees = s.HumanTeam.Money.TransferBudget;
-        long taken = r.Free || agreed ? 0 : Math.Max(0, held + BidMoney - fees) - Math.Max(0, held - fees);
-        long push = Math.Max(0, whole - taken), room = Math.Max(0, w.Room + push);
+        long after = s.RoomAfterFee(p, r.Free || agreed ? 0 : BidMoney), push = after - w.Room, room = Math.Max(0, after);
         bool afterFee = w.Ask <= w.Room + push || w.FillsRoster;
         string roomTip = push > 0 ? $"{Budgets.Money(Math.Max(0, w.Room))} of wage room of your own; the owner stretches for one contender's upgrade a season. " : "";
         string? wages = s.WagesWontFit(p);

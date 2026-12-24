@@ -68,5 +68,8 @@ public sealed class Standings
             .ThenByDescending(r => r.PointDiff)
             .ToList();
 
-    public List<TeamRecord> All() => _records.Values.OrderByDescending(r => r.WinPct).ThenByDescending(r => r.PointDiff).ToList();
+    /// <summary>H614 (run 536): the places as something else settles them (a college conference's own table), best first; null: by record.</summary>
+    public IReadOnlyList<int>? Order { get; set; }
+
+    public List<TeamRecord> All() => Order is { } order ? order.Select(id => _records[id]).ToList() : _records.Values.OrderByDescending(r => r.WinPct).ThenByDescending(r => r.PointDiff).ToList();
 }

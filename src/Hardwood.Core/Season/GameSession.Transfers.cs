@@ -237,6 +237,15 @@ public sealed partial class GameSession
         return new WageCheck(ask, least, MyWageRoom, OwnerAllows(p, ask), OwnerAllows(p, least), fillsRoster);
     }
 
+    /// <summary>H715, H752 (run 536): the wage room left for him once this fee is paid. A contender's one-off push is one pot for
+    /// the fee and the wage, so what the bid takes past the fee budget comes off it. No fee (0): the whole push.</summary>
+    public long RoomAfterFee(Player p, long fee)
+    {
+        long held = AgreedFees.Values.Sum(), budget = HumanTeam.Money.TransferBudget;
+        long taken = fee <= 0 ? 0 : Math.Max(0, held + fee - budget) - Math.Max(0, held - budget);
+        return MyWageRoom + Math.Max(0, ContenderStretchFor(p) - taken);
+    }
+
     /// <summary>H367 (run 321): why a fee would be wasted on wages, or null: even his lowest terms are over your wage room.
     /// Before, Portland's G League club agreed four fees in January, then the owner refused every offer at the player's ask.</summary>
     public string? WagesWontFit(Player p)

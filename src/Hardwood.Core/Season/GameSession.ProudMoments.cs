@@ -22,9 +22,33 @@ public sealed partial class GameSession
     public static bool IsProudMoment(InboxMessage m) => m.Category == "Awards"
         && (m.Title.StartsWith(HonoursLead, StringComparison.Ordinal) || m.Title.StartsWith(ChampionsLead, StringComparison.Ordinal));
 
+    /// <summary>K82 (run 536): a message that tells a title you won (your league's, a continental cup's or March Madness), in the card's
+    /// words ("we win the EuroLeague"), or null. The titles' own messages stay as they are; Home only had no card for them.</summary>
+    public string? TitleWon(InboxMessage m)
+    {
+        if (!Employed) return null;
+        string us = HumanTeam.FullName;
+        if (InCollege) return m.Category == "World" && ($"{m.Title}. {m.Body}").Contains($"{us} win March Madness", StringComparison.Ordinal) ? "we win March Madness: national champions" : null;
+        if (m.Category == "League" && m.Title == $"{us} are champions") return $"we win the {Hardwood.Core.Names.Brand.TopShort} title";
+        const string Lead = "You are the ", Tail = " champions.";
+        string first = m.Body.Split('\n')[0];
+        return m.Category == "Game" && first.StartsWith(Lead, StringComparison.Ordinal) && first.EndsWith(Tail, StringComparison.Ordinal) ? $"we win the {first[Lead.Length..^Tail.Length]}" : null;
+    }
+
+    /// <summary>H754 (run 536): how many of the picked men were hurt on All-Star day and who was called up for them. The ten starters
+    /// stay for the board to reveal, so a hurt one isn't named here (only yours are, above).</summary>
+    private string AllStarsOutLine(SeasonAwards a)
+    {
+        int n = a.AllStarsOut.Count;
+        if (n == 0) return "";
+        var called = a.AllStarsEast.Skip(12).Concat(a.AllStarsWest.Skip(12)).Select(id => AnyPlayer(id)?.Name).OfType<string>().ToList();
+        return $"\n\n{(n == 1 ? "One of the players picked was hurt and sat" : $"{n} of the players picked were hurt and sat")} out."
+            + (called.Count > 0 ? $" Called up: {string.Join(", ", called)}." : "");
+    }
+
     /// <summary>This week's at this job, newest first (empty when there are none, or once you have deleted them).</summary>
     public IReadOnlyList<InboxMessage> ProudMoments() => !Employed ? Array.Empty<InboxMessage>()
-        : Inbox.Where(m => IsProudMoment(m) && m.Date > Job.HiredOn && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
+        : Inbox.Where(m => (IsProudMoment(m) || TitleWon(m) != null) && m.Date > Job.HiredOn && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
 
     /// <summary>A college coach's story that is about him: his conference tournament won, or the national awards when one is his
     /// or his player's. True when it was told here (the world's version isn't posted as well).</summary>

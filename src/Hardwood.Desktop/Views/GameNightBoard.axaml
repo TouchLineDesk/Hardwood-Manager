@@ -37,7 +37,9 @@
             <Border Width="150" Height="150" CornerRadius="75" Background="#F4F6FA" BorderBrush="#10131A" BorderThickness="6">
               <c:TeamLogo Team="{Binding Home.Team}" ShowRank="False" ShowText="False" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="VS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="#F2B632" VerticalAlignment="Center"/>
+            <Border Background="#10131A" CornerRadius="8" Padding="10,2" VerticalAlignment="Center">
+              <TextBlock Text="VS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="#F2B632"/>
+            </Border>
             <Border Width="150" Height="150" CornerRadius="75" Background="#F4F6FA" BorderBrush="#10131A" BorderThickness="6">
               <c:TeamLogo Team="{Binding Away.Team}" ShowRank="False" ShowText="False" Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
@@ -157,14 +159,14 @@
                 <!-- The shirt number as a ghost behind the card: drawn as a shape (not text), so it reads as art. -->
                 <Path x:Name="GhostNumber" Fill="{Binding PotgInk}" Opacity="0.08" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-10,-60" IsHitTestVisible="False"/>
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-                  <TextBlock Text="HSN PLAYER OF THE GAME" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+                  <TextBlock Text="HSN PLAYER OF THE GAME" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding PotgAccent}"/>
                   <TextBlock x:Name="PotgNameText" Grid.Row="1" Text="{Binding PotgName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="80" Foreground="{Binding PotgInk}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                   <TextBlock Grid.Row="2" Text="{Binding PotgSub}" FontSize="21" Foreground="{Binding PotgInk}" Opacity="0.85" TextWrapping="Wrap"/>
                   <ItemsControl x:Name="PotgStatTiles" Grid.Row="4" ItemsSource="{Binding PotgStats}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:NightStat">
-                        <Border Background="#38000000" CornerRadius="10" Padding="18,14" Margin="0,0,14,0">
+                        <Border Background="#C010131A" CornerRadius="10" Padding="18,14" Margin="0,0,14,0">
                           <StackPanel Spacing="2">
                             <TextBlock Text="{Binding Value}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="56" Foreground="White"/>
                             <TextBlock Text="{Binding Label}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#F2B632"/>

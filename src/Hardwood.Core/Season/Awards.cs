@@ -26,6 +26,9 @@ public sealed class SeasonAwards
     /// <summary>Run 533: each conference's top-ranked starter on the day the teams were picked (East's, then West's); the rank
     /// itself isn't kept, and the season goes on. Empty in saves from before v0.519.0.</summary>
     public List<int> AllStarCaptains { get; init; } = new();
+    /// <summary>H754 (run 536): the All-Stars picked but hurt on the day, who didn't play. The men who took their places follow the
+    /// twelve in each conference's list. Empty in older saves.</summary>
+    public List<int> AllStarsOut { get; init; } = new();
     /// <summary>The third-place tournament's winner (the division format, D36; null before v0.64.0 and in older leagues).</summary>
     public int? ThirdPlaceWinnerId { get; set; }
 
@@ -184,14 +187,14 @@ public sealed class AwardsEngine
             AllLeague = allLeague,
             AllStarsEast = midseason?.AllStarsEast ?? new(), AllStarsWest = midseason?.AllStarsWest ?? new(),
             AllStarGame = midseason?.AllStarGame ?? "", AllStarMvpId = midseason?.AllStarMvpId,
-            AllStarCaptains = midseason?.AllStarCaptains ?? new(),
+            AllStarCaptains = midseason?.AllStarCaptains ?? new(), AllStarsOut = midseason?.AllStarsOut ?? new(),
         };
     }
 
     /// <summary>Pick 12 All-Stars per conference from the first half of the season and play the exhibition.</summary>
     public SeasonAwards AllStar(int season, GameSimulator sim, DateOnly date)
     {
-        var east = new List<int>(); var west = new List<int>(); var captains = new List<int>();
+        var east = new List<int>(); var west = new List<int>(); var captains = new List<int>(); var hurt = new List<int>();
         foreach (var (conf, list) in new[] { (Conference.East, east), (Conference.West, west) })
         {
             var field = _stats.Values.Where(s => s.Games >= 15 && _players.ContainsKey(s.PlayerId) && _league.TeamById(s.TeamId).Conference == conf)
@@ -202,14 +205,32 @@ public sealed class AwardsEngine
             var front = field.Where(x => _players[x.s.PlayerId].PrimaryPosition is Position.SF or Position.PF or Position.C).Take(3).ToList();
             var chosen = guards.Concat(front).ToList();
             foreach (var x in field) { if (chosen.Count >= 12) break; if (!chosen.Contains(x)) chosen.Add(x); }
-            list.AddRange(chosen.Select(x => x.s.PlayerId));
-            if (chosen.Count > 0) captains.Add(chosen.Take(AllStarShow.Five).MaxBy(x => x.score).s.PlayerId);
+            // H754 (run 536): a hurt man is still named an All-Star, but the next healthy man of his conference comes in for him, and
+            // the captain is the best starter who plays (torn knees started, captained and won MVP before).
+            bool Out((PlayerSeasonStats s, double score) x) => _players[x.s.PlayerId].IsHurt(date);
+            var missing = chosen.Where(Out).Select(x => x.s.PlayerId).ToList();
+            var calledUp = field.Where(x => !chosen.Contains(x) && !Out(x)).Take(missing.Count).ToList();
+            hurt.AddRange(missing);
+            if (chosen.Count > 0)
+            {
+                var five = chosen.Take(AllStarShow.Five).ToList();
+                captains.Add((five.Any(x => !Out(x)) ? five.Where(x => !Out(x)) : five).MaxBy(x => x.score).s.PlayerId);
+            }
+            list.AddRange(chosen.Concat(calledUp).Select(x => x.s.PlayerId));
         }
 
         var eastTeam = new Team { Id = -1, City = "East", Name = "All-Stars", Abbreviation = "EAST", Conference = Conference.East, Division = "" };
         var westTeam = new Team { Id = -2, City = "West", Name = "All-Stars", Abbreviation = "WEST", Conference = Conference.West, Division = "" };
-        eastTeam.Roster.AddRange(east.Select(id => _players[id]));
-        westTeam.Roster.AddRange(west.Select(id => _players[id]));
+        eastTeam.Roster.AddRange(east.Except(hurt).Select(id => _players[id]));
+        westTeam.Roster.AddRange(west.Except(hurt).Select(id => _players[id]));
+        // H754 (run 536): the picked five start (a hurt man's stand-in for him), and everyone gets a run.
+        foreach (var (team, ids) in new[] { (eastTeam, east), (westTeam, west) })
+        {
+            var subs = AllStarShow.StandIns(new SeasonAwards { AllStarsOut = hurt }, ids, _players.GetValueOrDefault);
+            var five = ids.Take(AllStarShow.Five).Select(id => subs.GetValueOrDefault(id) ?? _players[id]).Where(p => !hurt.Contains(p.Id)).OrderBy(p => p.PrimaryPosition).ToList();
+            if (five.Count == AllStarShow.Five && team.Roster.Count >= 10)
+                team.DepthChart = new DepthChart { Starters = five.Select(p => p.Id).ToList(), MinutesTargets = team.Roster.ToDictionary(p => p.Id, p => five.Contains(p) ? 24.0 : 120.0 / (team.Roster.Count - 5)) };
+        }
         eastTeam.Tactic.Pace = 108; westTeam.Tactic.Pace = 108;
         eastTeam.Tactic.DefensiveAggression = 20; westTeam.Tactic.DefensiveAggression = 20;
 
@@ -222,7 +243,7 @@ public sealed class AwardsEngine
             AllStarsEast = east, AllStarsWest = west,
             AllStarGame = $"{r.Away.Team.Abbreviation} {r.Away.Points}, {r.Home.Team.Abbreviation} {r.Home.Points}",
             AllStarMvpId = mvpLine.Player.Id,
-            AllStarCaptains = captains,
+            AllStarCaptains = captains, AllStarsOut = hurt,
         };
     }
 

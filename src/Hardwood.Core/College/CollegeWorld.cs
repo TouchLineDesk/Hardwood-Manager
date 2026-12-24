@@ -62,6 +62,9 @@ public sealed class CollegeSeason
     public List<int> Bracket { get; set; } = new();
     public Dictionary<int, int> Seeds { get; set; } = new();
     public Dictionary<string, int> ConferenceChampions { get; set; } = new();
+    /// <summary>H614 (run 536): each conference's table as its tournament was seeded, best first. Teams level on record are split by the
+    /// rating, which moves all March: without this a 9th-placed team could be 10th a week later. Empty before March and in older saves.</summary>
+    public Dictionary<string, List<int>> ConferenceOrder { get; set; } = new();
     public Dictionary<string, int> EventWinners { get; set; } = new();
     /// <summary>Run 393 (I2): each invitational's field as it was played (event key → programs). Empty in a season begun before v0.380.0.</summary>
     public Dictionary<string, List<int>> InvitationalFields { get; set; } = new();
@@ -1363,7 +1366,9 @@ public sealed partial class CollegeWorld
             {
                 // H382 (run 468): each conference's real field (everyone, up to 16, unless the real league leaves teams out),
                 // with byes for the top seeds, over as many days as its rounds need, the final on Selection Sunday.
-                var table = ConferenceTable(conf.Key).Take(TournamentPlaces(conf.Key)).Select(r => r.TeamId).ToList();
+                var places = ConferenceTable(conf.Key).Select(r => r.TeamId).ToList();
+                s.ConferenceOrder[conf.Key] = places;
+                var table = places.Take(TournamentPlaces(conf.Key)).ToList();
                 var dates = MarchCalendar.ConferenceTournament(s.Year, s.Weekdays, TournamentRounds(conf.Key));
                 AddBracket(s, $"{conf.Short} tournament", "Conference tournament", TournamentBracket(table), dates);
             }
@@ -1632,7 +1637,9 @@ public sealed partial class CollegeWorld
             var w = g.WinnerId!.Value; var l = w == g.HomeId ? g.AwayId : g.HomeId;
             rows[w] = (rows[w].w + 1, rows[w].l); rows[l] = (rows[l].w, rows[l].l + 1);
         }
-        return rows.Select(kv => (kv.Key, kv.Value.w, kv.Value.l)).OrderByDescending(r => r.Item2 - r.Item3).ThenByDescending(r => s.Elo[r.Key]).ToList();
+        var settled = s.ConferenceOrder.GetValueOrDefault(key);
+        return rows.Select(kv => (kv.Key, kv.Value.w, kv.Value.l)).OrderByDescending(r => r.Item2 - r.Item3)
+            .ThenBy(r => settled?.IndexOf(r.Key) ?? 0).ThenByDescending(r => s.Elo[r.Key]).ToList();
     }
 
     /// <summary>The Top 25 by rating: re-ranked after every game (#528).</summary>

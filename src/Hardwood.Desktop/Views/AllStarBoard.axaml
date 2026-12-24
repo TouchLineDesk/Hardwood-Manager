@@ -21,6 +21,9 @@
                 <Border IsVisible="{Binding Captain}" Background="#F2B632" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
                   <TextBlock Text="CAPTAIN" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
                 </Border>
+                <Border IsVisible="{Binding Hurt}" Background="#B3261E" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
+                  <TextBlock Text="INJURED" FontSize="12" FontWeight="ExtraBold" Foreground="White"/>
+                </Border>
                 <Border IsVisible="{Binding Mine}" Background="White" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
                   <TextBlock Text="YOURS" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
                 </Border>

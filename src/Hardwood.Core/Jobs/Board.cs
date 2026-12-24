@@ -945,6 +945,13 @@ public static class Board
         : e.Survive ? null
         : ctx.IsCollege ? CollegeStep(got) >= CollegeStep(e.Goal) : (int)got >= (int)e.Goal;
 
+    /// <summary>H739 (run 536): the goal counts as met only because the club goes up: what the team did fell short of the goal itself
+    /// (a lost final with the championship as the goal). The verdict stands; the words shouldn't say the goal was reached. For the
+    /// pros only promotion lifts a result below the goal to "met" (<see cref="Judge"/>), so the review itself says it: the live
+    /// league doesn't know it any more in a summer held by your nation's tournament. College meets a goal by its seed too.</summary>
+    public static bool MetByGoingUp(Expectations? e, bool college) =>
+        !college && e is { Met: true, Survive: false, PromotionGoal: false, Achieved: { } got } && (int)got < (int)e.Goal;
+
     /// <summary>
     /// What the board is weighing each week (the assistant explains "why", roadmap 4): the level confidence drifts toward,
     /// how fast it gets there, and each thing pushing it up or down. <see cref="Weekly(JobState, LeagueContext, Team, int, int, IReadOnlyDictionary{int, PlayerSeasonStats}, DateOnly, int)"/>

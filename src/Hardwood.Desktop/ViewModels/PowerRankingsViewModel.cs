@@ -57,7 +57,8 @@ public sealed partial class PowerRankingsViewModel : PageViewModel
         bool other = was == null || _of != Session || was.LeagueKey != now.LeagueKey;
         bool fresh = other || (was!.AsOf, was.Before) != (now.AsOf, now.Before);
         _of = Session;
-        if (other || PageAt * PerPage(now.Rows.Count) >= now.Rows.Count) PageAt = 0;
+        // H745 (run 536): it opens on the page your club is on.
+        if (other || PageAt * PerPage(now.Rows.Count) >= now.Rows.Count) PageAt = Math.Max(0, now.Rows.ToList().FindIndex(r => r.Mine)) / PerPage(now.Rows.Count);
         HasBoard = true;
         Draw(fresh);
     }
@@ -80,7 +81,8 @@ public sealed partial class PowerRankingsViewModel : PageViewModel
         string league = x.LeagueKey == LeagueBook.NablKey ? Hardwood.Core.Names.Brand.TopShort
             : Session.World.Competitions.FirstOrDefault(c => c.Key == x.LeagueKey)?.Profile.Name ?? "";
         Kicker = $"HSN · {league.ToUpperInvariant()} · {(x.AsOf is { } monday ? $"WEEK {x.Week} · THROUGH {Day(monday.AddDays(-1), "MMM d").ToUpperInvariant()}" : "THE REGULAR SEASON, FINAL")}";
-        Foot = $"By {MediaCast.Numbers.Byline}: record and points margin, three quarters on the season and one quarter on the last {PowerRankings.FormGames} games."
+        Foot = (x.Rows.FirstOrDefault(r => r.Mine) is { } us ? $"You: {Drawn.Ord(us.Rank)}{(us.Move is { } mv && mv != 0 ? $", {(mv > 0 ? "up" : "down")} {Math.Abs(mv)}" : "")}. " : "")   // H745 (run 536)
+            + $"By {MediaCast.Numbers.Byline}: record and points margin, " + (x.Final ? "over the whole season." : $"three quarters on the season and one quarter on the last {PowerRankings.FormGames} games.")
             + (x.Before is { } b ? $" Arrows: places since the rankings of {Day(b, "MMM d")}." : "");
         int per = PerPage(x.Rows.Count), pages = (x.Rows.Count + per - 1) / per;
         Pages = pages < 2 ? Array.Empty<StageTab>() : Enumerable.Range(0, pages).Select(i =>

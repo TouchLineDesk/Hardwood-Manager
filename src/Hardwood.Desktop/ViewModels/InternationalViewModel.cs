@@ -509,7 +509,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         CupKnockouts.Clear(); CupGroups.Clear(); CupScorers.Clear(); CupPodium.Clear();
         HasCup = rec?.Final != null;
         if (rec?.Final == null) { CupTitle = CupMedals = CupMvp = CupFive = ""; return; }
-        CupTitle = $"{rec.Title} · {rec.Host}";
+        CupTitle = $"{rec.Title}{Hardwood.Core.International.FibaCalendar.HostText(rec.Host, " · ")}";
         CupMedals = $"Gold {rec.NameOf(rec.Gold)} · Silver {rec.NameOf(rec.Silver)} · Bronze {rec.NameOf(rec.Bronze)}";
         foreach (var (medal, code) in new[] { ("Gold", rec.Gold), ("Silver", rec.Silver), ("Bronze", rec.Bronze) })
             if (code != "") CupPodium.Add(new FlagLine { Code = code, Text = $"{medal} {rec.NameOf(code)}" });
@@ -538,7 +538,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         Tournaments.Clear(); Medals.Clear();
         var lines = new List<(int Year, int Order, string Text, string? Code)>();
         foreach (var r in h.Majors.Where(r => r.Final != null))
-            lines.Add((r.Year, 0, $"{r.Short}, {r.Host}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
+            lines.Add((r.Year, 0, $"{r.Short}{Hardwood.Core.International.FibaCalendar.HostText(r.Host, ", ")}: gold {r.NameOf(r.Gold)}, silver {r.NameOf(r.Silver)}, bronze {r.NameOf(r.Bronze)}", r.Gold));
         foreach (var g in h.OlympicQualifiers.GroupBy(q => q.Year))
             lines.Add((g.Key, 1, $"Olympic qualifying {g.Key}: " + Joined(g.Select(q => $"{q.NameOf(q.Gold)} (in {q.Host})").ToList()) + " went through", null));
         foreach (var r in h.Continentals.Where(r => r.Final != null))

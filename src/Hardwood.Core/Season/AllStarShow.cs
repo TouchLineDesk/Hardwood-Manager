@@ -20,7 +20,25 @@ public sealed record AllStarShow(int Year, IReadOnlyList<AllStarShow.Starter> Ea
     public const int FreshDays = 7;
 
     /// <summary>One starter. <see cref="Club"/> is the club he is with (a man released since: the one he played for). <see cref="Lines"/>: his season so far.</summary>
-    public sealed record Starter(Player Player, Team? Club, string Pos, int? Number, IReadOnlyList<string> Lines, bool Captain, bool Mine);
+    public sealed record Starter(Player Player, Team? Club, string Pos, int? Number, IReadOnlyList<string> Lines, bool Captain, bool Mine)
+    {
+        /// <summary>H754 (run 536): hurt on the day, so he was picked but didn't play; <see cref="StandIn"/> took his place in the five.</summary>
+        public bool Out { get; init; }
+        public Player? StandIn { get; init; }
+    }
+
+    private static bool Guard(Player p) => p.PrimaryPosition is Position.PG or Position.SG;
+
+    /// <summary>H754: who comes into the five for each hurt starter of one conference: the best-ranked fit reserve of his kind (guard or
+    /// frontcourt), else the best-ranked one left.</summary>
+    public static IReadOnlyDictionary<int, Player> StandIns(SeasonAwards a, IReadOnlyList<int> side, Func<int, Player?> find)
+    {
+        var bench = side.Skip(Five).Where(id => !a.AllStarsOut.Contains(id)).Select(find).OfType<Player>().ToList();
+        var d = new Dictionary<int, Player>();
+        foreach (var p in side.Take(Five).Where(a.AllStarsOut.Contains).Select(find).OfType<Player>())
+            if ((bench.FirstOrDefault(x => Guard(x) == Guard(p)) ?? bench.FirstOrDefault()) is { } next) { d[p.Id] = next; bench.Remove(next); }
+        return d;
+    }
 
     public static bool Starts(SeasonAwards a, int id) => a.AllStarsEast.Take(Five).Contains(id) || a.AllStarsWest.Take(Five).Contains(id);
 
@@ -47,15 +65,15 @@ public sealed record AllStarShow(int Year, IReadOnlyList<AllStarShow.Starter> Ea
     private static List<Starter> Turn(IReadOnlyList<Starter> side) => side.Reverse().OrderBy(x => x.Captain).ToList();
 
     /// <summary>Guards, forwards, then centres, each as they were ranked.</summary>
-    private static List<Starter> Side(GameSession s, SeasonAwards a, IEnumerable<int> ids) =>
-        ids.Take(Five).Select(s.AnyPlayer).OfType<Player>().Select(p => Make(s, a, p)).OrderBy(x => "GFC".IndexOf(x.Pos, StringComparison.Ordinal)).ToList();
+    private static List<Starter> Side(GameSession s, SeasonAwards a, IReadOnlyList<int> ids) =>
+        ids.Take(Five).Select(s.AnyPlayer).OfType<Player>().Select(p => Make(s, a, p) with { Out = a.AllStarsOut.Contains(p.Id), StandIn = StandIns(a, ids, s.AnyPlayer).GetValueOrDefault(p.Id) }).OrderBy(x => "GFC".IndexOf(x.Pos, StringComparison.Ordinal)).ToList();
 
     private static Starter Make(GameSession s, SeasonAwards a, Player p)
     {
         var st = s.Stats.GetValueOrDefault(p.Id);
         // His club today: the season's stats keep the club he started it with, even after a move.
         var club = s.FindTeam(p.TeamId ?? st?.TeamId ?? -1);
-        bool guard = p.PrimaryPosition is Position.PG or Position.SG;
+        bool guard = Guard(p);
         string pos = guard ? "G" : p.PrimaryPosition == Position.C ? "C" : "F";
         string N(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         var lines = st is { Games: > 0 } ? new[] { $"{N(st.Ppg)} pts", guard ? $"{N(st.Apg)} ast" : $"{N(st.Rpg)} reb" } : Array.Empty<string>();
