@@ -282,7 +282,7 @@ public class Run532PolishTests
         _out.WriteLine("Home: " + string.Join(" | ", cards));
         var aw = c.Awards.Last();
         string conf = s.MyConference!.Short;
-        Assert.Equal(told.Count, cards.Count);
+        Assert.Equal(told.Count + (c.Season.ChampionId == id ? 1 : 0), cards.Count);   // run 536: March Madness won has its card too
         // The conference tournament: told as ours, and not a second time as the world's.
         if (c.Season.EventWinners[$"{conf} tournament"] == id)
         {

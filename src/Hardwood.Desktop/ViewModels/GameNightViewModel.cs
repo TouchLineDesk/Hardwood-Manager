@@ -84,6 +84,8 @@ public sealed partial class GameNightViewModel : ObservableObject
     public string PotgNumber { get; init; } = "";
     public IBrush PotgFill { get; init; } = Dark;
     public IBrush PotgInk { get; init; } = Plain;
+    /// <summary>H757 (run 536): the card's small print in a colour that reads on the club's (gold was lost on the Spurs' silver).</summary>
+    public IBrush PotgAccent { get; init; } = Gold;
     public IReadOnlyList<NightStat> PotgStats { get; init; } = Array.Empty<NightStat>();
     public IReadOnlyList<NightNote> Notes { get; init; } = Array.Empty<NightNote>();
     public bool HasPotg => Potg != null;
@@ -180,11 +182,11 @@ public sealed partial class GameNightViewModel : ObservableObject
             notes.Add(new($"BEST FOR {other.Team.Abbreviation}", best.Player.Name, StatWords(best)));
         if (s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
             notes.Add(new("NEXT", $"{next.Versus(next.Opponent.Name)}", $"{next.Date:ddd, MMM d}"));
-        Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain;
+        Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain, paccent = Gold;
         var pstats = new List<NightStat>();
         if (potg is var (box, line))
         {
-            (pfill, pink, _, _) = Colours(box.Team);
+            (pfill, pink, paccent, _) = Colours(box.Team);
             pp = line.Player; pt = box.Team; pn = line.Player.Name.ToUpperInvariant();
             psub = $"{PositionWord(line.Player.PrimaryPosition)} · {box.Team.FullName}";
             pnum = numbers.TryGetValue(line.Player, out var n) ? n.ToString() : "";
@@ -199,7 +201,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             FinalWord = r.Overtimes switch { 0 => "FINAL", 1 => "FINAL/OT", var k => $"FINAL/{k}OT" },
             HomeScoreOpacity = homeWon ? 1 : 0.55, AwayScoreOpacity = homeWon ? 0.55 : 1,
             Notes = notes,
-            Potg = pp, PotgTeam = pt, PotgName = pn, PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgStats = pstats,
+            Potg = pp, PotgTeam = pt, PotgName = pn, PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgAccent = paccent, PotgStats = pstats,
         };
     }
 

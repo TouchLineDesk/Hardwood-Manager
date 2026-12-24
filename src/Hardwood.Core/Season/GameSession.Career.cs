@@ -307,7 +307,7 @@ public sealed partial class GameSession
 
     /// <summary>A job worth leaving yours for: eligible, and clearly more prestigious than your club.</summary>
     public bool IsStepUp(Team t) =>
-        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t)
+        Employed && t != HumanTeam && EligibleFor(t) && NotALowerLeague(t) && !LicenceDown(t) && !DropsToMyLevel(t)
         && (JobPrestige(t) >= JobPrestige(HumanTeam) + StepUpMargin && !SmallerProgram(t) || BiggerProgram(t));
 
     /// <summary>H647 (run 501): between two college programs, a smaller one (by program prestige) is never a step up, whatever this
@@ -337,6 +337,32 @@ public sealed partial class GameSession
     private bool LicenceDown(Team t) =>
         !IsCollegeProgram(t) && !InCollege && PyramidLevelOf(HumanTeam) == 0 && PyramidLevelOf(t) == 0
         && HoldsLicence(HumanTeam) && !HoldsLicence(t);
+
+    /// <summary>H763 (run 536): a pro club in the USA pyramid whose relegation is settled (the season's last regular game played, or
+    /// the promotion playoff lost). It is still listed in the league it leaves until the summer ends.</summary>
+    public bool GoesDown(Team t)
+    {
+        if (ShowsLastSeason || IsCollegeProgram(t)) return false;
+        return PyramidLevelOf(t) switch
+        {
+            1 => UsaPyramid.PromotionSeriesOf(World, t.Id) is { Complete: true } ps && ps.LoserId == t.Id,
+            2 or 3 or 4 => World.LeagueOf(t) is { } c && c.Season.Fixtures.Where(f => f.Stage == CompetitionSeason.RegularSeason).ToList() is { Count: > 0 } all
+                && all.All(f => f.Played) && UsaPyramid.LastInDivision(c, t) != null,
+            _ => false,
+        };
+    }
+
+    /// <summary>H763: ", going down to the G League" beside such a club's name, or empty.</summary>
+    public string GoingDownNote(Team t) =>
+        GoesDown(t) ? $", going down to the {World[UsaPyramid.LowerTiers[PyramidLevelOf(t) - 1]].Profile.Name.Replace("NBA G League", "G League")}" : "";
+
+    /// <summary>H763: a relegated club that will play no higher than yours next season is no step up (the relegated Aces' coach was
+    /// sold the relegated Kings as a bigger job).</summary>
+    public bool DropsToMyLevel(Team t)
+    {
+        if (!Employed || InCollege || PyramidLevelOf(HumanTeam) is not (> 0 and var mine) || !GoesDown(t)) return false;
+        return PyramidLevelOf(t) + 1 >= mine + (GoesDown(HumanTeam) ? 1 : GoingUp() ? -1 : 0);
+    }
 
     /// <summary>H538: a licensed member of a continental cup (the EuroLeague's long-term licences).</summary>
     public bool HoldsLicence(Team t)
@@ -494,7 +520,7 @@ public sealed partial class GameSession
         var openings = LiveVacancies.Where(v => v.WhileEmployed && v.Status == "open")
             .Select(v => (v, team: FindTeam(v.TeamId))).Where(x => x.team != null)
             // Review (run 501, H647): an older save's opening at a smaller program isn't sold as a bigger job.
-            .Where(x => !SmallerProgram(x.team!))
+            .Where(x => !SmallerProgram(x.team!) && !DropsToMyLevel(x.team!))   // H763 (run 536)
             // H349 (run 314): your own side's bigger jobs first, then the moves across (each side ranked in its own terms).
             .OrderBy(x => MoveKind(x.team!) == JobMove.StepUp ? 0 : 1)
             // Run 416 (review): a clearly bigger program (a blue blood with a thin roster this year) comes before the roster-ranked jobs.
@@ -518,7 +544,7 @@ public sealed partial class GameSession
         rest = rest.Where(t => HireChanceFor(t) >= JobNoticeFloor).ToList();
         if (offers.Count > 0)
             Post(offers.Count == 1 ? $"Job offer: {offers[0].FullName}" : $"{offers.Count} job offers",
-                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name})"
+                string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name}{GoingDownNote(t)})"
                     + (MoveKind(t) == JobMove.StepUp ? "." : $": {MoveWords(MoveKind(t))}."))) + "\n\n" // H349 (review): an offer across says so
                 + "Your season has been noticed. Accept or decline on the Board page before the new season starts; if you accept, you leave "
                 + $"{HumanTeam.TheFullName} straight away." + (rest.Count > 0 ? $" {Count(rest.Count, "other job")} {(rest.Count == 1 ? "is" : "are")} open: apply there too." : ""), "Board");
@@ -530,7 +556,7 @@ public sealed partial class GameSession
             Post(ups == rest.Count ? (rest.Count == 1 ? "A bigger job is open" : $"{rest.Count} bigger jobs are open")
                     : rest.Count == 1 ? "A job is open" : $"{rest.Count} jobs are open",
                 // Review (run 314): the jobs across are listed first, so the marked ones are never lost in "and N more".
-                string.Join("\n", rest.OrderBy(t => MoveKind(t) == JobMove.StepUp ? 1 : 0).Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name})" + (MoveKind(t) == JobMove.StepUp ? "" : $": {across}")))
+                string.Join("\n", rest.OrderBy(t => MoveKind(t) == JobMove.StepUp ? 1 : 0).Take(6).Select(t => $"• {t.FullName} ({ContextOf(t).Name}{GoingDownNote(t)})" + (MoveKind(t) == JobMove.StepUp ? "" : $": {across}")))
                 + (rest.Count > 6 ? $"\n• and {rest.Count - 6} more" : "") + "\n\n"
                 + (ups == rest.Count ? $"These clubs changed coach this summer and would be a step up from {HumanTeam.TheFullName}."
                    : ups == 0 ? $"These {(InCollege ? "clubs" : "programs")} changed coach this summer: {across} for you."

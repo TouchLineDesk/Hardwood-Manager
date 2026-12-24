@@ -65,8 +65,13 @@ public sealed class Standings
     public List<TeamRecord> Conference(Conference conf) =>
         _records.Values.Where(r => r.Team.Conference == conf)
             .OrderByDescending(r => r.WinPct)
-            .ThenByDescending(r => r.PointDiff)
+            .ThenByDescending(r => r.PointDiff).ThenBy(r => r.Team.Id)
             .ToList();
 
-    public List<TeamRecord> All() => _records.Values.OrderByDescending(r => r.WinPct).ThenByDescending(r => r.PointDiff).ToList();
+    // Level on record and point difference, the lower id stands first (run 536): the clubs' list order isn't the same after a reload
+    // in a held summer, and two clubs at 24-58, -534 changed places.
+    /// <summary>H614 (run 536): the places as something else settles them (a college conference's own table), best first; null: by record.</summary>
+    public IReadOnlyList<int>? Order { get; set; }
+
+    public List<TeamRecord> All() => Order is { } order ? order.Select(id => _records[id]).ToList() : _records.Values.OrderByDescending(r => r.WinPct).ThenByDescending(r => r.PointDiff).ThenBy(r => r.Team.Id).ToList();
 }

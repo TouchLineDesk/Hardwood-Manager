@@ -114,8 +114,9 @@ public sealed partial class BoardViewModel
         double pace = games == 0 ? 0 : done && !judged.Own ? rec.Wins : (double)judged.Wins / games * full;
         double gap = judged.Own && games > 0 && $"{judged.Wins}-{judged.Losses}" == Board.TargetPace(target, games, ctx) ? 0 : Math.Round(pace) - target;   // review: the tile shows both records, so equal is on pace
         bool? met = reviewed ? Board.GoalMet(e, ctx) : null;
+        bool promoted = reviewed && Board.MetByGoingUp(e, s.InCollege);   // H739 (run 536)
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
-            : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · goal {(ok ? "met" : "missed")}"
+            : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · {(promoted ? "short of the goal, but going up" : ok ? "goal met" : "goal missed")}"
             : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : judged.Own ? $"{judged.Wins}-{judged.Losses} under you · target pace {Board.TargetPace(target, games, ctx)}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
         var paceTone = hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
@@ -143,7 +144,7 @@ public sealed partial class BoardViewModel
             : done && e != null && !hiredAfter && games > 0 && judged.Own && (double)judged.Wins / games * full < target - 0.5 && $"{judged.Wins}-{judged.Losses}" != Board.TargetPace(target, games, ctx)
                 ? $"The target's pace was missed: {judged.Wins}-{judged.Losses} under you against {Board.TargetPace(target, games, ctx)}."
             : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
-        BoardLine = (met is { } mm ? $"The season is reviewed: goal {(mm ? "met" : "missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
+        BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
             : done && s.MySeasonDone ? "Your season is over: the owner's review comes today."   // U2 (run 478): the day the season ends
             : done ? "The regular season is over: the owner's review comes when your playoff run ends."

@@ -244,7 +244,7 @@ public static class MediaCast
             (ColumnVoice.OldSchool, 1) => "Tougher than I gave them credit for.",
             (ColumnVoice.OldSchool, -1) => "Soft. I've seen it before.",
             (ColumnVoice.OldSchool, -2) => "I said they'd be good. They weren't tough enough to be.",
-            (ColumnVoice.OldSchool, _) => "Told you so.",
+            (ColumnVoice.OldSchool, _) => delta == 0 ? "Told you so." : "Close enough. I'll take it.",
             (ColumnVoice.Beat, 2) => "I'd like my October column back. Nobody in this town saw that coming, me included.",
             (ColumnVoice.Beat, 1) => "Better than I wrote in October, and I'm glad to say so.",
             (ColumnVoice.Beat, -1) => "Not quite what I expected in October.",

@@ -21,6 +21,8 @@ public sealed partial class StarCard : ObservableObject
     public string LineMore { get; init; } = "";
     public bool Captain { get; init; }
     public bool Mine { get; init; }
+    /// <summary>H754 (run 536): picked, but hurt on the day.</summary>
+    public bool Hurt { get; init; }
     public string Tip { get; init; } = "";
     public IBrush Accent { get; init; } = Brushes.White;
     public IBrush OpenBg { get; init; } = Brushes.Gray;
@@ -102,9 +104,10 @@ public sealed partial class AwardsViewModel
             Pos = x.Pos switch { "G" => "GUARD", "C" => "CENTER", _ => "FORWARD" }, Number = x.Number?.ToString() ?? "–", First = x.Player.FirstName,
             Last = cut > 0 ? last[..(cut + 1)].TrimEnd() : last, LastMore = cut > 0 ? last[(cut + 1)..] : "",
             Club = club, Line = x.Lines.Count > 0 ? x.Lines[0] : "", LineMore = x.Lines.Count > 1 ? x.Lines[1] : "",
-            Captain = x.Captain, Mine = x.Mine,
+            Captain = x.Captain, Mine = x.Mine, Hurt = x.Out,
             Tip = $"{x.Player.Name}{(x.Club != null ? $", {x.Club.FullName}" : "")}{(x.Lines.Count > 0 ? $": {string.Join(", ", x.Lines)} a game this season" : "")}."
-                + (x.Captain ? $" Captain: the {conf}'s top-ranked starter when the teams were picked." : "") + (x.Mine ? " He plays for you." : ""),
+                + (x.Captain ? $" Captain: the {conf}'s top-ranked fit starter when the teams were picked." : "") + (x.Mine ? " He plays for you." : "")
+                + (x.Out ? $" Picked, but out injured on the day{(x.StandIn is { } sub ? $": {sub.Name} started in his place" : "")}." : ""),
             Accent = east ? EastInk : WestInk, OpenBg = east ? EastBg : WestBg,
             Go = new RelayCommand(() => Shell.ShowPlayerCard(x.Player)),
         };

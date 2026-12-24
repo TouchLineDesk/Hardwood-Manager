@@ -41,8 +41,12 @@ public sealed partial class TargetRow : ObservableObject
         }
     }
     private bool? _wages;
-    /// <summary>The owner would fund at least his lowest terms.</summary>
-    public bool WagesFit => _wages ??= Session.WageFit(Player).CanFit;
+    /// <summary>The bid the Deal desk opens on, to the $10K it's made in: a release clause, else the low end of the likely fee (0 for a free agent).</summary>
+    public long OpeningBid => Club == null ? 0 : (long)Math.Round((AtClause ? Clause : Fee.Low) / 1e4) * 10_000;
+    /// <summary>The owner would fund at least his lowest terms, after the fee the desk would open on (H752, run 536: each condition
+    /// counted a contender's whole push by itself, so the list was led by men whose desk showed a red cross).</summary>
+    public bool WagesFit => _wages ??= Session.WageFit(Player) is { CanFit: true } w
+        && (w.FillsRoster || w.Least <= Session.RoomAfterFee(Player, Session.AgreedFees.ContainsKey(Player.Id) ? 0 : OpeningBid));
     private FitInfo? _fit;
     public FitInfo Fit => _fit ??= Squad.For(Player);
     public long Clause => Player.Contract?.Buyout ?? 0;

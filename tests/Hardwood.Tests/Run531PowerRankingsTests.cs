@@ -102,7 +102,8 @@ public class Run531PowerRankingsTests
                 editions++;
                 Assert.Equal(32, now.Rows.Count);
                 Assert.Equal(Enumerable.Range(1, 32), now.Rows.Select(r => r.Rank));
-                Assert.Equal(now.Rows.OrderByDescending(r => r.Score).ThenBy(r => r.Team.Id).Select(r => r.Team), now.Rows.Select(r => r.Team));
+                if (!now.Final)   // run 536 (H740): the last edition ranks the season, checked in Run536PolishTests
+                    Assert.Equal(now.Rows.OrderByDescending(r => r.Score).ThenBy(r => r.Team.Id).Select(r => r.Team), now.Rows.Select(r => r.Team));
                 if (last == null) Assert.All(now.Rows, r => Assert.Null(r.Move));
                 else foreach (var r in now.Rows) Assert.Equal(last.Rows.Single(y => y.Team == r.Team).Rank - r.Rank, r.Move);
                 Truthful(s, now);

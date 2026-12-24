@@ -58,7 +58,7 @@ public sealed record PowerRankings(string LeagueKey, int Week, DateOnly? AsOf, D
         // Review: promoted or relegated in a summer your nation's tournament holds, you are listed in next season's league while the
         // games are last season's: a board you aren't on says nothing to you.
         if (s.Employed && !logs.ContainsKey(s.HumanTeam)) return null;
-        var order = Order(logs);
+        var order = final ? FinalOrder(logs) : Order(logs);
 
         var before = final ? GameSession.MondayOf(regular.Max(g => g.Date)) : monday.AddDays(-7);
         var earlier = games.Where(g => g.Date < before).ToList();
@@ -92,6 +92,26 @@ public sealed record PowerRankings(string LeagueKey, int Week, DateOnly? AsOf, D
     private static List<(Team Team, double Score)> Order(Dictionary<Team, List<Played>> logs) =>
         logs.Select(x => (Team: x.Key, Score: (1 - FormShare) * Power(x.Key, x.Value) + FormShare * Power(x.Key, x.Value.TakeLast(FormGames).ToList())))
             .OrderByDescending(x => x.Score).ThenBy(x => x.Team.Id).ToList();
+
+    /// <summary>The most wins fewer a club may have than one ranked under it when the season is over.</summary>
+    public const int FinalSlack = 2;
+
+    /// <summary>H740 (run 536): the last edition stands all summer, so it ranks the season: the season's power score, the last ten games
+    /// only to split a tie, and no club above one with three or more wins more. (A hot week put a 60-22 club over two at 62-20.)</summary>
+    private static List<(Team Team, double Score)> FinalOrder(Dictionary<Team, List<Played>> logs)
+    {
+        var left = logs.Select(x => (Team: x.Key, Score: Power(x.Key, x.Value), Form: Power(x.Key, x.Value.TakeLast(FormGames).ToList()), Wins: x.Value.Count(g => g.Won)))
+            .OrderByDescending(x => x.Score).ThenByDescending(x => x.Form).ThenBy(x => x.Team.Id).ToList();
+        var order = new List<(Team, double)>();
+        while (left.Count > 0)
+        {
+            int most = left.Max(x => x.Wins);
+            var next = left.First(x => x.Wins >= most - FinalSlack);
+            left.Remove(next);
+            order.Add((next.Team, next.Score));
+        }
+        return order;
+    }
 
     private static double Power(Team t, List<Played> log) => MediaCast.PowerScore(new TeamRecord
     {

@@ -232,8 +232,11 @@ public sealed partial class AwardsViewModel : PageViewModel
                 ? $"Champions: {s.FindTeam(summary.ChampionTeamId)!.FullName} over {s.FindTeam(summary.RunnerUpTeamId)!.FullName} · Finals MVP {Name(summary.FinalsMvpPlayerId)} · Coach of the Year: {(a.CoachOfYearName.Length > 0 ? a.CoachOfYearName + ", " : "")}{(a.CoachOfYearTeamId is { } c ? s.FindTeam(c)!.FullName : "-")} ({a.CoachOfYearNote})"
                 : "Season in progress. Full awards arrive after the Finals.";
             AllLeague = a.AllLeague.Count == 0 ? "" : string.Join("\n", a.AllLeague.Select((t, i) => $"{(i == 0 ? "First" : i == 1 ? "Second" : "Third")} team: {string.Join(", ", t.Select(id => $"{Name(id)} ({TeamOf(id)})"))}"));
+            // H754 (run 536): a man picked but hurt on the day says so in the full teams.
+            string StarName(int id) => Name(id) + (a.AllStarsOut.Contains(id) ? " (injured)" : "");
+            HonourChip StarChip(int id) => Chip(id, id == a.AllStarMvpId, a.AllStarsOut.Contains(id) ? " · injured" : "");
             AllStars = a.AllStarsEast.Count == 0 ? "No All-Star Game this season." :
-                $"All-Star Game: {a.AllStarGame}. MVP {Name(a.AllStarMvpId)}.\nEast: {string.Join(", ", a.AllStarsEast.Select(id => Name(id)))}\nWest: {string.Join(", ", a.AllStarsWest.Select(id => Name(id)))}";
+                $"All-Star Game: {a.AllStarGame}. MVP {Name(a.AllStarMvpId)}.\nEast: {string.Join(", ", a.AllStarsEast.Select(StarName))}\nWest: {string.Join(", ", a.AllStarsWest.Select(StarName))}";
 
             void Fill(ObservableCollection<VoteRow> list, List<VoteLine> votes)
             {
@@ -251,8 +254,8 @@ public sealed partial class AwardsViewModel : PageViewModel
             if (a.AllStarsEast.Count > 0)
             {
                 AllStarLine = $"{a.AllStarGame}{(a.AllStarGame.Length > 0 ? " · " : "")}MVP {Name(a.AllStarMvpId)}";
-                AllStarTeams.Add(new HonourLine { Title = "East", Players = a.AllStarsEast.Select(id => Chip(id, id == a.AllStarMvpId)).ToList() });
-                AllStarTeams.Add(new HonourLine { Title = "West", Players = a.AllStarsWest.Select(id => Chip(id, id == a.AllStarMvpId)).ToList() });
+                AllStarTeams.Add(new HonourLine { Title = "East", Players = a.AllStarsEast.Select(StarChip).ToList() });
+                AllStarTeams.Add(new HonourLine { Title = "West", Players = a.AllStarsWest.Select(StarChip).ToList() });
             }
             else AllStarLine = "No All-Star Game this season.";
 
@@ -276,9 +279,9 @@ public sealed partial class AwardsViewModel : PageViewModel
             BuildCards();
         }
 
-        HonourChip Chip(int id, bool star) => new()
+        HonourChip Chip(int id, bool star, string note = "") => new()
         {
-            Player = P(id), Club = Known(id) ?? ClubOf(id), Name = Name(id), Team = Known(id)?.Abbreviation ?? TeamOf(id), Star = star,
+            Player = P(id), Club = Known(id) ?? ClubOf(id), Name = Name(id), Team = (Known(id)?.Abbreviation ?? TeamOf(id)) + note, Star = star,
             Mine = Known(id) is { } k && k == s.HumanTeam && s.Employed,
         };
     }

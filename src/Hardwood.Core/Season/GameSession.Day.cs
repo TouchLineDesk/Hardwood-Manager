@@ -303,11 +303,12 @@ public sealed partial class GameSession
             {
                 Midseason = new AwardsEngine(League, Standings, Stats, _rng).AllStar(League.Season, _sim, Today);
                 var all = League.AllActivePlayers.ToDictionary(p => p.Id);
-                var ours = Midseason.AllStarsEast.Concat(Midseason.AllStarsWest).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => all[id].Name).ToList();
+                var ours = Midseason.AllStarsEast.Concat(Midseason.AllStarsWest).Where(id => all.TryGetValue(id, out var p) && p.TeamId == HumanTeam.Id).Select(id => all[id].Name + (Midseason.AllStarsOut.Contains(id) ? " (out injured)" : "")).ToList();
                 // Run 472 (L1, K80): outside the NBA the game is a digest line, not his own message.
                 if (OutsideTopLeague) PostWorld($"{Hardwood.Core.Names.Brand.TopShort} All-Star Game", $"{Midseason.AllStarGame}. Game MVP: {(Midseason.AllStarMvpId is { } m0 && all.TryGetValue(m0, out var mp0) ? mp0.Name : "-")}.");
                 else if (!InCollege) Post("All-Star Game", $"{Midseason.AllStarGame}. Game MVP: {(Midseason.AllStarMvpId is { } m && all.TryGetValue(m, out var mp) ? mp.Name : "-")}."
                     + (ours.Count > 0 ? $"\n\nYour All-Stars: {string.Join(", ", ours)}." : "\n\nNo one from your team was selected.")
+                    + AllStarsOutLine(Midseason)
                     // Run 533: the ten starters are the HSN board's to name (the link opens it); both full teams are under it.
                     + "\n\nHSN reveals the ten starters card by card on the Awards page, with both full teams under them.", "League");
             }

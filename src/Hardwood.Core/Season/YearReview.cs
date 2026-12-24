@@ -254,6 +254,9 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
     // ------------------------------------------------------------------------------------------
     // The one that hurt
 
+    /// <summary>H744 (run 536): the record card counts the league only, so a count with cup nights in it says so.</summary>
+    private static string Beyond(CoachLogSeason log, int losses) => !log.College && losses > log.Losses ? " in all competitions" : "";
+
     private static Card? HurtCard(GameSession s, CoachLogSeason log, List<MyGame> games)
     {
         // One of your three best sold while the season was on.
@@ -277,7 +280,7 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         var hurt = over ? end : losses.OrderBy(x => x.Them - x.Us).ThenByDescending(x => x.Date).First();
         int by = hurt.Them!.Value - hurt.Us!.Value;
         string text = over ? $"{Where(log, games, hurt)} The season ended there."
-            : losses.Count == 1 ? $"{Where(log, games, hurt)} The only game you lost." : $"Lost by {by}, the closest of your {losses.Count} defeats.";
+            : losses.Count == 1 ? $"{Where(log, games, hurt)} The only game you lost." : $"Lost by {by}, the closest of your {losses.Count} defeats{Beyond(log, losses.Count)}.";
         var detail = new List<string>();
         if (Top(hurt, false) is { } top) detail.Add($"{top.Player.Name} scored {top.Points} for {hurt.Opponent.TheFullName}.");
         if (Top(hurt, true) is { } ours) detail.Add($"{ours.Player.Name} had {ours.Points} for you.");
@@ -319,10 +322,10 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         else if (judged) goal = Board.GoalText(s.Job.Current!, s.ContextOf(s.HumanTeam));   // the message was deleted
         if (sacked) big = "SACKED";
         else if (WordFor(verdict) is { } word) big = word;
-        else if (judged && s.Job.Current!.Met is { } met) big = met ? "GOAL MET" : "GOAL MISSED";
+        else if (judged && s.Job.Current!.Met is { } met) big = Board.MetByGoingUp(s.Job.Current, log.College) ? "GOING UP" : met ? "GOAL MET" : "GOAL MISSED";
         if (big.Length == 0) return null;
         var small = new List<string>();
-        if (goal.Length > 0) small.Add($"The goal was to {goal}." + (judged && s.Job.Current!.Met is { } ok ? ok ? " It was met." : " It was missed." : ""));
+        if (goal.Length > 0) small.Add($"The goal was to {goal}." + (judged && s.Job.Current!.Met is { } ok ? Board.MetByGoingUp(s.Job.Current, log.College) ? " You fell short of it, but the club goes up." : ok ? " It was met." : " It was missed." : ""));
         if (judged && !sacked)
             small.Add($"Confidence is {s.Job.Confidence:0} of 100" + (s.Job.SeasonStartSeason == log.Season && s.Job.SeasonStartConfidence is { } from ? $"; {(s.Job.HiredSeason == log.Season ? "you" : "the season")} began at {from:0}." : "."));
         return new Card(Kind.Board, log.College ? "THE ATHLETIC DIRECTOR SAYS" : "THE BOARD SAYS", big, verdict.Length > 0 ? verdict : small[0], string.Join(" ", verdict.Length > 0 ? small : small.Skip(1)));

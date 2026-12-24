@@ -221,6 +221,7 @@ public sealed partial class GameSession
     {
         int streak = MyStreak();
         var stats = MyStats;
+        // The top two decide below whether a random number is drawn: the table's order is part of the result (run 536, H614).
         var table = MyTable;
         int rank = table.FindIndex(r => r.Team == HumanTeam) + 1;
         int variant = Media.Decisions.Count(d => d.TeamId == HumanTeam.Id && d.Topic is "winning-streak" or "losing-streak");   // rotates the wording

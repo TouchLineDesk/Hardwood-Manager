@@ -81,6 +81,7 @@ public sealed partial class GameSession
         foreach (var g in cw.Season.Games.Where(g => g.Played && g.Stage == "Conference"))
             if (cw.Program(g.HomeId) is { } h && cw.Program(g.AwayId) is { } a && st.Has(h) && st.Has(a))
                 st.Record(h, a, g.HomePts!.Value, g.AwayPts!.Value);
+        st.Order = cw.ConferenceTable(conferenceKey).Select(r => r.TeamId).ToList();   // H614 (run 536): one conference table everywhere
         return st;
     }
 
