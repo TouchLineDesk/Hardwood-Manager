@@ -16,6 +16,7 @@ namespace Hardwood.Tests;
 /// region's results come in one at a time in the order they were played, filling the rounds up to the Final Four; upsets and
 /// Cinderellas are the game's own rules, and the perfect-bracket counter only ever falls.
 /// </summary>
+[Collection(SharedUiState.Name)]
 public class Run522LiveBracketTests
 {
     private readonly ITestOutputHelper _out;

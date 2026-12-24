@@ -16,6 +16,7 @@ namespace Hardwood.Tests;
 /// byes, the last four in, the first four out and the next four out on any night, before the games and with the results in,
 /// read from the season's own results; a result moves teams, and Selection Sunday's results are the real selection.
 /// </summary>
+[Collection(SharedUiState.Name)]
 public class Run518BubbleWatchTests
 {
     private readonly ITestOutputHelper _out;

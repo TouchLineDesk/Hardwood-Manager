@@ -237,6 +237,10 @@ public sealed partial class MainViewModel : ViewModelBase
     public static string JerseyLink(Team club, int playerId) => $"{JerseyPrefix}{club.Id}:{playerId}";
     private const string JerseyPrefix = "jersey:";
 
+    /// <summary>Run 538: a tournament's medal ceremony on the International page (a link target with the tournament in it).</summary>
+    public static string MedalLink(Core.International.WorldCupRecord rec) => MedalPrefix + rec.Title;
+    private const string MedalPrefix = "medals:";
+
     private void OpenJersey(string link)
     {
         var ids = link[JerseyPrefix.Length..].Split(':').Select(int.Parse).ToArray();
@@ -271,6 +275,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (name == AllStarPage) { Navigate("Awards"); if (CurrentPage is AwardsViewModel aw) aw.OpenStars(); return; }   // run 533
         if (name == SigningDayPage) { Navigate("College"); if (CurrentPage is CollegeViewModel { HasSigning: true } cv) cv.Tab = CollegeViewModel.SigningTab; return; }   // run 535
         if (name.StartsWith(JerseyPrefix, StringComparison.Ordinal)) { OpenJersey(name); return; }   // run 537
+        if (name.StartsWith(MedalPrefix, StringComparison.Ordinal)) { Navigate("International"); if (CurrentPage is InternationalViewModel iv) iv.OpenCeremonyOf(name[MedalPrefix.Length..]); return; }   // run 538
         if (IsClosed(name)) name = "Board";
         // N1b (run 325): the nation stays on only for the pages that follow the switch. Going anywhere else is going back to the
         // club, so the flag goes dark there and pressing it always shows something (run 324's finder: on Inbox or Schedule a lit

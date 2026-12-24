@@ -31,14 +31,11 @@ public sealed partial class DrawCardRow : ObservableObject
 /// <summary>Run 434: one player of the all-tournament five on the ceremony view.</summary>
 public sealed record CeremonyPlayerRow(string Code, string Name, string Nation, string Line, bool Mvp);
 
-/// <summary>Run 434: one step of the podium (silver, gold, bronze, left to right).</summary>
-public sealed record PodiumStep(string Code, string Name, string Medal, IBrush Brush, double Height);
-
 /// <summary>
 /// Run 434 (Danny's queue `danny-queue-428-437-dec14`): the live group draw and the medal ceremony. The draw view shows the pots
 /// by world rank and fills the groups one team at a time (Continue), naming the group of death once the last team is out; it
-/// reads the saved draw before a tournament and the record after it. The ceremony is the podium with flags, the final, the MVP
-/// and the all-tournament five of any tournament played; it opens by itself the first time the page is shown after a new one.
+/// reads the saved draw before a tournament and the record after it. The ceremony is the medal board (run 538: the groups' tables and
+/// the podium), the MVP and the all-tournament five of any tournament played; it opens by itself the first time the page is shown after a new one.
 /// </summary>
 public sealed partial class InternationalViewModel
 {
@@ -65,11 +62,11 @@ public sealed partial class InternationalViewModel
     [ObservableProperty] private bool _hasCeremony;
     [ObservableProperty] private string _ceremonyTitle = "";
     [ObservableProperty] private string _ceremonyLine = "";
-    [ObservableProperty] private string _ceremonyFinal = "";
     [ObservableProperty] private string _ceremonyPick = "";
     [ObservableProperty] private bool _ceremonyMany;
     [ObservableProperty] private CeremonyPlayerRow? _ceremonyMvp;
-    public ObservableCollection<PodiumStep> Podium { get; } = new();
+    /// <summary>Run 538: the HSN board of the tournament shown.</summary>
+    public MedalBoardModel Board { get; } = new();
     public ObservableCollection<CeremonyPlayerRow> CeremonyFive { get; } = new();
     private List<WorldCupRecord> _ceremonies = new();
     private int _ceremonyAt;
@@ -98,11 +95,16 @@ public sealed partial class InternationalViewModel
         if (ShowCeremony)
         {
             int i = _ceremonyShown == null ? -1 : _ceremonies.IndexOf(_ceremonyShown);
-            if (i >= 0) OpenCeremonyAt(i); else ShowCeremony = false;
+            // Run 538: seen only if the page was on screen: opening the page fills it more than once before anyone sees it.
+            if (ReferenceEquals(Shell.CurrentPage, this)) CeremonyDone();
+            var auto = _ceremonyAuto;
+            _ceremonyAuto = null;
+            if (i >= 0) OpenCeremonyAt(i, null); else ShowCeremony = false;
+            _ceremonyAuto = auto;
         }
         // After a new tournament's final, the ceremony comes first, on the page's own view (not over a call-up or the
         // federation); it counts as seen once closed.
-        if (!_backing && !Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh)
+        if (!_backing && !Picking && !ShowFederation && !ShowWorld && s.UnseenCeremony() is { } fresh && !(ShowCeremony && (fresh == _ceremonyHeld || fresh == _ceremonyAuto)))
         {
             OpenCeremonyAt(_ceremonies.IndexOf(fresh));
             _ceremonyAuto = fresh;
@@ -121,8 +123,21 @@ public sealed partial class InternationalViewModel
 
     [RelayCommand] private void OpenDraw() => OpenDrawAt(0);
     /// <summary>The ceremony of the tournament shown on the latest-tournament card (review: not the newest of any kind).</summary>
-    [RelayCommand] private void OpenCeremony() =>
-        OpenCeremonyAt(Session.World.International.Majors.LastOrDefault() is { } rec && _ceremonies.IndexOf(rec) is var i && i >= 0 ? i : 0);
+    [RelayCommand] private void OpenCeremony() => OpenCeremonyAt(LatestMajor);
+    [RelayCommand] private void OpenGroupTables() => OpenCeremonyAt(LatestMajor, true);
+    private int LatestMajor => Session.World.International.Majors.LastOrDefault() is { } rec && _ceremonies.IndexOf(rec) is var i && i >= 0 ? i : 0;
+    /// <summary>Run 538: a summer message's link: the ceremony of its tournament.</summary>
+    public void OpenCeremonyOf(string title)
+    {
+        int i = _ceremonies.FindIndex(r => r.Title == title);
+        if (i < 0 || _ceremonyAuto == _ceremonies[i]) return;   // that one has just opened by itself
+        // Review: another tournament's ceremony opened by itself on the way here and nobody saw it: it stays unseen, for the next visit.
+        _ceremonyHeld = _ceremonyAuto;
+        _ceremonyAuto = null;
+        OpenCeremonyAt(i);
+    }
+    /// <summary>Run 538: an unseen ceremony that waits while the one a message opened is on screen.</summary>
+    private WorldCupRecord? _ceremonyHeld;
     [RelayCommand] private void PrevDraw() => OpenDrawAt(_drawAt - 1);
     [RelayCommand] private void NextDraw() => OpenDrawAt(_drawAt + 1);
     [RelayCommand] private void PrevCeremony() { CeremonyDone(); OpenCeremonyAt(_ceremonyAt - 1); }
@@ -201,24 +216,19 @@ public sealed partial class InternationalViewModel
         }
     }
 
-    private void OpenCeremonyAt(int i)
+    /// <param name="groups">Run 538: true opens the board on a group table; null keeps the tab of a tournament already shown.</param>
+    private void OpenCeremonyAt(int i, bool? groups = false)
     {
         if (_ceremonies.Count == 0) return;
         _ceremonyAt = (i % _ceremonies.Count + _ceremonies.Count) % _ceremonies.Count;
         HideViews();
         var rec = _ceremonies[_ceremonyAt];
         _ceremonyShown = rec;
-        CeremonyTitle = $"{rec.Title} · medal ceremony";
+        CeremonyTitle = $"{rec.Title} · groups and medals";
         CeremonyLine = $"{Hardwood.Core.International.FibaCalendar.HostText(rec.Host, "", " · ")}{rec.Dates} · {Drawn.Plural(rec.Teams.Count, "team")}";
         CeremonyMany = _ceremonies.Count > 1;
         CeremonyPick = CeremonyMany ? $"{_ceremonyAt + 1} of {_ceremonies.Count}" : "";
-        Podium.Clear();
-        Podium.Add(new PodiumStep(rec.Silver, rec.NameOf(rec.Silver), "SILVER", new SolidColorBrush(Color.Parse("#B8C0CC")), 96));
-        Podium.Add(new PodiumStep(rec.Gold, rec.NameOf(rec.Gold), "GOLD", new SolidColorBrush(Color.Parse("#E2C172")), 132));
-        Podium.Add(new PodiumStep(rec.Bronze, rec.Bronze == "" ? "–" : rec.NameOf(rec.Bronze), "BRONZE", new SolidColorBrush(Color.Parse("#C98B5A")), 70));
-        var f = rec.Final!;
-        CeremonyFinal = $"The final, {f.Day}: {rec.NameOf(rec.Gold)} {Math.Max(f.HomePts, f.AwayPts)}-{Math.Min(f.HomePts, f.AwayPts)} {rec.NameOf(rec.Silver)}"
-                        + (rec.Fourth != "" ? $" · bronze: {rec.NameOf(rec.Bronze)} over {rec.NameOf(rec.Fourth)}" : "");
+        Board.Show(Session, rec, groups);
         static string Stats(CupPlayer p) => $"{p.Ppg:0.0} pts · {p.Rpg:0.0} reb · {p.Apg:0.0} ast in {Drawn.Plural(p.Games, "game")}";
         CeremonyMvp = rec.Mvp is { } m ? new CeremonyPlayerRow(m.Code, m.Name, rec.NameOf(m.Code), Stats(m), true) : null;
         CeremonyFive.Clear();

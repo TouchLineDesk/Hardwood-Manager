@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.MedalBoard"
+             x:DataType="vm:MedalBoardModel">
+  <!-- Run 538 (broadcast package item 6; Danny's canvas board "Olympic groups and medal podium"): the groups' final tables and the
+       podium. 1280 wide scaled to the page, 800 on a narrow page (MedalBoard.axaml.cs). -->
+  <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
+    <Border x:Name="Board" Width="1280" ClipToBounds="True" Background="#0B1426">
+      <StackPanel x:Name="MbBody" Margin="48,30,48,0" Spacing="16">
+        <Grid x:Name="MbHead" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="MbKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextWrapping="Wrap"/>
+            <TextBlock x:Name="MbTitle" Text="{Binding Title}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ItemsControl x:Name="MbTabs" Grid.Column="1" ItemsSource="{Binding Tabs}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="24,0,0,0">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StageTab">
+              <Button Command="{Binding Go}" Background="{Binding Bg}" Height="44" Padding="15,0" Margin="0,3,8,3" CornerRadius="8" BorderThickness="0" VerticalContentAlignment="Center" ToolTip.Tip="{Binding Tip}">
+                <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="ExtraBold" Foreground="{Binding Fg}"/>
+              </Button>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+
+        <!-- A group's table. -->
+        <StackPanel x:Name="MbTable" Spacing="8" IsVisible="{Binding IsTable}" MinHeight="556" Margin="0,0,0,28">
+          <Grid ColumnDefinitions="40,66,*,44,44,76,76,176" Margin="23,0,18,0">
+            <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="1"/><Setter Property="Foreground" Value="#8E99AD"/></Style></Grid.Styles>
+            <TextBlock Text="#"/>
+            <TextBlock Grid.Column="2" Text="TEAM"/>
+            <TextBlock Grid.Column="3" Text="W"/>
+            <TextBlock Grid.Column="4" Text="L"/>
+            <TextBlock Grid.Column="5" Text="PTS +/−" ToolTip.Tip="Points scored less points allowed"/>
+            <TextBlock Grid.Column="6" Text="FIBA PTS" ToolTip.Tip="Two for a win, one for a loss"/>
+            <TextBlock Grid.Column="7" Text="STATUS" HorizontalAlignment="Right"/>
+          </Grid>
+          <ItemsControl x:Name="MbRows" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:MedalRow">
+              <StackPanel Spacing="8">
+                <Border Background="#14203A" CornerRadius="10" BorderBrush="{Binding Zone}" BorderThickness="5,0,0,0" Height="72" Padding="18,0">
+                  <Grid ColumnDefinitions="40,66,*,44,44,76,76,176">
+                    <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Foreground" Value="White"/></Style></Grid.Styles>
+                    <TextBlock Text="{Binding Place}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="{Binding Zone}"/>
+                    <c:FlagMark Grid.Column="1" Nation="{Binding Code}" Width="52" Height="39" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <Grid Grid.Column="2" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="0,0,12,0">
+                      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28"/>
+                      </Viewbox>
+                      <Border Grid.Column="1" IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="You coached them here">
+                        <TextBlock Text="YOU" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                      </Border>
+                    </Grid>
+                    <TextBlock Grid.Column="3" Text="{Binding Won}"/>
+                    <TextBlock Grid.Column="4" Text="{Binding Lost}" Foreground="#AEB7C6"/>
+                    <TextBlock Grid.Column="5" Text="{Binding Diff}" Foreground="{Binding DiffInk}"/>
+                    <TextBlock Grid.Column="6" Text="{Binding Points}" FontWeight="ExtraBold"/>
+                    <Border Grid.Column="7" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{Binding TagBg}" CornerRadius="4" Padding="10,5">
+                      <TextBlock Text="{Binding Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border Height="2" Background="#F2B632" IsVisible="{Binding Under}"/>
+              </StackPanel>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="MbNote" Text="{Binding Note}" FontSize="15" Foreground="#AEB7C6" TextWrapping="Wrap" Margin="0,4,0,4"/>
+          <ItemsControl x:Name="MbGames" ItemsSource="{Binding Games}" Margin="0,0,-8,-8">
+            <!-- Three across, two on a narrow page. -->
+            <ItemsControl.Styles>
+              <Style Selector="Border.game"><Setter Property="Width" Value="388"/></Style>
+              <Style Selector="ItemsControl.narrow Border.game"><Setter Property="Width" Value="372"/></Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:MedalGame">
+              <Border Classes="game" Background="#101A30" CornerRadius="8" Padding="12,7" Margin="0,0,8,8" ToolTip.Tip="{Binding Tip}">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto">
+                  <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="VerticalAlignment" Value="Center"/></Style></Grid.Styles>
+                  <TextBlock Text="{Binding Day}" FontSize="13" FontWeight="Normal" Foreground="#8E99AD"/>
+                  <c:FlagMark Grid.Column="1" Nation="{Binding Home}" Margin="6,0" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Home}" Foreground="{Binding HomeInk}" Width="38"/>
+                  <TextBlock Grid.Column="3" Text="{Binding HomePts}" Foreground="{Binding HomeInk}" Margin="0,0,8,0"/>
+                  <TextBlock Grid.Column="4" Text="{Binding AwayPts}" Foreground="{Binding AwayInk}" Margin="8,0,8,0"/>
+                  <TextBlock Grid.Column="5" Text="{Binding Away}" Foreground="{Binding AwayInk}" Width="38"/>
+                  <c:FlagMark Grid.Column="6" Nation="{Binding Away}" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- The podium. -->
+        <Grid x:Name="MbPodium" RowDefinitions="Auto,*" IsVisible="{Binding IsPodium}" MinHeight="584">
+          <TextBlock x:Name="MbFinal" Text="{Binding FinalLine}" FontSize="17" Foreground="#C3CAD6" TextAlignment="Center" TextWrapping="Wrap"/>
+          <ItemsControl x:Name="MbSteps" Grid.Row="1" ItemsSource="{Binding Podium}" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:MedalStep">
+              <StackPanel Width="224" Spacing="14" VerticalAlignment="Bottom">
+                <StackPanel Tag="pop" Spacing="10">
+                  <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="8,3" HorizontalAlignment="Center"><TextBlock Text="YOUR TEAM" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/></Border>
+                  <c:FlagMark Nation="{Binding Code}" Width="112" Height="84" HorizontalAlignment="Center"/>
+                  <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="36" Foreground="White"/></Viewbox>
+                  <Border Width="64" Height="64" CornerRadius="32" Background="{Binding Disc}" HorizontalAlignment="Center" ToolTip.Tip="{Binding Medal}">
+                    <TextBlock Text="{Binding Place}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="#141007" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                </StackPanel>
+                <Border Tag="rise" Height="{Binding Height}" CornerRadius="10,10,0,0" Background="{Binding Block}" RenderTransformOrigin="50%,100%">
+                  <TextBlock Text="{Binding Place}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="60" Foreground="#E6FFFFFF" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                </Border>
+              </StackPanel>
+            </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Viewbox>
+</UserControl>
