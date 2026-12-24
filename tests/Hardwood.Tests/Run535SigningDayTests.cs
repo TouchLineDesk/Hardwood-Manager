@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -267,7 +268,39 @@ public class Run535SigningDayTests
             Snap("run535-1280-130.png"); Clean();
             m.RestartCommand.Execute(null); Settle();
             Snap("run535-open-1280-130.png"); Clean();
-            UiScale.Set(1.0); window.Width = 1480; window.Height = 900;
+            // Every card at every size: the board settles, whether or not it is taller than the page; the title and the buttons don't meet.
+            foreach (var (w, h, scale) in new[] { (1280, 800, 1.3), (1920, 800, 1.3), (1366, 768, 1.0), (1480, 900, 1.0) })
+            {
+                UiScale.Set(scale); window.Width = w; window.Height = h;
+                m.RestartCommand.Execute(null); Settle();
+                while (m.More)
+                {
+                    m.NextCommand.Execute(null); Settle();
+                    var bad = LayoutCheck.Scan(window);
+                    Assert.True(bad.Count == 0, $"{w}x{h} {scale}, card {m.At}: {string.Join("; ", bad)}");
+                    double At(Control x) => x.TranslatePoint(default, board.FindControl<Border>("Board")!)!.Value.X;
+                    var title = board.FindControl<TextBlock>("SdTitle")!;
+                    Assert.True(At(title) + title.TextLayout.Width + 20 < At(board.FindControl<StackPanel>("SdButtons")!), $"{w}x{h} {scale}: the buttons reach the title");
+                }
+            }
+            // A name far down the list brings the page back up to the card.
+            window.Width = 1280; window.Height = 800; Settle();
+            var scroll = board.FindControl<ScrollViewer>("SdScroll")!;
+            scroll.ScrollToEnd(); Settle();
+            Assert.True(scroll.Offset.Y > 0);
+            m.Rows[^1].Go.Execute(null); Settle();
+            Assert.Equal(0, scroll.Offset.Y);
+            window.Width = 1480; window.Height = 900;
+
+            // Half-way through, out of work: the board has other cards, so it starts again. A coach hired later didn't sign them.
+            m.RestartCommand.Execute(null); m.NextCommand.Execute(null);
+            s.Job.Employed = false; page.Refresh();
+            Assert.Equal(0, m.Shown);
+            s.Job.Employed = true; page.Refresh();
+            int ours = show.Cards.ToList().FindIndex(x => x.Mine);
+            show.Cards[ours].Recruit.Offered = false; show.Cards[ours].Recruit.CourtedBy = null;
+            while (m.At < ours) m.NextCommand.Execute(null);
+            Assert.Equal("SIGNS WITH", m.SignsWith);
 
             // The class rankings lead to it. A week on, a new visit finds everyone announced.
             page.Tab = CollegeViewModel.ClassRankingsTab; Settle();

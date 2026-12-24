@@ -59,7 +59,7 @@ public partial class SigningDayView : UserControl
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SigningDayModel.Stamp)) Due();
+        if (e.PropertyName == nameof(SigningDayModel.Stamp)) { SdScroll.Offset = default; Due(); }   // a name in the list: back up to the card
         else if (e.PropertyName == nameof(SigningDayModel.HasMan)) Finish();   // started over: nothing keeps moving
     }
 

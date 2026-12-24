@@ -40,7 +40,7 @@
         </ItemsControl>
       </Border>
     </WrapPanel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
     <Panel>
     <TextBlock x:Name="SpNone" IsVisible="{Binding !HasBoard}" Text="{Binding None}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Top"/>
     <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,0,8,0" IsVisible="{Binding HasBoard}">

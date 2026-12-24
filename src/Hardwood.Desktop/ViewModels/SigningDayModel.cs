@@ -60,6 +60,7 @@ public sealed partial class SigningDayModel : ObservableObject
     private SigningDayShow? _show;
     private CollegeWorld? _of;
     private int _class, _shown, _from, _at;
+    private int? _mine;
 
     /// <summary>Announcements made so far, and the one on the card (-1: the opening card).</summary>
     public int Shown => _shown;
@@ -70,9 +71,9 @@ public sealed partial class SigningDayModel : ObservableObject
         var c = Session.World.College;
         _show = c == null ? null : SigningDayShow.Build(c, Session is { Employed: true, InCollege: true } ? Session.HumanTeam.Id : null);
         if (_show is not { } show) { HasBoard = false; _of = null; Ranks = Array.Empty<SigningRank>(); Rows = Array.Empty<SigningRow>(); HasRows = false; return; }
-        if (_of != c || _class != show.ClassOf)
+        if (_of != c || _class != show.ClassOf || _mine != show.Mine)   // another program (or none): other cards, so from the start
         {
-            (_of, _class) = (c, show.ClassOf);
+            (_of, _class, _mine) = (c, show.ClassOf, show.Mine);
             bool old = Session.Today > show.Day.AddDays(SigningDayShow.FreshDays);
             _shown = _from = old ? show.Cards.Count : 0;
             _at = _shown - 1;
@@ -144,7 +145,8 @@ public sealed partial class SigningDayModel : ObservableObject
             Bio = $"{Position(p)} · {PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · No. {r.Rank} nationally";
             Others = x.Others.Count > 0 ? $"Also considered: {string.Join(", ", x.Others.Select(o => o.City))}" : "";
             Yours = x.Lost ? $"He had your offer. His interest in you was {r.Interest:0} of 100." : "";
-            SignsWith = x.Mine ? "SIGNS WITH YOU" : "SIGNS WITH";
+            // Only a coach who offered him signs him: one hired after signing day finds his predecessor's class.
+            SignsWith = x.Mine && r.Offered && r.CourtedBy == x.To.Id ? "SIGNS WITH YOU" : "SIGNS WITH";
             School = x.To.City.ToUpperInvariant();
             Team = x.To;
             Back = Drawn.B(FinalFourShow.Colours(x.To).Back);

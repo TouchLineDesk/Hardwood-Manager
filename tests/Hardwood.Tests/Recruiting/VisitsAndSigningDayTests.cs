@@ -127,6 +127,8 @@ public class VisitsAndSigningDayTests(ITestOutputHelper output)
         Assert.All(marks, m => Assert.Equal(DayOfWeek.Monday, m.Date.DayOfWeek));
         var day = s.Inbox.Where(m => m.Title.StartsWith("National Signing Day")).ToList();
         Assert.Single(day);
+        Assert.True(SigningDayShow.IsStory(s, day[0]));   // run 535: its link opens the board
+        Assert.Equal(day[0].Date, SigningDayShow.Build(c, me.Id)!.Day);
         output.WriteLine(day[0].Title + "\n" + day[0].Body);
         Assert.Contains("The race tonight", day[0].Body);
         Assert.Contains("Our class", day[0].Body);
