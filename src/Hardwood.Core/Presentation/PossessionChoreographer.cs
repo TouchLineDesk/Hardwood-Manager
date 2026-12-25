@@ -816,6 +816,8 @@ public static class PossessionChoreographer
             // elbow, so the formation is on the floor before the ball screen comes.
             if (set == OffensiveSystem.PickAndRoll && PlayCalls.Name(ActionsOf(set)[c.Variant % 3]) == "HORNS")
             { sp[3] = S(17, 19); sp[4] = S(17, 31); }
+            // Run 547: a ball screen called for anyone but the point guard starts up top, whatever his usual place, with the guard beside him.
+            if (called == CalledPlay.BallScreen && calledMan != offBase) { sp[calledMan - offBase] = S(24, 19); sp[0] = S(24, 32); }
             return sp;
         }
         Spot DefSpot(int k, Spot ball) => DefSpotAt(k, ball, s => cur[s], guard, false);
@@ -1330,9 +1332,12 @@ public static class PossessionChoreographer
                 if (from < 0 || from / 5 != offBase / 5) from = handler;
                 // Run 547: a ball screen is for the man with the ball, a post-up and an off-ball screen for one without it: the ball
                 // changes hands first when it must.
-                if (firstChance && called is { } cl && (cl == CalledPlay.BallScreen) != (from == calledMan) && cl != CalledPlay.Isolation && setEnd - setStart > 4)
+                bool noPlay = false;   // no time to change hands and run it: shown as a quick look, not as somebody else's play
+                if (firstChance && called is { } cl && (cl == CalledPlay.BallScreen) != (from == calledMan) && cl != CalledPlay.Isolation)
+                    noPlay = setEnd - setStart <= 4;
+                if (firstChance && called is { } cl2 && (cl2 == CalledPlay.BallScreen) != (from == calledMan) && cl2 != CalledPlay.Isolation && !noPlay)
                 {
-                    int to = cl == CalledPlay.BallScreen ? calledMan
+                    int to = cl2 == CalledPlay.BallScreen ? calledMan
                         : Enumerable.Range(offBase, 5).Where(q => q != from).OrderBy(q => cur[q].DistanceTo(cur[from])).ThenBy(q => q).First();
                     double at = setStart + 0.25;
                     c.Ball.Add(new BallSegment(LastEnd(c), at, BallMode.Held, from, -1, default, default, 0));
@@ -1392,12 +1397,13 @@ public static class PossessionChoreographer
                 double setDone = 0;
                 if (firstChance && hurried)
                     c.Lines.Add(new(setStart + 0.1, Vary(input.Index, $"{offName} push it up, no time to run a set", $"{offName} in a hurry, looking for a quick shot", $"No time to waste for {offName}: quick ball"), false));
-                else if (firstChance && firstPass - 0.2 - setStart >= 2.5)
+                else if (firstChance && !noPlay && firstPass - 0.2 - setStart >= 2.5)
                 {
                     RunSet(setStart, firstPass - 0.2, from, target, e.Kind == PlayKind.Shot && assister < 0);
                     setDone = firstPass - 0.2;
                     if (called != null && e.Kind == PlayKind.Shot && target != calledMan)
-                        c.Lines.Add(new(setDone, Vary(input.Index / 2, $"{defName} take it away from {N(players[calledMan])}", $"Nothing there for {N(players[calledMan])}", $"{defName} were ready for {N(players[calledMan])}"), false));
+                        // On the block he gets it first, then has to give it up.
+                        c.Lines.Add(new(setDone + (chain.Contains(calledMan) && called == CalledPlay.PostUp ? 0.2 + PassTime + 0.7 : 0), Vary(input.Index / 2, $"{N(players[calledMan])} is covered", $"Nothing there for {N(players[calledMan])}", $"{defName} are ready for {N(players[calledMan])}"), false));
                 }
                 else if (firstChance && !c.Pushed && !transition && firstBall != null && D > 0.5 && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
                 {

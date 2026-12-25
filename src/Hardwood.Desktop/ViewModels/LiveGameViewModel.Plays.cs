@@ -79,18 +79,20 @@ public sealed partial class LiveGameViewModel
             (g.Legs, "", "he is tired"),
             (g.Seen, "", read >= 0.5 ? "they remember your last calls" : "they will load up on him"),
         }.OrderByDescending(x => Math.Abs(x.By)).ToList();
-        // That they load up on the man you call for is true of every play (the card's note says it): said here only when nothing else speaks against it.
-        if (read < 0.5 && (LiveAdvice.Tag(g.Total) != AdviceTag.Poor || parts.Any(x => x.By <= -Worth && x.By != g.Seen)))
+        // That they load up on the man you call for, or remember your calls, is true of every play, and the card's note says it: said here
+        // only when it is what makes a Poor one Poor.
+        bool decides = LiveAdvice.Tag(g.Total) == AdviceTag.Poor && LiveAdvice.Tag(g.Total - g.Seen) != AdviceTag.Poor;
+        if (!decides)
             parts.RemoveAll(x => x.By == g.Seen);
         double lead = parts.Where(x => x.By * g.Total > 0).Select(x => Math.Abs(x.By)).DefaultIfEmpty(0).Max();
         bool Says(double by) => Math.Abs(by) >= Worth || LiveAdvice.Tag(g.Total) != AdviceTag.Ok && by * g.Total > 0 && Math.Abs(by) >= lead;
-        return Because(g.Total, parts.Where(x => x.By > 0 && x.Better.Length > 0 && Says(x.By)).Take(most).Select(x => x.Better), parts.Where(x => x.By < 0 && Says(x.By)).Take(most).Select(x => x.Worse), "little between it and what you run");
+        return Because(g.Total, parts.Where(x => x.By > 0 && x.Better.Length > 0 && Says(x.By)).Take(most).Select(x => x.Better), (decides ? parts.Where(x => x.By < 0 && x.By != g.Seen && Says(x.By)).Take(most - 1).Concat(parts.Where(x => x.By == g.Seen)) : parts.Where(x => x.By < 0 && Says(x.By)).Take(most)).Select(x => x.Worse), "little between it and what you run");
     }
 
     private void CallFor(CalledPlay play, Player man)
     {
         if (LastTrip()) return;
-        Status = _live.RequestPlay(Us, play, man) ? $"{PlayChip}." : $"{Nm(man)} can't play.";
+        Status = _live.RequestPlay(Us, play, man) ? $"{PlayChip}." : "No play: the game is over.";
         RaiseWaiting(); CloseQuick(); UpdateBenchRow();
     }
 
@@ -109,7 +111,7 @@ public sealed partial class LiveGameViewModel
         var all = _live.Result.CalledPlays;
         _ranPlay = all.Count > before ? all[^1] : null;
         if (asked != null && _ranPlay == null && _live.PlayPending(Us) == null)
-            Status = $"No play: {Nm(asked.Man)} has come off.";
+            Status = _live.PlayLost(Us) == PlayLoss.NeedThree ? "No play: you need a three. Off a screen is the one for that." : $"No play: {Nm(asked.Man)} has come off.";
     }
 
     /// <summary>The trip has played out on screen: count it, and say how the play went.</summary>
@@ -118,7 +120,7 @@ public sealed partial class LiveGameViewModel
         if (_ranPlay is not { } r) return;
         _ranPlay = null;
         _playTrips++; _playPoints += r.Points;
-        Status = $"{PlayName(r.Play)} for {Nm(r.Man)}: " + (r.Points > 0 ? GameCalls.Pts(r.Points) : r.GotIt ? "he got the shot, no points" : r.Shot ? "they took it away" : "no shot") + ".";
+        Status = $"{PlayName(r.Play)} for {Nm(r.Man)}: " + (r.Points > 0 ? GameCalls.Pts(r.Points) : r.GotIt ? "he got the shot, no points" : r.Shot ? "he was covered" : "no shot") + ".";
         ShowSince();
     }
     private SinceRow? PlaysSoFar => _playTrips == 0 ? null : new("Your called plays", $"{GameCalls.Pts(_playPoints)} in {(_playTrips == 1 ? "1 trip" : $"{_playTrips} trips")}");

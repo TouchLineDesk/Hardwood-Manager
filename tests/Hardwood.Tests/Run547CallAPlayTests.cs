@@ -71,7 +71,7 @@ public class Run547CallAPlayTests
                 Assert.Null(live.PlayPending(us));
                 calls++; if (r.Shot) shots++;
                 var first = live.Result.Plays.Skip(plays).FirstOrDefault(e => e.Kind == PlayKind.Shot || e.Kind == PlayKind.Foul && e.Other != null);
-                if (!r.GotIt) continue;
+                if (!r.GotIt) { if (r.Shot && first != null) { Assert.NotEqual(asked.Man, first.Kind == PlayKind.Shot ? first.Actor : first.Other); } continue; }
                 got++;
                 Assert.Equal(asked.Man, first!.Kind == PlayKind.Shot ? first.Actor : first.Other);
                 if (!his.TryGetValue(play, out var list)) his[play] = list = new();
@@ -84,6 +84,36 @@ public class Run547CallAPlayTests
         Assert.True(waited > 0);
         double Threes(CalledPlay p) => his[p].Count(e => e.Zone.IsThree()) / (double)his[p].Count;
         Assert.True(Threes(CalledPlay.OffScreen) > 0.6 && Threes(CalledPlay.PostUp) < 0.12 && Threes(CalledPlay.BallScreen) < 0.45);
+    }
+
+    [Fact]
+    public void A_call_that_cannot_be_run_is_dropped_and_says_why()
+    {
+        int threes = 0, off = 0, late = 0, needs = 0;
+        for (ulong seed = 1; seed <= 400; seed++)
+        {
+            var (live, us, _) = Game(seed);
+            while (!live.Complete)
+            {
+                bool ours = live.Result.HomeBall == true && !live.BreakNext;
+                if (!ours) { live.Step(); continue; }
+                bool bench = live.Result.Elapsed is > 600 and < 660;
+                bool need = live.Period >= 4 && live.Clock <= 26 && live.Clock > 0 && live.HomeScore - live.AwayScore == -3;
+                if (!bench && !need) { live.Step(); continue; }
+                var man = bench ? us.Roster.First(p => !live.HomeOnCourt.Contains(p) && live.Result.Home.LineFor(p) != null) : live.HomeOnCourt[0];
+                var play = need && ++needs % 2 == 0 ? CalledPlay.OffScreen : CalledPlay.PostUp;
+                if (!live.RequestPlay(us, play, man)) { live.Step(); continue; }
+                int before = live.Result.CalledPlays.Count;
+                live.Step();
+                bool ran = live.Result.CalledPlays.Count > before;
+                if (bench) { Assert.False(ran); Assert.Equal(PlayLoss.OffTheFloor, live.PlayLost(us)); off++; }
+                else if (play == CalledPlay.PostUp) { Assert.False(ran); if (live.PlayPending(us) == null) { Assert.Equal(PlayLoss.NeedThree, live.PlayLost(us)); threes++; } }
+                else if (ran) late++;
+                live.CancelPlay(us);
+            }
+        }
+        _out.WriteLine($"{off} for a man off the floor, {threes} when a three was needed, {late} off a screen then");
+        Assert.True(off > 0 && threes > 0 && late > 0);
     }
 
     [Fact]
@@ -119,19 +149,24 @@ public class Run547CallAPlayTests
                 bool bad = new[] { "usual shot is better", "tough on him", "they are strong", "isn't his game", "works worse", "is tired", "remember", "load up" }.Any(x => why.Contains(x, StringComparison.OrdinalIgnoreCase));
                 if (LiveAdvice.Tag(g.Total) == AdviceTag.Good) Assert.True(good, why);
                 if (LiveAdvice.Tag(g.Total) == AdviceTag.Poor) Assert.True(bad, why);
+                Assert.Equal(g.Total, g.Shots + g.Matchup + g.Skill + g.Against + g.Legs + g.Seen, 9);
+                // What makes a Poor one Poor is said.
+                if (LiveAdvice.Tag(g.Total) == AdviceTag.Poor && LiveAdvice.Tag(g.Total - g.Seen) != AdviceTag.Poor) Assert.True(why.Contains("remember", StringComparison.OrdinalIgnoreCase) || why.Contains("load up", StringComparison.OrdinalIgnoreCase), why);
             }
         }
     }
 
     /// <summary>Danny's rule for the 2D match: the court runs the play that was called, for its man, at speeds men run.</summary>
     [Theory]
-    [InlineData(3)]
-    [InlineData(7)]
-    public void The_court_runs_the_play_that_was_called(int seed)
+    [InlineData(3, false)]
+    [InlineData(7, false)]
+    [InlineData(4, true)]   // the dead balls played out, as the live screen draws them
+    [InlineData(8, true)]
+    public void The_court_runs_the_play_that_was_called(int seed, bool stoppages)
     {
         int run = 0, right = 0, turn = 0; var seen = new Dictionary<CalledPlay, (int N, int Drawn)>();
-        var plain = MovementProbe.Play(seed);
-        var s = MovementProbe.Play(seed, coach: live =>
+        var plain = MovementProbe.Play(seed, stoppages: stoppages);
+        var s = MovementProbe.Play(seed, stoppages: stoppages, coach: live =>
         {
             if (live.Result.HomeBall is not { } home || live.BreakNext || live.Complete) return;
             var five = home ? live.HomeOnCourt : live.AwayOnCourt;
@@ -151,10 +186,11 @@ public class Run547CallAPlayTests
             var held = c.Actions.First(a => a.Tag == c.SetAction);
             bool ok = call.Play switch
             {
-                CalledPlay.BallScreen => held.Slot == man,
+                // His, and out where a ball screen is set, not under the basket.
+                CalledPlay.BallScreen => held.Slot == man && c.Sample(c.Actions.First(a => a.Tag == "screen").T).Players[man].DistanceTo(new Spot(man < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) > 14,
                 CalledPlay.PostUp => c.Actions.Any(a => a.Tag == "post-up" && a.Slot == man),
                 CalledPlay.Isolation => c.Actions.Any(a => a.Tag == "clear-out" && a.Slot == man),
-                _ => c.Lines.Any(l => l.Text.Contains(N()) && (l.Text.Contains("screen") || l.Text.Contains("curls"))),
+                _ => c.Lines.Any(l => l.Text.Contains($"{N()} comes off") || l.Text.Contains($"screens for {N()}") || l.Text.Contains($"{N()} curls")),
             };
             if (ok) right++;
             seen[call.Play] = (n.N + 1, n.Drawn + 1);
@@ -265,7 +301,11 @@ public class Run547CallAPlayTests
                 Assert.False(view.FindControl<Button>("DockCallPlay")!.IsEffectivelyVisible);
                 foreach (var x in LayoutCheck.Scan(w)) problems.Add($"{width}/{scale} waiting: {x}");
                 shot($"{width}-{scale * 100:0}-waiting");
-                page.CancelPlay(); settle();
+                // Everything waiting at once is the longest bar.
+                page.CallTimeoutCommand.Execute(null); page.OpenQuick("sub"); page.QuickRows[0].Pick.Execute(null); page.QuickRows[0].Pick.Execute(null); settle();
+                foreach (var x in LayoutCheck.Scan(w)) problems.Add($"{width}/{scale} all waiting: {x}");
+                shot($"{width}-{scale * 100:0}-all-waiting");
+                page.CancelPlay(); page.CancelSubCommand.Execute(null); page.CancelTimeoutCommand.Execute(null); settle();
             }
             Assert.True(problems.Count == 0, string.Join("\n", problems));
         });

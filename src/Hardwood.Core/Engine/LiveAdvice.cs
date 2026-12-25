@@ -214,8 +214,8 @@ public static class LiveAdvice
         private readonly EngineConfig _cfg;
         private readonly bool _college;
         private readonly Player _star;
-        private readonly double _help, _rim, _loose, _usual, _broken;
-        private readonly double[] _any;
+        private readonly double _help, _rim, _loose, _usual;
+        private readonly double[] _any, _share, _late;
 
         public PlayBench(FloorSide us, FloorSide them, EngineConfig cfg, bool college)
         {
@@ -232,11 +232,12 @@ public static class LiveAdvice
             GameSimulator.SoftCapShare(use, o.Select(p => (cfg.MaxShotShare + cfg.StarShareBonus * GameSimulator.StarTermOf(cfg, p)) * (0.75 + 0.25 * sharp)).ToArray(), cfg.ShotShareOverCap);
             for (int i = 0; i < use.Length; i++) use[i] *= Tactics.SystemUsage(sys, o[i]) * (0.75 + 0.25 * us.Energy(o[i]));
             double all = use.Sum();
+            (_share, _late) = (use.Select(u => u / all).ToArray(), new double[o.Count]);
             for (int i = 0; i < o.Count; i++)
             {
                 var (zones, guards) = (ZoneShares(o[i], us.Tactic, sys, sch, cfg), GuardsOf(o[i], us, them, _star, cfg));
-                _usual += use[i] / all * Of(o[i], zones, guards);
-                _broken += use[i] / all * Of(o[i], zones, guards, -cfg.CallBrokenLogit);
+                _usual += _share[i] * Of(o[i], zones, guards);
+                _late[i] = Of(o[i], zones, guards, -cfg.CallBrokenLogit);
             }
         }
 
@@ -274,7 +275,11 @@ public static class LiveAdvice
             double skill = PlayCalling.Skill(man, play, _us.Five, _cfg), against = PlayCalling.Against(play, _us.Tactic.System, sch, _cfg, _college);
             double shots = Of(man, his, _any, fresh: true), guarded = Of(man, his, mine, fresh: true), skilled = Of(man, his, mine, skill, true), fits = Of(man, his, mine, skill + against, true);
             double tired = Of(man, his, mine, skill + against), seen = Of(man, his, mine, skill + against + PlayCalling.Seen(read, _cfg));
-            double total = FirstShots * (now * seen + (1 - now) * _broken - _usual);
+            // Covered: one of the other four has to make something.
+            double others = 0, broken = 0;
+            for (int i = 0; i < _share.Length; i++) if (_us.Five[i] != man) { others += _share[i]; broken += _share[i] * _late[i]; }
+            broken /= others;
+            double total = FirstShots * (now * seen + (1 - now) * broken - _usual);
             return new(k * (shots - _usual), k * (guarded - shots), k * (skilled - guarded), k * (fits - skilled), k * (tired - fits), total - k * (tired - _usual),
                 Tactics.IsZone(sch) ? null : _them.Five[Array.IndexOf(mine, mine.Max())]);
         }

@@ -18,6 +18,9 @@ public enum CalledPlay
 /// <summary>A play called for a side's next half-court trip: what is run, and for whom.</summary>
 public sealed record PlayRequest(CalledPlay Play, Player Man);
 
+/// <summary>Why a called play was never run: its man wasn't on the floor any more, or the clock and the score left only a three to look for.</summary>
+public enum PlayLoss { None, OffTheFloor, NeedThree }
+
 /// <summary>A called play that was run (kept on <see cref="GameResult.CalledPlays"/>; not saved).</summary>
 /// <param name="GotIt">The first shot of the trip went to the man it was called for (false: the defence took it away, or the ball was lost
 /// or a foul sent somebody to the line first).</param>

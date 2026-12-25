@@ -257,11 +257,14 @@ public sealed class GameSimulator
         public void CancelTimeout(Team team) => _game.CancelTimeout(team == Result.Home.Team);
         public void CancelLineup(Team team) => _game.CancelLineup(team == Result.Home.Team);
         /// <summary>Run 547: call a play for the side's next half-court trip (a new call takes the last one's place). False when the
-        /// game is over or he isn't in uniform or has fouled out.</summary>
+        /// game is over or he isn't in uniform. A man who is off the floor by then loses it (<see cref="PlayLost"/>): it isn't refused, since
+        /// that would tell of a sixth foul the picture hasn't shown.</summary>
         public bool RequestPlay(Team team, CalledPlay play, Player man) => _game.RequestPlay(team == Result.Home.Team, new PlayRequest(play, man));
         public void CancelPlay(Team team) => _game.CancelPlay(team == Result.Home.Team);
         /// <summary>The play waiting for the next half-court trip, or null. Reads state only.</summary>
         public PlayRequest? PlayPending(Team team) => _game.PlayPending(team == Result.Home.Team);
+        /// <summary>Why the side's last call was dropped without being run. Reads state only.</summary>
+        public PlayLoss PlayLost(Team team) => _game.PlayLost(team == Result.Home.Team);
         /// <summary>How much of your calls the other side remembers (0: none lately). Reads state only.</summary>
         public double PlayRead(Team team) => _game.PlayRead(team == Result.Home.Team);
         /// <summary>The next trip starts as a fast break, which no called play is run on. Reads state only.</summary>
@@ -357,6 +360,7 @@ public sealed class GameSimulator
         /// <summary>Run 547: the play called for the next half-court trip, and how much of the calls before it the defence remembers.</summary>
         public PlayRequest? Call { get; set; }
         public double CallRead { get; set; }
+        public PlayLoss CallLost { get; set; }
         /// <summary>While the game clock (elapsed seconds) is below this, the coach's hand-picked five stays out there barring fouls.</summary>
         public double ManualHoldUntil { get; set; } = -1;
         /// <summary>The tactics in force this possession (the team's, or its late-game preset).</summary>
@@ -740,11 +744,12 @@ public sealed class GameSimulator
         public bool RequestPlay(bool home, PlayRequest call)
         {
             var side = home ? _home : _away;
-            if (Complete || !side.Dressed.Contains(call.Man) || side.Line(call.Man).FouledOut) return false;
-            side.Call = call;
+            if (Complete || !side.Dressed.Contains(call.Man)) return false;
+            side.Call = call; side.CallLost = PlayLoss.None;
             return true;
         }
         public void CancelPlay(bool home) => (home ? _home : _away).Call = null;
+        public PlayLoss PlayLost(bool home) => (home ? _home : _away).CallLost;
         public PlayRequest? PlayPending(bool home) => (home ? _home : _away).Call;
         public bool BreakNext => _transition && _periodOpen;
         public double PlayRead(bool home) => (home ? _home : _away).CallRead;
@@ -755,13 +760,13 @@ public sealed class GameSimulator
         private double _callLogit;
 
         /// <summary>Run 547: take up the side's called play, if it can be run on this trip. A break, or a foul to stop the clock, leaves it
-        /// waiting; a man who isn't on the floor any more loses it.</summary>
+        /// waiting; a man who isn't on the floor any more loses it, and so does any play but the one for a three when only a three will do.</summary>
         private PlayRequest? TakeCall(Side off, bool halfCourt)
         {
-            if (!halfCourt) return null;
-            var call = off.Call;
+            if (!halfCourt || off.Call is not { } call) return null;
             off.Call = null;
-            return call != null && Array.IndexOf(off.OnCourt, call.Man) >= 0 ? call : null;
+            off.CallLost = Array.IndexOf(off.OnCourt, call.Man) < 0 ? PlayLoss.OffTheFloor : _needThree && call.Play != CalledPlay.OffScreen ? PlayLoss.NeedThree : PlayLoss.None;
+            return off.CallLost == PlayLoss.None ? call : null;
         }
 
         /// <summary>
@@ -1013,7 +1018,8 @@ public sealed class GameSimulator
             // Run 547: a play the coach called. It draws a number only when there is one.
             double read = off.CallRead;
             var ran = _call = TakeCall(off, !wasTransition && !intentionalFoul);
-            if (ran != null) seconds = Math.Max(seconds, _cfg.CallMinSeconds);
+            // It takes its time to set up, but never the last minute's: the hurry, and the hold for the last shot, stand.
+            if (ran != null && !(finalPeriod && _clock <= LateGame.HurryWindowSeconds)) seconds = Math.Max(seconds, _cfg.CallMinSeconds);
             if (!wasTransition && (ran != null || read > 0)) off.CallRead = PlayCalling.ReadAfter(read, ran != null, _cfg);
             double callClock = _clock;
             bool callShot = false, callGot = false;
@@ -1096,7 +1102,7 @@ public sealed class GameSimulator
                     : PlayCalling.Skill(_call.Man, _call.Play, off.OnCourt, _cfg) + PlayCalling.Seen(read, _cfg)
                       + PlayCalling.Against(_call.Play, off.Tac.System, def.Tac.Scheme, _cfg, _rules.OneAndOne);
                 if (_call != null) { callShot = true; callGot = _callHis; }
-                var shooter2 = _callHis ? _call!.Man : PickShooter(off, wasTransition);
+                var shooter2 = _callHis ? _call!.Man : PickShooter(off, wasTransition, covered: _call?.Man);   // covered: one of the other four
                 var zone = PickZone(off, shooter2, wasTransition);
                 var defender = PickDefender(def, shooter2, zone);
                 possessionLive = ResolveShot(off, def, shooter2, defender, zone, wasTransition, ref chanceIndex);
@@ -1175,7 +1181,7 @@ public sealed class GameSimulator
             return n > 0 ? sum / n : 0;
         }
 
-        private Player PickShooter(Side off, bool transition, bool deny = true)
+        private Player PickShooter(Side off, bool transition, bool deny = true, Player? covered = null)
         {
             double star = off.Tac.StarUsage / 50.0 * Tactics.SharpnessFactor(off.Tac.System); // 1.0 = neutral
             var weights = new double[5];
@@ -1204,6 +1210,7 @@ public sealed class GameSimulator
             if (deny && dSide.Tac.Assignments != null && dSide.OnCourt.Any(d => dSide.Tac.AssignmentOf(d.Id) == DefAssignment.Shooter)
                 && MatchupAssignments.MarkedShooter(off.OnCourt) is { } ms)
                 weights[Array.IndexOf(off.OnCourt, ms)] *= _cfg.ShooterDenial;
+            if (covered != null) weights[Array.IndexOf(off.OnCourt, covered)] = 0;   // run 547
             return off.OnCourt[_rng.WeightedIndex(weights)];
         }
 
