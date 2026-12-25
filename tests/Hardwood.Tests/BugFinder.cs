@@ -202,6 +202,8 @@ internal sealed class BugFinder
         {
             _vm.Navigate("Schedule & Results");
             if (_vm.CurrentPage is not ScheduleViewModel sched) { Add("dead end", "Schedule & Results", "the sidebar's link didn't open the schedule", true); return; }
+            // Hunt 108: with the national team's chip on (a press left it so) the rows are national games, which keep a score only by design.
+            if (sched.NationFilter is { } nation && sched.Filter == nation) return;
             // A played game whose row has no box score is a lost-data finding, not a missing Back (run 55: bug #18 was #19).
             // H8 (run 65): a game from before you took the job keeps only its score, as the row says; any other is lost data.
             if (sched.Games.FirstOrDefault(g => g.Played && !g.HasBox && !g.NotCoached) is { } lost && sched.Games.Any(g => g.HasBox))
