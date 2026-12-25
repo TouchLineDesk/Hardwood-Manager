@@ -109,7 +109,7 @@ public static class PlayerStories
                 + (leadsTeam ? ", the team's best." : ".")
                 + (o != null && !walkOn ? $" He came in as {RecruitText(o)}." : "")
                 + " The staff say he's only getting started.");
-        if (o != null && o.State.Length > 0 && o.State == CollegeWorld.HomeState(t) && (st.Gs >= MinGames || st.Ppg >= HometownPpg))
+        if (o != null && p.Nationality == "USA" && o.State.Length > 0 && o.State == CollegeWorld.HomeState(t) && (st.Gs >= MinGames || st.Ppg >= HometownPpg))
             yield return ("hometown", $"The hometown hero: {p.Name}",
                 $"{p.Name} grew up in {CollegeWorld.StateName(o.State)} and stayed home to play for {school}. "
                 + (st.Gs >= MinGames ? $"He has started {st.Gs} games" : $"He's scoring {st.Ppg:F1} a game")
