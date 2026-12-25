@@ -35,7 +35,7 @@ public sealed partial class LiveGameViewModel
     public string CallPlus => Call?.Plus ?? "";
     public string CallMinus => Call?.Minus ?? "";
     public string CallTip => Call?.Tip ?? "";
-    public bool HasCall => Call != null && !ShowBreak && !SheetOpen && !Complete;
+    public bool HasCall => Call != null && !QuickOpen && !ShowBreak && !SheetOpen && !Complete;
     private int _callAt = -CallGap;
     private readonly HashSet<(int Hot, int Out)> _offered = new();
     private (Dictionary<int, int>? Matchups, int? Stopper)? _ownMatchups;

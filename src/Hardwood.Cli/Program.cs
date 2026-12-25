@@ -644,6 +644,139 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "liveadvice")
+        {
+            // Run 543 (Danny's clarity rule for the match screen): is the bench's advice true? A trial inside the game: every four
+            // minutes one kind of choice is looked at, a coin decides whether the coach takes it or leaves things alone, and the
+            // points of the next four minutes are counted. "Good" must beat leaving it, "Poor" must do worse, and the gain promised
+            // should be about the gain seen. --games, --college, --window (seconds), --kind sub|offence|defence|matchup,
+            // --set (matchups: from pairs dealt at random instead of the usual ones), --by (each change on its own).
+            int games = int.Parse(ArgValue(args, "--games") ?? "2000");
+            double window = double.Parse(ArgValue(args, "--window") ?? "240", System.Globalization.CultureInfo.InvariantCulture);
+            string? only = ArgValue(args, "--kind");
+            bool college = args.Contains("--college");
+            var rules = college ? gameWorld.College!.GameRules(gameWorld.College.Season.Games.First(Hardwood.Core.College.CollegeWorld.IsRegularSeason)) : Rules.Nba;
+            var teams = college ? gameWorld.College!.Programs.OrderBy(p => p.Name).Where((_, i) => i % 8 == 0).ToList() : league.Teams.ToList();
+            var rng = new Rng(seed ^ 0x543);
+            // Per kind and tag, taken or left: windows, points for and against and their trips, and the sum of squares of the net.
+            var cells = new SortedDictionary<string, (int N, double Net, double Sq, double Promised)>(StringComparer.Ordinal);
+            var points = new List<(string Kind, string What, double Promised, bool Taken, double Net)>();
+            string[] kinds = only != null ? new[] { only } : new[] { "sub", "offence", "defence", "matchup" };
+            for (int g = 0; g < games; g++)
+            {
+                int i = rng.Next(teams.Count), j = (i + 1 + rng.Next(teams.Count - 1)) % teams.Count;
+                if (TacticProjection.Take(teams[i], teams[i].Tactic, teams[j], null) is not { } snap) continue;
+                var (us, them) = (snap.Us, snap.Them);
+                us.Tactic.Auto = false; us.Tactic.AssistantPlans = false; us.Tactic.HalftimeAdjust = false;
+                (us.Tactic.System, us.Tactic.Scheme) = (rng.Pick(Enum.GetValues<OffensiveSystem>()), rng.Pick(Tactics.Schemes(college)));
+                bool home = rng.Chance(0.5);
+                var live = new GameSimulator().StartLive(home ? us : them, home ? them : us, rules, rng.NextULong());
+                var cfg = live.Config;
+                (string Kind, string What, double Promised, bool Taken, Action? Undo, double Until, int For, int Against, int Trips)? on = null;
+                int trips = 0;
+                double full = rules.GameMinutes * 60.0;
+                while (true)
+                {
+                    double t = live.Result.Elapsed;
+                    int For() => home ? live.HomeScore : live.AwayScore; int Against() => home ? live.AwayScore : live.HomeScore;
+                    if (on is { } w && (t >= w.Until || live.Complete))
+                    {
+                        w.Undo?.Invoke();
+                        if (t >= w.Until && trips - w.Trips >= 10)
+                        {
+                            // Only the end of the floor the choice is about (a sub: both), so the other end's luck isn't counted.
+                            double net = 200.0 * ((w.Kind is "sub" or "offence" ? For() - w.For : 0) - (w.Kind == "offence" ? 0 : Against() - w.Against)) / (trips - w.Trips);
+                            var key = $"{w.Kind,-8} {LiveAdvice.Tag(w.Promised, w.Kind == "matchup"),-5} {(w.Taken ? "taken" : "left")}";
+                            var c = cells.GetValueOrDefault(key);
+                            cells[key] = (c.N + 1, c.Net + net, c.Sq + net * net, c.Promised + w.Promised);
+                            points.Add((w.Kind, w.What, w.Promised, w.Taken, net));
+                        }
+                        on = null;
+                    }
+                    if (on == null && t > 0 && t < full - window - 60 && Math.Abs(For() - Against()) < 20)
+                    {
+                        var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
+                        var a = FloorSide.Of(us, floor, live.EnergyOf, college); var b = FloorSide.Of(them, their, live.EnergyOf, college);
+                        string kind = rng.Pick(kinds);
+                        var tac = us.Tactic;
+                        var choices = new List<(string What, double Gain, Func<Action?> Do)>();
+                        if (kind == "offence")
+                            foreach (var opt in Enum.GetValues<OffensiveSystem>().Where(x => x != tac.System))
+                                choices.Add(($"{tac.System}>{opt}", LiveAdvice.Offence(a, them.Tactic.Scheme, tac.System, opt, cfg, college).Total, () => { var was = tac.System; tac.System = opt; return () => tac.System = was; }));
+                        else if (kind == "defence")
+                            foreach (var opt in Tactics.Schemes(college).Where(x => x != tac.Scheme))
+                                choices.Add(($"{tac.Scheme}>{opt}", LiveAdvice.Defence(a, them.Tactic.System, tac.Scheme, opt, cfg, college).Total, () => { var was = tac.Scheme; tac.Scheme = opt; return () => tac.Scheme = was; }));
+                        else if (kind == "sub")
+                        {
+                            var box = home ? live.Result.Home : live.Result.Away;
+                            foreach (var o in floor)
+                            foreach (var p in us.Roster.Where(p => !floor.Contains(p) && !box.LineFor(p).FouledOut))
+                            {
+                                var next = floor.Select(x => x == o ? p : x).ToList();
+                                choices.Add(($"{Math.Min(4, Math.Abs((int)p.PrimaryPosition - (int)o.PrimaryPosition))}", LiveAdvice.Lineup(a, next, b, cfg), () => { live.RequestLineup(us, next); return null; }));
+                            }
+                        }
+                        else if (!Tactics.IsZone(tac.Scheme))
+                        {
+                            var (x, y) = (floor.OrderBy(p => p.PrimaryPosition).ThenBy(p => p.Id).ToList(), their.OrderBy(p => p.PrimaryPosition).ThenBy(p => p.Id).ToList());
+                            var now = Enumerable.Range(0, 5).ToDictionary(k => y[k].Id, k => x[k]);
+                            tac.StarStopperId = null;
+                            // --set: the matchups now are the coach's own, dealt at random, and stay on when he leaves things alone.
+                            bool own = args.Contains("--set");
+                            if (own) { var men = x.ToList(); rng.Shuffle(men); now = Enumerable.Range(0, 5).ToDictionary(k => y[k].Id, k => men[k]); x = men; tac.Matchups = now.ToDictionary(kv => kv.Key, kv => kv.Value.Id); }
+                            for (int m = 0; m < 5; m++)
+                            for (int n = m + 1; n < 5; n++)
+                            {
+                                var next = new Dictionary<int, Player>(now) { [y[m].Id] = x[n], [y[n].Id] = x[m] };
+                                choices.Add(("swap", LiveAdvice.Guards(a, b, now, next, own, cfg), () => { tac.Matchups = next.ToDictionary(kv => kv.Key, kv => kv.Value.Id); return () => tac.Matchups = null; }));
+                            }
+                        }
+                        // Good: the best one offered, as a coach would take it. The rest: any of its tag.
+                        if (choices.Count > 0)
+                        {
+                            var groups = choices.GroupBy(c => LiveAdvice.Tag(c.Gain, kind == "matchup")).OrderBy(x => x.Key).ToList();
+                            var tag = rng.Pick(groups).Key;
+                            var pool = groups.Single(x => x.Key == tag).OrderByDescending(c => c.Gain).ToList();
+                            var pick = tag == AdviceTag.Good ? pool[0] : rng.Pick(pool);
+                            bool take = rng.Chance(0.5);
+                            on = (kind, pick.What, pick.Gain, take, take ? pick.Do() : null, t + window, For(), Against(), trips);
+                        }
+                    }
+                    if (!live.Step()) { if (live.Complete && on == null) break; if (live.Complete) { on?.Undo?.Invoke(); break; } }
+                    trips++;
+                }
+            }
+            Console.WriteLine($"liveadvice {(college ? "college" : "NBA")} seed {seed}: {games} games, {points.Count} windows of {window:0} s, tags at {LiveAdvice.Notable:0.#} points per 100 trips");
+            foreach (var kind in kinds)
+            {
+                foreach (var tag in new[] { AdviceTag.Good, AdviceTag.Ok, AdviceTag.Poor })
+                {
+                    var (y, n) = (cells.GetValueOrDefault($"{kind,-8} {tag,-5} taken"), cells.GetValueOrDefault($"{kind,-8} {tag,-5} left"));
+                    if (y.N < 2 || n.N < 2) continue;
+                    double Var((int N, double Net, double Sq, double Promised) c) => (c.Sq / c.N - Math.Pow(c.Net / c.N, 2)) / c.N;
+                    Console.WriteLine($"  {kind,-8} {tag,-5} taken {y.Net / y.N,6:+0.0;-0.0} ({y.N}) · left {n.Net / n.N,6:+0.0;-0.0} ({n.N}) · gain {y.Net / y.N - n.Net / n.N,6:+0.0;-0.0} (se {Math.Sqrt(Var(y) + Var(n)):0.0}) · promised {(y.Promised + n.Promised) / (y.N + n.N),6:+0.0;-0.0}");
+                }
+                // How much of the promise comes true: the taken windows' slope less the left ones'.
+                (double B, double Se) Slope(bool taken)
+                {
+                    var q = points.Where(p => p.Kind == kind && p.Taken == taken).ToList();
+                    if (q.Count < 10) return (0, 0);
+                    double mx = q.Average(p => p.Promised), my = q.Average(p => p.Net), sxx = q.Sum(p => Math.Pow(p.Promised - mx, 2));
+                    double sl = q.Sum(p => (p.Promised - mx) * (p.Net - my)) / sxx;
+                    return (sl, Math.Sqrt(q.Sum(p => Math.Pow(p.Net - my - sl * (p.Promised - mx), 2)) / (q.Count - 2) / sxx));
+                }
+                var (s1, s0) = (Slope(true), Slope(false));
+                Console.WriteLine($"  {kind,-8} each point promised brings {s1.B - s0.B:0.00} (se {Math.Sqrt(s1.Se * s1.Se + s0.Se * s0.Se):0.00})");
+                if (args.Contains("--by"))
+                    foreach (var h in points.Where(p => p.Kind == kind).GroupBy(p => p.What).OrderBy(x => x.Key, StringComparer.Ordinal))
+                    {
+                        var (ty, tn) = (h.Where(p => p.Taken).ToList(), h.Where(p => !p.Taken).ToList());
+                        if (ty.Count > 20 && tn.Count > 20) Console.WriteLine($"      {h.Key,-32} gain {ty.Average(p => p.Net) - tn.Average(p => p.Net),6:+0.0;-0.0} · promised {h.Average(p => p.Promised),6:+0.0;-0.0} ({h.Count()})");
+                    }
+            }
+            return 0;
+        }
+
         if (cmd == "slidercost")
         {
             // #1350 (run 405): what the offensive glass and defensive aggression sliders are worth. Every NBA club (or, with

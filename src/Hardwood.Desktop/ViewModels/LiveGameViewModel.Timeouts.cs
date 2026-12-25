@@ -25,7 +25,7 @@ public sealed partial class LiveGameViewModel
     {
         if (!CanCallTimeout || !_live.RequestTimeout(Us)) return;
         Status = "Timeout called: it comes at the next dead ball.";
-        RaiseTimeoutProps();
+        RaiseTimeoutProps(); RaiseWaiting();
     }
 
     private void RaiseTimeoutProps()

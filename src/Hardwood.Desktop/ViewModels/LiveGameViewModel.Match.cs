@@ -350,7 +350,7 @@ public sealed partial class LiveGameViewModel
         KeepShown();   // run 542
         _live.Step();
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
-        SettleMatchups(); BuildPlan();   // run 378: the five now on the floor
+        SettleMatchups();   // run 378: the five now on the floor
         var events = r.Plays.Skip(before).ToList();
         double duration = Math.Max(0, r.Elapsed - elapsed);
         // D91 C (run 412): the engine runs the clock through a last shot's flight, so a possession ends where the clock is
@@ -358,7 +358,7 @@ public sealed partial class LiveGameViewModel
         double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : _live.Clock;
         double start = end + duration;
         _scriptEndsPeriod = events.Any(e => e.Kind == PlayKind.PeriodEnd);
-        BarHomeScore = homeBefore; BarAwayScore = awayBefore;
+        BarHomeScore = _startHome = homeBefore; BarAwayScore = _startAway = awayBefore;
         if (events.FirstOrDefault() is { } first && first.Period > 0) BarPeriod = BugPeriodName(first.Period, r.Periods);
         // M3: the levers the engine just played with are the ones drawn, and any change since the last possession is said.
         // #1064 (run 168): a timeout comes first, at the dead ball before the possession.
@@ -425,6 +425,7 @@ public sealed partial class LiveGameViewModel
         // Run 542: for the five now in the picture, with the shots seen so far (nothing of this possession's yet).
         UpdateStar();
         if (IsMatchups) UpdateMatchups();
+        BuildPlan(); BuildQuick(); RaiseWaiting();   // run 543: for the five in the picture, not the next trip's
         PlanSound();   // M6 (run 153): the crowd's reactions to this possession's events, at their playback times
         ShowFrame();
     }
@@ -457,10 +458,11 @@ public sealed partial class LiveGameViewModel
         _nextStart = _script.Next;
         _deadAt = _script.Length > 0 ? _script.Sample(_script.Length).Ball : null;   // run 414 (review): where the ball went dead
         KeepShots(_script); _playsShown = _live.Result.Plays.Count;   // run 542
-        bool periodEnded = _scriptEndsPeriod;
+        bool periodEnded = _scriptEndsPeriod, homeTrip = _script.HomeOffense;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still
         _script = null;
         ReadEnergy();   // run 541: with the panel's bars
+        CountTrip(homeTrip);   // run 543
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         _logCalls = new();

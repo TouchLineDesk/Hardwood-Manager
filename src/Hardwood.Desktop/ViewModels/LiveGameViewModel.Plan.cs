@@ -40,6 +40,7 @@ public sealed partial class LiveGameViewModel
     private void KeepPlan()
     {
         var t = Us.Tactic;
+        _tipPlan = TacticPreset.From(t, "Your plan before the tip");
         _before = new(OwnSetup.Of(t), t.ThreePointEmphasis, t.CrashGlass, t.StarUsage, t.FullCourtPress, new(t.Roles));
         _changed.Clear();
     }
@@ -132,7 +133,9 @@ public sealed partial class LiveGameViewModel
         bool can = !Complete, college = CollegeGameNow;
         Choice B(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => new(label, on, pick, tip, stars, sub, color, can, "The game is over");
         var rows = new List<ChoiceRow>(); var fine = new List<ChoiceRow>();
-        var (us, them, star) = Floor();
+        // Run 543: the ten in the picture. The engine is a trip ahead, and its subs showed here before they came on.
+        var (us, them) = (FiveShown(UsHome).ToList(), FiveShown(!UsHome).ToList());
+        var star = them.Count > 0 ? TheirStar(them) : null;
         var theirs = Them.Tactic;
         if (PlanOffence)
         {

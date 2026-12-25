@@ -77,6 +77,19 @@ public sealed class MatchCourt : Control
         double y0 = reserve.Top + (h - hFt * s) / 2 + top * s;
         return (s, new Point(x0, y0));
     }
+    /// <summary>Run 543: the player drawn at a point of this control, or the nearest within a disc and a half; null on the empty floor.</summary>
+    public Player? PlayerAt(Point at)
+    {
+        if (Frame is not { } f || f.Who.Length != f.Players.Length) return null;
+        var (s, o) = Fit(Bounds.Size, Reserve);
+        double r = Math.Max(7, s * 1.05) * 2.5, best = r * r; Player? who = null;
+        for (int i = 0; i < f.Players.Length; i++)
+        {
+            double dx = o.X + f.Players[i].X * s - at.X, dy = o.Y + f.Players[i].Y * s - at.Y, d = dx * dx + dy * dy;
+            if (d < best) (best, who) = (d, f.Who[i]);
+        }
+        return who;
+    }
     /// <summary>The floor's outer edge (apron and boards) for a fit, in the control's pixels.</summary>
     public static Rect Extent(double s, Point o) => new(o.X - 5.5 * s, o.Y - 5 * s, 105 * s, 61.5 * s);
 

@@ -515,6 +515,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         UpdateRead();
         _breakCardUp = true;
         Sheet = -1;
+        CloseQuick();   // run 543
         ShowBreak = true;
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
     }
