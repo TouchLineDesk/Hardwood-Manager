@@ -179,7 +179,7 @@ public partial class LiveGameView : UserControl
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
         if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
         double panel = tight ? TightPanelWidth : PanelWidth;
-        if (_vm != null) _vm.Cramped = w - RailWidth - panel < LeastCourt;
+        if (_vm != null) { _vm.Cramped = w - RailWidth - panel < LeastCourt; _vm.Narrow = w < SliderFrom; }
         bool rail = _vm?.RailShown == true, side = _vm?.PanelShown != false;
         double court = w - (rail ? RailWidth : 0) - (side ? panel : 0);
         if (BenchPanel.Width != panel) BenchPanel.Width = panel;

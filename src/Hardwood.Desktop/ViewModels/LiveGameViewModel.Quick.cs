@@ -48,7 +48,7 @@ public sealed partial class LiveGameViewModel
     public bool Explain
     {
         get => AppSettings.Current.MatchExplain;
-        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); }
+        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); UpdateBenchRow(); }
     }
 
     /// <summary>The trip on screen is the game's last: nothing asked for now can come. Says so.</summary>
@@ -103,9 +103,11 @@ public sealed partial class LiveGameViewModel
     {
         if (!SubWaiting) return;
         _live.CancelLineup(Us); _asked = null;
+        _subsAt = _subsWas;
         _since.RemoveAll(s => s.Kind == "sub" && s.Asked);
         SyncLineup((UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).OrderBy(p => p.PrimaryPosition).ToList());
         Status = "Sub called off.";
+        FindTip();
         UpdateSubChip(); UpdatePanel(); BuildQuick(); ShowSince(); RaiseWaiting();
     }
     [RelayCommand]
@@ -434,7 +436,7 @@ public sealed partial class LiveGameViewModel
             "guard" => s.Kind == "guard" && s.Name.EndsWith(name[name.LastIndexOf(" on ", StringComparison.Ordinal)..], StringComparison.Ordinal), _ => false,
         });
         // The trip being drawn was already played when this was asked for.
-        _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is "offence" or "defence" or "plan" && LateOn });
+        _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is not ("sub" or "guard") && LateOn });
         while (_since.Count > SinceKept) _since.RemoveAt(_since.Count - 1);
         ShowSince();
     }
@@ -450,7 +452,7 @@ public sealed partial class LiveGameViewModel
         int us = UsHome ? _live.HomeScore - _startHome : _live.AwayScore - _startAway, them = UsHome ? _live.AwayScore - _startAway : _live.HomeScore - _startHome;
         foreach (var s in _since)
         {
-            s.Held = LateOn && s.Kind is not ("sub" or "guard" or "shout");
+            s.Held = LateOn && s.Kind is not ("sub" or "guard");
             if (s.Wait > 0 && --s.Wait > 0 || s.Held) continue;
             if (homeOffence == UsHome) s.Trips++; else { s.Faced++; if (them == 0) s.Stops++; }
             s.Points += us; s.Allowed += them;

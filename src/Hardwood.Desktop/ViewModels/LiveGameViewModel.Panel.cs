@@ -65,7 +65,7 @@ public sealed partial class LiveGameViewModel
     public string SheetTitle => SheetOpen ? SheetNames[Sheet] : "";
     partial void OnSheetChanged(int value)
     {
-        if (value >= 0) CloseQuick();   // run 543: one thing over the court at a time
+        if (value >= 0) { CloseQuick(); BenchMan = null; }   // run 543: one thing over the court at a time
         // A sheet and the break card share the court's place: opening one puts the other away ("Break card" brings it back).
         if (value >= 0 && ShowBreak) ShowBreak = false;
         if (value == BoxSheet) UpdateBox();
@@ -261,7 +261,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>Ask the engine for a five, and show it in the pickers as the one applied.</summary>
     private void AskFor(IReadOnlyList<Player> five)
     {
-        _tip = null; _subsAt = _possIndex;   // run 545: his line lets it play
+        // Run 545: his line lets it play (a sub called off gives the count back).
+        if (!_live.LineupPending(Us)) _subsWas = _subsAt;
+        _tip = null; _subsAt = _possIndex;
         _asked = five.ToList();
         _live.RequestLineup(Us, five);
         SyncLineup(five.OrderBy(x => x.PrimaryPosition).ToList());

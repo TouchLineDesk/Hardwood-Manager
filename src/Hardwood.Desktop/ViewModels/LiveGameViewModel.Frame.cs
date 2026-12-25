@@ -15,8 +15,14 @@ public sealed record MatchLayout
     public bool Panel { get; init; } = true;
     public bool Controls { get; init; } = true;
     /// <summary>Run 545: the bench and the assistant's line over the controls. It costs the court next to nothing beside the panel, where
-    /// width is what limits it, and 6% in Full court, which goes without.</summary>
-    public bool Bench { get; init; } = true;
+    /// width is what limits it, and 5 to 6% in Full court and at large text.</summary>
+    /// <remarks>Null (and in settings saved before run 545): as the page decides, <see cref="BenchOn"/>.</remarks>
+    public bool? Bench { get; init; }
+    /// <summary>Unless you chose: beside a panel, and not in Full court or on a narrow page (1280 px at 130% text), where it takes the
+    /// court's height.</summary>
+    private bool BenchUsual(bool narrow) => (Panel || Shouts) && !narrow;
+    public bool BenchOn(bool narrow) => Bench ?? BenchUsual(narrow);
+    public MatchLayout WithBench(bool on, bool narrow) => this with { Bench = on == BenchUsual(narrow) ? null : on };
     public int Marks { get; init; } = (int)CourtMarks.Usual;
 }
 
@@ -43,7 +49,7 @@ public sealed record LiveMatchupRow(Player Them, string Name, string Tonight, Pl
 public sealed partial class LiveGameViewModel
 {
     // ---------------------------------------------------------------- the panels
-    public static readonly MatchLayout FullCourtView = new() { Panel = false, Bench = false },
+    public static readonly MatchLayout FullCourtView = new() { Panel = false },
         CoachView = new() { Shouts = true, Marks = (int)(CourtMarks.Usual | CourtMarks.Matchups | CourtMarks.Lanes) },
         BroadcastView = new() { Panel = false, Controls = false, Marks = (int)(CourtMarks.Usual & ~CourtMarks.Tired) };
 
@@ -53,7 +59,10 @@ public sealed partial class LiveGameViewModel
         foreach (var f in Filters) f.On = Shows(f.Mark);
         if (AppSettings.Current.MatchLayout != value) { AppSettings.Current.MatchLayout = value; AppSettings.Current.Save(); }
         RaiseLayout();
+        if (BenchShown && !_benchWasShown && _live != null) { FindTip(); UpdateBenchRow(); }   // it wasn't kept up while folded
+        _benchWasShown = BenchShown;
     }
+    private bool _benchWasShown = true;
     private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(BenchShown), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
         nameof(IsFullCourt), nameof(IsCoach), nameof(IsBroadcast), nameof(IsMine), nameof(HasMine), nameof(CanSaveView) };
     private void RaiseLayout() { foreach (var n in LayoutProps) OnPropertyChanged(n); }
@@ -64,7 +73,10 @@ public sealed partial class LiveGameViewModel
     public bool RailShown => Layout.Shouts && (!Cramped || !Layout.Panel || _railLast);
     public bool PanelShown => Layout.Panel && (!Cramped || !Layout.Shouts || !_railLast);
     public bool ControlsShown => Layout.Controls;
-    public bool BenchShown => Layout.Controls && Layout.Bench;
+    public bool BenchShown => Layout.Controls && Layout.BenchOn(Narrow);
+    /// <summary>The page is too narrow for the bench row to come without being asked for (the view says).</summary>
+    public bool Narrow { get => _narrow; set { if (_narrow == value) return; _narrow = value; foreach (var f in Filters) f.On = Shows(f.Mark); RaiseLayout(); } }
+    private bool _narrow;
     public bool RailFolded => !RailShown;
     public bool PanelFolded => !PanelShown;
     public bool ControlsFolded => !ControlsShown;
@@ -126,14 +138,14 @@ public sealed partial class LiveGameViewModel
         (CourtMarks.Matchups, "Matchups", "A line from each defender to his man. None in a zone."),
         (CourtMarks.Lanes, "Passing lanes", "From the ball: white is open, red has a defender in it."),
         (CourtMarks.Shots, "Shots on the floor", "Where each shot you watched was taken: a dot went in, a cross missed."),
-        (CourtMarks.None, "Bench row", "Under the court: your bench, and your assistant's tip. Full court leaves it out for the biggest court."),
+        (CourtMarks.None, "Bench row", "Under the court: your bench, and your assistant's tip. Full court and big text leave it out, for a bigger court."),
     }.Select(x => new CourtFilterRow { Mark = x.M, Label = x.L, What = x.W, Set = SetMark, On = Shows(x.M) }).ToList();
 
-    private bool Shows(CourtMarks m) => m == CourtMarks.None ? Layout.Bench : Marks.HasFlag(m);
+    private bool Shows(CourtMarks m) => m == CourtMarks.None ? Layout.BenchOn(Narrow) : Marks.HasFlag(m);
     private void SetMark(CourtMarks m, bool on)
     {
         if (_filters == null || Shows(m) == on) return;   // the list being filled, or following a view
-        if (m == CourtMarks.None) { Layout = Layout with { Bench = on }; if (on) { FindTip(); UpdateBenchRow(); } return; }
+        if (m == CourtMarks.None) { Layout = Layout.WithBench(on, Narrow); return; }
         Layout = Layout with { Marks = (int)(on ? Marks | m : Marks & ~m) };
     }
 

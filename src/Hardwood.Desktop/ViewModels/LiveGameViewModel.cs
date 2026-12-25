@@ -148,7 +148,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
-        if (value) CloseQuick();   // run 543: one thing over the court at a time
+        if (value) { CloseQuick(); BenchMan = null; }   // run 543: one thing over the court at a time
         OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible)); OnPropertyChanged(nameof(CourtTickerVisible)); OnPropertyChanged(nameof(PopVisible));   // run 514
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
@@ -400,6 +400,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         OnPropertyChanged(nameof(PlayPauseText)); OnPropertyChanged(nameof(CanStep)); OnPropertyChanged(nameof(TickerTag));
         // H471 (run 382 review): the header's plan tags read Complete; nothing else raises them after the last frame.
         OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
+        if (value) TickShouts();   // run 545
         if (value) Refresh();   // H71: the top bar's line turns to the result
         UpdateBed();
     }
@@ -605,10 +606,11 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (on?.Read == _applied && on != null == ReadApplied) return;
         _beforeRead = on?.Own; _applied = on?.Read;
         EndPlanCounts();   // run 543
+        _tip = null; _planAt = _possIndex;   // run 545: his own read gets its chance before he offers another
         ReadApplied = on != null;
         if (on == null) _readByYou = false;
         OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
-        UpdateRead();
+        UpdateRead(); UpdateBenchRow();
     }
 
     /// <summary>Take the read back off and return to your own plan.</summary>
@@ -795,7 +797,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         ClearPop();   // run 514
         _script = null;
         // Run 545: the shouts wear off in the rest of the game as they would on screen.
-        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(); if (!_live.Step()) break; }
+        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(simmed: true); if (!_live.Step()) break; }
         _live.Finish();
         ReadEnergy();   // run 541
         RestoreRead();
@@ -812,7 +814,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void Continue()
     {
         _timer.Stop();
-        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(); if (!_live.Step()) break; }
+        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(simmed: true); if (!_live.Step()) break; }
         if (!_live.Complete) _live.Finish();
         RestoreRead();
         ClearShouts();   // M3: shouts are for this game only

@@ -128,11 +128,14 @@ public sealed partial class LiveGameViewModel
     {
         ShoutBlock.TooSoon => $"Let the last shout land first: the next one in {MinSec(Shouts.Wait - (PlayedShown - _calledAt!.Value))} of play.",
         ShoutBlock.Full => $"{Shouts.MostOn} shouts are on. Call one off, or wait for one to wear off.",
+        _ when _shouts.Any(a => a.Shout == s) => "",
+        _ when LateOn => "Your late-game plan is on, and it has its own settings: a shout would change nothing.",
+        _ when !Shouts.Moves(Us.Tactic, _shouts, s, PaceNormal) => s == Shout.DoubleStar ? "You are doubling him already." : "Your plan is already as far that way as it goes.",
         _ => "",
     };
     private static string MinSec(double seconds) { int n = (int)Math.Ceiling(Math.Max(0, seconds) - 1e-6); return $"{n / 60}:{n % 60:00}"; }
 
-    /// <summary>Measured over 60,000 NBA games (<c>hardwood liveadvice --kind shout</c>, two seeds, points per 100 trips against leaving
+    /// <summary>Measured over 60,000 NBA games (15,000 college games: within 2.4, standard error 1.2) (<c>hardwood liveadvice --kind shout</c>, two seeds, points per 100 trips against leaving
     /// things alone, standard error 0.5): every shout was within 1.0 of nothing, no more than chance explains. So none is
     /// marked Good or Poor, and the rail says so.</summary>
     public const string ShoutWorth = "A shout is a nudge: no more than a point or two in 100 trips. So none is marked Good or Poor.";
@@ -158,12 +161,12 @@ public sealed partial class LiveGameViewModel
             row.Can = row.Blocked.Length == 0;
         }
         (SlotOne, SlotTwo) = (_shouts.Count > 0, _shouts.Count > 1);
-        ShoutReady = _calledAt is { } c && now - c < Shouts.Wait ? $"Next shout in {MinSec(Shouts.Wait - (now - c))} of play"
-            : _shouts.Count >= Shouts.MostOn ? "Two on. Call one off to change" : "Ready for a shout";
+        ShoutReady = Complete ? "The game is over" : LateOn ? "Not while your late-game plan is on" : _calledAt is { } c && now - c < Shouts.Wait ? $"Next shout in {MinSec(Shouts.Wait - (now - c))} of play"
+            : _shouts.Count >= Shouts.MostOn ? "Two on, the most at a time" : "Ready for a shout";
     }
 
     /// <summary>Before the engine plays a trip: the shouts that have had their time come off, and the levers go back.</summary>
-    private void WearOffShouts()
+    private void WearOffShouts(bool simmed = false)
     {
         var over = Shouts.WearOff(Us.Tactic, _shouts, _live.Result.Elapsed);
         if (over.Count == 0) return;
@@ -173,7 +176,7 @@ public sealed partial class LiveGameViewModel
             string name = Shouts.Info(a.Shout).Label;
             string line = _since.FirstOrDefault(s => s.Kind == "shout" && s.Name == name && s.Trips + s.Faced > 0)?.Line ?? "";
             Status = $"{name} has worn off{(line.Length > 0 ? $": {line}" : "")}.";
-            Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {name} wears off");
+            if (!simmed) Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {name} wears off");   // simmed, the plays are written down later
         }
         // The levers going back is the shout ending, not a new instruction: the commentary doesn't call it one.
         if ((UsHome ? _homeSnap : _awaySnap) is { } snap)

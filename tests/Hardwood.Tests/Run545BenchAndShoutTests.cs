@@ -108,7 +108,7 @@ public class Run545BenchAndShoutTests
             Call(page, Shout.Pressure); settle();
             Assert.True(page.SlotTwo);
             while (page.ShoutReady.StartsWith("Next")) page.Play(0.25);
-            Assert.StartsWith("Two on", page.ShoutReady);
+            Assert.StartsWith("Two on, the most", page.ShoutReady);
             Assert.False(Row(page, Shout.HuntThrees).Can);
             Assert.True(Row(page, Shout.GetBack).Can && Row(page, Shout.CrashGlass).Can);
             settle(); shot("shouts-two");
@@ -161,6 +161,44 @@ public class Run545BenchAndShoutTests
         });
     }
 
+    /// <summary>The engine is a trip ahead: on the last trip the row looks as it did, and nothing says the game is won.</summary>
+    [AvaloniaFact]
+    public void The_row_never_gives_away_the_end_and_says_only_what_he_looked_at()
+    {
+        WithGame((w, page, game, settle, shot) =>
+        {
+            Assert.Equal("", page.BenchTip.Text);   // before the tip he has looked at nothing
+            NextTrip(page);
+            page.CallTimeoutCommand.Execute(null); Assert.Equal(("WAITING", "Cancel timeout"), (page.BenchTip.Who, page.BenchTip.Button));
+            page.BenchTip.Go.Execute(null); Assert.NotEqual("WAITING", page.BenchTip.Who);
+            page.SetView("coach");
+            page.Us.Tactic.CrashGlass = 100; page.ShoutWaitOverForTest();
+            Assert.False(Row(page, Shout.CrashGlass).Can); Assert.True(Row(page, Shout.GetBack).Can);   // a shout that would do nothing isn't sold
+            page.Us.Tactic.CrashGlass = 50;
+            // A changed plan gets its rest: he doesn't say nothing is better when he hasn't looked.
+            page.OpenQuick("defence"); page.QuickRows.First(r => !r.On).Pick.Execute(null); NextTrip(page);
+            if (!page.BenchTip.HasButton) Assert.DoesNotContain("defence is clearly", page.BenchTip.Text);
+            while (!game.Complete) page.Play(0.25);
+            Assert.False(page.Complete);
+            Assert.Contains(page.BenchChips, c => c.Enabled);
+            Assert.All(page.BenchChips, c => Assert.DoesNotContain("over", c.Tip));
+            page.BenchChips.First(c => c.Enabled).Pick.Execute(null);
+            Assert.Null(page.BenchMan);
+            while (!page.Complete) page.Play(0.25);
+            Assert.Equal("The game is over", page.ShoutReady);
+        });
+    }
+
+    /// <summary>A layout saved before the row is still Full court, and shows it only when asked.</summary>
+    [Fact]
+    public void Full_court_goes_without_the_row_until_asked()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<MatchLayout>($"{{\"Shouts\":false,\"Panel\":false,\"Controls\":true,\"Marks\":{(int)CourtMarks.Usual}}}");
+        Assert.Equal(LiveGameViewModel.FullCourtView, old);
+        Assert.False(old!.BenchOn(false)); Assert.True(old.WithBench(true, false).BenchOn(false)); Assert.Equal(old, old.WithBench(true, false).WithBench(false, false));
+        Assert.True(new MatchLayout().BenchOn(false)); Assert.False(new MatchLayout().BenchOn(true)); Assert.True(new MatchLayout().WithBench(true, true).BenchOn(true));
+    }
+
     /// <summary>His line is the rating's own best Good, with its reason, and the button does what it says.</summary>
     [AvaloniaFact]
     public void The_assistants_line_offers_only_a_good_change_and_makes_it()
@@ -209,7 +247,7 @@ public class Run545BenchAndShoutTests
                 {
                     if (v == "start") page.Layout = new MatchLayout(); else page.SetView(v);
                     var row = page.Filters.Single(f => f.Label == "Bench row");
-                    Assert.Equal(v != "court", row.On);   // Full court is the biggest court
+                    Assert.Equal(v != "court" && scale == 1.0, row.On);   // Full court, and big text, keep the court
                     row.On = true;
                     settle(); NextTrip(page); settle();
                     var view = w.GetVisualDescendants().OfType<LiveGameView>().First(v => v.DataContext == page && v.IsEffectivelyVisible);

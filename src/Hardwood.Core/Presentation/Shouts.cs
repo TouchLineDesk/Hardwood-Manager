@@ -46,6 +46,15 @@ public static class Shouts
         : lastCalled is { } last && now - last < Wait ? ShoutBlock.TooSoon
         : active.Count(a => a.Shout != Info(s).Opposite) >= MostOn ? ShoutBlock.Full : ShoutBlock.None;
 
+    /// <summary>Would <paramref name="s"/> change anything? Not when its lever is already as far that way as it goes. Changes nothing itself.</summary>
+    public static bool Moves(Tactic t, IReadOnlyList<ActiveShout> active, Shout s, double paceNormal = Paces.Nba)
+    {
+        var copy = new Tactic(); TacticPreset.From(t, "").ApplyTo(copy);
+        if (Info(s).Opposite is { } opp && active.FirstOrDefault(a => a.Shout == opp) is { } o) Cancel(copy, o);
+        var a = Apply(copy, s, paceNormal);
+        return a.Moved != 0 || a.WasDoubling == false;
+    }
+
     /// <summary>Take off the shouts that have worn off by <paramref name="now"/>, putting their levers back; the ones taken off.</summary>
     public static IReadOnlyList<ActiveShout> WearOff(Tactic t, List<ActiveShout> active, double now)
     {

@@ -426,6 +426,7 @@ public class BugFinderTests
             {
                 var was = Hardwood.Core.Presentation.TacticSnapshot.Of(live.Us.Tactic);
                 live.ShoutWaitOverForTest();   // run 545: 45 seconds apart in play
+                if (!row.Can) { Check(row.Blocked.Length > 0, $"the shout \"{row.Label}\" is greyed without a reason"); continue; }
                 live.ToggleShoutCommand.Execute(row.Key); bf.Settle();
                 Check(row.IsOn, $"the shout \"{row.Label}\" didn't go on");
                 Check(row.Plus.Length > 0 && row.Minus.Length > 0, $"the shout \"{row.Label}\" doesn't say what it gives and costs");
