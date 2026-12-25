@@ -360,7 +360,8 @@ public sealed partial class LiveGameViewModel
         double start = end + duration;
         _scriptEndsPeriod = events.Any(e => e.Kind == PlayKind.PeriodEnd);
         BarHomeScore = _startHome = homeBefore; BarAwayScore = _startAway = awayBefore;
-        if (events.FirstOrDefault() is { } first && first.Period > 0) BarPeriod = BugPeriodName(first.Period, r.Periods);
+        _scriptPeriod = 0;
+        if (events.FirstOrDefault() is { } first && first.Period > 0) { BarPeriod = BugPeriodName(first.Period, r.Periods); _scriptPeriod = first.Period; }
         // M3: the levers the engine just played with are the ones drawn, and any change since the last possession is said.
         // #1064 (run 168): a timeout comes first, at the dead ball before the possession.
         var notes = MediaNotes(mediaBefore);
@@ -385,7 +386,7 @@ public sealed partial class LiveGameViewModel
             if (Hardwood.Core.Season.GameSession.SeriesLateLine(sl, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } late) notes.Add(late);
         }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
-        notes.AddRange(TakeChangeNotes());
+        notes.AddRange(TakeChangeNotes($"{PeriodShort(_scriptPeriod > 0 ? _scriptPeriod : Math.Max(1, _live.Period))} {GameFlow.ClockText(start)}"));
         notes.AddRange(clutchNotes);
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.
         var calls = _pendingCalls;

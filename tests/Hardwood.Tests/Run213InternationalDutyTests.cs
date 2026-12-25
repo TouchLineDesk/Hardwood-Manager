@@ -142,9 +142,15 @@ public class Run213InternationalDutyTests
         Assert.Contains(FibaCalendar.InYear(2034), e => e.Kind == FibaEventKind.U23);
         Assert.DoesNotContain(FibaCalendar.InYear(2032), e => e.Kind == FibaEventKind.U23); // an Olympic summer
 
-        Assert.Null(U23Cup.Play(NewCareer(), 2030)); // a new 2026 world: its 2030 under-23s aren't born into it yet
-        U23Cup.EligibleShift = 4; // count ages as in 2026 (born 2003 or later): about 26 nations have twelve
-        try { U23At2030(); } finally { U23Cup.EligibleShift = 0; }
+        try
+        {
+            // Too few nations with a young twelve: no cup. (A new 2026 world's own 2030 under-23s used to be too few; since H813
+            // recruits come from more countries and there are enough, so this counts only men not born into it: 2011 or later.)
+            U23Cup.EligibleShift = -4;
+            Assert.Null(U23Cup.Play(NewCareer(), 2030));
+            U23Cup.EligibleShift = 4; // count ages as in 2026 (born 2003 or later): about 26 nations have twelve
+            U23At2030();
+        } finally { U23Cup.EligibleShift = 0; }
     }
 
     private void U23At2030()

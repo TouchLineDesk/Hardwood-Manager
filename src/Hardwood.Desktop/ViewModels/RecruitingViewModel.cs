@@ -9,7 +9,11 @@ using System.Linq;
 namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Run 345: a tile on the Recruiting page's top row (the value has its own colour, as drawn).</summary>
-public sealed record RecruitTile(string Key, string Value, IBrush ValueBrush, string Sub, IBrush Edge, string Tip);
+public sealed record RecruitTile(string Key, string Value, IBrush ValueBrush, string Sub, IBrush Edge, string Tip)
+{
+    /// <summary>H810 (run 544): a long word ("Commitments") takes a smaller size, so the narrowest tile never breaks it.</summary>
+    public double ValueSize => Value.Split(' ').Max(w => w.Length) > 9 ? 14 : 18;
+}
 
 /// <summary>Run 345: a filter pill over the board.</summary>
 public sealed record RecruitFilter(string Label, bool Active, IBrush Bg, IBrush Fg, IBrush Border, IRelayCommand Go);
