@@ -57,23 +57,26 @@ public class Run540PolishTests
 
         var last = E(SeasonGoal.Playoffs, 43);
         Board.FitToTable(last, nba, 8, 40);
-        Assert.Equal(SeasonGoal.Develop, last.Goal);
-        Assert.InRange(last.TargetWins, 20, 26);
+        Assert.Equal((SeasonGoal.Develop, 34), (last.Goal, last.TargetWins));   // a season's number: he is judged at its rate
         Assert.Empty(last.Demands);
+        Assert.Equal("about 14-20 over the 34 games left, the pace of a 34-win season; you're judged on your own games", Board.OwnGamesClause(last, nba, 8, 40));
 
-        var stillOn = E(SeasonGoal.Playoffs, 43);
-        Board.FitToTable(stillOn, nba, 20, 22);
-        Assert.Equal((SeasonGoal.Playoffs, 43), (stillOn.Goal, stillOn.TargetWins));
+        // On pace, or with a real chance left: the owner's goal stands.
+        foreach (var (goal, target, w, l) in new[] { (SeasonGoal.Playoffs, 43, 20, 22), (SeasonGoal.Title, 60, 30, 11), (SeasonGoal.Title, 60, 1, 0), (SeasonGoal.Develop, 30, 3, 40) })
+        {
+            var x = E(goal, target);
+            Board.FitToTable(x, nba, w, l);
+            Assert.Equal((goal, target), (x.Goal, x.TargetWins));
+        }
 
         var contender = E(SeasonGoal.Title, 58);
         Board.FitToTable(contender, nba, 20, 22);
-        Assert.Equal(SeasonGoal.Playoffs, contender.Goal);
-        Assert.InRange(contender.TargetWins, 43, 50);
+        Assert.Equal((SeasonGoal.Playoffs, 58), (contender.Goal, contender.TargetWins));
 
         var stay = E(SeasonGoal.Develop, 33); stay.Survive = true;
         Board.FitToTable(stay, nba, 4, 50);
         Assert.True(stay.Survive);
-        Assert.InRange(stay.TargetWins, 14, 18);
+        Assert.Equal(33, stay.TargetWins);
 
         var fresh = E(SeasonGoal.Title, 60);
         Board.FitToTable(fresh, nba, 0, 0);
@@ -84,7 +87,7 @@ public class Run540PolishTests
     [Theory]
     [InlineData(31ul)]
     [InlineData(2026ul)]
-    public void Clubs_that_hire_mid_season_or_after_it(ulong seed)
+    public void A_bottom_club_that_hires_mid_season(ulong seed)
     {
         var s = OutOfWork(seed);
         int guard = 0;
@@ -96,9 +99,13 @@ public class Run540PolishTests
         Hire(s, poor.Team);
         var e = s.Job.Current!; var ctx = s.ContextOf(s.HumanTeam);
         _out.WriteLine($"{poor.Team.FullName} {s.Job.HiredWins}-{s.Job.HiredLosses} of {ctx.SeasonGames}: {Board.GoalText(e, ctx)}, {e.TargetWins}");
-        int left = ctx.SeasonGames - s.Job.HiredWins!.Value - s.Job.HiredLosses!.Value;
-        Assert.True(e.TargetWins - s.Job.HiredWins <= Math.Ceiling(Board.LateRunShare * left));
-        Assert.True(e.Goal <= SeasonGoal.Playoffs);
+        // Bottom of the table: progress (or staying up) is all that is left, and the message says what it asks from here.
+        Assert.Equal(SeasonGoal.Develop, e.Goal);
+        Assert.DoesNotContain(Demand.MakePlayoffs, e.Demands);
+        Assert.True(e.TargetWins <= Math.Round(Board.LateProgressShare * ctx.SeasonGames));
+        var told = s.Inbox.First(m => m.Title.StartsWith("Expectations for"));
+        _out.WriteLine(told.Body);
+        Assert.Contains("you're judged on your own games", told.Body);
     }
 
     [Fact]
@@ -164,15 +171,23 @@ public class Run540PolishTests
     [Fact]
     public void An_average_that_is_not_on_record_is_not_printed()
     {
-        Assert.False(RealCareers.PointsKnown("Tyus Jones"));
-        Assert.False(RealCareers.PointsKnown("Kevon Looney"));
-        Assert.True(RealCareers.PointsKnown("LeBron James"));
-        Assert.True(RealCareers.PointsKnown("A Made Up Man"));
         var (league, _) = RealWorldData.NewWorld(31);
         var all = league.Teams.SelectMany(t => t.Roster).Concat(league.FreeAgents).Where(p => league.Careers.ContainsKey(p.Id) && RealCareers.Players.ContainsKey(p.Name)).ToList();
+        CareerTotals Of(string name) => league.Careers[all.First(p => p.Name == name).Id];
+        Assert.False(RealCareers.PointsKnown("Tyus Jones", Of("Tyus Jones")));
+        Assert.False(RealCareers.PpgKnown("Kevon Looney", Of("Kevon Looney")));
+        Assert.True(RealCareers.PpgKnown("LeBron James", Of("LeBron James")));
+        Assert.True(RealCareers.PpgKnown("A Made Up Man", new CareerTotals { Games = 3 }));
+        // His points are on record and his games aren't: the total stays, the average goes.
+        var doncic = all.First(p => p.Name.StartsWith("Luka Don"));
+        Assert.Equal($"{league.Careers[doncic.Id].Points:N0} pts", RealCareers.AveragesLine(doncic.Name, league.Careers[doncic.Id]));
+        // Ten seasons in the game later the guess hardly shows.
+        var later = Of("Tyus Jones"); int real = later.Games; later.Games = real * 3;
+        Assert.True(RealCareers.PpgKnown("Tyus Jones", later));
+        later.Games = real;
         foreach (var p in all)
-            Assert.Equal(RealCareers.PointsKnown(p.Name), SecondCareers.CareerOf(p, league.Careers[p.Id], _ => null).Contains("ppg"));
-        _out.WriteLine($"{all.Count(p => !RealCareers.PointsKnown(p.Name))} of {all.Count} without an average");
+            Assert.Equal(RealCareers.PpgKnown(p.Name, league.Careers[p.Id]), SecondCareers.CareerOf(p, league.Careers[p.Id], _ => null).Contains("ppg"));
+        _out.WriteLine($"{all.Count(p => !RealCareers.PpgKnown(p.Name, league.Careers[p.Id]))} of {all.Count} without an average");
         var lebron = all.First(p => p.Name == "LeBron James");
         Assert.StartsWith("43,440 pts · 26.8/", RealCareers.AveragesLine(lebron.Name, league.Careers[lebron.Id]));
     }

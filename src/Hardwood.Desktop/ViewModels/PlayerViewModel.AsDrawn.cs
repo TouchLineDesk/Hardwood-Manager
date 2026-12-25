@@ -201,7 +201,7 @@ public sealed partial class PlayerViewModel
             else if (p.TeamId is { } tid && s.FindTeam(tid) is { } club && s.World.LeagueOf(club) is { } comp)
                 Peers(comp.Clubs, id => comp.Season.Stats.TryGetValue(id, out var x) ? (x.G, x.Min, x.Pts) : null, comp.Profile.Name);
         }
-        string all = career is { Games: > 0 } ? $"NBA career: {career.Games:N0} games" + (Hardwood.Core.RealWorld.RealCareers.PointsKnown(p.Name) ? $", {career.Ppg:0.0} ppg" : "") : "";
+        string all = career is { Games: > 0 } ? $"NBA career: {career.Games:N0} games" + (Hardwood.Core.RealWorld.RealCareers.PpgKnown(p.Name, career) ? $", {career.Ppg:0.0} ppg" : "") : "";
         if (g == 0)
             return new() { new("POINTS", "–", Drawn.Muted, "no games yet", Drawn.Muted), new("REBOUNDS", "–", Drawn.Muted, "no games yet", Drawn.Muted), new("ASSISTS", "–", Drawn.Muted, "no games yet", Drawn.Muted), new("GAMES", "0", Drawn.Ink, all, Drawn.Muted) };
         double ppg = pts / g;

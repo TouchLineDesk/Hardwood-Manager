@@ -43,7 +43,7 @@ public class Run534SeasonPreviewTests
             foreach (var m in c.Outs)
             {
                 Assert.DoesNotContain(m.Player, c.Team.Roster);
-                if (m.Note is "retired" or "unsigned")   // H769 (run 540): a young man without a club hasn't retired
+                if (m.Note is "retired" or "out of the league")   // H769 (run 540): a young man without a club hasn't retired
                 {
                     Assert.Contains(s.League.Retired, p => p.Id == m.Player.Id);
                     Assert.Equal(m.Player.Age(s.Today) >= 33, m.Note == "retired");

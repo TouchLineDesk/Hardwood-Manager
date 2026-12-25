@@ -122,14 +122,14 @@ public static class CollectorCard
         {
             label = $"Career · {c0.Games} games";
             // H782 (run 540): only what is on record for a real player's years before the game.
-            if (RealWorld.RealCareers.PointsKnown(p.Name)) ppg = c0.Ppg;
-            if (RealWorld.RealCareers.ReboundsKnown(p.Name)) rpg = c0.Rpg;
-            if (RealWorld.RealCareers.AssistsKnown(p.Name)) apg = c0.Apg;
+            if (RealWorld.RealCareers.PpgKnown(p.Name, c0)) ppg = c0.Ppg;
+            if (RealWorld.RealCareers.RpgKnown(p.Name, c0)) rpg = c0.Rpg;
+            if (RealWorld.RealCareers.ApgKnown(p.Name, c0)) apg = c0.Apg;
         }
         else label = "No games yet";
 
         string career = careerTotals is { Games: > 0 } c
-            ? $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")} · {c.Games} games{(RealWorld.RealCareers.PointsKnown(p.Name) ? $" · {c.Ppg:0.0} ppg" : "")}"
+            ? $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")} · {c.Games} games{(RealWorld.RealCareers.PpgKnown(p.Name, c) ? $" · {c.Ppg:0.0} ppg" : "")}"
             : p.RookieSeason is { } rs && rs >= s.League.Season ? $"Rookie season {rs}-{(rs + 1) % 100:00}" : "Career totals count from this season";
         var h = new List<string>();
         if (careerTotals != null)

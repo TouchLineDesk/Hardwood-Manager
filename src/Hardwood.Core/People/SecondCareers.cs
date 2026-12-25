@@ -91,7 +91,7 @@ public static class SecondCareers
         if (!IsReal(p)) return Lineage.CareerLine(c, teamName);
         var bits = new List<string> { $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")}" };
         if (c.Mvps > 0) bits.Add($"{c.Mvps} MVP{(c.Mvps == 1 ? "" : "s")}");
-        if (RealWorld.RealCareers.PointsKnown(p.Name)) bits.Add($"{c.Ppg:F1} ppg");   // H782 (run 540)
+        if (RealWorld.RealCareers.PpgKnown(p.Name, c)) bits.Add($"{c.Ppg:F1} ppg");   // H782 (run 540)
         return string.Join(", ", bits);
     }
 

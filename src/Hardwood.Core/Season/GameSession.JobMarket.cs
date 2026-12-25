@@ -205,8 +205,8 @@ public sealed partial class GameSession
         Job.WarnedSeason = 0; // H305 (run 319): a final warning belongs to the job it was given at
         // H80 (run 105): a coach hired after the club's last game is hired for the coming season, not the one just finished
         // ("Expectations for 2027-28" on May 4 2028). His first season, for the board's patience, is that one too.
-        // H784 (run 540): a club abroad or in the pyramid whose last game is played while the NBA's season goes on, too.
-        int forSeason = ClubSeasonOver(team) || (!InNabl && !InCollege && MySeasonDone) ? League.Season + 1 : League.Season;
+        // H784 (run 540): a club abroad, in the pyramid or in college whose last game is played while the NBA's season goes on, too.
+        int forSeason = ClubSeasonOver(team) || (!InNabl && MySeasonDone) ? League.Season + 1 : League.Season;
         Job.HiredOn = Today;
         Job.HiredSeason = forSeason;
         // H225 (run 228): the club's record the day you arrived, so your own share of a season you joined mid-way can be told

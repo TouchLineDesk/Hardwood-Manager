@@ -505,7 +505,7 @@ public sealed partial class CollegeViewModel : PageViewModel
                 Classes = classes; OnPropertyChanged(nameof(Classes));
                 TrailClass = Classes[0]; // after signing day the rising seniors come first
                 // H772 (run 540): the class that has just signed is the one to look at until it enrols, not an empty one.
-                string open = SigningDayShow.Ready(c) ? ClassLabel(c, senior) : Classes[0];
+                string open = ClassLabel(c, senior);
                 if (HighSchoolClass != open) HighSchoolClass = open;
             }
             if (!Classes.Contains(HighSchoolClass)) HighSchoolClass = Classes[0]; else FillHighSchool();

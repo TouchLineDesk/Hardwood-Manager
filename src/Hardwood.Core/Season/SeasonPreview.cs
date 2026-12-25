@@ -282,11 +282,12 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
         }
 
         /// <summary>H769 (run 540): the summer moves every unsigned man under a level out of the game beside the real retirees; one
-        /// younger than this went without a club rather than retired.</summary>
+        /// younger than this is only said to be out of the league (most went unsigned; which of the two isn't kept).</summary>
         private const int RetiringAge = 33;
+        private const string OutOfLeague = "out of the league";
 
         private string Left(Player p) =>
-            _retired.Contains(p.Id) ? p.Age(_s.Today) >= RetiringAge ? "retired" : "unsigned" : _free.Contains(p.Id) ? "still a free agent" : p.TeamId is { } id && _s.FindTeam(id) is { } club ? $"to {club.TheFullName}" : "gone";
+            _retired.Contains(p.Id) ? p.Age(_s.Today) >= RetiringAge ? "retired" : OutOfLeague : _free.Contains(p.Id) ? "still a free agent" : p.TeamId is { } id && _s.FindTeam(id) is { } club ? $"to {club.TheFullName}" : "gone";
 
         /// <summary>One or two sentences: the most telling facts of the summer and the squad.</summary>
         private string LineOf(Team t, ClosingSquad? then, List<Move> ins, List<Move> outs)
@@ -311,7 +312,7 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
                     facts.Add(("hurt", 8.5, i.ReturnDate > _games.Max(g => g.Date) ? $"{hurt.Name} is out for the season" : $"{hurt.Name} is out until about {Day(i.ReturnDate)}"));
             }
             if (outs.FirstOrDefault() is { } lost && rot.Count > 1 && lost.Player.CurrentAbility >= rot[1].CurrentAbility)
-                facts.Add(("lost", 7, $"{lost.Player.Name} has {(lost.Note == "retired" ? "retired" : lost.Note == "unsigned" ? "left and is without a club" : lost.Note == "still a free agent" ? "left as a free agent" : lost.Note.StartsWith("to ", StringComparison.Ordinal) ? $"gone {lost.Note}" : "gone")}"));
+                facts.Add(("lost", 7, $"{lost.Player.Name} has {(lost.Note == "retired" ? "retired" : lost.Note == OutOfLeague ? "dropped out of the league" : lost.Note == "still a free agent" ? "left as a free agent" : lost.Note.StartsWith("to ", StringComparison.Ordinal) ? $"gone {lost.Note}" : "gone")}"));
             var byAge = _clubs.OrderBy(c => _age[c]).ThenBy(c => c.Id).ToList();
             if (byAge[0] == t) facts.Add(("age", 5, $"The youngest rotation in the league, {N(_age[t])} on average"));
             else if (byAge[^1] == t) facts.Add(("age", 5, $"The oldest rotation in the league, {N(_age[t])} on average"));

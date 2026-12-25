@@ -727,26 +727,36 @@ public static class Board
     public const double PlayoffShare = 0.52, RoundShare = 0.67;
 
     /// <summary>
-    /// H784 (run 540): the goal of a coach hired with the season under way asks what the table still allows. Maccabi Rishon
-    /// LeZion, 2-9 and last, asked a new coach to "make the playoffs (14 wins)". When the target needs more from the games left
-    /// than <see cref="LateRunShare"/> of them, it becomes the wins so far plus the owner's own pace over the rest, and the goal
-    /// goes no higher than that record does.
+    /// H784 (run 540): the goal of a coach hired with the season under way is one the table still allows. Maccabi Rishon LeZion,
+    /// 2-9 and last, asked a new coach to "make the playoffs (14 wins)". When the target needs clearly more from the games left
+    /// than it asked of the season, the goal goes no higher than the record the owner's own pace would still reach. He is judged
+    /// on his own games at the target's rate (<see cref="JudgedRecord"/>), so <see cref="Expectations.TargetWins"/> stays a
+    /// whole season's number, and "show progress" asks for at most <see cref="LateProgressShare"/>.
     /// </summary>
     public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses)
     {
-        int left = Math.Max(0, ctx.SeasonGames - wins - losses);
-        if (wins + losses == 0 || e.TargetWins - wins <= LateRunShare * left) return;
-        double pace = Math.Clamp((double)e.TargetWins / Math.Max(1, ctx.SeasonGames), 0.4, LateRunShare);
-        e.TargetWins = wins + (int)Math.Round(pace * left);
-        if (e.Survive) return;   // staying up is decided by the table, whatever the record
-        var most = e.TargetWins >= PlayoffShare * ctx.SeasonGames ? SeasonGoal.Playoffs : SeasonGoal.Develop;
+        double full = Math.Max(1, ctx.SeasonGames), left = Math.Max(0, ctx.SeasonGames - wins - losses), pace = e.TargetWins / full;
+        if (wins + losses == 0 || e.Survive || e.TargetWins - wins <= Math.Max(LateRunShare, pace + 0.1) * left) return;
+        double reach = (wins + Math.Min(pace, LateRunShare) * left) / full;
+        var most = reach >= RoundShare ? SeasonGoal.SecondRound : reach >= PlayoffShare ? SeasonGoal.Playoffs : SeasonGoal.Develop;
         if (e.Goal <= most) return;
         e.Goal = most; e.PromoteNote = null;
-        if (most == SeasonGoal.Develop) e.Demands.Remove(Demand.MakePlayoffs);
+        if (most != SeasonGoal.Develop) return;
+        e.Demands.Remove(Demand.MakePlayoffs);
+        e.TargetWins = Math.Min(e.TargetWins, (int)Math.Round(LateProgressShare * full));
     }
 
-    /// <summary>H784 (run 540): the share of the games left a new coach can be asked to win.</summary>
-    public const double LateRunShare = 0.65;
+    /// <summary>H784 (run 540): a target that needs this share of the games left or less always stands, and the win rate a coach
+    /// hired mid-season is asked for when only progress is left.</summary>
+    public const double LateRunShare = 0.65, LateProgressShare = 0.42;
+
+    /// <summary>H784 (run 540): a mid-season hire's target in words: a rate over the games he has, not a total the club can't reach.</summary>
+    public static string OwnGamesClause(Expectations e, LeagueContext ctx, int wins, int losses)
+    {
+        int left = Math.Max(0, ctx.SeasonGames - wins - losses);
+        return (left == 0 ? "" : $"about {TargetPace(e.TargetWins, left, ctx)} over the {left} {(left == 1 ? "game" : "games")} left, ")
+            + $"the pace of a {e.TargetWins}-win season; you're judged on your own games" + (e.Survive ? ", but only the table decides who stays up" : "");
+    }
 
     /// <summary>H633 (run 456): a cut (of 82) this big or bigger turns a place goal into "show progress".</summary>
     public const int PlaceCutWins = 3;

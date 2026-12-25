@@ -102,7 +102,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         if (p.RookieSeason is { } rs) bits.Add($"Rookie season {rs}-{(rs + 1) % 100:00}");
         if (career != null)
         {
-            bits.Add($"Career: {career.Seasons} seasons, {career.Games} games" + (Hardwood.Core.RealWorld.RealCareers.PointsKnown(p.Name) ? $", {career.Points:N0} pts ({career.Ppg:F1} ppg)" : ""));
+            bits.Add($"Career: {career.Seasons} seasons, {career.Games} games" + (Hardwood.Core.RealWorld.RealCareers.PointsKnown(p.Name, career) ? $", {career.Points:N0} pts" : "") + (Hardwood.Core.RealWorld.RealCareers.PpgKnown(p.Name, career) ? $" ({career.Ppg:F1} ppg)" : ""));
             var h = new[] { (career.Mvps, "MVP"), (career.Titles, "title"), (career.FinalsMvps, "Finals MVP"), (career.AllLeague, "All-League"), (career.AllStars, "All-Star"), (career.Dpoys, "DPOY"), (career.Roys, "ROY"), (career.SixthMen, "Sixth Man") }
                 .Where(x => x.Item1 > 0).Select(x => $"{x.Item1}× {x.Item2}").ToList();
             if (h.Count > 0) bits.Add(string.Join(", ", h));
