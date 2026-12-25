@@ -256,6 +256,16 @@ public sealed class GameSimulator
         /// <summary>Run 543: call off a timeout, or a five, still waiting for its dead ball.</summary>
         public void CancelTimeout(Team team) => _game.CancelTimeout(team == Result.Home.Team);
         public void CancelLineup(Team team) => _game.CancelLineup(team == Result.Home.Team);
+        /// <summary>Run 547: call a play for the side's next half-court trip (a new call takes the last one's place). False when the
+        /// game is over or he isn't in uniform or has fouled out.</summary>
+        public bool RequestPlay(Team team, CalledPlay play, Player man) => _game.RequestPlay(team == Result.Home.Team, new PlayRequest(play, man));
+        public void CancelPlay(Team team) => _game.CancelPlay(team == Result.Home.Team);
+        /// <summary>The play waiting for the next half-court trip, or null. Reads state only.</summary>
+        public PlayRequest? PlayPending(Team team) => _game.PlayPending(team == Result.Home.Team);
+        /// <summary>How much of your calls the other side remembers (0: none lately). Reads state only.</summary>
+        public double PlayRead(Team team) => _game.PlayRead(team == Result.Home.Team);
+        /// <summary>The next trip starts as a fast break, which no called play is run on. Reads state only.</summary>
+        public bool BreakNext => _game.BreakNext;
         /// <summary>The settings this game is played with (its league's rules applied). Read only.</summary>
         public EngineConfig Config => _cfg;
         /// <summary>Timeouts a side has left right now. Reads state only.</summary>
@@ -344,6 +354,9 @@ public sealed class GameSimulator
         public int LastPlayCallPeriod { get; set; }
         public double LastLateCallClock { get; set; } = double.MaxValue;
         public bool TimeoutRequested { get; set; }
+        /// <summary>Run 547: the play called for the next half-court trip, and how much of the calls before it the defence remembers.</summary>
+        public PlayRequest? Call { get; set; }
+        public double CallRead { get; set; }
         /// <summary>While the game clock (elapsed seconds) is below this, the coach's hand-picked five stays out there barring fouls.</summary>
         public double ManualHoldUntil { get; set; } = -1;
         /// <summary>The tactics in force this possession (the team's, or its late-game preset).</summary>
@@ -724,6 +737,33 @@ public sealed class GameSimulator
         public void CancelLineup(bool home) { if (home) _homeRequest = null; else _awayRequest = null; }
         public int TimeoutsLeft(bool home) => (home ? _home : _away).TimeoutsLeft;
 
+        public bool RequestPlay(bool home, PlayRequest call)
+        {
+            var side = home ? _home : _away;
+            if (Complete || !side.Dressed.Contains(call.Man) || side.Line(call.Man).FouledOut) return false;
+            side.Call = call;
+            return true;
+        }
+        public void CancelPlay(bool home) => (home ? _home : _away).Call = null;
+        public PlayRequest? PlayPending(bool home) => (home ? _home : _away).Call;
+        public bool BreakNext => _transition && _periodOpen;
+        public double PlayRead(bool home) => (home ? _home : _away).CallRead;
+
+        /// <summary>Run 547: the play being run on this trip's first shot, whether the ball got to him, and the shot logit it adds.</summary>
+        private PlayRequest? _call;
+        private bool _callHis;
+        private double _callLogit;
+
+        /// <summary>Run 547: take up the side's called play, if it can be run on this trip. A break, or a foul to stop the clock, leaves it
+        /// waiting; a man who isn't on the floor any more loses it.</summary>
+        private PlayRequest? TakeCall(Side off, bool halfCourt)
+        {
+            if (!halfCourt) return null;
+            var call = off.Call;
+            off.Call = null;
+            return call != null && Array.IndexOf(off.OnCourt, call.Man) >= 0 ? call : null;
+        }
+
         /// <summary>
         /// #1064 (run 168): timeouts at the dead ball before a possession. A coach's request first; otherwise a bench calls
         /// one to stop a run of <see cref="TimeoutRules.RunToStop"/> unanswered points (keeping its late-game reserve until
@@ -970,6 +1010,14 @@ public sealed class GameSimulator
                 _needThree |= three;
             }
 
+            // Run 547: a play the coach called. It draws a number only when there is one.
+            double read = off.CallRead;
+            var ran = _call = TakeCall(off, !wasTransition && !intentionalFoul);
+            if (ran != null) seconds = Math.Max(seconds, _cfg.CallMinSeconds);
+            if (!wasTransition && (ran != null || read > 0)) off.CallRead = PlayCalling.ReadAfter(read, ran != null, _cfg);
+            double callClock = _clock;
+            bool callShot = false, callGot = false;
+
             // Last possession of a period: use whatever time is left.
             seconds = Math.Min(seconds, _clock);
             _clock -= seconds;
@@ -1043,10 +1091,16 @@ public sealed class GameSimulator
                 }
 
                 // 3. Shot
-                var shooter2 = PickShooter(off, wasTransition);
+                _callHis = _call != null && _rng.Chance(PlayCalling.Carry(read, _cfg));
+                _callLogit = _call == null ? 0 : !_callHis ? -_cfg.CallBrokenLogit
+                    : PlayCalling.Skill(_call.Man, _call.Play, off.OnCourt, _cfg) + PlayCalling.Seen(read, _cfg)
+                      + PlayCalling.Against(_call.Play, off.Tac.System, def.Tac.Scheme, _cfg, _rules.OneAndOne);
+                if (_call != null) { callShot = true; callGot = _callHis; }
+                var shooter2 = _callHis ? _call!.Man : PickShooter(off, wasTransition);
                 var zone = PickZone(off, shooter2, wasTransition);
                 var defender = PickDefender(def, shooter2, zone);
                 possessionLive = ResolveShot(off, def, shooter2, defender, zone, wasTransition, ref chanceIndex);
+                _call = null; _callHis = false; _callLogit = 0;   // run 547: the first shot only
                 wasTransition = false;
                 _breakNow = 0;
                 _pressed = false; // only the first shot comes against a broken press
@@ -1054,6 +1108,8 @@ public sealed class GameSimulator
 
             // Plus/minus for everyone on court
             int delta = Score(off) - pointsBefore;
+            _call = null;
+            if (ran != null) _result.CalledPlays.Add(new CalledPlayResult(_period, callClock, off.IsHome, ran.Play, ran.Man, callGot, callShot, delta));
             if (delta > 0) { def.RunAgainst += delta; off.RunAgainst = 0; }
             if (delta != 0)
             {
@@ -1200,6 +1256,7 @@ public sealed class GameSimulator
         private ShotZone PickZone(Side off, Player shooter, bool transition)
         {
             if (_needThree) return _rng.Chance(0.35) ? ShotZone.CornerThree : ShotZone.AboveBreakThree;
+            if (_callHis) return (ShotZone)_rng.WeightedIndex(PlayCalling.Zones(shooter, _call!.Play, _defense.Tac.Scheme, _cfg));   // run 547
             if (_wantTwo) return _rng.Chance(0.6) ? ShotZone.Rim : ShotZone.ShortMid;
             var t = shooter.Tendencies;
             var baseW = _cfg.ZoneBaseWeight;
@@ -1353,7 +1410,7 @@ public sealed class GameSimulator
                            // Score effects: a team well ahead eases off, a team well behind pushes, so big leads shrink.
                            - _cfg.ScoreEffectPerPoint * Math.Clamp(Score(off) - Score(def), -25, 25)
                            // Tactics: how well both sides' players suit their system and scheme, and how the two match up.
-                           + _fitLogit + off.ChemLogit
+                           + _fitLogit + off.ChemLogit + _callLogit
                            // A player in a role he suits plays a little better.
                            + _cfg.RoleFitLogit * (Roles.Stars(shooter, off.Tac.RoleOf(shooter)) - 3);
             double pMake = Sigmoid(logit);
@@ -1448,6 +1505,7 @@ public sealed class GameSimulator
             // Assist
             double assistedShare = _cfg.AssistedShareByZone[(int)zone] * (transition ? 1.1 : 1.0) * Tactics.AssistFactor(off.Tac.System)
                                    * TacticLevers.AssistShare(off.Tac.Levers, zone);   // TX3: exactly 1 at Normal
+            if (_callHis) assistedShare = Math.Min(assistedShare * PlayCalling.AssistFactor(_call!.Play), 0.97);   // run 547
             if (off.Tac.Levers is { PossessionNormal: false }) assistedShare = Math.Min(assistedShare, 0.97);   // TX3 review: stacked rows never make every make assisted
             if (_rng.Chance(assistedShare))
             {

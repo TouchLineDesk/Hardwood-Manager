@@ -771,6 +771,8 @@
           <Button x:Name="DockCancelTimeout" Classes="lv dock wait" Content="Cancel timeout" Command="{Binding CancelTimeoutCommand}" IsVisible="{Binding TimeoutWaiting}" ToolTip.Tip="It comes at the next dead ball. Press to call it off"/>
           <Button x:Name="DockSub" Classes="lv dock" Content="Sub" Command="{Binding OpenQuickCommand}" CommandParameter="sub" ToolTip.Tip="Who comes out, then who goes in. Or click one of your players on the court"/>
           <Button x:Name="DockCancelSub" Classes="lv dock wait" Content="Cancel sub" Command="{Binding CancelSubCommand}" IsVisible="{Binding SubWaiting}" ToolTip.Tip="{Binding SubChip}"/>
+          <Button x:Name="DockCallPlay" Classes="lv dock" Content="Call a play" Command="{Binding OpenQuickCommand}" CommandParameter="play" IsVisible="{Binding PlayIdle}" ToolTip.Tip="Which play, then who it is for. It is run on your next trip that isn't a fast break"/>
+          <Button x:Name="DockCancelPlay" Classes="lv dock wait" Content="Cancel play" Command="{Binding CancelPlayCommand}" IsVisible="{Binding PlayWaiting}" ToolTip.Tip="{Binding PlayChip}"/>
           <Button x:Name="DockPlan" Classes="lv dock" Content="Plan" Command="{Binding OpenQuickCommand}" CommandParameter="plan" ToolTip.Tip="Switch to a plan you saved, offence and defence together"/>
           <Button x:Name="DockOffence" Classes="lv dock" Content="Offence" Command="{Binding OpenQuickCommand}" CommandParameter="offence" ToolTip.Tip="How you attack. The Tactics tab has the rest (T)"/>
           <Button x:Name="DockDefence" Classes="lv dock" Content="Defence" Command="{Binding OpenQuickCommand}" CommandParameter="defence" ToolTip.Tip="How you defend. The Tactics tab has the rest (T)"/>

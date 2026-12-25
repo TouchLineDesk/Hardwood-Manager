@@ -1,0 +1,124 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>
+/// Run 547 (Danny's `danny-match-screen-dec24`, slice 4, under `danny-match-clarity-dec24`): call a play. Which play, then who it is
+/// for, from the bar under the court; it is run on your next half-court trip, and the court shows it. The tags and the reasons come
+/// from <see cref="LiveAdvice.Play"/>, on the numbers the engine plays the trip with.
+/// </summary>
+public sealed partial class LiveGameViewModel
+{
+    /// <summary>The play picked in the first step, waiting for the man.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanQuickBack))] private CalledPlay? _quickPlay;
+
+    public bool PlayWaiting => !Complete && _live.PlayPending(Us) != null;
+    public bool PlayIdle => !PlayWaiting;
+    /// <summary>"Ball screen for Booker on your next trip".</summary>
+    public string PlayChip => _live.PlayPending(Us) is { } p ? $"{PlayName(p.Play)} for {Nm(p.Man)} on your next trip" : "";
+
+    /// <summary>The called play the trip on screen runs, or null; and what the called plays have brought so far.</summary>
+    private CalledPlayResult? _ranPlay;
+    private int _playTrips, _playPoints;
+
+    public static string PlayName(CalledPlay p) => p switch
+    {
+        CalledPlay.BallScreen => "Ball screen", CalledPlay.PostUp => "Post up", CalledPlay.OffScreen => "Off a screen", _ => "One on one",
+    };
+    internal static string WhatIt(CalledPlay p) => p switch
+    {
+        CalledPlay.BallScreen => "A teammate blocks his defender. He drives or shoots off it.",
+        CalledPlay.PostUp => "He gets the ball near the basket, his back to his man.",
+        CalledPlay.OffScreen => "He runs free off a teammate's block and shoots. Mostly threes.",
+        _ => "The others clear out and he takes his man on.",
+    };
+
+    private void PlayChoices(List<QuickChoice> rows, FloorSide us, FloorSide them)
+    {
+        double read = _live.PlayRead(Us);
+        LiveAdvice.PlayGain Gain(CalledPlay p, Player m) => LiveAdvice.Play(us, them, p, m, read, _live.Config, _live.Rules.OneAndOne);
+        string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
+        if (Explain)
+            QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
+                : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention.";
+        if (QuickPlay is not { } play)
+        {
+            QuickTitle = "Which play?";
+            foreach (var p in PlayCalling.All)
+            {
+                var (man, g) = us.Five.Select(m => (m, Gain(p, m))).OrderByDescending(x => x.Item2.Total).ThenBy(x => x.m.Id).First();
+                var (tag, back) = TagOf(g.Total);
+                rows.Add(new(PlayName(p), $"Best for {Nm(man)}", tag, back, WhatIt(p), Why(g), false, true, () => { QuickPlay = p; QuickRows.Clear(); BuildQuick(); }));
+            }
+            return;
+        }
+        QuickTitle = $"{PlayName(play)}: who is it for?";
+        foreach (var (man, g) in us.Five.Select(m => (m, Gain(play, m))).OrderByDescending(x => x.Item2.Total).ThenBy(x => x.m.Id))
+        {
+            var (tag, back) = TagOf(g.Total);
+            bool on = _live.PlayPending(Us) is { } now && now.Play == play && now.Man == man;
+            rows.Add(new(Nm(man), g.Guard is { } d ? $"{man.PrimaryPosition} · {Nm(d)} guards him" : $"{man.PrimaryPosition} · against their zone", on ? "Called" : tag, on ? TagNow : back, "", Why(g), on, true, () => CallFor(play, man)));
+        }
+    }
+
+    /// <summary>Why a play is worth it, or not: the parts of the number behind its tag, the biggest first.</summary>
+    /// <param name="guard">The man likeliest to be on him, or null in a zone.</param>
+    public static string PlayWhy(LiveAdvice.PlayGain g, string? guard, string theirs, double read, int most = 2)
+    {
+        var parts = new (double By, string Better, string Worse)[]
+        {
+            (g.Shots, "his shot from it beats your usual one", "your usual shot is better"),
+            (g.Matchup, guard == null ? "they are weak where he is" : $"{guard} struggles to stop him", guard == null ? "they are strong where he is" : $"{guard} is tough on him"),
+            (g.Skill, "he is good at it", "it isn't his game"),
+            (g.Against, $"it works better against {theirs}", $"it works worse against {theirs}"),
+            (g.Legs, "", "he is tired"),
+            (g.Seen, "", read >= 0.5 ? "they remember your last calls" : "they will load up on him"),
+        }.OrderByDescending(x => Math.Abs(x.By)).ToList();
+        // That they load up on the man you call for is true of every play (the card's note says it): said here only when nothing else speaks against it.
+        if (read < 0.5 && (LiveAdvice.Tag(g.Total) != AdviceTag.Poor || parts.Any(x => x.By <= -Worth && x.By != g.Seen)))
+            parts.RemoveAll(x => x.By == g.Seen);
+        double lead = parts.Where(x => x.By * g.Total > 0).Select(x => Math.Abs(x.By)).DefaultIfEmpty(0).Max();
+        bool Says(double by) => Math.Abs(by) >= Worth || LiveAdvice.Tag(g.Total) != AdviceTag.Ok && by * g.Total > 0 && Math.Abs(by) >= lead;
+        return Because(g.Total, parts.Where(x => x.By > 0 && x.Better.Length > 0 && Says(x.By)).Take(most).Select(x => x.Better), parts.Where(x => x.By < 0 && Says(x.By)).Take(most).Select(x => x.Worse), "little between it and what you run");
+    }
+
+    private void CallFor(CalledPlay play, Player man)
+    {
+        if (LastTrip()) return;
+        Status = _live.RequestPlay(Us, play, man) ? $"{PlayChip}." : $"{Nm(man)} can't play.";
+        RaiseWaiting(); CloseQuick(); UpdateBenchRow();
+    }
+
+    [RelayCommand]
+    public void CancelPlay()
+    {
+        if (!PlayWaiting) return;
+        _live.CancelPlay(Us);
+        Status = "Play called off.";
+        RaiseWaiting(); BuildQuick(); UpdateBenchRow();
+    }
+
+    /// <summary>The engine has played a trip: was the called play run on it, is it still waiting, or has its man gone off?</summary>
+    private void PlayRan(PlayRequest? asked, int before)
+    {
+        var all = _live.Result.CalledPlays;
+        _ranPlay = all.Count > before ? all[^1] : null;
+        if (asked != null && _ranPlay == null && _live.PlayPending(Us) == null)
+            Status = $"No play: {Nm(asked.Man)} has come off.";
+    }
+
+    /// <summary>The trip has played out on screen: count it, and say how the play went.</summary>
+    private void PlayDone()
+    {
+        if (_ranPlay is not { } r) return;
+        _ranPlay = null;
+        _playTrips++; _playPoints += r.Points;
+        Status = $"{PlayName(r.Play)} for {Nm(r.Man)}: " + (r.Points > 0 ? GameCalls.Pts(r.Points) : r.GotIt ? "he got the shot, no points" : r.Shot ? "they took it away" : "no shot") + ".";
+        ShowSince();
+    }
+    private SinceRow? PlaysSoFar => _playTrips == 0 ? null : new("Your called plays", $"{GameCalls.Pts(_playPoints)} in {(_playTrips == 1 ? "1 trip" : $"{_playTrips} trips")}");
+}

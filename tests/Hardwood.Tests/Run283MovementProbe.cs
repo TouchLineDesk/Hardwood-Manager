@@ -30,7 +30,7 @@ public static class MovementProbe
     /// <summary>A marker's radius on the court is 1.05 ft (MatchCourt), so two touch when their centres are closer than 2.1.</summary>
     public const double Touch = 2.1;
 
-    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null, EngineConfig? cfg = null, bool stoppages = false, Rules? rules = null)
+    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null, EngineConfig? cfg = null, bool stoppages = false, Rules? rules = null, Action<GameSimulator.LiveGame>? coach = null)
     {
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var h = l.Teams[seed % 10]; var a = l.Teams[(seed % 10) + 1];
@@ -56,6 +56,8 @@ public static class MovementProbe
         {
             int before = r.Plays.Count; double elapsed = r.Elapsed;
             int timeoutsBefore = r.Timeouts.Count + r.MediaTimeouts.Count;   // run 414
+            coach?.Invoke(live);   // run 547: he may call a play for the next trip
+            int called = r.CalledPlays.Count;
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double duration = Math.Max(0, r.Elapsed - elapsed);
@@ -67,7 +69,7 @@ public static class MovementProbe
                 RoleOf = p => (h.Roster.Contains(p) ? h : a).Tactic.RoleOf(p),
                 EnergyOf = live.EnergyOf, BallWith = ballWith,
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace,
-                StartVelocity = vel,
+                StartVelocity = vel, Called = r.CalledPlays.Count > called ? r.CalledPlays[^1] : null,
                 // Run 414 (D91 C part 2): the dead balls played out, as the live view draws them.
                 ShowStoppages = stoppages, Timeout = r.Timeouts.Count + r.MediaTimeouts.Count > timeoutsBefore, DeadBallAt = deadAt,
             };

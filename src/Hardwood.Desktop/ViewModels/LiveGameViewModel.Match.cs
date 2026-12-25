@@ -350,8 +350,10 @@ public sealed partial class LiveGameViewModel
         ReadEnergy();
         KeepShown();   // run 542
         WearOffShouts();   // run 545
+        var (askedPlay, playsBefore) = (_live.PlayPending(Us), _live.Result.CalledPlays.Count);
         _live.Step();
         TripPlayed();   // run 543
+        PlayRan(askedPlay, playsBefore);   // run 547
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
         SettleMatchups();   // run 378: the five now on the floor
         var events = r.Plays.Skip(before).ToList();
@@ -398,7 +400,7 @@ public sealed partial class LiveGameViewModel
         // D91 C part 2 (run 414): the dead ball before this trip is played out on the court (a timeout's huddle, the
         // walk back and the inbound from where the ball went dead, the clock stopped until the catch).
         bool timeout = r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore;
-        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = _deadAt });
+        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = _deadAt, Called = _ranPlay });
         // The log gets this possession's calls when it has played out (after its plays), not before.
         _logCalls = _pendingCalls.ToList();
         // Review (run 152): a possession that ends a period or the game has no next possession to say its calls, so
@@ -469,6 +471,7 @@ public sealed partial class LiveGameViewModel
         _script = null;
         ReadEnergy();   // run 541: with the panel's bars
         CountTrip(homeTrip);   // run 543
+        PlayDone();   // run 547
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         _logCalls = new();
