@@ -352,6 +352,7 @@ public class BugFinderTests
             try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); }
             if (opener != null) { Click(opener); bf.Settle(); }
         }
+        QuickControls(live, window, bf, L);
         // The 2D tracker and the live box score (v0.98.0): step into the game, then look at the court and the box tab.
         LiveTracker(live, window, bf, 60, "mid-game");
         MatchFrame(live, window, bf);
@@ -443,6 +444,38 @@ public class BugFinderTests
     /// <summary>The live court and the box score tab beside it (v0.98.0's tracker slice): Step a number of plays, scan the
     /// court, open the Box score tab and check each team's line agrees with the scoreboard (the team row, the players'
     /// points added up, five on the floor mid-game). Tour shots are labelled "live game mid-game" / "live game final".</summary>
+    /// <summary>Run 543: coach a spell of the game through the quick controls' own buttons: every one of them, a few trips apart.</summary>
+    private static void QuickControls(LiveGameViewModel live, MainWindow window, BugFinder bf, Action<string> L)
+    {
+        try
+        {
+            int pressed = 0;
+            foreach (var name in new[] { "DockSub", "DockOffence", "DockDefence", "DockMatchups", "DockPlan", "DockTimeout", "DockSub", "DockDefence", "DockMatchups" })
+            {
+                for (int i = 0; i < 6 && live.CanStep; i++) live.StepOne();
+                if (live.HalfUp || live.ShowBreak || live.Complete) break;
+                bf.Settle();
+                if (Named(window, name) is not { } open) { bf.Add("dead end", "Live game", $"no {name} under the court", true); continue; }
+                Click(open); bf.Settle(); pressed++;
+                if (name == "DockTimeout") { if (!live.TimeoutWaiting) bf.Add("no feedback", "Live game", "Timeout did nothing", true); continue; }
+                if (!live.QuickOpen) { bf.Add("no feedback", "Live game", $"{name} opened nothing", true); continue; }
+                bf.Scan("Live game quick control", name);
+                // Two steps at most: the first choice that can be taken each time.
+                for (int step = 0; step < 2 && live.QuickOpen; step++)
+                {
+                    var list = window.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().FirstOrDefault(x => x.Name == "QuickList" && x.IsEffectivelyVisible);
+                    var choice = list?.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.IsEffectivelyEnabled);
+                    if (choice == null) { if (!live.HasQuickNote) bf.Add("dead end", "Live game", $"{name}: no choice and no word why", true); break; }
+                    Click(choice); bf.Settle(); pressed++;
+                }
+                if (live.QuickOpen) live.CloseQuick();
+                if (live.Status.Length == 0) bf.Add("no feedback", "Live game", $"{name}: a choice was made and nothing said so", true);
+            }
+            L($"live game: {pressed} presses on the quick controls; {string.Join("; ", live.SinceRows.Select(r => $"{r.Name}: {r.Line}"))}");
+        }
+        catch (Exception ex) { bf.Add("crash", "Live game quick controls", $"{ex.GetType().Name}: {ex.Message}", true); }
+    }
+
     private static void LiveTracker(LiveGameViewModel live, MainWindow window, BugFinder bf, int steps, string when)
     {
         try

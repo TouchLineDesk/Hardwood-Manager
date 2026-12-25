@@ -148,6 +148,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
+        if (value) CloseQuick();   // run 543: one thing over the court at a time
         OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible)); OnPropertyChanged(nameof(CourtTickerVisible)); OnPropertyChanged(nameof(PopVisible));   // run 514
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
@@ -603,6 +604,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         var on = _live.ReadInForce(Us);
         if (on?.Read == _applied && on != null == ReadApplied) return;
         _beforeRead = on?.Own; _applied = on?.Read;
+        EndPlanCounts();   // run 543
         ReadApplied = on != null;
         if (on == null) _readByYou = false;
         OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
@@ -774,7 +776,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [RelayCommand]
     public void ApplyLineup()
     {
-        if (Complete) return;
+        if (Complete || LastTrip()) return;
         var five = Lineup.Select(s => s.Selected).Where(p => p != null).Distinct().ToList();
         if (five.Count < 5) { Status = "Pick five different players."; return; }
         // H55: say who can't go in, rather than quietly sending four.
