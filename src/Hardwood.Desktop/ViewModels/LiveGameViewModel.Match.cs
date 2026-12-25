@@ -61,6 +61,10 @@ public sealed partial class LiveGameViewModel
     [ObservableProperty] private string _barPeriod = "";
     /// <summary>The shirt numbers on the discs (the game keeps none, so they're made up once per game).</summary>
     public IReadOnlyDictionary<Player, int> Numbers { get; private set; } = new Dictionary<Player, int>();
+    /// <summary>Run 541: your players' energy as the possession on screen began, for their rims on the court. The engine is a
+    /// possession ahead, so this is read before it steps: the same moment the panel's bars show.</summary>
+    [ObservableProperty] private IReadOnlyDictionary<Player, double>? _courtEnergy;
+    private void ReadEnergy() => CourtEnergy = Us.Roster.ToDictionary(p => p, _live.EnergyOf);
     /// <summary>How the floor is dressed: the home side's colours and names, or the event's floor (every game, M1).</summary>
     public Hardwood.Core.College.ArenaDress FloorDress { get; private set; } = null!;
     public CourtMarkings Markings { get; private set; }
@@ -163,6 +167,7 @@ public sealed partial class LiveGameViewModel
             _pops.Watch = watch;   // run 514: and its pop-up under the bug
             _tipNotes.AddRange(watch.Take(2).Select(Hardwood.Core.Season.CareerWatch.TipLine));
         }
+        ReadEnergy();
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378
@@ -340,6 +345,7 @@ public sealed partial class LiveGameViewModel
         // M5 (run 152): the clutch plan, read as the engine reads it at the start of the possession (GameSimulator.SetTactics).
         var clutchNotes = ClutchNotes();
         int timeoutsBefore = r.Timeouts.Count, mediaBefore = r.MediaTimeouts.Count;
+        ReadEnergy();
         _live.Step();
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
         SettleMatchups(); BuildPlan();   // run 378: the five now on the floor
@@ -448,6 +454,7 @@ public sealed partial class LiveGameViewModel
         bool periodEnded = _scriptEndsPeriod;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still
         _script = null;
+        ReadEnergy();   // run 541: with the panel's bars
         Refresh();
         foreach (var c in _logCalls) Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {c}");
         _logCalls = new();

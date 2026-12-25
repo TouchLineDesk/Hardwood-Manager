@@ -23,6 +23,14 @@ public sealed record CommentaryLine(double T, string Text, bool Big);
 /// <summary>A flash on the floor: a made basket (gold ring at the rim) or a block (white ring).</summary>
 public sealed record Burst(double T, Spot At, bool Made);
 
+/// <summary>What a flash marks (run 541): the ball leaving a shooter's hands, a block or a steal.</summary>
+public enum FlashKind { Shot, Block, Steal }
+
+/// <summary>Run 541 (Danny's match discs): a flash by a player, from <see cref="T"/> seconds into the possession.
+/// <see cref="Who"/> is the shooter, the blocker or the thief; <see cref="At"/> is
+/// the spot, or null for where <see cref="Slot"/> stands at that moment.</summary>
+public sealed record Flash(double T, FlashKind Kind, int Slot, bool Home, Player? Who, Spot? At = null);
+
 /// <summary>What the match view draws at one moment.</summary>
 public sealed record ChoreoFrame(Spot[] Players, double[] Headings, bool[] Moving, Spot Ball, double BallZ, int Holder,
     double Clock, int HomeScore, int AwayScore, string Line, bool LineBig, Burst? Burst, double BurstAge, bool HomeOffense, Player[] Who)
@@ -35,6 +43,24 @@ public sealed record ChoreoFrame(Spot[] Players, double[] Headings, bool[] Movin
     /// spacing and passing"): the half-court play the offence called ("HORNS", "HIGH PNR"), shown on the floor from
     /// the walk-up until the play is over; empty when none is up.</summary>
     public string Call { get; init; } = "";
+    /// <summary>Run 541: the defender on the man with the ball (0–9), or −1: nobody near him, or the ball is dead. He is
+    /// drawn with his arms out.</summary>
+    public int Guard { get; init; } = -1;
+    /// <summary>Run 541: how fast each man is going, ft/s (empty in a frame made by hand).</summary>
+    public double[] Speeds { get; init; } = Array.Empty<double>();
+    /// <summary>Run 541: the shot just let go and the block or steal just made, with where each is drawn and its age in
+    /// seconds; null most of the time.</summary>
+    public Flash? Shot { get; init; }
+    public Spot ShotAt { get; init; }
+    public double ShotAge { get; init; }
+    public Flash? Stop { get; init; }
+    public Spot StopAt { get; init; }
+    public double StopAge { get; init; }
+    /// <summary>Run 541: the choreography this frame was read from and when, so a view can look back along a man's run.</summary>
+    public Choreography? Script { get; init; }
+    public double Time { get; init; }
+    /// <summary>Where a man was <paramref name="ago"/> seconds before this frame (where he is now, in a frame made by hand).</summary>
+    public Spot Before(int slot, double ago) => Script?.PositionBack(slot, Time - ago) ?? Players[slot];
 }
 
 /// <summary>A player leaving the floor at a dead ball, where he is now.</summary>
@@ -148,6 +174,13 @@ public sealed class Choreography
     public List<(double T, int Home, int Away)> Scores { get; } = new();
     public List<(double T, double Clock)> ClockPoints { get; } = new();
     public List<Burst> Bursts { get; } = new();
+    /// <summary>Run 541: the shots, blocks and steals to flash, in order.</summary>
+    public List<Flash> Flashes { get; } = new();
+    /// <summary>Run 541: how long a shot's ring shows, and a block's or steal's word (seconds; a steal's trip
+    /// runs 0.8 s and its epilogue past it, just as long).</summary>
+    public const double ShotFlash = 0.7, StopFlash = 1.3;
+    /// <summary>Run 541: how close a man must be to the ball handler to be guarding him (feet).</summary>
+    public const double GuardReach = 9;
     /// <summary>M6 (run 153): when each of the engine's events lands on screen (a shot's make or miss as the ball
     /// arrives, a block, a steal, a whistle, a rebound, a free throw, a period's end). The crowd reacts to these and
     /// nothing else, so the sound never says anything the engine didn't do.</summary>
@@ -304,6 +337,35 @@ public sealed class Choreography
         return d;
     }
 
+    /// <summary>Run 541: where a flash is drawn.</summary>
+    public Spot FlashSpot(Flash f) => f.At ?? PositionOf(f.Slot, Math.Max(0, f.T));
+
+    /// <summary>Run 541: where a man was at <paramref name="t"/>, which may be before the possession began: a trip that
+    /// carries the last one's speeds is read back along them.</summary>
+    public Spot PositionBack(int slot, double t)
+    {
+        var p = PositionOf(slot, Math.Max(0, t));
+        return t < 0 && Carries && Input.StartVelocity!.TryGetValue(Players[slot], out var v) ? new Spot(p.X + v.X * t, p.Y + v.Y * t) : p;
+    }
+
+    /// <summary>Run 541: who guards the man with the ball: his own man by <see cref="Guards"/>, if he is within
+    /// <see cref="GuardReach"/>; nobody while the clock is stopped or once the ball has changed hands.</summary>
+    private int GuardOf(double t, int holder, Spot[] pos)
+    {
+        int offBase = HomeOffense ? 0 : 5, defBase = 5 - offBase, o = holder - offBase;
+        if (holder < 0 || o < 0 || o > 4 || t >= DefenceUntil || ClockAt(t) - ClockAt(t + 0.1) <= 1e-6) return -1;
+        int[]? g = null;
+        foreach (var x in Guards) if (x.T <= t + 1e-9) g = x.G;
+        if (g == null) return -1;
+        int best = -1; double near = GuardReach;
+        for (int k = 0; k < 5; k++)
+        {
+            double d = pos[defBase + k].DistanceTo(pos[holder]);
+            if (g[k] == o && d < near) { near = d; best = defBase + k; }
+        }
+        return best;
+    }
+
     /// <summary>Run 290 (B1): how each player is running as the possession ends (ft/s), for the next one to carry on.</summary>
     public Dictionary<Player, (double X, double Y)> FinalVelocities()
     {
@@ -338,13 +400,13 @@ public sealed class Choreography
     public ChoreoFrame Sample(double t)
     {
         t = Math.Clamp(t, 0, Length);
-        var (pos, moving, ball, z, holder) = Pose(t, out var head);
+        var (pos, moving, ball, z, holder) = Pose(t, out var head, out var speeds);
         // Run 291 (B2): nobody spins on the spot: a heading turns at most TurnRate, read from where it pointed over the
         // last 0.4 s (no state kept, so a frame is the same however it is reached).
         if (t > 0)
         {
             double from = Math.Max(0, t - TurnWindow);
-            Pose(from, out var h);
+            Pose(from, out var h, out _);
             // Review (run 291): a trip that carries the last one's speeds starts each man facing the way he was running,
             // so the side that just lost the ball turns to it instead of snapping round at the seam.
             if (from <= 0 && Carries && Input.StartVelocity is { } sv)
@@ -355,7 +417,7 @@ public sealed class Choreography
             {
                 double u = Math.Min(t, prev + Motion.Step);
                 double[] target;
-                if (u >= t - 1e-9) target = head; else Pose(u, out target);
+                if (u >= t - 1e-9) target = head; else Pose(u, out target, out _);
                 double lim = TurnRate * (u - prev);
                 for (int i = 0; i < 10; i++)
                 {
@@ -381,8 +443,16 @@ public sealed class Choreography
             double u = ExitTime <= 0 ? 1 : t / ExitTime;
             exits = Leaving.Select(l => new ExitingPlayer(l.Who, l.Home, Spot.Lerp(l.From, PossessionChoreographer.ScorersTable, Ease(u)))).ToList();
         }
+        Flash? shot = null, stop = null;
+        foreach (var x in Flashes)
+            if (x.T <= t && t - x.T < (x.Kind == FlashKind.Shot ? ShotFlash : StopFlash)) { if (x.Kind == FlashKind.Shot) shot = x; else stop = x; }
         string call = Call != null && t >= CallFrom && t < Math.Min(CallTo, until) ? Call : "";
-        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) { Exits = exits, HandsUp = hands, Call = call };
+        return new ChoreoFrame(pos, head, moving, ball, z, holder, ClockAt(t), hs, aws, line, big, burst, age, HomeOffense, Players) 
+        {
+            Exits = exits, HandsUp = hands, Call = call, Guard = GuardOf(t, holder, pos), Speeds = speeds, Script = this, Time = t,
+            Shot = shot, ShotAt = shot == null ? default : FlashSpot(shot), ShotAge = shot == null ? 0 : t - shot.T,
+            Stop = stop, StopAt = stop == null ? default : FlashSpot(stop), StopAge = stop == null ? 0 : t - stop.T,
+        };
     }
 
     /// <summary>Run 291 (B2): the fastest a marker's heading turns (rad/s, about 720°/s: a full spin in half a second),
@@ -390,9 +460,9 @@ public sealed class Choreography
     public const double TurnRate = 4 * Math.PI, TurnWindow = 0.4;
 
     /// <summary>Where everyone is at <paramref name="t"/>, which way each would face with no turning limit, and the ball.</summary>
-    private (Spot[] Pos, bool[] Moving, Spot Ball, double Z, int Holder) Pose(double t, out double[] head)
+    private (Spot[] Pos, bool[] Moving, Spot Ball, double Z, int Holder) Pose(double t, out double[] head, out double[] speed)
     {
-        var pos = new Spot[10]; head = new double[10]; var moving = new bool[10]; var speed = new double[10];
+        var pos = new Spot[10]; head = new double[10]; var moving = new bool[10]; speed = new double[10];
         for (int i = 0; i < 10; i++)
         {
             pos[i] = PositionOf(i, t);
@@ -1383,6 +1453,7 @@ public static class PossessionChoreographer
                     {
                         bool three = e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree;
                         c.Lines.Add(new(t, c.Heave && i == firstAt ? $"{N(e.Actor)} throws one up from {HeavePlace(cur[target].DistanceTo(rim))}..." : three ? Vary(input.Index / 2, $"{N(e.Actor)} rises for three...", $"{N(e.Actor)} lets it go from deep...", $"{N(e.Actor)} for three...") : e.Zone == ShotZone.Rim ? $"{N(e.Actor)} goes up at the rim..." : $"{N(e.Actor)} pulls up from {(e.Zone == ShotZone.LongMid ? "the elbow" : "short range")}...", false));
+                        c.Flashes.Add(new Flash(t, FlashKind.Shot, target, homeOff, e.Actor));
                         if (e.Blocked)
                         {
                             int bl = Slot(e.Other);
@@ -1391,6 +1462,7 @@ public static class PossessionChoreographer
                             c.Ball.Add(new BallSegment(t, t + 0.3, BallMode.Shot, target, -1, default, Spot.Lerp(cur[target], rim, 0.15), 1.5));
                             c.Ball.Add(new BallSegment(t + 0.3, t + 0.9, BallMode.Loose, -1, -1, Spot.Lerp(cur[target], rim, 0.15), deflect.Clamp(), 0.8));
                             c.Bursts.Add(new Burst(t + 0.3, Spot.Lerp(cur[target], rim, 0.15), false));
+                            c.Flashes.Add(new Flash(t + 0.3, FlashKind.Block, bl, !homeOff, e.Other, Spot.Lerp(cur[target], rim, 0.15)));
                             c.Lines.Add(new(t + 0.3, $"REJECTED! {N(e.Other)} blocks {N(e.Actor)}", true));
                             c.Moments.Add((t + 0.3, e));
                             c.Key = true;
@@ -1462,6 +1534,7 @@ public static class PossessionChoreographer
                         c.Moments.Add((t, e));
                         c.Key = true;
                         int st = Slot(e.Actor);
+                        if (st >= 0) c.Flashes.Add(new Flash(t, FlashKind.Steal, st, !homeOff, e.Actor));
                         if (st >= 0) c.Ball.Add(new BallSegment(t, t + 0.8, BallMode.Held, st, -1, default, default, 0));
                         // Run 292 (B3): he goes the other way with it at once (he took a step back towards the basket he
                         // was guarding, then turned), and his run carries on into the push.

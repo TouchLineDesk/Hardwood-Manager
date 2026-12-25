@@ -29,7 +29,7 @@
     <ResourceDictionary>
     <ResourceDictionary.MergedDictionaries><ResourceInclude Source="/Views/ChoiceButton.axaml"/></ResourceDictionary.MergedDictionaries>
     <DataTemplate x:Key="FiveRow" x:DataType="vm:LiveFloorRow">
-      <Grid ColumnDefinitions="*,84,40,26" Margin="0,3">
+      <Grid ToolTip.Tip="{Binding Tip}" ColumnDefinitions="*,84,40,26" Margin="0,3">
         <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center"/>
         <Border Grid.Column="1" Height="8" CornerRadius="4" Background="#262C38" VerticalAlignment="Center"/>
         <Border Grid.Column="1" Height="8" CornerRadius="4" Width="{Binding BarWidth}" Background="{Binding CondFg}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
@@ -145,7 +145,7 @@
       <Grid x:Name="CourtSide" RowDefinitions="*,Auto">
         <c:MatchCourt x:Name="Match" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
-                      Numbers="{Binding Numbers}" Reserve="{x:Static v:LiveGameView.Stands}"/>
+                      Numbers="{Binding Numbers}" Energy="{Binding CourtEnergy}" Reserve="{x:Static v:LiveGameView.Stands}"/>
         <!-- Run 357: the assistant's call, in the stands' corner of the court; the game plays on behind it. -->
         <Border x:Name="CallCard" IsVisible="{Binding HasCall}" HorizontalAlignment="Left" VerticalAlignment="Bottom" MaxWidth="330" Margin="14,0,14,10" Background="#F2171B23" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,10">
           <StackPanel Spacing="6">
