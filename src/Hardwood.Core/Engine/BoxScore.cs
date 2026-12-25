@@ -89,6 +89,9 @@ public sealed class GameResult
     /// <summary>Seconds played so far and the period being played (kept up to date while a live game runs).</summary>
     public double Elapsed { get; set; }
     public int CurrentPeriod { get; set; } = 1;
+    /// <summary>K67 (run 539): whether the home side has the ball for the next possession (a logged game only; the win chance
+    /// reads it). Not saved.</summary>
+    public bool? HomeBall { get; set; }
     public int Periods { get; set; } = 4;
     public int PeriodSeconds { get; set; } = 720;
     public int OvertimeSeconds { get; set; } = 300;

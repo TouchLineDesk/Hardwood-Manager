@@ -328,7 +328,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         period > periods ? (period - periods == 1 ? "OT" : $"{period - periods}OT")
         : periods == 2 ? (period == 1 ? "1ST HALF" : "2ND HALF")
         : period switch { 1 => "1ST QTR", 2 => "2ND QTR", 3 => "3RD QTR", _ => "4TH QTR" };
-    public string BugClock => _live.Complete || BetweenPeriods ? "" : _live.Period == 0 ? $"{_live.MinutesPerPeriod}:00" : _live.ClockText;
+    public string BugClock => _live.Complete || BetweenPeriods ? "" : _live.Period == 0 ? $"{_live.MinutesPerPeriod}:00" : Hardwood.Core.Engine.GameFlow.ClockText(_live.Clock);
     public string AwayFouls => $"FOULS {_live.AwayTeamFouls}";
     public string HomeFouls => $"FOULS {_live.HomeTeamFouls}";
     /// <summary>#1064 (run 168): timeouts left, under the clock between the two sides ("4 · TOL · 3", away first).</summary>

@@ -469,7 +469,7 @@ public sealed partial class LiveGameViewModel
         MatchFrame = f;
         if (f.HomeScore != BarHomeScore) BarHomeScore = f.HomeScore;
         if (f.AwayScore != BarAwayScore) BarAwayScore = f.AwayScore;
-        string clock = $"{(int)(f.Clock / 60)}:{(int)(f.Clock % 60):00}";
+        string clock = GameFlow.ClockText(f.Clock);
         if (clock != BarClock) BarClock = clock;
         if (f.Line.Length > 0 && f.Line != Commentary) { Commentary = f.Line; CommentaryBig = f.LineBig; }
         OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));

@@ -25,6 +25,14 @@ public static class GameFlow
 
     public static int RegulationSeconds(GameResult r) => r.Periods * r.PeriodSeconds;
 
+    /// <summary>The game clock as the score bug shows it: "7:41", and tenths in a period's last minute ("41.3", K93, run 539:
+    /// the last second read 0:00 while the ball was live).</summary>
+    public static string ClockText(double secondsLeft)
+    {
+        int tenths = (int)Math.Floor(Math.Max(0, secondsLeft) * 10 + 1e-6);
+        return tenths < 600 ? $"{tenths / 10}.{tenths % 10}" : $"{tenths / 600}:{tenths / 10 % 60:00}";
+    }
+
     /// <summary>Seconds left in the game (or in the current overtime) at a point in the timeline.</summary>
     public static double SecondsLeft(GameResult r, double elapsed, int period)
     {
@@ -33,19 +41,40 @@ public static class GameFlow
     }
 
     /// <summary>
-    /// The home side's chance to win, 0–1: the current margin plus the share of the pregame edge still to play,
-    /// against the spread of what's left (a normal model; the spread shrinks with the square root of time left).
+    /// The home side's chance to win, 0–1: the current margin, the ball and the share of the pregame edge still to play,
+    /// against the spread of what's left (a normal model).
+    /// <para>K67 (run 539): fitted to the engine's own results (8,000 NBA, 4,000 college and 3,000 FIBA games, every trip). It
+    /// ignored who had the ball and was far too sure: up three with 5 to 35 seconds left and the other side coming down it
+    /// said 99% and won 87%. The ball is worth <see cref="BallPoints"/>; the last trips swing the margin by
+    /// <see cref="LastTripsVariance"/> however little time is left; and what's left varies about twice as much as the tip-off
+    /// spread scaled by time (leads shrink late), more the more of the game there is to play. At the tip it is the pregame
+    /// line, as before. Display only: nothing in the engine reads it.</para>
     /// </summary>
-    public static double HomeWinProbability(GameResult r, int homeMinusAway, double secondsLeft)
+    /// <param name="homeBall">Whether the home side has the ball, or null when nobody does (the tip, a horn) or it isn't known.</param>
+    public static double HomeWinProbability(GameResult r, int homeMinusAway, double secondsLeft, bool? homeBall = null)
     {
         double f = Math.Clamp(secondsLeft / Math.Max(1, RegulationSeconds(r)), 0, 1.5);
         if (f <= 1e-6) return homeMinusAway > 0 ? 1 : homeMinusAway < 0 ? 0 : 0.5;
-        double mean = homeMinusAway + r.PregameEdge * f;
-        double sd = Math.Max(0.5, r.MarginSpread * Math.Sqrt(f));
+        double spread = Math.Max(1, r.MarginSpread);
+        double sd = Math.Sqrt(LastTripsVariance + spread * spread * f * (1.75 + 2 * f));
+        double mean = homeMinusAway + (homeBall is { } hb ? hb ? BallPoints : -BallPoints : 0) + r.PregameEdge * Math.Pow(f, 0.75) * sd / spread;
         double p = Phi(mean / sd);
         // Nothing is certain while the trailing side could still catch up (critic review #7: "100%" at 50-70 with 20
         // minutes left). Only a lead bigger than three points for every 12 seconds left is shown as settled.
         return Decided(homeMinusAway, secondsLeft) ? p : Math.Clamp(p, 0.01, 0.99);
+    }
+
+    /// <summary>K67: what having the ball is worth in the win chance (points), and the variance of the last trips (points²).</summary>
+    public const double BallPoints = 0.6, LastTripsVariance = 1.4;
+
+    /// <summary>K67: who has the ball after a score: the side that didn't get it, or the next period's opening side when the
+    /// score came at the horn (the home side opens the odd periods). Null at the end of the game.</summary>
+    private static bool? BallAfter(GameResult r, FlowPoint p, int homeBefore)
+    {
+        double left = SecondsLeft(r, p.Elapsed, p.Period);
+        double inPeriod = p.Period <= r.Periods ? left - (r.Periods - p.Period) * r.PeriodSeconds : left;
+        if (inPeriod > 1e-6) return p.Home == homeBefore;
+        return p.Period < r.Periods ? p.Period % 2 == 0 : null;
     }
 
     /// <summary>A lead the other side can't realistically make up: more than three points for every 12 seconds left.</summary>
@@ -55,10 +84,14 @@ public static class GameFlow
     public static List<(double Elapsed, double Percent)> WinProbability(GameResult r)
     {
         var list = new List<(double, double)> { (0, 100 * HomeWinProbability(r, 0, RegulationSeconds(r))) };
+        int home = 0;
         foreach (var p in r.Flow)
-            list.Add((p.Elapsed, 100 * HomeWinProbability(r, p.Home - p.Away, SecondsLeft(r, p.Elapsed, p.Period))));
+        {
+            list.Add((p.Elapsed, 100 * HomeWinProbability(r, p.Home - p.Away, SecondsLeft(r, p.Elapsed, p.Period), BallAfter(r, p, home))));
+            home = p.Home;
+        }
         if (r.Flow.Count > 0 && r.Flow[^1] is var last && last.Elapsed < r.Elapsed)
-            list.Add((r.Elapsed, 100 * HomeWinProbability(r, last.Home - last.Away, SecondsLeft(r, r.Elapsed, r.CurrentPeriod))));
+            list.Add((r.Elapsed, 100 * HomeWinProbability(r, last.Home - last.Away, SecondsLeft(r, r.Elapsed, r.CurrentPeriod), r.HomeBall)));
         return list;
     }
 

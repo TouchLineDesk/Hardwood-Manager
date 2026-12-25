@@ -159,7 +159,7 @@
                 <!-- The shirt number as a ghost behind the card: drawn as a shape (not text), so it reads as art. -->
                 <Path x:Name="GhostNumber" Fill="{Binding PotgInk}" Opacity="0.08" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-10,-60" IsHitTestVisible="False"/>
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-                  <TextBlock Text="HSN PLAYER OF THE GAME" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding PotgAccent}"/>
+                  <TextBlock x:Name="PotgKickerText" Text="{Binding PotgKicker}" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding PotgAccent}"/>
                   <TextBlock x:Name="PotgNameText" Grid.Row="1" Text="{Binding PotgName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="80" Foreground="{Binding PotgInk}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                   <TextBlock Grid.Row="2" Text="{Binding PotgSub}" FontSize="21" Foreground="{Binding PotgInk}" Opacity="0.85" TextWrapping="Wrap"/>
                   <ItemsControl x:Name="PotgStatTiles" Grid.Row="4" ItemsSource="{Binding PotgStats}">

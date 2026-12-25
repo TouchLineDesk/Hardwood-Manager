@@ -213,7 +213,7 @@ public static class Reactions
                     break;
                 }
                 case PlayKind.PeriodEnd:
-                    cues.Add(new SoundCue(t, Cue.Buzzer, 1.0));
+                    cues.Add(new SoundCue(c.HornAt ?? t, Cue.Buzzer, 1.0));   // K93 (run 539): as the clock gets to zero, with the last shot in the air
                     cues.Add(new SoundCue(t + 0.3, Cue.Applause, beaten ? 0.4 : 0.9));
                     break;
             }
@@ -327,7 +327,7 @@ public static class Reactions
             {
                 case PlayKind.Foul: s.Add((t, Stop.Foul)); break;
                 case PlayKind.Turnover: s.Add((t, Stop.Turnover)); break;
-                case PlayKind.PeriodEnd: s.Add((t + HornWhistleAfter, Stop.PeriodEnd)); break;
+                case PlayKind.PeriodEnd: s.Add(((c.HornAt ?? t) + HornWhistleAfter, Stop.PeriodEnd)); break;
             }
         foreach (var t in c.OutOfBounds) s.Add((t, Stop.OutOfBounds));
         return s.OrderBy(x => x.T).ToList();

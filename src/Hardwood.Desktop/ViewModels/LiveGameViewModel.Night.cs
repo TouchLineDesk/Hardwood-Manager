@@ -115,7 +115,7 @@ public sealed partial class LiveGameViewModel
         if (!NightBoards) return;
         try
         {
-            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
+            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), Night);
             FinalUp = true;
             HalftimeReel?.Leave();
         }

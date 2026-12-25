@@ -70,7 +70,7 @@ public static class WhistleProbe
             {
                 if (e.Kind == PlayKind.Foul) { fouls++; stops.Add((t, true)); }
                 else if (e.Kind == PlayKind.Turnover) { tos++; stops.Add((t, true)); }
-                else if (e.Kind == PlayKind.PeriodEnd) { ends++; stops.Add((t, false)); }
+                else if (e.Kind == PlayKind.PeriodEnd) { ends++; stops.Add((c.HornAt ?? t, false)); }
             }
             bool timeoutHere = r.Timeouts.Count > tBefore || r.MediaTimeouts.Count > mBefore;
             if (timeoutHere) { timeouts++; stops.Add((0, false)); }
