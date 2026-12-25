@@ -588,7 +588,6 @@ public sealed partial class OffseasonViewModel : PageViewModel
         // H74 (run 106): every graduate is the same age by the rule; say so, so a page of 22-year-olds doesn't look like a bug.
         // D80 A (run 128): four years, so 22 (a career from before it also has 23-year-olds in its first summer after).
         DraftText += " College players turn pro after four years, at 22, so the prospects are 22" + (o.Prospects.Any(p => p.Age(DraftAgeDay(s.Today)) > Hardwood.Core.College.CollegeWorld.GraduateAge) ? " (this summer also the last class from five-year college, at 23)." : ".");
-        int rank = 1;
         var keep = _boardPick;
         DraftPool.Clear(); DraftSlots.Clear();
         // Run 365: everyone in the draft, taken or not, in your board's order; the first one still there is what Continue picks.
@@ -601,7 +600,9 @@ public sealed partial class OffseasonViewModel : PageViewModel
         int next = MyPicksLeft(o).FirstOrDefault();
         var grads = MyGraduates(s, o);
         bool moves = !college && next > 0;
-        foreach (var p in board)
+        var place = board.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i + 1);
+        // H776 (run 540): on the clock the men still there come first; 13 crossed-out names filled the screen at No. 28.
+        foreach (var p in OnTheClock ? board.OrderBy(p => went.ContainsKey(p.Id) ? 1 : 0) : board.AsEnumerable())
         {
             var d = went.GetValueOrDefault(p.Id);
             bool ours = !college && d?.Team == team;
@@ -612,7 +613,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             var pf = grads?.Contains(p.Id) == true ? null : s.PlayedForYou(p); // career ties step 2 (run 397): a former player of yours
             DraftPool.Add(new ProspectRow
             {
-                Player = p, Rank = rank++, Of = board.Count, Age = p.Age(DraftAgeDay(s.Today)), Knowledge = Scouting.Knowledge(team, p),
+                Player = p, Rank = place[p.Id], Of = board.Count, Age = p.Age(DraftAgeDay(s.Today)), Knowledge = Scouting.Knowledge(team, p),
                 CaText = college ? s.CollegeAbilityOf(p)?.ToString() : null, School = SchoolOf(s, p),
                 Taken = d, Mine = ours, Top = p == top, CanMove = moves && d == null,
                 Tag = ours ? $"✓ Yours at #{d!.Pick}" : d != null ? $"Taken #{d.Pick} · {d.Team.Abbreviation}"

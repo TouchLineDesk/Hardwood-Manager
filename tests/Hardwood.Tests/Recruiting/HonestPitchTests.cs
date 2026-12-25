@@ -66,7 +66,7 @@ public class HonestPitchTests(ITestOutputHelper output)
         double before = r.Interest;
         string call = s.CallProspect(p);
         output.WriteLine(said + "\n" + call);
-        Assert.Contains("The pitch backfired", call);
+        Assert.Contains("The pitch rang false", call);
         Assert.DoesNotContain("The pitch landed", call);
         // A false pitch costs as much as a wrong one: the interest gained is 0.6× a plain call, and the appeal −2.
         double gain = r.Interest - before, plain = 5 * CollegeWorld.ContactScale(r);

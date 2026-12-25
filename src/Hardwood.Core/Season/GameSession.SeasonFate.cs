@@ -35,6 +35,7 @@ public sealed partial class GameSession
     private void WeeklyBoard()
     {
         if (!Employed || ReviewedThisSeason) return;   // U2 (run 478): a reviewed season isn't judged week by week
+        if (Job.HiredSeason > League.Season) return;   // H784 (run 540): nor is one that ended before you came
         var rec = MyBoardRecord;
         var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision);
         if (title != null) Post(Boss(title), Boss(body!), "Board");

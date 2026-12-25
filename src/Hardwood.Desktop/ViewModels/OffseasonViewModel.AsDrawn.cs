@@ -208,7 +208,7 @@ public sealed partial class OffseasonViewModel
         long asks = s.MyExpiring.Where(p => !Offseason.WontReSign(p)).Sum(p => s.PeekDemand(p).Wage);
         Tiles = new[]
         {
-            new SummerTile("WAGE ROOM", room >= 0 ? M(room) : $"{M(-room)} over", room > 0 ? Drawn.Green : Drawn.Amber, $"{M(committed)} of {M(budget)} committed",
+            new SummerTile("WAGE ROOM", room >= 0 ? M(room) : $"{M(-room)} over", room > 0 ? Drawn.Green : Drawn.Amber, $"{M(committed)} of {M(budget)} committed" + (kept > 0 ? $" · {M(kept)} kept back" : ""),
                 "What's left for a new deal." + (kept > 0 ? $" {M(kept)} more is kept back for committed seniors and the minimum deals your roster still needs." : ""), Math.Clamp(100.0 * committed / Math.Max(1, budget), 0, 100)),
             new SummerTile("ROSTER", $"{on} / {s.MyRosterMax}", on > s.MyRosterMax ? Drawn.Red : Drawn.Ink, $"{signed} signed · {up} up · need {s.MyRosterMin}", "Grey: signed. Gold: deals up. Dark: free places.",
                 Slots: Enumerable.Range(0, max).Select(i => i < signed ? Drawn.Bar : i < on ? Drawn.Gold : Drawn.Track).ToList()),

@@ -43,7 +43,11 @@ public class Run534SeasonPreviewTests
             foreach (var m in c.Outs)
             {
                 Assert.DoesNotContain(m.Player, c.Team.Roster);
-                if (m.Note == "retired") Assert.Contains(s.League.Retired, p => p.Id == m.Player.Id);
+                if (m.Note is "retired" or "unsigned")   // H769 (run 540): a young man without a club hasn't retired
+                {
+                    Assert.Contains(s.League.Retired, p => p.Id == m.Player.Id);
+                    Assert.Equal(m.Player.Age(s.Today) >= 33, m.Note == "retired");
+                }
                 else if (m.Note == "still a free agent") Assert.Contains(m.Player, s.League.FreeAgents);
                 else { Assert.StartsWith("to ", m.Note); Assert.Contains(m.Player, s.FindTeam(m.Player.TeamId!.Value)!.Roster); }
             }
@@ -53,7 +57,7 @@ public class Run534SeasonPreviewTests
                 Assert.Equal(c.Team, r.Groups[2].Value == "strongest" ? strong[n - 1] : strong[^n]);
             }
             var eight = c.Team.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(8).ToList();
-            int room = eight.Max(p => p.PotentialAbility - p.CurrentAbility);
+            int room = eight.Where(p => p.Age(s.Today) <= 24).Select(p => p.PotentialAbility - p.CurrentAbility).DefaultIfEmpty(0).Max();   // H771 (run 540)
             if (Regex.Match(c.Best, @"\. (.+) \(\d+\) has the most room to grow") is { Success: true } g) Assert.Equal(room, eight.Where(p => p.Name == g.Groups[1].Value).Max(p => p.PotentialAbility - p.CurrentAbility));
             else Assert.True(room < SeasonPreview.Room);
             if (Regex.Match(c.Line, @"(\d+) of last season's (\d+) men") is { Success: true } b)

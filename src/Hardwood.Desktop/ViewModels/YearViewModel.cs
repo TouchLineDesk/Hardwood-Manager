@@ -459,8 +459,8 @@ public sealed partial class YearViewModel : PageViewModel
         {
             case RoadEvent.Camp:
                 return option == CollegeWorld.EliteCamp
-                    ? $"The {CollegeWorld.EliteCampInvites} best seniors on your board ({Math.Min(CollegeWorld.EliteCampInvites, c.BoardSeniorCount(me, cls))} today) come to campus: +{CollegeWorld.EliteCampInterest:0} interest each. Best for targets you already want."
-                    : $"Your staff see {CollegeWorld.TeamCampLooks} of the best seniors from your state and region; your state's join your board at +{CollegeWorld.TeamCampInterest:0}. Best for finding new names.";
+                    ? $"The {CollegeWorld.EliteCampInvites} best rising seniors on your board ({Math.Min(CollegeWorld.EliteCampInvites, c.BoardSeniorCount(me, cls))} today) come to campus: +{CollegeWorld.EliteCampInterest:0} interest each. Best for targets you already want."
+                    : $"Your staff see {CollegeWorld.TeamCampLooks} of the best rising seniors from your state and region; your state's join your board at +{CollegeWorld.TeamCampInterest:0}. Best for finding new names.";
             case RoadEvent.VisitWeekend:
                 return option == CollegeWorld.BringStars ? $"Up to {CollegeWorld.VisitWeekendGuests} offered seniors, the highest-ranked first." : $"Up to {CollegeWorld.VisitWeekendGuests} offered seniors, the closest to saying yes first.";
             default:

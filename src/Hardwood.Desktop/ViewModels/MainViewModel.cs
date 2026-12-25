@@ -89,6 +89,14 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _inCollegeSpring;
     partial void OnInCollegeSpringChanged(bool value) { OnPropertyChanged(nameof(ShowSimButtons)); OnPropertyChanged(nameof(ShowNextGameButton)); }
     public const string SkipToSummerText = "Skip to the summer";
+    /// <summary>H766 (run 540): the button while National Signing Day is still ahead: the first press stops there.</summary>
+    public const string ToSigningDayText = "Continue to signing day";
+
+    /// <summary>H766 (run 540): the April signing day a college coach's spring still has ahead of it, or null. One press used to
+    /// run past it, and the Signing Day board with it.</summary>
+    public static DateOnly? SigningDayAhead(GameSession s) =>
+        s.TrailOpen && CollegeSpring(s) && !Hardwood.Core.College.SigningDayShow.Ready(s.World.College)
+        && Hardwood.Core.College.CollegeWorld.SigningDay(s.World.College!.SeniorClass) is var day && day >= s.Today ? day : null;
 
     /// <summary>H77: a college coach whose season is over (champion crowned, or May) and who has no game left to play.</summary>
     public static bool CollegeSpring(GameSession s) =>
@@ -436,6 +444,7 @@ public sealed partial class MainViewModel : ViewModelBase
             {
                 // H77 (run 107): nothing to coach until the summer, so play the days through in one go.
                 var s = Session;
+                bool toSigningDay = SigningDayAhead(s) != null;
                 await Task.Run(() =>
                 {
                     // Review (run 474): a job offer (a club's or a nation's) stops the run too, so it isn't declined unseen.
@@ -445,9 +454,11 @@ public sealed partial class MainViewModel : ViewModelBase
                     {
                         s.AdvanceDay();
                         if (Offers() > offers) break;
+                        if (toSigningDay && SigningDayAhead(s) == null) break;   // H766 (run 540)
                     }
                 });   // review (run 343): a question stops the run
                 if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
+                else if (toSigningDay && Hardwood.Core.College.SigningDayShow.Ready(s.World.College) && InboxRules.Waiting(s) == 0) Navigate(SigningDayPage);
             }
             else if (Session.Phase == SessionPhase.Offseason && Session.SummerStopDue)
             {
@@ -815,7 +826,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 OffseasonPhase.Complete => "Start new season",
                 _ => "Continue",
             } ?? "Continue"
-            : InCollegeSpring ? SkipToSummerText
+            : InCollegeSpring ? SigningDayAhead(s) != null ? ToSigningDayText : SkipToSummerText
             : "Continue (1 day)";
         // Run 343: a question holds the game (Danny's Inbox rule).
         if (InboxRules.Waiting(s) is > 0 and var waiting) ContinueText = $"Answer {waiting} first";

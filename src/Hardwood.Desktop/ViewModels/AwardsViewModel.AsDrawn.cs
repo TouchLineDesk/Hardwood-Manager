@@ -156,12 +156,11 @@ public sealed partial class AwardsViewModel
         HallEmpty = HallLines.Count == 0 ? $"No class yet. A player goes in {Offseason.HallWaitSeasons} seasons after he retires, at a score of {Offseason.HallLine:0}: points, awards, All-Star games and titles." : "";
         var byId = s.League.Retired.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
         var inHall = s.League.HallOfFame.Select(h => h.PlayerId).ToHashSet();
-        string Career(CareerTotals c) => $"{c.Seasons} seasons · {c.Points:N0} pts · {c.Ppg:F1}/{c.Rpg:F1}/{c.Apg:F1}";
         Team? Home(CareerTotals c) => c.GamesByTeam.Count > 0 ? s.FindTeam(c.GamesByTeam.MaxBy(x => x.Value).Key) : null;
         var waiting = s.League.HallPending.Where(kv => byId.ContainsKey(kv.Key) && !inHall.Contains(kv.Key) && s.League.Careers.ContainsKey(kv.Key)).OrderBy(kv => kv.Value).ThenByDescending(kv => s.League.Careers[kv.Key].HallScore)
-            .Select(kv => { var c = s.League.Careers[kv.Key]; return Line(byId[kv.Key], Home(c), $"Class of {kv.Value}", Career(c), $"Score {c.HallScore:0}"); }).Take(10);
+            .Select(kv => { var c = s.League.Careers[kv.Key]; return Line(byId[kv.Key], Home(c), $"Class of {kv.Value}", CareerWords(byId[kv.Key], c), $"Score {c.HallScore:0}"); }).Take(10);
         var near = byId.Values.Where(p => !inHall.Contains(p.Id) && !s.League.HallPending.ContainsKey(p.Id) && s.League.Careers.TryGetValue(p.Id, out var c) && c.HallScore >= Offseason.HallLine * 0.75 && c.HallScore < Offseason.HallLine)
-            .OrderByDescending(p => s.League.Careers[p.Id].HallScore).Take(5).Select(p => { var c = s.League.Careers[p.Id]; return Line(p, Home(c), "Just short", Career(c), $"Score {Math.Floor(c.HallScore):0} of {Offseason.HallLine:0}"); });
+            .OrderByDescending(p => s.League.Careers[p.Id].HallScore).Take(5).Select(p => { var c = s.League.Careers[p.Id]; return Line(p, Home(c), "Just short", CareerWords(p, c), $"Score {Math.Floor(c.HallScore):0} of {Offseason.HallLine:0}"); });
         NextLines = waiting.Concat(near).ToList();
         HasNext = NextLines.Count > 0;
         NextTitle = "NEXT IN LINE · RETIRED PLAYERS";
@@ -172,4 +171,8 @@ public sealed partial class AwardsViewModel
             return new HallLine(p.Name, p, retired ?? club, retired != null ? $"Number retired by {retired.FullName}" : club?.FullName ?? "", career + (more.Length > 0 ? $"\n{more}" : ""), year, (retired ?? club) is { } t && t == s.HumanTeam && s.Employed);
         }
     }
+
+    /// <summary>A career in a line; H782 (run 540): without the averages a real player's record doesn't hold.</summary>
+    private static string CareerWords(Player p, CareerTotals c) =>
+        $"{c.Seasons} seasons" + (Hardwood.Core.RealWorld.RealCareers.AveragesLine(p.Name, c) is { Length: > 0 } line ? $" · {line}" : "");
 }

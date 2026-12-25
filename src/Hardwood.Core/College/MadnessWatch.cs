@@ -119,7 +119,7 @@ public sealed partial class CollegeWorld
                 string line = st is { G: > 0 } ? $"{st.Ppg:F1} pts · {st.Rpg:F1} reb · {st.Apg:F1} ast" : "";
                 return new MadnessWatchRow(x.p.PrimaryPosition.ToString(), x.p.Name, $"{WithSeed(x.t.Id)}" + (line.Length > 0 ? $" · {line}" : ""), x.t.Id);
             }).ToList();
-        string prospectsTitle = s.ChampionId != null ? "Turning pro from the finalists" : "Turning pro next summer, still playing";
+        string prospectsTitle = s.ChampionId != null ? "Turning pro from the finalists" : "Turning pro this summer, still playing";
 
         return new MadnessWatch($"March Madness {y}", stage, summary, results, resultsTitle, prospects, prospectsTitle);
     }

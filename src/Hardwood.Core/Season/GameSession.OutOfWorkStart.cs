@@ -11,6 +11,9 @@ namespace Hardwood.Core.Season;
 /// </summary>
 public sealed partial class GameSession
 {
+    /// <summary>H785 (run 540): out of work and never had a club: a career begun without a team, until the first job.</summary>
+    public bool NeverCoached => !Employed && Coach.History.Count == 0;
+
     /// <summary>The most jobs open on the first morning.</summary>
     public const int FirstOpenings = 5;
     /// <summary>Of them, at most this many from the league he looked at, if it has jobs he could get (chance ≥ <see cref="FirstOwnLeagueChance"/>).</summary>

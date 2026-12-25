@@ -300,10 +300,14 @@ public sealed partial class InternationalViewModel : PageViewModel
             var day = w.Start > s.Today ? w.Start : s.Today;
             var called = NationalTeams.For(s, day, window: true)
                 .SelectMany(t => t.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => (x.Player, t.Nation.Code))).ToList();
-            var kept = summer.Where(z => called.All(c => c.Player.Id != z.Player.Id)).ToList();
+            var left = summer.Where(z => called.All(c => c.Player.Id != z.Player.Id)).ToList();
+            // H774 (run 540): a man with a torn knee wasn't kept by anyone.
+            var hurt = left.Where(z => z.Player.IsHurt(day)).ToList();
+            var kept = left.Except(hurt).ToList();
             string month = w.Start.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture);
             return (called.Count == 0 ? $"{month} window: none of your players called up." : $"{month} window: {Names(called)}.")
-                   + (kept.Count > 0 ? $" Kept by your club: {Names(kept)} (in the summer twelve)." : "");
+                   + (kept.Count > 0 ? $" Kept by your club: {Names(kept)} (in the summer twelve)." : "")
+                   + (hurt.Count > 0 ? $" Hurt: {Names(hurt)}." : "");
         }
         return summer.Count == 0 ? "None of your players is in a national twelve." : $"In a national twelve: {Names(summer)}.";
     }

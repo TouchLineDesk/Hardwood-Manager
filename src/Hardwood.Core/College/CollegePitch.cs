@@ -130,7 +130,7 @@ public sealed partial class CollegeWorld
         string why = TruthReason(pitch.Value, t, p, r, board);
         return what + (truth >= 0.75 ? $" That is what he cares about most, and it's true ({why}): each call and visit lands {(f - 1) * 100:0}% better."
             : truth > 0.25 ? $" That is what he cares about most, but it's only half true ({why}): each call and visit lands {FactorWords(f)}."
-            : $" That is what he cares about most, but it isn't true ({why}): it will backfire, each call and visit lands {(1 - f) * 100:0}% worse.");
+            : $" That is what he cares about most, but it isn't true ({why}): it will ring false, each call and visit lands {(1 - f) * 100:0}% worse.");
     }
 
     /// <summary>"12% better", "8% worse" or "as usual" for a contact's factor.</summary>
@@ -148,7 +148,7 @@ public sealed partial class CollegeWorld
         string why = TruthReason(k, t, p, r, board);
         return truth >= 0.75 ? $" The pitch landed: it's what he cares about, and it's true ({why})."
             : truth > 0.25 ? $" The pitch half landed: it's what he cares about, but {why}."
-            : $" The pitch backfired: he cares about it, but {why}.";
+            : $" The pitch rang false and won you less than usual: he cares about it, but {why}.";
     }
 
     /// <summary>

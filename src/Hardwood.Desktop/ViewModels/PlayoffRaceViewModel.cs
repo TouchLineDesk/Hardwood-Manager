@@ -192,7 +192,8 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
                 if (before.Rows.FirstOrDefault(b => b.Team == r.Team) is { } b && b.Tag != r.Tag && (r.ClinchedPlayoffs || r.Eliminated || r.ClinchedPlayIn || r.CertainBottom && !b.CertainBottom || r.SafeFromBottom && !b.SafeFromBottom)) changed.Add(r.Team.Id);
         }
         var shared = s.League.Teams.GroupBy(t => t.City).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-        Rows = board.Rows.Select(r => new RaceBoardRow(r, board.Move(r.Team), changed.Contains(r.Team.Id),
+        // H709 (run 540): before a game is played the order is no race, so no row is in a zone.
+        Rows = board.Rows.Select(r => new RaceBoardRow(played0 == 0 ? r with { Zone = PlayoffRace.Zone.Out } : r, board.Move(r.Team), changed.Contains(r.Team.Id),
             !board.Divisions && (r.Rank == PlayoffRace.Direct || r.Rank == PlayoffRace.PlayInLast) && r.Rank < board.Rows.Count,
             Drawn.B(r.Rank == PlayoffRace.Direct ? "#34D399" : "#F2B632"), shared.Contains(r.Team.City) ? r.Team.FullName : r.Team.City)).ToList();
         Legend = board.Divisions

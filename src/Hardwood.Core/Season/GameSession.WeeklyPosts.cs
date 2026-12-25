@@ -90,7 +90,7 @@ public sealed partial class GameSession
         // H674 (run 503): the recruiting news and the world's stories are two messages, each under its own tab ("Recruiting: a
         // target chose other schools; around the world: 14 stories" was one Squad message).
         if (WeekRecruiting.Count > 0)
-            Post($"Recruiting: {Targets(WeekRecruiting.Count)} chose other schools", RecruitingLines(), "Roster");
+            Post($"Recruiting: {Targets(WeekRecruiting.Count)} chose {(WeekRecruiting.Count == 1 ? "another school" : "other schools")}", RecruitingLines(), "Roster");
         if (WorldDigest.Count > 0)
             Post($"Around the world: {stories}", string.Join("\n", lines) + "\n\nTables, results and leaders are on the Leagues page.", "World");
         WorldDigest.Clear();

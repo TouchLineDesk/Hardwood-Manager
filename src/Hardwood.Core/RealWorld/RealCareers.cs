@@ -15,6 +15,24 @@ public static class RealCareers
     /// <summary>One player's real totals through 2025-26; null where the source's top-100 list doesn't reach him.</summary>
     public sealed record Line(int? Games, int? Points, int? Rebounds, int? Assists, int? Steals, int? Blocks);
 
+    /// <summary>
+    /// H782 (run 540): is his real points total on record? For about four in ten of these men the source stops short of it, and
+    /// <see cref="Totals"/> fills it in from last season's average (Tyus Jones "12 seasons, 3.0 ppg", really 7.3): good enough
+    /// for a career list he is nowhere near the top of, not to be printed as his average. True for everyone else.
+    /// </summary>
+    public static bool PointsKnown(string name) => !Players.TryGetValue(name, out var c) || c is { Points: not null, Games: not null };
+    /// <summary>The same for rebounds and assists.</summary>
+    public static bool ReboundsKnown(string name) => !Players.TryGetValue(name, out var c) || c is { Rebounds: not null, Games: not null };
+    public static bool AssistsKnown(string name) => !Players.TryGetValue(name, out var c) || c is { Assists: not null, Games: not null };
+
+    /// <summary>"15,309 pts · 21.4/6.1/4.0", leaving out what isn't on record ("" when nothing is).</summary>
+    public static string AveragesLine(string name, CareerTotals c)
+    {
+        static string N(double v) => v.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+        if (!PointsKnown(name)) return "";
+        return $"{c.Points:N0} pts · " + (ReboundsKnown(name) && AssistsKnown(name) ? $"{N(c.Ppg)}/{N(c.Rpg)}/{N(c.Apg)}" : $"{N(c.Ppg)} a game");
+    }
+
     private sealed record Pack(Dictionary<string, Line> Players, Dictionary<string, int> Cutoff, List<(string Name, int Points)> Ladder, string Checked, string Source);
     private static readonly Lazy<Pack> _pack = new(Load);
 
