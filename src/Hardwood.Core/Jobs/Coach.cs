@@ -39,6 +39,8 @@ public sealed class Coach
     public List<CoachGain> Gains { get; set; } = new();
     /// <summary>K95 (run 546): the NBA Cups and National Cups won with him on the bench, oldest first (empty in older saves).</summary>
     public List<CoachCup> CupsWon { get; set; } = new();
+    /// <summary>The first season <see cref="CupsWon"/> was kept from its start (0: an older save, until its next season).</summary>
+    public int CupsKeptFrom { get; set; }
 
     public int this[CoachAttr a] => Attributes.TryGetValue(a, out var v) ? v : 10;
     public int Age(DateOnly on) => on.Year - BirthDate.Year - (on < BirthDate.AddYears(on.Year - BirthDate.Year) ? 1 : 0);

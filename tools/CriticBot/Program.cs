@@ -158,7 +158,7 @@ while (s.League.Season < startYear + seasons)
         if (s.Employed)
         {
             foreach (var p in s.HumanTeam.Roster.Where(p => p.Morale < 40).Take(2)) { s.Talk(p, TalkTopic.AskWhatsWrong); talks++; decisions++; }
-            foreach (var bid in s.IncomingBids.ToList())
+            foreach (var bid in s.OpenBids.ToList())
             {
                 var pl = s.HumanTeam.Roster.FirstOrDefault(p => p.Id == bid.PlayerId);
                 decisions++;

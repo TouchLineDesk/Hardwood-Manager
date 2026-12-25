@@ -16,15 +16,17 @@ public sealed partial class GameSession
             Coach.CupsWon.Add(new CoachCup(League.Season, cup, winnerId, HumanTeam.FullName, FindTeam(loserId)?.TheFullName ?? "", score));
     }
 
-    /// <summary>Every NBA Cup and National Cup you won, oldest first. A career from before v0.533.0 kept no book: there the cups'
-    /// own lists say which clubs won, and one counts when you had the club from before the final to the season's end.</summary>
+    /// <summary>Every NBA Cup and National Cup you won, oldest first. For the seasons before the book was kept (a career from
+    /// before v0.533.0) the cups' own lists say which clubs won, and one counts when you had the club from before the final to the season's end.</summary>
     public List<CoachCup> CoachCups()
     {
         var list = new List<CoachCup>(Coach.CupsWon);
         var mine = CoachedSeasons(toTheEnd: true);
         void Older(string cup, int season, int winner, int loser, string score, DateOnly final)
         {
-            if (!mine.Contains((winner, season)) || list.Any(c => c.Cup == cup && c.Season == season)) return;
+            if (Coach.CupsKeptFrom > 0 && season >= Coach.CupsKeptFrom) return;   // the book was kept: it says whose cups they were
+            // By club and score, not by name: a name pack can rename the NBA Cup.
+            if (!mine.Contains((winner, season)) || list.Any(c => c.Season == season && c.TeamId == winner && c.Score == score)) return;
             bool now = Employed && HumanTeam.Id == winner && Job.HiredSeason <= season;
             if (now ? Job.HiredOn >= final && Job.HiredSeason == season
                 : Coach.History.Any(h => h.TeamId == winner && h.FromSeason == season && h.HiredWins + h.HiredLosses > 0)) return;

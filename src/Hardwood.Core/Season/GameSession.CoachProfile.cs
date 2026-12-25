@@ -96,7 +96,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Run 361: the season begins: your reputation now is the one "this season" is counted from.</summary>
-    private void MarkSeasonStart() { Coach.SeasonStartYear = League.Season; Coach.SeasonStartReputation = Coach.Reputation; }
+    private void MarkSeasonStart() { Coach.SeasonStartYear = League.Season; Coach.SeasonStartReputation = Coach.Reputation; if (Coach.CupsKeptFrom == 0) Coach.CupsKeptFrom = League.Season; }
 
     /// <summary>Run 361 (review): this season counts as yours and its record can be told from your predecessor's. A coach hired once
     /// the regular season was over has no kept "record when you came", so the club's whole season isn't written down as his.</summary>

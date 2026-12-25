@@ -126,7 +126,7 @@ public sealed partial class LiveGameViewModel
         if (_wanted != null) { _wanted[c.Hot.Id] = c.In.Id; _wanted[c.Other.Id] = c.Out.Id; }   // run 378
         if (c.Hot == star && t.StarStopperId == c.Out.Id) t.StarStopperId = _liveStopper = c.In.Id;   // the engine asks the stopper first
         Status = $"{c.Nm(c.In)} takes {c.Nm(c.Hot)}, {c.Nm(c.Out)} takes {c.Nm(c.Other)}. From the next possession, this game only.";
-        Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {c.Nm(c.In)} switches onto {c.Nm(c.Hot)}");
+        Log.Insert(0, $"{ClockNow}  >> {Hardwood.Core.Presentation.ClubNames.Call(Us, Them)}: {c.Nm(c.In)} switches onto {c.Nm(c.Hot)}");
         if (IsPlays) UpdatePlays();
         NotifyRail();
     }

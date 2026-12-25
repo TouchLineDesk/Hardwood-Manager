@@ -50,23 +50,23 @@ public sealed partial class GameSession
     /// <summary>K48: what tonight means for one side, before the tip ("A win tonight wins East A for the Celtics").</summary>
     public string CupStakes(CupNight n, Team t, Team opp)
     {
-        bool w = n.Wildcard;
+        bool w = n.Wildcard; string name = Presentation.ClubNames.Call(t, opp);
         // Review (PR #318): before the tip only; once tonight is recorded, the lines already hold it.
         var lines = Results.ContainsKey(n.Index) ? Unplay(n, t, opp) : n.Lines;
         var now = NbaCup.FateOf(lines, t.Id, w);
         var line = lines.First(r => r.TeamId == t.Id);
-        if (now == NbaCup.Fate.WonGroup) return $"{t.Name} have already won {n.Group.Name}: they're in the quarter-finals";
-        if (now == NbaCup.Fate.Out) return $"{t.Name} are already out of the {NbaCup.Name}: tonight counts in the standings only";
+        if (now == NbaCup.Fate.WonGroup) return $"{name} have already won {n.Group.Name}: they're in the quarter-finals";
+        if (now == NbaCup.Fate.Out) return $"{name} are already out of the {NbaCup.Name}: tonight counts in the standings only";
         var ifWin = NbaCup.FateOf(NbaCup.After(lines, t.Id, opp.Id), t.Id, w);
         var ifLose = NbaCup.FateOf(NbaCup.After(lines, opp.Id, t.Id), t.Id, w);
-        if (ifWin == NbaCup.Fate.WonGroup) return $"Win tonight and {t.Name} win {n.Group.Name} and a quarter-final place";
-        if (ifLose == NbaCup.Fate.Out) return $"Lose tonight and {t.Name} are out of the {NbaCup.Name}";
+        if (ifWin == NbaCup.Fate.WonGroup) return $"Win tonight and {name} win {n.Group.Name} and a quarter-final place";
+        if (ifLose == NbaCup.Fate.Out) return $"Lose tonight and {name} are out of the {NbaCup.Name}";
         if (ifLose == NbaCup.Fate.RunnerUpOnly && now == NbaCup.Fate.Alive)
-            return $"Lose tonight and {t.Name} need the best runner-up's place";
-        if (now == NbaCup.Fate.RunnerUpOnly) return $"{t.Name} can't win {n.Group.Name} now: the best runner-up's place is all that's left";
+            return $"Lose tonight and {name} need the best runner-up's place";
+        if (now == NbaCup.Fate.RunnerUpOnly) return $"{name} can't win {n.Group.Name} now: the best runner-up's place is all that's left";
         int left = line.Left;
-        if (line.Wins + line.Losses == 0) return $"{t.Name} open {n.Group.Name} play tonight: {left} group games to play";
-        return $"{t.Name} are {line.Wins}-{line.Losses} in {n.Group.Name}, with {left} group game{(left == 1 ? "" : "s")} to play, tonight's included";
+        if (line.Wins + line.Losses == 0) return $"{name} open {n.Group.Name} play tonight: {left} group games to play";
+        return $"{name} are {line.Wins}-{line.Losses} in {n.Group.Name}, with {left} group game{(left == 1 ? "" : "s")} to play, tonight's included";
     }
 
     /// <summary>K48: what the result meant for the cup, for the call at the final horn.</summary>

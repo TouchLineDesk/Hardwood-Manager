@@ -127,7 +127,7 @@ public sealed partial class BoardViewModel
         string foe = "", day = "";
         if (x.Next is { } n)
         {
-            foe = (n.Home || n.Neutral ? "vs " : "at ") + (s.InCollege ? n.Opponent.City : n.Opponent.Name);
+            foe = (n.Home || n.Neutral ? "vs " : "at ") + (s.InCollege ? n.Opponent.City : Hardwood.Core.Presentation.ClubNames.Call(n.Opponent, s.HumanTeam));
             day = HsDay(n.Date, s.Today);
             bool cupFirst = s.NextClubGame is { } soon && soon.Date < n.Date;   // review: a EuroLeague or cup tie comes first
             string tip = $"Where confidence would head after your next league game, {foe} {day}, with everything else as it is today. Each weekly check closes part of the gap.";

@@ -77,11 +77,11 @@ public static class LocalDesk
 public sealed partial class GameSession
 {
     /// <summary>What the local desk calls a club: "Celtics", or the whole name abroad ("Real Madrid").</summary>
-    private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : t.Name;
-    private string The(Team t) => Nick(t) == t.FullName ? t.FullName : $"the {t.Name}";
+    private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : ClubNames.Nick(t);
+    private string The(Team t) => Nick(t) == t.Name && t.Name != t.FullName ? $"the {t.Name}" : Nick(t);
     /// <summary>K97 (run 546): the same on a night against <paramref name="other"/>: "Brooklyn" and "Long Island" when both are the Nets.</summary>
-    private string Nick(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : Nick(t);
-    private string The(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : The(t);
+    internal string Nick(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : Nick(t);
+    internal string The(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : The(t);
 
     /// <summary>The channel and set for one of your games: the game's own national channel, or (a regional night) your club's, home or away.</summary>
     private (BroadcastNight Night, BroadcastPackage Package, bool Local) StudioNight(Team home, Team away, DateOnly date)
@@ -145,7 +145,7 @@ public sealed partial class GameSession
             // Review: after the final, tonight counts (it is recorded on Continue).
             int w = MyRecord.Wins + (won == true && LiveGameCountsInRecord ? 1 : 0), l = MyRecord.Losses + (won == false && LiveGameCountsInRecord ? 1 : 0);
             if (w + l > 0) notes.Add($"Record {w}-{l}");
-            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {(InCollege ? g.Opponent.City : Nick(g.Opponent))}, {g.Date:ddd MMM d}"));
+            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {(InCollege ? g.Opponent.City : Nick(g.Opponent, us))}, {g.Date:ddd MMM d}"));
             return ($"{Nick(us).ToUpperInvariant()} NOTEBOOK", notes);
         }
         if (InNabl && Phase == SessionPhase.Postseason)

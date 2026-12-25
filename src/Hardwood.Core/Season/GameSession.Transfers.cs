@@ -322,7 +322,7 @@ public sealed partial class GameSession
     public string AcceptBid(IncomingBid bid)
     {
         if (RosterMovesClosed is { } closed) return closed; // H43 (run 81): a bid left from a job you no longer have
-        if (bid.Expires < Today) { IncomingBids.Remove(bid); SaveNow(); return "That bid has lapsed."; }   // H798 (run 546)
+        if (bid.Expires < Today) { IncomingBids.Remove(bid); return "That bid has lapsed."; }   // H798 (run 546)
         if (SaleBlocked() is { } blocked) return blocked;  // H592 (run 456): no selling below the roster minimum in season
         IncomingBids.Remove(bid);
         var p = HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId);

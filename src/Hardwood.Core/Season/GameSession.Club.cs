@@ -324,6 +324,7 @@ public sealed partial class GameSession
         if (achieved == Jobs.SeasonGoal.Title)
             list.Add(InCollege ? "National champions" : moved ? "Champions" : $"{(InNabl ? Hardwood.Core.Names.Brand.TopShort : HumanLeagueName)} champions");
         if (!InCollege && ContinentalTitleWon(HumanTeam.Id) is { } c) list.Add($"{c} champions");
+        list.AddRange(CupsThisSeason().Select(x => $"{x.Cup} winners"));   // K95 (run 546)
         return list;
     }
 

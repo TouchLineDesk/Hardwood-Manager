@@ -32,6 +32,11 @@ public sealed record StarterCard(Player Player, string Position, string Number, 
 /// <summary>One side of the night: its name, colours and crest.</summary>
 public sealed record NightSide(Team Team, string Name, string Kicker, string Sub, IBrush Fill, IBrush Ink, IBrush Accent, IBrush Card)
 {
+    /// <summary>K97 (run 546): a city said in place of a shared nickname can be long: the name's size where it has one line.</summary>
+    private double Sized(double size) => Name.Length <= 13 ? size : Math.Max(size * 0.5, size * 13 / Name.Length);
+    public double FinalSize => Sized(50);
+    public double HalfSize => Sized(42);
+    public double FiveSize => Sized(74);
     public string Coach { get; init; } = "";
     public string Key { get; init; } = "";
     public bool HasKey => Key.Length > 0;

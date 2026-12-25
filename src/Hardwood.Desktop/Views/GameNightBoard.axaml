@@ -93,7 +93,7 @@
               </Border>
               <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Bottom">
                 <TextBlock Text="TONIGHT'S STARTERS" FontSize="18" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Side.Accent}"/>
-                <TextBlock x:Name="FiveName" Text="{Binding Side.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="74" Foreground="{Binding Side.Ink}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="FiveName" Text="{Binding Side.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding Side.FiveSize}" Foreground="{Binding Side.Ink}" TextTrimming="CharacterEllipsis"/>
               </StackPanel>
               <TextBlock Grid.Column="2" Text="{Binding Side.Coach}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding Side.Ink}" Opacity="0.85" VerticalAlignment="Bottom" Margin="20,0,0,12"/>
             </Grid>
@@ -135,7 +135,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Spacing="4">
                   <TextBlock Text="{Binding Home.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Home.Accent}"/>
-                  <TextBlock Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding Home.FinalSize}" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <TextBlock x:Name="HomeFinalScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="110" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="16,0,0,0"/>
               </Grid>
@@ -148,7 +148,7 @@
                 <TextBlock x:Name="AwayFinalScore" Text="{Binding AwayScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="110" Foreground="{Binding Away.Ink}" Opacity="{Binding AwayScoreOpacity}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
                   <TextBlock Text="{Binding Away.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Away.Accent}" HorizontalAlignment="Right"/>
-                  <TextBlock Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+                  <TextBlock Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding Away.FinalSize}" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
                 </StackPanel>
               </Grid>
             </Border>
@@ -202,7 +202,7 @@
               <Grid ColumnDefinitions="*,Auto">
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                   <TextBlock Text="{Binding Home.Kicker}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Home.Accent}"/>
-                  <TextBlock x:Name="HalfHomeName" Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="HalfHomeName" Text="{Binding Home.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding Home.HalfSize}" Foreground="{Binding Home.Ink}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <TextBlock x:Name="HalfHomeScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="14,0,0,0"/>
               </Grid>
@@ -215,7 +215,7 @@
                 <TextBlock x:Name="HalfAwayScore" Text="{Binding AwayScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" Foreground="{Binding Away.Ink}" Opacity="{Binding AwayScoreOpacity}" VerticalAlignment="Center" Margin="0,0,14,0"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
                   <TextBlock Text="{Binding Away.Kicker}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding Away.Accent}" HorizontalAlignment="Right"/>
-                  <TextBlock x:Name="HalfAwayName" Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
+                  <TextBlock x:Name="HalfAwayName" Text="{Binding Away.Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="{Binding Away.HalfSize}" Foreground="{Binding Away.Ink}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Right"/>
                 </StackPanel>
               </Grid>
             </Border>

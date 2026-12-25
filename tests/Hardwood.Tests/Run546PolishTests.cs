@@ -120,6 +120,7 @@ public class Run546PolishTests
             Assert.Contains(said, t => t.Contains("Brooklyn")); Assert.Contains(said, t => t.Contains("Long Island"));
             Assert.Contains(said, t => t.Contains($"Brooklyn {game.HomeScore}") && t.Contains($"Long Island {game.AwayScore}"));
             var board = GameNightViewModel.FinalBoard(s, game.Result, us, new Dictionary<Player, int>());
+            Assert.DoesNotContain(page.Log, t => Regex.IsMatch(t, @">> Nets"));
             Assert.Equal("BROOKLYN", board.Home.Name); Assert.Equal("LONG ISLAND", board.Away.Name);
         });
     }
@@ -132,11 +133,47 @@ public class Run546PolishTests
         foreach (var (h, a) in new[] { (s.HumanTeam, them), (them, s.HumanTeam) })
         {
             var show = s.BuildStudioShow(h, a, s.Today);
-            var lines = show.Segments.SelectMany(x => x.Lines).Concat(show.ImpactLines).Select(x => x.Text).Concat(show.Picks.Select(p => p.Why)).ToList();
+            var lines = show.Segments.SelectMany(x => x.Lines).Concat(show.ImpactLines).Select(x => x.Text).Concat(show.Picks.Select(p => p.Why)).Append(show.Stakes)
+                .Append(show.Debate?.Question ?? "").Append(show.HotTake?.Take ?? "").ToList();
             Assert.True(lines.Count > 8);
             var bare = lines.Where(t => Regex.IsMatch(t, @"(?<!Brooklyn |Long Island )\bNets\b")).ToList();
             Assert.True(bare.Count == 0, string.Join("\n", bare));
         }
+    }
+
+    [Fact]
+    public void Two_basketball_clubs_with_no_nickname_go_by_their_cities()
+    {
+        var (_, w) = RealWorldData.NewWorld(31);
+        var clubs = w.Competitions.Where(c => UsaPyramid.IsNational(c.Key)).SelectMany(c => c.Clubs).Where(t => t.Name is "BC" or "FC" or "Basketball Club").Take(2).ToList();
+        Assert.Equal(2, clubs.Count);
+        var s = GameSession.NewGame(31, clubs[0].Id, null);
+        var (us, them) = (s.HumanTeam, s.FindTeam(clubs[1].Id)!);
+        Assert.Equal((us.City, us.City, them.City), (s.Nick(us, them), s.The(us, them), s.The(them, us)));
+        Assert.Equal(us.City, DeskReelViewModel.Lexicon(them, us).Entries[us.Abbreviation]);
+    }
+
+    [AvaloniaFact]
+    public void A_long_city_fits_the_boards()
+    {
+        var s = Brooklyn();
+        WithWindow(s, (w, vm) =>
+        {
+            var cw = s.World.College!;
+            var home = cw.Programs.First(t => t.City == "South Carolina State"); var away = cw.Programs.First(t => t.City == "Georgia");
+            Assert.True(ClubNames.Clash(home, away));
+            var r = new GameSimulator().Simulate(home, away, s.League.Rules, 7, false, s.Today);
+            foreach (var board in new[] { GameNightViewModel.FinalBoard(s, r, home, new Dictionary<Player, int>()), GameNightViewModel.HalftimeBoard(r) })
+            {
+                var host = new Window { Width = 1280, Height = 720, Content = new GameNightBoard { DataContext = board } };
+                host.Show(); Settle(host);
+                var names = host.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text == "SOUTH CAROLINA STATE").ToList();
+                Assert.NotEmpty(names);
+                foreach (var t in names) Assert.False(t.TextLayout.TextLines.Any(l => l.HasCollapsed), $"cut at {t.FontSize} in {t.Bounds.Width}");
+                if (Dir is { } dir) { Directory.CreateDirectory(dir); host.CaptureRenderedFrame()?.Save(Path.Combine(dir, $"run546-board-{(board.IsFinal ? "final" : "half")}.png")); }
+                host.Close();
+            }
+        });
     }
 
     // ---- K95: a cup you won
@@ -190,6 +227,8 @@ public class Run546PolishTests
         var old = SaveFile.FromJson<Coach>(Regex.Replace(SaveFile.ToJson(s.Coach), "\"cupsWon\":\\[[^\\]]*\\],?", "", RegexOptions.IgnoreCase).Replace(",}", "}"))!;
         Assert.Empty(old.CupsWon);
         s.Coach.CupsWon.Clear();
+        Assert.Empty(s.CoachCups());   // the book was kept from the season's start: it is believed
+        s.Coach.CupsKeptFrom = 0;
         Assert.Equal("108-107", Assert.Single(s.CoachCups()).Score);
         // Hired once the final was played: not his.
         s.Job.HiredSeason = s.League.Season; s.Job.HiredOn = NationalCup.Nominal(s.League.Season, NationalCup.Final).AddDays(3);

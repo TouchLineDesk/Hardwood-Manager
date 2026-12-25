@@ -717,7 +717,8 @@ public static class Board
         // Madness. A season the review found short of progress, or short of the wins it named, is followed by the same goal, at no more wins than the target just missed.
         // H814 (run 546): the pros too. BC Jonava, 10-26 and last of ten, "just short of the 12-win target", were asked for the playoffs.
         // A pro club whose squad is now one of its league's three best is still asked for more (H770).
-        bool shortOfProgress = (ctx.IsCollege || ProjectedRank(ctx, team) > 3) && previous is { Goal: SeasonGoal.Develop, Survive: false, Achieved: SeasonGoal.Develop } && (previous.Met == false || previous.Wins < previous.TargetWins);
+        bool shortOfProgress = (ctx.IsCollege || ProjectedRank(ctx, team) > 3) && previous is { Goal: SeasonGoal.Develop, Survive: false, Achieved: SeasonGoal.Develop } && (previous.Met == false
+            || previous.Wins < previous.TargetWins && (ctx.IsCollege || previous.Met == null));   // a pro hired mid-season is judged on his own games
         if (shortOfProgress && e.Goal > SeasonGoal.Develop)
         {
             e.Goal = SeasonGoal.Develop;
