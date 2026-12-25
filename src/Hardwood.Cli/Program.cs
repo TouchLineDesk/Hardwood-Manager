@@ -702,10 +702,10 @@ public static class Program
                         var choices = new List<(string What, double Gain, Func<Action?> Do)>();
                         if (kind == "offence")
                             foreach (var opt in Enum.GetValues<OffensiveSystem>().Where(x => x != tac.System))
-                                choices.Add(($"{tac.System}>{opt}", LiveAdvice.Offence(a, them.Tactic.Scheme, tac.System, opt, cfg, college).Total, () => { var was = tac.System; tac.System = opt; return () => tac.System = was; }));
+                                choices.Add(($"{tac.System}>{opt}", LiveAdvice.Offence(a, b, them.Tactic.Scheme, tac.System, opt, cfg, college).Total, () => { var was = tac.System; tac.System = opt; return () => tac.System = was; }));
                         else if (kind == "defence")
                             foreach (var opt in Tactics.Schemes(college).Where(x => x != tac.Scheme))
-                                choices.Add(($"{tac.Scheme}>{opt}", LiveAdvice.Defence(a, them.Tactic.System, tac.Scheme, opt, cfg, college).Total, () => { var was = tac.Scheme; tac.Scheme = opt; return () => tac.Scheme = was; }));
+                                choices.Add(($"{tac.Scheme}>{opt}", LiveAdvice.Defence(a, b, them.Tactic.System, tac.Scheme, opt, cfg, college).Total, () => { var was = tac.Scheme; tac.Scheme = opt; return () => tac.Scheme = was; }));
                         else if (kind == "sub")
                         {
                             var box = home ? live.Result.Home : live.Result.Away;
@@ -713,7 +713,7 @@ public static class Program
                             foreach (var p in us.Roster.Where(p => !floor.Contains(p) && !box.LineFor(p).FouledOut))
                             {
                                 var next = floor.Select(x => x == o ? p : x).ToList();
-                                choices.Add(($"{Math.Min(4, Math.Abs((int)p.PrimaryPosition - (int)o.PrimaryPosition))}", LiveAdvice.Lineup(a, next, b, cfg), () => { live.RequestLineup(us, next); return null; }));
+                                choices.Add(($"{Math.Min(4, Math.Abs((int)p.PrimaryPosition - (int)o.PrimaryPosition))}", LiveAdvice.Sub(a, o, p, b, cfg, college).Total, () => { live.RequestLineup(us, next); return null; }));
                             }
                         }
                         else if (!Tactics.IsZone(tac.Scheme))
@@ -731,15 +731,15 @@ public static class Program
                                 choices.Add(("swap", LiveAdvice.Guards(a, b, now, next, own, cfg), () => { tac.Matchups = next.ToDictionary(kv => kv.Key, kv => kv.Value.Id); return () => tac.Matchups = null; }));
                             }
                         }
-                        // Good: the best one offered, as a coach would take it. The rest: any of its tag.
+                        // Any choice of its tag, since the page shows them all.
                         if (choices.Count > 0)
                         {
                             var groups = choices.GroupBy(c => LiveAdvice.Tag(c.Gain, kind == "matchup")).OrderBy(x => x.Key).ToList();
                             var tag = rng.Pick(groups).Key;
                             var pool = groups.Single(x => x.Key == tag).OrderByDescending(c => c.Gain).ToList();
-                            var pick = tag == AdviceTag.Good ? pool[0] : rng.Pick(pool);
+                            var pick = rng.Pick(pool);
                             bool take = rng.Chance(0.5);
-                            on = (kind, pick.What, pick.Gain, take, take ? pick.Do() : null, t + window, For(), Against(), trips);
+                            on = (kind, pick.What, pick.Gain, take, take ? pick.Do() : () => { if (kind == "matchup") tac.Matchups = null; }, t + window, For(), Against(), trips);
                         }
                     }
                     if (!live.Step()) { if (live.Complete && on == null) break; if (live.Complete) { on?.Undo?.Invoke(); break; } }

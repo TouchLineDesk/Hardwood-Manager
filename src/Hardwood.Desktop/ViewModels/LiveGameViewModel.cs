@@ -148,6 +148,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnShowCourtChanged(bool value) { OnPropertyChanged(nameof(ShowFlow)); OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); }
     partial void OnShowBreakChanged(bool value)
     {
+        if (value) CloseQuick();   // run 543: one thing over the court at a time
         OnPropertyChanged(nameof(CourtShown)); OnPropertyChanged(nameof(FlowShown)); OnPropertyChanged(nameof(CanReopenBreak)); OnPropertyChanged(nameof(BreakVisible)); OnPropertyChanged(nameof(CourtTickerVisible)); OnPropertyChanged(nameof(PopVisible));   // run 514
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
         if (!value) { HalftimeReel?.StopAutorun(); HalftimeReel?.Silence(); }
@@ -515,7 +516,6 @@ public sealed partial class LiveGameViewModel : PageViewModel
         UpdateRead();
         _breakCardUp = true;
         Sheet = -1;
-        CloseQuick();   // run 543
         ShowBreak = true;
         OnPropertyChanged(nameof(DeskUp)); OnPropertyChanged(nameof(CardUp)); OnPropertyChanged(nameof(DeskSpan));
     }

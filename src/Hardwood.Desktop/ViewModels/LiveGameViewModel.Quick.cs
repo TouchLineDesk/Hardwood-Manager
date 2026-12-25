@@ -51,11 +51,21 @@ public sealed partial class LiveGameViewModel
         set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); }
     }
 
+    /// <summary>The trip on screen is the game's last: nothing asked for now can come. Says so.</summary>
+    private bool LastTrip()
+    {
+        if (!_live.Complete) return false;
+        if (!Complete) Status = "Too late: the game is over after this trip.";
+        CloseQuick();
+        return true;
+    }
+
     /// <summary>Open a control; the open one's name closes it.</summary>
     [RelayCommand]
     public void OpenQuick(string which)
     {
-        if (Complete || Quick == which) { CloseQuick(); return; }
+        if (LastTrip()) return;
+        if (Quick == which) { CloseQuick(); return; }
         ShowBreak = false;   // the card is over the court; "Break card" brings it back
         Sheet = -1; QuickMan = null; Quick = which;
         QuickRows.Clear(); BuildQuick();
@@ -66,7 +76,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>A player clicked on the court: yours, who should come in for him; theirs, who should guard him.</summary>
     public void PickOnCourt(Player p)
     {
-        if (Complete || ShowBreak || BoardUp || SheetOpen) return;
+        if (ShowBreak || BoardUp || SheetOpen || LastTrip()) return;
         bool ours = FiveShown(UsHome).Contains(p);
         if (!ours && !FiveShown(!UsHome).Contains(p)) return;
         Quick = ours ? "sub" : "matchup"; QuickMan = p;
@@ -90,7 +100,7 @@ public sealed partial class LiveGameViewModel
     {
         if (!SubWaiting) return;
         _live.CancelLineup(Us); _asked = null;
-        _since.RemoveAll(s => s.Sub && s.Wait > 0);
+        _since.RemoveAll(s => s.Kind == "sub" && s.Asked);
         SyncLineup((UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).OrderBy(p => p.PrimaryPosition).ToList());
         Status = "Sub called off.";
         UpdateSubChip(); UpdatePanel(); BuildQuick(); ShowSince(); RaiseWaiting();
@@ -131,13 +141,14 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>The reasons for a plan's tag, each worth at least this many points per 100 trips.</summary>
     private const double Worth = 1;
-    private static string PlanWhy(LiveAdvice.PlanGain g, string now, string theirs)
+    private static string PlanWhy(LiveAdvice.PlanGain g, string now, string theirs, bool attack = true)
     {
         var (plus, minus) = (new List<string>(), new List<string>());
         void Say(double v, string better, string worse) { if (v >= Worth) plus.Add(better); else if (v <= -Worth) minus.Add(worse); }
         Say(g.Suits, "suits the five out there better", "suits the five out there less");
         Say(g.Against, $"works better against {theirs}", $"works worse against {theirs}");
         Say(g.Known, "your team knows it better", "your team has run it less");
+        Say(g.Shots, attack ? "gets you better shots" : "gives them tougher shots", attack ? "gets you worse shots" : "gives them easier shots");
         return Because(g.Total, plus, minus, $"little between it and {now}");
     }
 
@@ -164,18 +175,18 @@ public sealed partial class LiveGameViewModel
     private void BuildQuick()
     {
         if (!QuickOpen || _live == null) return;
-        if (Complete || Sides() is not { } sides) { CloseQuick(); return; }
+        if (_live.Complete || Sides() is not { } sides) { CloseQuick(); return; }
         // Whoever the second step is about has gone off: back to the first.
         if (QuickMan is { } gone && !(Quick == "sub" ? sides.Us : sides.Them).Five.Contains(gone)) QuickMan = null;
         var rows = new List<QuickChoice>();
-        bool late = UsHome ? _clutchHome : _clutchAway;
+        bool late = LateOn;
         QuickNote = "";
         switch (Quick)
         {
             case "sub": SubChoices(rows, sides.Us, sides.Them); break;
             case "matchup": MatchupChoices(rows, sides.Us, sides.Them); break;
             default:
-                PlanChoices(rows, sides.Us);
+                PlanChoices(rows, sides.Us, sides.Them);
                 if (late) QuickNote = $"Your late-game plan, {Us.Tactic.LateGamePreset}, is on. A change here counts when your main plan comes back.";
                 break;
         }
@@ -186,7 +197,7 @@ public sealed partial class LiveGameViewModel
             else if (QuickRows[i].Key != rows[i].Key) QuickRows[i] = rows[i];
     }
 
-    private void PlanChoices(List<QuickChoice> rows, FloorSide us)
+    private void PlanChoices(List<QuickChoice> rows, FloorSide us, FloorSide them)
     {
         var (t, cfg, college) = (Us.Tactic, _live.Config, _live.Rules.OneAndOne);
         var theirs = Playing(Them, UsHome ? _clutchAway : _clutchHome);
@@ -202,9 +213,9 @@ public sealed partial class LiveGameViewModel
             QuickTitle = "How should you attack?";
             foreach (var s in Enum.GetValues<OffensiveSystem>())
             {
-                var g = LiveAdvice.Offence(us, theirs.Scheme, t.System, s, cfg, college);
+                var g = LiveAdvice.Offence(us, them, theirs.Scheme, t.System, s, cfg, college);
                 rows.Add(Row(Systems.Name(s), "", s == t.System, g, WhatIt(s), PlanWhy(g, Systems.Name(t.System).ToLowerInvariant(), TheyDefend()),
-                    () => { Change("system", Systems.Name(s), x => x.System = s); Track(Systems.Name(s), off: true, def: false); CloseQuick(); }));
+                    () => { Change("system", Systems.Name(s), x => x.System = s); CloseQuick(); }));
             }
         }
         else if (Quick == "defence")
@@ -212,9 +223,9 @@ public sealed partial class LiveGameViewModel
             QuickTitle = "How should you defend?";
             foreach (var s in Tactics.Schemes(CollegeGameNow))
             {
-                var g = LiveAdvice.Defence(us, theirs.System, t.Scheme, s, cfg, college);
-                rows.Add(Row(Systems.Name(s), "", s == t.Scheme, g, WhatIt(s), PlanWhy(g, Systems.Name(t.Scheme).ToLowerInvariant(), TheyRun()),
-                    () => { Change("scheme", Systems.Name(s), x => x.Scheme = s); Track(Systems.Name(s), off: false, def: true); CloseQuick(); }));
+                var g = LiveAdvice.Defence(us, them, theirs.System, t.Scheme, s, cfg, college);
+                rows.Add(Row(Systems.Name(s), "", s == t.Scheme, g, WhatIt(s), PlanWhy(g, Systems.Name(t.Scheme).ToLowerInvariant(), TheyRun(), attack: false),
+                    () => { Change("scheme", Systems.Name(s), x => x.Scheme = s); CloseQuick(); }));
             }
         }
         else
@@ -224,12 +235,12 @@ public sealed partial class LiveGameViewModel
             foreach (var p in (_tipPlan is { } tip ? new[] { tip } : Array.Empty<TacticPreset>()).Concat(t.Presets))
             {
                 bool on = !found && SamePlan(p, t); found |= on;
-                var (o, d) = (LiveAdvice.Offence(us, theirs.Scheme, t.System, p.System, cfg, college), LiveAdvice.Defence(us, theirs.System, t.Scheme, p.Scheme, cfg, college));
-                var g = new LiveAdvice.PlanGain(o.Suits + d.Suits, o.Against + d.Against, o.Known + d.Known);
+                var g = LiveAdvice.Offence(us, them, theirs.Scheme, t.System, p.System, cfg, college) + LiveAdvice.Defence(us, them, theirs.System, t.Scheme, p.Scheme, cfg, college);
                 string why = p.System == t.System && p.Scheme == t.Scheme ? "The same offence and defence, at another tempo or with other settings."
                     : PlanWhy(g, "what you run now", "what they run");
                 rows.Add(Row(p.Name, "", on, g, $"{Systems.Name(p.System)}, {Systems.Name(p.Scheme).ToLowerInvariant()}, {Paces.Word(p.Pace, PaceNormal).ToLowerInvariant()} pace.", why, () => TakePlan(p)));
             }
+            if (Explain) QuickNote = "Rated on the offence and defence only, not on pace or the other settings.";
             if (t.Presets.Count == 0) QuickNote = "You have no saved plans yet. Save one on the Tactics page before a game, and it is here in one click.";
         }
     }
@@ -244,7 +255,7 @@ public sealed partial class LiveGameViewModel
         if (Complete) return;
         foreach (var lever in PlanLevers.Skip(1)) { _changed.Add(lever); DropShoutsOn(lever); }
         Change("system", $"Plan: {p.Name}", p.ApplyTo);
-        Track(p.Name, off: true, def: true);
+        Track("plan", p.Name);
         CloseQuick();
     }
 
@@ -272,40 +283,37 @@ public sealed partial class LiveGameViewModel
         var five = asked != null && asked.Contains(man) ? asked : us.Five.ToList();
         var now = us with { Five = five };
         var bench = OurPlayers.Select(x => x.Player).Where(p => !five.Contains(p) && !us.Five.Contains(p) && !LineShown(box, p).FouledOut)
-            .Select(p => (P: p, Gain: LiveAdvice.Lineup(now, five.Select(x => x == man ? p : x).ToList(), them, _live.Config))).OrderByDescending(x => x.Gain).ThenBy(x => x.P.Id);
+            .Select(p => (P: p, Gain: LiveAdvice.Sub(now, man, p, them, _live.Config, _live.Rules.OneAndOne))).OrderByDescending(x => x.Gain.Total).ThenBy(x => x.P.Id);
         foreach (var (p, gain) in bench)
         {
             var l = LineShown(box, p);
-            var (tag, back) = TagOf(gain);
-            rows.Add(new(Nm(p), $"{p.PrimaryPosition} · {100 * l.Energy:0}% energy · {l.Fouls}F", tag, back, "", SubWhy(p, man, us, gain), false, true, () => SubFor(man, p)));
+            var (tag, back) = TagOf(gain.Total);
+            rows.Add(new(Nm(p), $"{p.PrimaryPosition} · {100 * l.Energy:0}% energy · {l.Fouls}F", tag, back, "", SubWhy(gain), false, true, () => SubFor(man, p)));
         }
-        if (rows.Count == 0) QuickNote = "Nobody on the bench can go in.";
+        QuickNote = rows.Count == 0 ? "Nobody on the bench can go in."
+            : Explain ? $"The five you pick stay on for about {_live.Config.ManualLineupHoldSeconds / 60:0} minutes. Then your assistant makes the subs again." : "";
     }
 
-    /// <summary>How a man off the bench differs from the one he replaces, in the ratings the engine plays with.</summary>
-    internal static string SubWhy(Player p, Player man, FloorSide us, double gain)
+    /// <summary>What a sub brings and costs: the parts of the number behind its tag, the biggest first, so the words can't say
+    /// one thing and the tag another.</summary>
+    public static string SubWhy(LiveAdvice.SubGain g)
     {
-        static double Shoots(Player x) => new[] { ShotZone.Rim, ShotZone.ShortMid, ShotZone.AboveBreakThree }.Average(z => LiveAdvice.Shooting(x, z));
-        static double Defends(Player x) => (LiveAdvice.Defending(x, ShotZone.Rim) + LiveAdvice.Defending(x, ShotZone.AboveBreakThree)) / 2;
-        static double Boards(Player x) => (x.Attributes[Attr.DefensiveRebounding] + x.Attributes[Attr.OffensiveRebounding]) / 2.0;
-        static double Handles(Player x) => (x.Attributes[Attr.BallHandling] + x.Attributes[Attr.Decisions]) / 2.0;
-        var (plus, minus) = (new List<(double By, string Is)>(), new List<(double By, string Is)>());
-        void Say(double by, double line, string better, string worse) { if (by >= line) plus.Add((by / line, better)); else if (by <= -line) minus.Add((-by / line, worse)); }
-        Say(Shoots(p) - Shoots(man), 1.5, "a better scorer", "a worse scorer");
-        Say(Defends(p) - Defends(man), 1.5, "a better defender", "a worse defender");
-        Say(Boards(p) - Boards(man), 3, "a better rebounder", "a worse rebounder");
-        Say(Handles(p) - Handles(man), 3, "safer with the ball", "looser with the ball");
-        double fresh = us.Energy(p) - us.Energy(man);
-        Say(fresh, 0.08, "fresher", "more tired");
-        IEnumerable<string> Top(List<(double By, string Is)> l) => l.OrderByDescending(x => x.By).Take(2).Select(x => x.Is);
-        string s = Because(gain, Top(plus), Top(minus), "much the same player");
-        return s.Length == 0 ? "" : $"He is {char.ToLowerInvariant(s[0])}{s[1..]}";
+        var parts = new (double By, string Better, string Worse)[]
+        {
+            (g.Scoring, "a better scorer", "a worse scorer"), (g.Defending, "a better defender", "a worse defender"), (g.Boards, "a better rebounder", "a worse rebounder"),
+            (g.Ball, "better on the ball", "worse on the ball"), (g.Suits, "a better fit for what you run", "a worse fit for what you run"), (g.Legs, "fresher", "more tired"),
+        }.OrderByDescending(x => Math.Abs(x.By)).ToList();
+        // The biggest part on the tag's own side is always said, however the rest is made up.
+        double lead = parts.Where(x => x.By * g.Total > 0).Select(x => Math.Abs(x.By)).DefaultIfEmpty(0).Max();
+        bool Says(double by) => Math.Abs(by) >= Worth || LiveAdvice.Tag(g.Total) != AdviceTag.Ok && by * g.Total > 0 && Math.Abs(by) >= lead;
+        string s = Because(g.Total, parts.Where(x => x.By > 0 && Says(x.By)).Take(2).Select(x => x.Better), parts.Where(x => x.By < 0 && Says(x.By)).Take(2).Select(x => x.Worse), "much the same player");
+        return $"He is {char.ToLowerInvariant(s[0])}{s[1..]}";
     }
 
     /// <summary>Ask for one man in place of another at the next dead ball; a sub already waiting is kept.</summary>
     private void SubFor(Player man, Player p)
     {
-        if (Complete) return;
+        if (LastTrip()) return;
         var next = NextFive();
         if (next.Contains(p)) Status = $"{Nm(p)} is already on his way in.";
         else if (!next.Contains(man)) Status = $"Too late: {Nm(man)} has already come off.";
@@ -314,7 +322,7 @@ public sealed partial class LiveGameViewModel
         {
             next[next.IndexOf(man)] = p;
             AskFor(next);
-            Track($"{Nm(p)} for {Nm(man)}", off: true, def: true, sub: true);
+            Track("sub", $"{Nm(p)} for {Nm(man)}");
             Status = $"{Nm(p)} in for {Nm(man)} at the next dead ball.";
         }
         RaiseWaiting(); CloseQuick();
@@ -329,7 +337,8 @@ public sealed partial class LiveGameViewModel
         {
             QuickMan = null;
             QuickTitle = "Who guards whom?";
-            QuickNote = $"You're in {TacticSnapshot.SchemeWords(scheme)}: your men guard areas, so nobody has one man. Choose man-to-man under Defence first.";
+            QuickNote = $"You're in {TacticSnapshot.SchemeWords(scheme)}: your men guard areas, so nobody has one man. "
+                + (scheme == t.Scheme ? "Choose man-to-man under Defence first." : "It is your late-game plan, and stays while the game is close.");
             return;
         }
         var map = FloorPairing(t, us.Five, them.Five, TheirStar(them.Five));
@@ -360,7 +369,7 @@ public sealed partial class LiveGameViewModel
             bool rim = TacticsViewModel.Threat(other).Interior;
             rows.Add(new(Nm(d), $"{(inside ? "inside" : "outside")} defence {D(d, inside)}", "", TagOk, "",
                 $"{Nm(has)} then takes {Nm(other)}: {(rim ? "inside" : "outside")} defence {D(has, rim)} for {Nm(d)}'s {D(d, rim)}.", false, true,
-                () => { GuardWith(man, d); Track($"{Nm(d)} on {Nm(man)}", off: false, def: true); CloseQuick(); }));
+                () => { if (GuardWith(man, d)) Track("guard", $"{Nm(d)} on {Nm(man)}"); CloseQuick(); }));
         }
     }
 
@@ -368,29 +377,43 @@ public sealed partial class LiveGameViewModel
     /// <summary>A change and what has happened since: its trips begin with the first one played under it.</summary>
     private sealed class Since
     {
-        public required string Name; public bool Off, Def, Sub;
+        public required string Kind, Name;
+        public bool Off => Kind is "offence" or "plan" or "sub";
+        public bool Def => Kind != "offence";
+        /// <summary>Asked for, and the engine hasn't played a trip with it yet: it can still be called off.</summary>
+        public bool Asked = true;
+        /// <summary>It waits while the late-game plan is played in its place.</summary>
+        public bool Held;
         public int Wait, Trips, Points, Faced, Stops, Allowed;
-        public string Line => Trips + Faced == 0 ? "Starts on the next trip"
-            : Off && Def ? $"{Points}-{Allowed} since, {Trips + Faced} {(Trips + Faced == 1 ? "trip" : "trips")}"
-            : Off ? $"{GameCalls.Pts(Points)} in {Trips} {(Trips == 1 ? "trip" : "trips")}"
-            : $"{Stops} {(Stops == 1 ? "stop" : "stops")} in {Faced} {(Faced == 1 ? "trip" : "trips")}";
+        private static string Trip(int n) => n == 1 ? "1 trip" : $"{n} trips";
+        public string Line => Trips + Faced == 0 ? (Held ? "Waits for your main plan" : "Starts on the next trip")
+            : Off && Def ? $"{Points}-{Allowed} since, {Trip(Trips + Faced)}"
+            : Off ? $"{GameCalls.Pts(Points)} in {Trip(Trips)}"
+            : $"{Stops} {(Stops == 1 ? "stop" : "stops")} in {Trip(Faced)}";
     }
     /// <summary>How many changes are followed.</summary>
     public const int SinceKept = 3;
     private readonly List<Since> _since = new();
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSince))] private IReadOnlyList<SinceRow> _sinceRows = Array.Empty<SinceRow>();
     public bool HasSince => SinceRows.Count > 0;
+    private bool LateOn => UsHome ? _clutchHome : _clutchAway;
 
-    private void Track(string name, bool off, bool def, bool sub = false)
+    /// <summary>Follow a change ("offence", "defence", "plan", "sub", "guard"). A new offence ends the count of the last one and of a
+    /// whole plan, a new plan ends both ends' counts; subs and matchups run beside them.</summary>
+    private void Track(string kind, string name)
     {
-        // A new offence ends the count of the last one; a sub and a matchup run beside them.
-        _since.RemoveAll(s => s.Name == name || !sub && !s.Sub && s.Off == off && s.Def == def);
+        _since.RemoveAll(s => s.Name == name || kind switch
+        {
+            "offence" => s.Kind is "offence" or "plan", "defence" => s.Kind is "defence" or "plan", "plan" => s.Kind is "offence" or "defence" or "plan", _ => false,
+        });
         // The trip being drawn was already played when this was asked for.
-        _since.Insert(0, new Since { Name = name, Off = off, Def = def, Sub = sub, Wait = _script != null ? 2 : 1 });
+        _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is "offence" or "defence" or "plan" && LateOn });
         while (_since.Count > SinceKept) _since.RemoveAt(_since.Count - 1);
         ShowSince();
     }
     private int _startHome, _startAway;
+    /// <summary>The engine has played another trip: what was asked for before it is on.</summary>
+    private void TripPlayed() { foreach (var s in _since) s.Asked = false; }
     /// <summary>A trip has played out on screen.</summary>
     private void CountTrip(bool homeOffence)
     {
@@ -398,7 +421,8 @@ public sealed partial class LiveGameViewModel
         int us = UsHome ? _live.HomeScore - _startHome : _live.AwayScore - _startAway, them = UsHome ? _live.AwayScore - _startAway : _live.HomeScore - _startHome;
         foreach (var s in _since)
         {
-            if (s.Wait > 0 && --s.Wait > 0) continue;
+            s.Held = LateOn && s.Kind is not ("sub" or "guard");
+            if (s.Wait > 0 && --s.Wait > 0 || s.Held) continue;
             if (homeOffence == UsHome) s.Trips++; else { s.Faced++; if (them == 0) s.Stops++; }
             s.Points += us; s.Allowed += them;
         }

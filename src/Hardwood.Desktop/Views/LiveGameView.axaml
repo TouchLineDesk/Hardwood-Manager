@@ -28,6 +28,7 @@
     <Style Selector="Button.shout"><Setter Property="Background" Value="#1D222C"/><Setter Property="Foreground" Value="#E8EBF0"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="9,5"/><Setter Property="Margin" Value="0,0,0,4"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
     <Style Selector="Button.shout.on"><Setter Property="Background" Value="#3A2F14"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.shout.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4A3C1A"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
+    <Style Selector="Button.quick:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A303B"/></Style>
     <Style Selector="Button.quick:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#3A2F14"/><Setter Property="Opacity" Value="1"/></Style>
     <Style Selector="Button.dock"><Setter Property="Padding" Value="9,0"/></Style>
     <Style Selector="Button.lv.wait"><Setter Property="Background" Value="#3A2A12"/><Setter Property="BorderBrush" Value="#F0A33A"/><Setter Property="Foreground" Value="#F6E3B0"/></Style>

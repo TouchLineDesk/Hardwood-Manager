@@ -23,6 +23,7 @@ public sealed partial class LiveGameViewModel
     [RelayCommand]
     private void CallTimeout()
     {
+        if (LastTrip()) return;   // run 543
         if (!CanCallTimeout || !_live.RequestTimeout(Us)) return;
         Status = "Timeout called: it comes at the next dead ball.";
         RaiseTimeoutProps(); RaiseWaiting();

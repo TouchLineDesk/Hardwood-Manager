@@ -349,6 +349,7 @@ public sealed partial class LiveGameViewModel
         ReadEnergy();
         KeepShown();   // run 542
         _live.Step();
+        TripPlayed();   // run 543
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
         SettleMatchups();   // run 378: the five now on the floor
         var events = r.Plays.Skip(before).ToList();

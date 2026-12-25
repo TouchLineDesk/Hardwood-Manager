@@ -223,6 +223,98 @@ public class Run543QuickControlTests
         });
     }
 
+    [AvaloniaFact]
+    public void The_counts_follow_what_is_really_being_played()
+    {
+        WithGame((w, page, game, settle, shot) =>
+        {
+            var t = page.Us.Tactic; t.Scheme = DefensiveScheme.Man;
+            void Take(string control, Func<QuickChoice, bool> which) { page.OpenQuick(control); page.QuickRows.First(r => !r.On && which(r)).Pick.Execute(null); }
+            string[] Names() => page.SinceRows.Select(r => r.Name).ToArray();
+            while (game.Result.Elapsed < 300) page.Play(0.25);
+            NextTrip(page);
+            // A matchup runs beside the defence; a new defence, wherever it was picked, ends the last one's count.
+            Take("defence", r => r.Label == "Drop coverage" || r.Label == Systems.Name(DefensiveScheme.Drop));
+            page.PickOnCourt(page.MatchFrame!.Who.First(p => !page.Us.Roster.Contains(p))); page.QuickRows[1].Pick.Execute(null);
+            Assert.Equal(page.Status.Contains("takes") ? 2 : 1, page.SinceRows.Count);
+            page.Open("calls"); page.PlanStep = TacticsViewModel.DefenceTab;
+            page.LiveRows[0].Choices.First(c => c.Label == Systems.Name(DefensiveScheme.SwitchEverything)).Pick();
+            Assert.Equal(Systems.Name(DefensiveScheme.SwitchEverything), Names()[0]); Assert.DoesNotContain(Systems.Name(DefensiveScheme.Drop), Names());
+            // A whole plan ends both ends' counts, and a new offence ends the plan's.
+            Take("plan", r => r.Label == "Protect the lead"); Assert.Contains("Protect the lead", Names()); Assert.DoesNotContain(Systems.Name(DefensiveScheme.SwitchEverything), Names());
+            Take("offence", r => r.Label == Systems.Name(OffensiveSystem.Isolation)); Assert.DoesNotContain("Protect the lead", Names());
+
+            // Calling off a second sub leaves the first, already on, in the list.
+            Player? Sub()
+            {
+                page.OpenQuick("sub"); page.QuickRows.First(r => r.Enabled).Pick.Execute(null); var man = page.QuickMan;
+                page.QuickRows[0].Pick.Execute(null);
+                return page.SubWaiting ? man : null;
+            }
+            Player? first = null;
+            for (int i = 0; i < 30 && (first = Sub()) == null; i++) NextTrip(page);
+            Assert.NotNull(first); string row = Names()[0];
+            NextTrip(page); Assert.False(page.SubWaiting);
+            if (Sub() != null) { Assert.NotEqual(row, Names()[0]); page.CancelSubCommand.Execute(null); }
+            Assert.Contains(row, Names());
+
+            // A break card closes the control; opening one puts the card away.
+            page.OpenQuick("sub"); page.ShowBreakCard(false); Assert.False(page.QuickOpen);
+            page.OpenQuick("sub"); Assert.True(page.QuickOpen && !page.ShowBreak);
+            page.CloseQuick();
+
+            // On the last trip nothing more can be asked for.
+            while (!game.Complete) page.StepOne();
+            Assert.True(page.Complete); page.OpenQuick("sub"); Assert.False(page.QuickOpen);
+        });
+    }
+
+    [AvaloniaFact]
+    public void A_change_made_while_the_late_plan_is_on_waits_for_the_main_plan()
+    {
+        bool held = false, last = false;
+        for (int seed = 1; seed <= 12 && !(held && last); seed++)
+            WithGame((w, page, game, settle, shot) =>
+            {
+                var t = page.Us.Tactic; t.LateGamePreset = "Protect the lead";
+                while (!game.Complete && !page.HasClutchChip) page.StepOne();
+                if (game.Complete) return;
+                NextOrEnd(page);
+                string Pace() => page.SinceRows.First(r => r.Name == Systems.Name(OffensiveSystem.PaceAndSpace)).Line;
+                if (page.HasClutchChip && !game.Complete)
+                {
+                    t.System = OffensiveSystem.Motion;
+                    page.OpenQuick("offence"); Assert.Contains("late-game plan", page.QuickNote);
+                    page.QuickRows.First(r => r.Label == Systems.Name(OffensiveSystem.PaceAndSpace)).Pick.Execute(null);
+                    Assert.Equal("Waits for your main plan", Pace());
+                    for (int i = 0; i < 4 && page.HasClutchChip && !game.Complete; i++) { NextOrEnd(page); if (page.HasClutchChip) { held = true; Assert.Equal("Waits for your main plan", Pace()); } }
+                }
+                while (!page.Complete)
+                {
+                    NextOrEnd(page);
+                    if (game.Complete && !page.Complete) { last = true; page.OpenQuick("sub"); Assert.False(page.QuickOpen); Assert.StartsWith("Too late", page.Status); }
+                }
+            }, seed);
+        Assert.True(held && last);
+    }
+    private static void NextOrEnd(LiveGameViewModel page) { var was = page.Script; while (!page.Complete && (page.Script == null || ReferenceEquals(page.Script, was))) page.Play(0.5); }
+
+    [Fact]
+    public void A_subs_words_agree_with_its_tag()
+    {
+        var rng = new Hardwood.Core.Rng(543);
+        for (int i = 0; i < 5000; i++)
+        {
+            double N() => rng.NextGaussian(0, 1.5);
+            var g = new LiveAdvice.SubGain(N(), N(), N(), N(), N(), N());
+            string why = LiveGameViewModel.SubWhy(g);
+            string[] good = { "a better", "better on", "fresher" }, bad = { "a worse", "worse on", "more tired" };
+            if (LiveAdvice.Tag(g.Total) == AdviceTag.Good) Assert.Contains(good, x => why.Contains(x));
+            if (LiveAdvice.Tag(g.Total) == AdviceTag.Poor) Assert.Contains(bad, x => why.Contains(x));
+        }
+        Assert.Equal("He is much the same player.", LiveGameViewModel.SubWhy(new(0.2, -0.3, 0, 0, 0.1, 0.4)));
+    }
+
     [Fact]
     public void The_reasons_put_what_decides_it_first()
     {
@@ -245,8 +337,8 @@ public class Run543QuickControlTests
                 if (ask)
                 {
                     var (x, y) = (FloorSide.Of(a, g.HomeOnCourt, g.EnergyOf, false), FloorSide.Of(b, g.AwayOnCourt, g.EnergyOf, false));
-                    foreach (var o in Enum.GetValues<OffensiveSystem>()) LiveAdvice.Offence(x, b.Tactic.Scheme, a.Tactic.System, o, g.Config, false);
-                    LiveAdvice.Lineup(x, x.Five.Skip(1).Append(a.Roster.First(p => !x.Five.Contains(p))).ToList(), y, g.Config);
+                    foreach (var o in Enum.GetValues<OffensiveSystem>()) LiveAdvice.Offence(x, y, b.Tactic.Scheme, a.Tactic.System, o, g.Config, false);
+                    LiveAdvice.Sub(x, x.Five[0], a.Roster.First(p => !x.Five.Contains(p)), y, g.Config, false);
                 }
             return string.Join("|", g.Log);
         }
