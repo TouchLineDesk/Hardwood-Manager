@@ -263,7 +263,7 @@ public sealed partial class LiveGameViewModel
     {
         // Run 545: his line lets it play (a sub called off gives the count back).
         if (!_live.LineupPending(Us)) _subsWas = _subsAt;
-        _tip = null; _subsAt = _possIndex;
+        DropTip(); _subsAt = _possIndex;
         _asked = five.ToList();
         _live.RequestLineup(Us, five);
         SyncLineup(five.OrderBy(x => x.PrimaryPosition).ToList());

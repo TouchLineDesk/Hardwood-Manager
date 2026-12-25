@@ -59,13 +59,18 @@ public sealed partial class LiveGameViewModel
         foreach (var f in Filters) f.On = Shows(f.Mark);
         if (AppSettings.Current.MatchLayout != value) { AppSettings.Current.MatchLayout = value; AppSettings.Current.Save(); }
         RaiseLayout();
-        if (BenchShown && !_benchWasShown && _live != null) { FindTip(); UpdateBenchRow(); }   // it wasn't kept up while folded
-        _benchWasShown = BenchShown;
     }
-    private bool _benchWasShown = true;
     private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(BenchShown), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
         nameof(IsFullCourt), nameof(IsCoach), nameof(IsBroadcast), nameof(IsMine), nameof(HasMine), nameof(CanSaveView) };
-    private void RaiseLayout() { foreach (var n in LayoutProps) OnPropertyChanged(n); }
+    private void RaiseLayout() { foreach (var n in LayoutProps) OnPropertyChanged(n); BenchCameBack(); }
+    private bool? _benchWasShown;
+    /// <summary>The row wasn't kept up while it was away.</summary>
+    private void BenchCameBack()
+    {
+        bool was = _benchWasShown ?? false;
+        _benchWasShown = BenchShown;
+        if (BenchShown && !was && _live != null) { FindTip(); UpdateBenchRow(); }
+    }
 
     /// <summary>The page is too narrow for both side panels: the one opened last is shown, the other waits as its tab.</summary>
     public bool Cramped { get => _cramped; set { if (_cramped == value) return; _cramped = value; RaiseLayout(); } }

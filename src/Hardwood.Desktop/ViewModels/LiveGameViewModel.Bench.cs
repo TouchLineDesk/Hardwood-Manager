@@ -56,18 +56,18 @@ public sealed partial class LiveGameViewModel
     private int _planAt = -LiveAdvice.Rest, _subsAt = -LiveAdvice.Rest, _subsWas = -LiveAdvice.Rest;
     /// <summary>What he looked at when he last spoke, so he never says "nothing better" of something he left alone.</summary>
     private (bool Men, bool Plans) _looked;
+    private void DropTip() { _tip = null; _looked = default; }
 
     /// <summary>As a trip begins on screen: the change worth most to the ten now in the picture. One already offered stays while it is still Good.</summary>
     private void FindTip()
     {
         var was = _tip;
-        _tip = null; _looked = default;
+        DropTip();
         if (!BenchShown || Complete || _possIndex == 0 || Sides(playing: true) is not { } sides) return;
         bool plans = !LateOn && _possIndex - _planAt >= LiveAdvice.Rest, subs = !_live.LineupPending(Us) && _possIndex - _subsAt >= LiveAdvice.Rest;
         var box = UsHome ? _live.Result.Home : _live.Result.Away;
-        // The engine is a trip ahead: only a man still out there, and still on the bench, can be swapped.
-        var next = UsHome ? _live.HomeOnCourt : _live.AwayOnCourt;
-        var bench = subs && sides.Us.Five.All(next.Contains) ? OurPlayers.Select(x => x.Player).Where(p => !sides.Us.Five.Contains(p) && !LineShown(box, p).FouledOut && !box.LineFor(p).FouledOut).ToList() : new List<Player>();
+        // The five in the picture, though the engine may have changed them after this trip: going quiet would give that away.
+        var bench = subs ? OurPlayers.Select(x => x.Player).Where(p => !sides.Us.Five.Contains(p) && !LineShown(box, p).FouledOut).ToList() : new List<Player>();
         bool college = _live.Rules.OneAndOne;
         _looked = (bench.Count > 0 && !college, plans);
         if (was != null && StillGood(was, sides, bench, plans, college) is { } still) _tip = still;

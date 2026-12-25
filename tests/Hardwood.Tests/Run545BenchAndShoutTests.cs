@@ -174,9 +174,13 @@ public class Run545BenchAndShoutTests
             page.SetView("coach");
             page.Us.Tactic.CrashGlass = 100; page.ShoutWaitOverForTest();
             Assert.False(Row(page, Shout.CrashGlass).Can); Assert.True(Row(page, Shout.GetBack).Can);   // a shout that would do nothing isn't sold
+            page.PlanStep = TacticsViewModel.OffenceTab; page.Open("calls");
+            page.LiveRows.First(r => r.Choices.Any(c => c.Label == "Get back")).Choices.First(c => c.Label != "Get back" && !c.On).Pick();
+            Assert.True(Row(page, Shout.CrashGlass).Can);   // a lever set by hand counts at once, clock or no clock
             page.Us.Tactic.CrashGlass = 50;
             // A changed plan gets its rest: he doesn't say nothing is better when he hasn't looked.
-            page.OpenQuick("defence"); page.QuickRows.First(r => !r.On).Pick.Execute(null); NextTrip(page);
+            page.OpenQuick("defence"); page.QuickRows.First(r => !r.On).Pick.Execute(null);
+            Assert.Equal("Giving your last change time to work.", page.BenchTip.Text); NextTrip(page);
             if (!page.BenchTip.HasButton) Assert.DoesNotContain("defence is clearly", page.BenchTip.Text);
             while (!game.Complete) page.Play(0.25);
             Assert.False(page.Complete);

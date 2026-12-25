@@ -171,6 +171,7 @@ public sealed partial class LiveGameViewModel
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378
+        TickShouts();   // run 545: a plan that already does what a shout would
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
         if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.BandWarm", e); } });
         // Run 296 (A3, review): Danny's private band opens with the page, so the walk-in tune is decoded by the tip.

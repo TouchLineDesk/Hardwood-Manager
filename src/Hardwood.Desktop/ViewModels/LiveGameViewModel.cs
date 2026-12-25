@@ -606,7 +606,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (on?.Read == _applied && on != null == ReadApplied) return;
         _beforeRead = on?.Own; _applied = on?.Read;
         EndPlanCounts();   // run 543
-        _tip = null; _planAt = _possIndex;   // run 545: his own read gets its chance before he offers another
+        DropTip(); _planAt = _possIndex;   // run 545: his own read gets its chance before he offers another
         ReadApplied = on != null;
         if (on == null) _readByYou = false;
         OnPropertyChanged(nameof(OffenseChoice)); OnPropertyChanged(nameof(DefenseChoice)); NotifyRail();
