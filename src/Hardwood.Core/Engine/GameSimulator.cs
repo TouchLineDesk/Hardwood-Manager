@@ -506,6 +506,8 @@ public sealed class GameSimulator
         {
             _result.Elapsed = _elapsed; _result.CurrentPeriod = _period;
             if (!_log) return;
+            // K67 (run 539): whose ball it is now; at a period's horn, the side that opens the next one.
+            _result.HomeBall = _clock > 0 ? _offense == _home : (_period + 1) % 2 == 1;
             var flow = _result.Flow;
             int h = Score(_home), a = Score(_away);
             if (flow.Count == 0 ? h + a > 0 : flow[^1].Home != h || flow[^1].Away != a)

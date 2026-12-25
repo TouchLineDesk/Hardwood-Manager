@@ -80,6 +80,8 @@ public sealed partial class GameNightViewModel : ObservableObject
     public Player? Potg { get; init; }
     public Team? PotgTeam { get; init; }
     public string PotgName { get; init; } = "";
+    /// <summary>K62 (run 539): the network showing tonight's game names him ("HSN" stood on every other network's nights).</summary>
+    public string PotgKicker { get; init; } = "PLAYER OF THE GAME";
     public string PotgSub { get; init; } = "";
     public string PotgNumber { get; init; } = "";
     public IBrush PotgFill { get; init; } = Dark;
@@ -164,7 +166,7 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>The final: the score, the player of the game, the stretch that decided it, the other side's best and what's
     /// next for you.</summary>
-    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team us, IReadOnlyDictionary<Player, int> numbers)
+    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team us, IReadOnlyDictionary<Player, int> numbers, Hardwood.Core.Presentation.BroadcastNight? night = null)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         bool homeWon = r.Home.Points > r.Away.Points;
@@ -201,7 +203,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             FinalWord = r.Overtimes switch { 0 => "FINAL", 1 => "FINAL/OT", var k => $"FINAL/{k}OT" },
             HomeScoreOpacity = homeWon ? 1 : 0.55, AwayScoreOpacity = homeWon ? 0.55 : 1,
             Notes = notes,
-            Potg = pp, PotgTeam = pt, PotgName = pn, PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgAccent = paccent, PotgStats = pstats,
+            Potg = pp, PotgTeam = pt, PotgName = pn, PotgKicker = $"{(night ?? s.BroadcastTonight(home, away)).Code} PLAYER OF THE GAME".TrimStart(), PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgAccent = paccent, PotgStats = pstats,
         };
     }
 

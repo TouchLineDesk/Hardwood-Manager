@@ -213,7 +213,7 @@ public static class Reactions
                     break;
                 }
                 case PlayKind.PeriodEnd:
-                    cues.Add(new SoundCue(t, Cue.Buzzer, 1.0));
+                    cues.Add(new SoundCue(c.HornAt ?? t, Cue.Buzzer, 1.0));   // K93 (run 539): as the clock gets to zero, with the last shot in the air
                     cues.Add(new SoundCue(t + 0.3, Cue.Applause, beaten ? 0.4 : 0.9));
                     break;
             }
@@ -296,6 +296,11 @@ public static class Reactions
         return cues.OrderBy(q => q.T).ToList();
     }
 
+    /// <summary>K93 (run 539): the referee's whistle at a period's end follows the horn; when the clock ran out on a call (a
+    /// foul and its free throws, a turnover), it comes once that is played out, with the period's line.</summary>
+    public static double EndWhistle(Choreography c, double endAt) =>
+        (c.HornAt is { } horn && !c.Moments.Any(m => m.T >= horn - 0.1 && m.E.Kind is PlayKind.Foul or PlayKind.Turnover or PlayKind.FreeThrow) ? horn : endAt) + HornWhistleAfter;
+
     /// <summary>Run 303 (Danny's note B): the kinds of stoppage the referee whistles.</summary>
     public enum Stop { Foul, Turnover, OutOfBounds, Timeout, Substitution, PeriodEnd }
 
@@ -327,7 +332,7 @@ public static class Reactions
             {
                 case PlayKind.Foul: s.Add((t, Stop.Foul)); break;
                 case PlayKind.Turnover: s.Add((t, Stop.Turnover)); break;
-                case PlayKind.PeriodEnd: s.Add((t + HornWhistleAfter, Stop.PeriodEnd)); break;
+                case PlayKind.PeriodEnd: s.Add((EndWhistle(c, t), Stop.PeriodEnd)); break;
             }
         foreach (var t in c.OutOfBounds) s.Add((t, Stop.OutOfBounds));
         return s.OrderBy(x => x.T).ToList();

@@ -97,7 +97,8 @@ public class MadnessRealismTests
         // Review #7: "100%" at 50-70 with 20 minutes left, and at 77-53 with 10 minutes left in a college game.
         var nabl = new GameResult { Home = Box(), Away = Box(), Periods = 4, PeriodSeconds = 720, MarginSpread = 13 };
         var college = new GameResult { Home = Box(), Away = Box(), Periods = 2, PeriodSeconds = 1200, MarginSpread = 11, PregameEdge = 6 };
-        Assert.Equal(0.01, GameFlow.HomeWinProbability(nabl, -20, 20 * 60), 6);
+        // K67 (run 539): about 7% of the engine's NBA games turn from there; it said 1%.
+        Assert.InRange(GameFlow.HomeWinProbability(nabl, -20, 20 * 60), 0.03, 0.12);
         Assert.Equal(0.99, GameFlow.HomeWinProbability(college, 24, 10 * 60), 6);
         Assert.True(GameFlow.HomeWinProbability(college, 2, 10 * 60) is > 0.5 and < 0.99);
         // Settled: up 10 with 10 seconds left, or the final whistle.
