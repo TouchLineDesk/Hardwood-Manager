@@ -135,8 +135,8 @@ public sealed partial class GameSession
     {
         var bits = new List<string>();
         if (c.OriginOf(p.Id) is { } o)
-            bits.Add(c.WalkOnIds.Contains(p.Id) ? $"a walk-on from {CollegeWorld.StateName(o.State)}"
-                : $"came in as {PlayerStories.RecruitText(o)} from {CollegeWorld.StateName(o.State)}");
+            bits.Add(c.WalkOnIds.Contains(p.Id) ? $"a walk-on from {InternationalRecruits.From(p, o.State)}"
+                : $"came in as {PlayerStories.RecruitText(o)} from {InternationalRecruits.From(p, o.State)}");
         if (GamesHere(c, p) is { Length: > 0 } here) bits.Add(here);
         var honours = c.HonoursOf(p.Id);
         if (honours.Count > 0) bits.Add(string.Join("; ", honours.Take(3)));

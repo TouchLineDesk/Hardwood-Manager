@@ -39,6 +39,11 @@ public static class InternationalRecruits
         ("Mali", 1), ("Poland", 0.5), ("Belgium", 0.5), ("Netherlands", 0.5), ("Sweden", 0.5), ("Philippines", 0.5), ("Egypt", 0.5),
     };
 
+    /// <summary>Where a college player is from, in a sentence: his state ("Ohio"), or his country for one from abroad ("France"):
+    /// the state on his record is only where he went to high school.</summary>
+    public static string From(Model.Player p, string state) => p.Nationality == "USA" ? CollegeWorld.StateName(state)
+        : p.Nationality is "Netherlands" or "Philippines" or "Dominican Republic" ? "the " + p.Nationality : p.Nationality;
+
     private const ulong Stream = 0x494E544C52454331UL; // "INTLREC1"
 
     /// <summary>The recruit's country and its names: "USA", or a country abroad for the class's share. Drawn from a stream of his

@@ -165,7 +165,7 @@ public sealed partial class CollegeWorld
         if (Spend(HomeVisitHours, today) is { } no) return no;
         r.HomeVisit = true; r.OnBoard = true;
         var pb = PitchBoard(p, r);
-        return $"You visited {p.Name} and his family in {StateName(r.State)}{PitchedText(p, r)}. " + Gain(r, 12 * ContactScale(r), p, t, pb) + PitchHint(t, p, r, pb);
+        return $"You visited {p.Name}{(p.Nationality == "USA" ? " and his family" : " at his school")} in {StateName(r.State)}{PitchedText(p, r)}. " + Gain(r, 12 * ContactScale(r), p, t, pb) + PitchHint(t, p, r, pb);
     }
 
     /// <summary>An official visit (8 hours, once, seniors only from September 1): a weekend on campus.</summary>

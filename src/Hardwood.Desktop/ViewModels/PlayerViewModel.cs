@@ -126,7 +126,7 @@ public sealed partial class PlayerViewModel : PageViewModel
         if (s.World.College is { } cw)
         {
             if (InCollegeProgram(s, p) && cw.OriginOf(p.Id) is { } origin)
-                story.Add(Hardwood.Core.College.PlayerStories.OriginLine(origin, cw.WalkOnIds.Contains(p.Id)));
+                story.Add(Hardwood.Core.College.PlayerStories.OriginLine(p, origin, cw.WalkOnIds.Contains(p.Id)));
             foreach (var st in s.StoriesOf(p.Id))
                 story.Add($"{st.Year}-{(st.Year + 1) % 100:00} · {st.Title.Split(':')[0]}");
         }

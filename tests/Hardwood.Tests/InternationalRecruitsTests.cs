@@ -41,6 +41,22 @@ public class InternationalRecruitsTests
         Assert.DoesNotContain(InternationalRecruits.Nations, n => n.Nation == "USA");
     }
 
+    /// <summary>Independent review: a nation with 24 prospects of its own used to lose its academy, so more talent made its youth
+    /// team worse (Canada 86 → 58 on seed 2026).</summary>
+    [Fact]
+    public void A_nation_with_prospects_keeps_its_academy()
+    {
+        var (probe, _) = RealWorldData.NewWorld(2026);
+        var s = Hardwood.Core.Season.GameSession.NewGame(2026, probe.Teams[0].Id, null);
+        var ev = YouthCups.EventsIn(2027).First(e => YouthCups.LimitOf(e) == 19);
+        var teams = YouthCups.Teams(s, ev);
+        _out.WriteLine(string.Join(", ", teams.Select(t => $"{t.Nation.Code} {t.Strength:F0} ({t.Pool.Count(x => !YouthCups.IsAcademy(x.Player.Id))} real)")));
+        Assert.All(teams.Where(t => t.Nation.Code != "USA"), t => Assert.Equal(12, t.Pool.Count(x => YouthCups.IsAcademy(x.Player.Id))));
+        Assert.DoesNotContain(teams.First(t => t.Nation.Code == "USA").Pool, x => YouthCups.IsAcademy(x.Player.Id));
+        Assert.Contains(teams, t => t.Nation.Code != "USA" && t.Pool.Count > YouthCups.AcademyBelow + 12);
+        Assert.True(teams.First(t => t.Nation.Code == "CAN").Strength > 70);
+    }
+
     [Theory]
     [InlineData(31ul)]
     [InlineData(2026ul)]
@@ -63,6 +79,10 @@ public class InternationalRecruitsTests
         Assert.True(CareerTies.IsHome(roots, null, abroad.Nationality));
         var american = CareerTies.Of(prospects.First(p => p.Nationality == "USA"), college, isReal: false);
         Assert.NotNull(american.State);
+
+        var origin = new PlayerOrigin { State = "OH", Stars = 5, ClassOf = 2027, Seeded = true };
+        Assert.StartsWith("From " + InternationalRecruits.From(abroad, "OH") + " · ", PlayerStories.OriginLine(abroad, origin, false));
+        Assert.DoesNotContain("Ohio", PlayerStories.OriginLine(abroad, origin, false));
 
         // The same seed gives the same class.
         var (_, again) = RealWorldData.NewWorld(seed);

@@ -57,8 +57,8 @@ public class PlayerStoriesTests
         Assert.NotNull(PlayerStories.Overlooked(P(), T(), new PlayerOrigin { State = "OH", Stars = 4, Rank = 50, ClassOf = 2026 }, true, honours));
         Assert.Null(PlayerStories.Overlooked(P(), T(), Far, false, new List<string>()));
         Assert.Equal("From Ohio · a four-star recruit, No. 50 in the class of 2026",
-            PlayerStories.OriginLine(new PlayerOrigin { State = "OH", Stars = 4, Rank = 50, ClassOf = 2026 }, false));
-        Assert.Equal("From Ohio · a four-star recruit", PlayerStories.OriginLine(new PlayerOrigin { State = "OH", Stars = 4, Rank = 50, Seeded = true }, false));
+            PlayerStories.OriginLine(P(), new PlayerOrigin { State = "OH", Stars = 4, Rank = 50, ClassOf = 2026 }, false));
+        Assert.Equal("From Ohio · a four-star recruit", PlayerStories.OriginLine(P(), new PlayerOrigin { State = "OH", Stars = 4, Rank = 50, Seeded = true }, false));
     }
 
     [Fact]

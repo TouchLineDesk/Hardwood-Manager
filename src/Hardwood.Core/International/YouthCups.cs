@@ -81,6 +81,11 @@ public static class YouthCups
     /// academies, where most of the world's teenagers play, aren't in the game world; the US high schools and colleges are).</summary>
     public const int AcademyBelow = 24;
 
+    /// <summary>H813 (review): a nation whose academy joins its pool: all of them but the USA, whose schools and colleges are the
+    /// ones in the game world. By number alone, a nation lost its academy, and got worse, as soon as it had 24 recruits there.</summary>
+    private static bool NeedsAcademy(string code, int real) => code != Home || real < AcademyBelow;
+    private const string Home = "USA";
+
     /// <summary>The academy players' level against the best real youth pool's: under it, so the deepest pool keeps its edge (run 430:
     /// at 0.90 the USA won 5 of 8 U19 World Cups and 8 of 8 U18 AmeriCups over eight seeds; at 0.97, 0 of 5).</summary>
     public const double AcademyShare = 0.90;
@@ -119,11 +124,11 @@ public static class YouthCups
         var real = entries.GroupBy(e => NationalTeams.NationOf(e.P.Nationality)?.Code ?? "").ToDictionary(g => g.Key, g => g.Count());
         // The academies' level: the deepest real youth pool's twelve, scaled by senior strength (to the power AcademySpread, so a
         // basketball nation's academy stands out from a small one's as its seniors do), a touch under the deep pool itself.
-        var deep = NationalTeams.Build(entries, day, minAge: MinAge).Where(t => t.Pool.Count >= AcademyBelow)
+        var deep = NationalTeams.Build(entries, day, minAge: MinAge).Where(t => !NeedsAcademy(t.Nation.Code, t.Pool.Count))
             .Select(t => (Youth: t.Strength, Senior: seniors.FirstOrDefault(x => x.Nation.Code == t.Nation.Code)?.Strength ?? 0))
             .Where(x => x.Senior > 0).OrderByDescending(x => x.Youth / x.Senior).FirstOrDefault();
         if (deep.Senior <= 0) deep = (seniors.Count > 0 ? seniors.Max(x => x.Strength) * 0.66 : 90, seniors.Count > 0 ? seniors.Max(x => x.Strength) : 136);
-        foreach (var n in nations.Where(n => real.GetValueOrDefault(n.Nation.Code) < AcademyBelow))
+        foreach (var n in nations.Where(n => NeedsAcademy(n.Nation.Code, real.GetValueOrDefault(n.Nation.Code))))
             foreach (var p in Academy(s.Seed, ev, n.Nation, (int)Math.Round(deep.Youth * AcademyShare * Math.Pow(n.Strength / deep.Senior, AcademySpread))))
                 entries.Add((p, null, false));
         var codes = nations.Select(n => n.Nation.Code).ToHashSet();
