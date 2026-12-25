@@ -367,7 +367,7 @@ internal sealed class BugFinder
             if (Skip.Any(s => l.StartsWith(s, StringComparison.OrdinalIgnoreCase))) continue;
             // Bug hunt 63: HW_BUGFINDER_KEEP_NATION=1 leaves the International page's "Step down" alone, so a national job
             // lasts into the summer's tournaments (the sweep had stepped down every April, before any summer game).
-            if (KeepNation && l.StartsWith("Step down", StringComparison.OrdinalIgnoreCase)) continue;
+            if ((KeepNation || Career == "nation") && l.StartsWith("Step down", StringComparison.OrdinalIgnoreCase)) continue;
             // Bug-hunt Nov 15: the Board's Accept takes another club's job offer, which turned the "gleague" career into a
             // college one after its first season (and made H8 look like lost data). The fired career takes its job itself.
             if (page == "Board" && l.StartsWith("Accept", StringComparison.OrdinalIgnoreCase)) continue;
